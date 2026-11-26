@@ -100,3 +100,5 @@ Forms of the earlier format that a conversion rewrites into the current form, li
 - `transition` → `reveal.transition`: No effect at the root: write the transition under the `reveal` key.
 - `center`: No effect: write the vertical alignment of a slide in the `align` attribute of `:layout`.
 - `:layout{name=…}` → `:layout{media=… size=…}`: Earlier form of the attributes of `:layout`: `name="media-right-wide"`, `previewWidth`, `title`, `raw`.
+- `::FullScreenImage` → `:layout{media="behind" src=…}`: Earlier component of an image behind the text: the content of the block goes in the slide, the image in `:layout{media="behind"}`.
+- `::SplitSlide` → `:layout{media=… size=… src=…}`: Earlier component of a media beside the text: the content of the block goes in the slide, the media in `:layout`, with its place in `media` and its share in `size`.

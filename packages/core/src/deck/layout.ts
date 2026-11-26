@@ -317,11 +317,11 @@ function percentOf(overlay: unknown): string | undefined {
 
 /**
  * The components of the earlier format that drew a media beside or behind the
- * text, by `componentKey`, with the `:layout` attributes each one gives.
+ * text, by name, with the `:layout` attributes each one gives.
  */
-export const LEGACY_COMPONENTS: Readonly<Record<string, (props: Attributes) => Attributes>> = {
-  fullscreenimage: ({ src, alt, overlay, heading }) => ({ media: 'behind', src, type: 'image', alt, veil: percentOf(overlay), heading }),
-  splitslide: ({ src, type, fit, alt, title, lightbox, ratio, reverse }) => ({
+export const LEGACY_COMPONENTS = {
+  FullScreenImage: ({ src, alt, overlay, heading }) => ({ media: 'behind', src, type: 'image', alt, veil: percentOf(overlay), heading }),
+  SplitSlide: ({ src, type, fit, alt, title, lightbox, ratio, reverse }) => ({
     media: isSet(reverse) ? 'left' : 'right',
     size: LEGACY_RATIOS[String(ratio ?? '1:2')],
     src,
@@ -330,6 +330,14 @@ export const LEGACY_COMPONENTS: Readonly<Record<string, (props: Attributes) => A
     alt: alt ?? title,
     lightbox,
   }),
+} satisfies Record<string, (props: Attributes) => Attributes>
+
+/** The components of the earlier format that `legacyComponentLayout` reads. */
+export type LegacyComponentName = keyof typeof LEGACY_COMPONENTS
+
+/** The component of the earlier format that a deck names `tag`, as `componentKey` compares names. */
+export function legacyComponentName(tag: string): LegacyComponentName | undefined {
+  return (Object.keys(LEGACY_COMPONENTS) as LegacyComponentName[]).find(name => componentKey(name) === componentKey(tag))
 }
 
 /**
@@ -339,10 +347,10 @@ export const LEGACY_COMPONENTS: Readonly<Record<string, (props: Attributes) => A
  * slide out with them and keeps the text the component wrapped.
  */
 export function legacyComponentLayout(name: string, props: Attributes): Attributes | undefined {
-  const read = LEGACY_COMPONENTS[componentKey(name)]
-  if (!read)
+  const legacy = legacyComponentName(name)
+  if (!legacy)
     return undefined
-  return Object.fromEntries(Object.entries(read(props)).filter(([, value]) => value !== undefined && value !== ''))
+  return Object.fromEntries(Object.entries(LEGACY_COMPONENTS[legacy](props)).filter(([, value]) => value !== undefined && value !== ''))
 }
 
 // The settings of a media, which a slide without one leaves unused; the
@@ -635,7 +643,7 @@ const MEDIA_GROUPS = new Set(['media', 'storybook'])
 type FoundMedia = Omit<BodyMedia, 'movable'> & { spec?: BodyMediaLayoutSpec, content: boolean, captioned: boolean }
 
 /** The attributes of a `{…}` block, by name; an attribute written alone is `true`. */
-function writtenAttributes(content = ''): Record<string, string | true> {
+export function writtenAttributes(content = ''): Record<string, string | true> {
   return Object.fromEntries([...blockAttributes(content, 0)].map(attribute => [attribute.name, attribute.value ?? true]))
 }
 

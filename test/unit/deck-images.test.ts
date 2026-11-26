@@ -168,8 +168,8 @@ const IMAGE_ATTRIBUTES: Record<string, [ImageClass, string]> = {
   'Iframe.src': ['page', '::Iframe{src="./a.png"}\n::'],
   'JsonTour.image': ['image', '::JsonTour{image="./a.png"}\n::'],
   'StoryFrame.src': ['image by type', '::StoryFrame{src="./a.png" type="image"}\n::'],
-  'fullscreenimage.src': ['image', '::FullScreenImage{src="./a.png"}\n::'],
-  'splitslide.src': ['image by type', '::SplitSlide{src="./a.png" type="image"}\n::'],
+  'FullScreenImage.src': ['image', '::FullScreenImage{src="./a.png"}\n::'],
+  'SplitSlide.src': ['image by type', '::SplitSlide{src="./a.png" type="image"}\n::'],
 }
 
 describe('the attributes of the registry that take an image', () => {
@@ -180,7 +180,7 @@ describe('the attributes of the registry that take an image', () => {
       ...(component.images ?? []),
       ...Object.entries(component.layout?.attributes ?? {}).filter(([, to]) => to === 'src').map(([from]) => from),
     ].map(name => `${component.name}.${name}`)),
-    ...Object.keys(LEGACY_COMPONENTS).filter(key => LEGACY_COMPONENTS[key]!({ src: 'x' }).src === 'x').map(key => `${key}.src`),
+    ...Object.entries(LEGACY_COMPONENTS).filter(([, read]) => read({ src: 'x' }).src === 'x').map(([name]) => `${name}.src`),
   ]
 
   it('has each one in the table of this test', () => {

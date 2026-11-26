@@ -1,8 +1,12 @@
 import type { LocalizedText } from './components.ts'
+import type { LegacyComponentName } from './layout.ts'
 import type { TextChange } from './text-edits.ts'
-import { frontmatterLineCount } from './frontmatter.ts'
-import { layoutAnnotationChange, layoutAnnotations, layoutAnnotationValues, layoutSource, readLayout } from './layout.ts'
-import { lineStarts } from './text-edits.ts'
+import { frontmatterLineCount, splitFrontmatter } from './frontmatter.ts'
+import { layoutAnnotationChange, layoutAnnotations, layoutAnnotationValues, layoutSource, legacyComponentLayout, legacyComponentName, readLayout, writtenAttributes } from './layout.ts'
+import { parserIdFor } from './parser.ts'
+import { COMPONENT_LINE_RE, walk } from './scan.ts'
+import { splitSlides } from './split.ts'
+import { applyTextChanges, lineStarts } from './text-edits.ts'
 
 /**
  * The forms of the earlier format that a deck may still hold and that a
@@ -47,7 +51,27 @@ const FRONTMATTER_FORMS = {
 
 type FrontmatterFormId = keyof typeof FRONTMATTER_FORMS
 
-export type LegacyFormId = FrontmatterFormId | 'layout'
+/** The components of the earlier format whose media `legacyComponentLayout` lays out with the text of their slide, by name. */
+const COMPONENT_FORMS = {
+  FullScreenImage: {
+    current: ':layout{media="behind" src=…}',
+    description: {
+      fr: 'Ancien composant d\'image derrière le texte : le contenu du bloc va dans la diapositive, l\'image dans `:layout{media="behind"}`.',
+      en: 'Earlier component of an image behind the text: the content of the block goes in the slide, the image in `:layout{media="behind"}`.',
+    },
+  },
+  SplitSlide: {
+    current: ':layout{media=… size=… src=…}',
+    description: {
+      fr: 'Ancien composant d\'un média à côté du texte : le contenu du bloc va dans la diapositive, le média dans `:layout`, avec sa place dans `media` et sa part dans `size`.',
+      en: 'Earlier component of a media beside the text: the content of the block goes in the slide, the media in `:layout`, with its place in `media` and its share in `size`.',
+    },
+  },
+} satisfies Record<LegacyComponentName, Omit<LegacyForm, 'written'>>
+
+type ComponentFormId = LegacyComponentName
+
+export type LegacyFormId = FrontmatterFormId | ComponentFormId | 'layout'
 
 export const LEGACY_FORMS: Readonly<Record<LegacyFormId, LegacyForm>> = {
   ...Object.fromEntries(Object.entries<KeyForm>(FRONTMATTER_FORMS).map(([key, { to, description }]) =>
@@ -60,6 +84,7 @@ export const LEGACY_FORMS: Readonly<Record<LegacyFormId, LegacyForm>> = {
       en: 'Earlier form of the attributes of `:layout`: `name="media-right-wide"`, `previewWidth`, `title`, `raw`.',
     },
   },
+  ...Object.fromEntries(Object.entries<Omit<LegacyForm, 'written'>>(COMPONENT_FORMS).map(([name, form]) => [name, { written: `::${name}`, ...form }])) as Record<ComponentFormId, LegacyForm>,
 }
 
 /** The root keys of the frontmatter that only the earlier format writes. */
@@ -94,7 +119,7 @@ interface RootEntry {
 
 /** The legacy forms a deck holds, in the order of the text. */
 export function legacyMentions(raw: string): LegacyMention[] {
-  return [...frontmatterMentions(raw), ...layoutFormMentions(raw)]
+  return [...frontmatterMentions(raw), ...layoutFormMentions(raw), ...componentFormMentions(raw)].sort((a, b) => a.line - b.line || a.column - b.column)
 }
 
 function rootEntries(raw: string, lines: string[]): RootEntry[] {
@@ -158,5 +183,66 @@ function layoutFormMentions(raw: string): LegacyMention[] {
       return []
     const { line, column, length } = annotation
     return [{ form: 'layout' as const, line, column, length, changes: [layoutAnnotationChange(raw, annotation, layoutSource(values))] }]
+  })
+}
+
+/**
+ * The changes that write a top-level block of `COMPONENT_FORMS`, from its
+ * 0-based opening line to its closing line, as the parser reads it: its
+ * content in the slide, set apart from a paragraph above it, and the
+ * `:layout` of its attributes in place of its closing line, set apart by
+ * blank lines so that it stays a paragraph of its own. The `:layout` goes
+ * in place of the closing line because the block may hold the heading of the
+ * slide, and a line written above that heading would open a slide of its own.
+ */
+function componentFormChanges(lines: string[], starts: number[], opening: number, closing: number): TextChange[] {
+  const written = COMPONENT_LINE_RE.exec(lines[opening]!.replace(/\r$/, ''))
+  if (!written || written[3])
+    return []
+  const source = layoutSource(legacyComponentLayout(written[2]!, writtenAttributes(written[4]))!)
+  const eol = lines[closing]!.endsWith('\r') ? '\r\n' : '\n'
+  const apart = (line: string | undefined) => line?.trim() ? eol : ''
+  const content = closing - 1 > opening
+  const before = lines[content ? closing - 1 : opening - 1]
+  return [
+    { from: starts[opening]!, to: starts[opening + 1]!, insert: content && lines[opening - 1]?.trim() && lines[opening + 1]!.trim() ? eol : '' },
+    { from: starts[closing]!, to: starts[closing]! + lines[closing]!.replace(/\r$/, '').length, insert: `${apart(before)}${source}${apart(lines[closing + 1])}` },
+  ]
+}
+
+/**
+ * The top-level blocks of the components of `COMPONENT_FORMS`. The parser lays
+ * a slide out with the first of them when the slide writes no `:layout`; the
+ * conversion rewrites that one when it leaves the slides of the deck as they
+ * are cut.
+ */
+function componentFormMentions(raw: string): LegacyMention[] {
+  const lines = raw.split('\n')
+  const starts = lineStarts(raw)
+  const parser = parserIdFor(splitFrontmatter(raw).data)
+  const slides = splitSlides(raw, parser)
+  const slideOf = (line: number) => slides.findLastIndex(slide => slide.startLine <= line)
+  const annotated = new Set(layoutAnnotations(raw).map(annotation => slideOf(annotation.line)))
+  const laidOut = new Set<number>()
+  const blocks: { form: ComponentFormId, opening: number, closing?: number, column: number, length: number }[] = []
+  for (const { index, open } of walk(lines, frontmatterLineCount(raw))) {
+    const block = blocks.at(-1)
+    if (block && block.closing === undefined && !open.some(found => found.line === block.opening + 1))
+      block.closing = index
+    const opened = open[0]
+    const form = open.length === 1 && opened!.line === index + 1 ? legacyComponentName(opened!.name) : undefined
+    if (form)
+      blocks.push({ form, opening: index, column: opened!.column, length: opened!.length })
+  }
+  return blocks.map(({ form, opening, closing, column, length }) => {
+    const mention = { form, line: opening + 1, column, length }
+    const slide = slideOf(opening + 1)
+    const first = !laidOut.has(slide)
+    laidOut.add(slide)
+    if (closing === undefined || !first || annotated.has(slide))
+      return { ...mention, changes: [] }
+    const changes = componentFormChanges(lines, starts, opening, closing)
+    const cut = changes.length && splitSlides(applyTextChanges(raw, changes), parser).length === slides.length
+    return { ...mention, changes: cut ? changes : [] }
   })
 }
