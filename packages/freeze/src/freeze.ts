@@ -31,6 +31,24 @@ export interface FreezeRun {
 }
 
 /**
+ * The variables the bundle build adds to the environment. A bundle serves its
+ * files from its own directory: `NUXT_APP_CDN_URL`, set on an instance that
+ * serves its app files from a static bucket, is emptied so the build never
+ * names that bucket.
+ */
+export function bundleBuildEnv(descriptor: FreezeDescriptor, publicDir: string, env: Record<string, string> = {}): Record<string, string> {
+  return {
+    BUNDLE_ONLY_SLUG: descriptor.slug,
+    BUNDLE_PUBLIC_DIR: publicDir,
+    BUNDLE_THEME: descriptor.theme ?? '',
+    BUNDLE_STORYBOOK_URL: bundleStorybookUrl(descriptor.baseUrl),
+    NUXT_APP_BASE_URL: descriptor.baseUrl,
+    ...env,
+    NUXT_APP_CDN_URL: '',
+  }
+}
+
+/**
  * Build a self-contained static bundle of one deck: no server, no database, no
  * Nuxt runtime. The alias keeps serving the same URL, from the bundle instead of
  * the live deck.
@@ -59,14 +77,7 @@ export function freezeDeck(run: FreezeRun): string {
     step('build-bundle', () => {
       const kept = buildReducedPublic(root, publicDir, descriptor.theme)
       log(`   reduced public/: ${kept.join(', ')}`)
-      exec(build.command, build.args, {
-        BUNDLE_ONLY_SLUG: descriptor.slug,
-        BUNDLE_PUBLIC_DIR: publicDir,
-        BUNDLE_THEME: descriptor.theme ?? '',
-        BUNDLE_STORYBOOK_URL: bundleStorybookUrl(descriptor.baseUrl),
-        NUXT_APP_BASE_URL: descriptor.baseUrl,
-        ...env,
-      })
+      exec(build.command, build.args, bundleBuildEnv(descriptor, publicDir, env))
 
       rmSync(outDir, { recursive: true, force: true })
       mkdirSync(outDir, { recursive: true })
