@@ -26,3 +26,4 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0021](0021-common-components-and-three-kinds-of-extension.md) A set of common components holds on every instance, and we extend the language by theme, by composition and by component in code.
 - [0022](0022-digest-of-a-publication-and-a-save.md) A publication and a save check the digest of the text they expect.
 - [0023](0023-publication-by-an-account-without-a-global-role.md) A publication by an account without a global role sets no access from its text.
+- [0024](0024-app-files-from-a-static-bucket.md) An instance whose router limits queued requests serves its app files from a static bucket.
