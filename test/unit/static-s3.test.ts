@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { isS3BucketConfigured, s3BucketConfigFromEnv } from '../../layers/studio/shared/storage/s3-bucket'
+import {
+  buildManifestKey,
+  cacheControlOf,
+  STATIC_S3_ENV_PREFIX,
+  staticBase,
+  staticObjectKey,
+} from '../../layers/studio/shared/storage/static-s3'
+
+describe('the static bucket configuration', () => {
+  it('reads the NUXT_STATIC_S3 variables, with Scaleway fr-par by default', () => {
+    const config = s3BucketConfigFromEnv({
+      NUXT_STATIC_S3_BUCKET: 'instance-static',
+      NUXT_STATIC_S3_ACCESS_KEY_ID: 'id',
+      NUXT_STATIC_S3_SECRET_ACCESS_KEY: 'secret',
+    }, STATIC_S3_ENV_PREFIX)
+    expect(config).toEqual({
+      endpoint: 'https://s3.fr-par.scw.cloud',
+      region: 'fr-par',
+      bucket: 'instance-static',
+      accessKeyId: 'id',
+      secretAccessKey: 'secret',
+    })
+    expect(isS3BucketConfigured(config)).toBe(true)
+  })
+
+  it('is unconfigured without a bucket or a key', () => {
+    expect(isS3BucketConfigured(s3BucketConfigFromEnv({}, STATIC_S3_ENV_PREFIX))).toBe(false)
+    expect(isS3BucketConfigured(s3BucketConfigFromEnv({ NUXT_STATIC_S3_BUCKET: 'instance-static' }, STATIC_S3_ENV_PREFIX))).toBe(false)
+  })
+})
+
+describe('staticBase', () => {
+  it('keeps the origin and the path of an https url, without its trailing slashes', () => {
+    expect(staticBase('https://cdn.example.org/app//')).toBe('https://cdn.example.org/app')
+    expect(staticBase('https://instance-static.s3.fr-par.scw.cloud/')).toBe('https://instance-static.s3.fr-par.scw.cloud')
+  })
+
+  it.each([undefined, '', 'https://', 'not an address', 'http://cdn.example.org'])('gives none for %j', (value) => {
+    expect(staticBase(value)).toBeUndefined()
+  })
+})
+
+describe('staticObjectKey', () => {
+  it('keeps the path of the file, without empty segments', () => {
+    expect(staticObjectKey('/_nuxt//CAGkRBzC.js')).toBe('_nuxt/CAGkRBzC.js')
+    expect(staticObjectKey('_fonts/Hc8sWnRk-Ue4lB3vZ.woff2')).toBe('_fonts/Hc8sWnRk-Ue4lB3vZ.woff2')
+  })
+})
+
+describe('buildManifestKey', () => {
+  it('names the manifest of a build under the build directory', () => {
+    expect(buildManifestKey('b1')).toBe('_nuxt/builds/meta/b1.json')
+  })
+})
+
+describe('cacheControlOf', () => {
+  it('keeps a hashed build file for a year', () => {
+    expect(cacheControlOf('_nuxt/CAGkRBzC.js')).toBe('public, max-age=31536000, immutable')
+    expect(cacheControlOf(buildManifestKey('5f1c2b'))).toBe('public, max-age=31536000, immutable')
+    expect(cacheControlOf('_fonts/Hc8sWnRk-Ue4lB3vZ.woff2')).toBe('public, max-age=31536000, immutable')
+  })
+
+  it('revalidates the latest build manifest', () => {
+    expect(cacheControlOf('_nuxt/builds/latest.json')).toBe('no-cache')
+    expect(cacheControlOf('/_nuxt/builds/latest.json')).toBe('no-cache')
+  })
+})
