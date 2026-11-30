@@ -23,9 +23,10 @@ Every editing mode reads the Markdown text of the deck and writes into it. A ges
 - An author sees a gesture of a visual mode in the text at once, and undoes it with the history of the editor, as a change typed in the text.
 - Two people who edit the same deck in two modes edit one text, and the collaboration of Yjs merges their changes.
 - A visual mode writes only what the text can say: a gesture with no form in the format waits for a rule of the format in the core ([0001](0001-deck-format-in-the-core.md)).
+- We revise this decision if an editing mode needs a document that the Markdown text cannot hold, and the lint rule changes with it.
 - A new mode needs a lossless reading of the text and a rewrite of its ranges, both in the core, with their tests, and writes its changes through `history.write` of `useEditorHistory.ts`, as `EditorOutline.vue` and `usePreviewSource.ts` do.
 
 ## Confirmation
 
 - `test/unit/deck-outline.test.ts` and `test/unit/typed-text.test.ts` check, in error in the CI, that the edits of the outline and a text typed on a slide rewrite their ranges and leave the rest of the deck as written.
-- No lint rule refuses a Yjs binding of another structure in the studio: the reviewer checks by hand that a mode writes through the CodeMirror view.
+- `eslint.config.js` refuses, in error in the CI, an import of `@tiptap/extension-collaboration`, `@tiptap/y-tiptap` or `y-prosemirror`, which bind an editor to a Yjs structure other than the text. The reviewer checks by hand that a mode creates no such structure directly, such as a `Y.XmlFragment`, and writes through the CodeMirror view.

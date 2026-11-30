@@ -19,7 +19,7 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0014](0014-studio-events-without-person-identifier.md) The studio sends its events from the browser, from a closed catalog, without an identifier of the person.
 - [0015](0015-private-bucket-served-by-the-application.md) The bucket is private, and the application serves its files.
 - [0016](0016-role-read-from-the-database-at-each-request.md) The role of an account is read from the database at each request.
-- [0017](0017-features-on-trial-per-environment.md) A feature on trial opens in development and on staging, through one list.
+- [0017](0017-features-on-trial-per-environment.md) A feature on trial opens where the acceptance kit opens and on the instances that name it.
 - [0018](0018-plugins-published-from-the-repository.md) The plugins for agents are published from this repository, with references written from their sources.
 - [0019](0019-graded-deprecation-of-earlier-forms.md) We deprecate an earlier form for an announced period, with precautions graded by its reach.
 - [0020](0020-tolerant-reading-strict-publication.md) The renderer always shows a deck, and the studio refuses to publish a deck with an error.

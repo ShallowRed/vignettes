@@ -18,9 +18,9 @@ What does the renderer do with a deck that holds a mistake, and which decks may 
 
 The render module, `packages/nuxt`, shows every deck it receives. A component of a slide that throws draws nothing, and the rest of the slide and of the deck draws (`useSlideErrorBoundary` of `packages/nuxt/src/runtime/composables`). A component that the instance does not register renders its content in its place, as `keepKnownComponents` of `packages/nuxt/src/runtime/utils/slide-rendering.ts` does, and we add a visible signal that names the missing component.
 
-The studio refuses to publish a deck in which `checkDeck` finds a problem of severity `error`, on each route of the server that writes a published version: `POST /api/presentations/:slug/publish`, which the editor calls, and `POST /api/content/push`, which `mise run content:push` calls. A problem of severity `warning` or `info` lets the publication through.
+The studio refuses to publish a deck in which `checkDeck` finds a problem of severity `error`, on each route of the server that writes a published version: `POST /api/presentations/:slug/publish`, which the editor and `vignettes push` call, and `POST /api/content/push`, which `mise run content:push` calls. `vignettes push` already sends nothing while a file holds an error. A problem of severity `warning` or `info` lets the publication through. A component that the instance does not register is a warning in `checkDeck`. The pull request that [issue 32](https://github.com/ShallowRed/vignettes/issues/32) tracks applies the refusal on both routes, makes the editor take the severity of `checkDeck` for a component that the instance does not register, and adds the signal to `keepKnownComponents`.
 
-We revise this decision if authors find the refusals irritating, or if refusals come from cases we did not foresee.
+We revise this decision if authors find the refusals irritating, or if refusals come from cases we did not foresee. To see them, the editor sends an event of the studio for each refused publication, with the code of each error and without the deck ([0014](0014-studio-events-without-person-identifier.md)), in the pull request that applies the refusal; at each audit, we read the most refused codes in Umami and keep a list of the irritating refusals. A refusal of `vignettes push` sends no event, like every action made with a token.
 
 ## Consequences
 
@@ -34,8 +34,3 @@ We revise this decision if authors find the refusals irritating, or if refusals 
 - `test/unit/slide-rendering.test.ts` checks that `keepKnownComponents` replaces an unknown component by its content, in error in the CI. The pull request that adds the signal adds its test there.
 - The pull request that adds the refusal tests both publication routes: a deck with an error is refused, a deck with a warning publishes, in error in the CI.
 - The reviewer checks by hand the severity of a new check.
-
-## Open questions
-
-- How we follow the refusals, to see when one is irritating or unforeseen. One proposal is to count the refusals by problem code with the events of the studio ([0014](0014-studio-events-without-person-identifier.md)), and to keep a list of the irritating refusals that each audit reads.
-- Is a component that the instance does not register a warning, which lets the deck publish, and does the editor then show it as a warning?

@@ -18,12 +18,12 @@ How long does the core keep reading a form of the format that we have renamed or
 
 This decision amends [0005](0005-earlier-forms-stay-readable.md): an earlier form stays readable for a period we announce, then we retire it. When we rename or retire a form, we add it to `LEGACY_FORMS` of `packages/core/src/deck/legacy-forms.ts` with its conversion into the current form, as 0005 says, and we announce how long the core keeps reading it. When the period ends, we remove the form from `LEGACY_FORMS` and from the readers of the core.
 
-We grade the precautions by the reach of the change: a form that structures a deck, or that many decks hold, gets more precautions than a form that few decks hold. As in 0005, the syntax has no version.
+We grade the precautions by the reach of the change. A form has a wide reach when many decks of an instance hold it, as `scripts/content-import.ts` counts them, or when it structures a deck, such as the split into slides or the meaning of a frontmatter key; a form inside one slide that few decks hold has a narrow reach. The core reads a form of narrow reach for 3 months after its announcement, and a form of wide reach for 12 months. We start with these periods and revise them with the first retirements. Each entry of `LEGACY_FORMS` gives the date until which the core reads its form, and the editor, `vignettes check` and the reference of the deck authoring plugin show that date; we apply this date in a pull request that [issue 31](https://github.com/ShallowRed/vignettes/issues/31) tracks. Before the core stops reading a form of wide reach, a data migration converts it in the drafts and the published versions of every instance, through `ContentRewrites` of `layers/studio/server/db/ports.ts`; a form of narrow reach keeps the conversion that the editor offers. As in 0005, the syntax has no version.
 
 ## Consequences
 
 - `LEGACY_FORMS` lists the forms under deprecation, and loses an entry when a period ends.
-- Once a form is retired, a deck that still holds it, as a stored version or a `.md` file, renders that text as the current format reads it.
+- Once a form is retired, a `.md` file that still holds it, or a stored deck that holds a form of narrow reach, renders that text as the current format reads it. A data migration rewrites the text of each published version it converts.
 - During the period, the editor marks an earlier form and offers its conversion, and `scripts/content-import.ts` names the decks that hold one.
 - When we rename or retire a form, we announce its period in the same pull request. When we remove a form, we check that its period has ended.
 
@@ -31,10 +31,3 @@ We grade the precautions by the reach of the change: a form that structures a de
 
 - `test/unit/legacy-forms.test.ts` checks the conversions of `LEGACY_FORMS`, in error in the CI.
 - No check reads the period of a form: the reviewer checks by hand that a pull request which renames or retires a form announces its period, and that a pull request which removes a form comes after the end of its period.
-
-## Open questions
-
-- The length of a period for each reach. As points of comparison, Kubernetes stops serving a beta API 9 months or 3 minor releases after its deprecation, whichever is longer ([deprecation policy](https://kubernetes.io/docs/reference/using-api/deprecation-policy/)), and Python keeps a deprecation for two years at least and prefers five ([PEP 387](https://peps.python.org/pep-0387/)).
-- How we judge the reach of a change: by the number of decks that hold the form, by its place in the structure of a deck, or both.
-- Where we announce a period, so that the authors of decks outside the studio read it.
-- Which precautions a form of wide reach gets, for example a conversion of the stored versions and drafts through `ContentRewrites` of `layers/studio/server/db/ports.ts` before the core stops reading it.

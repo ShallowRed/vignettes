@@ -10,9 +10,13 @@ decision-makers: Lucas Poulain
 
 Which services receive the page views and the errors of an instance? We read the errors of an instance outside the logs of its platform, and we count the visits of the studio, of the public decks and of the documentation site. The policy of a rendered page loads no script from another origin ([api-routes.md](../api-routes.md)), and the privacy page of each instance states what is measured and how long it is kept.
 
+## Considered options
+
+- Hosted services for the audience and the errors. Set aside because the page views and the errors would leave the server of the operator, and each service would need a subscription.
+
 ## Decision
 
-An instance sends its page views and the events of the studio to Umami, and its errors to GlitchTip, both run by the operator of the instance. We expect Umami to count the pages of the studio, the public decks and the pages of the documentation site, without a cookie, and GlitchTip to receive the errors of the studio and of the deck pages, on the side of the browser and of the server. Each service is optional: an instance without its variables (`NUXT_PUBLIC_UMAMI_*`, `NUXT_PUBLIC_ERROR_TRACKING_*`, listed in the [README](../../README.md)) sends nothing to it.
+An instance sends its page views and the events of the studio to Umami, and its errors to GlitchTip, both run by the operator of the instance. We expect Umami to count the pages of the studio, the public decks and the pages of the documentation site, without a cookie, and GlitchTip to receive the errors of the studio and of the deck pages, on the side of the browser and of the server. We hold the choice of these two tools as a trial: both are quick to set up and already tested on other projects. We revise it if keeping them up takes more time than they give back, if an organisation that runs an instance requires other tools or another host, or if they fail to give us a quick enough loop from what people do and meet to a change of the studio. Each service is optional: an instance without its variables (`NUXT_PUBLIC_UMAMI_*`, `NUXT_PUBLIC_ERROR_TRACKING_*`, listed in the [README](../../README.md)) sends nothing to it.
 
 The code reaches each service through one module. `layers/studio/src/utils/page-view.ts` posts to the [sending API of Umami](https://docs.umami.is/docs/api/sending-stats) and loads no script of Umami. `layers/studio/sentry.client.config.ts` and `layers/studio/sentry.server.config.ts` read `@sentry/nuxt`, whose events GlitchTip receives as a [service compatible with the Sentry SDKs](https://glitchtip.com/sdkdocs), and each error goes through `scrubErrorEvent` of `layers/studio/shared/error-tracking.ts`.
 
@@ -29,8 +33,3 @@ The code reaches each service through one module. `layers/studio/src/utils/page-
 - The `ERROR_TRACKING_SDK` pattern of `eslint.config.js` refuses, in error, an import of `@sentry/*` outside the two configuration files, and the `UMAMI_SENDER` pattern refuses an import of `sendToUmami` outside `useStudioEvent.ts` and the page views plugin of the site.
 - `test/unit/error-tracking.test.ts` checks what `scrubErrorEvent` removes and the options of the SDK, and `test/unit/security-headers.test.ts` the origins of the services that the page policy allows, in error in the CI.
 - No check reads which services an instance sets: we set them when we deploy the instance, following the guide of its platform.
-
-## Open questions
-
-- Do we hold the choice of these two tools as firm or on trial, and what would make us revise it?
-- Hosted services were the other option discussed: which reason do we write for running the two services ourselves?

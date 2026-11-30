@@ -12,7 +12,7 @@ Where do the plugins that teach an agent to write a deck or a theme live, so tha
 
 ## Considered options
 
-- A public repository of its own, `ShallowRed/vignettes-plugins`, into which a workflow copies the deck plugin after each push to `main`. Set aside because this repository is public, so anyone installs the plugins from it ([pull request 13](https://github.com/ShallowRed/vignettes/pull/13)).
+- A public repository of its own, `ShallowRed/vignettes-plugins`, into which a workflow copies the deck plugin after each push to `main`. Set aside because this repository is public, so anyone installs the plugins from it ([pull request 13](https://github.com/ShallowRed/vignettes/pull/13)), and the mirror cost more than it gave: a deploy key kept in Infisical and read by the workflow, a workflow, a script and a test to maintain, and a copy of the deck plugin alone, so the theme plugin had no public place.
 
 ## Decision
 

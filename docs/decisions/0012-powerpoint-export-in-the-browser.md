@@ -19,6 +19,8 @@ Where does the export of a deck as an editable PowerPoint file run? The master o
 
 The export runs in the browser of the person who exports, on the rendered deck, as the PDF export does. `packages/pptx` writes the file from the model of the deck with pptxgenjs and reaches no resource itself: it imports `@vignettes/core`, pptxgenjs, jszip and pptx-embed-fonts, and receives the images through a `loadImage` function and the font as bytes. The browser side, `packages/nuxt/src/runtime/utils/pptx-export.ts`, measures the rendered slides, loads the images and the font of the theme, and downloads the file. `RevealPresentation.vue` loads that module by a dynamic import when the person runs the command, so the server bundle leaves the writer out.
 
+We hold the choice of pptxgenjs as a trial, like the export itself, which `TRIAL_FEATURES` lists as `pptx-export`. We revise it if the exported files read badly in PowerPoint, Keynote or Google Slides on real decks, if an organisation asks for its official PowerPoint template, or if pptxgenjs stops being maintained or keeps a vulnerability without a fix; its last version, 4.0.1, dates from June 2025. If the trial shows that nobody exports, as the `deck-exported` events of format `pptx` tell, we retire the feature. We read these signs at each audit.
+
 ## Consequences
 
 - No server writes the file, and an instance needs no headless browser.
@@ -31,7 +33,3 @@ The export runs in the browser of the person who exports, on the rendered deck, 
 
 - The block of `eslint.config.js` on `packages/pptx/src/**` refuses, in error, an import outside `@vignettes/core`, pptxgenjs, jszip and pptx-embed-fonts, and the globals `fetch`, `XMLHttpRequest`, `document`, `window`, `Image` and `navigator`.
 - `test/unit/pptx-write.test.ts` writes the decks of `examples/` and its own fixture with `fetch` and `XMLHttpRequest` replaced by functions that throw, in error in the CI.
-
-## Open questions
-
-- Do we hold the choice of pptxgenjs as firm or on trial, and what would make us revise it? The decision names one sign already: a theme that imposes an official PowerPoint template, which would need `pptx-automizer`.

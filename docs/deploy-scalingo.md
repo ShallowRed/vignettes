@@ -27,7 +27,7 @@ In the database dashboard, under Settings, Internet Access, enable "Force TLS co
 
 The example uses Scaleway Object Storage, whose endpoint and region (`https://s3.fr-par.scw.cloud`, `fr-par`) are the defaults of the app.
 
-1. Create a private bucket in `fr-par`. The app reads the objects with its keys and serves them itself under `/media`, `/themes` and `/frozen`.
+1. Create a private bucket in `fr-par`, for the instances of this organisation alone ([0009](decisions/0009-one-instance-per-organisation.md)): the keys of the uploaded media and of the frozen bundles carry no prefix of instance. The app reads the objects with its keys and serves them itself under `/media`, `/themes` and `/frozen`.
 2. Create an IAM application with an API key, and give it a policy on the project of the bucket with the permission sets `ObjectStorageObjectsRead`, `ObjectStorageObjectsWrite` and `ObjectStorageBucketsRead` ([permission sets](https://www.scaleway.com/en/docs/iam/reference-content/permission-sets/)).
 
 ## Create the GitHub OAuth app

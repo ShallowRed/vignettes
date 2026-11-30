@@ -12,7 +12,7 @@ How does a reader reach the files that an instance keeps in its bucket, uploaded
 
 ## Considered options
 
-- A bucket whose objects are public, read by the browser through a CDN. Set aside because a public object opens to anyone who has its address, whatever the status of its deck; we keep it as a possible optimisation for the files of public decks.
+- A bucket whose objects are public, read by the browser through a CDN. Set aside because a public object opens to anyone who has its address, whatever the status of its deck.
 
 ## Decision
 
@@ -29,6 +29,7 @@ Without bucket keys, the same routes read local folders: `.media/`, `.frozen/`, 
 - A private deck can be frozen and can cite uploaded images, and its files open only to the people who open the deck.
 - Every file of the bucket goes through the process of the instance ([0004](0004-one-process-per-instance.md)), which reads it from the bucket at each request. A shared cache keeps the file of a deck only when that deck, or every deck that cites the image, is public (`Cache-Control: public`).
 - A refused image answers 404, the answer of an image that no deck cites, so that a visitor cannot tell which images exist.
+- We serve the files of public decks from a public bucket through a CDN if passing them through the process slows the instance down; the files of the other decks stay behind their routes.
 - A new kind of file in the bucket comes with a route that decides its access, and its tests.
 
 ## Confirmation
