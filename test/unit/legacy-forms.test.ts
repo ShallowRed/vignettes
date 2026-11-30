@@ -1,6 +1,7 @@
 import type { TextChange } from '@vignettes/core/deck'
 import { DeckMetaSchema, LEGACY_FORMS, LEGACY_FRONTMATTER_KEYS, legacyMentions, parserIdFor, RevealConfigSchema, splitFrontmatter, SyntaxConfigSchema } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
+import { headingParser } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
 
 function converted(raw: string): string {
   const changes: TextChange[] = legacyMentions(raw).flatMap(mention => mention.changes).sort((a, b) => b.from - a.from)
@@ -52,6 +53,47 @@ describe('legacyMentions', () => {
 
   it('removes a :layout that converts into no attribute, with its line and the blank line after it', () => {
     expect(converted('## A\n\n:layout{name="full"}\n\nTexte\n')).toBe('## A\n\nTexte\n')
+  })
+})
+
+describe('the conversion of the components of the earlier format', () => {
+  // The slides as the reader lays them out, without the key of their text.
+  async function rendered(raw: string) {
+    return (await headingParser.parse(raw, {})).map(({ layout, header, body }) => ({ layout, header, body }))
+  }
+
+  it('moves the content of a FullScreenImage into its slide and its image into :layout, which the reader lays out alike', async () => {
+    const raw = '::FullScreenImage{src="/bg.png" alt="Fond" overlay="0.4" heading="hidden"}\n# Title\n\nThe text.\n::\n\n## Next\n'
+    expect(legacyMentions(raw)).toMatchObject([{ form: 'FullScreenImage', line: 1, column: 0, length: 17 }])
+    const result = converted(raw)
+    expect(result).toBe('# Title\n\nThe text.\n\n:layout{media="behind" src="/bg.png" type="image" alt="Fond" veil="40%" heading="hidden"}\n\n## Next\n')
+    expect(await rendered(result)).toEqual(await rendered(raw))
+  })
+
+  it('moves the media of a SplitSlide into :layout with its place and its share, which the reader lays out alike', async () => {
+    const raw = '### Title\n\n::SplitSlide{src="/a.png" type="image" ratio="1:1" reverse}\nThe text.\n::\n'
+    const result = converted(raw)
+    expect(result).toBe('### Title\n\nThe text.\n\n:layout{media="left" size="1/2" src="/a.png" type="image"}\n')
+    expect(await rendered(result)).toEqual(await rendered(raw))
+  })
+
+  it('keeps a paragraph written right above the block apart from its content', async () => {
+    const raw = '## T\n\nIntro text\n::SplitSlide{src="/a.png" type="image"}\nThe text.\n::\n'
+    const result = converted(raw)
+    expect(result).toBe('## T\n\nIntro text\n\nThe text.\n\n:layout{media="right" size="2/3" src="/a.png" type="image"}\n')
+    expect(await rendered(result)).toEqual(await rendered(raw))
+  })
+
+  it('writes the line endings of a deck in CRLF', async () => {
+    const raw = '### Title\r\n\r\n::SplitSlide{src="/a.png" type="image"}\r\nThe text.\r\n::\r\n'
+    const result = converted(raw)
+    expect(result).toBe('### Title\r\n\r\nThe text.\r\n\r\n:layout{media="right" size="2/3" src="/a.png" type="image"}\r\n')
+    expect(await rendered(result)).toEqual(await rendered(raw))
+  })
+
+  it('leaves for the author a block on a slide that writes :layout, or whose content would cut other slides', () => {
+    const raw = '## A\n\n:layout{heading="compact"}\n\n::SplitSlide{src="/page"}\n::\n\n## B\n\nText\n\n::FullScreenImage{src="/a.png"}\n## C\n::\n'
+    expect(legacyMentions(raw).map(({ form, changes }) => [form, changes])).toEqual([['SplitSlide', []], ['FullScreenImage', []]])
   })
 })
 

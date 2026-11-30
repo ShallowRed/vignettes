@@ -3,7 +3,7 @@ import { IMAGE_EXTENSIONS, IMAGE_MIME_TYPES, imageExtFor } from '../media.ts'
 import { attributeKey, urlKindOf } from './attributes.ts'
 import { componentKey, deckComponentNamed } from './components.ts'
 import { frontmatterKeyLines, frontmatterLineCount, splitFrontmatter } from './frontmatter.ts'
-import { inferMediaType, LEGACY_COMPONENTS } from './layout.ts'
+import { inferMediaType, LEGACY_COMPONENTS, legacyComponentName } from './layout.ts'
 import { valueMentions } from './mentions.ts'
 import { LINK_DEFINITION_RE, proseLines } from './scan.ts'
 import { isDeckUrl, parsedForm, SITE_PATH_PREFIXES } from './urls.ts'
@@ -113,10 +113,10 @@ function layoutMediaType(attributes: Readonly<Record<string, unknown>>): 'image'
  */
 function blockMedia(tag: string, written: readonly ValueMention[]): { src: ValueMention, type: 'image' | 'iframe' | undefined } | undefined {
   const values = Object.fromEntries(written.map(mention => [mention.name, mention.value]))
-  const key = componentKey(tag)
-  if (key === LAYOUT_TAG || LEGACY_COMPONENTS[key]) {
+  const legacy = legacyComponentName(tag)
+  if (componentKey(tag) === LAYOUT_TAG || legacy) {
     const src = written.findLast(mention => mention.name === 'src')
-    const attributes = key === LAYOUT_TAG ? values : LEGACY_COMPONENTS[key]!(values)
+    const attributes = legacy ? LEGACY_COMPONENTS[legacy](values) : values
     return src && { src, type: layoutMediaType(attributes) }
   }
   const spec = deckComponentNamed(tag)?.layout

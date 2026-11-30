@@ -133,17 +133,18 @@ describe('the entry point (packages/cli/src/cli.ts)', () => {
   })
 })
 
+// Without an error; its `::FullScreenImage` of the earlier format gives one info.
 const VALID = 'test/e2e/fixtures/decks/composants.md'
 const WITH_ERRORS = 'test/unit/fixtures/composants-inconnus.md'
 
 describe('the check command (packages/cli/src/commands/check.ts)', () => {
   it('exits with 0 without an error, 1 with an error in a deck, 2 for a missing file', () => {
     const valid = vignettes(['check', VALID])
-    expect(valid).toEqual({ status: EXIT_CODES.success, stdout: '1 file checked: 0 errors, 0 warnings, 0 info.\n', stderr: '' })
+    expect(valid).toEqual({ status: EXIT_CODES.success, stdout: `${VALID}:171:1  info  legacy  ::FullScreenImage: Earlier component of an image behind the text: the content of the block goes in the slide, the image in \`:layout{media="behind"}\`.\n1 file checked: 0 errors, 0 warnings, 1 info.\n`, stderr: '' })
     const failed = vignettes(['check', VALID, WITH_ERRORS])
     expect(failed.status).toBe(EXIT_CODES.deckError)
     expect(failed.stdout).toContain(`${WITH_ERRORS}:7:3  error  frontmatter  Value refused: this key takes a number, such as 1280.\n`)
-    expect(failed.stdout).toMatch(/^2 files checked: 2 errors, 3 warnings, 0 info\.$/m)
+    expect(failed.stdout).toMatch(/^2 files checked: 2 errors, 3 warnings, 1 info\.$/m)
     expect(vignettes(['check', VALID, 'absent.md'])).toEqual({ status: EXIT_CODES.usage, stdout: '', stderr: 'vignettes: The file “absent.md” does not exist.\n' })
     expect(vignettes(['check', 'test/unit/fixtures']).stderr).toContain('cannot be read')
   })
@@ -178,7 +179,7 @@ describe('the check command (packages/cli/src/commands/check.ts)', () => {
     const document = JSON.parse(stdout)
     expect(document).toMatchObject({ ok: false, cli: manifest.version, command: 'check', instance: null })
     expect(document.results).toHaveLength(2)
-    expect(document.results[0]).toEqual({ file: VALID, problems: [] })
+    expect(document.results[0]).toEqual({ file: VALID, problems: [expect.objectContaining({ line: 171, column: 0, severity: 'info', code: 'legacy' })] })
     expect(document.results[1].problems[0]).toEqual({ line: 7, column: 2, severity: 'error', code: 'frontmatter', message: 'Value refused: this key takes a number, such as 1280.' })
   })
 
