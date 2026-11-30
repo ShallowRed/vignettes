@@ -7,6 +7,8 @@ import { installedSpeakerView } from './helpers/fixtures'
 vi.stubGlobal('defineNitroPlugin', (plugin: unknown) => plugin)
 vi.stubGlobal('getRequestProtocol', getRequestProtocol)
 vi.stubGlobal('setResponseHeader', setResponseHeader)
+const runtimeApp: { cdnURL: string } = { cdnURL: '' }
+vi.stubGlobal('useRuntimeConfig', () => ({ app: runtimeApp }))
 
 const { default: securityHeaders } = await import('../../layers/studio/server/plugins/security-headers')
 const { readTelemetryOrigins } = await import('../../layers/studio/server/utils/config')
@@ -113,6 +115,43 @@ describe('the security headers plugin', () => {
     expect(policy.match(/errors\.example\.org/g)).toHaveLength(1)
   })
 
+  it('keeps the policy of a page without a static origin', async () => {
+    const { pagePolicy } = await import('../../layers/studio/server/utils/security-headers')
+    const hashes = Object.values((await import('../../layers/studio/server/utils/security-headers')).SPEAKER_VIEW_SCRIPT_HASHES).map(hash => `'${hash}'`).join(' ')
+    const local = 'http://localhost:* http://127.0.0.1:*'
+    expect(pagePolicy('n', [])).toBe([
+      'default-src \'self\'',
+      `script-src 'self' 'nonce-n' ${hashes} 'unsafe-eval'`,
+      'style-src \'self\' \'unsafe-inline\'',
+      `img-src 'self' data: blob: https: ${local}`,
+      'font-src \'self\' data:',
+      `media-src 'self' blob: https: ${local}`,
+      `frame-src 'self' https: ${local}`,
+      'connect-src \'self\'',
+      'worker-src \'self\' blob:',
+      'frame-ancestors \'self\'',
+      'base-uri \'self\'',
+      'object-src \'none\'',
+      'form-action \'self\'',
+    ].join('; '))
+  })
+
+  it('adds the build and the fonts of the static origin to their directives, and to no other', () => {
+    runtimeApp.cdnURL = 'https://instance-static.s3.fr-par.scw.cloud/'
+    const event = request()
+    hooks['render:html']!({ head: [], body: [], bodyAppend: [] }, { event })
+    runtimeApp.cdnURL = ''
+    const directives = Object.fromEntries((getResponseHeader(event, 'content-security-policy') as string)
+      .split('; ')
+      .map(directive => [directive.split(' ')[0], directive]))
+    const build = 'https://instance-static.s3.fr-par.scw.cloud/_nuxt/'
+    const fonts = 'https://instance-static.s3.fr-par.scw.cloud/_fonts/'
+    for (const name of ['script-src', 'style-src', 'connect-src'])
+      expect(directives[name]!.split(' ')).toContain(build)
+    expect(directives['font-src']!.split(' ')).toContain(fonts)
+    expect(Object.values(directives).join(' ').match(/https:\/\/instance-static\S*/g)).toEqual([build, build, fonts, build])
+  })
+
   it('lets the inline script of the installed reveal.js speaker view run, in each deck language', async () => {
     const { SPEAKER_VIEW_SCRIPT_HASHES } = await import('../../layers/studio/server/utils/security-headers')
     const hashes = Object.fromEntries(Object.entries(DECK_MESSAGES).map(([lang, messages]) => {
@@ -120,5 +159,20 @@ describe('the security headers plugin', () => {
       return [lang, `sha256-${createHash('sha256').update(script).digest('base64')}`]
     }))
     expect(SPEAKER_VIEW_SCRIPT_HASHES).toEqual(hashes)
+  })
+})
+
+describe('staticAssetSources', async () => {
+  const { staticAssetSources } = await import('../../layers/studio/server/utils/security-headers')
+
+  it('names the build directory and the fonts under the static url', () => {
+    expect(staticAssetSources('https://cdn.example.org/app/')).toEqual({
+      build: 'https://cdn.example.org/app/_nuxt/',
+      fonts: 'https://cdn.example.org/app/_fonts/',
+    })
+  })
+
+  it('gives none without a static url', () => {
+    expect(staticAssetSources(undefined)).toBeUndefined()
   })
 })
