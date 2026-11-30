@@ -3,13 +3,13 @@ import type { ThemeRegistry } from '@vignettes/core/theme'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import process from 'node:process'
-import { isFrozenS3Configured } from '#shared/storage/frozen-s3'
+import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
 import { themeLocalPath, themeObjectKey, themeVersionGaps } from '#shared/storage/themes-s3'
 import { GetObjectCommand } from '@aws-sdk/client-s3'
 import { isKnownTheme, setDefaultTheme, setThemeRegistry } from '@vignettes/core/theme'
 import { discoverThemes, registryOf } from '@vignettes/nuxt/build/theme-registry'
 import { serverConfig } from './config'
-import { makeFrozenS3Client } from './frozen-s3-client'
+import { makeS3Client } from './s3-client'
 
 /**
  * Tenant themes at runtime. Two sources, merged: the content space on disk
@@ -97,11 +97,11 @@ function reportVersionGaps(gaps: ThemeVersionGap[]) {
 
 async function readPublishedIndex(): Promise<Partial<PublishedIndex>> {
   const cfg = serverConfig().frozenS3
-  if (!isFrozenS3Configured(cfg))
+  if (!isS3BucketConfigured(cfg))
     return await readLocalIndex()
   const key = themeObjectKey(cfg.themesPrefix, 'index.json')
   try {
-    const res = await makeFrozenS3Client(cfg).send(new GetObjectCommand({ Bucket: cfg.bucket, Key: key }))
+    const res = await makeS3Client(cfg).send(new GetObjectCommand({ Bucket: cfg.bucket, Key: key }))
     const text = await res.Body!.transformToString()
     return JSON.parse(text) as PublishedIndex
   }

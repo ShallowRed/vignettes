@@ -3,17 +3,15 @@ import { readFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import process from 'node:process'
 import { contentTypeOf } from '#shared/storage/content-types'
-import {
-  frozenObjectKey,
-  isFrozenS3Configured,
-} from '#shared/storage/frozen-s3'
+import { frozenObjectKey } from '#shared/storage/frozen-s3'
+import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
 import { GetObjectCommand } from '@aws-sdk/client-s3'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { gateDeckAccess, gateOptionsOf } from '../../utils/access'
 import { serverConfig } from '../../utils/config'
 import { withPreviewImage } from '../../utils/frozen-preview'
-import { makeFrozenS3Client } from '../../utils/frozen-s3-client'
 import { fileUnder, requestPathSegments } from '../../utils/request-path'
+import { makeS3Client } from '../../utils/s3-client'
 import { deckOfBundleName } from '../../utils/sources'
 
 /**
@@ -58,9 +56,9 @@ export default defineEventHandler(async (event) => {
   let contentType: string | undefined
   let source: 's3' | 'local'
 
-  if (isFrozenS3Configured(cfg)) {
+  if (isS3BucketConfigured(cfg)) {
     source = 's3'
-    const s3 = makeFrozenS3Client(cfg)
+    const s3 = makeS3Client(cfg)
     try {
       const res = await s3.send(
         new GetObjectCommand({ Bucket: cfg.bucket, Key: frozenObjectKey(bundle, assetPath) }),

@@ -4,14 +4,14 @@ import { readdir, readFile } from 'node:fs/promises'
 import { relative, resolve, sep } from 'node:path'
 import process from 'node:process'
 import { contentTypeOf } from '#shared/storage/content-types'
-import { isFrozenS3Configured } from '#shared/storage/frozen-s3'
 import { assetKey } from '#shared/storage/media-refs'
+import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
 import { GetObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { deckAssetKey, deckAssetLocalPath } from '@vignettes/core/deck-assets'
 import { decideMediaAccess } from './access'
 import { serverConfig } from './config'
-import { makeFrozenS3Client } from './frozen-s3-client'
 import { fileUnder, requestPathSegments } from './request-path'
+import { makeS3Client } from './s3-client'
 
 /**
  * Serve a deck asset of the content space (`presentations/assets/<prefix>/...`,
@@ -34,9 +34,9 @@ export async function serveDeckAsset(event: H3Event, prefix: string, { gated = f
   const cfg = serverConfig().frozenS3
   let body: Buffer
   let contentType: string | undefined
-  if (isFrozenS3Configured(cfg)) {
+  if (isS3BucketConfigured(cfg)) {
     try {
-      const res = await makeFrozenS3Client(cfg).send(
+      const res = await makeS3Client(cfg).send(
         new GetObjectCommand({ Bucket: cfg.bucket, Key: deckAssetKey(prefix, ...parts) }),
       )
       body = Buffer.from(await res.Body!.transformToByteArray())
@@ -72,9 +72,9 @@ export async function serveDeckAsset(event: H3Event, prefix: string, { gated = f
  */
 export async function listDeckAssets(prefix: string): Promise<string[]> {
   const cfg = serverConfig().frozenS3
-  if (isFrozenS3Configured(cfg)) {
+  if (isS3BucketConfigured(cfg)) {
     const folder = `${deckAssetKey(prefix)}/`
-    const client = makeFrozenS3Client(cfg)
+    const client = makeS3Client(cfg)
     const paths: string[] = []
     let token: string | undefined
     do {

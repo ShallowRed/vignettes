@@ -3,13 +3,13 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import process from 'node:process'
 import { contentTypeOf } from '#shared/storage/content-types'
-import { isFrozenS3Configured } from '#shared/storage/frozen-s3'
 import { mediaObjectKey } from '#shared/storage/media-s3'
+import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
 import { GetObjectCommand } from '@aws-sdk/client-s3'
 import { decideMediaAccess } from '../../utils/access'
 import { serverConfig } from '../../utils/config'
-import { makeFrozenS3Client } from '../../utils/frozen-s3-client'
 import { fileUnder, requestPathSegments } from '../../utils/request-path'
+import { makeS3Client } from '../../utils/s3-client'
 
 /**
  * Media server: `/media/<hash>.<ext>` streams an uploaded image from the frozen
@@ -33,8 +33,8 @@ export default defineEventHandler(async (event) => {
   let body: Buffer
   let contentType: string | undefined
 
-  if (isFrozenS3Configured(cfg)) {
-    const s3 = makeFrozenS3Client(cfg)
+  if (isS3BucketConfigured(cfg)) {
+    const s3 = makeS3Client(cfg)
     try {
       const res = await s3.send(new GetObjectCommand({ Bucket: cfg.bucket, Key: mediaObjectKey(name) }))
       body = Buffer.from(await res.Body!.transformToByteArray())

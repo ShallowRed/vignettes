@@ -27,9 +27,10 @@ import { fileURLToPath } from 'node:url'
 import { GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3'
 import { compileTheme, themePackageVersions } from '@vignettes/nuxt/build/theme-build'
 import { checkExtends, discoverThemes, manifestTokens } from '@vignettes/nuxt/build/theme-registry'
-import { makeFrozenS3Client } from '../layers/studio/server/utils/frozen-s3-client.ts'
+import { makeS3Client } from '../layers/studio/server/utils/s3-client.ts'
 import { CONTENT_TYPES, contentTypeOf } from '../layers/studio/shared/storage/content-types.ts'
-import { frozenS3ConfigFromEnv, isFrozenS3Configured } from '../layers/studio/shared/storage/frozen-s3.ts'
+import { frozenS3ConfigFromEnv } from '../layers/studio/shared/storage/frozen-s3.ts'
+import { isS3BucketConfigured } from '../layers/studio/shared/storage/s3-bucket.ts'
 import { indexOf, themeLocalPath, themeObjectKey } from '../layers/studio/shared/storage/themes-s3.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -56,7 +57,7 @@ const themes = names.map((name) => {
 })
 
 const cfg = frozenS3ConfigFromEnv(process.env)
-const toBucket = isFrozenS3Configured(cfg)
+const toBucket = isS3BucketConfigured(cfg)
 if (staging && !toBucket) {
   console.error('--staging publishes to the bucket, and its credentials are not in the environment')
   process.exit(2)
@@ -65,7 +66,7 @@ if (staging && !cfg.themesPrefix) {
   console.error('--staging publishes under NUXT_FROZEN_S3_THEMES_PREFIX of the staging environment, which is not set')
   process.exit(2)
 }
-const s3 = toBucket ? makeFrozenS3Client(cfg) : null
+const s3 = toBucket ? makeS3Client(cfg) : null
 console.log(toBucket ? `destination: bucket ${cfg.bucket}, ${themeObjectKey(cfg.themesPrefix)}/` : `destination: ${themeLocalPath()}/ (no bucket credentials)`)
 const compiledWith = themePackageVersions(root)
 console.log(`compiled with: ${Object.entries(compiledWith).map(([name, version]) => `${name} ${version}`).join(', ')}`)
