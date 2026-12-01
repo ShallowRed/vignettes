@@ -3,7 +3,7 @@ import type { PostgresDb } from '../../../layers/studio/server/db/postgres/index
 import type { SqliteDb } from '../../../layers/studio/server/db/sqlite/index'
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableName, is, isNull, sql, Table } from 'drizzle-orm'
 import { getTableConfig } from 'drizzle-orm/pg-core'
 import { drizzle } from 'drizzle-orm/pglite'
 import { afterAll, beforeAll, beforeEach, inject } from 'vitest'
@@ -137,6 +137,11 @@ export function postgresRows(db: PostgresDb): Rows {
 
 /** Every table, by its SQL name, for the reset between tests. */
 const PG_TABLES = TABLES.map(name => getTableConfig(pgTable(name)).name).join(', ')
+
+/** The SQL names of the tables a schema module declares, sorted. */
+export function schemaTableNames(module: Record<string, unknown>): string[] {
+  return Object.values(module).filter(value => is(value, Table)).map(table => getTableName(table as Table)).sort()
+}
 
 /** PGlite starts a PostgreSQL in WebAssembly: several seconds on a CI runner. */
 export const PGLITE_TIMEOUT = 60_000
