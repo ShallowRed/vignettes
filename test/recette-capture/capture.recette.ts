@@ -43,6 +43,8 @@ async function settle(page: Page): Promise<void> {
       const header = document.querySelector('[data-collab-status]')
       return !header || header.getAttribute('data-collab-status') === 'connected'
     })
+    // The preview of the editor mounts after its text: wait for its deck too.
+    await expect(page.locator('.reveal').first()).toHaveClass(/\bready\b/)
   }
 }
 
