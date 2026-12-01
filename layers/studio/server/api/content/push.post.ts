@@ -5,6 +5,7 @@ import { assertContentScript } from '../../utils/access'
 import { actorLabel } from '../../utils/actor'
 import { announcePublication, followPublication } from '../../utils/collab'
 import { pushStubs } from '../../utils/content-push'
+import { PublicationRefusedError } from '../../utils/publication'
 import { useContentArchive, useProjectStore } from '../../utils/sources'
 
 const BodySchema = z.object({
@@ -45,6 +46,8 @@ export default defineEventHandler(async (event) => {
     return results
   }
   catch (error) {
+    if (error instanceof PublicationRefusedError)
+      throw createError({ statusCode: 400, statusMessage: error.message, data: { problems: error.problems } })
     throw createError({ statusCode: 400, statusMessage: (error as Error).message })
   }
 })

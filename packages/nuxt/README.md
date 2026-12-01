@@ -95,7 +95,7 @@ The parser also reads the attributes of decks written before `media` and `size`:
 
 MDC uses colons, and the count says what the component wraps: `:::Name` a container of other components, `::Name` a leaf wrapping text, `:name{…}` an inline. A parent container always takes more colons than its children. A `boolean` or `number` attribute takes a colon and a JSON value, as `:preview="true"`: without the colon, its value is the text (see [Addresses and bound attributes](#addresses-and-bound-attributes)).
 
-The module ships the components below. Two more modules extend the set: `@vignettes/schemas` for the explanation kit, `@vignettes/storybook` for live story embeds. A tenant declares its own components the same way, with `registerDeckComponents` from `@vignettes/core/deck`.
+The module ships the components below. Two more modules extend the set: `@vignettes/schemas` for the explanation kit, `@vignettes/storybook` for live story embeds. A tenant declares its own components the same way, with `registerDeckComponents` from `@vignettes/core/deck`, in a plugin of the application and in a server plugin, as `packages/schemas/src/runtime/server/register.ts` does: the server checks a deck before it publishes it.
 
 ### Quote
 

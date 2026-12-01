@@ -42,10 +42,10 @@ describe('publishing a draft (POST /api/presentations/:slug/publish)', () => {
   it('refuses a digest that differs from the text of an open room (409)', async () => {
     const connection = await useCollabServer().openDirectConnection('deck', { deck: 'deck' })
     try {
-      await connection.transact(document => document.getText('codemirror').insert(0, 'typed\n'))
+      await connection.transact(document => document.getText('codemirror').insert(RAW.length, 'typed\n'))
       await expect(publish({ digest: await textDigest(RAW) })).rejects.toMatchObject({ statusCode: 409, data: { conflict: true } })
       expect(await published()).toBeUndefined()
-      await expect(publish({ digest: await textDigest(`typed\n${RAW}`) })).resolves.toMatchObject({ ok: true })
+      await expect(publish({ digest: await textDigest(`${RAW}typed\n`) })).resolves.toMatchObject({ ok: true })
     }
     finally {
       await connection.disconnect()
@@ -57,5 +57,31 @@ describe('publishing a draft (POST /api/presentations/:slug/publish)', () => {
     for (const malformed of [42, null, digest.slice(1), digest.toUpperCase()])
       await expect(publish({ digest: malformed })).rejects.toMatchObject({ statusCode: 400, statusMessage: 'digest must be the SHA-256 of the text, in lowercase hexadecimal' })
     expect(await published()).toBeUndefined()
+  })
+})
+
+describe('a draft that holds an error (docs/decisions/0020)', () => {
+  const draft = (raw: string) => saveDraft(editor({ params: { slug: 'deck' }, body: { raw } }))
+
+  it('refuses to publish it (400), lists each error by its code and place, and writes no version', async () => {
+    await draft('---\ntitle: Deck\n---\n\n## Slide\n\n::Columns\nText\n')
+    await expect(publish()).rejects.toMatchObject({
+      statusCode: 400,
+      data: { problems: [{ code: 'unclosed', line: 7, column: 0 }] },
+    })
+    expect(await published()).toBeUndefined()
+  })
+
+  it('refuses it after the check of the digest, which answers first', async () => {
+    await draft('# no frontmatter\n')
+    await expect(publish({ digest: await textDigest('# Other') })).rejects.toMatchObject({ statusCode: 409 })
+    await expect(publish()).rejects.toMatchObject({ statusCode: 400, data: { problems: [expect.objectContaining({ code: 'frontmatter' })] } })
+  })
+
+  it('publishes a draft that holds warnings and infos alone', async () => {
+    const raw = '---\ntitle: Deck\ntheme: elsewhere\n---\n\n::Unknown\nText\n::\n'
+    await draft(raw)
+    await expect(publish()).resolves.toMatchObject({ ok: true })
+    expect(await published()).toBe(raw)
   })
 })

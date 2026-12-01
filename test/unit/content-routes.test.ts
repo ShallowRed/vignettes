@@ -20,6 +20,9 @@ const { default: renameTheme } = await import('../../layers/studio/server/api/co
 
 const token = (over: Record<string, unknown>) => anon({ headers: { authorization: 'Bearer secret-token' }, ...over })
 const stub = (slug: string, raw: string, over: Record<string, unknown> = {}) => ({ slug, raw, registry: null, unlisted: false, ...over })
+// Texts that publish: a deck without a title holds an error, which a push refuses.
+const V1 = '---\ntitle: V\n---\n\n# v1'
+const V2 = '---\ntitle: V\n---\n\n# v2'
 
 let previous: string | undefined
 beforeAll(() => {
@@ -57,6 +60,17 @@ describe('the content routes', () => {
       .toEqual([{ slug: 'pushed', action: 'identical', folderMissing: null }])
   })
 
+  it('push refuses a batch whose created or republished deck holds an error, and writes none of it', async () => {
+    const stubs = [stub('clean', V1), stub('broken', '---\ntitle: Broken\n---\n\n::Columns\nText\n')]
+    for (const apply of [false, true]) {
+      await expect(push(token({ body: { stubs, apply } }))).rejects.toMatchObject({
+        statusCode: 400,
+        data: { problems: { broken: [{ code: 'unclosed', line: 5, column: 0 }] } },
+      })
+    }
+    expect(await testRows().select('decks', { slug: 'clean' })).toEqual([])
+  })
+
   it('push republishes a deck it owns with its access axes untouched, and refuses a trashed one', async () => {
     await push(token({ body: { stubs: [stub('owned', '---\ntitle: Owned\n---\n\n# One')], apply: true } }))
     await push(token({ body: { stubs: [stub('owned', '---\ntitle: Renamed\nstatus: public\n---\n\n# Two')], apply: true } }))
@@ -64,81 +78,82 @@ describe('the content routes', () => {
     expect(await testRows().select('deckVersions', { deckSlug: 'owned' })).toHaveLength(2)
 
     await seedDeck(testRows(), 'binned', { deletedAt: NOW })
-    await expect(push(token({ body: { stubs: [stub('binned', '# B')], apply: true } })))
+    // A trashed deck is left out of the push, and of its check.
+    await expect(push(token({ body: { stubs: [stub('binned', '# no title')], apply: true } })))
       .resolves
       .toEqual([{ slug: 'binned', action: 'trashed', folderMissing: null }])
   })
 
   it('push brings along a draft that holds the version it replaces, in its lineage, and tells an open room', async () => {
     const push1 = (raw: string, apply = true) => push(token({ body: { stubs: [stub('followed', raw)], apply } }))
-    await push1('# v1')
+    await push1(V1)
     const open = await useCollabServer().openDirectConnection('followed', { deck: 'followed' })
     const tab = new Y.Doc()
     Y.applyUpdate(tab, Y.encodeStateAsUpdate(open.document!))
     const announced = vi.spyOn(open.document!, 'broadcastStateless')
     const snapshots = await useSnapshotStore().list('followed')
 
-    await expect(push1('# v2', false)).resolves.toEqual([{ slug: 'followed', action: 'republish', folderMissing: null, draft: 'updated' }])
-    expect(open.document!.getText('codemirror').toString()).toBe('# v1')
-    await expect(push1('# v2')).resolves.toEqual([{ slug: 'followed', action: 'republish', folderMissing: null, draft: 'updated' }])
-    expect(open.document!.getText('codemirror').toString()).toBe('# v2')
+    await expect(push1(V2, false)).resolves.toEqual([{ slug: 'followed', action: 'republish', folderMissing: null, draft: 'updated' }])
+    expect(open.document!.getText('codemirror').toString()).toBe(V1)
+    await expect(push1(V2)).resolves.toEqual([{ slug: 'followed', action: 'republish', folderMissing: null, draft: 'updated' }])
+    expect(open.document!.getText('codemirror').toString()).toBe(V2)
     expect(announced).toHaveBeenCalledWith(expect.stringContaining('"published"'))
     Y.applyUpdate(tab, (await useDraftStore().load('followed'))!)
-    expect(tab.getText('codemirror').toString()).toBe('# v2')
+    expect(tab.getText('codemirror').toString()).toBe(V2)
     expect(await useSnapshotStore().list('followed')).toEqual(snapshots)
     await open.disconnect()
   })
 
   it('push keeps a draft with changes the editor did not publish, and gives no draft to a deck without one', async () => {
     const push1 = (slug: string, raw: string) => push(token({ body: { stubs: [stub(slug, raw)], apply: true } }))
-    await push1('edited', '# v1')
+    await push1('edited', V1)
     await writeDraftText('edited', '# v1 edited online')
     const stamp = await useDraftStore().stamp('edited')
-    await expect(push1('edited', '# v2')).resolves.toEqual([{ slug: 'edited', action: 'republish', folderMissing: null, draft: 'kept' }])
+    await expect(push1('edited', V2)).resolves.toEqual([{ slug: 'edited', action: 'republish', folderMissing: null, draft: 'kept' }])
     expect(yDocUpdateToMarkdown((await useDraftStore().load('edited'))!)).toBe('# v1 edited online')
     expect(await useDraftStore().stamp('edited')).toBe(stamp)
 
-    await push1('bare', '# v1')
-    await expect(push1('bare', '# v2')).resolves.toEqual([{ slug: 'bare', action: 'republish', folderMissing: null, draft: 'none' }])
+    await push1('bare', V1)
+    await expect(push1('bare', V2)).resolves.toEqual([{ slug: 'bare', action: 'republish', folderMissing: null, draft: 'none' }])
     expect(await useDraftStore().load('bare')).toBeNull()
 
     // A deck never published whose draft was written in the studio.
     await writeDraftText('unpublished', '# work in progress')
-    await expect(push1('unpublished', '# v1')).resolves.toEqual([{ slug: 'unpublished', action: 'republish', folderMissing: null, draft: 'kept' }])
+    await expect(push1('unpublished', V1)).resolves.toEqual([{ slug: 'unpublished', action: 'republish', folderMissing: null, draft: 'kept' }])
     expect(yDocUpdateToMarkdown((await useDraftStore().load('unpublished'))!)).toBe('# work in progress')
   })
 
   it('push writes nothing to a draft that already holds the new version', async () => {
     const push1 = (raw: string) => push(token({ body: { stubs: [stub('ahead', raw)], apply: true } }))
-    await push1('# v1')
-    await writeDraftText('ahead', '# v2')
+    await push1(V1)
+    await writeDraftText('ahead', V2)
     const stamp = await useDraftStore().stamp('ahead')
     const snapshots = await useSnapshotStore().list('ahead')
-    await expect(push1('# v2')).resolves.toEqual([{ slug: 'ahead', action: 'republish', folderMissing: null, draft: 'updated' }])
+    await expect(push1(V2)).resolves.toEqual([{ slug: 'ahead', action: 'republish', folderMissing: null, draft: 'updated' }])
     expect(await useDraftStore().stamp('ahead')).toBe(stamp)
     expect(await useSnapshotStore().list('ahead')).toEqual(snapshots)
   })
 
   it('push brings along the draft of a room still loading', async () => {
     const push1 = (raw: string) => push(token({ body: { stubs: [stub('loading', raw)], apply: true } }))
-    await push1('# v1')
+    await push1(V1)
     const opening = useCollabServer().openDirectConnection('loading', { deck: 'loading' })
-    await expect(push1('# v2')).resolves.toEqual([{ slug: 'loading', action: 'republish', folderMissing: null, draft: 'updated' }])
+    await expect(push1(V2)).resolves.toEqual([{ slug: 'loading', action: 'republish', folderMissing: null, draft: 'updated' }])
     const open = await opening
-    expect(open.document!.getText('codemirror').toString()).toBe('# v2')
+    expect(open.document!.getText('codemirror').toString()).toBe(V2)
     await open.disconnect()
-    expect(yDocUpdateToMarkdown((await useDraftStore().load('loading'))!)).toBe('# v2')
+    expect(yDocUpdateToMarkdown((await useDraftStore().load('loading'))!)).toBe(V2)
   })
 
   it('push names a draft that failed to follow, and still follows the next decks', async () => {
     const both = (a: string, b: string) => push(token({ body: { stubs: [stub('first', a), stub('second', b)], apply: true } }))
-    await both('# a1', '# b1')
+    await both('---\ntitle: T\n---\n\n# a1', '---\ntitle: T\n---\n\n# b1')
     await (await useCollabServer().openDirectConnection('first', { deck: 'first' })).disconnect()
     await (await useCollabServer().openDirectConnection('second', { deck: 'second' })).disconnect()
     vi.spyOn(useStores().drafts, 'update').mockRejectedValueOnce(new Error('disk full'))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    await expect(both('# a2', '# b2')).resolves.toMatchObject([{ slug: 'first', draft: 'failed' }, { slug: 'second', draft: 'updated' }])
-    expect(yDocUpdateToMarkdown((await useDraftStore().load('second'))!)).toBe('# b2')
+    await expect(both('---\ntitle: T\n---\n\n# a2', '---\ntitle: T\n---\n\n# b2')).resolves.toMatchObject([{ slug: 'first', draft: 'failed' }, { slug: 'second', draft: 'updated' }])
+    expect(yDocUpdateToMarkdown((await useDraftStore().load('second'))!)).toBe('---\ntitle: T\n---\n\n# b2')
     warn.mockRestore()
     expect(hasRoom('first')).toBe(false)
   })
@@ -149,8 +164,8 @@ describe('the content routes', () => {
   })
 
   it('push indexes the images of each version it writes, so the deck serves them', async () => {
-    await push(token({ body: { stubs: [stub('illustrated', '# I\n\n![](/images/team/a.png)')], apply: true } }))
-    await push(token({ body: { stubs: [stub('illustrated', '# I\n\n![](/images/team/b.png)')], apply: true } }))
+    await push(token({ body: { stubs: [stub('illustrated', '---\ntitle: T\n---\n\n# I\n\n![](/images/team/a.png)')], apply: true } }))
+    await push(token({ body: { stubs: [stub('illustrated', '---\ntitle: T\n---\n\n# I\n\n![](/images/team/b.png)')], apply: true } }))
     expect(await useMediaIndex().decksFor('images/team/a.png')).toEqual(['illustrated'])
     expect(await useMediaIndex().decksFor('images/team/b.png')).toEqual(['illustrated'])
   })
@@ -183,8 +198,8 @@ describe('the content routes', () => {
       .resolves
       .toEqual([{ slug: 'filed', action: 'identical', folderMissing: null }])
 
-    await push(token({ body: { stubs: [stub('elsewhere', '# E')], apply: true } }))
-    await expect(push(token({ body: { stubs: [stub('elsewhere', '# E')], apply: true, folder } })))
+    await push(token({ body: { stubs: [stub('elsewhere', '---\ntitle: T\n---\n\n# E')], apply: true } }))
+    await expect(push(token({ body: { stubs: [stub('elsewhere', '---\ntitle: T\n---\n\n# E')], apply: true, folder } })))
       .rejects
       .toMatchObject({ statusCode: 400, statusMessage: `elsewhere: filed in no folder, move it to "${folder}" from the studio` })
     expect((await testRows().select('decks', { slug: 'elsewhere' }))[0]!.project).toBeNull()
@@ -199,7 +214,7 @@ describe('the content routes', () => {
   })
 
   it('theme-rename plans, then renames the column, the versions and the draft', async () => {
-    await push(token({ body: { stubs: [stub('themed', '---\ntheme: dsfr\n---\n\n# T')], apply: true } }))
+    await push(token({ body: { stubs: [stub('themed', '---\ntitle: T\ntheme: dsfr\n---\n\n# T')], apply: true } }))
     await testRows().insert('deckDrafts', { deckSlug: 'themed', ydoc: Buffer.from(markdownToYDocUpdate('---\ntheme: dsfr\n---\n\n# Draft')), updatedAt: NOW })
     const summary = [{ slug: 'themed', column: true, versions: 1, snapshots: 0, draft: true }]
 
@@ -211,7 +226,7 @@ describe('the content routes', () => {
     expect(log).toHaveBeenCalledWith('[content] content-token renamed the theme dsfr to harbor in themed')
     log.mockRestore()
     expect((await testRows().select('decks', { slug: 'themed' }))[0]!.theme).toBe('harbor')
-    expect((await testRows().select('deckVersions', { deckSlug: 'themed' }))[0]!.raw).toBe('---\ntheme: harbor\n---\n\n# T')
+    expect((await testRows().select('deckVersions', { deckSlug: 'themed' }))[0]!.raw).toBe('---\ntitle: T\ntheme: harbor\n---\n\n# T')
     const [draft] = await testRows().select('deckDrafts', { deckSlug: 'themed' })
     expect(yDocUpdateToMarkdown(new Uint8Array(draft!.ydoc))).toBe('---\ntheme: harbor\n---\n\n# Draft')
     expect(draft!.updatedAt.getTime()).toBeGreaterThan(NOW.getTime())

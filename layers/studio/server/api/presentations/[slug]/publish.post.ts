@@ -3,6 +3,7 @@ import { DeckWriteError } from '@vignettes/core/deck'
 import { isDigest, textDigest } from '@vignettes/core/digest'
 import { assertCanEditDeck } from '../../../utils/access'
 import { announcePublication, currentDraftText } from '../../../utils/collab'
+import { assertPublishable } from '../../../utils/publication'
 import { useDbContent } from '../../../utils/sources'
 
 /**
@@ -13,7 +14,8 @@ import { useDbContent } from '../../../utils/sources'
  * A client that knows the text it asks to publish sends its `digest`
  * (`textDigest`): the publication is refused (409, `data.conflict`) when the
  * draft, the live room included, holds another text, and the answer repeats the
- * digest it compared.
+ * digest it compared. A draft that holds an error of `checkDeck` is refused
+ * (400, `data.problems`).
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
@@ -44,6 +46,9 @@ export default defineEventHandler(async (event) => {
       data: { conflict: true },
     })
   }
+
+  // A text that holds an error stays a draft (docs/decisions/0020).
+  assertPublishable(draft)
 
   try {
     // An account without a global role sets no access axis from the text it publishes.
