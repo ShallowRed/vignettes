@@ -41,6 +41,7 @@ overrides:
   '@unhead/vue@3': ^3.4.3
   brace-expansion@1: ^1.1.20
   brace-expansion@2: ^2.1.6
+  cross-spawn@7: ^7.1.0
   defu: ^6.1.5
   flatted: ^3.4.2
   h3@1: ^1.15.9
