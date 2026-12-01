@@ -133,7 +133,8 @@ describe('checkDeckFiles', () => {
     '',
     '![a](./missing.png) ![b](../outside.png) ![c](./text.png)',
     '![d](./large.png) ![e](./fine.png) ![f](//host/x.png) ![g](/images/g.png) ![h](./locked.png)',
-    '<img src="./html.png">',
+    '<video src="./html.png">',
+    '<img src="./html-missing.png"> <img src="//cdn/x.png"> <img src="./a&amp;b.png">',
     '',
   ].join('\n')
   const facts = new Map([
@@ -144,6 +145,7 @@ describe('checkDeckFiles', () => {
     ['./large.png', { state: 'read', bytes: MAX_MEDIA_BYTES + 1, type: 'image/png' }],
     ['./fine.png', { state: 'read', bytes: MAX_MEDIA_BYTES, type: 'image/png' }],
     ['./locked.png', { state: 'unreadable' }],
+    ['./html-missing.png', { state: 'missing' }],
   ] as const)
 
   it('finds a problem for each local image the command line read, and for each source it does not read', () => {
@@ -156,6 +158,9 @@ describe('checkDeckFiles', () => {
       ['image-source-other', 'warning', 7, '//host/x.png'],
       ['image-unreadable', 'error', 7, './locked.png'],
       ['image-unread', 'warning', 8, './html.png'],
+      ['image-missing', 'error', 9, './html-missing.png'],
+      ['image-source-other', 'warning', 9, '//cdn/x.png'],
+      ['image-unplaced', 'error', 9, './a&amp;b.png'],
     ])
   })
 
@@ -166,7 +171,7 @@ describe('checkDeckFiles', () => {
 
 describe('checkDeckWrite', () => {
   it('reports a relative path of an image left in the text sent as a warning, apart from those image-unread reports', () => {
-    const sent = '---\ntitle: A\n---\n\n[télécharger](./a.pdf) [![x](./b.png)](https://e.org)\n<img src="./c.png">\n'
+    const sent = '---\ntitle: A\n---\n\n[télécharger](./a.pdf) [![x](./b.png)](https://e.org)\n<video src="./c.png">\n'
     expect(checkDeckWrite(sent, { slug: 'deck' }).map(problem => [...coded(problem), 'value' in problem && problem.value])).toEqual([
       ['image-not-replaced', 'warning', 5, './b.png'],
     ])

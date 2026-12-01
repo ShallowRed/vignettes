@@ -85,11 +85,11 @@ export function problemMessage(problem: DeckProblem): string {
     case 'image-source-other':
       return `“${problem.value}” is not an image address the command line reads: write a path relative to the deck, a path of the site such as /images/…, or an http://, https:// or data:image address.`
     case 'image-unread':
-      return `${problem.value} stays as written in the text sent to the instance, which will not serve it: the command line uploads the images that a markdown image or an image attribute cites (https://github.com/ShallowRed/vignettes/issues/22).`
+      return `${problem.value} stays as written in the text sent to the instance, which will not serve it: the command line uploads the images that a markdown image, an image attribute or the src of an HTML <img> cites (https://github.com/ShallowRed/vignettes/issues/22).`
     case 'image-not-replaced':
       return `${problem.value} stays as written in the text sent to the instance, which will not serve it. If the slide shows it as an image, report the form of this line in an issue of https://github.com/ShallowRed/vignettes/issues; if it is a link to a file, publish the file elsewhere and link to its address.`
     case 'image-unplaced':
-      return `The command line cannot replace “${problem.value}” in the text: write the value in block style, on the line of its key, without quotes or between plain quotes.`
+      return `The command line cannot replace “${problem.value}” in the text: in the front matter, write the value in block style, on the line of its key, without quotes or between plain quotes; in an HTML <img>, write the path without a character reference such as &amp;.`
     case 'deck-empty':
       return 'The file is empty: an instance refuses an empty deck.'
     case 'deck-too-long':

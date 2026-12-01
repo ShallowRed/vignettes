@@ -75,6 +75,8 @@ export interface ImageSource extends TextPlace {
    * the front matter written otherwise than on the line of its key, in block
    * style, or a value of an attribute written with an escape: the place is then
    * that of its key or of its attribute, and the address cannot be replaced.
+   * False too for the `src` of an HTML `<img>` that holds a character reference,
+   * which HTML decodes: the place is that of the value as written.
    */
   placed: boolean
 }
@@ -197,13 +199,47 @@ function frontmatterSources(raw: string): ImageSource[] {
   })
 }
 
+// An attribute of an HTML start tag, read from just after the tag name or the
+// previous attribute: its name, then its value between double quotes, between
+// single quotes or unquoted.
+const HTML_ATTRIBUTE_RE = /\s+([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/y
+const IMG_START_RE = /<img(?=[\s/>])/gi
+const CHARACTER_REFERENCE_RE = /&[#\w]+;/
+
+/**
+ * The `src` of each `<img>` element of the lines of prose, names read without
+ * case as HTML reads them: the first `src` attribute of the tag, when its
+ * value is written between quotes. A value that holds a character reference, which HTML decodes,
+ * is not placed.
+ */
+function htmlImageSources(raw: string): ImageSource[] {
+  const sources: ImageSource[] = []
+  for (const { line, prose } of proseLines(raw)) {
+    for (const start of prose.matchAll(IMG_START_RE)) {
+      HTML_ATTRIBUTE_RE.lastIndex = start.index + start[0].length
+      for (let attribute = HTML_ATTRIBUTE_RE.exec(prose); attribute; attribute = HTML_ATTRIBUTE_RE.exec(prose)) {
+        if (attribute[1]!.toLowerCase() !== 'src')
+          continue
+        const value = attribute[2] ?? attribute[3]
+        if (value !== undefined) {
+          const column = attribute.index + attribute[0].length - 1 - value.length
+          sources.push({ value, source: classifyImageSource(value), line, column, length: value.length, placed: !CHARACTER_REFERENCE_RE.test(value) })
+        }
+        break
+      }
+    }
+  }
+  return sources
+}
+
 /**
  * The image addresses a deck writes, in the body then in the front matter: the
  * attributes that the key `images` of a component or an annotation names, the
  * `src` of a markdown image, the `src` of a media that `inferMediaType` reads
  * as an image (`:layout`, the components of the earlier format, and each block
  * of a component whose key `layout` sends an attribute to `src`, wherever the
- * block is written), and `brand.operator` and the values of `backgrounds`.
+ * block is written), the `src` of an HTML `<img>` element, and `brand.operator`
+ * and the values of `backgrounds`.
  */
 export function deckImageSources(raw: string): ImageSource[] {
   const lines = raw.split('\n')
@@ -227,7 +263,7 @@ export function deckImageSources(raw: string): ImageSource[] {
     if (media?.type === 'image')
       add(media.src)
   }
-  return [...frontmatterSources(raw), ...sources].sort((a, b) => a.line - b.line || a.column - b.column)
+  return [...frontmatterSources(raw), ...sources, ...htmlImageSources(raw)].sort((a, b) => a.line - b.line || a.column - b.column)
 }
 
 const HTML_SRC_RE = /<[a-z][\w-]*\s[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi
@@ -235,18 +271,21 @@ const DEFINITION_DESTINATION_RE = /^( {0,3}\[[^\]]+\]:[ \t]*)(?:<([^<>]+)>|(\S+)
 
 /**
  * The relative paths of images that `deckImageSources` does not read, which
- * the command line leaves as written: the `src="…"` of an HTML element, the
- * destination of a markdown reference definition, and the `src` of a media
- * that `inferMediaType` reads as a page.
+ * the command line leaves as written: the `src="…"` of an HTML element other
+ * than `<img>` or an attribute such as `data-src`, the destination of a
+ * markdown reference definition, and the `src` of a media that
+ * `inferMediaType` reads as a page.
  */
 export function unreadImagePaths(raw: string): ImagePath[] {
   const paths: ImagePath[] = []
   const local = (value: string) => classifyImageSource(value).kind === 'local'
+  const read = new Set(htmlImageSources(raw).map(source => `${source.line}:${source.column}`))
   for (const { line, prose } of proseLines(raw)) {
     for (const match of prose.matchAll(HTML_SRC_RE)) {
       const value = match[1] ?? match[2]!
-      if (local(value))
-        paths.push({ value, line, column: match.index + match[0].length - 1 - value.length, length: value.length })
+      const column = match.index + match[0].length - 1 - value.length
+      if (local(value) && !read.has(`${line}:${column}`))
+        paths.push({ value, line, column, length: value.length })
     }
     const definition = LINK_DEFINITION_RE.test(prose) ? DEFINITION_DESTINATION_RE.exec(prose) : null
     const destination = definition && (definition[2] ?? definition[3]!)
