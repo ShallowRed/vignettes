@@ -4,6 +4,7 @@ import type { PersonalToken } from '../db/ports'
 import type { Actor } from './actor'
 import { createHash, randomBytes } from 'node:crypto'
 import { scopeAllows, tokenRole, tokenState } from '#shared/access'
+import { measureActorRead } from './actor-read'
 import { clientAddress } from './client-address'
 import { useStores } from './db'
 import { hitRateLimit, rateLimitReached } from './rate-limit'
@@ -169,7 +170,7 @@ async function authenticate(event: H3Event): Promise<Actor | null> {
 
   const now = new Date()
   const readable = SECRET_PATTERN.test(secret)
-  const token = readable ? await useTokenStore().findByHash(hashToken(secret)) : null
+  const token = readable ? await measureActorRead(() => useTokenStore().findByHash(hashToken(secret))) : null
   const state = token ? tokenState(token, now) : readable ? 'unknown' : 'unreadable'
   if (!token || state !== 'active') {
     console.warn(`[token] refused ${secret.slice(0, SHOWN_LENGTH)} (${state})`)

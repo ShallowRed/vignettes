@@ -49,6 +49,7 @@
     "@nuxt/ui": "catalog:",
     "@nuxtjs/i18n": "catalog:",
     "@nuxtjs/mdc": "catalog:",
+    "@opentelemetry/api": "catalog:",
     "@pinia/colada": "catalog:",
     "@pinia/colada-nuxt": "catalog:",
     "@pinia/nuxt": "catalog:",
