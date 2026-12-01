@@ -90,10 +90,13 @@ export default defineNuxtConfig({
       // The error tracker of the instance, off while empty;
       // `NUXT_PUBLIC_ERROR_TRACKING_DSN` and `NUXT_PUBLIC_ERROR_TRACKING_ENVIRONMENT` set them.
       // `NUXT_PUBLIC_ERROR_TRACKING_RETENTION_DAYS` is the period the privacy page states.
+      // `NUXT_PUBLIC_ERROR_TRACKING_TRACES_SAMPLE_RATE` is the share of the API
+      // requests whose trace the server sends, 0 while empty.
       errorTracking: {
         dsn: '',
         environment: '',
         retentionDays: '',
+        tracesSampleRate: '',
       },
       // The address the privacy page gives for questions, hidden while empty;
       // `NUXT_PUBLIC_PRIVACY_CONTACT` sets it.

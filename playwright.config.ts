@@ -61,6 +61,7 @@ export default defineConfig({
       NUXT_PUBLIC_UMAMI_DECKS_WEBSITE_ID: 'decks-website',
       NUXT_PUBLIC_UMAMI_RETENTION_MONTHS: '25',
       NUXT_PUBLIC_ERROR_TRACKING_DSN: 'https://key@errors.test/1',
+      NUXT_PUBLIC_ERROR_TRACKING_TRACES_SAMPLE_RATE: '0.1',
     }),
   ],
 })

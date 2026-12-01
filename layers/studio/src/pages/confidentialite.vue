@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sendsServerTraces } from '#shared/error-tracking'
 import { measuresAudience } from '#shared/telemetry/umami'
 
 definePageMeta({ layout: false })
@@ -8,6 +9,7 @@ const { umami, errorTracking, privacyContact } = useRuntimeConfig().public
 
 const measures = measuresAudience(umami)
 const reportsErrors = Boolean(errorTracking.dsn)
+const sendsTraces = sendsServerTraces(errorTracking)
 
 const breadcrumb = computed(() => [
   { label: t('common.home'), to: '/' },
@@ -51,6 +53,9 @@ useHead({ title: () => t('privacy.title') })
           {{ t('privacy.errors.title') }}
         </h2>
         <p>{{ t('privacy.errors.collected') }}</p>
+        <p v-if="sendsTraces">
+          {{ t('privacy.errors.traces') }}
+        </p>
         <p v-if="errorTracking.retentionDays">
           {{ t('privacy.errors.retention', Number(errorTracking.retentionDays)) }}
         </p>
