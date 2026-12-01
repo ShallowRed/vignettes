@@ -32,11 +32,11 @@ The example uses Scaleway Object Storage, whose endpoint and region (`https://s3
 
 ## Serve the app files from a static bucket
 
-The Scalingo router queues at most 50 requests per web container and answers 503 beyond, and a first visit asks for more files at once. An instance whose pages fail that way serves its app files, the files of `_nuxt/` and `_fonts/`, from a second, public bucket ([0024](decisions/0024-app-files-from-a-static-bucket.md)).
+The Scalingo router queues at most 50 requests per web container and answers 503 beyond, and a first visit asks for more files at once. An instance whose pages fail that way serves its app files, the files of `_nuxt/`, `_fonts/` and `themes/dsfr/fonts/`, from a second, public bucket ([0024](decisions/0024-app-files-from-a-static-bucket.md)).
 
 1. Create a bucket in `fr-par`, for example `<app>-static`.
 2. Create an IAM application with an API key for the build.
-3. Give the bucket a policy that lets everyone read its objects, without listing them, and lets the key of the build write `_nuxt/*` and `_fonts/*`, without deleting ([bucket policies](https://www.scaleway.com/en/docs/object-storage/access-control/bucket-policies/)). A bucket that has a policy refuses every action the policy does not allow, the owner's included.
+3. Give the bucket a policy that lets everyone read its objects, without listing them, and lets the key of the build write `_nuxt/*`, `_fonts/*` and `themes/dsfr/fonts/*`, without deleting ([bucket policies](https://www.scaleway.com/en/docs/object-storage/access-control/bucket-policies/)). A bucket that has a policy refuses every action the policy does not allow, the owner's included.
 4. Give the bucket a CORS rule that allows `GET` and `HEAD` from the addresses of the studio and of the decks: the pages load their modules from it in CORS mode ([CORS](https://www.scaleway.com/en/docs/object-storage/access-control/cors/)).
 5. Set the variables and deploy at once, since Nuxt reads `NUXT_APP_CDN_URL` at build time and at run time:
 
