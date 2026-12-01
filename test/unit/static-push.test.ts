@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { appFiles, hasBuildFiles, pushAppFiles, pushTarget } from '../../scripts/static-push.ts'
+import { appFiles, hasBuildFiles, pushAppFiles, pushTarget, unservedFiles } from '../../scripts/static-push.ts'
 
 function publicDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'static-push-'))
@@ -12,6 +12,7 @@ function publicDir(): string {
     '_nuxt/builds/latest.json': '{}',
     '_nuxt/builds/meta/5f1c2b.json': '{}',
     '_fonts/Hc8sWnRk-Ue4lB3vZ.woff2': 'font',
+    'themes/dsfr/fonts/Marianne-Regular.woff2': 'font',
     'favicon.ico': 'icon',
     'themes/dsfr.css': 'body{}',
   })) {
@@ -35,13 +36,14 @@ function recordingClient(failOn?: string) {
 }
 
 describe('appFiles', () => {
-  it('lists the files of _nuxt and _fonts only, under their path', () => {
+  it('lists the files of _nuxt, _fonts and the dsfr theme fonts only, under their path', () => {
     expect(appFiles(publicDir()).map(file => file.key).sort()).toEqual([
       '_fonts/Hc8sWnRk-Ue4lB3vZ.woff2',
       '_nuxt/CAGkRBzC.js',
       '_nuxt/builds/latest.json',
       '_nuxt/builds/meta/5f1c2b.json',
       '_nuxt/entry.Dx1.css',
+      'themes/dsfr/fonts/Marianne-Regular.woff2',
     ])
   })
 })
@@ -57,6 +59,14 @@ describe('hasBuildFiles', () => {
   })
 })
 
+describe('unservedFiles', () => {
+  it('names a file of the public folder that a stylesheet of the build names outside the app file directories', () => {
+    const dir = publicDir()
+    writeFileSync(join(dir, '_nuxt/entry.Dx1.css'), 'a{src:url(../themes/dsfr/fonts/Marianne-Regular.woff2)}b{background:url(../themes/minimal/bg.png)}')
+    expect(unservedFiles(appFiles(dir))).toEqual(['themes/minimal/bg.png'])
+  })
+})
+
 describe('pushAppFiles', () => {
   it('writes each file with its type and its cache, and deletes nothing', async () => {
     const client = recordingClient()
@@ -65,6 +75,7 @@ describe('pushAppFiles', () => {
     const byKey = Object.fromEntries(client.commands.map(command => [command.input.Key, command.input]))
     expect(byKey['_nuxt/CAGkRBzC.js']).toMatchObject({ Bucket: 'instance-static', ContentType: 'text/javascript; charset=utf-8', CacheControl: 'public, max-age=31536000, immutable' })
     expect(byKey['_fonts/Hc8sWnRk-Ue4lB3vZ.woff2']).toMatchObject({ ContentType: 'font/woff2', CacheControl: 'public, max-age=31536000, immutable' })
+    expect(byKey['themes/dsfr/fonts/Marianne-Regular.woff2']).toMatchObject({ ContentType: 'font/woff2', CacheControl: 'public, max-age=86400' })
     expect(byKey['_nuxt/builds/latest.json']).toMatchObject({ ContentType: 'application/json; charset=utf-8', CacheControl: 'no-cache' })
   })
 

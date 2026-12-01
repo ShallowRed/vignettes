@@ -6,6 +6,7 @@ import {
   STATIC_S3_ENV_PREFIX,
   staticBase,
   staticObjectKey,
+  unservedReferences,
 } from '../../layers/studio/shared/storage/static-s3'
 
 describe('the static bucket configuration', () => {
@@ -62,8 +63,30 @@ describe('cacheControlOf', () => {
     expect(cacheControlOf('_fonts/Hc8sWnRk-Ue4lB3vZ.woff2')).toBe('public, max-age=31536000, immutable')
   })
 
+  it('keeps a font of the public folder for a day, since its name carries no hash', () => {
+    expect(cacheControlOf('themes/dsfr/fonts/Marianne-Regular.woff2')).toBe('public, max-age=86400')
+  })
+
   it('revalidates the latest build manifest', () => {
     expect(cacheControlOf('_nuxt/builds/latest.json')).toBe('no-cache')
     expect(cacheControlOf('/_nuxt/builds/latest.json')).toBe('no-cache')
+  })
+})
+
+describe('unservedReferences', () => {
+  it('accepts the references to the app file directories', () => {
+    expect(unservedReferences('@font-face{src:url(../themes/dsfr/fonts/Marianne-Bold.woff2) format("woff2"),url("../_fonts/a.woff2")}a{background:url(../_nuxt/b.svg)}')).toEqual([])
+  })
+
+  it('names a file of the public folder outside them, once', () => {
+    expect(unservedReferences('a{background:url(../themes/minimal/bg.png)}b{background:url("../themes/minimal/bg.png")}')).toEqual(['themes/minimal/bg.png'])
+  })
+
+  it('names a root url outside them, which the browser asks of the static url too', () => {
+    expect(unservedReferences('a{background:url(/backgrounds/x.svg)}b{src:url(/_fonts/a.woff2)}')).toEqual(['backgrounds/x.svg'])
+  })
+
+  it('leaves a data url and a url of another host', () => {
+    expect(unservedReferences('a{background:url(data:image/png;base64,AA)}b{background:url(//cdn.example.org/x.svg)}c{background:url(https://cdn.example.org/y.svg)}')).toEqual([])
   })
 })

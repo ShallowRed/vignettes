@@ -146,10 +146,11 @@ describe('the security headers plugin', () => {
       .map(directive => [directive.split(' ')[0], directive]))
     const build = 'https://instance-static.s3.fr-par.scw.cloud/_nuxt/'
     const fonts = 'https://instance-static.s3.fr-par.scw.cloud/_fonts/'
-    for (const name of ['script-src', 'style-src', 'connect-src'])
+    const publicFonts = 'https://instance-static.s3.fr-par.scw.cloud/themes/dsfr/fonts/'
+    for (const name of ['default-src', 'script-src', 'style-src', 'connect-src'])
       expect(directives[name]!.split(' ')).toContain(build)
-    expect(directives['font-src']!.split(' ')).toContain(fonts)
-    expect(Object.values(directives).join(' ').match(/https:\/\/instance-static\S*/g)).toEqual([build, build, fonts, build])
+    expect(directives['font-src']!.split(' ')).toEqual(expect.arrayContaining([fonts, publicFonts]))
+    expect(Object.values(directives).join(' ').match(/https:\/\/instance-static\S*/g)).toEqual([build, build, build, fonts, publicFonts, build])
   })
 
   it('lets the inline script of the installed reveal.js speaker view run, in each deck language', async () => {
@@ -168,7 +169,7 @@ describe('staticAssetSources', async () => {
   it('names the build directory and the fonts under the static url', () => {
     expect(staticAssetSources('https://cdn.example.org/app/')).toEqual({
       build: 'https://cdn.example.org/app/_nuxt/',
-      fonts: 'https://cdn.example.org/app/_fonts/',
+      fonts: ['https://cdn.example.org/app/_fonts/', 'https://cdn.example.org/app/themes/dsfr/fonts/'],
     })
   })
 
