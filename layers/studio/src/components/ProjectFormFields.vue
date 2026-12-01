@@ -34,27 +34,15 @@ const { t } = useI18n()
     />
   </UFormField>
 
-  <UFormField
-    :label="t('common.fields.address')"
+  <AddressField
+    v-model="slug"
     :error="slugValid ? undefined : t('catalog.form.slugInvalid')"
     :help="addressHelp"
-  >
-    <div class="flex items-center gap-2">
-      <UInput
-        v-model="slug"
-        :placeholder="t('common.fields.folderSlugPlaceholder')"
-        class="flex-1 font-mono"
-      />
-      <UButton
-        icon="i-lucide-wand-sparkles"
-        color="neutral"
-        variant="subtle"
-        :aria-label="regenerateLabel"
-        :disabled="!title.trim()"
-        @click="emit('regenerate')"
-      />
-    </div>
-  </UFormField>
+    :placeholder="t('common.fields.folderSlugPlaceholder')"
+    :fill-label="regenerateLabel"
+    :can-fill="Boolean(title.trim())"
+    @fill="emit('regenerate')"
+  />
 
   <UFormField :label="t('common.fields.icon')">
     <div class="flex flex-wrap items-center gap-2">

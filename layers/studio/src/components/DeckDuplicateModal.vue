@@ -140,28 +140,16 @@ function submit() {
           />
         </UFormField>
 
-        <UFormField
-          :label="t('common.fields.address')"
+        <AddressField
+          v-model="slug"
           :error="slugError"
           :help="t(isVariant ? 'deck.duplicate.variantAddressHelp' : 'catalog.form.deckAddressHelp', { slug: state.slug || '…' })"
+          :placeholder="t('common.fields.slugPlaceholder')"
+          :fill-label="t('common.actions.fillFromTitle')"
+          :can-fill="Boolean(state.title.trim())"
           required
-        >
-          <div class="flex items-center gap-2">
-            <UInput
-              v-model="slug"
-              :placeholder="t('common.fields.slugPlaceholder')"
-              class="flex-1 font-mono"
-            />
-            <UButton
-              icon="i-lucide-wand-sparkles"
-              color="neutral"
-              variant="subtle"
-              :aria-label="t('common.actions.fillFromTitle')"
-              :disabled="!state.title.trim()"
-              @click="fillSlug"
-            />
-          </div>
-        </UFormField>
+          @fill="fillSlug"
+        />
 
         <div
           v-if="isVariant"
