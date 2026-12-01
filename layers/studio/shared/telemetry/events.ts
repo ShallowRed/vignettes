@@ -1,5 +1,6 @@
 /**
- * The events the studio sends to Umami after an action succeeds. Each event
+ * The events the studio sends to Umami after an action succeeds, or after the
+ * server refuses a publication (docs/decisions/0020). Each event
  * names an action on an object, in the past tense; `via` names the place of
  * the interface it starts from. A data property takes one of a fixed list of
  * values, so an event carries no text of a deck or of an account.
@@ -8,7 +9,7 @@
  * read before it would misread adds another event (docs/architecture.md).
  */
 
-import { BUILT_IN_COMPONENTS, DECK_ANNOTATIONS } from '@vignettes/core/deck'
+import { BLOCKING_CODES, BUILT_IN_COMPONENTS, DECK_ANNOTATIONS } from '@vignettes/core/deck'
 import { PublicationStatusSchema } from '@vignettes/core/status'
 import { z } from 'zod'
 import { DeckGrantSchema } from '../access/roles'
@@ -65,6 +66,8 @@ export const STUDIO_EVENTS = {
   ]),
   'project-created': NoData,
   'deck-published': NoData,
+  // The codes of the errors that refused it, without the deck.
+  'publication-refused': z.object(Object.fromEntries(BLOCKING_CODES.map(code => [code, z.literal(true).optional()]))).strict(),
   'access-granted': z.object({
     scope: z.enum(['deck', 'project']),
     role: DeckGrantSchema,

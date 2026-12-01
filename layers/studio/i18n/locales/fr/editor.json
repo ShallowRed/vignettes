@@ -59,7 +59,8 @@
       "hintUpToDate": "Les visiteurs voient ce brouillon.",
       "hintUpToDateSince": "Les visiteurs voient ce brouillon depuis le {date}.",
       "hintUnpublishedVersion": "Les visiteurs voient la version {version}, publiée le {date}.",
-      "hintUpToDateVersion": "Les visiteurs voient ce brouillon, publié comme version {version} le {date}."
+      "hintUpToDateVersion": "Les visiteurs voient ce brouillon, publié comme version {version} le {date}.",
+      "refused": "Corrigez l'erreur de la présentation avant de la publier. | Corrigez les {n} erreurs de la présentation avant de la publier."
     },
     "preview": {
       "pane": "Aperçu",
@@ -161,7 +162,12 @@
       "unknownTheme": "Thème inconnu : choisissez un thème parmi {themes}.",
       "unknownThemeShort": "Ligne {line} : thème « {theme} » inconnu",
       "themeVersionGap": "Le thème « {theme} » a été publié avec une autre version du moteur de thèmes que celle de ce studio : l'aperçu et la présentation peuvent différer du rendu prévu. Demandez à un propriétaire de l'instance de le republier.",
-      "themeVersionGapShort": "Ligne {line} : thème « {theme} » à republier"
+      "themeVersionGapShort": "Ligne {line} : thème « {theme} » à republier",
+      "missingTitle": "Titre manquant : écrivez la clé title dans l'en-tête, avec une valeur.",
+      "missingTitleShort": "Ligne {line} : titre manquant",
+      "emptyValue": "Valeur vide : écrivez une valeur après « {key}: », ou retirez la ligne.",
+      "emptyValueShort": "Ligne {line} : valeur de « {key} » vide",
+      "refusedValue": "Valeur refusée : vérifiez la valeur de cette clé dans l'aide."
     },
     "diagnostics": {
       "list": "Problèmes dans le texte",

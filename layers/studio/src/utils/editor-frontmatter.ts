@@ -223,8 +223,7 @@ export function frontmatterProblems(state: EditorState, t: Translate, staleTheme
         onValue('error', t('editor.diagnostics.refusedUrl'), t('editor.diagnostics.refusedUrlShort', { line: n }))
       }
       else {
-        const expected = 'expected' in issue && DECK_FILE_EXPECTED_TYPES.includes(String(issue.expected)) ? String(issue.expected) : null
-        onValue('error', expected ? t(`editor.frontmatter.expected.${expected}`) : t('editor.frontmatter.invalidValue'), t('editor.frontmatter.invalidValueShort', { line: n, key: path }))
+        onValue('error', refusedValueMessage(issue, t), t('editor.frontmatter.invalidValueShort', { line: n, key: path }))
       }
       continue
     }
@@ -254,6 +253,15 @@ export function frontmatterProblems(state: EditorState, t: Translate, staleTheme
       onValue('warning', t('editor.frontmatter.expectedValue', { values: field.values.join(', ') }), t('editor.frontmatter.expectedValueShort', { line: n, key: path }))
   }
   return problems
+}
+
+/** The message of a refused frontmatter value: the values the key takes, else its type, else a plain refusal. */
+export function refusedValueMessage(issue: object, t: Translate): string {
+  const values = 'values' in issue && Array.isArray(issue.values) ? issue.values.map(String) : []
+  if (values.length)
+    return t('editor.frontmatter.invalidValue', { keys: values.join(', ') })
+  const expected = 'expected' in issue && DECK_FILE_EXPECTED_TYPES.includes(String(issue.expected)) ? String(issue.expected) : null
+  return expected ? t(`editor.frontmatter.expected.${expected}`) : t('editor.frontmatter.refusedValue')
 }
 
 /** The problems of the frontmatter of `text` that the editor lists, placed by line. */
