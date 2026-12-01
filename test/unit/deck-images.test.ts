@@ -172,6 +172,47 @@ const IMAGE_ATTRIBUTES: Record<string, [ImageClass, string]> = {
   'SplitSlide.src': ['image by type', '::SplitSlide{src="./a.png" type="image"}\n::'],
 }
 
+describe('the images of a deck written in HTML (deckImageSources)', () => {
+  it('reads the first src of each img between quotes, names read without case', () => {
+    const raw = [
+      '<img src="./a.png"> <IMG alt="src" SRC = \'./b.png?v=2\' src="./second.png"/>',
+      '<img data-src="./lazy.png" src="./c.png"> <img srcset="./d.png 2x"> <img src=./e.png> <image src="./f.png">',
+      '<img src="/images/g.png"> <img src="//host/h.png">',
+      '```html',
+      '<img src="./code.png">',
+      '```',
+      '`<img src="./inline.png">`',
+    ].join('\n')
+    expect(read(raw)).toEqual([
+      ['./a.png', 'local', './a.png'],
+      ['./b.png?v=2', 'local', './b.png?v=2'],
+      ['./c.png', 'local', './c.png'],
+      ['/images/g.png', 'site', '/images/g.png'],
+      ['//host/h.png', 'other', '//host/h.png'],
+    ])
+  })
+
+  it('reads no img written on several lines', () => {
+    expect(read('<img\n  src="./a.png">')).toEqual([])
+  })
+
+  it('places a value at its place unless it holds a character reference', () => {
+    expect(deckImageSources('<img src="./a&amp;b.png"> <img src="./c&d.png">').map(source => [source.value, source.placed])).toEqual([
+      ['./a&amp;b.png', false],
+      ['./c&d.png', true],
+    ])
+  })
+
+  it('replaces the src of an img in the text sent, its query kept, and reports no path left', () => {
+    const raw = '# A\n\n<img alt="A" src="./a.png?v=2">\n'
+    const names = namesOf(raw)
+    const { text, unplaced, left } = withImageSources(raw, names)
+    expect([unplaced, left]).toEqual([[], []])
+    expect(text).toBe(`# A\n\n<img alt="A" src="/media/${names.get('./a.png')}?v=2">\n`)
+    expect(unreadImagePaths(raw)).toEqual([])
+  })
+})
+
 describe('the attributes of the registry that take an image', () => {
   const components: DeckComponent[] = [...BUILT_IN_COMPONENTS, ...SCHEMA_COMPONENTS, ...STORYBOOK_COMPONENTS]
   const attributes = [
@@ -199,9 +240,9 @@ describe('the attributes of the registry that take an image', () => {
 })
 
 describe('the relative paths of images the deck does not read (unreadImagePaths)', () => {
-  it('reads an HTML src, a reference definition and the src of a media that is a page', () => {
+  it('reads the src of an HTML element other than an img, a reference definition and the src of a media that is a page', () => {
     const raw = [
-      '<img src="./a.png"> <img alt="x" src=\'./b.png\'>',
+      '<video src="./a.png"> <img data-src="./b.png" src="./read.png">',
       '[ref]: ./c.png',
       ':layout{src="./demo.html"}',
       '::Iframe{src="./demo.html"}',
