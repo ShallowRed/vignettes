@@ -71,6 +71,7 @@ overrides:
   # See '@unhead/vue@3' above.
   unhead@3: ^3.4.3
   vite@8: ^8.3.3
+  ws@8: ^8.23.0
 
 catalog:
   '@antfu/eslint-config': ^6.4.2
