@@ -24,10 +24,11 @@ trustPolicyExclude:
 packages:
   - packages/*
   - site
-# The overrides without a comment force the releases past the high and
-# critical advisories of the production dependencies, in the major version
-# their dependents accept.
+# The overrides without a comment force the releases past the advisories of
+# the production dependencies, in the major version their dependents accept.
 overrides:
+  '@hono/node-server@2': ^2.1.6
+  '@humanfs/node': ^0.16.8
   # One release of @iconify/utils for every dependent: the Vite server build of
   # Nuxt imports the copy that @nuxt/icon resolves by its path, and Nitro turns
   # that path back into the package name only when the root copy is the same.
@@ -39,12 +40,16 @@ overrides:
   # The two unhead overrides resolve one release of unhead 3 for every
   # dependent, so that the built server contains `unhead/legacy` and starts.
   '@unhead/vue@3': ^3.4.3
+  ajv@6: ^6.14.0
   brace-expansion@1: ^1.1.20
   brace-expansion@2: ^2.1.6
   cross-spawn@7: ^7.1.0
   defu: ^6.1.5
+  fast-xml-parser@5: ^5.12.0
   flatted: ^3.4.2
+  glob@13: ^13.0.7
   h3@1: ^1.15.9
+  hono@4: ^4.13.16
   # pptxgenjs declares `https`, an empty npm package: its code imports Node's
   # own `node:https`.
   https: '-'
@@ -58,20 +63,25 @@ overrides:
   # From 2.13.5, Nitro closes the websockets of the dev worker it replaces, and
   # that worker stops with its database.
   nitropack: ^2.13.5
-  node-forge: ^1.4.1
+  node-forge: ^1.4.4
   picomatch@4: ^4.0.4
+  postcss@8: ^8.5.23
   # pptxgenjs also declares the Node types as a runtime dependency, an older
   # line than the workspace's own `@types/node`.
   pptxgenjs>@types/node: '-'
   # pptxgenjs declares image-size and imports it nowhere: its code names it in a
   # commented function only, and its `browser` field maps it to false.
   pptxgenjs>image-size: '-'
+  serialize-javascript@7: ^7.1.3
   shell-quote: ^1.11.0
   source-map-js: ^1.2.2
+  terser@5: ^5.51.3
   # See '@unhead/vue@3' above.
   unhead@3: ^3.4.3
+  uuid@11: ^11.1.1
   vite@8: ^8.3.3
   ws@8: ^8.23.0
+  yaml@2: ^2.8.3
 
 catalog:
   '@antfu/eslint-config': ^6.4.2
