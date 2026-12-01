@@ -12,7 +12,7 @@ How do we merge a feature into `main` and deploy it while its authors judge that
 
 ## Decision
 
-`TRIAL_FEATURES` of `layers/studio/shared/trials/index.ts` lists the features on trial. `layers/studio/server/plugins/trials.ts` opens every feature of the list where the acceptance kit opens, as `isRecetteEnabled()` of `server/utils/recette.ts` tells: in development, and on an instance that sets `NUXT_RECETTE_ENABLED=1`. Another instance, such as the one of an organisation that tries a feature before the others, opens the features of the list that its variable `NUXT_TRIALS` names, read through `serverConfig()`; we apply this variable in a pull request that [issue 30](https://github.com/ShallowRed/vignettes/issues/30) tracks. The server of the page puts the open features in `event.context.trials`, and the studio reads them with `useTrial(feature)` of `layers/studio/src/composables/useTrial.ts`. A feature leaves the list when it ships to everyone, and we then remove its calls to `useTrial`.
+`TRIAL_FEATURES` of `layers/studio/shared/trials/index.ts` lists the features on trial. `layers/studio/server/plugins/trials.ts` opens every feature of the list where the acceptance kit opens, as `isRecetteEnabled()` of `server/utils/recette.ts` tells: in development, and on an instance that sets `NUXT_RECETTE_ENABLED=1`. Another instance, such as the one of an organisation that tries a feature before the others, opens the features of the list that its variable `NUXT_TRIALS` names: `serverConfig()` reads it with `readTrials` of `layers/studio/shared/trials/index.ts`. The server of the page puts the open features in `event.context.trials`, and the studio reads them with `useTrial(feature)` of `layers/studio/src/composables/useTrial.ts`. A feature leaves the list when it ships to everyone, and we then remove its calls to `useTrial`.
 
 ## Consequences
 
@@ -25,4 +25,5 @@ How do we merge a feature into `main` and deploy it while its authors judge that
 ## Confirmation
 
 - `pnpm exec nuxi typecheck` refuses a call to `useTrial` with a name absent from `TRIAL_FEATURES`, in error in the CI.
+- `test/unit/trials.test.ts` checks that `readTrials` opens the features that `NUXT_TRIALS` names, and nothing outside the list, in error in the CI.
 - No test checks that the plugin closes the features on an instance without the acceptance kit: the reviewer checks by hand that each command of a new feature on trial reads `useTrial`, and each route it adds reads `event.context.trials`.

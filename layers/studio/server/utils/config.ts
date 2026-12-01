@@ -1,5 +1,6 @@
 import type { RoleMap } from '#shared/access'
 import type { FrozenS3Config } from '#shared/storage/frozen-s3'
+import type { TrialFeature } from '#shared/trials'
 import type { BundleConfig } from '@vignettes/freeze/bundle'
 import type { SessionConfig } from 'h3'
 import type { DatabaseConfig } from '../db/config'
@@ -8,6 +9,7 @@ import { readRoleMap } from '#shared/access'
 import { frozenS3ConfigFromEnv } from '#shared/storage/frozen-s3'
 import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
 import { measuresAudience } from '#shared/telemetry/umami'
+import { readTrials } from '#shared/trials'
 import { readBundleConfig } from '@vignettes/freeze/bundle'
 import { readDatabaseConfig } from '../db/config'
 
@@ -24,6 +26,8 @@ export interface ServerConfig {
   contentDir?: string
   contentToken?: string
   recetteEnabled: boolean
+  /** The features on trial this instance opens without the acceptance kit (`NUXT_TRIALS`). */
+  trials: TrialFeature[]
   /** Cookies carry `Secure` in production builds. */
   secureCookies: boolean
   roleMap: RoleMap
@@ -88,6 +92,7 @@ export function serverConfig(): ServerConfig {
     contentDir: env.NUXT_CONTENT_DIR,
     contentToken: env.NUXT_CONTENT_TOKEN?.trim() || undefined,
     recetteEnabled: env.NUXT_RECETTE_ENABLED === '1',
+    trials: readTrials(env.NUXT_TRIALS),
     // Written out so the build replaces it, as Nitro does for `process.env.NODE_ENV`.
     secureCookies: process.env.NODE_ENV === 'production',
     roleMap: readRoleMap(env),
