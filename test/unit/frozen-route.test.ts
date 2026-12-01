@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -102,5 +102,63 @@ describe('the frozen bundle route, on a path out of its bundle', () => {
     await useDeckMeta().update('talk', { alias: 'notes-2026', frozenBundle: 'talk-2026' })
 
     await expect(serveFrozen(anon({ params: { path: 'notes-2026/' } }))).rejects.toMatchObject({ statusCode: 401 })
+  })
+})
+
+describe('the frozen bundle route, on a published bundle', () => {
+  const secret = 'a'.repeat(22)
+  const base = `https://instance-static.s3.fr-par.scw.cloud/frozen/${secret}/`
+  const bundleDir = () => join(workdir, '.frozen', 'talk-2026')
+  const publish = (mark: string) => writeFileSync(join(bundleDir(), 'static-base'), mark)
+  const unpublish = () => rmSync(join(bundleDir(), 'static-base'), { force: true })
+
+  beforeAll(() => {
+    writeFileSync(join(bundleDir(), 'index.html'), '<head><title>Talk</title><link rel="stylesheet" href="./_nuxt/a.css"></head><script src="/frozen/talk-2026/reveal/reveal.js"></script>')
+    mkdirSync(join(bundleDir(), '_storybook'))
+    writeFileSync(join(bundleDir(), '_storybook', 'iframe.html'), '<script src="../../reveal/reveal.js"></script>')
+  })
+  afterAll(() => {
+    unpublish()
+    unlinkSync(join(bundleDir(), '_storybook', 'iframe.html'))
+  })
+
+  it('serves the page unchanged without a mark', async () => {
+    await publishedDeck('private')
+    await useDeckMeta().update('talk', { status: 'public', frozenBundle: 'talk-2026' })
+    unpublish()
+    expect(String(await page())).toContain('src="/frozen/talk-2026/reveal/reveal.js"')
+  })
+
+  it('sends the loaded files of the page to the static bucket under the address of the mark', async () => {
+    await publishedDeck('public')
+    await useDeckMeta().update('talk', { frozenBundle: 'talk-2026' })
+    publish(JSON.stringify({ base, previous: [], pending: [] }))
+    const html = String(await page())
+    expect(html).toContain(`href="${base}_nuxt/a.css"`)
+    expect(html).toContain(`src="${base}reveal/reveal.js"`)
+  })
+
+  it('serves the page unchanged while a publication is pending', async () => {
+    await publishedDeck('public')
+    await useDeckMeta().update('talk', { frozenBundle: 'talk-2026' })
+    publish(JSON.stringify({ base: null, previous: [secret], pending: ['b'.repeat(22)] }))
+    expect(String(await page())).toContain('src="/frozen/talk-2026/reveal/reveal.js"')
+  })
+
+  it('leaves the Storybook pages of a published bundle unchanged', async () => {
+    await publishedDeck('public')
+    await useDeckMeta().update('talk', { frozenBundle: 'talk-2026' })
+    publish(JSON.stringify({ base, previous: [], pending: [] }))
+    expect(String(await serveFrozen(anon({ params: { path: 'talk-2026/_storybook/iframe.html' } })))).toBe('<script src="../../reveal/reveal.js"></script>')
+  })
+
+  it('refuses a closed deck of a published bundle, and never serves the mark', async () => {
+    await publishedDeck('private')
+    await useDeckMeta().update('talk', { frozenBundle: 'talk-2026' })
+    publish(JSON.stringify({ base, previous: [], pending: [] }))
+    await expect(page()).rejects.toMatchObject({ statusCode: 401 })
+    await useDeckMeta().update('talk', { status: 'public' })
+    await expect(serveFrozen(anon({ params: { path: 'talk-2026/static-base' } }))).rejects.toMatchObject({ statusCode: 404 })
+    await expect(serveFrozen(anon({ params: { path: 'talk-2026/static-base/index.html' } }))).rejects.toMatchObject({ statusCode: 404 })
   })
 })
