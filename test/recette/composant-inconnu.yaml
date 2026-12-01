@@ -1,0 +1,13 @@
+title: Cadre d'un composant inconnu dans l'aperçu de l'éditeur
+decks:
+  - slug: recette-composant-inconnu
+    file: test/recette/decks/recette-composant-inconnu.md
+questions:
+  - id: cadre-au-repos
+    account: editor
+    page: /edit/recette-composant-inconnu
+    question: Le cadre pointillé du bloc et de la mention inconnus se repère-t-il, sans gêner la lecture du texte ?
+  - id: etiquette-au-survol
+    account: editor
+    page: /edit/recette-composant-inconnu
+    question: "Ouvrez la page et survolez le bloc dans l'aperçu : l'étiquette « Composant inconnu : Encart » se lit-elle ?"
