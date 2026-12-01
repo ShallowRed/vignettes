@@ -27,3 +27,4 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0022](0022-digest-of-a-publication-and-a-save.md) A publication and a save check the digest of the text they expect.
 - [0023](0023-publication-by-an-account-without-a-global-role.md) A publication by an account without a global role sets no access from its text.
 - [0024](0024-app-files-from-a-static-bucket.md) An instance whose router limits queued requests serves its app files from a static bucket.
+- [0025](0025-published-bundle-files-under-a-secret-path.md) A published frozen bundle loads its files from the static bucket under a secret path.

@@ -26,7 +26,7 @@ Without bucket keys, the same routes read local folders: `.media/`, `.frozen/`, 
 
 ## Consequences
 
-- A private deck can be frozen and can cite uploaded images, and its files open only to the people who open the deck.
+- A private deck can be frozen and can cite uploaded images, and its files open only to the people who open the deck, except the files a published bundle page loads, which a secret path opens ([0025](0025-published-bundle-files-under-a-secret-path.md)).
 - Every file of the bucket goes through the process of the instance ([0004](0004-one-process-per-instance.md)), which reads it from the bucket at each request. A shared cache keeps the file of a deck only when that deck, or every deck that cites the image, is public (`Cache-Control: public`).
 - A refused image answers 404, the answer of an image that no deck cites, so that a visitor cannot tell which images exist.
 - We serve the files of public decks from a public bucket through a CDN if passing them through the process slows the instance down; the files of the other decks stay behind their routes.

@@ -52,6 +52,19 @@ The build then writes the app files to the bucket and fails when a write fails. 
 
 To serve the app files from the container again, remove `NUXT_APP_CDN_URL` and deploy: a restart keeps the address the build holds.
 
+### Publish a frozen bundle
+
+A published bundle page loads its files from the static bucket, under a secret path ([0025](decisions/0025-published-bundle-files-under-a-secret-path.md)).
+
+1. Create an IAM application with an API key for publishing, with `ObjectStorageObjectsRead` and `ObjectStorageObjectsWrite` on the project of each bucket, and add to the policy of the static bucket a statement that lets it write, delete and list `frozen/*`. Keep its key out of the instance: the container never publishes.
+2. Publish with the variables of the instance and the publication key, as `STATIC_PUBLISH_S3_ACCESS_KEY_ID` and `STATIC_PUBLISH_S3_SECRET_ACCESS_KEY`:
+
+```sh
+mise run freeze:push -- <bundle>
+```
+
+The command writes a pending mark, the bundle to the private bucket, its loaded files to the static bucket, then the mark that names their address; a run that stops halfway leaves the bundle served from the private bucket, and the same command finishes it. `--revoke` also removes the loaded files of the previous publication, which the tabs open on it still use: run it when a person loses access to the deck.
+
 ## Create the GitHub OAuth app
 
 In GitHub, under Settings, Developer settings, OAuth Apps, create an app with the homepage `https://<app>.osc-fr1.scalingo.io` and the authorization callback URL `https://<app>.osc-fr1.scalingo.io/auth/github`. With a custom domain, both use that domain. Generate a client secret.

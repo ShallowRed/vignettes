@@ -1,6 +1,8 @@
 // The static bucket: a public bucket that serves the app files of an instance
-// whose router limits the requests a container may queue. Its directories,
-// the address of its objects and their headers.
+// whose router limits the requests a container may queue, and the files a
+// published frozen bundle loads. Its directories, the address of its objects
+// and their headers.
+import { DECK_ASSET_PREFIXES } from '@vignettes/core/deck-assets'
 
 /** The directory of `.output/public` that holds the build, and that of the fonts of @nuxt/fonts. */
 export const BUILD_DIR = '_nuxt'
@@ -47,6 +49,9 @@ export function buildManifestKey(buildId: string): string {
   return `${BUILD_DIR}/builds/meta/${buildId}.json`
 }
 
+/** The `Cache-Control` of a file whose name changes with its content: a build file, or a loaded file under its secret path. */
+const IMMUTABLE = 'public, max-age=31536000, immutable'
+
 /** The build manifest Nuxt polls to detect a newer build: its name carries no hash. */
 const LATEST_BUILD = `${BUILD_DIR}/builds/latest.json`
 
@@ -62,7 +67,7 @@ export function cacheControlOf(key: string): string {
     return 'no-cache'
   if (path.startsWith(`${PUBLIC_FONTS_DIR}/`))
     return 'public, max-age=86400'
-  return 'public, max-age=31536000, immutable'
+  return IMMUTABLE
 }
 
 /**
@@ -78,4 +83,78 @@ export function unservedReferences(css: string): string[] {
       outside.add(ref!)
   }
   return [...outside]
+}
+
+/** The directories of a frozen bundle whose files its page loads, beside its `_nuxt/*.css`. */
+const LOADED_BUNDLE_DIRS = [FONTS_DIR, 'reveal', 'themes', '_storybook', ...DECK_ASSET_PREFIXES]
+
+/**
+ * Whether a file of a frozen bundle goes to the static bucket when the bundle
+ * is published: a file its page loads. The page itself, the build manifests and
+ * the source of the deck stay in the private bucket, behind the access gate.
+ */
+export function isLoadedBundleFile(path: string): boolean {
+  const key = staticObjectKey(path)
+  if (key.startsWith(`${BUILD_DIR}/`))
+    return !key.slice(BUILD_DIR.length + 1).includes('/') && key.endsWith('.css')
+  return LOADED_BUNDLE_DIRS.some(dir => key.startsWith(`${dir}/`))
+}
+
+/**
+ * The publication mark of a frozen bundle, kept in the private bucket beside
+ * the bundle. `base` is the address of its loaded files in the static bucket,
+ * or null while a publication runs or after it failed: the route then serves
+ * the whole bundle from the private bucket. `previous` and `pending` hold the
+ * secret paths still present in the static bucket, so that a publication that
+ * stops halfway leaves none of them unknown.
+ */
+export interface PublicationMark {
+  base: string | null
+  previous: string[]
+  pending: string[]
+}
+
+/** The name of the publication mark inside the folder of its bundle. */
+export const PUBLICATION_MARK = 'static-base'
+
+const SECRET_PATH = /^[\w-]{22}$/
+
+/** 128 random bits in base64url: the secret path of one publication. */
+export function newSecretPath(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+}
+
+/** The secret path a mark serves its loaded files under, or none while it is pending. */
+export function secretPathOf(mark: PublicationMark): string | undefined {
+  return mark.base?.replace(/\/$/, '').split('/').pop()
+}
+
+/** The object key of the loaded files of a publication in the static bucket. */
+export function publishedKey(secretPath: string, path: string): string {
+  return `frozen/${secretPath}/${staticObjectKey(path)}`
+}
+
+/** A mark read back, or none when it is not a mark: an https address under `frozen/<secret path>/` or null, and lists of secret paths. */
+export function parsePublicationMark(text: string): PublicationMark | undefined {
+  let mark: Partial<Record<keyof PublicationMark, unknown>>
+  try {
+    mark = JSON.parse(text)
+  }
+  catch {
+    return undefined
+  }
+  if (typeof mark !== 'object' || mark === null)
+    return undefined
+  const isPaths = (value: unknown): value is string[] => Array.isArray(value) && value.every(path => typeof path === 'string' && SECRET_PATH.test(path))
+  const pending = mark.pending ?? []
+  if (!isPaths(mark.previous) || !isPaths(pending))
+    return undefined
+  if (mark.base === null)
+    return { base: null, previous: mark.previous, pending }
+  const base = staticBase(typeof mark.base === 'string' ? mark.base : undefined)
+  const secretPath = base?.split('/').pop() ?? ''
+  if (!base || !base.endsWith(`/frozen/${secretPath}`) || !SECRET_PATH.test(secretPath))
+    return undefined
+  return { base: `${base}/`, previous: mark.previous, pending }
 }
