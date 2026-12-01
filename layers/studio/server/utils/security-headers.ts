@@ -1,5 +1,5 @@
 import { LOCAL_HTTP_HOSTS } from '@vignettes/core/deck'
-import { BUILD_DIR, FONTS_DIR, staticBase } from '../../shared/storage/static-s3.ts'
+import { BUILD_DIR, FONTS_DIR, PUBLIC_FONTS_DIR, staticBase } from '../../shared/storage/static-s3.ts'
 
 /**
  * The directives of every response. The studio frames its own pages: to let
@@ -52,17 +52,18 @@ const LOCAL = LOCAL_HTTP_HOSTS.map(host => `http://${host}:*`).join(' ')
 /** The paths of the static origin a page loads its build and its fonts from. */
 export interface StaticAssetSources {
   build: string
-  fonts: string
+  fonts: string[]
 }
 
 /**
  * The sources of the static origin, when the build serves its files from one
- * (`app.cdnURL`): the build directory under that URL, and the fonts directory
- * next to it, where the stylesheets of @nuxt/fonts point (`../_fonts/`).
+ * (`app.cdnURL`): the build directory under that URL, and the two fonts
+ * directories the stylesheets of @nuxt/fonts point to, `../_fonts/` and
+ * `../themes/dsfr/fonts/`.
  */
 export function staticAssetSources(cdnURL: string | undefined): StaticAssetSources | undefined {
   const base = staticBase(cdnURL)
-  return base ? { build: `${base}/${BUILD_DIR}/`, fonts: `${base}/${FONTS_DIR}/` } : undefined
+  return base ? { build: `${base}/${BUILD_DIR}/`, fonts: [`${base}/${FONTS_DIR}/`, `${base}/${PUBLIC_FONTS_DIR}/`] } : undefined
 }
 
 /**
@@ -79,13 +80,15 @@ export function staticAssetSources(cdnURL: string | undefined): StaticAssetSourc
  * which it calls by `fetch` and whose scripts it never loads. When the build
  * serves its files from a static origin, the page loads its scripts, its
  * stylesheets and the build manifests from the build directory there, and its
- * fonts from `/_fonts/` there: the sources name these paths only.
+ * fonts from the fonts directories there: the sources name these paths only.
+ * Firefox checks a `<link rel="prefetch">` against `default-src`, which names
+ * the build directory too.
  */
 export function pagePolicy(nonce: string, telemetryOrigins: string[], staticSources?: StaticAssetSources): string {
   const build = staticSources ? [staticSources.build] : []
-  const fonts = staticSources ? [staticSources.fonts] : []
+  const fonts = staticSources ? staticSources.fonts : []
   return [
-    'default-src \'self\'',
+    ['default-src', '\'self\'', ...build].join(' '),
     ['script-src', '\'self\'', ...build, `'nonce-${nonce}'`, ...Object.values(SPEAKER_VIEW_SCRIPT_HASHES).map(hash => `'${hash}'`), '\'unsafe-eval\''].join(' '),
     ['style-src', '\'self\'', ...build, '\'unsafe-inline\''].join(' '),
     `img-src 'self' data: blob: https: ${LOCAL}`,
