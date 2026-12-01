@@ -1,6 +1,6 @@
 import type { DeckProblem } from '@vignettes/core/deck'
 import { readdirSync, readFileSync } from 'node:fs'
-import { checkDeck, checkDeckFiles, checkDeckWrite, componentMentions, DeckWriteError, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, parserIdFor, prepareDeckWrite, PROBLEM_CODES, problemCode, registerDeckComponents, resetDeckComponents, splitFrontmatter, writtenComponentNames } from '@vignettes/core/deck'
+import { BLOCKING_CODES, blockingProblems, checkDeck, checkDeckFiles, checkDeckWrite, componentMentions, DeckWriteError, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, parserIdFor, prepareDeckWrite, PROBLEM_CODES, problemCode, registerDeckComponents, resetDeckComponents, splitFrontmatter, writtenComponentNames } from '@vignettes/core/deck'
 import { MAX_MEDIA_BYTES } from '@vignettes/core/media'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
@@ -228,5 +228,26 @@ describe('checkDeck and the checks of the editor and the render', () => {
       .toEqual(componentMentions(raw, unknownDeckComponents({ slides, metadata })).map(place))
     expect(problems.filter(problem => problem.check === 'frontmatter').map(problem => problem.line))
       .toEqual(listedFrontmatterProblems(raw, key => key).filter(problem => problem.severity === 'error').map(problem => problem.line))
+  })
+})
+
+describe('the problems that block a publication', () => {
+  it('names the codes of severity error', () => {
+    expect([...BLOCKING_CODES].sort()).toEqual(['frontmatter', 'layout-behind-needs-image', 'layout-missing-source', 'malformed', 'refused', 'unclosed'])
+  })
+
+  it('keeps the errors alone', () => {
+    const raw = '---\ntitle: T\n---\n\n## Slide\n\n::Columns\nText\n\n::Unknown\nText\n::\n'
+    const problems = checkDeck(raw)
+    expect(problems.map(problem => problem.severity)).toEqual(expect.arrayContaining(['error', 'warning']))
+    expect(blockingProblems(problems).map(problemCode)).toEqual(['unclosed'])
+  })
+
+  it('gives each error of checkDeck a blocking code', () => {
+    const raw = '---\ntitle: [\n---\n\n## A\n\n:layout{media="right"}\n\n[link](javascript:alert(1))\n\n::Columns\n'
+    const errors = blockingProblems(checkDeck(raw))
+    expect(errors.length).toBeGreaterThan(0)
+    for (const problem of errors)
+      expect(BLOCKING_CODES).toContain(problemCode(problem))
   })
 })

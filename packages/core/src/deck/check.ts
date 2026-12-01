@@ -79,6 +79,21 @@ const LAYOUT_SEVERITIES: Record<LayoutMention['kind'], DeckProblemSeverity> = {
   'behind-needs-image': 'error',
 }
 
+/** The checks of `checkDeck` other than the layout, which has a severity per case. */
+type TextCheck = Exclude<DeckProblem['check'], 'layout' | typeof DECK_FILE_CHECKS[number]>
+
+/** The severity of each check of `checkDeck`, which decides whether it blocks a publication. */
+const TEXT_SEVERITIES: Record<TextCheck, DeckProblemSeverity> = {
+  'frontmatter': 'error',
+  'unknown-theme': 'info',
+  'malformed': 'error',
+  'component-attribute': 'warning',
+  'unclosed': 'error',
+  'refused': 'error',
+  'legacy': 'info',
+  'unknown-component': 'warning',
+}
+
 /** The public name of each problem, by its check, and by its case for a layout. */
 export const PROBLEM_CODES: Record<Exclude<DeckProblem['check'], 'layout'>, string> & { layout: Record<LayoutMention['kind'], string> } = {
   'malformed': 'malformed',
@@ -112,6 +127,17 @@ export const PROBLEM_CODES: Record<Exclude<DeckProblem['check'], 'layout'>, stri
 
 export function problemCode(problem: DeckProblem): string {
   return problem.check === 'layout' ? PROBLEM_CODES.layout[problem.kind] : PROBLEM_CODES[problem.check]
+}
+
+/** The codes of the problems of `checkDeck` that block a publication: those of severity `error`. */
+export const BLOCKING_CODES: readonly string[] = [
+  ...Object.entries(TEXT_SEVERITIES).filter(([, severity]) => severity === 'error').map(([check]) => PROBLEM_CODES[check as TextCheck]),
+  ...Object.entries(LAYOUT_SEVERITIES).filter(([, severity]) => severity === 'error').map(([kind]) => PROBLEM_CODES.layout[kind as LayoutMention['kind']]),
+]
+
+/** The problems that block a publication or a push: those of severity `error`. */
+export function blockingProblems<P extends { severity: DeckProblemSeverity }>(problems: readonly P[]): P[] {
+  return problems.filter(problem => problem.severity === 'error')
 }
 
 /**
@@ -149,15 +175,15 @@ function unknownThemes(raw: string): UnknownTheme[] {
 export function checkDeck(raw: string): DeckProblem[] {
   const unknown = writtenComponentNames(raw).filter(name => !deckComponentNamed(name))
   const problems: DeckProblem[] = [
-    ...frontmatterProblems(raw).map(problem => ({ ...problem, check: 'frontmatter' as const, severity: 'error' as const })),
-    ...unknownThemes(raw).map(theme => ({ ...theme, check: 'unknown-theme' as const, severity: 'info' as const })),
-    ...malformedAttributeMentions(raw).map(mention => ({ ...mention, check: 'malformed' as const, severity: 'error' as const })),
-    ...componentAttributeIssues(raw).map(issue => ({ ...issue, check: 'component-attribute' as const, severity: 'warning' as const })),
-    ...unclosedBlocks(raw).map(block => ({ ...block, check: 'unclosed' as const, severity: 'error' as const })),
-    ...attributeMentions(raw).map(mention => ({ ...mention, check: 'refused' as const, severity: 'error' as const })),
+    ...frontmatterProblems(raw).map(problem => ({ ...problem, check: 'frontmatter' as const, severity: TEXT_SEVERITIES.frontmatter })),
+    ...unknownThemes(raw).map(theme => ({ ...theme, check: 'unknown-theme' as const, severity: TEXT_SEVERITIES['unknown-theme'] })),
+    ...malformedAttributeMentions(raw).map(mention => ({ ...mention, check: 'malformed' as const, severity: TEXT_SEVERITIES.malformed })),
+    ...componentAttributeIssues(raw).map(issue => ({ ...issue, check: 'component-attribute' as const, severity: TEXT_SEVERITIES['component-attribute'] })),
+    ...unclosedBlocks(raw).map(block => ({ ...block, check: 'unclosed' as const, severity: TEXT_SEVERITIES.unclosed })),
+    ...attributeMentions(raw).map(mention => ({ ...mention, check: 'refused' as const, severity: TEXT_SEVERITIES.refused })),
     ...layoutMentions(raw).map(mention => ({ ...mention, check: 'layout' as const, severity: LAYOUT_SEVERITIES[mention.kind] })),
-    ...legacyMentions(raw).map(mention => ({ ...mention, check: 'legacy' as const, severity: 'info' as const })),
-    ...componentMentions(raw, unknown).map(mention => ({ ...mention, check: 'unknown-component' as const, severity: 'warning' as const })),
+    ...legacyMentions(raw).map(mention => ({ ...mention, check: 'legacy' as const, severity: TEXT_SEVERITIES.legacy })),
+    ...componentMentions(raw, unknown).map(mention => ({ ...mention, check: 'unknown-component' as const, severity: TEXT_SEVERITIES['unknown-component'] })),
   ]
   return problems.sort((a, b) => a.line - b.line || a.column - b.column)
 }

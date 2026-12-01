@@ -6,7 +6,7 @@ import type { DeckAnswer, RemoteCall } from '../remote.ts'
 import type { CommandRun } from '../usage.ts'
 import type { CheckedProblem } from './check.ts'
 import { basename } from 'node:path'
-import { splitFrontmatter } from '@vignettes/core/deck'
+import { blockingProblems, splitFrontmatter } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
 import { MEDIA_REFUSALS } from '@vignettes/core/media'
 import manifest from '../../package.json' with { type: 'json' }
@@ -127,7 +127,7 @@ export const push: CommandRun = async ({ operands, options, environment, output,
     decks.push({ file, slug: slugs[index]!, folder: folderOf(file, local.raw, folderOption), local })
   }
 
-  const failed = decks.filter(deck => deck.local.problems.some(problem => problem.severity === 'error'))
+  const failed = decks.filter(deck => blockingProblems(deck.local.problems).length > 0)
   if (failed.length) {
     const results = decks.map(deck => ({
       file: deck.file,
