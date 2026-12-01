@@ -1,4 +1,5 @@
 import { LOCAL_HTTP_HOSTS } from '@vignettes/core/deck'
+import { BUILD_DIR, FONTS_DIR, staticBase } from '../../shared/storage/static-s3.ts'
 
 /**
  * The directives of every response. The studio frames its own pages: to let
@@ -48,6 +49,22 @@ export const SPEAKER_VIEW_SCRIPT_HASHES: Record<string, string> = {
  */
 const LOCAL = LOCAL_HTTP_HOSTS.map(host => `http://${host}:*`).join(' ')
 
+/** The paths of the static origin a page loads its build and its fonts from. */
+export interface StaticAssetSources {
+  build: string
+  fonts: string
+}
+
+/**
+ * The sources of the static origin, when the build serves its files from one
+ * (`app.cdnURL`): the build directory under that URL, and the fonts directory
+ * next to it, where the stylesheets of @nuxt/fonts point (`../_fonts/`).
+ */
+export function staticAssetSources(cdnURL: string | undefined): StaticAssetSources | undefined {
+  const base = staticBase(cdnURL)
+  return base ? { build: `${base}/${BUILD_DIR}/`, fonts: `${base}/${FONTS_DIR}/` } : undefined
+}
+
 /**
  * The policy of a rendered page. A deck embeds any https page (`::Iframe`, a
  * Storybook story) and any https image or video, and the editor previews the
@@ -59,18 +76,23 @@ const LOCAL = LOCAL_HTTP_HOSTS.map(host => `http://${host}:*`).join(' ')
  * `jitless`: hence `'unsafe-eval'`. Without it, zod catches the refused probe
  * and parses without its compiled path, and every page reports a violation.
  * A page reaches its own origin and the telemetry services of the instance,
- * which it calls by `fetch` and whose scripts it never loads.
+ * which it calls by `fetch` and whose scripts it never loads. When the build
+ * serves its files from a static origin, the page loads its scripts, its
+ * stylesheets and the build manifests from the build directory there, and its
+ * fonts from `/_fonts/` there: the sources name these paths only.
  */
-export function pagePolicy(nonce: string, telemetryOrigins: string[]): string {
+export function pagePolicy(nonce: string, telemetryOrigins: string[], staticSources?: StaticAssetSources): string {
+  const build = staticSources ? [staticSources.build] : []
+  const fonts = staticSources ? [staticSources.fonts] : []
   return [
     'default-src \'self\'',
-    `script-src 'self' 'nonce-${nonce}' ${Object.values(SPEAKER_VIEW_SCRIPT_HASHES).map(hash => `'${hash}'`).join(' ')} 'unsafe-eval'`,
-    'style-src \'self\' \'unsafe-inline\'',
+    ['script-src', '\'self\'', ...build, `'nonce-${nonce}'`, ...Object.values(SPEAKER_VIEW_SCRIPT_HASHES).map(hash => `'${hash}'`), '\'unsafe-eval\''].join(' '),
+    ['style-src', '\'self\'', ...build, '\'unsafe-inline\''].join(' '),
     `img-src 'self' data: blob: https: ${LOCAL}`,
-    'font-src \'self\' data:',
+    ['font-src', '\'self\'', ...fonts, 'data:'].join(' '),
     `media-src 'self' blob: https: ${LOCAL}`,
     `frame-src 'self' https: ${LOCAL}`,
-    ['connect-src', '\'self\'', ...telemetryOrigins].join(' '),
+    ['connect-src', '\'self\'', ...build, ...telemetryOrigins].join(' '),
     'worker-src \'self\' blob:',
     ...BASE_DIRECTIVES,
   ].join('; ')

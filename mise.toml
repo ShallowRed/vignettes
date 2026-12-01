@@ -264,6 +264,11 @@ flag "--dry-run"
 """
 run = "sh scripts/with-secrets.sh node scripts/upload-frozen.js \"$usage_name\" ${usage_dry_run:+--dry-run}"
 
+[tasks."measure:visit"]
+description = "Count the requests a first visit sends to an instance, on one HTTP/2 connection: mise run measure:visit -- <page url>... [--static <url>]"
+depends = [ "install" ]
+run = "node scripts/measure-visit.ts"
+
 [tasks."freeze:check"]
 description = "List the Storybook stories a deck embeds and flag the ones missing from a built Storybook: mise run freeze:check -- <deck.md> <storybook-dir>"
 depends = [ "install" ]

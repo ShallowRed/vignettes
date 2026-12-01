@@ -21,7 +21,7 @@ An instance runs as one process, one web container on Scalingo (`sc scale web:1`
 ## Consequences
 
 - Two editors of a deck always reach the same document, and the rate limits count every attempt.
-- The process bounds the throughput of the instance. On Scalingo, the router keeps a queue of 50 requests per web container and answers 503 to a request that arrives while it is full ([routing](https://doc.scalingo.com/platform/networking/public/routing)).
+- The process bounds the throughput of the instance. On Scalingo, the router keeps a queue of 50 requests per web container and answers 503 to a request that arrives while it is full ([routing](https://doc.scalingo.com/platform/networking/public/routing)). [0024](0024-app-files-from-a-static-bucket.md) serves the app files from a static bucket on such an instance.
 - During a deployment two containers run together for a short time, which the migrations handle with an advisory lock (see [0002](0002-storage-behind-ports.md)).
 
 ## Confirmation

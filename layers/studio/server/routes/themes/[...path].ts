@@ -3,12 +3,12 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import process from 'node:process'
 import { contentTypeOf } from '#shared/storage/content-types'
-import { isFrozenS3Configured } from '#shared/storage/frozen-s3'
+import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
 import { themeLocalPath, themeObjectKey } from '#shared/storage/themes-s3'
 import { GetObjectCommand } from '@aws-sdk/client-s3'
 import { serverConfig } from '../../utils/config'
-import { makeFrozenS3Client } from '../../utils/frozen-s3-client'
 import { fileUnder, requestPathSegments } from '../../utils/request-path'
+import { makeS3Client } from '../../utils/s3-client'
 
 /**
  * Tenant theme files: `/themes/<name>.css` and `/themes/<name>/assets/...`
@@ -24,9 +24,9 @@ export default defineEventHandler(async (event) => {
   const cfg = serverConfig().frozenS3
   let body: Buffer
   let contentType: string | undefined
-  if (isFrozenS3Configured(cfg)) {
+  if (isS3BucketConfigured(cfg)) {
     try {
-      const res = await makeFrozenS3Client(cfg).send(
+      const res = await makeS3Client(cfg).send(
         new GetObjectCommand({ Bucket: cfg.bucket, Key: themeObjectKey(cfg.themesPrefix, ...parts) }),
       )
       body = Buffer.from(await res.Body!.transformToByteArray())

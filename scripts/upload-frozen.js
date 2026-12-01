@@ -11,13 +11,13 @@ import { join, relative, sep } from 'node:path'
 import process from 'node:process'
 import { PutObjectCommand } from '@aws-sdk/client-s3'
 import { isDeckSlug } from '@vignettes/core/deck'
-import { makeFrozenS3Client } from '../layers/studio/server/utils/frozen-s3-client.ts'
+import { makeS3Client } from '../layers/studio/server/utils/s3-client.ts'
 import { contentTypeOf } from '../layers/studio/shared/storage/content-types.ts'
 import {
   frozenObjectKey,
   frozenS3ConfigFromEnv,
-  isFrozenS3Configured,
 } from '../layers/studio/shared/storage/frozen-s3.ts'
+import { isS3BucketConfigured } from '../layers/studio/shared/storage/s3-bucket.ts'
 
 function parseArgs(argv) {
   const args = { alias: undefined, dir: undefined, dryRun: false }
@@ -82,7 +82,7 @@ async function main() {
     return
   }
 
-  if (!isFrozenS3Configured(config)) {
+  if (!isS3BucketConfigured(config)) {
     console.error(
       '❌ Missing S3 configuration. Set NUXT_FROZEN_S3_BUCKET, NUXT_FROZEN_S3_ACCESS_KEY_ID '
       + 'and NUXT_FROZEN_S3_SECRET_ACCESS_KEY (via Infisical/direnv).',
@@ -90,7 +90,7 @@ async function main() {
     process.exit(1)
   }
 
-  const s3 = makeFrozenS3Client(config)
+  const s3 = makeS3Client(config)
   let done = 0
   for (const f of files) {
     const rel = relative(dir, f).split(sep).join('/')

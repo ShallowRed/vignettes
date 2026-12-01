@@ -16,9 +16,10 @@ import process from 'node:process'
 import { ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3'
 import { DECK_ASSET_PREFIXES, deckAssetKey } from '@vignettes/core/deck-assets'
 import { contentDir } from '@vignettes/nuxt/build/theme-registry'
-import { makeFrozenS3Client } from '../layers/studio/server/utils/frozen-s3-client.ts'
+import { makeS3Client } from '../layers/studio/server/utils/s3-client.ts'
 import { contentTypeOf } from '../layers/studio/shared/storage/content-types.ts'
-import { frozenS3ConfigFromEnv, isFrozenS3Configured } from '../layers/studio/shared/storage/frozen-s3.ts'
+import { frozenS3ConfigFromEnv } from '../layers/studio/shared/storage/frozen-s3.ts'
+import { isS3BucketConfigured } from '../layers/studio/shared/storage/s3-bucket.ts'
 
 const root = join(import.meta.dirname, '..')
 const apply = process.argv.includes('--apply')
@@ -29,11 +30,11 @@ if (!existsSync(assetsDir)) {
   process.exit(1)
 }
 const cfg = frozenS3ConfigFromEnv(process.env)
-if (!isFrozenS3Configured(cfg)) {
+if (!isS3BucketConfigured(cfg)) {
   console.error('✗ bucket credentials missing: run through `infisical run --env=prod -- ...`')
   process.exit(1)
 }
-const s3 = makeFrozenS3Client(cfg)
+const s3 = makeS3Client(cfg)
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

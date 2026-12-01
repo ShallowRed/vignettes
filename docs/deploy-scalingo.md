@@ -30,6 +30,28 @@ The example uses Scaleway Object Storage, whose endpoint and region (`https://s3
 1. Create a private bucket in `fr-par`, for the instances of this organisation alone ([0009](decisions/0009-one-instance-per-organisation.md)): the keys of the uploaded media and of the frozen bundles carry no prefix of instance. The app reads the objects with its keys and serves them itself under `/media`, `/themes` and `/frozen`.
 2. Create an IAM application with an API key, and give it a policy on the project of the bucket with the permission sets `ObjectStorageObjectsRead`, `ObjectStorageObjectsWrite` and `ObjectStorageBucketsRead` ([permission sets](https://www.scaleway.com/en/docs/iam/reference-content/permission-sets/)).
 
+## Serve the app files from a static bucket
+
+The Scalingo router queues at most 50 requests per web container and answers 503 beyond, and a first visit asks for more files at once. An instance whose pages fail that way serves its app files, the files of `_nuxt/` and `_fonts/`, from a second, public bucket ([0024](decisions/0024-app-files-from-a-static-bucket.md)).
+
+1. Create a bucket in `fr-par`, for example `<app>-static`.
+2. Create an IAM application with an API key for the build.
+3. Give the bucket a policy that lets everyone read its objects, without listing them, and lets the key of the build write `_nuxt/*` and `_fonts/*`, without deleting ([bucket policies](https://www.scaleway.com/en/docs/object-storage/access-control/bucket-policies/)). A bucket that has a policy refuses every action the policy does not allow, the owner's included.
+4. Give the bucket a CORS rule that allows `GET` and `HEAD` from the addresses of the studio and of the decks: the pages load their modules from it in CORS mode ([CORS](https://www.scaleway.com/en/docs/object-storage/access-control/cors/)).
+5. Set the variables and deploy at once, since Nuxt reads `NUXT_APP_CDN_URL` at build time and at run time:
+
+```sh
+sc env-set \
+  NUXT_APP_CDN_URL=https://<app>-static.s3.fr-par.scw.cloud/ \
+  NUXT_STATIC_S3_BUCKET=<app>-static \
+  NUXT_STATIC_S3_ACCESS_KEY_ID=<key id> \
+  NUXT_STATIC_S3_SECRET_ACCESS_KEY=<secret key>
+```
+
+The build then writes the app files to the bucket and fails when a write fails. The `web` process runs `scripts/static-check.ts` before the server: a bucket that answers 403 or 404 for the manifest of the build stops the start. After the deployment, `mise run measure:visit -- https://<studio>/login https://<decks>/slides/<slug> --static https://<app>-static.s3.fr-par.scw.cloud/` counts the requests that reach the container and those that fail, and checks that the bucket refuses its listing.
+
+To serve the app files from the container again, remove `NUXT_APP_CDN_URL` and deploy: a restart keeps the address the build holds.
+
 ## Create the GitHub OAuth app
 
 In GitHub, under Settings, Developer settings, OAuth Apps, create an app with the homepage `https://<app>.osc-fr1.scalingo.io` and the authorization callback URL `https://<app>.osc-fr1.scalingo.io/auth/github`. With a custom domain, both use that domain. Generate a client secret.

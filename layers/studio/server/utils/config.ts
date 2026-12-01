@@ -5,7 +5,8 @@ import type { SessionConfig } from 'h3'
 import type { DatabaseConfig } from '../db/config'
 import process from 'node:process'
 import { readRoleMap } from '#shared/access'
-import { frozenS3ConfigFromEnv, isFrozenS3Configured } from '#shared/storage/frozen-s3'
+import { frozenS3ConfigFromEnv } from '#shared/storage/frozen-s3'
+import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
 import { measuresAudience } from '#shared/telemetry/umami'
 import { readBundleConfig } from '@vignettes/freeze/bundle'
 import { readDatabaseConfig } from '../db/config'
@@ -134,7 +135,7 @@ export function sessionSettings(): SessionSettings {
  * other route.
  */
 export function productionConfigProblem(config: Pick<ServerConfig, 'database' | 'frozenS3' | 'origins'>): string | undefined {
-  if (config.database.driver === 'postgres' && !isFrozenS3Configured(config.frozenS3))
+  if (config.database.driver === 'postgres' && !isS3BucketConfigured(config.frozenS3))
     return 'NUXT_DATABASE_URL names a PostgreSQL server, and the bucket is not configured: set NUXT_FROZEN_S3_BUCKET, NUXT_FROZEN_S3_ACCESS_KEY_ID and NUXT_FROZEN_S3_SECRET_ACCESS_KEY.'
   const { studio, decks } = config.origins
   if (decks === null || studio === null)

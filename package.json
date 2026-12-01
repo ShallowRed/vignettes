@@ -12,7 +12,7 @@
     "dev:theme": "node scripts/build-themes.ts --watch",
     "build": "pnpm build:themes && nuxt build",
     "build:server": "NITRO_PRESET=node_server NODE_OPTIONS=--max-old-space-size=4096 pnpm build",
-    "scalingo-postbuild": "pnpm build:server",
+    "scalingo-postbuild": "pnpm build:server && node scripts/static-push.ts",
     "build:themes": "node scripts/build-theme-tokens.ts && node scripts/build-themes.ts",
     "build:theme": "node scripts/build-themes.ts",
     "generate": "pnpm build:themes && nuxt generate",
