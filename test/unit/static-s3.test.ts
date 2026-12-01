@@ -3,6 +3,11 @@ import { isS3BucketConfigured, s3BucketConfigFromEnv } from '../../layers/studio
 import {
   buildManifestKey,
   cacheControlOf,
+  isLoadedBundleFile,
+  newSecretPath,
+  parsePublicationMark,
+  publishedKey,
+  secretPathOf,
   STATIC_S3_ENV_PREFIX,
   staticBase,
   staticObjectKey,
@@ -88,5 +93,68 @@ describe('unservedReferences', () => {
 
   it('leaves a data url and a url of another host', () => {
     expect(unservedReferences('a{background:url(data:image/png;base64,AA)}b{background:url(//cdn.example.org/x.svg)}c{background:url(https://cdn.example.org/y.svg)}')).toEqual([])
+  })
+})
+
+// The folders and root files of the bundle of a published deck, recorded on
+// 2026-12-01 in the private bucket of an instance, without their file names.
+const BUNDLE_LAYOUT = {
+  loaded: ['_fonts/a.woff2', '_nuxt/a.css', '_storybook/iframe.html', '_storybook/assets/a.js', '_storybook/sb-addons/a.js', '_storybook/sb-common-assets/a.woff2', '_storybook/sb-manager/a.js', 'images/a.png', 'pictograms/digital/a.svg', 'reveal/reveal.js', 'themes/dsfr/a.css'],
+  kept: ['_nuxt/builds/latest.json', '_nuxt/builds/meta/a.json', 'apple-touch-icon.png', 'favicon.svg', 'scaled-frame.js', 'slides/talk--standalone/index.html', 'source/talk.md', 'source/provenance.json', 'static-base'],
+}
+
+describe('isLoadedBundleFile', () => {
+  it('takes the files of each folder a bundle page loads from', () => {
+    for (const path of [...BUNDLE_LAYOUT.loaded, 'backgrounds/b.svg'])
+      expect(isLoadedBundleFile(path), path).toBe(true)
+  })
+
+  it('leaves the page, the build manifests, the source of the deck and the root files to the private bucket', () => {
+    for (const path of [...BUNDLE_LAYOUT.kept, '_nuxt/a.js'])
+      expect(isLoadedBundleFile(path), path).toBe(false)
+  })
+})
+
+describe('publishedKey', () => {
+  it('puts a loaded file under the secret path', () => {
+    expect(publishedKey('s1', '/reveal/reveal.js')).toBe('frozen/s1/reveal/reveal.js')
+  })
+})
+
+describe('newSecretPath', () => {
+  it('draws 128 bits, in base64url', () => {
+    const path = newSecretPath()
+    expect(path).toMatch(/^[\w-]{22}$/)
+    expect(newSecretPath()).not.toBe(path)
+  })
+})
+
+describe('parsePublicationMark', () => {
+  const s1 = 'a'.repeat(22)
+  const s2 = 'b'.repeat(22)
+
+  it('reads the address and the secret paths of a mark', () => {
+    const mark = parsePublicationMark(`{"base":"https://s.example.org/frozen/${s2}/","previous":["${s1}"]}`)
+    expect(mark).toEqual({ base: `https://s.example.org/frozen/${s2}/`, previous: [s1], pending: [] })
+    expect(secretPathOf(mark!)).toBe(s2)
+  })
+
+  it('reads a pending mark, which serves nothing from the static bucket', () => {
+    const mark = parsePublicationMark(`{"base":null,"previous":["${s1}"],"pending":["${s2}"]}`)
+    expect(mark).toEqual({ base: null, previous: [s1], pending: [s2] })
+    expect(secretPathOf(mark!)).toBeUndefined()
+  })
+
+  it.each([
+    'not json',
+    'null',
+    '[]',
+    `{"base":"http://s.example.org/frozen/${s2}/","previous":[]}`,
+    '{"base":"https://s.example.org/elsewhere/","previous":[]}',
+    '{"base":"https://s.example.org/frozen/short/","previous":[]}',
+    `{"base":"https://s.example.org/frozen/${s2}/"}`,
+    `{"base":"https://s.example.org/frozen/${s2}/","previous":["../x"]}`,
+  ])('reads none from %j', (text) => {
+    expect(parsePublicationMark(text)).toBeUndefined()
   })
 })

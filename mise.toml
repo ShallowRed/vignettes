@@ -256,13 +256,14 @@ flag "--no-upload"
 run = "sh scripts/with-secrets.sh node scripts/freeze.ts \"$usage_alias\" ${usage_storybook:+--storybook \"$usage_storybook\"} ${usage_theme:+--theme \"$usage_theme\"} ${usage_dry_run:+--dry-run} ${usage_no_upload:+--no-upload}"
 
 [tasks."freeze:push"]
-description = "Upload an already built bundle of .frozen/<name> to the bucket: mise run freeze:push -- <name> [--dry-run]"
+description = "Upload an already built bundle of .frozen/<name> to the bucket, and publish its loaded files with the publication key: mise run freeze:push -- <name> [--dry-run] [--revoke]"
 depends = [ "install" ]
 usage = """
 arg "<name>"
 flag "--dry-run"
+flag "--revoke"
 """
-run = "sh scripts/with-secrets.sh node scripts/upload-frozen.js \"$usage_name\" ${usage_dry_run:+--dry-run}"
+run = "sh scripts/with-secrets.sh node scripts/upload-frozen.js \"$usage_name\" ${usage_dry_run:+--dry-run} ${usage_revoke:+--revoke}"
 
 [tasks."measure:visit"]
 description = "Count the requests a first visit sends to an instance, on one HTTP/2 connection: mise run measure:visit -- <page url>... [--static <url>]"
