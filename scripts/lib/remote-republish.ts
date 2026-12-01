@@ -5,6 +5,8 @@
  * and not yet published is never overwritten silently.
  */
 
+import { parserIdFor, slideRanges, splitFrontmatter } from '@vignettes/core/deck'
+
 export interface RemoteDeckState {
   content: string
   from: 'draft' | 'published'
@@ -81,14 +83,12 @@ export async function loadRemoteDeck(deps: RemoteDeps, slug: string): Promise<Re
 }
 
 function titleOf(raw: string): string | null {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(raw)
-  const line = match?.[1].split(/\r?\n/).find(l => l.startsWith('title:'))
-  return line ? line.replace(/^title:\s*/, '').replace(/^["']|["']$/g, '') : null
+  const { title } = splitFrontmatter(raw).data
+  return typeof title === 'string' ? title : null
 }
 
 function slidesOf(raw: string): number {
-  const body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '')
-  return body.split(/\r?\n---\r?\n/).length
+  return slideRanges(raw, parserIdFor(splitFrontmatter(raw).data)).length
 }
 
 export async function planRemoteRepublish(
