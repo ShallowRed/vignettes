@@ -1,6 +1,6 @@
 import process from 'node:process'
 import { sealSession } from 'h3'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getActor, getAppSession } from '../../layers/studio/server/utils/actor'
 import { useDeckMeta, usePermissionStore } from '../../layers/studio/server/utils/sources'
 import { useUserStore } from '../../layers/studio/server/utils/users'
@@ -71,5 +71,22 @@ describe('a session whose id names another login', () => {
 
   it('cannot open the collab socket', async () => {
     await expect(knock(await sessionCookie(7, 'eve'))).rejects.toMatchObject({ status: 401 })
+  })
+})
+
+describe('a session while the database does not answer', () => {
+  it('is anonymous, even for a login of the owners, and keeps its cookie', async () => {
+    process.env.NUXT_OWNER_LOGINS = 'boss'
+    await seedAccount(1, 'boss', 'viewer')
+    const getAccount = vi.spyOn(useUserStore(), 'getAccount').mockRejectedValue(new Error('database unreachable'))
+    try {
+      const event = asUser(1, 'boss')
+      await expect(getActor(event)).resolves.toEqual({ role: 'anonymous' })
+      expect(event.sessionCleared).not.toBe(true)
+    }
+    finally {
+      getAccount.mockRestore()
+      delete process.env.NUXT_OWNER_LOGINS
+    }
   })
 })

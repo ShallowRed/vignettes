@@ -1,8 +1,7 @@
 import type { AppSession, Role, TokenScope } from '#shared/access'
 import type { H3Event } from 'h3'
-import { resolveRole } from '#shared/access'
 import { unsealSession } from 'h3'
-import { serverConfig, sessionSettings } from './config'
+import { sessionSettings } from './config'
 import { requestSide } from './deck-origin'
 import { viewPassIdentity } from './deck-pass'
 import { authenticatePersonalToken, personalTokenActor } from './personal-token'
@@ -50,9 +49,9 @@ const ANONYMOUS: Actor = { role: 'anonymous' }
 /**
  * The actor of a session identity, its role read from the database. `null` for
  * a stale session: its account is removed, or its id names another login, or
- * the account ended its sessions after this one opened (logout, role change). An
- * unreachable database falls back to the env login map, never to the role
- * sealed in the session, so a revoked privilege cannot survive via a stale cookie.
+ * the account ended its sessions after this one opened (logout, role change).
+ * Anonymous while the database does not answer, so that a lowered role cannot
+ * come back from the env login map or the session; the cookie stays.
  */
 async function resolveActor(user: SessionUser | undefined): Promise<Actor | null> {
   if (!user?.id)
@@ -62,7 +61,7 @@ async function resolveActor(user: SessionUser | undefined): Promise<Actor | null
     account = await useUserStore().getAccount(user.id)
   }
   catch {
-    return { id: user.id, login: user.login, role: resolveRole(user.login, serverConfig().roleMap) }
+    return ANONYMOUS
   }
   if (!account || account.login !== user.login || account.sessionVersion !== (user.sessionVersion ?? 0))
     return null

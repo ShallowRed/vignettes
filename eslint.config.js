@@ -24,13 +24,26 @@ const UMAMI_SENDER = {
   importNames: ['sendToUmami'],
   message: 'Send an event to Umami through track() of layers/studio/src/composables/useStudioEvent.ts, declared in layers/studio/shared/telemetry/events.ts.',
 }
-const UMAMI_SENDER_HOME = ['layers/studio/src/composables/useStudioEvent.ts', 'site/app/plugins/page-views.client.ts']
+const UMAMI_SENDER_HOME = ['layers/studio/src/composables/useStudioEvent.ts']
+
+const STRUCTURED_YJS_BINDING = {
+  group: ['@tiptap/extension-collaboration', '@tiptap/y-tiptap', 'y-prosemirror'],
+  message: 'Every editing mode writes into the Markdown text of the deck through the CodeMirror view (docs/decisions/0011-markdown-text-is-the-source.md): a Yjs binding of another structure would hold a second source.',
+}
+
+const SITE_HOME = ['site/**']
+const SITE_UMAMI_SENDER = 'site/app/plugins/page-views.client.ts'
+const STUDIO_FOR_SITE = {
+  regex: 'layers/studio/(?!src/(utils/(ui-themes|page-view)(\\.ts)?|components/VignettesIcon\\.vue)$)',
+  message: 'The site reads three script modules of the studio layer: utils/ui-themes.ts, utils/page-view.ts and components/VignettesIcon.vue. Move a module both use to a package of packages/.',
+}
 
 const DOMAIN_IO = [
   MDC_READER,
   DATABASE_DRIVER,
   ERROR_TRACKING_SDK,
   UMAMI_SENDER,
+  STRUCTURED_YJS_BINDING,
   { group: ['h3'], message: 'shared/ is the framework-free domain: move request handling to server/utils/.' },
   { group: ['@aws-sdk/*'], message: 'shared/ has no I/O: place the S3 access in server/utils/.' },
   { group: ['node:*'], message: 'shared/ runs on the client and the server: take the value as an argument from an entry point.' },
@@ -174,28 +187,28 @@ export default antfu({
   files: ['**/*.{js,ts,vue}'],
   ignores: [...MDC_HOME, ...DRIVER_HOME],
   rules: {
-    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, UMAMI_SENDER] }],
+    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, UMAMI_SENDER, STRUCTURED_YJS_BINDING] }],
   },
 }, {
   files: EXTENSION_PACKAGE_HOME,
   rules: {
-    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, UMAMI_SENDER, EXTENSION_PACKAGE] }],
+    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, UMAMI_SENDER, STRUCTURED_YJS_BINDING, EXTENSION_PACKAGE] }],
   },
 }, {
   files: SDK_HOME,
   rules: {
-    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, UMAMI_SENDER] }],
+    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, UMAMI_SENDER, STRUCTURED_YJS_BINDING] }],
   },
 }, {
   files: DRIVER_HOME,
   rules: {
-    'no-restricted-imports': ['error', { patterns: [MDC_READER, ERROR_TRACKING_SDK, UMAMI_SENDER] }],
+    'no-restricted-imports': ['error', { patterns: [MDC_READER, ERROR_TRACKING_SDK, UMAMI_SENDER, STRUCTURED_YJS_BINDING] }],
   },
 }, {
   files: MDC_HOME,
   ignores: DRIVER_TESTS,
   rules: {
-    'no-restricted-imports': ['error', { patterns: [DATABASE_DRIVER, ERROR_TRACKING_SDK, UMAMI_SENDER] }],
+    'no-restricted-imports': ['error', { patterns: [DATABASE_DRIVER, ERROR_TRACKING_SDK, UMAMI_SENDER, STRUCTURED_YJS_BINDING] }],
   },
 }, {
   files: ['layers/studio/server/**'],
@@ -253,7 +266,18 @@ export default antfu({
 }, {
   files: UMAMI_SENDER_HOME,
   rules: {
-    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK] }],
+    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING] }],
+  },
+}, {
+  files: SITE_HOME,
+  ignores: [SITE_UMAMI_SENDER],
+  rules: {
+    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, UMAMI_SENDER, STRUCTURED_YJS_BINDING, STUDIO_FOR_SITE] }],
+  },
+}, {
+  files: [SITE_UMAMI_SENDER],
+  rules: {
+    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, STUDIO_FOR_SITE] }],
   },
 }, {
   files: ['packages/cli/src/**'],
