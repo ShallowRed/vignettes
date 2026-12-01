@@ -172,7 +172,7 @@ The interface themes set the colors, the radius and the typeface of the studio, 
 The site reads the same files by relative path: `site/nuxt.config.ts` and `site/app/app.css` import the three CSS files, and its composable `useUiTheme`, its header menu and its plugin `ui-theme.ts` import `ui-themes.ts`. The build of the site made from `staging` opens the menu with `NUXT_PUBLIC_UI_TRIALS`; since the pages are static files, a script in the head reads the cookie and sets the theme before the first paint. Whoever moves or renames one of these files in `layers/studio/src/` updates the imports of the site.
 
 ### Features on trial
-`TRIAL_FEATURES` of `layers/studio/shared/trials/index.ts` lists the features on trial. `layers/studio/server/plugins/trials.ts` opens them where the acceptance kit opens, in development and on staging, and `useTrial(feature)` tells the studio whether a feature opens. A feature leaves the list when it ships to everyone.
+`TRIAL_FEATURES` of `layers/studio/shared/trials/index.ts` lists the features on trial. `layers/studio/server/plugins/trials.ts` opens them where the acceptance kit opens, in development and on staging, and on an instance that names them in `NUXT_TRIALS` ([0017](decisions/0017-features-on-trial-per-environment.md)), and `useTrial(feature)` tells the studio whether a feature opens. A feature leaves the list when it ships to everyone.
 
 ## Build
 

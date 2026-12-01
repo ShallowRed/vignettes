@@ -13,3 +13,12 @@ export const TRIAL_FEATURES = [
 ] as const
 
 export type TrialFeature = typeof TRIAL_FEATURES[number]
+
+/**
+ * The features on trial that an instance opens by `NUXT_TRIALS`, a list of
+ * names separated by commas: a name outside `TRIAL_FEATURES` opens nothing.
+ */
+export function readTrials(value: string | undefined): TrialFeature[] {
+  const names = new Set((value ?? '').split(',').map(name => name.trim()))
+  return TRIAL_FEATURES.filter(feature => names.has(feature))
+}
