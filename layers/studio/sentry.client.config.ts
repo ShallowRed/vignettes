@@ -12,5 +12,8 @@ if (dsn) {
     ignoreErrors: ['ResizeObserver loop', 'Failed to fetch', 'NetworkError when attempting', 'Load failed', 'AbortError'],
     denyUrls: [/^chrome-extension:\/\//, /^moz-extension:\/\//, /^safari-web-extension:\/\//],
     beforeSend: event => scrubErrorEvent(event),
+    // The browser follows the sampling the server writes in the page: its
+    // transactions would carry the address of the page.
+    beforeSendTransaction: () => null,
   })
 }

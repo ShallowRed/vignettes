@@ -1,7 +1,8 @@
 import * as Sentry from '@sentry/nuxt'
-import { ERROR_TRACKING_DEFAULTS, isRequestRefusal, scrubErrorEvent } from './shared/error-tracking'
+import { ERROR_TRACKING_DEFAULTS, isRequestRefusal, readTracesSampleRate, scrubErrorEvent, scrubTransactionEvent, tracesSampler } from './shared/error-tracking'
 
-const { dsn, environment } = useRuntimeConfig().public.errorTracking
+const { dsn, environment, tracesSampleRate } = useRuntimeConfig().public.errorTracking
+const rate = readTracesSampleRate(tracesSampleRate)
 
 if (dsn) {
   Sentry.init({
@@ -10,5 +11,7 @@ if (dsn) {
     environment: environment || undefined,
     includeServerName: false,
     beforeSend: (event, hint) => isRequestRefusal(hint.originalException) ? null : scrubErrorEvent(event),
+    tracesSampler: context => tracesSampler(context, rate),
+    beforeSendTransaction: event => scrubTransactionEvent(event),
   })
 }

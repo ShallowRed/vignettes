@@ -1,6 +1,7 @@
 import type { AppSession, Role, TokenScope } from '#shared/access'
 import type { H3Event } from 'h3'
 import { unsealSession } from 'h3'
+import { measureActorRead } from './actor-read'
 import { sessionSettings } from './config'
 import { requestSide } from './deck-origin'
 import { viewPassIdentity } from './deck-pass'
@@ -56,9 +57,10 @@ const ANONYMOUS: Actor = { role: 'anonymous' }
 async function resolveActor(user: SessionUser | undefined): Promise<Actor | null> {
   if (!user?.id)
     return ANONYMOUS
+  const id = user.id
   let account
   try {
-    account = await useUserStore().getAccount(user.id)
+    account = await measureActorRead(() => useUserStore().getAccount(id))
   }
   catch {
     return ANONYMOUS

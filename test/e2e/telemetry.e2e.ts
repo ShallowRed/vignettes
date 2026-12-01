@@ -100,6 +100,12 @@ test('the privacy page states the retention period an instance sets', async ({ p
   await expect(page.getByText(/\d+ (jours?|days?)/)).toHaveCount(0)
 })
 
+test('the privacy page states the traces of an instance that sends them', async ({ page }) => {
+  await collectPageViews(page)
+  await page.goto(`${STUDIO}/confidentialite`)
+  await expect(page.getByText(/(modèle de la route|template of the route)/)).toBeVisible()
+})
+
 test('an error of a page reaches the error tracker without the query of the page', async ({ page }) => {
   await collectPageViews(page)
   const envelopes: string[] = []

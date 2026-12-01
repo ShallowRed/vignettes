@@ -13,7 +13,8 @@
     "errors": {
       "title": "Error tracking",
       "collected": "When an error occurs, a technical report is sent to GlitchTip, an open source tool hosted by the operator of the service, so that we can fix it. The report contains the error message, the address of the page, your truncated IP address, your browser and your system. It contains neither your account nor your cookies, but an error message may quote an excerpt of a presentation.",
-      "retention": "These reports are kept for {n} day. | These reports are kept for {n} days."
+      "traces": "For a share of the requests, the server also sends GlitchTip the template of the route called, its status code and the duration of its steps, without the address of the page, your IP address or your account.",
+      "retention": "This data is kept for {n} day. | This data is kept for {n} days."
     },
     "cookies": {
       "title": "Cookies",

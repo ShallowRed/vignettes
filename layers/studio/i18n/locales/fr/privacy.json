@@ -13,7 +13,8 @@
     "errors": {
       "title": "Suivi des erreurs",
       "collected": "Quand une erreur se produit, un rapport technique est envoyé à GlitchTip, un outil libre hébergé par l'exploitant du service, pour que nous puissions la corriger. Le rapport contient le message d'erreur, l'adresse de la page, votre adresse IP tronquée, votre navigateur et votre système. Il ne contient ni votre compte ni vos cookies, mais un message d'erreur peut citer un extrait de présentation.",
-      "retention": "Ces rapports sont conservés {n} jour. | Ces rapports sont conservés {n} jours."
+      "traces": "Le serveur envoie aussi à GlitchTip, pour une partie des requêtes, le modèle de la route appelée, son code de réponse et la durée de ses étapes, sans l'adresse de la page, ni votre adresse IP, ni votre compte.",
+      "retention": "Ces données sont conservées {n} jour. | Ces données sont conservées {n} jours."
     },
     "cookies": {
       "title": "Cookies",

@@ -24,7 +24,7 @@ A session holds the identity of its account, its id, its login and the `sessionV
 - Each request that carries a session or a token reads one row of `users`.
 - When the database does not answer, `resolveActor` treats the request as anonymous and keeps the cookie: neither `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS` nor the role sealed in the session gives back a lowered role. The studio does little without its database ([0007](0007-content-in-the-database.md)), so this costs the people signed in nothing more during an outage.
 - A collaboration socket already open keeps its connection until it reconnects, since the server checks the session when the socket opens.
-- We revise this decision if a measure of the response time of the server shows that the read of the role weighs on it; for this measure, we send the traces of the server requests to GlitchTip in a pull request that [issue 33](https://github.com/ShallowRed/vignettes/issues/33) tracks.
+- We revise this decision if a measure of the response time of the server shows that the read of the role weighs on it: the traces that the server sends to GlitchTip carry the span `actor.read` around each read of the role, inside the time of its route.
 - A new guard reads the role from the actor that `getActor` or `getDeckActor` returns.
 
 ## Confirmation
@@ -32,3 +32,7 @@ A session holds the identity of its account, its id, its login and the `sessionV
 - `test/unit/session-lifetime.test.ts` checks that a change of role ends the sessions of the account, `test/unit/stale-session.test.ts` that the session of a removed account or of another login is anonymous, `test/unit/personal-token.test.ts` that a token follows a lowered role from the next request, and `test/unit/user-store.test.ts` that `endSessions` and `setRole` raise the session version, on each adapter, in error in the CI.
 - `test/unit/stale-session.test.ts` also checks that a session is anonymous while the database does not answer, even for a login of `NUXT_OWNER_LOGINS`, in error in the CI.
 - No lint rule refuses a read of the role from the session: the reviewer checks it by hand.
+
+## Open questions
+
+- Who reads the span `actor.read` in GlitchTip, and when, and which share of the time of a route makes us reopen this decision? Until we answer, we read it at each audit.
