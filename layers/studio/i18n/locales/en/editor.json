@@ -76,7 +76,8 @@
       "preview": "Preview",
       "previewTip": "The draft full screen, as it would be published",
       "presentVersionTip": "The live version, full screen",
-      "presentNeverPublished": "Publish the presentation to present it."
+      "presentNeverPublished": "Publish the presentation to present it.",
+      "unknownComponent": "Unknown component: {name}"
     },
     "typedText": {
       "changed": "This text was changed while you were typing",

@@ -26,6 +26,14 @@ describe('keepKnownComponents', () => {
     expect(keepKnownComponents(tree, [])).toEqual(root(el('p', [text('a '), el('span', [text('b')])])))
   })
 
+  it('names an unknown component for the author when it receives a label, a block with its label', () => {
+    const label = (name: string) => `Unknown: ${name}`
+    const tree = root(el('callout', [el('p', [text('a '), el('badge', [text('b')])])]))
+    expect(keepKnownComponents(tree, [], { label })).toEqual(root(el('div', [
+      el('p', [text('a '), el('span', [text('b')], { 'data-unknown-component': 'badge' })]),
+    ], { 'data-unknown-component': 'callout', 'data-unknown-label': 'Unknown: Callout' })))
+  })
+
   it('turns the named slots of an unknown component into its content', () => {
     const tree = root(el('callout', [el('template', [el('p', [text('title')])], { 'v-slot:title': '' }), el('p', [text('body')])]))
     expect(keepKnownComponents(tree, [])).toEqual(root(el('div', [el('p', [text('title')]), el('p', [text('body')])])))

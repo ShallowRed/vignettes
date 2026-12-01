@@ -338,3 +338,10 @@ test('Reveal answers the messages of the deck origin, and ignores a frame of ano
   await page.evaluate(message => window.postMessage(message, '*'), setState)
   await expect(page).toHaveURL(/#\/1$/)
 })
+
+test('a deck read outside the editor shows the content of an unknown component without its frame', async ({ page }) => {
+  await page.goto('/slides/composant-inconnu')
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  await expect(page.getByText('Le texte du bloc reste lisible.')).toBeAttached()
+  await expect(page.locator('[data-unknown-component]')).toHaveCount(0)
+})

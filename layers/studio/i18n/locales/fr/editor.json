@@ -76,7 +76,8 @@
       "preview": "Prévisualiser",
       "previewTip": "Le brouillon en plein écran, tel qu'il serait publié",
       "presentVersionTip": "La version en ligne, en plein écran",
-      "presentNeverPublished": "Publiez la présentation pour la présenter."
+      "presentNeverPublished": "Publiez la présentation pour la présenter.",
+      "unknownComponent": "Composant inconnu : {name}"
     },
     "typedText": {
       "changed": "Ce texte a été modifié pendant votre saisie",

@@ -102,15 +102,22 @@ function groupCodeWithPunctuation(children: MDCNode[]): MDCNode[] {
   return out
 }
 
+/** The name of a component as a deck writes it, from the tag MDC gives it: `two-columns` reads `TwoColumns`. */
+function writtenName(tag: string): string {
+  return tag.split('-').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join('')
+}
+
 /**
  * The tree with each component outside `known` replaced by its content. MDC
  * resolves an unknown name among the global components of the host application
  * (the tabs of a documentation site, the prose of the studio), which would draw
  * the same deck differently from one host to another. Names compare as
  * `componentKey` compares them. The parser already keeps the nodes `safeNodes`
- * keeps; the renderer applies it again to the tree it receives.
+ * keeps; the renderer applies it again to the tree it receives. With `label`,
+ * the element that replaces a component names it for the author, as the editor
+ * preview does: `data-unknown-component` on each, `data-unknown-label` on a block.
  */
-export function keepKnownComponents(tree: MDCRoot, known: Iterable<string>): MDCRoot {
+export function keepKnownComponents(tree: MDCRoot, known: Iterable<string>, { label }: { label?: (name: string) => string } = {}): MDCRoot {
   const keys = new Set([...known].map(componentKey))
 
   function visit(unsafe: MDCNode, parentTag?: string): MDCNode[] {
@@ -127,7 +134,8 @@ export function keepKnownComponents(tree: MDCRoot, known: Iterable<string>): MDC
     // The named slots of the component become plain content.
     const content = node.children.flatMap(child =>
       child.type === 'element' && child.tag === 'template' ? child.children : [child])
-    const element: MDCElement = { type: 'element', tag, props: {}, children: visitAll(content, tag) }
+    const props = label ? { 'data-unknown-component': node.tag, ...(tag === 'div' && { 'data-unknown-label': label(writtenName(node.tag)) }) } : {}
+    const element: MDCElement = { type: 'element', tag, props, children: visitAll(content, tag) }
     return [element]
   }
 

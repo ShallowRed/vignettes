@@ -28,7 +28,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
 import { EditorView, highlightActiveLine, keymap } from '@codemirror/view'
 import { useQuery, useQueryCache } from '@pinia/colada'
-import { SLIDE_RENDER_FAILURES } from '@vignettes/nuxt/injection-keys'
+import { SLIDE_RENDER_FAILURES, UNKNOWN_COMPONENT_LABEL } from '@vignettes/nuxt/injection-keys'
 import Codemirror from 'vue-codemirror6'
 import { deckApi } from '../../api'
 import { useCollabDraft } from '../../composables/useCollabDraft'
@@ -236,6 +236,8 @@ const {
   locale,
 })
 provide(SLIDE_RENDER_FAILURES, reportRenderFailures)
+// The preview frames an unknown component and names it; a published deck shows its content alone.
+provide(UNKNOWN_COMPONENT_LABEL, name => t('editor.preview.unknownComponent', { name }))
 
 // The undo history of the mode, through which the gestures outside the source
 // write their changes: the preview and the outline.
@@ -1025,6 +1027,30 @@ async function onMetaSaved() {
   outline: calc(1px / var(--slide-scale, 1)) solid color-mix(in srgb, var(--ui-primary) 50%, transparent);
   outline-offset: calc(2px / var(--slide-scale, 1));
   border-radius: calc(2px / var(--slide-scale, 1));
+}
+
+/* An unknown component of the deck, which the preview frames and names on
+   hover (docs/decisions/0020): inside the box of the element, so the slide
+   keeps the layout and the text of the published deck. */
+.editor-stage__frame :deep([data-unknown-component]) {
+  outline: calc(1px / var(--slide-scale, 1)) dashed var(--ui-primary);
+  outline-offset: calc(2px / var(--slide-scale, 1));
+}
+
+.editor-stage__frame :deep([data-unknown-label]) {
+  position: relative;
+}
+
+.editor-stage__frame :deep([data-unknown-label]:hover)::before {
+  content: attr(data-unknown-label);
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  padding: calc(2px / var(--slide-scale, 1)) calc(6px / var(--slide-scale, 1));
+  font: 600 calc(12px / var(--slide-scale, 1)) / 1.3 var(--app-font-family, system-ui, sans-serif);
+  color: var(--ui-text-inverted);
+  background: var(--ui-primary);
+  pointer-events: none;
 }
 
 /* The field keeps the place of the text, after the box of a task. */

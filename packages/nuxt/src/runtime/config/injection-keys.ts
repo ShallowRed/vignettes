@@ -29,3 +29,11 @@ export interface SlideRenderFailure {
  */
 export const SLIDE_RENDER_FAILURES: InjectionKey<(owner: symbol, failures: readonly SlideRenderFailure[]) => void>
   = Symbol('slideRenderFailures')
+
+/**
+ * Names an unknown component of a slide for the author, provided by the page
+ * that edits the deck: the preview frames the content of the component with
+ * this label, and a deck read elsewhere shows the content alone.
+ */
+export const UNKNOWN_COMPONENT_LABEL: InjectionKey<(name: string) => string>
+  = Symbol('unknownComponentLabel')
