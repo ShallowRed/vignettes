@@ -59,7 +59,8 @@
       "hintUpToDate": "Visitors see this draft.",
       "hintUpToDateSince": "Visitors have seen this draft since {date}.",
       "hintUnpublishedVersion": "Visitors see version {version}, published on {date}.",
-      "hintUpToDateVersion": "Visitors see this draft, published as version {version} on {date}."
+      "hintUpToDateVersion": "Visitors see this draft, published as version {version} on {date}.",
+      "refused": "Fix the error of the presentation before you publish it. | Fix the {n} errors of the presentation before you publish it."
     },
     "preview": {
       "pane": "Preview",
@@ -75,7 +76,8 @@
       "preview": "Preview",
       "previewTip": "The draft full screen, as it would be published",
       "presentVersionTip": "The live version, full screen",
-      "presentNeverPublished": "Publish the presentation to present it."
+      "presentNeverPublished": "Publish the presentation to present it.",
+      "unknownComponent": "Unknown component: {name}"
     },
     "typedText": {
       "changed": "This text was changed while you were typing",
@@ -161,7 +163,12 @@
       "unknownTheme": "Unknown theme: pick a theme among {themes}.",
       "unknownThemeShort": "Line {line}: unknown theme “{theme}”",
       "themeVersionGap": "The theme “{theme}” was published with another version of the theme engine than this studio's: the preview and the presentation can differ from the intended rendering. Ask an owner of the instance to publish it again.",
-      "themeVersionGapShort": "Line {line}: theme “{theme}” to publish again"
+      "themeVersionGapShort": "Line {line}: theme “{theme}” to publish again",
+      "missingTitle": "Missing title: write the key title in the front matter, with a value.",
+      "missingTitleShort": "Line {line}: missing title",
+      "emptyValue": "Empty value: write a value after “{key}:”, or remove the line.",
+      "emptyValueShort": "Line {line}: empty value of “{key}”",
+      "refusedValue": "Value refused: check the value of this key in the help."
     },
     "diagnostics": {
       "list": "Problems in the text",

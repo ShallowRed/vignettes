@@ -1,6 +1,6 @@
 import type { DeckProblem, DeckProblemSeverity } from '@vignettes/core/deck'
 import type { CommandRun } from '../usage.ts'
-import { problemCode } from '@vignettes/core/deck'
+import { blockingProblems, problemCode } from '@vignettes/core/deck'
 import { registerKnownComponents } from '../components.ts'
 import { readLocalDeck } from '../local-deck.ts'
 import { problemMessage } from '../messages.ts'
@@ -52,6 +52,6 @@ export const check: CommandRun = async ({ operands, output }) => {
     decks.push(await readLocalDeck(file))
   const results = decks.map(({ file, problems }) => ({ file, problems: problems.map(checked) }))
   output.print(report(results))
-  const failed = results.some(result => result.problems.some(problem => problem.severity === 'error'))
+  const failed = results.some(result => blockingProblems(result.problems).length > 0)
   output.finish(results, failed ? EXIT_CODES.deckError : EXIT_CODES.success)
 }

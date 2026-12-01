@@ -401,3 +401,23 @@ test.describe('vignettes pull', () => {
     }
   })
 })
+
+test.describe('the publication route', () => {
+  // The server registers the components of the extension packages: an image
+  // attribute of `::JsonTour` reads as an image there, as in the editor.
+  test('refuses a draft whose extension component holds a refused image address', async () => {
+    const slug = `refused-${RUN}`
+    const call = (method: string, path: string, body?: unknown) => fetch(`http://127.0.0.1:${SERVERS.first.port}${path}`, {
+      method,
+      headers: { 'authorization': `Bearer ${CONTENT_TOKEN}`, 'host': SERVERS.first.host, 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    const created = await call('POST', '/api/content/push', { stubs: [{ slug, raw: deck('Refused', 'Text'), registry: null, unlisted: false }], apply: true })
+    expect(created.status).toBe(200)
+    const draft = deck('Refused', '::JsonTour{image="javascript:alert(1)"}\n```json\n{}\n```\n::')
+    expect((await call('PUT', `/api/presentations/${slug}`, { raw: draft })).status).toBe(200)
+    const refused = await call('POST', `/api/presentations/${slug}/publish`)
+    expect(refused.status).toBe(400)
+    expect((await refused.json()).data.problems).toEqual([expect.objectContaining({ code: 'refused' })])
+  })
+})

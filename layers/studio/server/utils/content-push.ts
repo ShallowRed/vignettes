@@ -1,6 +1,8 @@
 import type { ArchivedDeckAxes, ArchiveWrite, ContentArchive } from '../db/ports'
+import type { PublicationProblem } from './publication'
 import { isAccessPasswordHash } from '#shared/access/password-shape'
 import { inFolder, prepareDeckWrite, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
+import { publicationRefusal, PublicationRefusedError } from './publication'
 
 /** A stub of the content space, sent by `content:push`. */
 export interface PushedStub {
@@ -54,6 +56,8 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
   const results: PushResult[] = []
   const republished: Republished[] = []
   const writes: ArchiveWrite[] = []
+  // The decks whose text holds an error refuse the whole push, before any write.
+  const refused: Record<string, PublicationProblem[]> = {}
 
   for (const stub of stubs) {
     const { slug, registry, unlisted } = stub
@@ -79,6 +83,9 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
     // The checks of a publish from the editor, its length limit included: the
     // collab room refuses a longer text.
     prepareDeckWrite({ slug, raw })
+    const problems = publicationRefusal(raw)
+    if (problems.length)
+      refused[slug] = problems
     if (action === 'republish')
       republished.push({ slug, previous: row!.raw, raw })
 
@@ -90,6 +97,8 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
     writes.push({ kind: 'deck', slug, axes }, { kind: 'version', slug, raw })
   }
 
+  if (Object.keys(refused).length)
+    throw new PublicationRefusedError(refused)
   if (apply && writes.length)
     await archive.apply(writes, { by: 'content-push', at: new Date() })
   return { results, republished }

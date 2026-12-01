@@ -1,11 +1,11 @@
 import type { PreviewFindings } from '../../layers/studio/src/utils/editor-issues'
 import { EditorState } from '@codemirror/state'
-import { checkDeck } from '@vignettes/core/deck'
+import { blockingProblems, checkDeck } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
 import { listedFrontmatterProblems } from '../../layers/studio/src/utils/editor-frontmatter'
 import { editorIssues } from '../../layers/studio/src/utils/editor-issues'
 
-const t = ((key: string) => key) as Parameters<typeof editorIssues>[2]
+const t = ((key: string, params?: Record<string, unknown>) => params?.keys ? `${key} ${JSON.stringify({ keys: params.keys })}` : key) as Parameters<typeof editorIssues>[2]
 const none: PreviewFindings = { overflow: null, brokenImages: [], frontmatter: [], unknown: [], deck: [], rendering: [] }
 
 describe('editorIssues', () => {
@@ -49,17 +49,41 @@ describe('editorIssues', () => {
   })
 
   it('leaves to its own checks the frontmatter, the theme and the unknown components that checkDeck finds', () => {
-    const raw = '---\ntheme: maison\nreveal:\n  width: large\n---\n\n## Un\n\n::Callout\nTexte\n::\n\n::Quote{author="X}\n::\n'
+    const raw = '---\ntitle: T\ntheme: maison\nreveal:\n  width: large\n---\n\n## Un\n\n::Callout\nTexte\n::\n\n::Quote{author="X}\n::\n'
     const deck = checkDeck(raw)
     expect(deck.map(problem => problem.check)).toEqual(expect.arrayContaining(['frontmatter', 'unknown-theme', 'unknown-component', 'malformed']))
     const findings = {
       ...none,
       frontmatter: listedFrontmatterProblems(raw, t),
-      unknown: [{ name: 'Callout', line: 9, column: 0, length: 9 }],
+      unknown: [{ name: 'Callout', line: 10, column: 0, length: 9 }],
     }
     const ownChecks = new Set(['frontmatter', 'unknown-theme', 'unknown-component'])
     expect(editorIssues(raw, { ...findings, deck }, t, 'fr', () => undefined))
       .toEqual(editorIssues(raw, { ...findings, deck: deck.filter(problem => !ownChecks.has(problem.check)) }, t, 'fr', () => undefined))
+  })
+
+  it('lists each error that blocks a publication, those the guide of the frontmatter leaves out included', () => {
+    for (const raw of ['# No frontmatter\n', '---\nlang: fr\n---\n', '---\ntitle:\n---\n', '---\ntitle: A\nlang:\n---\n', '---\ntitle: A\nreveal: { width: large }\n---\n']) {
+      const deck = checkDeck(raw)
+      const listed = editorIssues(raw, { ...none, frontmatter: listedFrontmatterProblems(raw, t), deck }, t, 'fr', () => undefined)
+      for (const blocking of blockingProblems(deck))
+        expect(listed).toContainEqual(expect.objectContaining({ line: blocking.line, severity: 'error' }))
+    }
+  })
+
+  it('names an empty value empty, and another refused value refused', () => {
+    const shorts = (raw: string) => editorIssues(raw, { ...none, frontmatter: listedFrontmatterProblems(raw, t), deck: checkDeck(raw) }, t, 'fr', () => undefined).map(issue => issue.short)
+    expect(shorts('---\ntitle: A\nlang:\n---\n')).toEqual([expect.stringContaining('editor.frontmatter.emptyValueShort')])
+    expect(shorts('---\ntitle: A\nreveal: { width: large }\n---\n')).toEqual([expect.stringContaining('editor.frontmatter.invalidValueShort')])
+    const messages = (raw: string) => editorIssues(raw, { ...none, frontmatter: listedFrontmatterProblems(raw, t), deck: checkDeck(raw) }, t, 'fr', () => undefined).map(issue => issue.message)
+    expect(messages('---\ntitle: A\nreveal: { width: large }\n---\n')).toEqual(['editor.frontmatter.expected.number'])
+    expect(messages('---\ntitle: A\nsyntax: { split: foo }\n---\n')).toEqual([expect.stringMatching(/^editor\.frontmatter\.invalidValue \{"keys":".+"\}$/)])
+  })
+
+  it('lists an unknown component as a warning', () => {
+    const raw = '---\ntitle: T\n---\n\n::Callout\nTexte\n::\n'
+    const listed = editorIssues(raw, { ...none, unknown: [{ name: 'Callout', line: 5, column: 0, length: 9 }], deck: checkDeck(raw) }, t, 'fr', () => undefined)
+    expect(listed).toEqual([expect.objectContaining({ line: 5, severity: 'warning' })])
   })
 
   it('names a refused nested key by its path, and places an unreadable block on the line checkDeck gives', () => {

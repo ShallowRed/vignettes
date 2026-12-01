@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { addComponentsDir, addPlugin, createResolver, defineNuxtModule } from '@nuxt/kit'
+import { addComponentsDir, addPlugin, addServerPlugin, createResolver, defineNuxtModule } from '@nuxt/kit'
 
 /**
  * Embeds a live Storybook story in a slide. The story id resolves against the
@@ -27,6 +27,7 @@ export default defineNuxtModule({
       global: true,
     })
     addPlugin(resolver.resolve('./runtime/plugins/register'))
+    addServerPlugin(resolver.resolve('./runtime/server/register'))
     // Serves the iframe scaler at /scaled-frame.js, which the client plugin loads.
     nuxt.options.nitro.publicAssets ||= []
     nuxt.options.nitro.publicAssets.push({ dir: resolver.resolve('./runtime/public'), maxAge: 0 })

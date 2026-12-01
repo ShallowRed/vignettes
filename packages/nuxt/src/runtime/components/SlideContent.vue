@@ -4,8 +4,9 @@ import type { PresentationMetadata, Slide } from '../types/presentation.ts'
 import MDCRenderer from '@nuxtjs/mdc/runtime/components/MDCRenderer.vue'
 import { isDeckUrl } from '@vignettes/core/deck'
 import { behindMedia, resolveSlideMedia } from '@vignettes/core/render'
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { useFrameAttributes } from '../composables/useFrameAttributes.ts'
+import { UNKNOWN_COMPONENT_LABEL } from '../config/injection-keys.ts'
 import { keepKnownComponents, quicklinkParts } from '../utils/slide-rendering.ts'
 
 const props = defineProps<{
@@ -19,7 +20,8 @@ const frameAttributes = useFrameAttributes()
 // The deck model carries the parsed trees as `unknown`, so it stays free of the
 // renderer's types. This component is the renderer side, and names them once.
 const known = computed(() => Object.keys(props.mdcComponents))
-const rendered = (tree: unknown) => tree ? keepKnownComponents(tree as MDCRoot, known.value) : undefined
+const label = inject(UNKNOWN_COMPONENT_LABEL, undefined)
+const rendered = (tree: unknown) => tree ? keepKnownComponents(tree as MDCRoot, known.value, { label }) : undefined
 const body = computed(() => rendered(props.slide.body) as MDCRoot)
 const header = computed(() => rendered(props.slide.header))
 const pretitle = computed(() => rendered(props.slide.pretitle))

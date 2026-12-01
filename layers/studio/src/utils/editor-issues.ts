@@ -1,9 +1,10 @@
-import type { AttributeMention, ComponentAttributeIssue, ComponentMention, DeckProblem, LayoutMention, LegacyMention } from '@vignettes/core/deck'
+import type { AttributeMention, ComponentAttributeIssue, ComponentMention, DeckProblem, FrontmatterProblem, LayoutMention, LegacyMention } from '@vignettes/core/deck'
 import type { Translate } from '../config/editor-reference'
 import type { LineProblem, ProblemFix, Severity } from './editor-problems'
 import type { RenderFailureMention } from './render-failures'
-import { DECK_FILE_CHECKS, deckComponentNamed, inLanguage, LEGACY_FORMS, legacyMentions } from '@vignettes/core/deck'
+import { DECK_FILE_CHECKS, deckComponentNamed, inLanguage, LEGACY_FORMS, legacyMentions, splitFrontmatter } from '@vignettes/core/deck'
 import { DOCS_SECTIONS } from '../config/editor-reference'
+import { refusedValueMessage } from './editor-frontmatter'
 
 /**
  * The problems the editor lists under the preview, from what the parse of the
@@ -52,6 +53,23 @@ const LAYOUT_MESSAGES: Record<LayoutMention['kind'], string> = {
 }
 
 const SEVERITY_RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 }
+
+/**
+ * An error of the frontmatter that blocks a publication and that the guide of
+ * the frontmatter leaves out: a missing frontmatter or title, a key without a
+ * value, a refused value of a nested key. `data` is the frontmatter as read.
+ */
+function frontmatterIssue(problem: FrontmatterProblem, data: Record<string, unknown>, t: Translate): Omit<EditorIssue, 'marked'> {
+  const place = { line: problem.line, column: problem.column, length: problem.length, severity: 'error' as const }
+  if (problem.reason === 'no-title')
+    return { ...place, short: t('editor.frontmatter.missingTitleShort', { line: problem.line }), message: t('editor.frontmatter.missingTitle') }
+  if (!problem.key)
+    return { ...place, short: t('editor.frontmatter.invalidYamlShort', { line: problem.line }), message: t('editor.frontmatter.invalidYaml') }
+  const value = problem.key.split('.').reduce<unknown>((parent, key) => (parent as Record<string, unknown> | null)?.[key], data)
+  if (problem.reason === 'value' && value == null)
+    return { ...place, short: t('editor.frontmatter.emptyValueShort', { line: problem.line, key: problem.key }), message: t('editor.frontmatter.emptyValue', { key: problem.key }) }
+  return { ...place, short: t('editor.frontmatter.invalidValueShort', { line: problem.line, key: problem.key }), message: refusedValueMessage(problem, t) }
+}
 
 /**
  * The problems of `checkDeck` that the frontmatter guide and the preview find
@@ -129,6 +147,7 @@ function deckIssue(problem: ListedDeckProblem, t: Translate, lang: string, docsU
 
 export function editorIssues(raw: string, findings: PreviewFindings, t: Translate, lang: string, docsUrl: (docs?: string) => string | undefined): EditorIssue[] {
   const { overflow } = findings
+  const frontmatterData = splitFrontmatter(raw).data as Record<string, unknown>
   const issues: EditorIssue[] = [
     ...(overflow
       ? [{
@@ -151,13 +170,18 @@ export function editorIssues(raw: string, findings: PreviewFindings, t: Translat
       marked: false,
     })),
     ...findings.frontmatter.map(problem => ({ ...problem, marked: true })),
+    // Each error that blocks a publication shows, those the guide leaves out included.
+    ...findings.deck
+      .filter((problem): problem is Extract<DeckProblem, { check: 'frontmatter' }> => problem.check === 'frontmatter' && problem.severity === 'error')
+      .filter(problem => !findings.frontmatter.some(shown => shown.severity === 'error' && shown.line === problem.line))
+      .map(problem => ({ ...frontmatterIssue(problem, frontmatterData, t), marked: false })),
     // A directive whose attributes cannot be read shows as unknown too: one message is enough.
     ...findings.unknown.filter(mention => !findings.deck.some(bad => bad.check === 'malformed' && bad.line === mention.line && bad.name === mention.name)).map(mention => ({
       ...mention,
       short: t('editor.diagnostics.unknownComponentShort', { line: mention.line, name: mention.name }),
       message: t('editor.diagnostics.unknownComponent', { name: mention.name }),
       docs: docsUrl(DOCS_SECTIONS.unknownComponent),
-      severity: 'error' as const,
+      severity: 'warning' as const,
       marked: false,
     })),
     ...findings.deck.filter(isListed).map(problem => ({ ...deckIssue(problem, t, lang, docsUrl), severity: problem.severity, marked: false })),
