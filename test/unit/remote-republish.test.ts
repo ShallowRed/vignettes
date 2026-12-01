@@ -39,6 +39,14 @@ describe('planRemoteRepublish', () => {
     ])
   })
 
+  it('counts the slides as the parser of the deck cuts them', async () => {
+    const { deps } = fakeRemote({})
+    const fenced = { slug: 'fenced', raw: '---\ntitle: Fenced\n---\n\n# A\n\n```md\n---\n```\n\n---\n\nB\n' }
+    const heading = { slug: 'heading', raw: '---\ntitle: Heading\nsyntax:\n  split: heading\n---\n\n# A\n\n## B\n\n## C\n' }
+    const plan = await planRemoteRepublish(deps, [fenced, heading])
+    expect(plan.map(i => [i.slug, i.slides, i.title])).toEqual([['fenced', 2, 'Fenced'], ['heading', 3, 'Heading']])
+  })
+
   it('overrides an unpublished online draft only with force', async () => {
     const { deps } = fakeRemote({ edited: { content: 'online', from: 'draft', publishedRaw: 'old', stamp: 9 } })
     const [item] = await planRemoteRepublish(deps, [stub('edited', 'new')], { force: true })
