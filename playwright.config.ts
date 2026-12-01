@@ -19,7 +19,10 @@ function server(port: number, database: string, env: Record<string, string> = {}
       'node test/e2e/fixtures/cli-seed.ts',
       'node .output/server/index.mjs',
     ].join(' && '),
-    url: `http://127.0.0.1:${port}/slides/composants`,
+    // Playwright follows redirects while it waits. The second server answers a
+    // deck address with a redirect to `decks.localhost`, a name Node resolves
+    // through the DNS of the CI container; `/login` answers on every host.
+    url: `http://127.0.0.1:${port}/login`,
     stdout: 'pipe' as const,
     reuseExistingServer: !process.env.CI,
     env: {
