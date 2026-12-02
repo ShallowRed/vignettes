@@ -1,40 +1,49 @@
+import { fileURLToPath } from 'node:url'
 import antfu from '@antfu/eslint-config'
 
-// Architecture boundaries (docs/architecture.md). A later block replaces the
-// options of an earlier one for the same rule, so the MDC boundary comes first
-// and every narrower block repeats it.
+// Architecture boundaries (docs/architecture.md), read by node/no-restricted-import
+// of eslint-plugin-n: it reads import, export … from and import() of a literal,
+// and compares a module name to the name written and an absolute path to the file
+// the import resolves to. A type written import('x').T and an import() of a
+// template literal pass it. A pattern starting with `!` takes back what the patterns
+// before it matched. A later block replaces the options of an earlier one for the
+// same rule, so the MDC boundary comes first and every narrower block repeats it.
+const repo = path => fileURLToPath(new URL(path, import.meta.url))
+const withSubpaths = names => names.flatMap(name => [name, `${name}/**`])
+
 const MDC_READER = {
-  group: ['@nuxtjs/mdc', '@nuxtjs/mdc/*'],
+  name: withSubpaths(['@nuxtjs/mdc']),
   message: 'MDC is read by the render module (packages/nuxt): parse or render a deck through @vignettes/nuxt.',
 }
 
 const DATABASE_DRIVER = {
-  group: ['drizzle-orm', 'drizzle-orm/*', 'better-sqlite3', 'pg', '@electric-sql/pglite', '@electric-sql/pglite/*'],
+  name: withSubpaths(['drizzle-orm', 'better-sqlite3', 'pg', '@electric-sql/pglite']),
   message: 'The adapters (server/db/sqlite/, server/db/postgres/) read and write the tables: add a method to a port of server/db/ports.ts, reached through useStores() or, in a script, openDatabaseFile().',
 }
 
 const ERROR_TRACKING_SDK = {
-  group: ['@sentry/*'],
+  name: ['@sentry/**'],
   message: 'The error tracking SDK is read in layers/studio/sentry.client.config.ts and layers/studio/sentry.server.config.ts: an error reaches it through Vue or Nitro.',
 }
 const SDK_HOME = ['layers/studio/sentry.*.config.ts']
 
+// node/no-restricted-import has no importNames: no-restricted-imports keeps this
+// one, and reads the static imports only.
 const UMAMI_SENDER = {
   group: ['**/page-view', '**/page-view.ts'],
   importNames: ['sendToUmami'],
   message: 'Send an event to Umami through track() of layers/studio/src/composables/useStudioEvent.ts, declared in layers/studio/shared/telemetry/events.ts.',
 }
-const UMAMI_SENDER_HOME = ['layers/studio/src/composables/useStudioEvent.ts']
+const UMAMI_SENDER_HOME = ['layers/studio/src/composables/useStudioEvent.ts', 'site/app/plugins/page-views.client.ts']
 
 const STRUCTURED_YJS_BINDING = {
-  group: ['@tiptap/extension-collaboration', '@tiptap/y-tiptap', 'y-prosemirror'],
+  name: withSubpaths(['@tiptap/extension-collaboration', '@tiptap/y-tiptap', 'y-prosemirror']),
   message: 'Every editing mode writes into the Markdown text of the deck through the CodeMirror view (docs/decisions/0011-markdown-text-is-the-source.md): a Yjs binding of another structure would hold a second source.',
 }
 
 const SITE_HOME = ['site/**']
-const SITE_UMAMI_SENDER = 'site/app/plugins/page-views.client.ts'
 const STUDIO_FOR_SITE = {
-  regex: 'layers/studio/(?!src/(utils/(ui-themes|page-view)(\\.ts)?|components/VignettesIcon\\.vue)$)',
+  name: [repo('./layers/studio/**'), ...['src/utils/ui-themes.ts', 'src/utils/page-view.ts', 'src/components/VignettesIcon.vue'].map(file => `!${repo(`./layers/studio/${file}`)}`)],
   message: 'The site reads three script modules of the studio layer: utils/ui-themes.ts, utils/page-view.ts and components/VignettesIcon.vue. Move a module both use to a package of packages/.',
 }
 
@@ -42,22 +51,30 @@ const DOMAIN_IO = [
   MDC_READER,
   DATABASE_DRIVER,
   ERROR_TRACKING_SDK,
-  UMAMI_SENDER,
   STRUCTURED_YJS_BINDING,
-  { group: ['h3'], message: 'shared/ is the framework-free domain: move request handling to server/utils/.' },
-  { group: ['@aws-sdk/*'], message: 'shared/ has no I/O: place the S3 access in server/utils/.' },
-  { group: ['node:*'], message: 'shared/ runs on the client and the server: take the value as an argument from an entry point.' },
-  { group: ['@vignettes/nuxt', '@vignettes/nuxt/*'], message: 'shared/ must not depend on the render module: use @vignettes/core.' },
+  { name: [repo('./layers/studio/server/**'), repo('./layers/studio/src/**')], message: 'shared/ is the domain the client and the server share: they import it, and it imports neither.' },
+  { name: ['#*', '#*/**', '~/**', '~~/**', '@/**'], message: 'shared/ imports its own files by relative path: an alias can reach outside it.' },
+  { name: withSubpaths(['h3']), message: 'shared/ is the framework-free domain: move request handling to server/utils/.' },
+  { name: ['@aws-sdk/**'], message: 'shared/ has no I/O: place the S3 access in server/utils/.' },
+  { name: ['node:*', 'node:*/**'], message: 'shared/ runs on the client and the server: take the value as an argument from an entry point.' },
+  { name: withSubpaths(['@vignettes/nuxt']), message: 'shared/ must not depend on the render module: use @vignettes/core.' },
 ]
 
-const YJS = { group: ['yjs', 'yjs/*'], message: 'In shared/, yjs belongs to shared/collab/.' }
+const YJS = { name: withSubpaths(['yjs']), message: 'In shared/, yjs belongs to shared/collab/.' }
 
 const MDC_HOME = ['packages/nuxt/**', 'nuxt.config.ts', 'layers/studio/src/mdc.config.ts', 'test/**']
 
-const EXTENSION_PACKAGE_HOME = ['packages/schemas/src/**', 'packages/storybook/src/**']
-const EXTENSION_PACKAGE = {
-  regex: '^@vignettes/(?!(core|nuxt)(/|$))',
-  message: 'An extension package (@vignettes/schemas, @vignettes/storybook) imports @vignettes/core and @vignettes/nuxt, and no other package of the repository: a component two extensions share belongs to @vignettes/nuxt or @vignettes/core.',
+const EXTENSION_PACKAGES = ['schemas', 'storybook']
+function extensionPackage(own) {
+  return {
+    name: [
+      '@vignettes/**',
+      ...withSubpaths(['@vignettes/core', '@vignettes/nuxt']).map(name => `!${name}`),
+      repo('./packages/**'),
+      ...['core', 'nuxt', own].map(dir => `!${repo(`./packages/${dir}/**`)}`),
+    ],
+    message: 'An extension package (@vignettes/schemas, @vignettes/storybook) imports @vignettes/core and @vignettes/nuxt, and no other package of the repository: a component two extensions share belongs to @vignettes/nuxt or @vignettes/core.',
+  }
 }
 
 const DRIVER_HOME = ['layers/studio/server/db/sqlite/**', 'layers/studio/server/db/postgres/**']
@@ -118,22 +135,25 @@ const CLI_FILES_MESSAGE = 'packages/cli/src/files.ts reads the deck files and th
 
 function cliBoundaries(home) {
   return {
+    'node/no-restricted-import': ['error', [
+      { name: [repo('./layers/**')], message: 'The CLI declares the answers it reads in packages/cli/src/api.ts.' },
+      ...(home === 'prompt' ? [] : [{ name: ['@clack/prompts'], message: 'packages/cli/src/prompt.ts asks the questions, on the standard error.' }]),
+      ...(home === 'storage' ? [] : [{ name: ['@napi-rs/keyring'], message: CLI_KEYRING_MESSAGE }]),
+      // storage.ts keeps config.json and credentials.json.
+      ...(home === 'files' || home === 'storage' ? [] : [{ name: ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'], message: CLI_FILES_MESSAGE }]),
+      {
+        name: ['**', ...['@vignettes/core/**', '@vignettes/schemas/components', '@vignettes/storybook/components', 'zod', 'node:*', 'node:*/**', '@clack/prompts', '@napi-rs/keyring', repo('./packages/cli/**')].map(name => `!${name}`)],
+        message: '@vignettes/cli imports @vignettes/core, @vignettes/schemas/components, @vignettes/storybook/components, zod, the node: modules and its own files.',
+      },
+    ]],
+    // node/no-restricted-import has no importNames: the names of node:process stay here.
     'no-restricted-imports': ['error', {
       paths: [
         ...(home === 'env' ? [] : [{ name: 'node:process', importNames: ['env'], message: CLI_ENV_MESSAGE }]),
         ...(home === 'output' ? [] : [{ name: 'node:process', importNames: ['stdout', 'exit', 'exitCode'], message: CLI_OUTPUT_MESSAGE }]),
-        // storage.ts keeps config.json and credentials.json.
-        ...(home === 'files' || home === 'storage' ? [] : ['node:fs', 'node:fs/promises'].map(name => ({ name, message: CLI_FILES_MESSAGE }))),
       ],
-      patterns: [
-        { group: ['**/layers/**'], message: 'The CLI declares the answers it reads in packages/cli/src/api.ts.' },
-        ...(home === 'prompt' ? [] : [{ group: ['@clack/prompts'], message: 'packages/cli/src/prompt.ts asks the questions, on the standard error.' }]),
-        { group: ['@napi-rs/keyring'], message: CLI_KEYRING_MESSAGE },
-        {
-          regex: '^(?!(@vignettes/core/.+|@vignettes/schemas/components|@vignettes/storybook/components|zod|node:.+|@clack/prompts|@napi-rs/keyring)$|\\.{1,2}/)',
-          message: '@vignettes/cli imports @vignettes/core, @vignettes/schemas/components, @vignettes/storybook/components, zod, the node: modules and its own files.',
-        },
-      ],
+      // storage.ts loads the keyring with import() alone.
+      patterns: home === 'storage' ? [{ group: ['@napi-rs/keyring'], message: CLI_KEYRING_MESSAGE }] : [],
     }],
     'no-restricted-properties': ['error', ...[
       ...(home === 'env' ? [] : [{ object: 'process', property: 'env', message: CLI_ENV_MESSAGE }]),
@@ -144,8 +164,6 @@ function cliBoundaries(home) {
       ...(home === 'output' ? [] : [{ name: 'console', message: CLI_OUTPUT_MESSAGE }]),
       ...(home === 'remote' ? [] : [{ name: 'fetch', message: CLI_FETCH_MESSAGE }]),
     ]],
-    // no-restricted-imports reads the static imports only.
-    'no-restricted-syntax': ['error', ...ANTFU_RESTRICTED_SYNTAX, ...(home === 'storage' ? [] : [{ selector: 'ImportExpression[source.value=\'@napi-rs/keyring\']', message: CLI_KEYRING_MESSAGE }]), ...(home === 'files' || home === 'storage' ? [] : [{ selector: 'ImportExpression[source.value=/^(node:)?fs(\\u002Fpromises)?$/]', message: CLI_FILES_MESSAGE }])],
   }
 }
 
@@ -184,31 +202,42 @@ export default antfu({
     ],
   },
 }, {
+  // Resolve an import without extension the same way from a .ts and a .vue file.
+  settings: {
+    node: { tryExtensions: ['.ts', '.mts', '.js', '.mjs', '.vue', '.json'] },
+  },
+}, {
+  files: ['**/*.{js,ts,vue}'],
+  ignores: UMAMI_SENDER_HOME,
+  rules: {
+    'no-restricted-imports': ['error', { patterns: [UMAMI_SENDER] }],
+  },
+}, {
   files: ['**/*.{js,ts,vue}'],
   ignores: [...MDC_HOME, ...DRIVER_HOME],
   rules: {
-    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, UMAMI_SENDER, STRUCTURED_YJS_BINDING] }],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING]],
   },
-}, {
-  files: EXTENSION_PACKAGE_HOME,
+}, ...EXTENSION_PACKAGES.map(own => ({
+  files: [`packages/${own}/src/**`],
   rules: {
-    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, UMAMI_SENDER, STRUCTURED_YJS_BINDING, EXTENSION_PACKAGE] }],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, extensionPackage(own)]],
   },
-}, {
+})), {
   files: SDK_HOME,
   rules: {
-    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, UMAMI_SENDER, STRUCTURED_YJS_BINDING] }],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, STRUCTURED_YJS_BINDING]],
   },
 }, {
   files: DRIVER_HOME,
   rules: {
-    'no-restricted-imports': ['error', { patterns: [MDC_READER, ERROR_TRACKING_SDK, UMAMI_SENDER, STRUCTURED_YJS_BINDING] }],
+    'node/no-restricted-import': ['error', [MDC_READER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING]],
   },
 }, {
   files: MDC_HOME,
   ignores: DRIVER_TESTS,
   rules: {
-    'no-restricted-imports': ['error', { patterns: [DATABASE_DRIVER, ERROR_TRACKING_SDK, UMAMI_SENDER, STRUCTURED_YJS_BINDING] }],
+    'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING]],
   },
 }, {
   files: ['layers/studio/server/**'],
@@ -230,23 +259,19 @@ export default antfu({
 }, {
   files: ['packages/core/src/**'],
   rules: {
-    'no-restricted-imports': ['error', {
-      patterns: [{
-        regex: '^(?!(zod|js-yaml|slugify)$|\\.{1,2}/)',
-        message: '@vignettes/core is framework-free: it imports zod, js-yaml, slugify and its own files.',
-      }, UMAMI_SENDER],
-    }],
+    'node/no-restricted-import': ['error', [{
+      name: ['**', ...['zod', 'js-yaml', 'slugify', repo('./packages/core/src/**')].map(name => `!${name}`)],
+      message: '@vignettes/core is framework-free: it imports zod, js-yaml, slugify and its own files.',
+    }]],
     'no-restricted-properties': ['error', PROCESS_ENV],
   },
 }, {
   files: ['packages/pptx/src/**'],
   rules: {
-    'no-restricted-imports': ['error', {
-      patterns: [{
-        regex: '^(?!(@vignettes/core(/.*)?|pptxgenjs|jszip|pptx-embed-fonts)$|\\.{1,2}/)',
-        message: PPTX_WRITER_MESSAGE,
-      }, UMAMI_SENDER],
-    }],
+    'node/no-restricted-import': ['error', [{
+      name: ['**', ...[...withSubpaths(['@vignettes/core']), 'pptxgenjs', 'jszip', 'pptx-embed-fonts', repo('./packages/pptx/src/**')].map(name => `!${name}`)],
+      message: PPTX_WRITER_MESSAGE,
+    }]],
     'no-restricted-globals': ['error', ...PPTX_BROWSER_GLOBALS.map(name => ({ name, message: PPTX_WRITER_MESSAGE }))],
     'no-restricted-properties': ['error', PROCESS_ENV, ...PPTX_BROWSER_GLOBALS.map(property => ({ object: 'globalThis', property, message: PPTX_WRITER_MESSAGE }))],
   },
@@ -254,30 +279,19 @@ export default antfu({
   files: ['layers/studio/shared/**'],
   ignores: ['layers/studio/shared/collab/**'],
   rules: {
-    'no-restricted-imports': ['error', { patterns: [...DOMAIN_IO, YJS] }],
+    'node/no-restricted-import': ['error', [...DOMAIN_IO, YJS]],
     'no-restricted-properties': ['error', PROCESS_ENV],
   },
 }, {
   files: ['layers/studio/shared/collab/**'],
   rules: {
-    'no-restricted-imports': ['error', { patterns: DOMAIN_IO }],
+    'node/no-restricted-import': ['error', DOMAIN_IO],
     'no-restricted-properties': ['error', PROCESS_ENV],
   },
 }, {
-  files: UMAMI_SENDER_HOME,
-  rules: {
-    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING] }],
-  },
-}, {
   files: SITE_HOME,
-  ignores: [SITE_UMAMI_SENDER],
   rules: {
-    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, UMAMI_SENDER, STRUCTURED_YJS_BINDING, STUDIO_FOR_SITE] }],
-  },
-}, {
-  files: [SITE_UMAMI_SENDER],
-  rules: {
-    'no-restricted-imports': ['error', { patterns: [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, STUDIO_FOR_SITE] }],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, STUDIO_FOR_SITE]],
   },
 }, {
   files: ['packages/cli/src/**'],

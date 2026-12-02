@@ -1,0 +1,81 @@
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { ESLint } from 'eslint'
+import { beforeAll, describe, expect, it } from 'vitest'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
+const BOUNDARY_RULES = new Set(['node/no-restricted-import', 'no-restricted-imports'])
+
+const CORE = '@vignettes/core is framework-free'
+const PPTX = '@vignettes/pptx writes a PPTX'
+const SHARED = 'shared/ is the domain the client and the server share'
+const SHARED_ALIAS = 'shared/ imports its own files by relative path'
+const SHARED_H3 = 'shared/ is the framework-free domain'
+const SHARED_YJS = 'In shared/, yjs belongs to shared/collab/'
+const DRIVER = 'The adapters (server/db/sqlite/, server/db/postgres/) read and write the tables'
+const MDC = 'MDC is read by the render module'
+const SDK = 'The error tracking SDK is read in'
+const BINDING = 'a Yjs binding of another structure would hold a second source'
+const EXTENSION = 'An extension package (@vignettes/schemas, @vignettes/storybook)'
+const SITE = 'The site reads three script modules of the studio layer'
+const CLI = '@vignettes/cli imports @vignettes/core'
+const CLI_LAYERS = 'The CLI declares the answers it reads'
+const CLI_KEYRING = 'packages/cli/src/storage.ts loads @napi-rs/keyring'
+const CLI_FILES = 'packages/cli/src/files.ts reads the deck files'
+
+function vue(script: string): string {
+  return `<script setup lang="ts">\n${script}\n</script>\n\n<template>\n  <div />\n</template>\n`
+}
+
+// [file the source is linted as, source, the message expected, or null for none]
+const CASES: Array<[string, string, string | null]> = [
+  ['packages/core/src/zz.ts', 'import { x } from \'../../nuxt/src/module\'\n\nexport const y = x\n', CORE],
+  ['packages/core/src/zz.ts', 'export * from \'../../nuxt/src/module\'\n', CORE],
+  ['packages/core/src/zz.ts', 'export const load = () => import(\'drizzle-orm\')\n', CORE],
+  ['packages/core/src/zz.ts', 'export const load = () => import(\'../../../layers/studio/shared/access\')\n', CORE],
+  ['packages/core/src/zz.ts', 'import { z } from \'zod\'\nimport { splitSlides } from \'./deck/split.ts\'\nimport { scanLines } from \'./deck/scan\'\n\nexport const y = [z, splitSlides, scanLines]\n', null],
+  ['packages/pptx/src/zz.ts', 'export const load = () => import(\'mermaid\')\n', PPTX],
+  ['packages/pptx/src/zz.ts', 'import { splitSlides } from \'@vignettes/core/deck\'\n\nexport const y = splitSlides\n', null],
+  ['layers/studio/shared/zz.ts', 'import { serverConfig } from \'../server/utils/config\'\n\nexport const y = serverConfig\n', SHARED],
+  ['layers/studio/shared/zz.ts', 'export const load = () => import(\'../src/composables/useCatalog\')\n', SHARED],
+  ['layers/studio/shared/zz.ts', 'import { serverConfig } from \'#shared/../server/utils/config\'\n\nexport const y = serverConfig\n', SHARED_ALIAS],
+  ['layers/studio/shared/zz.ts', 'export const load = () => import(\'h3\')\n', SHARED_H3],
+  ['layers/studio/shared/zz.ts', 'import { migrate } from \'drizzle-orm/pglite/migrator\'\n\nexport const y = migrate\n', DRIVER],
+  ['layers/studio/shared/zz.ts', 'import * as Y from \'yjs\'\n\nexport const y = Y\n', SHARED_YJS],
+  ['layers/studio/shared/collab/zz.ts', 'import * as Y from \'yjs\'\n\nexport const y = Y\n', null],
+  ['layers/studio/shared/telemetry/zz.ts', 'import { z } from \'zod\'\nimport { decide } from \'../access/decide\'\n\nexport const y = [z, decide]\n', null],
+  ['layers/studio/src/zz.ts', 'export const load = () => import(\'@nuxtjs/mdc/runtime\')\n', MDC],
+  ['layers/studio/src/zz.ts', 'import \'@sentry/nuxt/module\'\n', SDK],
+  ['layers/studio/src/zz.ts', 'export const load = () => import(\'y-prosemirror\')\n', BINDING],
+  ['layers/studio/server/api/zz.ts', 'export const load = () => import(\'drizzle-orm\')\n', DRIVER],
+  ['layers/studio/server/db/sqlite/zz.ts', 'import { drizzle } from \'drizzle-orm/better-sqlite3\'\n\nexport const y = drizzle\n', null],
+  ['packages/schemas/src/zz.ts', 'import * as api from \'../../cli/src/api\'\n\nexport const y = api\n', EXTENSION],
+  ['packages/storybook/src/zz.ts', 'export const load = () => import(\'@vignettes/pptx\')\n', EXTENSION],
+  ['packages/storybook/src/zz.ts', 'import { splitSlides } from \'@vignettes/core/deck\'\n\nexport const y = splitSlides\n', null],
+  ['site/app/zz.vue', vue('import { useCatalog } from \'../../layers/studio/src/composables/useCatalog\'\n\nuseCatalog()'), SITE],
+  ['site/app/zz.ts', 'export const load = () => import(\'../../layers/studio/shared/access\')\n', SITE],
+  ['site/app/zz.vue', vue('import { uiThemeMenuItems } from \'../../layers/studio/src/utils/ui-themes\'\n\nuiThemeMenuItems()'), null],
+  ['packages/cli/src/zz.ts', 'import * as access from \'../../../layers/studio/shared/access\'\n\nexport const y = access\n', CLI_LAYERS],
+  ['packages/cli/src/zz.ts', 'export const load = () => import(\'@napi-rs/keyring\')\n', CLI_KEYRING],
+  ['packages/cli/src/zz.ts', 'export const load = () => import(\'node:fs/promises\')\n', CLI_FILES],
+  ['packages/cli/src/zz.ts', 'import { createError } from \'h3\'\n\nexport const y = createError\n', CLI],
+  ['packages/cli/src/storage.ts', 'export const load = () => import(\'@napi-rs/keyring\')\n', null],
+  ['packages/cli/src/files.ts', 'import { readFile } from \'node:fs/promises\'\n\nexport const y = readFile\n', null],
+  ['packages/cli/src/cli.ts', 'import manifest from \'../package.json\' with { type: \'json\' }\n\nexport const y = manifest\n', null],
+]
+
+describe('the import boundaries of eslint.config.js', () => {
+  let eslint: ESLint
+  beforeAll(() => {
+    eslint = new ESLint({ cwd: root })
+  })
+
+  it.each(CASES)('%s: %s', async (file, source, expected) => {
+    const [result] = await eslint.lintText(source, { filePath: join(root, file) })
+    const messages = result!.messages.filter(message => message.ruleId && BOUNDARY_RULES.has(message.ruleId)).map(message => message.message)
+    if (expected === null)
+      expect(messages).toEqual([])
+    else
+      expect(messages).toEqual([expect.stringContaining(expected)])
+  }, 30_000)
+})
