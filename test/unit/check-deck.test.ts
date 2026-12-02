@@ -136,6 +136,11 @@ describe('checkDeckFiles', () => {
     '<video src="./html.png">',
     '<img src="./html-missing.png"> <img src="//cdn/x.png"> <img src="./a&amp;b.png">',
     '',
+    '![i][ref] [j][link]',
+    '',
+    '[ref]: ./ref-missing.png',
+    '[link]: ./linked.png',
+    '',
   ].join('\n')
   const facts = new Map([
     ['./flow.svg', { state: 'read', bytes: 10, type: 'image/svg+xml' }],
@@ -146,6 +151,7 @@ describe('checkDeckFiles', () => {
     ['./fine.png', { state: 'read', bytes: MAX_MEDIA_BYTES, type: 'image/png' }],
     ['./locked.png', { state: 'unreadable' }],
     ['./html-missing.png', { state: 'missing' }],
+    ['./ref-missing.png', { state: 'missing' }],
   ] as const)
 
   it('finds a problem for each local image the command line read, and for each source it does not read', () => {
@@ -161,6 +167,8 @@ describe('checkDeckFiles', () => {
       ['image-missing', 'error', 9, './html-missing.png'],
       ['image-source-other', 'warning', 9, '//cdn/x.png'],
       ['image-unplaced', 'error', 9, './a&amp;b.png'],
+      ['image-missing', 'error', 13, './ref-missing.png'],
+      ['image-unread', 'warning', 14, './linked.png'],
     ])
   })
 

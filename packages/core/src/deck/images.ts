@@ -5,7 +5,9 @@ import { componentKey, deckComponentNamed } from './components.ts'
 import { frontmatterKeyLines, frontmatterLineCount, splitFrontmatter } from './frontmatter.ts'
 import { inferMediaType, LEGACY_COMPONENTS, legacyComponentName } from './layout.ts'
 import { valueMentions } from './mentions.ts'
-import { LINK_DEFINITION_RE, proseLines } from './scan.ts'
+import { parserIdFor } from './parser.ts'
+import { ATX_RE, BLOCK_CLOSE_RE, COMPONENT_LINE_RE, LINK_DEFINITION_RE, linkDefinitionLines, proseLines, walk } from './scan.ts'
+import { splitSlides } from './split.ts'
 import { isDeckUrl, parsedForm, SITE_PATH_PREFIXES } from './urls.ts'
 
 /**
@@ -75,8 +77,9 @@ export interface ImageSource extends TextPlace {
    * the front matter written otherwise than on the line of its key, in block
    * style, or a value of an attribute written with an escape: the place is then
    * that of its key or of its attribute, and the address cannot be replaced.
-   * False too for the `src` of an HTML `<img>` that holds a character reference,
-   * which HTML decodes: the place is that of the value as written.
+   * False too for the `src` of an HTML `<img>` or the destination of a reference
+   * definition that holds a character reference, which HTML and markdown
+   * decode: the place is that of the value as written.
    */
   placed: boolean
 }
@@ -232,13 +235,81 @@ function htmlImageSources(raw: string): ImageSource[] {
   return sources
 }
 
+// An image written by reference: `![text][label]`, `![label][]`, or `![label]`
+// that no `(` or `[` follows.
+const IMAGE_REFERENCE_RE = /!\[([^\]]*)\](?:\[([^\]]*)\]|(?![([]))/g
+const DEFINITION_DESTINATION_RE = /^( {0,3}\[([^\]]+)\]:[ \t]*)(?:<([^<>]+)>|(\S+))/
+
+/** The label of a reference definition, and its destination with its column, between angle brackets or not. */
+function definitionDestination(text: string): { label: string, value: string, column: number } | undefined {
+  const definition = DEFINITION_DESTINATION_RE.exec(text)
+  if (!definition)
+    return undefined
+  const angled = definition[3] !== undefined
+  return { label: definition[2]!, value: angled ? definition[3]! : definition[4]!, column: definition[1]!.length + (angled ? 1 : 0) }
+}
+
+/** A label as markdown compares it, as `normalizeIdentifier` of micromark writes it. */
+function referenceLabel(label: string): string {
+  return label.replace(/[\t\n\r ]+/g, ' ').replace(/^ | $/g, '').toLowerCase().toUpperCase()
+}
+
+/**
+ * The destinations of the reference definitions that an image by reference
+ * uses, read from the body. A heading deck adds each definition to every
+ * slide. A separator deck parses each slide alone, where a definition outside
+ * the blocks of components serves the images of its slide when it opens a
+ * block: at the start of the slide, or after a blank line, a definition that
+ * opens a block, an ATX heading, an annotation, a closing `::` or a closing
+ * fence. A destination that holds a character reference is not placed.
+ */
+function imageDefinitionSources(raw: string): ImageSource[] {
+  const lines = raw.split('\n')
+  const parser = parserIdFor(splitFrontmatter(raw).data)
+  const slides = parser === 'separator' ? splitSlides(raw, parser) : []
+  const slideOf = (line: number) => slides.findLastIndex(slide => slide.startLine <= line)
+  const labels = new Set<string>()
+  for (const { line, prose } of proseLines(raw)) {
+    for (const match of prose.matchAll(IMAGE_REFERENCE_RE))
+      labels.add(`${slideOf(line)} ${referenceLabel(match[2] || match[1]!)}`)
+  }
+  const frontmatter = frontmatterLineCount(raw)
+  const walked = [...walk(lines, frontmatter)]
+  const at = (line: number) => walked[line - 1 - frontmatter]
+  const opening = new Set<number>()
+  const opensBlock = (line: number) => {
+    const slide = slides[slideOf(line)]
+    if (!slide || line === slide.startLine)
+      return true
+    const previous = lines[line - 2]!.replace(/\r$/, '')
+    return opening.has(line - 1) || !previous.trim() || ATX_RE.test(previous) || COMPONENT_LINE_RE.test(previous) || BLOCK_CLOSE_RE.test(previous) || Boolean(at(line - 1)?.code)
+  }
+  const sources: ImageSource[] = []
+  for (const { line, text } of linkDefinitionLines(raw)) {
+    if (line <= frontmatter)
+      continue
+    if (parser === 'separator') {
+      if (at(line)?.nested || !opensBlock(line))
+        continue
+      opening.add(line)
+    }
+    const definition = definitionDestination(text)
+    if (!definition || !labels.has(`${slideOf(line)} ${referenceLabel(definition.label)}`))
+      continue
+    const { value, column } = definition
+    sources.push({ value, source: classifyImageSource(value), line, column, length: value.length, placed: !CHARACTER_REFERENCE_RE.test(value) })
+  }
+  return sources
+}
+
 /**
  * The image addresses a deck writes, in the body then in the front matter: the
  * attributes that the key `images` of a component or an annotation names, the
  * `src` of a markdown image, the `src` of a media that `inferMediaType` reads
  * as an image (`:layout`, the components of the earlier format, and each block
  * of a component whose key `layout` sends an attribute to `src`, wherever the
- * block is written), the `src` of an HTML `<img>` element, and `brand.operator`
+ * block is written), the `src` of an HTML `<img>` element, the destination of
+ * a reference definition that an image by reference uses, and `brand.operator`
  * and the values of `backgrounds`.
  */
 export function deckImageSources(raw: string): ImageSource[] {
@@ -263,23 +334,22 @@ export function deckImageSources(raw: string): ImageSource[] {
     if (media?.type === 'image')
       add(media.src)
   }
-  return [...frontmatterSources(raw), ...sources, ...htmlImageSources(raw)].sort((a, b) => a.line - b.line || a.column - b.column)
+  return [...frontmatterSources(raw), ...sources, ...htmlImageSources(raw), ...imageDefinitionSources(raw)].sort((a, b) => a.line - b.line || a.column - b.column)
 }
 
 const HTML_SRC_RE = /<[a-z][\w-]*\s[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi
-const DEFINITION_DESTINATION_RE = /^( {0,3}\[[^\]]+\]:[ \t]*)(?:<([^<>]+)>|(\S+))/
 
 /**
  * The relative paths of images that `deckImageSources` does not read, which
  * the command line leaves as written: the `src="…"` of an HTML element other
  * than `<img>` or an attribute such as `data-src`, the destination of a
- * markdown reference definition, and the `src` of a media that
- * `inferMediaType` reads as a page.
+ * markdown reference definition that no image by reference uses, and the
+ * `src` of a media that `inferMediaType` reads as a page.
  */
 export function unreadImagePaths(raw: string): ImagePath[] {
   const paths: ImagePath[] = []
   const local = (value: string) => classifyImageSource(value).kind === 'local'
-  const read = new Set(htmlImageSources(raw).map(source => `${source.line}:${source.column}`))
+  const read = new Set([...htmlImageSources(raw), ...imageDefinitionSources(raw)].map(source => `${source.line}:${source.column}`))
   for (const { line, prose } of proseLines(raw)) {
     for (const match of prose.matchAll(HTML_SRC_RE)) {
       const value = match[1] ?? match[2]!
@@ -287,10 +357,9 @@ export function unreadImagePaths(raw: string): ImagePath[] {
       if (local(value) && !read.has(`${line}:${column}`))
         paths.push({ value, line, column, length: value.length })
     }
-    const definition = LINK_DEFINITION_RE.test(prose) ? DEFINITION_DESTINATION_RE.exec(prose) : null
-    const destination = definition && (definition[2] ?? definition[3]!)
-    if (definition && destination && local(destination))
-      paths.push({ value: destination, line, column: definition[1]!.length + (definition[2] === undefined ? 0 : 1), length: destination.length })
+    const definition = LINK_DEFINITION_RE.test(prose) ? definitionDestination(prose) : undefined
+    if (definition && local(definition.value) && !read.has(`${line}:${definition.column}`))
+      paths.push({ value: definition.value, line, column: definition.column, length: definition.value.length })
   }
   for (const group of groupedValues(raw)) {
     const media = blockMedia(group[0]!.tag, group)

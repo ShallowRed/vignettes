@@ -170,6 +170,15 @@ describe('a deck and its images (readLocalDeck of packages/cli/src/local-deck.ts
     expect(deck.problems).toEqual([])
   })
 
+  it('sends the uploaded name of an image written by reference', async () => {
+    writeFileSync(join(folder, 'sub', 'a.png'), PNG)
+    writeFileSync(join(folder, 'talk.md'), '---\ntitle: T\n---\n\n# A\n\n![A][logo]\n\n[logo]: ./sub/a.png\n')
+    const name = await mediaName(PNG, 'image/png')
+    const deck = await readLocalDeck(join(folder, 'talk.md'))
+    expect(deck.sent).toBe(`---\ntitle: T\n---\n\n# A\n\n![A][logo]\n\n[logo]: /media/${name}\n`)
+    expect(deck.problems).toEqual([])
+  })
+
   it('reports a missing image whose path holds a space once, without a warning on a part of its path', async () => {
     writeFileSync(join(folder, 'sub', 'a.png'), PNG)
     writeFileSync(join(folder, 'talk.md'), '---\ntitle: T\n---\n\n# A\n\n![s](./sub/a.png) ![a](<./a b.png>)\n')

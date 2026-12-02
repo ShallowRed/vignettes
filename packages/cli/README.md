@@ -64,9 +64,9 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 - `image-unreadable`, error: a local image that the command line cannot read: a folder or another entry that is not a file, a file you have no right to read, or a path the system refuses.
 - `image-type`, error: a local image whose bytes show none of the formats an instance accepts: PNG, JPG, WEBP, GIF, SVG or AVIF.
 - `image-too-large`, error: a local image of more than 10 MB.
-- `image-unplaced`, error: the path of a local image that the command line cannot replace: in the front matter, a path written otherwise than in block style on the line of its key; in an HTML `<img>`, a path that holds a character reference such as `&amp;`.
+- `image-unplaced`, error: the path of a local image that the command line cannot replace: in the front matter, a path written otherwise than in block style on the line of its key; in an HTML `<img>` or a reference definition, a path that holds a character reference such as `&amp;`.
 - `image-source-other`, warning: an image address that is neither a path relative to the deck, nor a path of the site, nor an `http://`, `https://` or `data:image` address.
-- `image-unread`, warning: a relative path of an image written in the `src` of an HTML element other than `<img>` or in an attribute such as `data-src`, in a markdown reference definition, or as the address of a page, which the command line leaves as written ([issue 22](https://github.com/ShallowRed/vignettes/issues/22)).
+- `image-unread`, warning: a relative path of an image written in the `src` of an HTML element other than `<img>` or in an attribute such as `data-src`, in a markdown reference definition that no image uses, or as the address of a page, which the command line leaves as written. In a deck split at separators, the command line reads a definition written in the slide of its image, after a blank line, a heading or another definition, and outside a component.
 - `image-not-replaced`, warning: a relative path of an image that stays in the text sent to an instance, in a form the command line does not read.
 - `deck-empty` and `deck-too-long`, errors: an empty deck, or a deck of more than 1,000,000 characters, which an instance refuses.
 - `deck-body-too-large`, error: a deck whose request to an instance would weigh more than 2 MiB.
