@@ -17,6 +17,7 @@ const MDC = 'MDC is read by the render module'
 const SDK = 'The error tracking SDK is read in'
 const BINDING = 'a Yjs binding of another structure would hold a second source'
 const EXTENSION = 'An extension package (@vignettes/schemas, @vignettes/storybook)'
+const RENDER = 'The render module (@vignettes/nuxt) imports no extension package'
 const SITE = 'The site reads three script modules of the studio layer'
 const CLI = '@vignettes/cli imports @vignettes/core'
 const CLI_LAYERS = 'The CLI declares the answers it reads'
@@ -52,6 +53,9 @@ const CASES: Array<[string, string, string | null]> = [
   ['packages/schemas/src/zz.ts', 'import * as api from \'../../cli/src/api\'\n\nexport const y = api\n', EXTENSION],
   ['packages/storybook/src/zz.ts', 'export const load = () => import(\'@vignettes/pptx\')\n', EXTENSION],
   ['packages/storybook/src/zz.ts', 'import { splitSlides } from \'@vignettes/core/deck\'\n\nexport const y = splitSlides\n', null],
+  ['packages/nuxt/src/zz.ts', 'import * as schemas from \'@vignettes/schemas\'\n\nexport const y = schemas\n', RENDER],
+  ['packages/nuxt/src/zz.ts', 'export const load = () => import(\'../../storybook/src/module\')\n', RENDER],
+  ['packages/nuxt/src/zz.ts', 'import { splitSlides } from \'@vignettes/core/deck\'\n\nexport const y = splitSlides\n', null],
   ['site/app/zz.vue', vue('import { useCatalog } from \'../../layers/studio/src/composables/useCatalog\'\n\nuseCatalog()'), SITE],
   ['site/app/zz.ts', 'export const load = () => import(\'../../layers/studio/shared/access\')\n', SITE],
   ['site/app/zz.vue', vue('import { uiThemeMenuItems } from \'../../layers/studio/src/utils/ui-themes\'\n\nuiThemeMenuItems()'), null],

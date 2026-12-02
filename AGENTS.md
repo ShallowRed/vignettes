@@ -20,7 +20,7 @@ Node 22, pinned in `mise.toml`: `better-sqlite3` is built for that line. pnpm co
 The code keeps these boundaries, and `eslint.config.js` checks them with messages that name the place a change belongs. When a rule fires, move the code there; keep the rule.
 
 - `packages/core` is the deck core: it imports zod, js-yaml, slugify and its own files.
-- An extension package (`packages/schemas`, `packages/storybook`) imports `@vignettes/core` and `@vignettes/nuxt`, and no other package of the repository.
+- An extension package (`packages/schemas`, `packages/storybook`) imports `@vignettes/core` and `@vignettes/nuxt`, and no other package of the repository. `packages/nuxt` imports no extension package.
 - `packages/pptx` writes a deck as a PowerPoint file: it imports `@vignettes/core`, pptxgenjs, jszip and pptx-embed-fonts, and reaches no resource itself (no `fetch`, no DOM). The browser side of the export, images, font and download, is in `packages/nuxt/src/runtime/utils/pptx-export.ts`.
 - `packages/cli` is the command line, built into one file by tsdown: it imports `@vignettes/core`, `@vignettes/schemas/components`, `@vignettes/storybook/components`, zod and the `node:` modules, and nothing of `layers/`. One module of `packages/cli/src` holds each resource: `cli.ts` reads `process.env` and passes the values as arguments, `output.ts` writes the standard output and sets the exit code, `prompt.ts` imports `@clack/prompts`, `storage.ts` loads `@napi-rs/keyring` by `import()`, `files.ts` reads the deck files and their images and writes the pulled files, and `remote.ts` calls `fetch`.
 - `layers/studio/shared` is the studio's domain, run on the client and the server: no framework, no I/O, no `process.env`, no render module. `yjs` stays in `shared/collab`.
