@@ -188,7 +188,17 @@ export function* blockAttributes(content: string, offset: number): Generator<Wri
   }
 }
 
-/** Whether a line is a link reference definition (`[label]: address`), which the deck reads apart from the text. */
-export function isLinkDefinition(line: string): boolean {
-  return LINK_DEFINITION_RE.test(line)
+/**
+ * The lines of a deck that hold a link reference definition (`[label]: address`),
+ * outside fenced code, from the first line of the text: the 1-based line and
+ * the text as written.
+ */
+export function linkDefinitionLines(raw: string): Array<{ line: number, text: string }> {
+  const lines = raw.split('\n')
+  const found: Array<{ line: number, text: string }> = []
+  for (const { index, code } of walk(lines, 0)) {
+    if (!code && LINK_DEFINITION_RE.test(lines[index]!))
+      found.push({ line: index + 1, text: lines[index]! })
+  }
+  return found
 }

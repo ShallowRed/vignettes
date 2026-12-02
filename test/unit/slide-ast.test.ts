@@ -27,6 +27,14 @@ describe('image components', () => {
   })
 })
 
+describe('link reference definitions', () => {
+  it('leaves out of a heading deck the definitions written in fenced code', async () => {
+    const raw = '## One\n\n![A][logo]\n\n## Two\n\n```\n[logo]: /b.png\n```\n\n[logo]: /a.png'
+    const [slide] = await headingParser.parse(raw)
+    expect(slide!.body.children[0].children[0]).toMatchObject({ tag: 'img', props: { src: '/a.png' } })
+  })
+})
+
 describe('full screen image of the earlier format', () => {
   it('lays its image behind the text, with its veil', async () => {
     const [slide] = await headingParser.parse('::FullScreenImage{src="/bg.png" overlay="0.4"}\n# Title\n::')

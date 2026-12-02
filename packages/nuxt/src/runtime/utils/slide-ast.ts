@@ -5,12 +5,11 @@ import type { DeckParser, ParseOptions, Slide, SlideSource } from '@vignettes/co
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
 import {
   BACKGROUND_ANNOTATION_TAG,
-  codeLines,
   fullSlideComponentNames,
   HTML_REWRITTEN_COMPONENT_TAGS,
-  isLinkDefinition,
   isSectionSlide,
   legacyComponentLayout,
+  linkDefinitionLines,
   readLayout,
   splitSlides,
   STRIPPED_ANNOTATION_TAGS,
@@ -211,8 +210,7 @@ async function parseChunk(text: string, definitions = '', options: ParseOptions 
  * heading deck so a `[text][ref]` resolves wherever its definition sits.
  */
 function linkDefinitions(raw: string): string {
-  const code = codeLines(raw)
-  const found = raw.split('\n').filter((line, index) => !code.has(index) && isLinkDefinition(line)).map(line => line.trim())
+  const found = linkDefinitionLines(raw).map(({ text }) => text.trim())
   return found.length ? `\n\n${found.join('\n')}` : ''
 }
 
