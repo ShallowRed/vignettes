@@ -213,6 +213,99 @@ describe('the images of a deck written in HTML (deckImageSources)', () => {
   })
 })
 
+const HEADING = '---\nsyntax:\n  split: heading\n---\n'
+const SEPARATOR = '---\ntitle: T\n---\n'
+
+/** The `src` of each image the renderer draws from a deck, decoded. */
+async function renderedImages(raw: string): Promise<string[]> {
+  const meta = splitFrontmatter(raw).data
+  const found: string[] = []
+  const visit = (node: any) => {
+    if (node?.tag === 'img')
+      found.push(decodeURI(node.props.src))
+    for (const child of [...(node?.children ?? []), ...(node?.verticalSlides ?? []), ...(node?.body ? [node.body] : [])])
+      visit(child)
+  }
+  for (const slide of await PARSERS[parserIdFor(meta)].parse(raw, meta))
+    visit(slide)
+  return found
+}
+
+describe('the images of a deck written by reference (deckImageSources)', () => {
+  it('reads in a heading deck each definition an image uses, on any slide, its label read as markdown reads it', () => {
+    const raw = `${HEADING}## One\n\n![A][logo] ![b][] ![straße]\n\n## Two\n\nText\n[LOGO]: ./a.png "Title"\n[b]: <./b c.png?v=2>\n[STRASSE]: ./s.png\n[link]: ./l.png`
+    expect(read(raw)).toEqual([
+      ['./a.png', 'local', './a.png'],
+      ['./b c.png?v=2', 'local', './b c.png?v=2'],
+      ['./s.png', 'local', './s.png'],
+    ])
+  })
+
+  it('reads no definition in fenced code, in the front matter or that an image of inline code uses', () => {
+    expect(read(`${SEPARATOR}![a][a] \`![b][b]\`\n\n\`\`\`\n[a]: ./code.png\n\`\`\`\n[b]: ./b.png`)).toEqual([])
+    expect(read('---\n[a]: ./a.png\n---\n![a][a]')).toEqual([])
+  })
+
+  it('places a destination at its place unless it holds a character reference', () => {
+    expect(deckImageSources('![a][a] ![b][b]\n\n[a]: ./a&amp;b.png\n[b]: ./c&d.png').map(source => [source.value, source.placed])).toEqual([
+      ['./a&amp;b.png', false],
+      ['./c&d.png', true],
+    ])
+  })
+
+  it('reads each definition of a label an image uses', () => {
+    expect(read('![a][a]\n\n[a]: ./first.png\n[a]: ./second.png').map(([value]) => value)).toEqual(['./first.png', './second.png'])
+  })
+
+  it('replaces the destination in the text sent, and reports as unread a definition that links use alone', () => {
+    const raw = '![A][logo] [B][file]\n\n[logo]: <./a.png>\n[file]: ./b.png\n'
+    const names = namesOf(raw)
+    const { text, unplaced, left } = withImageSources(raw, names)
+    expect([unplaced, left]).toEqual([[], []])
+    expect(text).toBe(`![A][logo] [B][file]\n\n[logo]: </media/${names.get('./a.png')}>\n[file]: ./b.png\n`)
+    expect(unreadImagePaths(raw).map(({ value }) => value)).toEqual(['./b.png'])
+  })
+
+  // The core reads fewer definitions than the renderer uses, never more: the
+  // renderer of a separator deck also uses a definition after `***`, a comment
+  // closed on its line or a setext underline, and one in a component for the
+  // images of that component and after it. Any renderer of the deck format has
+  // to pass this test.
+  const cases: Array<[string, string, boolean]> = [
+    ['heading, another slide', `${HEADING}## A\n\n![x][a]\n\n## B\n\nText\n[a]: ./a.png`, true],
+    ['heading, after a list', `${HEADING}## A\n\n![x][a]\n\n- item\n[a]: ./a.png`, true],
+    ['separator, same slide', `${SEPARATOR}![x][a]\n\n[a]: ./a.png`, true],
+    ['separator, another slide', `${SEPARATOR}![x][a]\n\n---\n\n[a]: ./a.png`, false],
+    ['separator, after a paragraph', `${SEPARATOR}![x][a]\n\nText\n[a]: ./a.png`, false],
+    ['separator, after a heading', `${SEPARATOR}![x][a]\n\n# T\n[a]: ./a.png`, true],
+    ['separator, in a component, image before', `${SEPARATOR}![x][a]\n\n::Columns\n[a]: ./a.png\n::`, false],
+    ['separator, in a component, image in it', `${SEPARATOR}::Columns\n[a]: ./a.png\n\n![x][a]\n::`, false],
+    ['separator, after an annotation', `${SEPARATOR}:layout{name="split"}\n[a]: ./a.png\n\n![x][a]`, true],
+    ['separator, after a closing ::', `${SEPARATOR}![x][a]\n\n::Columns\nA\n::\n[a]: ./a.png`, true],
+    ['separator, after a closing fence', `${SEPARATOR}![x][a]\n\n\`\`\`\nc\n\`\`\`\n[a]: ./a.png`, true],
+    ['separator, after definitions', `${SEPARATOR}![x][a] ![y][b]\n\n[b]: ./b.png\n[a]: ./a.png`, true],
+    ['separator, after a definition after a heading', `${SEPARATOR}![x][a] ![y][b]\n\n# T\n[b]: ./b.png\n[a]: ./a.png`, true],
+    ['separator, after a list', `${SEPARATOR}![x][a]\n\n- item\n[a]: ./a.png`, false],
+    ['separator, after a table', `${SEPARATOR}![x][a]\n\n| a |\n|---|\n| b |\n[a]: ./a.png`, false],
+    ['separator, after an HTML block', `${SEPARATOR}![x][a]\n\n<div>\nx\n</div>\n[a]: ./a.png`, false],
+    ['separator, after ***', `${SEPARATOR}![x][a]\n\n***\n[a]: ./a.png`, false],
+    ['separator, after a comment', `${SEPARATOR}![x][a]\n\n<!-- c -->\n[a]: ./a.png`, false],
+    ['separator, after a setext underline', `${SEPARATOR}![x][a]\n\nT\n===\n[a]: ./a.png`, false],
+    ['both, shortcut and collapsed', `${SEPARATOR}![a] ![a][] ![a] (x)\n\n[A]: ./a.png`, true],
+    ['both, link alone', `${SEPARATOR}[x][a]\n\n[a]: ./a.png`, false],
+    ['both, encoded destination', `${SEPARATOR}![x][a]\n\n[a]: ./a%20b.png`, true],
+  ]
+  for (const [name, raw, readByCore] of cases) {
+    it(`reads the definitions the renderer uses, never more: ${name}`, async () => {
+      const decoded = (values: string[]) => [...new Set(values.map(value => decodeURI(value)))].sort()
+      const core = decoded(deckImageSources(raw).map(source => source.value))
+      const rendered = decoded(await renderedImages(raw))
+      expect(rendered).toEqual(expect.arrayContaining(core))
+      expect(core).toEqual(readByCore ? rendered : [])
+    })
+  }
+})
+
 describe('the attributes of the registry that take an image', () => {
   const components: DeckComponent[] = [...BUILT_IN_COMPONENTS, ...SCHEMA_COMPONENTS, ...STORYBOOK_COMPONENTS]
   const attributes = [
