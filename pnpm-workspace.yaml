@@ -2,8 +2,8 @@
 # with listhen, the development server of Nuxt, braces with @parcel/watcher, and
 # picomatch with vite, unstorage and @nuxt/icon at build time. One more covers
 # zod 3, which @nuxt/content requires for the documentation site: the fix
-# shipped in zod 4.6.6. The last covers tar 7, which @mapbox/node-pre-gyp of
-# @vercel/nft requires when Nitro traces the server at build time: the fix
+# shipped in zod 4.6.6. The others cover tar 7, which @mapbox/node-pre-gyp of
+# @vercel/nft requires when Nitro traces the server at build time: their fixes
 # shipped in tar 8. The built server contains none of these packages.
 auditConfig:
   ignoreGhsas:
@@ -12,6 +12,21 @@ auditConfig:
     - GHSA-mrhx-c7xc-m3w5
     - GHSA-fc5q-39xc-vjpf
     - GHSA-25mm-r35j-6hgm
+    - GHSA-mhqm-9wj8-w7r4
+    - GHSA-jmj2-9c5q-vw73
+    - GHSA-hqgx-p3r3-2cfg
+    - GHSA-gvrf-jx37-rjv5
+    - GHSA-6wwr-g865-f46r
+    - GHSA-4pf9-5fpx-xmr6
+    - GHSA-3wwj-8j6r-q339
+    - GHSA-98v3-7xjr-fg83
+    - GHSA-wpwg-r92p-fjjh
+    - GHSA-rgjp-p5j7-w36x
+    - GHSA-qv2w-fc3h-pm27
+    - GHSA-mpg7-vg3p-wc3m
+    - GHSA-ffhw-4r4q-5cwv
+    - GHSA-7c32-79xj-j3jp
+    - GHSA-72fp-85cc-g945
 
 catalogMode: prefer
 
@@ -78,6 +93,7 @@ overrides:
   serialize-javascript@7: ^7.1.3
   shell-quote: ^1.11.0
   source-map-js: ^1.2.2
+  tar@7: ^7.5.24
   terser@5: ^5.51.3
   # See '@unhead/vue@3' above.
   unhead@3: ^3.4.3
