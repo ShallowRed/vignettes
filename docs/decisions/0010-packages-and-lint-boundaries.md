@@ -29,5 +29,6 @@ We write each boundary between modules as a rule of `eslint.config.js`, in error
 ## Confirmation
 
 - `pnpm lint` runs `eslint .` in the checks of `.github/workflows/checks.yml`, in error in the CI.
+- The boundaries on imports are options of `node/no-restricted-import` (eslint-plugin-n), in error, which reads `import`, `export … from` and `import()` of a literal, and compares the file a relative path reaches with the paths of the boundary. `test/unit/lint-boundaries.test.ts`, run by `pnpm test` in the CI, lints for each boundary an import it refuses, written by name, by relative path or with `import()`, and the imports the boundaries allow.
 - `pnpm exec nuxi typecheck` refuses an import of `@vignettes/nuxt` outside its `exports`, in error in the CI.
 - The reviewer checks by hand a boundary that no rule holds.
