@@ -77,6 +77,11 @@ function extensionPackage(own) {
   }
 }
 
+const RENDER_MODULE = {
+  name: [...withSubpaths(['@vignettes/schemas', '@vignettes/storybook']), ...EXTENSION_PACKAGES.map(dir => repo(`./packages/${dir}/**`))],
+  message: 'The render module (@vignettes/nuxt) imports no extension package: @vignettes/schemas and @vignettes/storybook import it and register their components with registerDeckComponents of @vignettes/core/deck.',
+}
+
 const DRIVER_HOME = ['layers/studio/server/db/sqlite/**', 'layers/studio/server/db/postgres/**']
 // The test helpers open each adapter; migrations.test.ts applies the SQLite migrations by hand.
 const DRIVER_TESTS = ['test/unit/helpers/**', 'test/unit/migrations.test.ts']
@@ -238,6 +243,11 @@ export default antfu({
   ignores: DRIVER_TESTS,
   rules: {
     'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING]],
+  },
+}, {
+  files: ['packages/nuxt/**'],
+  rules: {
+    'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, RENDER_MODULE]],
   },
 }, {
   files: ['layers/studio/server/**'],
