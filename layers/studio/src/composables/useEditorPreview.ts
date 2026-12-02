@@ -8,7 +8,7 @@ import type { LineProblem } from '../utils/editor-problems'
 import type { useDocsAddress } from './useDocsAddress'
 import { completionStatus } from '@codemirror/autocomplete'
 import { EditorView } from '@codemirror/view'
-import { checkDeck, componentMentions, fragmentAtLine, parserIdFor, slideRanges, splitFrontmatter, valueMentions } from '@vignettes/core/deck'
+import { checkDeck, componentMentions, deckOutline, fragmentAtLine, parserIdFor, slideRanges, splitFrontmatter, valueMentions } from '@vignettes/core/deck'
 import { DEFAULT_SLIDE_HEIGHT, DEFAULT_SLIDE_WIDTH } from '@vignettes/core/render'
 import { themedReveal } from '@vignettes/core/theme'
 import { buildPresentationData } from '@vignettes/nuxt/presentation-data'
@@ -21,6 +21,7 @@ import { previewSourceReader } from '../utils/preview-header'
 import { imageMention, missingImages } from '../utils/preview-images'
 import { OVERFLOW_THRESHOLD, slideOverflow, transitionsEnded } from '../utils/preview-overflow'
 import { renderFailureMentions } from '../utils/render-failures'
+import { labelRevealArrows } from '../utils/reveal-arrows'
 import { useTrial } from './useTrial'
 
 /** The Reveal component of the preview. */
@@ -114,6 +115,8 @@ export function useEditorPreview(options: EditorPreviewOptions) {
     if (reveal && reveal !== stepsSource) {
       for (const event of ['slidechanged', 'fragmentshown', 'fragmenthidden'])
         reveal.on(event, readSteps)
+      reveal.on('slidechanged', moveCursorToSlide)
+      labelRevealArrows(reveal, t)
       stepsSource = reveal
     }
     syncPreviewToCursor()
@@ -201,6 +204,25 @@ export function useEditorPreview(options: EditorPreviewOptions) {
   const cursorInJson = computed(() => Boolean(jsonBlockAt(raw.value, cursorPos.value)))
   const cursorSlideNumber = computed(() =>
     slideRanges(raw.value, parserId.value).findIndex(range => range.h === cursorSlide.value.h && range.v === cursorSlide.value.v) + 1)
+
+  // A slide opened in the preview, by its arrows or the keyboard, puts the caret
+  // at its text. While the author types, the editor holds the focus: the slide
+  // the preview opens after a parse leaves the caret where it is.
+  function moveCursorToSlide(event: { indexh: number, indexv: number }) {
+    const view = editorView.value
+    if (!view || view.hasFocus || !followCursor.value)
+      return
+    if (event.indexh === cursorSlide.value.h && event.indexv === cursorSlide.value.v)
+      return
+    const target = deckOutline(view.state.doc.toString(), parserId.value).find(slide => slide.h === event.indexh && slide.v === event.indexv)
+    if (!target)
+      return
+    view.dispatch({
+      selection: { anchor: target.contentFrom },
+      effects: EditorView.scrollIntoView(target.contentFrom, { y: 'center' }),
+      userEvent: 'select.preview',
+    })
+  }
 
   // The slide proportions, so the preview frame matches the deck. Before the first
   // parse, the server render included, they come from the loaded text: its theme's
