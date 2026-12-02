@@ -774,8 +774,9 @@ async function onMetaSaved() {
                The frame keeps the slide view at every width: Reveal lays a deck
                narrower than `scrollActivationWidth` (435px) out as its scroll
                view, a column of pages the frame cannot show. The status bar
-               gives the slide number, so Reveal's arrows, number and progress
-               bar stay off. Reveal reads the keyboard while the frame holds the
+               gives the slide number, so Reveal's number and progress bar stay
+               off; its arrows open a slide and put the caret at its text.
+               Reveal reads the keyboard while the frame holds the
                focus, given by a click or by Tab (`keyboardCondition`), so a key
                typed elsewhere in the page stays there. -->
             <ClientOnly>
@@ -784,7 +785,7 @@ async function onMetaSaved() {
                 ref="previewInstance"
                 :key="preview.metadata.theme"
                 :theme="preview.metadata.theme"
-                :config="{ ...preview.metadata.reveal, fragments: previewFragments, scrollActivationWidth: null, controls: false, slideNumber: false, progress: false, embedded: true, keyboardCondition: previewHasFocus }"
+                :config="{ ...preview.metadata.reveal, fragments: previewFragments, scrollActivationWidth: null, controls: true, slideNumber: false, progress: false, embedded: true, keyboardCondition: previewHasFocus }"
                 :lang="preview.metadata.lang"
                 :code="preview.metadata.code"
                 :controls="false"

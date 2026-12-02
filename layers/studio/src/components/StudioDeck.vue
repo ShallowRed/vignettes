@@ -8,6 +8,7 @@ import { inSpeakerViewFrame } from '@vignettes/core/render'
 import { deckThemeName, resolveThemeName } from '@vignettes/core/theme'
 import { useStudioEvent } from '../composables/useStudioEvent'
 import { deckViewCounts, trackDeckView } from '../utils/page-view'
+import { labelRevealArrows } from '../utils/reveal-arrows'
 
 // A deck as the studio shows it: the Reveal presentation with the other
 // variants of its family the visitor may open, the commands of whoever may edit
@@ -61,12 +62,9 @@ const variantHref = (variant: DeckVariant) => `${deckPath({ slug: variant.slug, 
 
 const reveal = shallowRef<RevealApi | null>(null)
 const indices = ref({ h: 0, v: 0 })
-// Reveal names its arrows in English.
-const ARROW_LABELS = { left: 'previous', right: 'next', up: 'up', down: 'down' } as const
 function onReady(instance: RevealApi) {
   reveal.value = instance
-  for (const [direction, label] of Object.entries(ARROW_LABELS))
-    instance.getRevealElement().querySelector(`.controls .navigate-${direction}`)?.setAttribute('aria-label', t(`auth.viewer.controls.${label}`))
+  labelRevealArrows(instance, t)
   indices.value = instance.getIndices()
   instance.on('slidechanged', (event: { indexh: number, indexv: number }) => {
     indices.value = { h: event.indexh, v: event.indexv }
