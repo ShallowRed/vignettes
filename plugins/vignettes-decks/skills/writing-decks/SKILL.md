@@ -8,8 +8,9 @@ description: >-
   choosing its frontmatter and how it splits into slides, placing annotations (`:layout`,
   `:subtitle`, `:slide-background`), using its components (`::Columns`,
   `::Notes`, `::Scheme`, `::Diagram`, `::Sequence`, `::JsonTour`), embedding live Storybook
-  stories (`:layout{story=…}`, `::StoryFrame`, `::Screens`), or preparing a deck
-  to import, republish or freeze.
+  stories (`:layout{story=…}`, `::StoryFrame`, `::Screens`), checking a deck
+  with the `vignettes` command line, pushing it to an instance or pulling it
+  back, or preparing a deck to import, republish or freeze.
 ---
 
 # Writing a Vignettes deck
@@ -20,6 +21,7 @@ A deck is one markdown document with YAML frontmatter, written in the dialect th
 - `references/render-module.md`: frontmatter, slide boundaries, annotations, layouts and the components every deck has.
 - `references/explanation-kit.md`: `Scheme`, `Diagram`, `Sequence`, `JsonTour`.
 - `references/storybook.md`: live story embeds and frozen decks.
+- `references/cli.md`: the `vignettes` command line, which checks a deck, sends it to an instance and reads it back.
 
 Use only the names these files list. An unknown component renders nothing, and an unknown layout falls back to the default one.
 
@@ -27,9 +29,9 @@ Use only the names these files list. An unknown component renders nothing, and a
 
 - In the studio editor of a Vignettes instance: several people edit the same draft live, and publishing makes a version. The database of the instance holds the published version.
 - In a content space (the `presentations/` directory of an instance, or another repository): the file is an archive or a stub. `mise run content:import` imports the stubs the database does not own yet, `mise run content:republish -- <slug>` republishes a deck from its file, and `mise run content:push -- <slug>` sends a stub to a deployed instance.
-- In any other project, for a deck that will be imported later: write the file, then import it on the instance. The new presentation dialog of the studio takes the `.md` file and reads its title and theme from the frontmatter, which must give a `title`; it names the key of a refused value. The menu of a deck's card in the catalog downloads its published Markdown for whoever may read the deck, and its draft for whoever may edit it; the editor downloads both.
+- In any other project: write the file, then check it and send it to an instance with the `vignettes` command line (section « Checking and publishing the deck »). Without a personal token, import the file on the instance. The new presentation dialog of the studio takes the `.md` file and reads its title and theme from the frontmatter, which must give a `title`; it names the key of a refused value. The menu of a deck's card in the catalog downloads its published Markdown for whoever may read the deck, and its draft for whoever may edit it; the editor downloads both.
 
-A file changed after its import changes nothing on the instance until it is republished.
+A file changed after its import changes nothing on the instance until it is pushed or republished.
 
 ## Writing the deck
 
@@ -62,6 +64,14 @@ Declare one Storybook root in the frontmatter (`storybook: https://…`) and nam
 - `viewport` sets the width the story renders at before it is scaled to its frame: raise it to show more of the page, lower it to zoom in. Galleries of three columns or more read better with a lower value or `ratio="portrait"`.
 - A local Storybook that is stopped leaves empty frames; a deployed one must allow being framed by the instance. Freezing the deck (`references/storybook.md`, section on frozen decks) serves the stories from the deck itself.
 
-## Checking the deck
+## Checking and publishing the deck
 
-Open it in the studio editor or on `/slides/<slug>` of the instance, and read each slide at presentation size. The editor preview follows the cursor, so the slide under edit is the one on screen.
+Run the command line with `npx vignettes`, or `vignettes` when it is installed; `references/cli.md` gives each option, result and exit code.
+
+1. `npx vignettes check <file> --json` reports the problems the studio editor shows, without network. Fix each error and each warning, then run it again until it reports no error.
+2. To send the deck to an instance, the person signs in once: they run `npx vignettes login --instance <origin>` and type a personal token from the Access tokens page of the studio. `npx vignettes whoami` shows the instance and the account the command line uses.
+3. `npx vignettes push <file> --dry-run --json` reads the instance and gives the action of each deck, the folder of a deck to create and the images to upload. Show this plan to the person, and run `npx vignettes push <file>` once they agree. A deck the command creates goes into the folder that `--folder` or the `project` key names, and stays private.
+4. To change a deck that is on an instance, start from its draft: `npx vignettes pull <slug> --draft --out <folder>`, then edit the file, check it and push it.
+5. Code 5 means that someone changed the deck in the studio, or has it open in the editor. Tell the person what the command says. `--force` replaces the draft of another person, after a copy of it beside the file: run it only when the person asks for it.
+
+Then open the deck in the studio editor or on `/slides/<slug>` of the instance, and read each slide at presentation size. The editor preview follows the cursor, so the slide under edit is the one on screen.
