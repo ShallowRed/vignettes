@@ -14,6 +14,7 @@ import {
   splitFrontmatter,
   unreadImagePaths,
   withImageSources,
+  withPulledImages,
 } from '@vignettes/core/deck'
 import { collectAssets } from '@vignettes/core/render'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
@@ -486,5 +487,55 @@ describe('the other readers of the images of a text', () => {
     const values = deckImageSources(raw).map(source => source.value.trim())
     const images = collectAssets(slides, { backgrounds: meta.backgrounds as never, brand: meta.brand }).filter(asset => asset.kind === 'image').map(asset => asset.url)
     expect(images.filter(url => !values.includes(url))).toEqual([])
+  })
+})
+
+describe('the text pull writes (withPulledImages)', () => {
+  const name = (digit: string, ext = 'png') => `${digit.repeat(32)}.${ext}`
+  const raw = [
+    '---',
+    'title: T',
+    'brand:',
+    `  operator: '/media/${name('1', 'svg')}'`,
+    '---',
+    '',
+    '# A',
+    '',
+    `![x](/media/${name('2')}) ![y](</media/${name('3')}>) ![q](/media/${name('4')}?v=2) ![u](/media/unknown.png)`,
+    '',
+    `<img alt="H" src="/media/${name('5')}">`,
+    '',
+    `![R][logo]`,
+    '',
+    `[logo]: /media/${name('6')}`,
+    '',
+    `:layout{media="right" src="/media/${name('7')}" alt="L"}`,
+    '',
+    `::StoryFrame{src="/media/${name('8')}" type="image"}`,
+    '::',
+    '',
+  ].join('\n')
+  const names = new Set(['1', '2', '3', '4', '5', '6', '7', '8'].map(digit => name(digit, digit === '1' ? 'svg' : 'png')))
+
+  it('writes each placed uploaded image as media/<name>, and leaves a query, an unknown name and a name it did not pull', () => {
+    const pulled = withPulledImages(raw, names)
+    for (const digit of ['2', '3', '5', '6', '7', '8'])
+      expect(pulled).toContain(`media/${name(digit)}`)
+    expect(pulled).toContain(`operator: 'media/${name('1', 'svg')}'`)
+    expect(pulled).toContain(`![q](/media/${name('4')}?v=2)`)
+    expect(pulled).toContain('![u](/media/unknown.png)')
+    expect(withPulledImages(raw, new Set())).toBe(raw)
+    expect(withPulledImages(raw, new Set([`${name('4')}?v=2`]))).toBe(raw)
+  })
+
+  it('gives back the published text through withImageSources, for each form of source', () => {
+    const pulled = withPulledImages(raw, names)
+    const back = new Map([...names].map(file => [`media/${file}`, file]))
+    expect(withImageSources(pulled, back)).toMatchObject({ text: raw, unplaced: [] })
+  })
+
+  it('leaves a source of the front matter written in another form', () => {
+    const other = `---\ntitle: T\nbrand: { operator: /media/${name('1', 'svg')} }\n---\n\n# A\n`
+    expect(withPulledImages(other, names)).toBe(other)
   })
 })

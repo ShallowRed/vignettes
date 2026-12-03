@@ -18,7 +18,7 @@ import { readLocalDeck } from '../local-deck.ts'
 import { bodyTooLargeMessage, CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
 import { ACTION_EXIT_CODES, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, requestBudget, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
-import { callDeckRoute, callInstance, UPLOAD_TIMEOUT_MS } from '../remote.ts'
+import { callDeckRoute, callInstance, IMAGE_TIMEOUT_MS } from '../remote.ts'
 import { checkSlugs } from '../slugs.ts'
 import { resolveTarget } from '../target.ts'
 import { checked, problemLine } from './check.ts'
@@ -313,7 +313,7 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
     result.files!.push({ path: image.path, name: image.name })
     const form = new FormData()
     form.append('file', new Blob([image.data as Uint8Array<ArrayBuffer>], { type: image.type }), image.name)
-    const uploaded = await callDeckRoute(UPLOAD_MEDIA, call, { query: `deck=${encodeURIComponent(slug)}`, form, timeout: UPLOAD_TIMEOUT_MS })
+    const uploaded = await callDeckRoute(UPLOAD_MEDIA, call, { query: `deck=${encodeURIComponent(slug)}`, form, timeout: IMAGE_TIMEOUT_MS })
     if (!uploaded.ok)
       return failure(deckOutcome('image', uploaded.failure), uploaded.detail, image.path, mediaRefusal(uploaded.failure))
     if (uploaded.answer.src !== `/media/${image.name}`) {

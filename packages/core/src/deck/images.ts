@@ -1,5 +1,5 @@
 import type { ValueMention } from './mentions.ts'
-import { IMAGE_EXTENSIONS, IMAGE_MIME_TYPES, imageExtFor } from '../media.ts'
+import { IMAGE_EXTENSIONS, isMediaName } from '../media.ts'
 import { attributeKey, urlKindOf } from './attributes.ts'
 import { componentKey, deckComponentNamed } from './components.ts'
 import { frontmatterKeyLines, frontmatterLineCount, splitFrontmatter } from './frontmatter.ts'
@@ -28,7 +28,6 @@ export type ImageSourceClass
   | { kind: 'uploaded' | 'site' | 'remote' | 'data' | 'other' }
 
 const SCHEME_RE = /^[a-z][a-z\d+.-]*:/i
-const UPLOADED_NAME_RE = new RegExp(`^/media/[0-9a-f]{32}\\.(?:${IMAGE_MIME_TYPES.map(imageExtFor).join('|')})$`)
 const ROOT_FILE_RE = /^\/[^/][^./]*\.[^/]+$/
 
 /** The class of an image address, as `parsedForm` reads it, cut at its first `?` or `#` (see the contract of the command line). */
@@ -42,7 +41,7 @@ export function classifyImageSource(value: string): ImageSourceClass {
   const path = cut === -1 ? url : url.slice(0, cut)
   if (!path || path.includes('\\'))
     return { kind: 'other' }
-  if (UPLOADED_NAME_RE.test(path))
+  if (path.startsWith('/media/') && isMediaName(path.slice('/media/'.length)))
     return { kind: 'uploaded' }
   if (path.startsWith('/')) {
     const first = path.split('/')[1]!
@@ -432,6 +431,18 @@ export function withImageSources(raw: string, names: ReadonlyMap<string, string>
     .filter(other => other.source.line === line && other.source.column < column)
     .reduce((sum, other) => sum + other.value.length - other.source.length, 0)
   const left = sources.filter(source => !isReplaced(source)).map(({ line, column, length }) => ({ line, column: column + shift({ line, column, length }), length }))
+  const { text, frontmatterKept } = replaceAt(raw, replaced)
+  if (!frontmatterKept)
+    return { text, unplaced: [...unplaced, ...replaced.filter(({ source }) => source.key).map(({ source }) => ({ ...source, placed: false }))], left }
+  return { text, unplaced, left }
+}
+
+/**
+ * Writes each value at the place of its source, from the end of the text, and
+ * says whether the front matter, read again, holds the values written where
+ * their keys are.
+ */
+function replaceAt(raw: string, replaced: readonly { source: ImageSource, value: string }[]): { text: string, frontmatterKept: boolean } {
   const lines = raw.split('\n')
   for (const { source, value } of [...replaced].sort((a, b) => b.source.line - a.source.line || b.source.column - a.source.column)) {
     const text = lines[source.line - 1]!
@@ -439,12 +450,39 @@ export function withImageSources(raw: string, names: ReadonlyMap<string, string>
   }
   const text = lines.join('\n')
   const inFrontmatter = replaced.filter(({ source }) => source.key)
-  if (inFrontmatter.length) {
-    const expected = structuredClone(splitFrontmatter(raw).data)
-    for (const { source, value } of inFrontmatter)
-      setIn(expected, source.key!, value)
-    if (JSON.stringify(splitFrontmatter(text).data) !== JSON.stringify(expected))
-      return { text, unplaced: [...unplaced, ...inFrontmatter.map(({ source }) => ({ ...source, placed: false }))], left }
-  }
-  return { text, unplaced, left }
+  if (!inFrontmatter.length)
+    return { text, frontmatterKept: true }
+  const expected = structuredClone(splitFrontmatter(raw).data)
+  for (const { source, value } of inFrontmatter)
+    setIn(expected, source.key!, value)
+  return { text, frontmatterKept: JSON.stringify(splitFrontmatter(text).data) === JSON.stringify(expected) }
+}
+
+/** The folder, beside the deck file, where `vignettes pull` writes the uploaded images of a deck. */
+export const PULLED_MEDIA_FOLDER = 'media'
+
+/** Whether a source is an uploaded image `vignettes pull` downloads: placed, written `/media/<name>` exactly, with a media name. */
+function isPulledImage(source: ImageSource): boolean {
+  return source.source.kind === 'uploaded' && source.placed && source.value.startsWith('/media/') && isMediaName(source.value.slice('/media/'.length))
+}
+
+/** The names of the uploaded images of a deck that `vignettes pull` downloads, each once. */
+export function pulledImageNames(raw: string): string[] {
+  return [...new Set(deckImageSources(raw).filter(isPulledImage).map(source => source.value.slice('/media/'.length)))]
+}
+
+/**
+ * The text of a deck where each placed source `/media/<name>` whose name is in
+ * `names` becomes `media/<name>`, the image `vignettes pull` writes beside the
+ * file; `withImageSources` turns it back into the same text. A source with a
+ * query or a fragment stays as written. When the front matter reads otherwise
+ * once replaced, its sources stay as written.
+ */
+export function withPulledImages(raw: string, names: ReadonlySet<string>): string {
+  const replaced = deckImageSources(raw).flatMap((source) => {
+    const name = source.value.slice('/media/'.length)
+    return isPulledImage(source) && names.has(name) ? [{ source, value: `${PULLED_MEDIA_FOLDER}/${name}` }] : []
+  })
+  const { text, frontmatterKept } = replaceAt(raw, replaced)
+  return frontmatterKept ? text : replaceAt(raw, replaced.filter(({ source }) => !source.key)).text
 }

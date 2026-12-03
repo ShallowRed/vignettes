@@ -106,6 +106,13 @@ export async function mediaName(bytes: Uint8Array, type: ImageType): Promise<str
 /** The mime types an upload may carry, for the `accept` of a file chooser. */
 export const IMAGE_MIME_TYPES: readonly string[] = Object.keys(IMAGE_EXT)
 
+const MEDIA_NAME_RE = new RegExp(`^[0-9a-f]{32}\\.(?:${IMAGE_MIME_TYPES.map(imageExtFor).join('|')})$`)
+
+/** Whether `name` is the name an instance stores an uploaded image under (`mediaName`): 32 hexadecimal digits and the extension of an accepted type. */
+export function isMediaName(name: string): boolean {
+  return MEDIA_NAME_RE.test(name)
+}
+
 /** The accepted formats as people name them: PNG, JPG… */
 export const IMAGE_FORMAT_NAMES: readonly string[] = Object.values(IMAGE_EXT).map(ext => ext.toUpperCase())
 
@@ -115,3 +122,9 @@ export const MAX_MEDIA_BYTES = MAX_MEDIA_MEGABYTES * 1024 * 1024
 /** Why `POST /api/media` refused an image, sent in the `data` of its error. */
 export const MEDIA_REFUSALS = ['type', 'size', 'content', 'storage'] as const
 export type MediaRefusal = typeof MEDIA_REFUSALS[number]
+
+/** Whether `bytes` are the image an instance stores under `name`: the name `mediaName` gives them, with the type of its extension. */
+export async function isImageNamed(bytes: Uint8Array, name: string): Promise<boolean> {
+  const type = (Object.keys(IMAGE_EXT) as ImageType[]).find(mime => IMAGE_EXT[mime] === name.slice(name.lastIndexOf('.') + 1))
+  return type !== undefined && await mediaName(bytes, type) === name
+}

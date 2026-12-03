@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { assertOwner } from '../../layers/studio/server/utils/access'
+import { assertOwner, decideMediaAccess } from '../../layers/studio/server/utils/access'
 import { actorLabel, getActor } from '../../layers/studio/server/utils/actor'
 import { hashToken, mintToken, TOKEN_ROUTES, useTokenStore } from '../../layers/studio/server/utils/personal-token'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
@@ -89,7 +89,7 @@ describe('token rules', () => {
   it('lists routes that exist in server/api and server/routes', () => {
     const server = join(process.cwd(), 'layers/studio/server')
     for (const route of TOKEN_ROUTES) {
-      const path = route.path.replace(/:(\w+)/g, '[$1]')
+      const path = route.path.replace(/\*\*:(\w+)/g, '[...$1]').replace(/:(\w+)/g, '[$1]')
       const method = route.method.toLowerCase()
       const bases = [join(server, path), join(server, 'routes', path)]
       const files = bases.flatMap(base => [`${base}.${method}.ts`, join(base, `index.${method}.ts`), `${base}.ts`])
@@ -238,6 +238,19 @@ describe('a request with a token', () => {
   it('cannot write with the read scope (403)', async () => {
     const secret = await tokenOf(EDITOR, { scope: 'read' })
     await expect(saveDraft(bearer(secret, { method: 'PUT', path: '/api/presentations/deck', params: { slug: 'deck' }, body: { raw } }))).rejects.toMatchObject({ statusCode: 403, statusMessage: expect.stringContaining('read scope') })
+  })
+
+  it('reads with the read scope the uploaded image of a deck its account reads, and nothing on a path out of /media', async () => {
+    const secret = await tokenOf(VIEWER, { scope: 'read' })
+    const media = (path: string) => bearer(secret, { method: 'GET', path, params: { path: path.slice('/media/'.length) }, context: { matchedRoute: { path: '/media/**:path' } } })
+    await saveDraft(session(OWNER, 'PUT', '/api/presentations/open', { params: { slug: 'open' }, body: { raw: `${raw}\n![](/media/${'a'.repeat(32)}.png)\n` } }))
+    await publish(session(OWNER, 'POST', '/api/presentations/open/publish', { params: { slug: 'open' } }))
+    await useDeckMeta().update('open', { status: 'public' })
+    await saveDraft(session(OWNER, 'PUT', '/api/presentations/closed', { params: { slug: 'closed' }, body: { raw: `${raw}\n![](/media/${'b'.repeat(32)}.png)\n` } }))
+    expect(await decideMediaAccess(media(`/media/${'a'.repeat(32)}.png`), `${'a'.repeat(32)}.png`)).toMatchObject({ allowed: true })
+    expect(await decideMediaAccess(media(`/media/${'b'.repeat(32)}.png`), `${'b'.repeat(32)}.png`)).toMatchObject({ allowed: false })
+    for (const path of ['/media/../api/admin/users', '/media/%2e%2e/api/admin/users', '/media//x.png', '/media/', '/media/%2F'])
+      await expect(getActor(bearer(secret, { method: 'GET', path }))).rejects.toMatchObject({ statusCode: 403 })
   })
 
   it('reaches no route outside TOKEN_ROUTES (403)', async () => {

@@ -7,20 +7,28 @@ function notFound(): Error {
 }
 
 /**
- * The segments of the `path` parameter of a file route, decoded once. A path
- * that could leave the directory or the prefix the route serves, a malformed
- * escape and an empty path answer 404, as a missing file does.
+ * The segments of a path, decoded once; none for a path that could leave the
+ * directory or the prefix it is read under, a malformed escape or an empty path.
  */
-export function requestPathSegments(event: H3Event): string[] {
+export function decodedPathSegments(path: string): string[] | null {
   let decoded: string
   try {
-    decoded = decodeURIComponent(getRouterParam(event, 'path') || '')
+    decoded = decodeURIComponent(path)
   }
   catch {
-    throw notFound()
+    return null
   }
   const segments = safePathSegments(decoded)
-  if (!segments?.length)
+  return segments?.length ? segments : null
+}
+
+/**
+ * The segments of the `path` parameter of a file route, decoded once
+ * (`decodedPathSegments`); a path it refuses answers 404, as a missing file does.
+ */
+export function requestPathSegments(event: H3Event): string[] {
+  const segments = decodedPathSegments(getRouterParam(event, 'path') || '')
+  if (!segments)
     throw notFound()
   return segments
 }

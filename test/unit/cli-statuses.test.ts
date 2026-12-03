@@ -1,9 +1,11 @@
 import type { DeckOutcome, DeckRoute, FailedAnswer, RemoteDraft } from '../../packages/cli/src/push-plan.ts'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { Buffer } from 'node:buffer'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { creationDraft } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
+import { mediaName } from '@vignettes/core/media'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
 import { baseOf, readState, STATE_FILE, writeBase } from '../../packages/cli/src/files.ts'
@@ -373,13 +375,19 @@ describe('the answers of an instance to push (packages/cli/src/commands/push.ts)
 // An instance in memory that answers `GET /api/presentations/:slug/markdown`
 // with the text of each deck, as the studio does, but for the answer a test
 // replaces.
-function markdownInstance(replace: (slug: string) => Response | undefined) {
+function markdownInstance(replace: (slug: string) => Response | undefined, media: Record<string, Uint8Array | (() => Response)> = {}) {
   const calls: string[] = []
   const fetch: typeof globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input))
     calls.push(`${init.method ?? 'GET'} ${url.pathname}${url.search}`)
     if (url.pathname === '/api/tokens/current')
       return Response.json({ login: 'ann', role: 'editor', name: 'CLI', prefix: 'vgt_witness-', scope: 'write', expiresAt: '2027-01-01T00:00:00.000Z' })
+    if (url.pathname.startsWith('/media/')) {
+      const image = media[decodeURIComponent(url.pathname.slice('/media/'.length))]
+      if (typeof image === 'function')
+        return image()
+      return image ? new Response(image as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'image/png' } }) : Response.json({ statusCode: 404, statusMessage: 'Not found' }, { status: 404 })
+    }
     const slug = url.pathname.split('/')[3]!
     const replaced = replace(slug)
     if (replaced)
@@ -629,5 +637,154 @@ describe('the version a deck file comes from (.vignettes/state.json)', () => {
     const draft = await pullBoth(() => undefined, { draft: true, force: true })
     expect(draft.calls.filter(call => call.includes('/first'))).toEqual(['GET /api/presentations/first?draft', 'GET /api/presentations/first/markdown?draft'])
     expect(baseOf(await readState(pulled), ORIGIN, 'first')).toEqual({ published: await textDigest('# first published\n'), draft: await textDigest('# first\n') })
+  })
+})
+
+describe('the uploaded images of a pulled deck', () => {
+  const PNG = Uint8Array.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3])
+  const OTHER = Uint8Array.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 4, 5, 6])
+  let name: string
+  beforeEach(async () => {
+    name = await mediaName(PNG, 'image/png')
+  })
+  const text = () => `# Deck\n\n![A](/media/${name}) ![B](/media/${name}?v=2) ![C](/media/unknown.png)\n`
+  const pull = async (media: Record<string, Uint8Array | (() => Response)>, options: Record<string, unknown> = {}, body = text()) => {
+    const { fetch, calls } = markdownInstance(() => new Response(body, { headers: { 'content-type': 'text/markdown; charset=utf-8' } }), media)
+    const run = await runCommand('pull', { operands: ['deck'], fetch, options: { instance: ORIGIN, json: true, out: folder, ...options }, environment: { token: SECRET, configHome: folder } })
+    return { ...run, calls, result: JSON.parse(run.stdout).results[0] }
+  }
+  const file = () => readFileSync(join(folder, 'deck.md'), 'utf8')
+
+  it('writes each uploaded image to media/ and cites it there, then pulls again without a request of an image', async () => {
+    const first = await pull({ [name]: PNG })
+    expect(first.result.action).toBe('written')
+    expect(readFileSync(join(folder, 'media', name))).toEqual(Buffer.from(PNG))
+    expect(file()).toBe(`# Deck\n\n![A](media/${name}) ![B](/media/${name}?v=2) ![C](/media/unknown.png)\n`)
+    expect(first.calls.filter(call => call.startsWith('GET /media/'))).toEqual([`GET /media/${name}`])
+    const again = await pull({})
+    expect(again.result.action).toBe('identical')
+    expect(again.calls.filter(call => call.startsWith('GET /media/'))).toEqual([])
+    expect(readdirSync(join(folder, 'media'))).toEqual([name])
+  })
+
+  it('writes again without --force the file of an earlier pull, and one whose image came since', async () => {
+    writeFileSync(join(folder, 'deck.md'), text())
+    expect((await pull({ [name]: PNG })).result.action).toBe('written')
+    expect(file()).toContain(`![A](media/${name})`)
+    rmSync(join(folder, 'media'), { recursive: true })
+    writeFileSync(join(folder, 'deck.md'), text())
+    const refused = await pull({})
+    expect(refused.result).toMatchObject({ action: 'identical', warnings: [{ code: 'image-unpulled', message: expect.stringContaining(`/media/${name}`) }] })
+    expect((await pull({ [name]: PNG })).result.action).toBe('written')
+    expect(file()).toContain(`![A](media/${name})`)
+  })
+
+  it('leaves the address of an image whose bytes do not give its name, without writing them', async () => {
+    const run = await pull({ [name]: OTHER })
+    expect(run.result).toMatchObject({ action: 'written', warnings: [{ code: 'image-unpulled' }] })
+    expect(file()).toContain(`![A](/media/${name})`)
+    expect(existsSync(join(folder, 'media', name))).toBe(false)
+  })
+
+  it('stops on a local image with other bytes without a write, and --force copies it first', async () => {
+    mkdirSync(join(folder, 'media'))
+    writeFileSync(join(folder, 'media', name), OTHER)
+    const kept = await pull({ [name]: PNG })
+    expect(kept.result).toMatchObject({ action: 'local-differs', message: expect.stringContaining(join(folder, 'media', name)) })
+    expect(kept.code).toBe(EXIT_CODES.conflict)
+    expect(existsSync(join(folder, 'deck.md'))).toBe(false)
+    expect(readdirSync(join(folder, 'media'))).toEqual([name])
+    const forced = await pull({ [name]: PNG }, { force: true })
+    expect(forced.result).toMatchObject({ action: 'written', replacedImages: [expect.stringContaining(`${name}.replaced-local-`)] })
+    expect(readFileSync(join(folder, 'media', name))).toEqual(Buffer.from(PNG))
+  })
+
+  it.each([
+    ['401', () => Response.json({ statusCode: 401, statusMessage: 'Unauthorized' }, { status: 401 }), 'token-refused'],
+    ['429', () => Response.json({ statusCode: 429, statusMessage: 'Too many requests with this token, try again later' }, { status: 429 }), 'too-many-token-requests'],
+    ['500', () => Response.json({ statusCode: 500, statusMessage: 'Error' }, { status: 500 }), 'instance-error'],
+    ['redirection', () => new Response(null, { status: 302, headers: { location: '/login' } }), 'instance-redirect'],
+  ] as const)('stops the command on a %s of an image, without writing, and removes the image read before it', async (_, answer, code) => {
+    const body = `# Deck\n\n![A](/media/${name}) ![B](/media/${'b'.repeat(32)}.png)\n`
+    const run = await pull({ [name]: PNG, [`${'b'.repeat(32)}.png`]: answer }, {}, body)
+    expect(run.result).toMatchObject({ action: 'stopped', error: { code } })
+    expect(existsSync(join(folder, 'deck.md'))).toBe(false)
+    expect(existsSync(join(folder, 'media')) ? readdirSync(join(folder, 'media')) : []).toEqual([])
+  })
+
+  it.each(ANSWERS)('gives the read of an image its outcome for %s: the address kept, or the command stopped', async (_, answer) => {
+    const respond = (): Response => {
+      if (answer.kind === 'unreachable')
+        throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } })
+      if (answer.kind === 'unreadable')
+        return Response.json({ content: '# not an image' })
+      return Response.json({ statusCode: answer.status, statusMessage: answer.statusMessage, data: answer.data }, { status: answer.status, headers: answer.status < 400 ? { location: '/login' } : {} })
+    }
+    const run = await pull({ [name]: respond })
+    const kept = answer.kind === 'unreadable' || (answer.kind === 'status' && [403, 404, 413, 415].includes(answer.status))
+    if (kept) {
+      expect(run.result).toMatchObject({ action: 'written', warnings: [{ code: 'image-unpulled' }] })
+      expect(file()).toContain(`![A](/media/${name})`)
+    }
+    else {
+      expect(run.result.action).toBe('stopped')
+      expect(existsSync(join(folder, 'deck.md'))).toBe(false)
+    }
+    expect(run.stdout).not.toContain(SECRET)
+  })
+
+  it('stops the command on a body cut while an image is read, and removes the image read before it', async () => {
+    const second = `${'b'.repeat(32)}.png`
+    const cut = () => new Response(new ReadableStream({ start: controller => controller.error(new TypeError('terminated', { cause: { code: 'ECONNRESET' } })) }), { headers: { 'content-type': 'image/png' } })
+    const run = await pull({ [name]: PNG, [second]: cut }, {}, `# Deck\n\n![A](/media/${name}) ![B](/media/${second})\n`)
+    expect(run.result).toMatchObject({ action: 'stopped', error: { code: 'instance-unreachable' } })
+    expect(existsSync(join(folder, 'media')) ? readdirSync(join(folder, 'media')) : []).toEqual([])
+  })
+
+  it('stops the command on a text that is not UTF-8, without writing', async () => {
+    const { fetch } = markdownInstance(() => new Response(Uint8Array.from([0x23, 0x20, 0xFF, 0x0A]), { headers: { 'content-type': 'text/markdown; charset=utf-8' } }))
+    const run = await runCommand('pull', { operands: ['deck'], fetch, options: { instance: ORIGIN, json: true, out: folder }, environment: { token: SECRET, configHome: folder } })
+    expect(JSON.parse(run.stdout).results[0]).toMatchObject({ action: 'stopped', error: { code: 'instance-answer' } })
+    expect(existsSync(join(folder, 'deck.md'))).toBe(false)
+  })
+
+  it('keeps the warning of an image it could not download when the local file holds another text', async () => {
+    writeFileSync(join(folder, 'deck.md'), '# Mine\n')
+    const run = await pull({})
+    expect(run.result).toMatchObject({ action: 'local-differs', warnings: [{ code: 'image-unpulled' }] })
+    expect(file()).toBe('# Mine\n')
+  })
+
+  it('stops reading a body without Content-Length once it passes the weight an instance accepts', async () => {
+    const chunk = new Uint8Array(1024 * 1024)
+    const endless = () => new Response(new ReadableStream({ pull: controller => controller.enqueue(chunk) }), { headers: { 'content-type': 'image/png' } })
+    const run = await pull({ [name]: endless })
+    expect(run.result).toMatchObject({ action: 'written', warnings: [{ code: 'image-unpulled' }] })
+  })
+
+  it.each([
+    ['403', () => Response.json({ statusCode: 403, statusMessage: 'Forbidden' }, { status: 403 })],
+    ['413', () => Response.json({ statusCode: 413, statusMessage: 'Too large' }, { status: 413 })],
+    ['415', () => Response.json({ statusCode: 415, statusMessage: 'Unsupported' }, { status: 415 })],
+    ['a body above the weight an instance accepts', () => new Response(null, { headers: { 'content-length': String(11 * 1024 * 1024) } })],
+  ] as const)('keeps the address of an image on %s, with a warning', async (_, answer) => {
+    const run = await pull({ [name]: answer })
+    expect(run.result).toMatchObject({ action: 'written', warnings: [{ code: 'image-unpulled' }] })
+    expect(file()).toContain(`![A](/media/${name})`)
+  })
+
+  it('stops before the images of a deck that would pass the requests of a token', async () => {
+    const many = Array.from({ length: 300 }, (_, i) => `![${i}](/media/${i.toString(16).padStart(32, '0')}.png)`).join('\n')
+    const run = await pull({}, {}, `# Deck\n\n${many}\n`)
+    expect(run.result).toMatchObject({ action: 'stopped', error: { code: 'too-many-requests-planned' } })
+    expect(run.calls.filter(call => call.startsWith('GET /media/'))).toEqual([])
+  })
+
+  it('refuses a symbolic link at media/ before any write', async () => {
+    mkdirSync(join(folder, 'elsewhere'))
+    symlinkSync(join(folder, 'elsewhere'), join(folder, 'media'))
+    const run = await pull({ [name]: PNG })
+    expect(run.result).toMatchObject({ action: 'refused', error: { code: 'pulled-link' } })
+    expect(readdirSync(join(folder, 'elsewhere'))).toEqual([])
   })
 })

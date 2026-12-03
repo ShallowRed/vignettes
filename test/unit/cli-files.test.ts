@@ -1,4 +1,5 @@
 import type { FileHandle } from 'node:fs/promises'
+import { Buffer } from 'node:buffer'
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -6,7 +7,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { mediaName } from '@vignettes/core/media'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { baseOf, readDeck, readImage, readState, STATE_FILE, writeAtomic, writeBase, writePulled, writeReplacedCopy } from '../../packages/cli/src/files.ts'
+import { baseOf, commitMedia, dropMedia, localMedia, readDeck, readImage, readState, stageMedia, STATE_FILE, writeAtomic, writeBase, writePulled, writeReplacedCopy } from '../../packages/cli/src/files.ts'
 import { readLocalDeck } from '../../packages/cli/src/local-deck.ts'
 
 // The opened files with the inode of their descriptor, and the handles whose
@@ -208,28 +209,28 @@ describe('the files that pull writes (writePulled of packages/cli/src/files.ts)'
   const RAW = Uint8Array.from([0xEF, 0xBB, 0xBF, 0x23, 0x20, 0x41, 0x0D, 0x0A, 0x1B, 0x62, 0x0A])
 
   it('writes the bytes received through a temporary file and a rename, then finds them identical', async () => {
-    expect(await writePulled(folder, 'talk', RAW, false)).toEqual({ state: 'written', path: join(folder, 'talk.md') })
+    expect(await writePulled(folder, 'talk', RAW, 'keep')).toEqual({ state: 'written', path: join(folder, 'talk.md') })
     expect(new Uint8Array(readFileSync(join(folder, 'talk.md')))).toEqual(RAW)
     expect(readdirSync(folder).filter(file => file.endsWith('.tmp'))).toEqual([])
     const written = statSync(join(folder, 'talk.md')).mtimeMs
-    expect(await writePulled(folder, 'talk', RAW, false)).toEqual({ state: 'identical', path: join(folder, 'talk.md') })
+    expect(await writePulled(folder, 'talk', RAW, 'keep')).toEqual({ state: 'identical', path: join(folder, 'talk.md') })
     expect(statSync(join(folder, 'talk.md')).mtimeMs).toBe(written)
   })
 
   it('keeps a local file with another text, and with force copies it beside itself first', async () => {
     writeFileSync(join(folder, 'talk.md'), '# Mine\n')
-    expect(await writePulled(folder, 'talk', RAW, false)).toMatchObject({ state: 'local-differs' })
+    expect(await writePulled(folder, 'talk', RAW, 'keep')).toMatchObject({ state: 'local-differs' })
     expect(readFileSync(join(folder, 'talk.md'), 'utf8')).toBe('# Mine\n')
-    const forced = await writePulled(folder, 'talk', RAW, true)
+    const forced = await writePulled(folder, 'talk', RAW, 'force')
     expect(forced).toMatchObject({ state: 'written', replaced: expect.stringMatching(/talk\.md\.replaced-local-\d{4}-/) })
     expect(readFileSync(forced.replaced!, 'utf8')).toBe('# Mine\n')
     expect(new Uint8Array(readFileSync(join(folder, 'talk.md')))).toEqual(RAW)
   })
 
-  it.each([false, true])('refuses a symbolic link at the name of the file, with force %s', async (force) => {
+  it.each(['keep', 'force', 'overwrite'] as const)('refuses a symbolic link at the name of the file, in the mode %s', async (mode) => {
     writeFileSync(join(root, 'elsewhere.md'), '# Elsewhere\n')
     symlinkSync(join(root, 'elsewhere.md'), join(folder, 'talk.md'))
-    await expect(writePulled(folder, 'talk', RAW, force)).rejects.toMatchObject({ code: 'pulled-link' })
+    await expect(writePulled(folder, 'talk', RAW, mode)).rejects.toMatchObject({ code: 'pulled-link' })
     expect(readFileSync(join(root, 'elsewhere.md'), 'utf8')).toBe('# Elsewhere\n')
   })
 })
@@ -309,5 +310,44 @@ describe('the state file (readState and writeBase of packages/cli/src/files.ts)'
     writeFileSync(join(folder, 'taken.json', 'inside'), '')
     await expect(writeAtomic(folder, 'taken.json', new Uint8Array([1]))).rejects.toMatchObject({ code: 'unwritable-file' })
     expect(readdirSync(folder).filter(name => name.endsWith('.tmp'))).toEqual([])
+  })
+})
+
+describe('the images that pull writes (media/ in packages/cli/src/files.ts)', () => {
+  const NAME = `${'a'.repeat(32)}.png`
+
+  it('stages an image in a temporary file of media/, renames it, and drops a staged image without a trace', async () => {
+    const staged = await stageMedia(folder, NAME, PNG)
+    expect(readdirSync(join(folder, 'media'))).toEqual([staged.path.split('/').at(-1)])
+    expect(await commitMedia(folder, staged, false)).toBeUndefined()
+    expect(await localMedia(folder, NAME)).toEqual(PNG)
+    const dropped = await stageMedia(folder, NAME, PNG)
+    await dropMedia(dropped)
+    expect(readdirSync(join(folder, 'media'))).toEqual([NAME])
+  })
+
+  it('copies a local image with other bytes beside itself before it replaces it, when asked', async () => {
+    mkdirSync(join(folder, 'media'))
+    writeFileSync(join(folder, 'media', NAME), 'other')
+    const copy = await commitMedia(folder, await stageMedia(folder, NAME, PNG), true)
+    expect(copy).toContain(`${NAME}.replaced-local-`)
+    expect(readFileSync(copy!, 'utf8')).toBe('other')
+    expect(readFileSync(join(folder, 'media', NAME))).toEqual(Buffer.from(PNG))
+  })
+
+  it('refuses a symbolic link at media/ or at an image, and writes nothing through it', async () => {
+    mkdirSync(join(root, 'elsewhere'))
+    symlinkSync(join(root, 'elsewhere'), join(folder, 'media'))
+    await expect(stageMedia(folder, NAME, PNG)).rejects.toMatchObject({ code: 'pulled-link' })
+    await expect(localMedia(folder, NAME)).rejects.toMatchObject({ code: 'pulled-link' })
+    expect(readdirSync(join(root, 'elsewhere'))).toEqual([])
+    unlinkSync(join(folder, 'media'))
+    mkdirSync(join(folder, 'media'))
+    writeFileSync(join(root, 'elsewhere', 'image.png'), 'outside')
+    symlinkSync(join(root, 'elsewhere', 'image.png'), join(folder, 'media', NAME))
+    await expect(localMedia(folder, NAME)).rejects.toMatchObject({ code: 'pulled-link' })
+    const staged = await stageMedia(folder, NAME, PNG)
+    await expect(commitMedia(folder, staged, true)).rejects.toMatchObject({ code: 'pulled-link' })
+    expect(readFileSync(join(root, 'elsewhere', 'image.png'), 'utf8')).toBe('outside')
   })
 })

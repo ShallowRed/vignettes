@@ -1,4 +1,4 @@
-import type { DECK_MARKDOWN, Route } from './api.ts'
+import type { DECK_MARKDOWN, MEDIA_FILE, Route } from './api.ts'
 import type { FailedAnswer } from './push-plan.ts'
 import manifest from '../package.json' with { type: 'json' }
 import { ErrorBodySchema } from './api.ts'
@@ -14,6 +14,8 @@ export interface RemoteCall {
 /** What a request sends besides its route: the slug of its path, a query, and a JSON or multipart body. */
 export interface RouteRequest {
   slug?: string
+  /** The rest of the path of a route whose last segment is `**:path`, such as the name of an image. */
+  path?: string
   query?: string
   json?: unknown
   form?: FormData
@@ -23,8 +25,8 @@ export interface RouteRequest {
 
 const TIMEOUT_MS = 30_000
 
-/** The time an upload of an image may take. */
-export const UPLOAD_TIMEOUT_MS = 120_000
+/** The time an upload or a download of an image may take. */
+export const IMAGE_TIMEOUT_MS = 120_000
 
 /** The code of the network error under the `TypeError` of `fetch`, such as `ECONNREFUSED`. */
 function networkCode(error: unknown): string {
@@ -43,7 +45,7 @@ function repeats(value: unknown, token: string): boolean {
 
 /** The address of a route at the origin of the instance, and nowhere else. */
 function routeUrl(route: Omit<Route<unknown>, 'answer'>, call: RemoteCall, request: RouteRequest): URL {
-  const path = route.path.replace(':slug', encodeURIComponent(request.slug ?? ''))
+  const path = route.path.replace(':slug', encodeURIComponent(request.slug ?? '')).replace('**:path', (request.path ?? '').split('/').map(encodeURIComponent).join('/'))
   const url = new URL(`${path}${request.query ? `?${request.query}` : ''}`, call.origin)
   if (url.origin !== call.origin)
     throw new CliError('internal', 'a route left the origin of the instance.')
@@ -116,21 +118,31 @@ async function failedAnswer(response: Response, url: URL, call: RemoteCall): Pro
 }
 
 /**
+ * Sends a request to the instance and keeps a successful answer: a network error, a
+ * closed connection or a timeout gives `unreachable`, and a status that is not
+ * a success the failure `failedAnswer` reads.
+ */
+async function answered(route: Omit<Route<unknown>, 'answer'>, call: RemoteCall, request: RouteRequest, accept?: string): Promise<{ ok: true, response: Response } | { ok: false, failure: FailedAnswer, detail: string }> {
+  let sent
+  try {
+    sent = await send(route, call, request, accept)
+  }
+  catch (error) {
+    return { ok: false, failure: { kind: 'unreachable' }, detail: error instanceof CliError ? error.message : String(error) }
+  }
+  return sent.response.ok ? { ok: true, response: sent.response } : failedAnswer(sent.response, sent.url, call)
+}
+
+/**
  * Calls a route of a deck as `callInstance` does, and gives each answer that
  * is not a success to the caller, which classes it by `deckOutcome`: the
  * status, the message of the server without the token, and its `data`.
  */
 export async function callDeckRoute<Answer>(route: Route<Answer>, call: RemoteCall, request: RouteRequest): Promise<DeckAnswer<Answer>> {
-  let sent
-  try {
-    sent = await send(route, call, request)
-  }
-  catch (error) {
-    return { ok: false, failure: { kind: 'unreachable' }, detail: error instanceof CliError ? error.message : String(error) }
-  }
-  const { url, response } = sent
-  if (!response.ok)
-    return failedAnswer(response, url, call)
+  const sent = await answered(route, call, request)
+  if (!sent.ok)
+    return sent
+  const { response } = sent
   const answer = route.answer.safeParse(await response.json().catch(() => undefined))
   if (!answer.success || repeats(answer.data, call.token))
     return { ok: false, failure: { kind: 'unreadable' }, detail: route.path }
@@ -144,16 +156,10 @@ export async function callDeckRoute<Answer>(route: Route<Answer>, call: RemoteCa
  * a body cut before its end is no answer.
  */
 export async function callMarkdown(route: typeof DECK_MARKDOWN, call: RemoteCall, request: RouteRequest): Promise<DeckAnswer<Uint8Array>> {
-  let sent
-  try {
-    sent = await send(route, call, request, 'text/markdown')
-  }
-  catch (error) {
-    return { ok: false, failure: { kind: 'unreachable' }, detail: error instanceof CliError ? error.message : String(error) }
-  }
-  const { url, response } = sent
-  if (!response.ok)
-    return failedAnswer(response, url, call)
+  const sent = await answered(route, call, request, 'text/markdown')
+  if (!sent.ok)
+    return sent
+  const { response } = sent
   let bytes
   try {
     bytes = new Uint8Array(await response.arrayBuffer())
@@ -165,4 +171,44 @@ export async function callMarkdown(route: typeof DECK_MARKDOWN, call: RemoteCall
   if (!markdown || new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes).includes(call.token))
     return { ok: false, failure: { kind: 'unreadable' }, detail: route.path }
   return { ok: true, answer: bytes }
+}
+
+/**
+ * The bytes of an uploaded image, read up to `limit`: an answer whose
+ * `Content-Length` or whose body passes it gives `tooLarge`, and the read
+ * stops there.
+ */
+export async function callMedia(route: typeof MEDIA_FILE, call: RemoteCall, name: string, limit: number): Promise<DeckAnswer<{ bytes: Uint8Array } | { tooLarge: true }>> {
+  const sent = await answered(route, call, { path: name, timeout: IMAGE_TIMEOUT_MS }, 'image/*')
+  if (!sent.ok)
+    return sent
+  const { response } = sent
+  if (Number(response.headers.get('content-length') ?? 0) > limit) {
+    await response.body?.cancel()
+    return { ok: true, answer: { tooLarge: true } }
+  }
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    const reader = response.body?.getReader()
+    for (let read = await reader?.read(); read && !read.done; read = await reader!.read()) {
+      const { value } = read
+      size += value.length
+      if (size > limit) {
+        await reader!.cancel()
+        return { ok: true, answer: { tooLarge: true } }
+      }
+      chunks.push(value)
+    }
+  }
+  catch (error) {
+    return { ok: false, failure: { kind: 'unreachable' }, detail: new CliError('instance-unreachable', call.origin, networkCode(error)).message }
+  }
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
+  }
+  return { ok: true, answer: { bytes } }
 }

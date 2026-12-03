@@ -123,6 +123,8 @@ export function pushProblemMessage(code: PushProblemCode, value: string, deck: D
       return `The draft of ${deck.slug} on the instance differs from its published version, which is this text: open ${deck.url} to publish or discard it.`
     case 'published-replaced':
       return `The publication replaces the version ${value} of ${deck.slug}, which held another text; the history of the studio keeps it.`
+    case 'image-unpulled':
+      return `The image ${value} of ${deck.slug} was not downloaded, and the file keeps its address on the instance.`
     case 'state-unwritten':
       return `The command line cannot write ${value}, which records the version of ${deck.slug} this file comes from: the next push of the file stops on its published version until a pull or a push records it.`
   }
@@ -140,6 +142,11 @@ export function passwordMessage(deck: DeckContext): string {
 
 /** What `pull` does with a deck. */
 export type PullAction = 'written' | 'identical' | 'local-differs' | 'forbidden' | 'refused' | 'stopped' | 'skipped'
+
+/** A local image of `media/` with other bytes than the image of that name on the instance, which `pull` leaves. */
+export function pulledImageDiffersMessage(deck: DeckContext, path: string): string {
+  return `${path} holds other bytes than the image of that name of ${deck.slug}: commit or copy it, then run the command again with --force, which first copies it beside itself.`
+}
 
 /** The refusal 403 of the draft of a deck: frozen, archived, or shared for reading alone. */
 export function readOnlyDraftMessage(deck: DeckContext): string {
@@ -299,7 +306,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'not-utf8': file => `The file “${file}” is not written in UTF-8: save it in UTF-8, the encoding the studio reads.`,
   'unwritable-file': file => `The command line cannot write the file “${file}”.`,
   'state-unreadable': file => `The command line cannot read “${file}”, where it records the version each deck file comes from: remove it, then pull each deck of the folder again, or push it with --force.`,
-  'pulled-link': file => `“${file}” is a symbolic link: the command line writes a pulled deck to a file of the folder alone. Remove the link, or give another folder with --out.`,
+  'pulled-link': file => `“${file}” is a symbolic link, is not a regular file or folder, or leads out of the folder: the command line writes a pulled deck and its images to files of the folder alone. Remove it, or give another folder with --out.`,
   'missing-instance': () => 'Name the instance with --instance <origin or name> or VIGNETTES_INSTANCE, or sign in with vignettes login --instance <origin>.',
   'unknown-instance': name => `No registered instance is named “${name}”: give its origin, such as https://app.vignettes.io, or sign in to it with vignettes login.`,
   'invalid-instance': address => `“${address}” is not an address: write the origin of the instance, such as https://app.vignettes.io.`,
@@ -328,7 +335,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'duplicate-slug': slug => `Two files have the slug “${slug}”, letter case aside: push them under different names.`,
   'slug-with-files': () => '--slug names the deck of a single file: give one file with it.',
   'folder-differs': (file, folder, project) => `--folder names “${folder}” and the front matter of ${file} names “${project}”: give one folder.`,
-  'too-many-requests-planned': (count, limit) => `This command would send up to ${count} requests, and an instance accepts ${limit} requests of a token in 5 minutes: push fewer decks at a time.`,
+  'too-many-requests-planned': (count, limit) => `This command would send up to ${count} requests, and an instance accepts ${limit} requests of a token in 5 minutes: run it on fewer decks at a time.`,
   'read-scope': origin => `The token sent to “${origin}” has the scope read, which publishes nothing: create a token of the scope write in the studio, or run the command with --dry-run.`,
   'folder-required': slug => `${slug} does not exist on the instance, and an account without a global role creates a deck in a folder: give --folder <folder>, or the project key of the front matter.`,
   'folder-refused': (origin, folder) => `The instance “${origin}” has no folder “${folder}” in which this account may create a deck.`,
