@@ -741,6 +741,20 @@ describe('the uploaded images of a pulled deck', () => {
     expect(existsSync(join(folder, 'media')) ? readdirSync(join(folder, 'media')) : []).toEqual([])
   })
 
+  it('stops the command on a text that is not UTF-8, without writing', async () => {
+    const { fetch } = markdownInstance(() => new Response(Uint8Array.from([0x23, 0x20, 0xFF, 0x0A]), { headers: { 'content-type': 'text/markdown; charset=utf-8' } }))
+    const run = await runCommand('pull', { operands: ['deck'], fetch, options: { instance: ORIGIN, json: true, out: folder }, environment: { token: SECRET, configHome: folder } })
+    expect(JSON.parse(run.stdout).results[0]).toMatchObject({ action: 'stopped', error: { code: 'instance-answer' } })
+    expect(existsSync(join(folder, 'deck.md'))).toBe(false)
+  })
+
+  it('keeps the warning of an image it could not download when the local file holds another text', async () => {
+    writeFileSync(join(folder, 'deck.md'), '# Mine\n')
+    const run = await pull({})
+    expect(run.result).toMatchObject({ action: 'local-differs', warnings: [{ code: 'image-unpulled' }] })
+    expect(file()).toBe('# Mine\n')
+  })
+
   it('stops reading a body without Content-Length once it passes the weight an instance accepts', async () => {
     const chunk = new Uint8Array(1024 * 1024)
     const endless = () => new Response(new ReadableStream({ pull: controller => controller.enqueue(chunk) }), { headers: { 'content-type': 'image/png' } })

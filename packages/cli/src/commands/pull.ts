@@ -46,10 +46,10 @@ const ACTION_EXIT: Record<PullAction, ExitCode> = {
 
 /**
  * Writes the published version of each deck, or with `--draft` its draft, to
- * `<slug>.md` in the folder `--out` names or the current one: the text the
- * instance sends, where each downloaded image is cited as `media/<name>`. A local file with another text stays, unless `--force`,
- * which copies it first. Each uploaded image the text cites by `/media/<name>`
- * is downloaded to `media/<name>` beside the file, which cites it there.
+ * `<slug>.md` in the folder `--out` names or the current one. Each uploaded
+ * image the text cites by `/media/<name>` is downloaded to `media/<name>`
+ * beside the file, which cites it there. A local file with another text
+ * stays, unless `--force`, which copies it first.
  */
 export const pull: CommandRun = async ({ operands, options, environment, output, keyring, fetch }) => {
   checkSlugs(operands)

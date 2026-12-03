@@ -118,12 +118,7 @@ async function failedAnswer(response: Response, url: URL, call: RemoteCall): Pro
 }
 
 /**
- * Calls a route of a deck as `callInstance` does, and gives each answer that
- * is not a success to the caller, which classes it by `deckOutcome`: the
- * status, the message of the server without the token, and its `data`.
- */
-/**
- * Sends a request of a deck and keeps a successful answer: a network error, a
+ * Sends a request to the instance and keeps a successful answer: a network error, a
  * closed connection or a timeout gives `unreachable`, and a status that is not
  * a success the failure `failedAnswer` reads.
  */
@@ -138,6 +133,11 @@ async function answered(route: Omit<Route<unknown>, 'answer'>, call: RemoteCall,
   return sent.response.ok ? { ok: true, response: sent.response } : failedAnswer(sent.response, sent.url, call)
 }
 
+/**
+ * Calls a route of a deck as `callInstance` does, and gives each answer that
+ * is not a success to the caller, which classes it by `deckOutcome`: the
+ * status, the message of the server without the token, and its `data`.
+ */
 export async function callDeckRoute<Answer>(route: Route<Answer>, call: RemoteCall, request: RouteRequest): Promise<DeckAnswer<Answer>> {
   const sent = await answered(route, call, request)
   if (!sent.ok)
