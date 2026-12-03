@@ -20,6 +20,7 @@ export const CLI_CASES = {
   'identical': 'collaborator',
   'pull': 'collaborator',
   'state': 'collaborator',
+  'images': 'collaborator',
   'owner': 'owner',
 } as const satisfies Record<string, CliAccount>
 

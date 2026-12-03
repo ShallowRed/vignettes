@@ -344,6 +344,27 @@ test.describe('vignettes push', () => {
     }
   })
 
+  test('pulls a deck with its uploaded image into another folder, and pushes the pulled file back as identical', async () => {
+    const c = await setup('first', 'images')
+    const slug = `cli-images-${RUN}`
+    try {
+      c.write('logo.png', PNG)
+      c.write(`${slug}.md`, deck('Images', '![Logo](./logo.png)'))
+      expect((await c.push([`${slug}.md`])).document.results[0]!.action).toBe('created')
+      mkdirSync(join(c.folder, 'pulled'))
+      const pulled = await c.pull([slug, '--out', 'pulled'])
+      expect(pulled.document.results[0]).toMatchObject({ action: 'written', warnings: [] })
+      const [name] = readdirSync(join(c.folder, 'pulled', 'media'))
+      expect(Buffer.from(readFileSync(join(c.folder, 'pulled', 'media', name!))).equals(Buffer.from(PNG))).toBe(true)
+      expect(readFileSync(join(c.folder, 'pulled', `${slug}.md`), 'utf8')).toBe(deck('Images', `![Logo](media/${name})`))
+      expect((await c.pull([slug, '--out', 'pulled'])).document.results[0]!.action).toBe('identical')
+      expect((await c.push([`pulled/${slug}.md`])).document.results[0]!.action).toBe('identical')
+    }
+    finally {
+      await c.close()
+    }
+  })
+
   test('stops on a draft saved by someone else between the read and the save', async () => {
     const c = await setup('first', 'conflict')
     try {

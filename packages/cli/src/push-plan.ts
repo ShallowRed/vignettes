@@ -145,6 +145,18 @@ export function plannedWrites(slug: string, remote: RemoteCase, action: PlannedA
   ]
 }
 
+/**
+ * What `pull` does with a failed read of an uploaded image: an image that the
+ * instance refuses, cannot find or will not serve stays cited by its address,
+ * and any other failure stops the command, as on the read of the text.
+ */
+export function mediaOutcome(answer: FailedAnswer): 'unpulled' | Extract<DeckOutcome, { action: 'stopped' }> {
+  if (answer.kind === 'status' && [403, 404, 413, 415].includes(answer.status))
+    return 'unpulled'
+  const outcome = deckOutcome('markdown', answer)
+  return outcome.action === 'stopped' ? outcome : { action: 'stopped', code: 'instance-error' }
+}
+
 /** The requests per token in 5 minutes that an instance accepts (`personal-token.ts`). */
 export const TOKEN_REQUEST_LIMIT = 300
 
@@ -166,6 +178,7 @@ export const PUSH_PROBLEM_CODES = {
   'draft-online': 'warning',
   'published-replaced': 'warning',
   'state-unwritten': 'warning',
+  'image-unpulled': 'warning',
 } as const
 
 export type PushProblemCode = keyof typeof PUSH_PROBLEM_CODES

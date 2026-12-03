@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, mkdir, open, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { PULLED_MEDIA_FOLDER } from '@vignettes/core/deck'
 import { isDigest } from '@vignettes/core/digest'
 import { MAX_MEDIA_BYTES, sniffImageType } from '@vignettes/core/media'
 import { z } from 'zod'
@@ -139,37 +140,134 @@ export interface PulledFile {
 }
 
 /**
- * Writes the bytes `pull` received to `<folder>/<slug>.md` as they came, by a
- * temporary file created with `O_EXCL` in the same folder and a rename. A
- * symbolic link at that name stops the deck; a file with the same bytes is
- * left as it is; a file with other bytes is refused, or with `force` copied
- * first to `<slug>.md.replaced-local-<time>`, with `O_EXCL`.
+ * How `writePulled` treats a local file with other bytes: `keep` refuses it,
+ * `force` copies it first, `overwrite` replaces it, for a file `pull` reads
+ * as the same text.
  */
-export async function writePulled(folder: string, slug: string, bytes: Uint8Array, force: boolean): Promise<PulledFile> {
-  const path = join(folder, `${slug}.md`)
+export type PulledFileMode = 'keep' | 'force' | 'overwrite'
+
+/** The bytes of a regular file, none when it does not exist; a symbolic link or another kind of file stops the deck. */
+async function localFile(path: string): Promise<Uint8Array | undefined> {
   const found = await lstat(path).catch((error) => {
-    if (errorCode(error) === 'ENOENT')
+    if (MISSING.has(errorCode(error)))
       return undefined
     throw new CliError('unwritable-file', path)
   })
-  if (found?.isSymbolicLink())
+  if (!found)
+    return undefined
+  if (found.isSymbolicLink() || !found.isFile())
     throw new CliError('pulled-link', path)
+  return new Uint8Array(await readFile(path).catch(() => {
+    throw new CliError('unreadable-file', path)
+  }))
+}
+
+/** The bytes of `<folder>/<slug>.md`, none when it does not exist; a symbolic link stops the deck. */
+export function readPulled(folder: string, slug: string): Promise<Uint8Array | undefined> {
+  return localFile(join(folder, `${slug}.md`))
+}
+
+/** Copies a local file beside itself, as `<path>.replaced-local-<time>`, with `O_EXCL`. */
+async function copyBeside(path: string, bytes: Uint8Array): Promise<string> {
+  const copy = `${path}.replaced-local-${new Date().toISOString().replaceAll(':', '-')}`
+  await writeFile(copy, bytes, { flag: 'wx' }).catch(() => {
+    throw new CliError('unwritable-file', copy)
+  })
+  return copy
+}
+
+/**
+ * Writes the bytes `pull` received to `<folder>/<slug>.md` by `writeAtomic`. A
+ * symbolic link at that name stops the deck; a file with the same bytes is
+ * left as it is; a file with other bytes follows `mode`.
+ */
+export async function writePulled(folder: string, slug: string, bytes: Uint8Array, how: PulledFileMode): Promise<PulledFile> {
+  const path = join(folder, `${slug}.md`)
+  const local = await readPulled(folder, slug)
   let replaced: string | undefined
-  if (found) {
-    const local = await readFile(path).catch(() => {
-      throw new CliError('unreadable-file', path)
-    })
+  if (local) {
     if (Buffer.from(local).equals(Buffer.from(bytes)))
       return { state: 'identical', path }
-    if (!force)
+    if (how === 'keep')
       return { state: 'local-differs', path }
-    replaced = `${path}.replaced-local-${new Date().toISOString().replaceAll(':', '-')}`
-    await writeFile(replaced, local, { flag: 'wx' }).catch(() => {
-      throw new CliError('unwritable-file', replaced!)
-    })
+    if (how === 'force')
+      replaced = await copyBeside(path, local)
   }
   await writeAtomic(folder, `${slug}.md`, bytes)
   return { state: 'written', path, ...(replaced && { replaced }) }
+}
+
+/**
+ * The folder of the images `pull` writes, `media/` beside the deck files, once
+ * checked: a symbolic link, another kind of file, or a path that leaves the
+ * folder after `realpath` stops the deck. `create` makes it when it is missing.
+ */
+async function mediaFolder(folder: string, create: boolean): Promise<string | undefined> {
+  const directory = join(folder, PULLED_MEDIA_FOLDER)
+  const found = await lstat(directory).catch((error) => {
+    if (MISSING.has(errorCode(error)))
+      return undefined
+    throw new CliError('unwritable-file', directory)
+  })
+  if (found && (found.isSymbolicLink() || !found.isDirectory()))
+    throw new CliError('pulled-link', directory)
+  if (!found) {
+    if (!create)
+      return undefined
+    await mkdir(directory).catch((error) => {
+      if (errorCode(error) !== 'EEXIST')
+        throw new CliError('unwritable-file', directory)
+    })
+  }
+  const [real, base] = await Promise.all([realpath(directory), realpath(folder)]).catch(() => {
+    throw new CliError('unwritable-file', directory)
+  })
+  if (!isInside(base, real) || real === base)
+    throw new CliError('pulled-link', directory)
+  return directory
+}
+
+/** The bytes of the image `media/<name>` beside the deck files, none when it does not exist. */
+export async function localMedia(folder: string, name: string): Promise<Uint8Array | undefined> {
+  const directory = await mediaFolder(folder, false)
+  return directory ? localFile(join(directory, name)) : undefined
+}
+
+/** An image `pull` holds in a temporary file of `media/`, before it is renamed to its name. */
+export interface StagedMedia {
+  name: string
+  path: string
+}
+
+/** Writes the bytes of an image to a temporary file of `media/`, created with `O_EXCL`. */
+export async function stageMedia(folder: string, name: string, bytes: Uint8Array): Promise<StagedMedia> {
+  const directory = (await mediaFolder(folder, true))!
+  const path = join(directory, `.${name}.${randomBytes(6).toString('hex')}.tmp`)
+  await writeFile(path, bytes, { flag: 'wx' }).catch(() => {
+    throw new CliError('unwritable-file', path)
+  })
+  return { name, path }
+}
+
+/**
+ * Renames a staged image to `media/<name>`, after the checks of the folder
+ * again; with `replace`, a local image of that name with other bytes is first
+ * copied beside itself, and the copy returned.
+ */
+export async function commitMedia(folder: string, staged: StagedMedia, replace: boolean): Promise<string | undefined> {
+  const directory = (await mediaFolder(folder, false))!
+  const path = join(directory, staged.name)
+  const local = await localFile(path)
+  const copy = local && replace ? await copyBeside(path, local) : undefined
+  await rename(staged.path, path).catch(() => {
+    throw new CliError('unwritable-file', path)
+  })
+  return copy
+}
+
+/** Removes a staged image. */
+export async function dropMedia(staged: StagedMedia): Promise<void> {
+  await rm(staged.path, { force: true })
 }
 
 /**

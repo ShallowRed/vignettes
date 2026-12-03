@@ -79,6 +79,7 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 - `folder-ignored`, warning: `--folder` on a deck that exists, whose folder the command leaves as it is.
 - `draft-online`, warning: the published version is the text sent, and the draft on the instance differs from it.
 - `published-replaced`, warning: the publication replaces a published version that held another text, which the history of the studio keeps.
+- `image-unpulled`, warning: `pull` did not download an image uploaded to the instance, which the file keeps citing by `/media/<name>`.
 - `state-unwritten`, warning: the command line could not write `.vignettes/state.json`, so the next `push` of the file stops on its published version until a `pull` or a `push` records it.
 
 ## Signing in to an instance
@@ -138,7 +139,7 @@ vignettes pull talk --draft --out decks
 
 `pull` writes the published version of each deck to `<slug>.md`, in the folder `--out` names or in the current one; `--draft` reads the draft, the text of an editor session open in the studio included, else the published version. The file holds the bytes the instance sends. The command writes through a temporary file, `.<slug>.md.<random>.tmp`, then a rename: a command stopped between the two leaves that file, which the next command ignores and which you can remove. It stops on a symbolic link at `<slug>.md`. A local file that holds the same text stays as it is (`identical`); a local file with another text stays too, with the code 5 (`local-differs`), unless `--force`, which first copies it to `<slug>.md.replaced-local-<time>`.
 
-The command writes the text alone: the file cites the images uploaded to the instance by `/media/<name>`, which stay on the instance ([issue 21](https://github.com/ShallowRed/vignettes/issues/21)). A `push` of that file to the same instance sends the same text without an upload; to another instance, the images are missing, and `push` gives `uploaded-image-unknown`.
+The command downloads each image uploaded to the instance that the text cites by `/media/<name>` to `media/<name>`, in the folder of the file, and the file cites it as `media/<name>`; `push` uploads it again under the same name, so a pulled file pushed unchanged to the same instance gives `identical`, and pushed to another instance carries its images. The name of an image is the digest of its bytes: an image already in `media/` with the bytes of its name needs no request, and an image whose bytes do not give its name is not written. An image the instance refuses, cannot find or will not serve keeps its address, with the warning `image-unpulled`; an address with a query or a fragment, or written in another form of the front matter, stays as written. A local image of `media/` with other bytes stops the deck with the code 5, as a local file does, unless `--force`, which first copies it beside itself (`replacedImages`). A file of an earlier `pull`, which cites `/media/<name>`, is written again with the local paths, without `--force`. The command counts its requests before the images of each deck, one per image to download, and stops above 300, the requests of a token an instance accepts in 5 minutes.
 
 ## Exit codes
 

@@ -65,7 +65,7 @@ export const COMMANDS = {
     },
   },
   pull: {
-    summary: 'Write the published version of decks, or their draft, to <slug>.md files, without their images.',
+    summary: 'Write the published version of decks, or their draft, to <slug>.md files, with their uploaded images in media/.',
     operands: { name: 'slug', required: 1, multiple: true },
     options: {
       draft: { type: 'boolean', description: 'Read the draft, the text of an open editor session included; the published version by default.' },
