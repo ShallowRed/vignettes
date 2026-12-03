@@ -3,7 +3,8 @@
  * Writes the references of the authoring plugins of `plugins/`. `plugins/vignettes-decks`
  * gets them from the code that parses and renders a deck: the frontmatter schema,
  * the annotations, the layouts and the components of `@vignettes/core` and of the
- * extension packages, and the READMEs of the packages that document them.
+ * extension packages, the READMEs of the packages that document them, and the
+ * README of the command line that checks and sends a deck.
  * `plugins/vignettes-themes` gets the theme system, the READMEs of the theme
  * packages and the control deck of `examples/`. A plugin is installed in other
  * projects, where this repository is out of reach, so it carries its own copy;
@@ -27,6 +28,7 @@ const COPIED: Record<string, string> = {
   [`${DECKS}/render-module.md`]: 'packages/nuxt/README.md',
   [`${DECKS}/explanation-kit.md`]: 'packages/schemas/README.md',
   [`${DECKS}/storybook.md`]: 'packages/storybook/README.md',
+  [`${DECKS}/cli.md`]: 'packages/cli/README.md',
   [`${THEMES}/theme-system.md`]: 'docs/theme-system.md',
   [`${THEMES}/theme-kit.md`]: 'packages/theme-kit/README.md',
   [`${THEMES}/theme-dsfr.md`]: 'packages/theme-dsfr/README.md',
