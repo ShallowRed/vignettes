@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { creationDraft } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import manifest from '../../packages/cli/package.json' with { type: 'json' }
 import { baseOf, readState, STATE_FILE, writeBase } from '../../packages/cli/src/files.ts'
 import { readLocalDeck } from '../../packages/cli/src/local-deck.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
@@ -258,7 +259,7 @@ describe('the answers of an instance to push (packages/cli/src/commands/push.ts)
   it('refuses a deck on a 400 with the message of the server and the version of the command line, and sends the next decks', async () => {
     const run = await pushBoth(call => call.route === 'save' && call.slug === 'first' ? Response.json({ statusCode: 400, statusMessage: 'Invalid slug \u001B[31mred' }, { status: 400 }) : undefined)
     const [first, second] = run.document.results
-    expect(first).toMatchObject({ action: 'refused', problems: [{ severity: 'error', code: 'instance-refused', message: expect.stringContaining('Invalid slug \u001B[31mred. Command line 0.1.0') }] })
+    expect(first).toMatchObject({ action: 'refused', problems: [{ severity: 'error', code: 'instance-refused', message: expect.stringContaining(`Invalid slug \u001B[31mred. Command line ${manifest.version}`) }] })
     expect(second.action).toBe('created')
     expect(run.code).toBe(EXIT_CODES.deckError)
     const text = await runCommand('push', { operands: [join(folder, 'first.md')], fetch: instance(call => call.route === 'save' ? Response.json({ statusMessage: 'Invalid \u001B[2J' }, { status: 400 }) : undefined).fetch, options: { instance: ORIGIN }, environment: { token: SECRET, configHome: folder } })
@@ -275,14 +276,14 @@ describe('the answers of an instance to push (packages/cli/src/commands/push.ts)
     expect((await text({ 'dry-run': true })).stdout).toContain(`  Would send ./a.png as /media/${name}.`)
     const refusal = (data: unknown) => pushBoth(call => call.route === 'image' && call.slug === 'first' ? Response.json({ statusCode: 415, statusMessage: 'Unsupported image', data }, { status: 415 }) : undefined)
     const [refused] = (await refusal({ reason: 'type' })).document.results
-    expect(refused).toMatchObject({ action: 'refused', files: [{ path: './a.png', name }], problems: [{ code: 'image-refused', message: 'The instance refused the image ./a.png: Unsupported image (reason type). Command line 0.1.0.' }] })
-    expect((await refusal({ reason: `${SECRET} other` })).document.results[0].problems[0].message).toBe('The instance refused the image ./a.png: Unsupported image. Command line 0.1.0.')
+    expect(refused).toMatchObject({ action: 'refused', files: [{ path: './a.png', name }], problems: [{ code: 'image-refused', message: `The instance refused the image ./a.png: Unsupported image (reason type). Command line ${manifest.version}.` }] })
+    expect((await refusal({ reason: `${SECRET} other` })).document.results[0].problems[0].message).toBe(`The instance refused the image ./a.png: Unsupported image. Command line ${manifest.version}.`)
   })
 
   it('refuses a deck with an error before any request, and names the version of the command line', async () => {
     writeFileSync(join(folder, 'first.md'), '---\ntitle: First\n---\n\n# One\n\n![a](./absent.png)\n')
     const run = await pushBoth(() => undefined)
-    expect(run.document.results[0]).toMatchObject({ action: 'refused', message: 'first was not sent: fix its errors, then run the command again. Command line 0.1.0.' })
+    expect(run.document.results[0]).toMatchObject({ action: 'refused', message: `first was not sent: fix its errors, then run the command again. Command line ${manifest.version}.` })
     expect(run.calls).toEqual([])
   })
 
