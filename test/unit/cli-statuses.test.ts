@@ -427,6 +427,30 @@ describe('the answers of an instance to pull (packages/cli/src/commands/pull.ts)
     expect(run.calls.filter(call => call.includes('/second/'))).toEqual(second.action === 'skipped' ? [] : ['GET /api/presentations/second/markdown'])
   })
 
+  it.each(ANSWERS)('gives the first read of --draft, the draft and its published version, its action and its code for %s', async (name, answer) => {
+    const respond = (): Response => {
+      if (answer.kind === 'unreachable')
+        throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } })
+      if (answer.kind === 'unreadable')
+        return Response.json({ content: '# first' })
+      return Response.json({ statusCode: answer.status, statusMessage: answer.statusMessage, data: answer.data }, { status: answer.status, headers: answer.status < 400 ? { location: `/login?token=${SECRET}` } : {} })
+    }
+    const run = await pullBoth(slug => slug === 'first' ? respond() : undefined, { draft: true })
+    const [first, second] = run.document.results
+    const outcome = deckOutcome('read', answer)
+    expect(run.calls.filter(call => call.includes('/first'))).toEqual(['GET /api/presentations/first?draft'])
+    if (outcome.action === 'absent' || outcome.action === 'forbidden') {
+      expect(first.action).toBe('forbidden')
+      expect(run.code).toBe(EXIT_CODES.permission)
+      expect(second.action).toBe('written')
+    }
+    else {
+      expect(first).toMatchObject({ action: 'stopped', error: { code: outcome.action === 'stopped' ? outcome.code : 'instance-error' } })
+      expect(second.action).toBe('skipped')
+    }
+    expect(run.stdout + run.stderr).not.toContain(SECRET)
+  })
+
   it('names a draft this account may not edit on a 403 of --draft, and refuses a text that holds the token or is not markdown', async () => {
     const frozen = await pullBoth(slug => slug === 'first' ? Response.json({ statusCode: 403, statusMessage: 'Forbidden' }, { status: 403 }) : undefined, { draft: true })
     expect(frozen.document.results[0]).toMatchObject({ action: 'forbidden', message: 'This account may not edit first: the deck is frozen or archived, or shared with this account for reading alone.' })

@@ -339,7 +339,7 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
     const draftDigest = state?.from === 'draft' ? await textDigest(state.content) : null
     if (remote === 'foreign-draft' && run.force && state) {
       try {
-        result.replaced = await writeReplacedCopy(await deckFolder(deck.file), slug, state.stamp, state.content)
+        result.replaced = await writeReplacedCopy(deck.home, slug, state.stamp, state.content)
       }
       catch (error) {
         return refusedHere(error)
