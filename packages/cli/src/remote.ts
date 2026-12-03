@@ -1,9 +1,8 @@
 import type { DECK_MARKDOWN, MEDIA_FILE, Route } from './api.ts'
 import type { FailedAnswer } from './push-plan.ts'
 import manifest from '../package.json' with { type: 'json' }
-import { ErrorBodySchema } from './api.ts'
+import { ErrorBodySchema, ROUTE_REFUSED } from './api.ts'
 import { CliError } from './messages.ts'
-import { ROUTE_REFUSED } from './push-plan.ts'
 
 export interface RemoteCall {
   origin: string

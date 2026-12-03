@@ -76,9 +76,10 @@ export const DECK_MARKDOWN = { method: 'GET', path: '/api/presentations/:slug/ma
 
 /**
  * A deck of the catalog as a personal token receives it, from `api/presentations.get.ts`:
- * the fields of `TOKEN_LIST_FIELDS`, those it omits when false or unknown absent.
+ * the fields of `TOKEN_LIST_FIELDS`; the catalog omits `canEdit` and `unpublishedChanges`
+ * when false, and `published` for an account without a privileged role.
  */
-const ListedDeckSchema = z.object({
+export const ListedDeckSchema = z.object({
   slug: z.string(),
   title: z.string(),
   status: z.string(),
@@ -94,6 +95,12 @@ export const LIST_DECKS: Route<z.infer<typeof ListedDeckSchema>[]> = { method: '
 
 /** An uploaded image, from `routes/media/[...path].ts`: its bytes, which `callMedia` reads. */
 export const MEDIA_FILE = { method: 'GET', path: '/media/**:path' } as const satisfies Omit<Route<unknown>, 'answer'>
+
+/**
+ * The message of the refusal of a route to a token, of `personal-token.ts`, which
+ * `callInstance` reads; test/unit/cli-routes.test.ts compares it.
+ */
+export const ROUTE_REFUSED = 'This route does not accept a personal token'
 
 /** The JSON error of a route, as Nitro writes it. */
 export const ErrorBodySchema = z.object({

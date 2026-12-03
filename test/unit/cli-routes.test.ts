@@ -11,9 +11,9 @@ import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useProjectStore } from '../../layers/studio/server/utils/sources'
 import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
-import { CREATE_DECK, CURRENT_TOKEN, DECK_DRAFT, LIST_DECKS, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTES, SAVE_DRAFT, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
+import { CREATE_DECK, CURRENT_TOKEN, DECK_DRAFT, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
-import { ROUTE_REFUSED, TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
+import { TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
 import { runCommand } from './helpers/cli-run'
 import { fakeKeyring } from './helpers/keyring'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
@@ -140,7 +140,7 @@ describe('the routes of the command line (packages/cli/src/api.ts)', () => {
     const secret = await createdSecret()
     const answer = await listDecks(anon({ method: 'GET', path: '/api/presentations', headers: { authorization: `Bearer ${secret}` }, context: {} }))
     expect(LIST_DECKS.answer.parse(answer)).toEqual(answer)
-    expect(Object.keys((LIST_DECKS.answer as unknown as { element: { shape: object } }).element.shape).sort()).toEqual([...TOKEN_LIST_FIELDS].sort())
+    expect(Object.keys(ListedDeckSchema.shape).sort()).toEqual([...TOKEN_LIST_FIELDS].sort())
   })
 
   it('reads the answers of the two handlers of /api/tokens/current', async () => {
