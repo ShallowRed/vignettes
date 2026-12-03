@@ -6,11 +6,12 @@ import process from 'node:process'
 import { Readable } from 'node:stream'
 import { textDigest } from '@vignettes/core/digest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TOO_MANY_INVALID_TOKENS as SERVER_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS as SERVER_TOKEN_REQUESTS, TOKEN_ROUTES } from '../../layers/studio/server/utils/personal-token'
+import { ROUTE_NOT_FOR_TOKENS, TOO_MANY_INVALID_TOKENS as SERVER_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS as SERVER_TOKEN_REQUESTS, TOKEN_ROUTES } from '../../layers/studio/server/utils/personal-token'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useProjectStore } from '../../layers/studio/server/utils/sources'
+import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
-import { CREATE_DECK, CURRENT_TOKEN, DECK_DRAFT, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTES, SAVE_DRAFT, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
+import { CREATE_DECK, CURRENT_TOKEN, DECK_DRAFT, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
 import { TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
 import { runCommand } from './helpers/cli-run'
@@ -41,6 +42,7 @@ const { default: saveDraft } = await import('../../layers/studio/server/api/pres
 const { default: publishDeck } = await import('../../layers/studio/server/api/presentations/[slug]/publish.post')
 const { default: uploadMedia } = await import('../../layers/studio/server/api/media.post')
 const { default: deckMarkdown } = await import('../../layers/studio/server/api/presentations/[slug]/markdown.get')
+const { default: listDecks } = await import('../../layers/studio/server/api/presentations.get')
 
 const ORIGIN = 'https://studio.example.test'
 const HANDLERS: Record<string, (event: unknown) => Promise<unknown>> = {
@@ -127,9 +129,18 @@ describe('the routes of the command line (packages/cli/src/api.ts)', () => {
     expect(read(await listProjects(as({})), PROJECTS)).toEqual([{ slug: 'cli' }])
   })
 
-  it('copies the two 429 messages of personal-token.ts', () => {
+  it('copies the two 429 messages and the refusal of a route of personal-token.ts', () => {
     expect(TOO_MANY_TOKEN_REQUESTS).toBe(SERVER_TOKEN_REQUESTS)
     expect(TOO_MANY_INVALID_TOKENS).toBe(SERVER_INVALID_TOKENS)
+    expect(ROUTE_REFUSED).toBe(ROUTE_NOT_FOR_TOKENS)
+  })
+
+  it('reads the catalog the handler gives a token, whose fields are the ones the command line reads', async () => {
+    await createDeck(asUser(1, 'ann', { method: 'POST', body: { slug: 'listed', raw: '---\ntitle: Listed\n---\n\n# One\n' } }))
+    const secret = await createdSecret()
+    const answer = await listDecks(anon({ method: 'GET', path: '/api/presentations', headers: { authorization: `Bearer ${secret}` }, context: {} }))
+    expect(LIST_DECKS.answer.parse(answer)).toEqual(answer)
+    expect(Object.keys(ListedDeckSchema.shape).sort()).toEqual([...TOKEN_LIST_FIELDS].sort())
   })
 
   it('reads the answers of the two handlers of /api/tokens/current', async () => {
@@ -302,5 +313,46 @@ describe('the texts pull reads (packages/cli/src/commands/pull.ts)', () => {
       expectNoSecret(run, WITNESS)
     }
     expect(readdirSync(home)).toEqual([])
+  })
+})
+
+describe('list against an instance (packages/cli/src/commands/list.ts)', () => {
+  const answering = (body: unknown, status = 200) => {
+    const calls: string[] = []
+    const fetch: typeof globalThis.fetch = async (input, init = {}) => {
+      calls.push(`${init.method ?? 'GET'} ${new URL(String(input)).pathname}`)
+      return Response.json(body, { status })
+    }
+    return { fetch, calls }
+  }
+  const run = (fetch: typeof globalThis.fetch, json = true) => runCommand('list', { fetch, options: { instance: ORIGIN, ...(json && { json: true }) }, environment: environment({ token: 'vgt_list-secret' }) })
+
+  it('lists the decks in the order of the catalog, with a folder and changes for a deck the account edits alone', async () => {
+    const { fetch, calls } = answering([
+      { slug: 'mine', title: 'Mine', status: 'private', project: 'cli', canEdit: true, unpublishedChanges: true, published: true },
+      { slug: 'theirs', title: 'Theirs', status: 'public', lifecycle: 'archived' },
+    ])
+    const listed = await run(fetch)
+    expect(JSON.parse(listed.stdout).results).toEqual([
+      { slug: 'mine', title: 'Mine', folder: 'cli', status: 'private', lifecycle: null, published: true, editable: true, unpublishedChanges: true },
+      { slug: 'theirs', title: 'Theirs', folder: null, status: 'public', lifecycle: 'archived', published: null, editable: false, unpublishedChanges: null },
+    ])
+    expect(calls).toEqual(['GET /api/presentations'])
+    expect((await run(fetch, false)).stdout).toBe('mine  private  cli  Mine\ntheirs  public  -  Theirs\n')
+  })
+
+  it('says that the account sees no deck, with the code 0', async () => {
+    const empty = await run(answering([]).fetch, false)
+    expect(empty).toMatchObject({ code: EXIT_CODES.success, stdout: expect.stringContaining('sees no deck') })
+  })
+
+  it('names an instance that does not open its catalog to a token, and stops on an answer it does not read', async () => {
+    const refused = await run(answering({ statusCode: 403, statusMessage: ROUTE_REFUSED }, 403).fetch)
+    expect(refused.code).toBe(EXIT_CODES.permission)
+    expect(JSON.parse(refused.stdout)).toMatchObject({ ok: false, error: { code: 'route-refused' } })
+    expect(JSON.parse((await run(answering({ statusCode: 403, statusMessage: 'Forbidden' }, 403).fetch)).stdout)).toMatchObject({ error: { code: 'token-forbidden' } })
+    const unread = await run(answering([{ slug: 'x' }]).fetch)
+    expect(unread.code).toBe(EXIT_CODES.instance)
+    expect(JSON.parse(unread.stdout)).toMatchObject({ error: { code: 'instance-answer' } })
   })
 })

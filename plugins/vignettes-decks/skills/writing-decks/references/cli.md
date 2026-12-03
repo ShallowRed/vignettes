@@ -2,7 +2,7 @@
 
 # @vignettes/cli
 
-The command line of Vignettes. `vignettes check` reads deck files and reports the problems the studio reports in its editor, without network and without writing a file. `vignettes login`, `whoami` and `logout` sign in to an instance with a personal token, show the account of the token and revoke it. `vignettes push` sends decks with their local images to an instance and publishes them, and `vignettes pull` writes the text of decks from an instance.
+The command line of Vignettes. `vignettes check` reads deck files and reports the problems the studio reports in its editor, without network and without writing a file. `vignettes login`, `whoami` and `logout` sign in to an instance with a personal token, show the account of the token and revoke it. `vignettes list` lists the decks the account of the token sees on an instance, `vignettes push` sends decks with their local images to an instance and publishes them, and `vignettes pull` writes the text of decks and their images from an instance.
 
 ```bash
 npm install --global @vignettes/cli
@@ -102,6 +102,15 @@ Each command reads the instance from `--instance`, an origin or the name of a re
 
 With `--json`, with the `CI` variable set or without a terminal on the standard input, the commands ask no question: `login` then reads the token with `--token-stdin` only. The `instance` of the JSON document gives the origin of the instance.
 
+## Listing the decks of an instance
+
+```bash
+vignettes list
+vignettes list --json
+```
+
+`list` writes a line per deck the account of the token sees in the catalog of the instance, in its order: the slug, the status, the folder and the title. With `--json`, each result gives `slug`, `title`, `folder`, `status`, `lifecycle`, `published`, `editable`, whether the account may edit the deck, and `unpublishedChanges`, whether its draft differs from its published version, for a deck the account may edit and null for another. An instance that does not open its catalog to a token, one of an earlier version of Vignettes, stops the command with `route-refused`, code 4.
+
 ## Publishing a deck
 
 ```bash
@@ -149,7 +158,7 @@ The command downloads each image uploaded to the instance that the text cites by
 - 1: a file has an error; for `push`, the instance also refused a deck or an image.
 - 2: a usage error, such as an unknown option or command, a missing file, a file that cannot be read or is not UTF-8, a slug that `push` or `pull` refuses, a symbolic link where `pull` writes, a folder that differs from the front matter, a deck to create without a folder for an account without a global role, a copy of a replaced draft that holds other bytes, more than 300 requests, a missing instance or token, a registered instance at `login`, a registered instance whose token is missing, a registration that another command dropped during `login`, a keyring that cannot be read or cannot erase the token, or a state file `.vignettes/state.json` that cannot be read.
 - 3: the instance refuses the token, which is unknown, revoked or expired, or refuses every token of this address for 10 minutes after 20 refused ones.
-- 4: the instance refuses the request: the account or the scope of the token lacks the right, the deck is in the trash, or it asks for its password; for `push`, a token of the scope read, or a folder where the account may not create a deck.
+- 4: the instance refuses the request: the account or the scope of the token lacks the right, the deck is in the trash, or it asks for its password; for `push`, a token of the scope read, or a folder where the account may not create a deck; for any command, a route the instance does not open to a token, on an instance of an earlier version (`route-refused`).
 - 5: for `pull`, a local file that holds another text; for `push`, a published version the file was not pulled or pushed from, a draft on the instance that the command did not send, a deck open in the editor, a draft changed since the command read it or since it created the deck, a slug taken on the instance, or a creation that stopped before its access was set.
 - 6: the instance cannot be reached, redirects, does not know the route, answers with an error, gives an answer the command line does not read, refuses a token over 300 requests in 5 minutes, or does not repeat the digest of the text `push` sent.
 - 70: an internal error of the command line.

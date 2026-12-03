@@ -53,6 +53,10 @@ export const COMMANDS = {
     summary: 'Show the instance, the account and the token the command line uses.',
     options: { instance: INSTANCE_OPTION },
   },
+  list: {
+    summary: 'List the decks the account of the token sees in the catalog of the instance.',
+    options: { instance: INSTANCE_OPTION },
+  },
   push: {
     summary: 'Check decks, then send them with their local images to an instance and publish them.',
     operands: { name: 'file', required: 1, multiple: true },

@@ -39,6 +39,7 @@ export const TOKEN_ROUTES: TokenRoute[] = [
   { method: 'GET', path: '/api/projects', scope: 'read' },
   { method: 'GET', path: '/api/presentations/:slug', scope: 'read' },
   { method: 'GET', path: '/api/presentations/:slug/markdown', scope: 'read' },
+  { method: 'GET', path: '/api/presentations', scope: 'read' },
   { method: 'GET', path: '/api/content/decks', scope: 'read' },
   // The uploaded images, which the route serves with the access of the deck the media index keys each one to.
   { method: 'GET', path: '/media/**:path', scope: 'read' },
@@ -52,6 +53,9 @@ export const TOKEN_ROUTES: TokenRoute[] = [
   // in a browser: the token of an owner stands for the owner's session.
   { method: 'POST', path: '/auth/recette', scope: 'write' },
 ]
+
+/** The refusal of a route outside {@link TOKEN_ROUTES} to a token; the command line reads this message. */
+export const ROUTE_NOT_FOR_TOKENS = 'This route does not accept a personal token'
 
 /** The refusal of a token over its requests in the window; the command line reads this message. */
 export const TOO_MANY_TOKEN_REQUESTS = 'Too many requests with this token, try again later'
@@ -169,7 +173,7 @@ export async function personalTokenActor(event: H3Event): Promise<Actor | null> 
     return null
   const route = tokenRouteOf(event)
   if (!route)
-    throw refuse(403, 'This route does not accept a personal token')
+    throw refuse(403, ROUTE_NOT_FOR_TOKENS)
   if (!scopeAllows(actor.token.scope, route.scope))
     throw refuse(403, `The ${actor.token.scope} scope of this token does not allow this route`)
   return actor

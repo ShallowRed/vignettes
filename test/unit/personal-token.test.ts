@@ -9,6 +9,7 @@ import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDeckMeta, usePermissionStore } from '../../layers/studio/server/utils/sources'
 import { useUserStore } from '../../layers/studio/server/utils/users'
 import { scopeAllows, tokenRole, tokenState } from '../../layers/studio/shared/access/tokens'
+import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
 import { anon, asUser, bearer, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
 stubH3Globals()
@@ -27,6 +28,7 @@ const { default: publish } = await import('../../layers/studio/server/api/presen
 const { default: markdown } = await import('../../layers/studio/server/api/presentations/[slug]/markdown.get')
 const { default: history } = await import('../../layers/studio/server/api/presentations/[slug]/history.get')
 const { default: contentDecks } = await import('../../layers/studio/server/api/content/decks.get')
+const { default: listDecks } = await import('../../layers/studio/server/api/presentations.get')
 const { default: sameOrigin } = await import('../../layers/studio/server/middleware/same-origin')
 const { default: sessionActivity } = await import('../../layers/studio/server/middleware/session-activity')
 
@@ -251,6 +253,27 @@ describe('a request with a token', () => {
     expect(await decideMediaAccess(media(`/media/${'b'.repeat(32)}.png`), `${'b'.repeat(32)}.png`)).toMatchObject({ allowed: false })
     for (const path of ['/media/../api/admin/users', '/media/%2e%2e/api/admin/users', '/media//x.png', '/media/', '/media/%2F'])
       await expect(getActor(bearer(secret, { method: 'GET', path }))).rejects.toMatchObject({ statusCode: 403 })
+  })
+
+  it('lists with the read scope the decks of the catalog its account sees, with the fields of a token alone', async () => {
+    const deckOf = async (slug: string, status: 'public' | 'private') => {
+      await saveDraft(session(OWNER, 'PUT', `/api/presentations/${slug}`, { params: { slug }, body: { raw } }))
+      await publish(session(OWNER, 'POST', `/api/presentations/${slug}/publish`, { params: { slug } }))
+      await useDeckMeta().update(slug, { status })
+    }
+    await deckOf('open', 'public')
+    await deckOf('closed', 'private')
+    const list = async (user: typeof OWNER) => (await listDecks(bearer(await tokenOf(user, { scope: 'read' }), { method: 'GET', path: '/api/presentations', context: {} }))) as Record<string, unknown>[]
+    expect((await list(VIEWER)).map(deck => deck.slug)).toEqual(['open'])
+    await usePermissionStore().set('closed', VIEWER.id, 'viewer', 'ann')
+    expect((await list(VIEWER)).map(deck => deck.slug).sort()).toEqual(['closed', 'open'])
+    const listed = await list(EDITOR)
+    expect(listed.map(deck => deck.slug)).toEqual(expect.arrayContaining(['closed', 'open']))
+    for (const deck of listed)
+      expect(Object.keys(deck).every(key => (TOKEN_LIST_FIELDS as readonly string[]).includes(key))).toBe(true)
+    // h3 gives each request a context, where `getActor` keeps the actor it reads.
+    const viaSession = (await listDecks(session(EDITOR, 'GET', '/api/presentations', { context: {} }))) as Record<string, unknown>[]
+    expect(viaSession.some(deck => 'theme' in deck && 'filename' in deck)).toBe(true)
   })
 
   it('reaches no route outside TOKEN_ROUTES (403)', async () => {

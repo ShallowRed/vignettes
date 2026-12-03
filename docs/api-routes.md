@@ -137,7 +137,7 @@ A personal token lets the command line and the scripts act as an account without
 
 The routes that accept a token, with the scope each one requires:
 
-- `read`: `GET /api/tokens/current`, `DELETE /api/tokens/current`, `GET /api/projects`, `GET /api/presentations/:slug` (`?draft` included), `GET /api/presentations/:slug/markdown`, `GET /api/content/decks`, `GET /media/**`, which serves an uploaded image to a token whose account reads a deck the media index keys it to.
+- `read`: `GET /api/tokens/current`, `DELETE /api/tokens/current`, `GET /api/projects`, `GET /api/presentations`, which gives a token the fields of `TOKEN_LIST_FIELDS` of each deck, `GET /api/presentations/:slug` (`?draft` included), `GET /api/presentations/:slug/markdown`, `GET /api/content/decks`, `GET /media/**`, which serves an uploaded image to a token whose account reads a deck the media index keys it to.
 - `write`, which includes `read`: `POST /api/presentations`, `PUT /api/presentations/:slug`, `POST /api/presentations/:slug/publish`, `POST /api/media`, `POST /api/content/push`, `POST /api/content/theme-rename`.
 
 The server answers 429 after 20 invalid tokens from one client address in 10 minutes, the address that `clientAddress` (`server/utils/client-address.ts`) reads, and after 300 requests with one token in 5 minutes. The security log records each creation and revocation on a `[security] token-creation` or `token-revocation` line, a `[token]` line records each refused token, and each of these lines names the token by its prefix. The `[api]` and `[content]` lines add that prefix to the login.
