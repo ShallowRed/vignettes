@@ -1,0 +1,59 @@
+name: Publish the command line
+
+# A tag `cli-v<version>` on a commit of `main` publishes `@vignettes/cli` to
+# npm, which authenticates the job by trusted publishing (OIDC) and adds the
+# provenance of the package.
+# https://docs.npmjs.com/trusted-publishers
+on:
+  push:
+    tags: ['cli-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Tag of main and of the version
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          version=$(node -p "require('./packages/cli/package.json').version")
+          test "$GITHUB_REF_NAME" = "cli-v$version"
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
+      - name: npm
+        run: npm install --global npm@^11.5.1
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # `pnpm pack` writes the versions of the catalog in the packed manifest.
+      - name: Pack
+        run: |
+          pnpm --filter @vignettes/cli build
+          pnpm --filter @vignettes/cli pack --pack-destination "$RUNNER_TEMP"
+          cp test/e2e/fixtures/decks/composants.md "$RUNNER_TEMP/deck.md"
+          cd "$RUNNER_TEMP"
+          npm_config_omit=optional npx --yes ./vignettes-cli-*.tgz check deck.md
+
+      - name: Publish
+        working-directory: ${{ runner.temp }}
+        run: npm publish ./vignettes-cli-*.tgz --access public

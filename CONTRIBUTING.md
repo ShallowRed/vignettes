@@ -67,3 +67,14 @@ Each template accepts the other sections. The sections follow the order `Context
 - `Follow-up`: what remains to do, with the issue that tracks it when there is one.
 
 In a terminal, `gh pr create --template feature.md` opens the editor of the description with a template of `main`, and `?template=feature.md` at the end of the address of a new pull request on GitHub fills its description ([query parameters of a pull request](https://docs.github.com/en/pull-requests/reference/using-query-parameters-to-create-a-pull-request)). The workflow `pull-request-description.yml` runs `scripts/pull-request-description.ts` on each pull request, and fails while the description differs from its template; `test/unit/pull-request-description.test.ts` lists the cases it refuses and compares the list of the templates above to the script. The Revert button of GitHub writes a title `Revert "…"`: rename it `revert: …`.
+
+## Releasing the command line
+
+A pull request raises `version` in `packages/cli/package.json`. Once it is merged, tag its commit of `main` `cli-v<version>` and push the tag:
+
+```bash
+git tag cli-v0.2.0 origin/main
+git push origin cli-v0.2.0
+```
+
+`cli-publish.yml` checks that the tag is on `main` and names the version of the package, packs the package as the checks do, and publishes it to npm by [trusted publishing](https://docs.npmjs.com/trusted-publishers): on npmjs.com, `@vignettes/cli` names this repository and `cli-publish.yml` as its trusted publisher.
