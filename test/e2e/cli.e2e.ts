@@ -295,6 +295,55 @@ test.describe('vignettes push', () => {
     }
   })
 
+  test('stops on a version published in the studio since the pull, then publishes a pulled draft without --force', async () => {
+    const c = await setup('first', 'state')
+    const slug = `cli-state-${RUN}`
+    const file = `${slug}.md`
+    // CRLF line ends and letters outside ASCII: the digest of the pulled bytes is the digest of the published text.
+    const crlf = (text: string) => text.replaceAll('\n', '\r\n')
+    try {
+      c.write(file, crlf(deck('État', 'Première version, déjà publiée.')))
+      expect((await c.push([file])).document.results[0]!.action).toBe('created')
+      expect((await c.pull([slug])).document.results[0]!.action).toBe('identical')
+      expect((await c.push([file])).document.results[0]!.action).toBe('identical')
+      expect(readFileSync(join(c.folder, '.vignettes', '.gitignore'), 'utf8')).toBe('*\n')
+      c.write(file, crlf(deck('État', 'Deuxième version, après le pull.')))
+      expect((await c.push([file])).document.results[0]!.action).toBe('published')
+
+      // Someone publishes another text in the studio: the file has not seen it.
+      const read = await (await c.owner('GET', `/api/presentations/${slug}?draft`)).json()
+      expect((await c.owner('PUT', `/api/presentations/${slug}`, { raw: crlf(deck('État', 'Leur version.')), stamp: read.stamp })).status).toBe(200)
+      expect((await c.owner('POST', `/api/presentations/${slug}/publish`)).status).toBe(200)
+      c.write(file, crlf(deck('État', 'Ma modification.')))
+      const before = c.relay.requests.length
+      const ahead = await c.push([file])
+      expect(ahead.status).toBe(5)
+      expect(ahead.document.results[0]!.action).toBe('published-ahead')
+      expect(writesOf(c.relay, before)).toEqual([])
+
+      // The pulled draft goes without --force, and a draft written since stops it.
+      const draft = await (await c.owner('GET', `/api/presentations/${slug}?draft`)).json()
+      expect((await c.owner('PUT', `/api/presentations/${slug}`, { raw: crlf(deck('État', 'Leur brouillon.')), stamp: draft.stamp })).status).toBe(200)
+      expect((await c.pull([slug, '--draft', '--force'])).document.results[0]!.action).toBe('written')
+      expect(readFileSync(join(c.folder, file), 'utf8')).toBe(crlf(deck('État', 'Leur brouillon.')))
+      c.write(file, crlf(deck('État', 'Leur brouillon, puis ma modification.')))
+      const typed = await (await c.owner('GET', `/api/presentations/${slug}?draft`)).json()
+      expect((await c.owner('PUT', `/api/presentations/${slug}`, { raw: crlf(deck('État', 'Leur brouillon, retouché depuis.')), stamp: typed.stamp })).status).toBe(200)
+      const stopped = await c.push([file])
+      expect(stopped.status).toBe(5)
+      expect(stopped.document.results[0]!.action).toBe('unpublished-draft')
+      expect((await c.pull([slug, '--draft', '--force'])).document.results[0]!.action).toBe('written')
+      c.write(file, crlf(deck('État', 'Leur brouillon, puis ma modification.')))
+      const published = await c.push([file])
+      expect(published.status).toBe(0)
+      expect(published.document.results[0]).toMatchObject({ action: 'published' })
+      expect(await (await c.owner('GET', `/api/presentations/${slug}/markdown`)).text()).toBe(crlf(deck('État', 'Leur brouillon, puis ma modification.')))
+    }
+    finally {
+      await c.close()
+    }
+  })
+
   test('stops on a draft saved by someone else between the read and the save', async () => {
     const c = await setup('first', 'conflict')
     try {

@@ -31,6 +31,7 @@ const ERROR_EXIT_CODES: Record<CliErrorCode, ExitCode> = {
   'not-utf8': EXIT_CODES.usage,
   'unwritable-file': EXIT_CODES.usage,
   'pulled-link': EXIT_CODES.usage,
+  'state-unreadable': EXIT_CODES.usage,
   'missing-instance': EXIT_CODES.usage,
   'unknown-instance': EXIT_CODES.usage,
   'invalid-instance': EXIT_CODES.usage,

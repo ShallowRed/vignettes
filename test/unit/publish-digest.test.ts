@@ -60,6 +60,37 @@ describe('publishing a draft (POST /api/presentations/:slug/publish)', () => {
   })
 })
 
+describe('the published version a publication expects (expectedPublished)', () => {
+  it('publishes over no version when it expects none, and answers null', async () => {
+    await expect(publish({ expectedPublished: null })).resolves.toMatchObject({ ok: true, expectedPublished: null })
+    expect(await published()).toBe(RAW)
+  })
+
+  it('publishes over the version it expects, and answers its digest', async () => {
+    await publish()
+    const expectedPublished = await textDigest(RAW)
+    await saveDraft(editor({ params: { slug: 'deck' }, body: { raw: `${RAW}more\n` } }))
+    await expect(publish({ expectedPublished })).resolves.toMatchObject({ ok: true, expectedPublished })
+    expect(await published()).toBe(`${RAW}more\n`)
+  })
+
+  it('refuses (409) when another version was published, or when it expects one and there is none, without writing', async () => {
+    await expect(publish({ expectedPublished: await textDigest(RAW) })).rejects.toMatchObject({ statusCode: 409, data: { conflict: true } })
+    expect(await published()).toBeUndefined()
+    await publish()
+    const version = await useDbContent().publishedVersion('deck')
+    await expect(publish({ expectedPublished: null })).rejects.toMatchObject({ statusCode: 409, data: { conflict: true } })
+    await expect(publish({ expectedPublished: await textDigest('# Other') })).rejects.toMatchObject({ statusCode: 409 })
+    expect(await useDbContent().publishedVersion('deck')).toBe(version)
+  })
+
+  it('refuses a value of another form (400) without publishing', async () => {
+    for (const malformed of [42, '', (await textDigest(RAW)).toUpperCase()])
+      await expect(publish({ expectedPublished: malformed })).rejects.toMatchObject({ statusCode: 400, statusMessage: 'expectedPublished must be null or the SHA-256 of the published text, in lowercase hexadecimal' })
+    expect(await published()).toBeUndefined()
+  })
+})
+
 describe('a draft that holds an error (docs/decisions/0020)', () => {
   const draft = (raw: string) => saveDraft(editor({ params: { slug: 'deck' }, body: { raw } }))
 

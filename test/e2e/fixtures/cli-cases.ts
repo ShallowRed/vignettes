@@ -19,6 +19,7 @@ export const CLI_CASES = {
   'live-session': 'collaborator',
   'identical': 'collaborator',
   'pull': 'collaborator',
+  'state': 'collaborator',
   'owner': 'owner',
 } as const satisfies Record<string, CliAccount>
 

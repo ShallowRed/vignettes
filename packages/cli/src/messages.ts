@@ -1,5 +1,6 @@
 import type { ComponentAttributeIssue, DeckFileIssueReason, DeckProblem, FrontmatterProblem, LayoutMention } from '@vignettes/core/deck'
 import type { PushAction, PushProblemCode } from './push-plan.ts'
+import { basename, join } from 'node:path'
 import { inLanguage, LEGACY_FORMS, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES } from '@vignettes/core/deck'
 import { IMAGE_FORMAT_NAMES, MAX_MEDIA_MEGABYTES } from '@vignettes/core/media'
 
@@ -122,6 +123,8 @@ export function pushProblemMessage(code: PushProblemCode, value: string, deck: D
       return `The draft of ${deck.slug} on the instance differs from its published version, which is this text: open ${deck.url} to publish or discard it.`
     case 'published-replaced':
       return `The publication replaces the version ${value} of ${deck.slug}, which held another text; the history of the studio keeps it.`
+    case 'state-unwritten':
+      return `The command line cannot write ${value}, which records the version of ${deck.slug} this file comes from: the next push of the file stops on its published version until a pull or a push records it.`
   }
 }
 
@@ -165,8 +168,32 @@ export function pullActionMessage(action: PullAction, deck: DeckContext & { file
   }
 }
 
-/** One sentence per action of the results of `push`. */
-export function pushActionMessage(action: PushAction, deck: DeckContext): string {
+/**
+ * The deck file that `published-ahead` stops: the file as given, the folder
+ * that holds its state file, and whether that file records the deck.
+ */
+export interface AheadContext {
+  file: string
+  folder: string
+  recorded: boolean
+}
+
+/**
+ * The stop of a deck whose published version the file has not seen, with the
+ * two commands that get out of it; a deck whose slug is not the name of its
+ * file takes `--slug` on `push`, and `pull` writes `<slug>.md`.
+ */
+function publishedAheadMessage(deck: DeckContext, ahead: AheadContext): string {
+  const cause = ahead.recorded
+    ? `Someone published or unpublished ${deck.slug} on the instance since this file was pulled or pushed.`
+    : `The folder "${ahead.folder}" keeps no record of the version ${deck.slug} comes from, and the published version on the instance differs from this file: the file may come from git, another clone or another machine.`
+  const pulled = join(ahead.folder, `${deck.slug}.md`)
+  const slug = basename(ahead.file).replace(/\.md$/, '') === deck.slug ? '' : ` --slug ${deck.slug}`
+  return `${cause} Run vignettes pull ${deck.slug} --draft --force --out "${ahead.folder}", which writes "${pulled}" after a copy of a file of that name beside itself, then make your change again in "${pulled}" and push it; or run vignettes push "${ahead.file}"${slug} --force to replace the published version, which the history of the studio keeps.`
+}
+
+/** One sentence per action of the results of `push`; `published-ahead` names the file it stops through `ahead`. */
+export function pushActionMessage(action: PushAction, deck: DeckContext, ahead?: AheadContext): string {
   switch (action) {
     case 'create':
       return `${deck.slug} would be created, then published.`
@@ -182,6 +209,10 @@ export function pushActionMessage(action: PushAction, deck: DeckContext): string
       return `The draft of ${deck.slug} on the instance holds changes this command did not send: open ${deck.url} in the studio, or run the command again with --force, which first writes a copy of that draft beside the file.`
     case 'creation-unfinished':
       return `The creation of ${deck.slug} stopped on the instance before its access was set; open ${deck.url} in the studio and set its access there, or remove the access keys from the file and run the command again.`
+    case 'published-ahead':
+      if (!ahead)
+        throw new Error('The message of published-ahead names the file it stops.')
+      return publishedAheadMessage(deck, ahead)
     case 'live-session':
       return `${deck.slug} is open in the editor of the studio, where the changes go through the session: wait until its editors leave it, then run the command again.`
     case 'conflict':
@@ -214,6 +245,7 @@ export type CliErrorCode
     | 'not-utf8'
     | 'unwritable-file'
     | 'pulled-link'
+    | 'state-unreadable'
     | 'missing-instance'
     | 'unknown-instance'
     | 'invalid-instance'
@@ -266,6 +298,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'unreadable-file': file => `The file “${file}” cannot be read.`,
   'not-utf8': file => `The file “${file}” is not written in UTF-8: save it in UTF-8, the encoding the studio reads.`,
   'unwritable-file': file => `The command line cannot write the file “${file}”.`,
+  'state-unreadable': file => `The command line cannot read “${file}”, where it records the version each deck file comes from: remove it, then pull each deck of the folder again, or push it with --force.`,
   'pulled-link': file => `“${file}” is a symbolic link: the command line writes a pulled deck to a file of the folder alone. Remove the link, or give another folder with --out.`,
   'missing-instance': () => 'Name the instance with --instance <origin or name> or VIGNETTES_INSTANCE, or sign in with vignettes login --instance <origin>.',
   'unknown-instance': name => `No registered instance is named “${name}”: give its origin, such as https://app.vignettes.io, or sign in to it with vignettes login.`,

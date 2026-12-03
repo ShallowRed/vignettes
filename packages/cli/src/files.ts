@@ -2,9 +2,11 @@ import type { ImageType } from '@vignettes/core/media'
 import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
-import { lstat, open, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, open, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { isDigest } from '@vignettes/core/digest'
 import { MAX_MEDIA_BYTES, sniffImageType } from '@vignettes/core/media'
+import { z } from 'zod'
 import { CliError } from './messages.ts'
 
 const errorCode = (error: unknown) => (error as { code?: string }).code ?? ''
@@ -166,7 +168,18 @@ export async function writePulled(folder: string, slug: string, bytes: Uint8Arra
       throw new CliError('unwritable-file', replaced!)
     })
   }
-  const temporary = join(folder, `.${slug}.md.${randomBytes(6).toString('hex')}.tmp`)
+  await writeAtomic(folder, `${slug}.md`, bytes)
+  return { state: 'written', path, ...(replaced && { replaced }) }
+}
+
+/**
+ * Writes `<folder>/<name>` by a temporary file created with `O_EXCL` in the
+ * same folder, then a rename, so that a reader finds the old bytes or the new
+ * ones; a failure removes the temporary file.
+ */
+export async function writeAtomic(folder: string, name: string, bytes: Uint8Array): Promise<void> {
+  const path = join(folder, name)
+  const temporary = join(folder, `.${name}.${randomBytes(6).toString('hex')}.tmp`)
   try {
     await writeFile(temporary, bytes, { flag: 'wx' })
     await rename(temporary, path)
@@ -175,5 +188,104 @@ export async function writePulled(folder: string, slug: string, bytes: Uint8Arra
     await rm(temporary, { force: true })
     throw new CliError('unwritable-file', path)
   }
-  return { state: 'written', path, ...(replaced && { replaced }) }
+}
+
+/** The folder of the state file, beside the deck files. */
+const STATE_FOLDER = '.vignettes'
+/** The state file, in the folder of the deck files. */
+export const STATE_FILE = join(STATE_FOLDER, 'state.json')
+
+const DigestSchema = z.string().refine(isDigest)
+
+/**
+ * The base of a deck: the digest of the published version and of the draft
+ * that the file was pulled or pushed from; `published` is null when the deck
+ * had no published version, and `draft` absent when the file came from the
+ * published version.
+ */
+const BaseSchema = z.strictObject({ published: DigestSchema.nullable(), draft: DigestSchema.optional() })
+export type Base = z.infer<typeof BaseSchema>
+
+/** The state file: the base of each deck, by the origin of its instance, then its slug. */
+const StateSchema = z.strictObject({
+  version: z.literal(1),
+  instances: z.record(z.string(), z.record(z.string(), BaseSchema)),
+})
+export type DeckState = z.infer<typeof StateSchema>
+
+const EMPTY_STATE: DeckState = { version: 1, instances: {} }
+
+/** Whether `path` is a symbolic link; a missing path is none. */
+async function isLink(path: string): Promise<boolean> {
+  const found = await lstat(path).catch((error) => {
+    if (errorCode(error) === 'ENOENT')
+      return undefined
+    throw error
+  })
+  return Boolean(found?.isSymbolicLink())
+}
+
+/**
+ * The state file of a folder, empty when it does not exist. A file that cannot
+ * be read, is not JSON of the version 1, or is a symbolic link, or sits in a
+ * folder that is one, stops the command. A key `__proto__` that JSON holds is
+ * dropped, as zod reads a record.
+ */
+export async function readState(folder: string): Promise<DeckState> {
+  const path = join(folder, STATE_FILE)
+  let text: string
+  try {
+    if (await isLink(join(folder, STATE_FOLDER)) || await isLink(path))
+      throw new CliError('state-unreadable', path)
+    text = await readFile(path, 'utf8')
+  }
+  catch (error) {
+    if (error instanceof CliError)
+      throw error
+    if (MISSING.has(errorCode(error)))
+      return structuredClone(EMPTY_STATE)
+    throw new CliError('state-unreadable', path)
+  }
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  }
+  catch {
+    throw new CliError('state-unreadable', path)
+  }
+  const parsed = StateSchema.safeParse(data)
+  if (!parsed.success)
+    throw new CliError('state-unreadable', path)
+  return parsed.data
+}
+
+/** The base of a deck in a state file. */
+export function baseOf(state: DeckState, origin: string, slug: string): Base | undefined {
+  return Object.hasOwn(state.instances, origin) && Object.hasOwn(state.instances[origin]!, slug) ? state.instances[origin]![slug] : undefined
+}
+
+/**
+ * Writes the base of a deck in the state file of `folder`, and keeps its other
+ * entries. It creates `.vignettes` with a `.gitignore` that leaves the folder
+ * out of git, and refuses a symbolic link at either path.
+ */
+export async function writeBase(folder: string, origin: string, slug: string, base: Base): Promise<string> {
+  const directory = join(folder, STATE_FOLDER)
+  const path = join(folder, STATE_FILE)
+  try {
+    if (await isLink(directory) || await isLink(path))
+      throw new CliError('unwritable-file', path)
+    await mkdir(directory, { recursive: true })
+    await writeFile(join(directory, '.gitignore'), '*\n', { flag: 'wx' }).catch((error) => {
+      if (errorCode(error) !== 'EEXIST')
+        throw error
+    })
+  }
+  catch (error) {
+    throw error instanceof CliError ? error : new CliError('unwritable-file', path)
+  }
+  const state = await readState(folder)
+  state.instances[origin] = { ...state.instances[origin], [slug]: BaseSchema.parse(base) }
+  await writeAtomic(directory, 'state.json', new TextEncoder().encode(`${JSON.stringify(state, null, 2)}\n`))
+  return path
 }

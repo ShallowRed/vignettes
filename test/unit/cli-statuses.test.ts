@@ -1,10 +1,12 @@
 import type { DeckOutcome, DeckRoute, FailedAnswer, RemoteDraft } from '../../packages/cli/src/push-plan.ts'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { creationDraft } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import manifest from '../../packages/cli/package.json' with { type: 'json' }
+import { baseOf, readState, STATE_FILE, writeBase } from '../../packages/cli/src/files.ts'
 import { readLocalDeck } from '../../packages/cli/src/local-deck.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
 import { ACTION_EXIT_CODES, deckOutcome, digestOutcome, outcomeExit, TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
@@ -102,6 +104,7 @@ describe('the answers of the routes of a deck (packages/cli/src/push-plan.ts)', 
       'identical': 0,
       'unpublished-draft': 5,
       'creation-unfinished': 5,
+      'published-ahead': 5,
       'live-session': 5,
       'conflict': 5,
       'exists': 5,
@@ -202,8 +205,10 @@ function instance(replace: Replace, setup: Instance = {}) {
       case 'publish':
         if (!deck || deck.from !== 'draft' || body.digest !== await textDigest(deck.content))
           return conflict()
+        if ('expectedPublished' in body && body.expectedPublished !== (deck.publishedRaw === null ? null : await textDigest(deck.publishedRaw)))
+          return conflict()
         decks.set(slug, { ...deck, publishedRaw: deck.content, publishedVersion: (deck.publishedVersion ?? 0) + 1 })
-        return Response.json({ ok: true, bytes: 1, digest: body.digest })
+        return Response.json({ ok: true, bytes: 1, digest: body.digest, ...('expectedPublished' in body && { expectedPublished: body.expectedPublished }) })
     }
   }
   return { fetch, calls, decks }
@@ -254,7 +259,7 @@ describe('the answers of an instance to push (packages/cli/src/commands/push.ts)
   it('refuses a deck on a 400 with the message of the server and the version of the command line, and sends the next decks', async () => {
     const run = await pushBoth(call => call.route === 'save' && call.slug === 'first' ? Response.json({ statusCode: 400, statusMessage: 'Invalid slug \u001B[31mred' }, { status: 400 }) : undefined)
     const [first, second] = run.document.results
-    expect(first).toMatchObject({ action: 'refused', problems: [{ severity: 'error', code: 'instance-refused', message: expect.stringContaining('Invalid slug \u001B[31mred. Command line 0.1.0') }] })
+    expect(first).toMatchObject({ action: 'refused', problems: [{ severity: 'error', code: 'instance-refused', message: expect.stringContaining(`Invalid slug \u001B[31mred. Command line ${manifest.version}`) }] })
     expect(second.action).toBe('created')
     expect(run.code).toBe(EXIT_CODES.deckError)
     const text = await runCommand('push', { operands: [join(folder, 'first.md')], fetch: instance(call => call.route === 'save' ? Response.json({ statusMessage: 'Invalid \u001B[2J' }, { status: 400 }) : undefined).fetch, options: { instance: ORIGIN }, environment: { token: SECRET, configHome: folder } })
@@ -271,14 +276,14 @@ describe('the answers of an instance to push (packages/cli/src/commands/push.ts)
     expect((await text({ 'dry-run': true })).stdout).toContain(`  Would send ./a.png as /media/${name}.`)
     const refusal = (data: unknown) => pushBoth(call => call.route === 'image' && call.slug === 'first' ? Response.json({ statusCode: 415, statusMessage: 'Unsupported image', data }, { status: 415 }) : undefined)
     const [refused] = (await refusal({ reason: 'type' })).document.results
-    expect(refused).toMatchObject({ action: 'refused', files: [{ path: './a.png', name }], problems: [{ code: 'image-refused', message: 'The instance refused the image ./a.png: Unsupported image (reason type). Command line 0.1.0.' }] })
-    expect((await refusal({ reason: `${SECRET} other` })).document.results[0].problems[0].message).toBe('The instance refused the image ./a.png: Unsupported image. Command line 0.1.0.')
+    expect(refused).toMatchObject({ action: 'refused', files: [{ path: './a.png', name }], problems: [{ code: 'image-refused', message: `The instance refused the image ./a.png: Unsupported image (reason type). Command line ${manifest.version}.` }] })
+    expect((await refusal({ reason: `${SECRET} other` })).document.results[0].problems[0].message).toBe(`The instance refused the image ./a.png: Unsupported image. Command line ${manifest.version}.`)
   })
 
   it('refuses a deck with an error before any request, and names the version of the command line', async () => {
     writeFileSync(join(folder, 'first.md'), '---\ntitle: First\n---\n\n# One\n\n![a](./absent.png)\n')
     const run = await pushBoth(() => undefined)
-    expect(run.document.results[0]).toMatchObject({ action: 'refused', message: 'first was not sent: fix its errors, then run the command again. Command line 0.1.0.' })
+    expect(run.document.results[0]).toMatchObject({ action: 'refused', message: `first was not sent: fix its errors, then run the command again. Command line ${manifest.version}.` })
     expect(run.calls).toEqual([])
   })
 
@@ -315,9 +320,9 @@ describe('the answers of an instance to push (packages/cli/src/commands/push.ts)
     expect(run.calls.filter(call => call.endsWith('/first') || call.endsWith('/first/publish')).filter(call => !call.startsWith('GET'))).toEqual([])
   })
 
-  it('saves with the digest of the draft it read and publishes with the digest of the text it sends', async () => {
+  it('saves with the digest of the draft it read and publishes with the digest of the text it sends, with --force over a published version the folder has no record of', async () => {
     const published = '---\ntitle: First\n---\n\n# Old\n'
-    const run = await pushFiles(['first.md'], () => undefined, { decks: { first: { content: published, from: 'published', stamp: null, publishedRaw: published, publishedVersion: 4 } } })
+    const run = await pushFiles(['first.md'], () => undefined, { decks: { first: { content: published, from: 'published', stamp: null, publishedRaw: published, publishedVersion: 4 } } }, { force: true })
     expect(run.document.results[0]).toMatchObject({ action: 'published', warnings: [{ code: 'published-replaced' }] })
     expect(run.decks.get('first')!.publishedRaw).toBe(await sentOf('first.md'))
     const drafted = { content: '---\ntitle: First\n---\n\n# Theirs\n', from: 'draft' as const, stamp: 7, publishedRaw: published, publishedVersion: 4 }
@@ -359,7 +364,7 @@ describe('the answers of an instance to push (packages/cli/src/commands/push.ts)
 
   it('keeps the results of the decks before a list of the folders that fails', async () => {
     const published = '---\ntitle: First\n---\n\n# Old\n'
-    const run = await pushFiles(['first.md', 'third.md'], call => call.route === 'projects' ? Response.json({ statusCode: 429, statusMessage: TOO_MANY_TOKEN_REQUESTS }, { status: 429 }) : undefined, { decks: { first: { content: published, from: 'published', stamp: null, publishedRaw: published, publishedVersion: 1 } } })
+    const run = await pushFiles(['first.md', 'third.md'], call => call.route === 'projects' ? Response.json({ statusCode: 429, statusMessage: TOO_MANY_TOKEN_REQUESTS }, { status: 429 }) : undefined, { decks: { first: { content: published, from: 'published', stamp: null, publishedRaw: published, publishedVersion: 1 } } }, { force: true })
     expect(run.document.results).toMatchObject([{ action: 'published' }, { action: 'stopped', error: { code: 'too-many-token-requests' } }])
     expect(run.code).toBe(EXIT_CODES.instance)
   })
@@ -376,7 +381,12 @@ function markdownInstance(replace: (slug: string) => Response | undefined) {
     if (url.pathname === '/api/tokens/current')
       return Response.json({ login: 'ann', role: 'editor', name: 'CLI', prefix: 'vgt_witness-', scope: 'write', expiresAt: '2027-01-01T00:00:00.000Z' })
     const slug = url.pathname.split('/')[3]!
-    return replace(slug) ?? new Response(`# ${slug}\n`, { headers: { 'content-type': 'text/markdown; charset=utf-8' } })
+    const replaced = replace(slug)
+    if (replaced)
+      return replaced
+    if (!url.pathname.endsWith('/markdown'))
+      return Response.json({ content: `# ${slug}\n`, from: 'draft', stamp: 1, publishedRaw: `# ${slug} published\n`, publishedVersion: 1 })
+    return new Response(`# ${slug}\n`, { headers: { 'content-type': 'text/markdown; charset=utf-8' } })
   }
   return { fetch, calls }
 }
@@ -417,10 +427,35 @@ describe('the answers of an instance to pull (packages/cli/src/commands/pull.ts)
     expect(run.calls.filter(call => call.includes('/second/'))).toEqual(second.action === 'skipped' ? [] : ['GET /api/presentations/second/markdown'])
   })
 
+  it.each(ANSWERS)('gives the first read of --draft, the draft and its published version, its action and its code for %s', async (name, answer) => {
+    const respond = (): Response => {
+      if (answer.kind === 'unreachable')
+        throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } })
+      if (answer.kind === 'unreadable')
+        return Response.json({ content: '# first' })
+      return Response.json({ statusCode: answer.status, statusMessage: answer.statusMessage, data: answer.data }, { status: answer.status, headers: answer.status < 400 ? { location: `/login?token=${SECRET}` } : {} })
+    }
+    const run = await pullBoth(slug => slug === 'first' ? respond() : undefined, { draft: true })
+    const [first, second] = run.document.results
+    const outcome = deckOutcome('read', answer)
+    expect(run.calls.filter(call => call.includes('/first'))).toEqual(['GET /api/presentations/first?draft'])
+    if (outcome.action === 'absent' || outcome.action === 'forbidden') {
+      expect(first.action).toBe('forbidden')
+      expect(run.code).toBe(EXIT_CODES.permission)
+      expect(second.action).toBe('written')
+    }
+    else {
+      expect(first).toMatchObject({ action: 'stopped', error: { code: outcome.action === 'stopped' ? outcome.code : 'instance-error' } })
+      expect(second.action).toBe('skipped')
+    }
+    expect(run.stdout + run.stderr).not.toContain(SECRET)
+  })
+
   it('names a draft this account may not edit on a 403 of --draft, and refuses a text that holds the token or is not markdown', async () => {
     const frozen = await pullBoth(slug => slug === 'first' ? Response.json({ statusCode: 403, statusMessage: 'Forbidden' }, { status: 403 }) : undefined, { draft: true })
     expect(frozen.document.results[0]).toMatchObject({ action: 'forbidden', message: 'This account may not edit first: the deck is frozen or archived, or shared with this account for reading alone.' })
-    expect(frozen.calls).toContain('GET /api/presentations/first/markdown?draft')
+    expect(frozen.calls).toContain('GET /api/presentations/first?draft')
+    expect(frozen.calls).not.toContain('GET /api/presentations/first/markdown?draft')
     for (const response of [new Response(`# ${SECRET}\n`, { headers: { 'content-type': 'text/markdown' } }), new Response('# first\n', { headers: { 'content-type': 'text/plain' } })]) {
       const refused = await pullBoth(slug => slug === 'first' ? response : undefined)
       expect(refused.document.results[0]).toMatchObject({ action: 'stopped', error: { code: 'instance-answer' } })
@@ -445,5 +480,154 @@ describe('the answers of an instance to pull (packages/cli/src/commands/pull.ts)
     expect(run.document.results[0].action).toBe('written')
     expect(new Uint8Array(readFileSync(join(folder, 'pulled', 'first.md')))).toEqual(RAW)
     expect((await pullBoth(() => undefined)).document.results.map((result: { action: string }) => result.action)).toEqual(['local-differs', 'identical'])
+  })
+})
+
+describe('the version a deck file comes from (.vignettes/state.json)', () => {
+  const PUBLISHED = '---\ntitle: First\n---\n\n# Old\n'
+  const publishedDeck = (over: Partial<RemoteDraft> = {}): RemoteDraft => ({ content: PUBLISHED, from: 'published', stamp: null, publishedRaw: PUBLISHED, publishedVersion: 4, ...over })
+  const home = () => realpathSync(folder)
+  const writes = (calls: string[]) => calls.filter(call => !call.startsWith('GET'))
+
+  it('stops a deck whose published version the folder has no record of, without a write, under --dry-run too', async () => {
+    for (const options of [{}, { 'dry-run': true }]) {
+      const run = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck() } }, options)
+      expect(run.document.results[0]).toMatchObject({ action: 'published-ahead', message: expect.stringContaining(`The folder "${home()}" keeps no record of the version first comes from`) })
+      expect(run.document.results[0].message).toContain(`vignettes pull first --draft --force --out "${home()}"`)
+      expect(run.document.results[0].message).toContain(`vignettes push "${join(folder, 'first.md')}" --force`)
+      expect(run.code).toBe(EXIT_CODES.conflict)
+      expect(writes(run.calls)).toEqual([])
+      expect(existsSync(join(folder, STATE_FILE))).toBe(false)
+    }
+  })
+
+  it('publishes over the published version the file comes from, and over the draft it saw published since, then records the text sent', async () => {
+    const sent = await sentOf('first.md')
+    await writeBase(home(), ORIGIN, 'first', { published: await textDigest(PUBLISHED) })
+    const run = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck() } })
+    expect(run.document.results[0].action).toBe('published')
+    expect(baseOf(await readState(home()), ORIGIN, 'first')).toEqual({ published: await textDigest(sent), draft: await textDigest(sent) })
+    const seen = '---\ntitle: First\n---\n\n# Seen draft\n'
+    await writeBase(home(), ORIGIN, 'first', { published: await textDigest(PUBLISHED), draft: await textDigest(seen) })
+    const after = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck({ content: seen, publishedRaw: seen }) } })
+    expect(after.document.results[0].action).toBe('published')
+  })
+
+  it('names --slug and the file pull writes when the slug is not the name of the file', async () => {
+    writeFileSync(join(folder, 'other.md'), '---\ntitle: First\n---\n\n# Mine\n')
+    const run = await pushFiles(['other.md'], () => undefined, { decks: { first: publishedDeck() } }, { slug: 'first' })
+    expect(run.document.results[0].action).toBe('published-ahead')
+    expect(run.document.results[0].message).toContain(`which writes "${join(home(), 'first.md')}"`)
+    expect(run.document.results[0].message).toContain(`vignettes push "${join(folder, 'other.md')}" --slug first --force`)
+  })
+
+  it('stops on another published version, and --force publishes over it with its warning', async () => {
+    await writeBase(home(), ORIGIN, 'first', { published: await textDigest('# Another\n') })
+    const run = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck() } })
+    expect(run.document.results[0]).toMatchObject({ action: 'published-ahead', message: expect.stringContaining('Someone published or unpublished first on the instance since this file was pulled or pushed.') })
+    expect(writes(run.calls)).toEqual([])
+    const forced = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck() } }, { force: true })
+    expect(forced.document.results[0]).toMatchObject({ action: 'published', warnings: [{ code: 'published-replaced' }] })
+  })
+
+  it('stops when the deck was unpublished since, and lets a deck without a published version and without a record go', async () => {
+    await writeBase(home(), ORIGIN, 'first', { published: await textDigest(PUBLISHED) })
+    const draftOnly = { content: '# Draft\n', from: 'draft' as const, stamp: 1, publishedRaw: null, publishedVersion: null }
+    const unpublished = await pushFiles(['first.md'], () => undefined, { decks: { first: draftOnly } }, { force: false })
+    expect(unpublished.document.results[0].action).toBe('published-ahead')
+    writeFileSync(join(folder, 'new.md'), '---\ntitle: New\n---\n\n# New\n')
+    const created = await pushFiles(['new.md'], () => undefined, {})
+    expect(created.document.results[0].action).toBe('created')
+    expect(baseOf(await readState(home()), ORIGIN, 'new')).toBeDefined()
+  })
+
+  it('publishes without --force a draft the file was pulled from, and stops on a draft written since', async () => {
+    const pulled = '---\ntitle: First\n---\n\n# Pulled draft\n'
+    await writeBase(home(), ORIGIN, 'first', { published: await textDigest(PUBLISHED), draft: await textDigest(pulled) })
+    const run = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck({ content: pulled, from: 'draft', stamp: 3 }) } })
+    expect(run.document.results[0].action).toBe('published')
+    await writeBase(home(), ORIGIN, 'first', { published: await textDigest(PUBLISHED), draft: await textDigest(pulled) })
+    const written = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck({ content: '# Typed since\n', from: 'draft', stamp: 4 }) } })
+    expect(written.document.results[0].action).toBe('unpublished-draft')
+  })
+
+  it('stops on a publication refused because another version was published meanwhile, after its save', async () => {
+    await writeBase(home(), ORIGIN, 'first', { published: await textDigest(PUBLISHED) })
+    const run = await pushFiles(['first.md'], call => call.route === 'publish' ? Response.json({ statusCode: 409, statusMessage: 'Conflict', data: { conflict: true } }, { status: 409 }) : undefined, { decks: { first: publishedDeck() } })
+    expect(run.document.results[0].action).toBe('conflict')
+    expect(run.code).toBe(EXIT_CODES.conflict)
+    expect(baseOf(await readState(home()), ORIGIN, 'first')).toEqual({ published: await textDigest(PUBLISHED) })
+  })
+
+  it('stops on a publication whose answer repeats the digest of the text but not the published version it expected, with the code 6', async () => {
+    await writeBase(home(), ORIGIN, 'first', { published: await textDigest(PUBLISHED) })
+    const digest = await textDigest(await sentOf('first.md'))
+    const run = await pushFiles(['first.md'], call => call.route === 'publish' ? Response.json({ ok: true, bytes: 1, digest }) : undefined, { decks: { first: publishedDeck() } })
+    expect(run.document.results[0].action).toBe('digest-unchecked')
+    expect(run.code).toBe(EXIT_CODES.instance)
+  })
+
+  it('keeps the action and its code with a warning when it cannot record the version, for push and for pull', async () => {
+    mkdirSync(join(folder, '.vignettes'))
+    chmodSync(join(folder, '.vignettes'), 0o555)
+    try {
+      writeFileSync(join(folder, 'new.md'), '---\ntitle: New\n---\n\n# New\n')
+      const created = await pushFiles(['new.md'], () => undefined, {})
+      expect(created.code).toBe(EXIT_CODES.success)
+      expect(created.document.results[0]).toMatchObject({ action: 'created', warnings: [{ code: 'state-unwritten', message: expect.stringContaining(join(home(), STATE_FILE)) }] })
+      const { fetch } = markdownInstance(() => undefined)
+      const pulled = await runCommand('pull', { operands: ['first'], fetch, options: { instance: ORIGIN, json: true, out: folder, force: true }, environment: { token: SECRET, configHome: folder } })
+      expect(pulled.code).toBe(EXIT_CODES.success)
+      expect(JSON.parse(pulled.stdout).results[0]).toMatchObject({ action: 'written', warnings: [{ code: 'state-unwritten' }] })
+    }
+    finally {
+      chmodSync(join(folder, '.vignettes'), 0o755)
+    }
+  })
+
+  it('records nothing under --dry-run, nor after a pull that leaves a local file with another text', async () => {
+    writeFileSync(join(folder, 'new.md'), '---\ntitle: New\n---\n\n# New\n')
+    expect((await pushFiles(['new.md'], () => undefined, {}, { 'dry-run': true })).document.results[0].action).toBe('create')
+    const base = { published: await textDigest(PUBLISHED) }
+    await writeBase(home(), ORIGIN, 'first', base)
+    expect((await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck() } }, { 'dry-run': true })).document.results[0].action).toBe('publish')
+    expect(await readState(home())).toEqual({ version: 1, instances: { [ORIGIN]: { first: base } } })
+    const { fetch } = markdownInstance(() => undefined)
+    const pulled = await runCommand('pull', { operands: ['first'], fetch, options: { instance: ORIGIN, json: true, out: folder }, environment: { token: SECRET, configHome: folder } })
+    expect(JSON.parse(pulled.stdout).results[0].action).toBe('local-differs')
+    expect(baseOf(await readState(home()), ORIGIN, 'first')).toEqual(base)
+  })
+
+  it('reads the state file of every folder before the first request', async () => {
+    mkdirSync(join(folder, 'other', '.vignettes'), { recursive: true })
+    writeFileSync(join(folder, 'other', 'other.md'), '---\ntitle: Other\n---\n\n# Other\n')
+    writeFileSync(join(folder, 'other', STATE_FILE), '{')
+    const { fetch, calls } = instance(() => undefined)
+    const run = await runCommand('push', { operands: [join(folder, 'first.md'), join(folder, 'other', 'other.md')], fetch, options: { instance: ORIGIN, json: true }, environment: { token: SECRET, configHome: folder } })
+    expect(run.code).toBe(EXIT_CODES.usage)
+    expect(JSON.parse(run.stdout)).toMatchObject({ error: { code: 'state-unreadable' } })
+    expect(calls).toEqual([])
+  })
+
+  it('stops the command on a state file it cannot read, before any request', async () => {
+    mkdirSync(join(folder, '.vignettes'))
+    writeFileSync(join(folder, STATE_FILE), '{')
+    for (const command of ['push', 'pull'] as const) {
+      const { fetch, calls } = instance(() => undefined)
+      const run = await runCommand(command, { operands: [command === 'push' ? join(folder, 'first.md') : 'first'], fetch, options: { instance: ORIGIN, json: true, ...(command === 'pull' && { out: folder }) }, environment: { token: SECRET, configHome: folder } })
+      expect(run.code).toBe(EXIT_CODES.usage)
+      expect(JSON.parse(run.stdout)).toMatchObject({ ok: false, error: { code: 'state-unreadable' } })
+      expect(calls).toEqual([])
+    }
+  })
+
+  it('records the version pull writes: the published version, or the draft with the published version read first', async () => {
+    const published = await pullBoth(() => undefined)
+    expect(published.document.results.map((result: { action: string }) => result.action)).toEqual(['written', 'written'])
+    const pulled = realpathSync(join(folder, 'pulled'))
+    expect(baseOf(await readState(pulled), ORIGIN, 'first')).toEqual({ published: await textDigest('# first\n') })
+    const draft = await pullBoth(() => undefined, { draft: true, force: true })
+    expect(draft.calls.filter(call => call.includes('/first'))).toEqual(['GET /api/presentations/first?draft', 'GET /api/presentations/first/markdown?draft'])
+    expect(baseOf(await readState(pulled), ORIGIN, 'first')).toEqual({ published: await textDigest('# first published\n'), draft: await textDigest('# first\n') })
   })
 })

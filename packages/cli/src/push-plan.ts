@@ -1,3 +1,4 @@
+import type { Base } from './files.ts'
 import type { ExitCode } from './output.ts'
 import { ACCESS_KEYS, creationDraft, deckImageSources, splitFrontmatter } from '@vignettes/core/deck'
 import { EXIT_CODES } from './output.ts'
@@ -24,10 +25,11 @@ export type RemoteCase
     | 'draft-is-creation'
     | 'published-only'
     | 'draft-is-published'
+    | 'draft-seen'
     | 'foreign-draft'
 
 /** What the reads decide for a deck. */
-export type PlannedAction = 'create' | 'publish' | 'identical' | 'unpublished-draft' | 'creation-unfinished'
+export type PlannedAction = 'create' | 'publish' | 'identical' | 'unpublished-draft' | 'creation-unfinished' | 'published-ahead'
 
 /** The action of each remote case, before `--force` and the access keys of a token of a global role. */
 export const ACTIONS: Record<RemoteCase, PlannedAction> = {
@@ -37,14 +39,16 @@ export const ACTIONS: Record<RemoteCase, PlannedAction> = {
   'draft-is-creation': 'publish',
   'published-only': 'publish',
   'draft-is-published': 'publish',
+  'draft-seen': 'publish',
   'foreign-draft': 'unpublished-draft',
 }
 
 /**
  * The remote case of a deck, trying the cases in this order and keeping the
- * first that holds; `state` is null when `GET …?draft` answered 404.
+ * first that holds; `state` is null when `GET …?draft` answered 404, and
+ * `draftSeen` says that the draft is the one the file was pulled from.
  */
-export function classifyRemote(sent: string, state: RemoteDraft | null): RemoteCase {
+export function classifyRemote(sent: string, state: RemoteDraft | null, draftSeen = false): RemoteCase {
   if (!state)
     return 'absent'
   if (state.publishedRaw === sent)
@@ -60,7 +64,29 @@ export function classifyRemote(sent: string, state: RemoteDraft | null): RemoteC
   }
   if (state.content === state.publishedRaw)
     return 'draft-is-published'
+  if (draftSeen)
+    return 'draft-seen'
   return 'foreign-draft'
+}
+
+/** Whether the draft of the instance, by its digest, is the one the base records. */
+export function isDraftSeen(base: Base | undefined, draftDigest: string): boolean {
+  return base?.draft === draftDigest
+}
+
+/**
+ * Whether the instance holds a published version the file has not seen: one
+ * whose digest is neither the published version nor the draft of the base,
+ * and differs from the text sent; without a base, any published version that
+ * differs from the text sent. `publishedDigest` is null when the deck has no
+ * published version: a base that records one then sees it removed.
+ */
+export function isPublishedAhead(base: Base | undefined, publishedDigest: string | null, sentDigest: string): boolean {
+  if (publishedDigest === null)
+    return base !== undefined && base.published !== null
+  if (publishedDigest === sentDigest)
+    return false
+  return base === undefined || (publishedDigest !== base.published && publishedDigest !== base.draft)
 }
 
 export function hasAccessKeys(sent: string): boolean {
@@ -73,14 +99,19 @@ export interface PlanOptions {
   /** The token has a global role (`editor` in the answer of `GET /api/tokens/current`). */
   privileged: boolean
   sent: string
+  /** The instance holds a published version the file has not seen (`isPublishedAhead`). */
+  ahead?: boolean
 }
 
 /**
- * The action of a remote case: `--force` publishes over a draft `push` did not
+ * The action of a remote case: a published version the file has not seen
+ * stops the deck, `--force` publishes over it and over a draft `push` did not
  * send, and a token of a global role stops on the draft of a creation that
  * stopped before its access was set, when the text holds an access key.
  */
 export function planDeck(remote: RemoteCase, options: PlanOptions): PlannedAction {
+  if (options.ahead && !options.force && ACTIONS[remote] !== 'identical')
+    return 'published-ahead'
   if (remote === 'foreign-draft' && options.force)
     return 'publish'
   if (remote === 'draft-is-creation' && options.privileged && hasAccessKeys(options.sent))
@@ -134,6 +165,7 @@ export const PUSH_PROBLEM_CODES = {
   'folder-ignored': 'warning',
   'draft-online': 'warning',
   'published-replaced': 'warning',
+  'state-unwritten': 'warning',
 } as const
 
 export type PushProblemCode = keyof typeof PUSH_PROBLEM_CODES
@@ -173,6 +205,7 @@ export type PushAction
     | 'identical'
     | 'unpublished-draft'
     | 'creation-unfinished'
+    | 'published-ahead'
     | 'live-session'
     | 'conflict'
     | 'exists'
@@ -191,6 +224,7 @@ export const ACTION_EXIT_CODES: Record<PushAction, ExitCode> = {
   'identical': EXIT_CODES.success,
   'unpublished-draft': EXIT_CODES.conflict,
   'creation-unfinished': EXIT_CODES.conflict,
+  'published-ahead': EXIT_CODES.conflict,
   'live-session': EXIT_CODES.conflict,
   'conflict': EXIT_CODES.conflict,
   'exists': EXIT_CODES.conflict,
