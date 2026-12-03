@@ -16,7 +16,7 @@ How does a deck written in an earlier form keep rendering after we rename or ret
 
 ## Decision
 
-When we rename or retire a form, the core keeps reading it. `LEGACY_FORMS` of `packages/core/src/deck/legacy-forms.ts` lists it with its conversion into the current form, and the editor marks it and offers the conversion. The syntax has no version.
+When we rename or retire a form, the core keeps reading it. `LEGACY_FORMS` of `packages/core/src/deck/legacy-forms.ts` lists it with its conversion into the current form, and the editor marks it and offers the conversion. The syntax has no version. [0019](0019-graded-deprecation-of-earlier-forms.md) amends this decision: the core reads an earlier form for an announced period.
 
 ## Consequences
 

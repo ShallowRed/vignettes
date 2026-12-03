@@ -66,7 +66,7 @@ export function problemMessage(problem: DeckProblem): string {
     case 'layout':
       return LAYOUT[problem.kind](problem.attribute)
     case 'legacy':
-      return `${LEGACY_FORMS[problem.form].written}: ${inLanguage(LEGACY_FORMS[problem.form].description, 'en')}`
+      return `${LEGACY_FORMS[problem.form].written}: ${inLanguage(LEGACY_FORMS[problem.form].description, 'en')} Readable until ${LEGACY_FORMS[problem.form].readUntil}.`
     case 'frontmatter':
       return FRONTMATTER[problem.reason](problem)
     case 'unknown-component':

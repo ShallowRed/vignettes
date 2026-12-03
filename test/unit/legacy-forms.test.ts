@@ -98,6 +98,11 @@ describe('the conversion of the components of the earlier format', () => {
 })
 
 describe('the registry of legacy forms', () => {
+  it('reads a form of wide reach for 12 months and a form of narrow reach for 3 months after its announcement', () => {
+    expect(LEGACY_FORMS.parser).toMatchObject({ reach: 'wide', announced: '2026-12-03', readUntil: '2027-12-03' })
+    expect(LEGACY_FORMS.center).toMatchObject({ reach: 'narrow', announced: '2026-12-03', readUntil: '2027-03-03' })
+  })
+
   it('converts each frontmatter key into a key the reader reads', () => {
     const nested: Record<string, object> = { syntax: SyntaxConfigSchema.shape, reveal: RevealConfigSchema.shape }
     for (const form of Object.values(LEGACY_FORMS).filter(form => LEGACY_FRONTMATTER_KEYS.includes(form.written) && form.current)) {

@@ -141,7 +141,7 @@ const WITH_ERRORS = 'test/unit/fixtures/composants-inconnus.md'
 describe('the check command (packages/cli/src/commands/check.ts)', () => {
   it('exits with 0 without an error, 1 with an error in a deck, 2 for a missing file', () => {
     const valid = vignettes(['check', VALID])
-    expect(valid).toEqual({ status: EXIT_CODES.success, stdout: `${VALID}:171:1  info  legacy  ::FullScreenImage: Earlier component of an image behind the text: the content of the block goes in the slide, the image in \`:layout{media="behind"}\`.\n1 file checked: 0 errors, 0 warnings, 1 info.\n`, stderr: '' })
+    expect(valid).toEqual({ status: EXIT_CODES.success, stdout: `${VALID}:171:1  info  legacy  ::FullScreenImage: Earlier component of an image behind the text: the content of the block goes in the slide, the image in \`:layout{media="behind"}\`. Readable until 2027-03-03.\n1 file checked: 0 errors, 0 warnings, 1 info.\n`, stderr: '' })
     const failed = vignettes(['check', VALID, WITH_ERRORS])
     expect(failed.status).toBe(EXIT_CODES.deckError)
     expect(failed.stdout).toContain(`${WITH_ERRORS}:7:3  error  frontmatter  Value refused: this key takes a number, such as 1280.\n`)

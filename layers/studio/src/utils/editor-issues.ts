@@ -138,7 +138,11 @@ function deckIssue(problem: ListedDeckProblem, t: Translate, lang: string, docsU
       return {
         ...place,
         short: t('editor.diagnostics.legacyShort', { line: problem.line, name: form.written }),
-        message: inLanguage(form.description, lang),
+        message: t('editor.diagnostics.legacyUntil', {
+          description: inLanguage(form.description, lang),
+          // Read as a local day, so that the date stays the same day west of UTC.
+          date: new Date(`${form.readUntil}T00:00`).toLocaleDateString(lang, { dateStyle: 'long' }),
+        }),
         fix: legacyFix(problem, t),
       }
     }

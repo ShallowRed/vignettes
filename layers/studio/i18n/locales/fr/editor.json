@@ -209,6 +209,7 @@
       "layoutInvalidValue": "Valeur inconnue pour « {name} ». Choisissez une valeur dans l'aide.",
       "layoutInvalidValueShort": "Ligne {line} : valeur de « {name} » inconnue",
       "legacyShort": "Ligne {line} : {name} à convertir",
+      "legacyUntil": "{description} Lisible jusqu'au {date}.",
       "layoutMissingSource": "Média sans adresse : ajoutez l'attribut src ou story.",
       "layoutMissingSourceShort": "Ligne {line} : média sans adresse",
       "layoutUnused": "Retirez « {name} » : cet attribut est sans effet avec ce placement du média.",
