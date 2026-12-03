@@ -468,7 +468,8 @@ describe('the version a deck file comes from (.vignettes/state.json)', () => {
   it('stops a deck whose published version the folder has no record of, without a write, under --dry-run too', async () => {
     for (const options of [{}, { 'dry-run': true }]) {
       const run = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck() } }, options)
-      expect(run.document.results[0]).toMatchObject({ action: 'published-ahead' })
+      expect(run.document.results[0]).toMatchObject({ action: 'published-ahead', message: expect.stringContaining(`The folder "${home()}" keeps no record of the version first comes from`) })
+      expect(run.document.results[0].message).toContain(`vignettes pull first --draft --force --out "${home()}"`)
       expect(run.code).toBe(EXIT_CODES.conflict)
       expect(writes(run.calls)).toEqual([])
       expect(existsSync(join(folder, STATE_FILE))).toBe(false)
@@ -490,7 +491,7 @@ describe('the version a deck file comes from (.vignettes/state.json)', () => {
   it('stops on another published version, and --force publishes over it with its warning', async () => {
     await writeBase(home(), ORIGIN, 'first', { published: await textDigest('# Another\n') })
     const run = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck() } })
-    expect(run.document.results[0].action).toBe('published-ahead')
+    expect(run.document.results[0]).toMatchObject({ action: 'published-ahead', message: expect.stringContaining('Someone published or unpublished first on the instance since this file was pulled or pushed.') })
     expect(writes(run.calls)).toEqual([])
     const forced = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck() } }, { force: true })
     expect(forced.document.results[0]).toMatchObject({ action: 'published', warnings: [{ code: 'published-replaced' }] })

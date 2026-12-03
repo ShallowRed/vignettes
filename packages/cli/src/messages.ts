@@ -127,6 +127,18 @@ export function pushProblemMessage(code: PushProblemCode, value: string, deck: D
   }
 }
 
+/**
+ * The stop of a deck whose published version the file has not seen, with the
+ * commands that get out of it for the file `file` of the folder `folder`;
+ * `recorded` says that the folder records the version the file comes from.
+ */
+export function publishedAheadMessage(deck: DeckContext, file: string, folder: string, recorded: boolean): string {
+  const cause = recorded
+    ? `Someone published or unpublished ${deck.slug} on the instance since this file was pulled or pushed.`
+    : `The folder "${folder}" keeps no record of the version ${deck.slug} comes from, and the published version on the instance differs from this file: the file may come from git, another clone or another machine.`
+  return `${cause} Run vignettes pull ${deck.slug} --draft --force --out "${folder}", which first copies the file beside itself, then make your change again in "${file}" and push it; or run vignettes push "${file}" --force to replace the published version, which the history of the studio keeps.`
+}
+
 /** The refusal 413 of the request of a deck, with the message of the instance. */
 export function bodyTooLargeMessage(deck: DeckContext, detail: string): string {
   return `The request that sends ${deck.slug} weighs more than the instance reads: ${detail}.`

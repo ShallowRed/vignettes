@@ -136,7 +136,7 @@ const CLI_ENV_MESSAGE = 'packages/cli/src/cli.ts reads the environment and passe
 const CLI_OUTPUT_MESSAGE = 'packages/cli/src/output.ts writes the standard output and sets the exit code.'
 const CLI_KEYRING_MESSAGE = 'packages/cli/src/storage.ts loads @napi-rs/keyring, with import() when a command needs a secret, so that check runs without it.'
 const CLI_FETCH_MESSAGE = 'packages/cli/src/remote.ts calls the instances.'
-const CLI_FILES_MESSAGE = 'packages/cli/src/files.ts reads the deck files and the images and writes the pulled files.'
+const CLI_FILES_MESSAGE = 'packages/cli/src/files.ts reads the deck files and the images, writes the pulled files, and reads and writes the state file.'
 
 function cliBoundaries(home) {
   return {

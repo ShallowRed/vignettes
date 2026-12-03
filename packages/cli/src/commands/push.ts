@@ -15,7 +15,7 @@ import { CREATE_DECK, CURRENT_TOKEN, DECK_DRAFT, PROJECTS, PUBLISH_DECK, SAVE_DR
 import { registerKnownComponents } from '../components.ts'
 import { baseOf, deckFolder, readState, STATE_FILE, writeBase, writeReplacedCopy } from '../files.ts'
 import { readLocalDeck } from '../local-deck.ts'
-import { bodyTooLargeMessage, CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
+import { bodyTooLargeMessage, CliError, passwordMessage, publishedAheadMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
 import { ACTION_EXIT_CODES, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, requestBudget, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
 import { callDeckRoute, callInstance, UPLOAD_TIMEOUT_MS } from '../remote.ts'
@@ -279,12 +279,13 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
     }
   }
 
+  const stopMessage = action === 'published-ahead' ? { message: publishedAheadMessage(context, deck.file, deck.home, base !== undefined) } : {}
   if (run.dryRun) {
     const writes = plannedWrites(slug, remote, action, local.images.map(image => image.name)).map(writeText)
-    return done(action, { writes, files: local.images.map(({ path, name }) => ({ path, name })) })
+    return done(action, { writes, files: local.images.map(({ path, name }) => ({ path, name })), ...stopMessage })
   }
   if (action === 'unpublished-draft' || action === 'creation-unfinished' || action === 'published-ahead')
-    return done(action)
+    return done(action, stopMessage)
 
   /** The base of the text sent, recorded once the instance holds it as its published version; a failure is a warning. */
   const recorded = async (outcome: 'created' | 'published' | 'identical'): Promise<Pushed> => {

@@ -191,7 +191,7 @@ export async function writeAtomic(folder: string, name: string, bytes: Uint8Arra
 }
 
 /** The folder of the state file, beside the deck files. */
-export const STATE_FOLDER = '.vignettes'
+const STATE_FOLDER = '.vignettes'
 /** The state file, in the folder of the deck files. */
 export const STATE_FILE = join(STATE_FOLDER, 'state.json')
 
@@ -203,7 +203,7 @@ const DigestSchema = z.string().refine(isDigest)
  * had no published version, and `draft` absent when the file came from the
  * published version.
  */
-export const BaseSchema = z.strictObject({ published: DigestSchema.nullable(), draft: DigestSchema.optional() })
+const BaseSchema = z.strictObject({ published: DigestSchema.nullable(), draft: DigestSchema.optional() })
 export type Base = z.infer<typeof BaseSchema>
 
 /** The state file: the base of each deck, by the origin of its instance, then its slug. */
