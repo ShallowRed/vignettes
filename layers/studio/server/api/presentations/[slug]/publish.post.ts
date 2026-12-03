@@ -9,13 +9,16 @@ import { useDbContent } from '../../../utils/sources'
 /**
  * Publish a deck: derive the markdown from its draft and persist it as a new
  * immutable version (the explicit act separating "saved" from "visible").
- * POST /api/presentations/:slug/publish   body: { digest? }
+ * POST /api/presentations/:slug/publish   body: { digest?, expectedPublished? }
  *
  * A client that knows the text it asks to publish sends its `digest`
  * (`textDigest`): the publication is refused (409, `data.conflict`) when the
  * draft, the live room included, holds another text, and the answer repeats the
- * digest it compared. A draft that holds an error of `checkDeck` is refused
- * (400, `data.problems`).
+ * digest it compared. A client that read the published version sends its
+ * digest as `expectedPublished`, or null when there was none: the publication is
+ * refused (409, `data.conflict`) when the published version is another one, and
+ * the answer repeats the value it compared. A draft that holds an error of
+ * `checkDeck` is refused (400, `data.problems`).
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
@@ -25,9 +28,14 @@ export default defineEventHandler(async (event) => {
 
   const editor = await assertCanEditDeck(event, slug, { contentToken: true })
 
-  const digest = (await readBody(event))?.digest
+  const body = await readBody(event)
+  const digest = body?.digest
   if (digest !== undefined && !isDigest(digest)) {
     throw createError({ statusCode: 400, statusMessage: 'digest must be the SHA-256 of the text, in lowercase hexadecimal' })
+  }
+  const expectedPublished: string | null | undefined = body?.expectedPublished
+  if (expectedPublished !== undefined && expectedPublished !== null && !isDigest(expectedPublished)) {
+    throw createError({ statusCode: 400, statusMessage: 'expectedPublished must be null or the SHA-256 of the published text, in lowercase hexadecimal' })
   }
 
   const draft = await currentDraftText(slug)
@@ -47,6 +55,17 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  if (expectedPublished !== undefined) {
+    const current = (await useDbContent().source.load(slug))?.raw
+    if ((current === undefined ? null : await textDigest(current)) !== expectedPublished) {
+      throw createError({
+        statusCode: 409,
+        statusMessage: 'The published version differs from the one this publication was asked over',
+        data: { conflict: true },
+      })
+    }
+  }
+
   // A text that holds an error stays a draft (docs/decisions/0020).
   assertPublishable(draft)
 
@@ -54,7 +73,7 @@ export default defineEventHandler(async (event) => {
     // An account without a global role sets no access axis from the text it publishes.
     const result = await useDbContent().writer.save({ slug, raw: draft, actor: editor.login ?? 'unknown', accessFromText: isPrivileged(editor.role) })
     announcePublication(slug)
-    return { ok: true, ...result, ...(digest === undefined ? {} : { digest }) }
+    return { ok: true, ...result, ...(digest === undefined ? {} : { digest }), ...(expectedPublished === undefined ? {} : { expectedPublished }) }
   }
   catch (error) {
     if (error instanceof DeckWriteError)
