@@ -47,6 +47,7 @@ describe('the options of the command line (packages/cli/src/usage.ts)', () => {
       login: ['instance', 'name', 'token-stdin'],
       logout: ['instance', 'local'],
       whoami: ['instance'],
+      list: ['instance'],
       push: ['slug', 'folder', 'dry-run', 'force', 'instance'],
       pull: ['draft', 'out', 'force', 'instance'],
     })

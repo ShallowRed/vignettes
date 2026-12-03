@@ -74,6 +74,24 @@ export const UPLOAD_MEDIA: Route<{ src: string }> = { method: 'POST', path: '/ap
 /** The stored text of a deck, its published version or with `?draft` its draft, from `api/presentations/[slug]/markdown.get.ts`: a `text/markdown` answer, which `callMarkdown` reads. */
 export const DECK_MARKDOWN = { method: 'GET', path: '/api/presentations/:slug/markdown' } as const satisfies Omit<Route<unknown>, 'answer'>
 
+/**
+ * A deck of the catalog as a personal token receives it, from `api/presentations.get.ts`:
+ * the fields of `TOKEN_LIST_FIELDS`, those it omits when false or unknown absent.
+ */
+const ListedDeckSchema = z.object({
+  slug: z.string(),
+  title: z.string(),
+  status: z.string(),
+  project: z.string().optional(),
+  lifecycle: z.string().optional(),
+  published: z.boolean().optional(),
+  canEdit: z.boolean().optional(),
+  unpublishedChanges: z.boolean().optional(),
+})
+
+/** The decks the account of the token sees in the catalog, from `api/presentations.get.ts`. */
+export const LIST_DECKS: Route<z.infer<typeof ListedDeckSchema>[]> = { method: 'GET', path: '/api/presentations', answer: z.array(ListedDeckSchema) }
+
 /** An uploaded image, from `routes/media/[...path].ts`: its bytes, which `callMedia` reads. */
 export const MEDIA_FILE = { method: 'GET', path: '/media/**:path' } as const satisfies Omit<Route<unknown>, 'answer'>
 
@@ -85,4 +103,4 @@ export const ErrorBodySchema = z.object({
 })
 
 /** Every route the command line calls. */
-export const ROUTES: Omit<Route<unknown>, 'answer'>[] = [CURRENT_TOKEN, REVOKE_TOKEN, PROJECTS, DECK_DRAFT, DECK_MARKDOWN, CREATE_DECK, SAVE_DRAFT, PUBLISH_DECK, UPLOAD_MEDIA, MEDIA_FILE]
+export const ROUTES: Omit<Route<unknown>, 'answer'>[] = [CURRENT_TOKEN, REVOKE_TOKEN, PROJECTS, LIST_DECKS, DECK_DRAFT, DECK_MARKDOWN, CREATE_DECK, SAVE_DRAFT, PUBLISH_DECK, UPLOAD_MEDIA, MEDIA_FILE]

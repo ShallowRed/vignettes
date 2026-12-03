@@ -51,6 +51,7 @@ const ERROR_EXIT_CODES: Record<CliErrorCode, ExitCode> = {
   'token-in-environment': EXIT_CODES.usage,
   'token-refused': EXIT_CODES.authentication,
   'token-forbidden': EXIT_CODES.permission,
+  'route-refused': EXIT_CODES.permission,
   'route-unknown': EXIT_CODES.instance,
   'instance-redirect': EXIT_CODES.instance,
   'instance-unreachable': EXIT_CODES.instance,

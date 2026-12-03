@@ -86,12 +86,19 @@ async function setup(server: Server, name: CliCase) {
     budget += relay.requests.length - before
     return run
   }
+  const list = async () => {
+    const before = relay.requests.length
+    const run = await vignettes(['list'], { cwd: folder, origin: relay.origin, token: secret })
+    budget += relay.requests.length - before
+    return run
+  }
   return {
     relay,
     folder,
     secret,
     push,
     pull,
+    list,
     write: (file: string, text: string | Uint8Array) => writeFileSync(join(folder, file), text),
     /** A request of the owner straight to the server, as someone else in the studio. */
     owner: (method: string, path: string, body?: unknown) => fetch(`http://127.0.0.1:${SERVERS[server].port}${path}`, {
@@ -379,6 +386,23 @@ test.describe('vignettes push', () => {
       const other = await c.pull([`${slug}-other`, '--out', 'pulled'])
       expect(other.document.results[0]).toMatchObject({ action: 'written', warnings: [{ code: 'image-unpulled' }] })
       expect(readFileSync(join(c.folder, 'pulled', `${slug}-other.md`), 'utf8')).toContain(`/media/${hiddenName}`)
+    }
+    finally {
+      await c.close()
+    }
+  })
+
+  test('lists the deck the account created, with the fields of a token', async () => {
+    const c = await setup('first', 'list')
+    const slug = `cli-list-${RUN}`
+    try {
+      c.write(`${slug}.md`, deck('Listed', 'In the catalog.'))
+      expect((await c.push([`${slug}.md`])).document.results[0]!.action).toBe('created')
+      const before = c.relay.requests.length
+      const listed = await c.list()
+      expect(listed.status).toBe(0)
+      expect(listed.document.results).toContainEqual({ slug, title: 'Listed', folder: 'cli', status: 'private', lifecycle: 'live', published: null, editable: true, unpublishedChanges: false })
+      expect(c.relay.requests.slice(before).map(request => `${request.method} ${request.path}`)).toEqual(['GET /api/presentations'])
     }
     finally {
       await c.close()

@@ -282,10 +282,11 @@ export type DeckOutcome
     | { action: 'refused', problem: 'instance-refused' | 'image-refused' | 'deck-body-too-large' }
     | { action: 'stopped', code: StopCode }
 
-// The messages of the two refusals 429 of layers/studio/server/utils/personal-token.ts;
-// test/unit/cli-routes.test.ts compares them.
+// The messages of the two refusals 429 and of the refusal of a route to a token of
+// layers/studio/server/utils/personal-token.ts; test/unit/cli-routes.test.ts compares them.
 export const TOO_MANY_TOKEN_REQUESTS = 'Too many requests with this token, try again later'
 export const TOO_MANY_INVALID_TOKENS = 'Too many invalid tokens, try again later'
+export const ROUTE_REFUSED = 'This route does not accept a personal token'
 
 const hasFlag = (data: unknown, flag: string) => typeof data === 'object' && data !== null && (data as Record<string, unknown>)[flag] === true
 

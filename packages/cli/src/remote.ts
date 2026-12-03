@@ -3,6 +3,7 @@ import type { FailedAnswer } from './push-plan.ts'
 import manifest from '../package.json' with { type: 'json' }
 import { ErrorBodySchema } from './api.ts'
 import { CliError } from './messages.ts'
+import { ROUTE_REFUSED } from './push-plan.ts'
 
 export interface RemoteCall {
   origin: string
@@ -90,8 +91,10 @@ export async function callInstance<Answer>(route: Route<Answer>, call: RemoteCal
     throw new CliError('instance-redirect', call.origin, redirection(response, url, call.token))
   if (response.status === 401)
     throw new CliError('token-refused', call.origin)
-  if (response.status === 403)
-    throw new CliError('token-forbidden', call.origin)
+  if (response.status === 403) {
+    const error = ErrorBodySchema.safeParse(await response.json().catch(() => undefined))
+    throw error.success && error.data.statusMessage === ROUTE_REFUSED ? new CliError('route-refused', call.origin, route.path) : new CliError('token-forbidden', call.origin)
+  }
   if (response.status === 404)
     throw new CliError('route-unknown', call.origin, route.path)
   if (!response.ok)

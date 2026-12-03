@@ -272,6 +272,7 @@ export type CliErrorCode
     | 'token-in-environment'
     | 'token-refused'
     | 'token-forbidden'
+    | 'route-refused'
     | 'route-unknown'
     | 'instance-redirect'
     | 'instance-unreachable'
@@ -326,6 +327,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'token-in-environment': () => 'VIGNETTES_TOKEN is set: unset it before vignettes logout, which revokes the token kept on this machine.',
   'token-refused': origin => `The instance “${origin}” refuses the token: the token is unknown, revoked or expired.`,
   'token-forbidden': origin => `The instance “${origin}” refuses this request to the token: its account or its scope lacks the right.`,
+  'route-refused': (origin, path) => `The instance “${origin}” does not open ${path} to a token: it runs an earlier version of Vignettes. Update the instance, or ask the people who run it.`,
   'route-unknown': (origin, path) => `The instance “${origin}” does not know the route ${path}: check that the address is the origin of the instance.`,
   'instance-redirect': (origin, location) => `The instance “${origin}” redirects to “${location}”: the command line sends the token to the origin it was given only, so give the origin of the instance itself.`,
   'instance-unreachable': (origin, code) => `The instance “${origin}” cannot be reached (${code}).`,
