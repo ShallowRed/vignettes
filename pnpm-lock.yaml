@@ -668,6 +668,12 @@ importers:
         specifier: ^3.5.0
         version: 3.5.43(typescript@7.0.2)
 
+  packages/vignettes:
+    dependencies:
+      '@vignettes/cli':
+        specifier: workspace:*
+        version: link:../cli
+
   site:
     dependencies:
       '@vignettes/core':

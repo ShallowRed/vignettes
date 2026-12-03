@@ -1,8 +1,9 @@
 name: Publish the command line
 
-# A tag `cli-v<version>` on a commit of `main` publishes `@vignettes/cli` to
-# npm, which authenticates the job by trusted publishing (OIDC) and adds the
-# provenance of the package.
+# A tag `cli-v<version>` on a commit of `main` publishes `@vignettes/cli`, then
+# `vignettes`, the package that `npx vignettes` runs, to npm, which
+# authenticates the job by trusted publishing (OIDC) and adds the provenance
+# of each package.
 # https://docs.npmjs.com/trusted-publishers
 on:
   push:
@@ -27,8 +28,10 @@ jobs:
       - name: Tag of main and of the version
         run: |
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-          version=$(node -p "require('./packages/cli/package.json').version")
-          test "$GITHUB_REF_NAME" = "cli-v$version"
+          for package in cli vignettes; do
+            version=$(node -p "require('./packages/$package/package.json').version")
+            test "$GITHUB_REF_NAME" = "cli-v$version"
+          done
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
@@ -49,11 +52,13 @@ jobs:
       - name: Pack
         run: |
           pnpm --filter @vignettes/cli build
-          pnpm --filter @vignettes/cli pack --pack-destination "$RUNNER_TEMP"
+          pnpm --filter @vignettes/cli --filter vignettes pack --pack-destination "$RUNNER_TEMP"
           cp test/e2e/fixtures/decks/composants.md "$RUNNER_TEMP/deck.md"
           cd "$RUNNER_TEMP"
           npm_config_omit=optional npx --yes ./vignettes-cli-*.tgz check deck.md
 
       - name: Publish
         working-directory: ${{ runner.temp }}
-        run: npm publish ./vignettes-cli-*.tgz --access public
+        run: |
+          npm publish ./vignettes-cli-*.tgz --access public
+          npm publish ./vignettes-[0-9]*.tgz --access public

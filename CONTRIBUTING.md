@@ -70,11 +70,11 @@ In a terminal, `gh pr create --template feature.md` opens the editor of the desc
 
 ## Releasing the command line
 
-A pull request raises `version` in `packages/cli/package.json`. Once it is merged, tag its commit of `main` `cli-v<version>` and push the tag:
+A pull request raises `version` in `packages/cli/package.json` and in `packages/vignettes/package.json`, the package that `npx vignettes` runs. Once it is merged, tag its commit of `main` `cli-v<version>` and push the tag:
 
 ```bash
 git tag cli-v0.2.0 origin/main
 git push origin cli-v0.2.0
 ```
 
-`cli-publish.yml` checks that the tag is on `main` and names the version of the package, packs the package as the checks do, and publishes it to npm by [trusted publishing](https://docs.npmjs.com/trusted-publishers): on npmjs.com, `@vignettes/cli` names this repository and `cli-publish.yml` as its trusted publisher.
+`cli-publish.yml` checks that the tag is on `main` and names the version of both packages, packs them, runs `check` from the packed command line, and publishes `@vignettes/cli`, then `vignettes`, to npm by [trusted publishing](https://docs.npmjs.com/trusted-publishers): on npmjs.com, each package names this repository and `cli-publish.yml` as its trusted publisher.

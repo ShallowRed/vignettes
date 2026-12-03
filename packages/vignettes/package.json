@@ -1,0 +1,33 @@
+{
+  "name": "vignettes",
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Command line of Vignettes, under the name that `npx vignettes` runs: it installs and runs @vignettes/cli.",
+  "author": "Lucas Poulain",
+  "license": "MIT",
+  "homepage": "https://github.com/ShallowRed/vignettes/tree/main/packages/cli#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShallowRed/vignettes.git",
+    "directory": "packages/vignettes"
+  },
+  "bugs": "https://github.com/ShallowRed/vignettes/issues",
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "bin": {
+    "vignettes": "./cli.mjs"
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "cli.mjs"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@vignettes/cli": "workspace:*"
+  }
+}
