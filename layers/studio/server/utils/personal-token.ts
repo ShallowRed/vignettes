@@ -4,6 +4,7 @@ import type { PersonalToken } from '../db/ports'
 import type { Actor } from './actor'
 import { createHash, randomBytes } from 'node:crypto'
 import { scopeAllows, tokenRole, tokenState } from '#shared/access'
+import { safePathSegments } from '@vignettes/core/paths'
 import { measureActorRead } from './actor-read'
 import { clientAddress } from './client-address'
 import { useStores } from './db'
@@ -26,7 +27,7 @@ const SHOWN_LENGTH = TOKEN_PREFIX.length + 8
 
 export interface TokenRoute {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE'
-  /** The route as Nitro names it, `:param` for a segment of the path. */
+  /** The route as Nitro names it, `:param` for a segment of the path and `**:param` for the rest of it, as a last segment. */
   path: string
   scope: TokenScope
 }
@@ -39,6 +40,8 @@ export const TOKEN_ROUTES: TokenRoute[] = [
   { method: 'GET', path: '/api/presentations/:slug', scope: 'read' },
   { method: 'GET', path: '/api/presentations/:slug/markdown', scope: 'read' },
   { method: 'GET', path: '/api/content/decks', scope: 'read' },
+  // The uploaded images, which the route serves with the access of the deck the media index keys each one to.
+  { method: 'GET', path: '/media/**:path', scope: 'read' },
   { method: 'POST', path: '/api/presentations', scope: 'write' },
   { method: 'PUT', path: '/api/presentations/:slug', scope: 'write' },
   { method: 'POST', path: '/api/presentations/:slug/publish', scope: 'write' },
@@ -91,11 +94,30 @@ export function tokenSummary(token: PersonalToken, now: Date): TokenSummary {
   }
 }
 
+function matchesSegments(expected: string[], actual: string[]): boolean {
+  return expected.length === actual.length
+    && expected.every((segment, i) => segment.startsWith(':') ? actual[i] !== '' : segment === actual[i])
+}
+
+/**
+ * Whether `path` is one of `pattern`, whose last segment `**:<name>` takes the
+ * rest of the path: segments that are not empty and that, decoded once, name
+ * a file under the prefix, as `requestPathSegments` reads them.
+ */
 function matchesPath(pattern: string, path: string): boolean {
   const expected = pattern.split('/')
   const actual = path.split('/')
-  return expected.length === actual.length
-    && expected.every((segment, i) => segment.startsWith(':') ? actual[i] !== '' : segment === actual[i])
+  if (!expected.at(-1)!.startsWith('**:'))
+    return matchesSegments(expected, actual)
+  const rest = actual.slice(expected.length - 1)
+  if (!matchesSegments(expected.slice(0, -1), actual.slice(0, expected.length - 1)) || !rest.length || rest.includes(''))
+    return false
+  try {
+    return Boolean(safePathSegments(decodeURIComponent(rest.join('/')))?.length)
+  }
+  catch {
+    return false
+  }
 }
 
 /**
