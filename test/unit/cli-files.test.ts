@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { mediaName } from '@vignettes/core/media'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { readDeck, readImage, writePulled, writeReplacedCopy } from '../../packages/cli/src/files.ts'
+import { baseOf, readDeck, readImage, readState, STATE_FILE, writeAtomic, writeBase, writePulled, writeReplacedCopy } from '../../packages/cli/src/files.ts'
 import { readLocalDeck } from '../../packages/cli/src/local-deck.ts'
 
 // The opened files with the inode of their descriptor, and the handles whose
@@ -243,5 +243,71 @@ describe('the copy of a replaced draft (writeReplacedCopy of packages/cli/src/fi
     expect(await writeReplacedCopy(folder, 'talk', 1764245000, '# Theirs\n')).toBe(path)
     await expect(writeReplacedCopy(folder, 'talk', 1764245000, '# Other\n')).rejects.toMatchObject({ code: 'replaced-copy-differs' })
     expect(readFileSync(path, 'utf8')).toBe('# Theirs\n')
+  })
+})
+
+describe('the state file (readState and writeBase of packages/cli/src/files.ts)', () => {
+  const ORIGIN = 'https://app.vignettes.io'
+  const P = 'a'.repeat(64)
+  const D = 'b'.repeat(64)
+  const state = () => join(folder, STATE_FILE)
+
+  it('reads an empty state without a file, writes a base with a .gitignore, and keeps the other entries', async () => {
+    expect(await readState(folder)).toEqual({ version: 1, instances: {} })
+    await writeBase(folder, ORIGIN, 'talk', { published: P })
+    await writeBase(folder, ORIGIN, 'other', { published: null })
+    await writeBase(folder, 'https://csplab.vignettes.io', 'talk', { published: P, draft: D })
+    await writeBase(folder, ORIGIN, 'talk', { published: D, draft: D })
+    const read = await readState(folder)
+    expect(baseOf(read, ORIGIN, 'talk')).toEqual({ published: D, draft: D })
+    expect(baseOf(read, ORIGIN, 'other')).toEqual({ published: null })
+    expect(baseOf(read, 'https://csplab.vignettes.io', 'talk')).toEqual({ published: P, draft: D })
+    expect(baseOf(read, ORIGIN, 'absent')).toBeUndefined()
+    expect(baseOf(read, ORIGIN, 'constructor')).toBeUndefined()
+    expect(readFileSync(join(folder, '.vignettes', '.gitignore'), 'utf8')).toBe('*\n')
+    expect(readdirSync(join(folder, '.vignettes')).sort()).toEqual(['.gitignore', 'state.json'])
+  })
+
+  it('keeps a .gitignore that exists', async () => {
+    mkdirSync(join(folder, '.vignettes'))
+    writeFileSync(join(folder, '.vignettes', '.gitignore'), 'state.json\n')
+    await writeBase(folder, ORIGIN, 'talk', { published: P })
+    expect(readFileSync(join(folder, '.vignettes', '.gitignore'), 'utf8')).toBe('state.json\n')
+  })
+
+  it.each([
+    ['text that is not JSON', '{'],
+    ['another version', JSON.stringify({ version: 2, instances: {} })],
+    ['a value that is not a digest', JSON.stringify({ version: 1, instances: { [ORIGIN]: { talk: { published: 'x' } } } })],
+    ['a base without its published version', JSON.stringify({ version: 1, instances: { [ORIGIN]: { talk: { draft: P } } } })],
+    ['an unknown key', JSON.stringify({ version: 1, instances: {}, other: true })],
+  ])('refuses a state file that holds %s, for reading and for writing', async (_, text) => {
+    mkdirSync(join(folder, '.vignettes'))
+    writeFileSync(state(), text)
+    await expect(readState(folder)).rejects.toMatchObject({ code: 'state-unreadable' })
+    await expect(writeBase(folder, ORIGIN, 'talk', { published: P })).rejects.toMatchObject({ code: 'state-unreadable' })
+    expect(readFileSync(state(), 'utf8')).toBe(text)
+  })
+
+  it('refuses a symbolic link at the folder or at the file, and writes nothing through it', async () => {
+    mkdirSync(join(root, 'elsewhere'))
+    symlinkSync(join(root, 'elsewhere'), join(folder, '.vignettes'))
+    await expect(readState(folder)).rejects.toMatchObject({ code: 'state-unreadable' })
+    await expect(writeBase(folder, ORIGIN, 'talk', { published: P })).rejects.toMatchObject({ code: 'unwritable-file' })
+    expect(readdirSync(join(root, 'elsewhere'))).toEqual([])
+    unlinkSync(join(folder, '.vignettes'))
+    mkdirSync(join(folder, '.vignettes'))
+    writeFileSync(join(root, 'elsewhere', 'state.json'), JSON.stringify({ version: 1, instances: {} }))
+    symlinkSync(join(root, 'elsewhere', 'state.json'), state())
+    await expect(readState(folder)).rejects.toMatchObject({ code: 'state-unreadable' })
+    await expect(writeBase(folder, ORIGIN, 'talk', { published: P })).rejects.toMatchObject({ code: 'unwritable-file' })
+    expect(JSON.parse(readFileSync(join(root, 'elsewhere', 'state.json'), 'utf8'))).toEqual({ version: 1, instances: {} })
+  })
+
+  it('removes its temporary file when the rename fails', async () => {
+    mkdirSync(join(folder, 'taken.json'))
+    writeFileSync(join(folder, 'taken.json', 'inside'), '')
+    await expect(writeAtomic(folder, 'taken.json', new Uint8Array([1]))).rejects.toMatchObject({ code: 'unwritable-file' })
+    expect(readdirSync(folder).filter(name => name.endsWith('.tmp'))).toEqual([])
   })
 })

@@ -1,7 +1,7 @@
 import type { PlannedAction, RemoteCase, RemoteDraft } from '../../packages/cli/src/push-plan.ts'
 import { creationDraft, stringifyDocument } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
-import { ACTIONS, classifyRemote, planDeck, plannedWrites, planWarnings, requestBudget, unknownUploads } from '../../packages/cli/src/push-plan.ts'
+import { ACTION_EXIT_CODES, ACTIONS, classifyRemote, isDraftSeen, isPublishedAhead, planDeck, plannedWrites, planWarnings, requestBudget, unknownUploads } from '../../packages/cli/src/push-plan.ts'
 import { planRemoteRepublish } from '../../scripts/lib/remote-republish.ts'
 
 const SENT = '---\ntitle: Talk\nstatus: public\n---\n\n# One\n\n![a](/media/0123456789abcdef0123456789abcdef.png)\n'
@@ -41,6 +41,7 @@ describe('the remote cases of push (packages/cli/src/push-plan.ts)', () => {
       'draft-is-creation': 'publish',
       'published-only': 'publish',
       'draft-is-published': 'publish',
+      'draft-seen': 'publish',
       'foreign-draft': 'unpublished-draft',
     })
     for (const [, state, remote] of STATES)
@@ -62,6 +63,49 @@ describe('the remote cases of push (packages/cli/src/push-plan.ts)', () => {
     const pulled = stringifyDocument({ title: 'Talk', project: 'cli' }, '# One\n')
     expect(creationDraft(pulled, { project: 'cli' })).toBe(pulled)
     expect(classifyRemote(pulled, draft({ content: pulled, publishedRaw: null, publishedVersion: null }))).toBe('draft-is-sent')
+  })
+})
+
+describe('the draft and the published version the file comes from (packages/cli/src/push-plan.ts)', () => {
+  const P = 'a'.repeat(64)
+  const D = 'b'.repeat(64)
+  const S = 'c'.repeat(64)
+  const O = 'd'.repeat(64)
+
+  it.each([
+    ['without a base, no published version', undefined, null, false],
+    ['without a base, the published version is the text sent', undefined, S, false],
+    ['without a base, another published version', undefined, O, true],
+    ['the published version of the base', { published: P }, P, false],
+    ['the draft of the base, published since', { published: P, draft: D }, D, false],
+    ['the text sent, published since', { published: P }, S, false],
+    ['another published version', { published: P, draft: D }, O, true],
+    ['a published version where the base recorded none', { published: null }, O, true],
+    ['no published version where the base recorded none', { published: null }, null, false],
+    ['no published version where the base recorded one', { published: P }, null, true],
+  ] as const)('with %s, isPublishedAhead gives %s', (_, base, published, ahead) => {
+    expect(isPublishedAhead(base, published, S)).toBe(ahead)
+  })
+
+  it('sees the draft whose digest the base records, and no draft without one', () => {
+    expect(isDraftSeen({ published: P, draft: D }, D)).toBe(true)
+    expect(isDraftSeen({ published: P, draft: D }, O)).toBe(false)
+    expect(isDraftSeen({ published: P }, D)).toBe(false)
+    expect(isDraftSeen(undefined, D)).toBe(false)
+  })
+
+  it('tries the draft seen after every other case but the draft of someone else', () => {
+    for (const [, state, remote] of STATES)
+      expect(classifyRemote(SENT, state, true)).toBe(remote === 'foreign-draft' ? 'draft-seen' : remote)
+  })
+
+  it('stops a deck whose published version is ahead before any other action but identical, and --force lets it follow its case', () => {
+    for (const [, state, remote] of STATES) {
+      expect(planDeck(remote, { force: false, privileged: true, sent: SENT, ahead: true })).toBe(remote === 'published-equal' ? 'identical' : 'published-ahead')
+      expect(planDeck(remote, { force: true, privileged: false, sent: SENT, ahead: true })).toBe(plan(state, { force: true }))
+    }
+    expect(ACTION_EXIT_CODES['published-ahead']).toBe(5)
+    expect(plannedWrites('talk', 'published-only', 'published-ahead', ['a.png'])).toEqual([])
   })
 })
 

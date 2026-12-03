@@ -122,6 +122,8 @@ export function pushProblemMessage(code: PushProblemCode, value: string, deck: D
       return `The draft of ${deck.slug} on the instance differs from its published version, which is this text: open ${deck.url} to publish or discard it.`
     case 'published-replaced':
       return `The publication replaces the version ${value} of ${deck.slug}, which held another text; the history of the studio keeps it.`
+    case 'state-unwritten':
+      return `The command line cannot write ${value}, which records the version of ${deck.slug} this file comes from: the next push of the file stops on its published version until a pull or a push records it.`
   }
 }
 
@@ -182,6 +184,8 @@ export function pushActionMessage(action: PushAction, deck: DeckContext): string
       return `The draft of ${deck.slug} on the instance holds changes this command did not send: open ${deck.url} in the studio, or run the command again with --force, which first writes a copy of that draft beside the file.`
     case 'creation-unfinished':
       return `The creation of ${deck.slug} stopped on the instance before its access was set; open ${deck.url} in the studio and set its access there, or remove the access keys from the file and run the command again.`
+    case 'published-ahead':
+      return `The published version of ${deck.slug} on the instance is not the one this file was pulled or pushed from: someone published or unpublished the deck since, or the folder of the file keeps no record of it in .vignettes/state.json. Read the deck with vignettes pull ${deck.slug} --draft --force --out followed by the folder of the file, which first copies the file beside itself, then make your change again; or run the command again with --force to replace it, the history of the studio keeping it.`
     case 'live-session':
       return `${deck.slug} is open in the editor of the studio, where the changes go through the session: wait until its editors leave it, then run the command again.`
     case 'conflict':
@@ -214,6 +218,7 @@ export type CliErrorCode
     | 'not-utf8'
     | 'unwritable-file'
     | 'pulled-link'
+    | 'state-unreadable'
     | 'missing-instance'
     | 'unknown-instance'
     | 'invalid-instance'
@@ -266,6 +271,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'unreadable-file': file => `The file “${file}” cannot be read.`,
   'not-utf8': file => `The file “${file}” is not written in UTF-8: save it in UTF-8, the encoding the studio reads.`,
   'unwritable-file': file => `The command line cannot write the file “${file}”.`,
+  'state-unreadable': file => `The command line cannot read “${file}”, where it records the version each deck file comes from: remove it, then pull each deck of the folder again, or push it with --force.`,
   'pulled-link': file => `“${file}” is a symbolic link: the command line writes a pulled deck to a file of the folder alone. Remove the link, or give another folder with --out.`,
   'missing-instance': () => 'Name the instance with --instance <origin or name> or VIGNETTES_INSTANCE, or sign in with vignettes login --instance <origin>.',
   'unknown-instance': name => `No registered instance is named “${name}”: give its origin, such as https://app.vignettes.io, or sign in to it with vignettes login.`,
