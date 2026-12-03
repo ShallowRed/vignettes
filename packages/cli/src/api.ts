@@ -57,11 +57,15 @@ export const SAVE_DRAFT: Route<{ stamp: number | null, draftDigest?: string | nu
   answer: z.object({ stamp: z.number().nullable(), draftDigest: z.string().nullable().optional() }),
 }
 
-/** A publication, from `api/presentations/[slug]/publish.post.ts`: `digest` repeats the digest of the text sent, on an instance that checks it. */
-export const PUBLISH_DECK: Route<{ ok: boolean, bytes: number, digest?: string }> = {
+/**
+ * A publication, from `api/presentations/[slug]/publish.post.ts`: `digest`
+ * repeats the digest of the text sent, and `expectedPublished` the digest of
+ * the published version read, or null, on an instance that checks them.
+ */
+export const PUBLISH_DECK: Route<{ ok: boolean, bytes: number, digest?: string, expectedPublished?: string | null }> = {
   method: 'POST',
   path: '/api/presentations/:slug/publish',
-  answer: z.object({ ok: z.boolean(), bytes: z.number(), digest: z.string().optional() }),
+  answer: z.object({ ok: z.boolean(), bytes: z.number(), digest: z.string().optional(), expectedPublished: z.string().nullable().optional() }),
 }
 
 /** An uploaded image, from `api/media.post.ts`. */

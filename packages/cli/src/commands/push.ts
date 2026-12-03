@@ -1,22 +1,23 @@
 import type { MediaRefusal } from '@vignettes/core/media'
+import type { Base, DeckState } from '../files.ts'
 import type { DeckContext } from '../messages.ts'
 import type { ExitCode } from '../output.ts'
 import type { DeckOutcome, FailedAnswer, PlannedAction, PushAction, PushProblemCode, RemoteCase, RemoteDraft } from '../push-plan.ts'
 import type { DeckAnswer, RemoteCall } from '../remote.ts'
 import type { CommandRun } from '../usage.ts'
 import type { CheckedProblem } from './check.ts'
-import { basename } from 'node:path'
+import { basename, join } from 'node:path'
 import { blockingProblems, splitFrontmatter } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
 import { MEDIA_REFUSALS } from '@vignettes/core/media'
 import manifest from '../../package.json' with { type: 'json' }
 import { CREATE_DECK, CURRENT_TOKEN, DECK_DRAFT, PROJECTS, PUBLISH_DECK, SAVE_DRAFT, UPLOAD_MEDIA } from '../api.ts'
 import { registerKnownComponents } from '../components.ts'
-import { deckFolder, writeReplacedCopy } from '../files.ts'
+import { baseOf, deckFolder, readState, STATE_FILE, writeBase, writeReplacedCopy } from '../files.ts'
 import { readLocalDeck } from '../local-deck.ts'
 import { bodyTooLargeMessage, CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
-import { ACTION_EXIT_CODES, classifyRemote, deckOutcome, digestOutcome, outcomeExit, planDeck, plannedWrites, planWarnings, requestBudget, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
+import { ACTION_EXIT_CODES, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, requestBudget, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
 import { callDeckRoute, callInstance, UPLOAD_TIMEOUT_MS } from '../remote.ts'
 import { checkSlugs } from '../slugs.ts'
 import { resolveTarget } from '../target.ts'
@@ -50,6 +51,10 @@ interface Deck {
   slug: string
   folder: string | undefined
   local: Awaited<ReturnType<typeof readLocalDeck>>
+  /** The folder of the file, its links resolved, which holds its state file. */
+  home: string
+  /** The state file of that folder, read before the first request. */
+  state: DeckState
 }
 
 /** A folder of `GET /api/projects`, with the grant of the account on it. */
@@ -122,9 +127,13 @@ export const push: CommandRun = async ({ operands, options, environment, output,
   const folderOption = options.folder as string | undefined
   const slugs = deckSlugs(operands, options.slug as string | undefined)
   const decks: Deck[] = []
+  const states = new Map<string, DeckState>()
   for (const [index, file] of operands.entries()) {
     const local = await readLocalDeck(file)
-    decks.push({ file, slug: slugs[index]!, folder: folderOf(file, local.raw, folderOption), local })
+    const home = await deckFolder(file)
+    if (!states.has(home))
+      states.set(home, await readState(home))
+    decks.push({ file, slug: slugs[index]!, folder: folderOf(file, local.raw, folderOption), local, home, state: states.get(home)! })
   }
 
   const failed = decks.filter(deck => blockingProblems(deck.local.problems).length > 0)
@@ -245,8 +254,14 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
   }
 
   const sent = local.sent
-  const remote: RemoteCase = classifyRemote(sent, state)
-  const action: PlannedAction = planDeck(remote, { force: run.force, privileged: run.privileged, sent })
+  const sentDigest = await textDigest(sent)
+  // The published version and the draft the instance holds, against the ones the file was pulled or pushed from.
+  const base: Base | undefined = baseOf(deck.state, context.origin, slug)
+  const publishedDigest = state?.publishedRaw == null ? null : await textDigest(state.publishedRaw)
+  const draftSeen = state?.from === 'draft' && isDraftSeen(base, await textDigest(state.content))
+  const ahead = state !== null && isPublishedAhead(base, publishedDigest, sentDigest)
+  const remote: RemoteCase = classifyRemote(sent, state, draftSeen)
+  const action: PlannedAction = planDeck(remote, { force: run.force, privileged: run.privileged, sent, ahead })
   result.warnings = planWarnings({ raw: local.raw, sent, state, remote, action, folder: run.folderOption })
     .map(({ code, value }) => ({ code, message: pushProblemMessage(code, value ?? '', context) }))
 
@@ -268,8 +283,19 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
     const writes = plannedWrites(slug, remote, action, local.images.map(image => image.name)).map(writeText)
     return done(action, { writes, files: local.images.map(({ path, name }) => ({ path, name })) })
   }
-  if (action === 'unpublished-draft' || action === 'creation-unfinished')
+  if (action === 'unpublished-draft' || action === 'creation-unfinished' || action === 'published-ahead')
     return done(action)
+
+  /** The base of the text sent, recorded once the instance holds it as its published version; a failure is a warning. */
+  const recorded = async (outcome: 'created' | 'published' | 'identical'): Promise<Pushed> => {
+    try {
+      await writeBase(deck.home, context.origin, slug, { published: sentDigest, draft: sentDigest })
+    }
+    catch {
+      result.warnings.push({ code: 'state-unwritten', message: pushProblemMessage('state-unwritten', join(deck.home, STATE_FILE), context) })
+    }
+    return done(outcome)
+  }
 
   if (action === 'create') {
     const created = await callDeckRoute(CREATE_DECK, call, { json: { slug, raw: sent, ...(deck.folder && { project: deck.folder }) } })
@@ -293,7 +319,7 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
     }
   }
   if (action === 'identical')
-    return done('identical')
+    return recorded('identical')
 
   if (action === 'create') {
     const reread = await callDeckRoute(DECK_DRAFT, call, { slug, query: 'draft' })
@@ -324,12 +350,12 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
       return failure(unchecked, '')
   }
 
-  const digest = await textDigest(sent)
-  const published = await callDeckRoute(PUBLISH_DECK, call, { slug, json: { digest } })
+  // The publication replaces the published version this command read and no other: the instance refuses it with a 409 otherwise.
+  const published = await callDeckRoute(PUBLISH_DECK, call, { slug, json: { digest: sentDigest, expectedPublished: publishedDigest } })
   if (!published.ok)
     return failure(deckOutcome('publish', published.failure), published.detail)
-  const unchecked = digestOutcome(digest, published.answer.digest)
+  const unchecked = digestOutcome(sentDigest, published.answer.digest) ?? digestOutcome(publishedDigest, published.answer.expectedPublished)
   if (unchecked)
     return failure(unchecked, '')
-  return done(action === 'create' ? 'created' : 'published')
+  return recorded(action === 'create' ? 'created' : 'published')
 }
