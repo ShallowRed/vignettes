@@ -227,10 +227,10 @@ describe('the files that pull writes (writePulled of packages/cli/src/files.ts)'
     expect(new Uint8Array(readFileSync(join(folder, 'talk.md')))).toEqual(RAW)
   })
 
-  it.each(['keep', 'force', 'overwrite'] as const)('refuses a symbolic link at the name of the file, in the mode %s', async (force) => {
+  it.each(['keep', 'force', 'overwrite'] as const)('refuses a symbolic link at the name of the file, in the mode %s', async (mode) => {
     writeFileSync(join(root, 'elsewhere.md'), '# Elsewhere\n')
     symlinkSync(join(root, 'elsewhere.md'), join(folder, 'talk.md'))
-    await expect(writePulled(folder, 'talk', RAW, force)).rejects.toMatchObject({ code: 'pulled-link' })
+    await expect(writePulled(folder, 'talk', RAW, mode)).rejects.toMatchObject({ code: 'pulled-link' })
     expect(readFileSync(join(root, 'elsewhere.md'), 'utf8')).toBe('# Elsewhere\n')
   })
 })

@@ -1,4 +1,3 @@
-import type { ImageType } from '@vignettes/core/media'
 import type { PulledFileMode, StagedMedia } from '../files.ts'
 import type { DeckContext, PullAction } from '../messages.ts'
 import type { ExitCode } from '../output.ts'
@@ -6,9 +5,9 @@ import type { DeckOutcome, FailedAnswer } from '../push-plan.ts'
 import type { CommandRun } from '../usage.ts'
 import { Buffer } from 'node:buffer'
 import { join, resolve } from 'node:path'
-import { deckImageSources, PULLED_MEDIA_FOLDER, withImageSources, withPulledImages } from '@vignettes/core/deck'
+import { PULLED_MEDIA_FOLDER, pulledImageNames, withImageSources, withPulledImages } from '@vignettes/core/deck'
 import { sha256Hex, textDigest } from '@vignettes/core/digest'
-import { IMAGE_MIME_TYPES, imageExtFor, isMediaName, MAX_MEDIA_BYTES, mediaName } from '@vignettes/core/media'
+import { isImageNamed, MAX_MEDIA_BYTES } from '@vignettes/core/media'
 import manifest from '../../package.json' with { type: 'json' }
 import { CURRENT_TOKEN, DECK_DRAFT, DECK_MARKDOWN, MEDIA_FILE } from '../api.ts'
 import { commitMedia, dropMedia, localMedia, readPulled, readState, stageMedia, STATE_FILE, writeBase, writePulled } from '../files.ts'
@@ -47,8 +46,8 @@ const ACTION_EXIT: Record<PullAction, ExitCode> = {
 
 /**
  * Writes the published version of each deck, or with `--draft` its draft, to
- * `<slug>.md` in the folder `--out` names or the current one, with the bytes
- * the instance sends. A local file with another text stays, unless `--force`,
+ * `<slug>.md` in the folder `--out` names or the current one: the text the
+ * instance sends, where each downloaded image is cited as `media/<name>`. A local file with another text stays, unless `--force`,
  * which copies it first. Each uploaded image the text cites by `/media/<name>`
  * is downloaded to `media/<name>` beside the file, which cites it there.
  */
@@ -122,11 +121,15 @@ export const pull: CommandRun = async ({ operands, options, environment, output,
     }
     const staged: StagedMedia[] = []
     try {
-      const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(read.answer)
-      const names = [...new Set(deckImageSources(text).flatMap(({ source, placed, value }) => {
-        const name = value.slice('/media/'.length)
-        return source.kind === 'uploaded' && placed && value.startsWith('/media/') && isMediaName(name) ? [name] : []
-      }))]
+      let text: string
+      try {
+        text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(read.answer)
+      }
+      catch {
+        stop({ action: 'stopped', code: 'instance-answer' }, DECK_MARKDOWN.path)
+        continue
+      }
+      const names = pulledImageNames(text)
       // An image of `media/` whose bytes give its name is the image of the instance: it needs no request.
       const present = new Set<string>()
       const differing = new Set<string>()
@@ -179,9 +182,10 @@ export const pull: CommandRun = async ({ operands, options, environment, output,
         if (withImageSources(new TextDecoder('utf-8', { ignoreBOM: true }).decode(existing), cited).text === text)
           mode = 'overwrite'
       }
+      const unpulledWarnings = unpulled.map(name => ({ code: 'image-unpulled' as const, message: pushProblemMessage('image-unpulled', `/media/${name}`, deck) }))
       const replacedImage = staged.find(image => differing.has(image.name))
       if (!force && (replacedImage || (existing && mode === 'keep' && !Buffer.from(existing).equals(Buffer.from(local))))) {
-        end('local-differs', replacedImage ? { message: pulledImageDiffersMessage(deck, join(folder, PULLED_MEDIA_FOLDER, replacedImage.name)) } : {})
+        end('local-differs', { warnings: unpulledWarnings, ...(replacedImage && { message: pulledImageDiffersMessage(deck, join(folder, PULLED_MEDIA_FOLDER, replacedImage.name)) }) })
         continue
       }
       const replacedImages: string[] = []
@@ -193,7 +197,7 @@ export const pull: CommandRun = async ({ operands, options, environment, output,
       }
       const written = await writePulled(folder, slug, local, mode)
       end(written.state, { ...(written.replaced && { replaced: written.replaced }), ...(replacedImages.length && { replacedImages }) })
-      result.warnings.push(...unpulled.map(name => ({ code: 'image-unpulled' as const, message: pushProblemMessage('image-unpulled', `/media/${name}`, deck) })))
+      result.warnings.push(...unpulledWarnings)
       if (written.state === 'local-differs')
         continue
       const received = await sha256Hex(read.answer)
@@ -217,10 +221,4 @@ export const pull: CommandRun = async ({ operands, options, environment, output,
     ...result.warnings.map(warning => `  warning  ${warning.code}  ${warning.message}`),
   ]).join('\n'))
   output.finish(results, exit)
-}
-
-/** Whether `bytes` are the image an instance stores under `name`: the name `mediaName` gives them with the type of its extension. */
-async function isImageNamed(bytes: Uint8Array, name: string): Promise<boolean> {
-  const type = IMAGE_MIME_TYPES.find(mime => imageExtFor(mime) === name.slice(name.lastIndexOf('.') + 1))
-  return type !== undefined && await mediaName(bytes, type as ImageType) === name
 }

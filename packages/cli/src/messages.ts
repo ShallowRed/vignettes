@@ -306,7 +306,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'not-utf8': file => `The file “${file}” is not written in UTF-8: save it in UTF-8, the encoding the studio reads.`,
   'unwritable-file': file => `The command line cannot write the file “${file}”.`,
   'state-unreadable': file => `The command line cannot read “${file}”, where it records the version each deck file comes from: remove it, then pull each deck of the folder again, or push it with --force.`,
-  'pulled-link': file => `“${file}” is a symbolic link: the command line writes a pulled deck to a file of the folder alone. Remove the link, or give another folder with --out.`,
+  'pulled-link': file => `“${file}” is a symbolic link, is not a regular file or folder, or leads out of the folder: the command line writes a pulled deck and its images to files of the folder alone. Remove it, or give another folder with --out.`,
   'missing-instance': () => 'Name the instance with --instance <origin or name> or VIGNETTES_INSTANCE, or sign in with vignettes login --instance <origin>.',
   'unknown-instance': name => `No registered instance is named “${name}”: give its origin, such as https://app.vignettes.io, or sign in to it with vignettes login.`,
   'invalid-instance': address => `“${address}” is not an address: write the origin of the instance, such as https://app.vignettes.io.`,

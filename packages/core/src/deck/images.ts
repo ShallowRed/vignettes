@@ -461,6 +461,16 @@ function replaceAt(raw: string, replaced: readonly { source: ImageSource, value:
 /** The folder, beside the deck file, where `vignettes pull` writes the uploaded images of a deck. */
 export const PULLED_MEDIA_FOLDER = 'media'
 
+/** Whether a source is an uploaded image `vignettes pull` downloads: placed, written `/media/<name>` exactly, with a media name. */
+function isPulledImage(source: ImageSource): boolean {
+  return source.source.kind === 'uploaded' && source.placed && source.value.startsWith('/media/') && isMediaName(source.value.slice('/media/'.length))
+}
+
+/** The names of the uploaded images of a deck that `vignettes pull` downloads, each once. */
+export function pulledImageNames(raw: string): string[] {
+  return [...new Set(deckImageSources(raw).filter(isPulledImage).map(source => source.value.slice('/media/'.length)))]
+}
+
 /**
  * The text of a deck where each placed source `/media/<name>` whose name is in
  * `names` becomes `media/<name>`, the image `vignettes pull` writes beside the
@@ -471,9 +481,7 @@ export const PULLED_MEDIA_FOLDER = 'media'
 export function withPulledImages(raw: string, names: ReadonlySet<string>): string {
   const replaced = deckImageSources(raw).flatMap((source) => {
     const name = source.value.slice('/media/'.length)
-    return source.source.kind === 'uploaded' && source.placed && source.value.startsWith('/media/') && isMediaName(name) && names.has(name)
-      ? [{ source, value: `${PULLED_MEDIA_FOLDER}/${name}` }]
-      : []
+    return isPulledImage(source) && names.has(name) ? [{ source, value: `${PULLED_MEDIA_FOLDER}/${name}` }] : []
   })
   const { text, frontmatterKept } = replaceAt(raw, replaced)
   return frontmatterKept ? text : replaceAt(raw, replaced.filter(({ source }) => !source.key)).text

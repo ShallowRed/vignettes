@@ -4,11 +4,11 @@ import type { PersonalToken } from '../db/ports'
 import type { Actor } from './actor'
 import { createHash, randomBytes } from 'node:crypto'
 import { scopeAllows, tokenRole, tokenState } from '#shared/access'
-import { safePathSegments } from '@vignettes/core/paths'
 import { measureActorRead } from './actor-read'
 import { clientAddress } from './client-address'
 import { useStores } from './db'
 import { hitRateLimit, rateLimitReached } from './rate-limit'
+import { decodedPathSegments } from './request-path'
 
 /**
  * Personal access tokens: `Authorization: Bearer vgt_…` stands for a session of
@@ -101,8 +101,8 @@ function matchesSegments(expected: string[], actual: string[]): boolean {
 
 /**
  * Whether `path` is one of `pattern`, whose last segment `**:<name>` takes the
- * rest of the path: segments that are not empty and that, decoded once, name
- * a file under the prefix, as `requestPathSegments` reads them.
+ * rest of the path: segments that are not empty and that `decodedPathSegments`
+ * reads as a file under the prefix, as the route does.
  */
 function matchesPath(pattern: string, path: string): boolean {
   const expected = pattern.split('/')
@@ -110,14 +110,9 @@ function matchesPath(pattern: string, path: string): boolean {
   if (!expected.at(-1)!.startsWith('**:'))
     return matchesSegments(expected, actual)
   const rest = actual.slice(expected.length - 1)
-  if (!matchesSegments(expected.slice(0, -1), actual.slice(0, expected.length - 1)) || !rest.length || rest.includes(''))
-    return false
-  try {
-    return Boolean(safePathSegments(decodeURIComponent(rest.join('/')))?.length)
-  }
-  catch {
-    return false
-  }
+  return matchesSegments(expected.slice(0, -1), actual.slice(0, expected.length - 1))
+    && rest.length > 0 && !rest.includes('')
+    && decodedPathSegments(rest.join('/')) !== null
 }
 
 /**

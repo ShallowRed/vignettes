@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { expect, test } from '@playwright/test'
+import { mediaName } from '@vignettes/core/media'
 import { applyRemoteRepublish, planRemoteRepublish } from '../../scripts/lib/remote-republish.ts'
 import { tokensFile } from './fixtures/cli-cases.ts'
 import { startRelay, writes } from './fixtures/cli-relay.ts'
@@ -359,6 +360,25 @@ test.describe('vignettes push', () => {
       expect(readFileSync(join(c.folder, 'pulled', `${slug}.md`), 'utf8')).toBe(deck('Images', `![Logo](media/${name})`))
       expect((await c.pull([slug, '--out', 'pulled'])).document.results[0]!.action).toBe('identical')
       expect((await c.push([`pulled/${slug}.md`])).document.results[0]!.action).toBe('identical')
+
+      // A change of the text alone: the text published differs from the earlier one by that change.
+      c.write(`pulled/${slug}.md`, deck('Images', `![Logo](media/${name})\n\nAdded after the pull.`))
+      expect((await c.push([`pulled/${slug}.md`])).document.results[0]!.action).toBe('published')
+      expect(await (await c.owner('GET', `/api/presentations/${slug}/markdown`)).text()).toBe(deck('Images', `![Logo](/media/${name})\n\nAdded after the pull.`))
+
+      // An image uploaded for a private deck of the owner, which the collaborator does not read, keeps its address.
+      const hidden = Uint8Array.from([...PNG, 0])
+      const hiddenName = await mediaName(hidden, 'image/png')
+      mkdirSync(join(c.folder, 'owner'))
+      writeFileSync(join(c.folder, 'owner', 'hidden.png'), hidden)
+      writeFileSync(join(c.folder, 'owner', `${slug}-hidden.md`), `---\ntitle: Hidden\n---\n\n# Hidden\n\n![H](./hidden.png)\n`)
+      const owned = await vignettes(['push', `${slug}-hidden.md`], { cwd: join(c.folder, 'owner'), origin: c.relay.origin, token: token('first', 'owner') })
+      expect(owned.document.results[0]!.action).toBe('created')
+      c.write(`${slug}-other.md`, deck('Other', `![O](/media/${hiddenName})`))
+      expect((await c.push([`${slug}-other.md`])).document.results[0]!.action).toBe('created')
+      const other = await c.pull([`${slug}-other`, '--out', 'pulled'])
+      expect(other.document.results[0]).toMatchObject({ action: 'written', warnings: [{ code: 'image-unpulled' }] })
+      expect(readFileSync(join(c.folder, 'pulled', `${slug}-other.md`), 'utf8')).toContain(`/media/${hiddenName}`)
     }
     finally {
       await c.close()

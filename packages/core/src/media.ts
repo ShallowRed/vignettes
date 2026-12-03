@@ -122,3 +122,9 @@ export const MAX_MEDIA_BYTES = MAX_MEDIA_MEGABYTES * 1024 * 1024
 /** Why `POST /api/media` refused an image, sent in the `data` of its error. */
 export const MEDIA_REFUSALS = ['type', 'size', 'content', 'storage'] as const
 export type MediaRefusal = typeof MEDIA_REFUSALS[number]
+
+/** Whether `bytes` are the image an instance stores under `name`: the name `mediaName` gives them, with the type of its extension. */
+export async function isImageNamed(bytes: Uint8Array, name: string): Promise<boolean> {
+  const type = (Object.keys(IMAGE_EXT) as ImageType[]).find(mime => IMAGE_EXT[mime] === name.slice(name.lastIndexOf('.') + 1))
+  return type !== undefined && await mediaName(bytes, type) === name
+}

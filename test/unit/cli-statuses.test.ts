@@ -712,6 +712,35 @@ describe('the uploaded images of a pulled deck', () => {
     expect(existsSync(join(folder, 'media')) ? readdirSync(join(folder, 'media')) : []).toEqual([])
   })
 
+  it.each(ANSWERS)('gives the read of an image its outcome for %s: the address kept, or the command stopped', async (_, answer) => {
+    const respond = (): Response => {
+      if (answer.kind === 'unreachable')
+        throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } })
+      if (answer.kind === 'unreadable')
+        return Response.json({ content: '# not an image' })
+      return Response.json({ statusCode: answer.status, statusMessage: answer.statusMessage, data: answer.data }, { status: answer.status, headers: answer.status < 400 ? { location: '/login' } : {} })
+    }
+    const run = await pull({ [name]: respond })
+    const kept = answer.kind === 'unreadable' || (answer.kind === 'status' && [403, 404, 413, 415].includes(answer.status))
+    if (kept) {
+      expect(run.result).toMatchObject({ action: 'written', warnings: [{ code: 'image-unpulled' }] })
+      expect(file()).toContain(`![A](/media/${name})`)
+    }
+    else {
+      expect(run.result.action).toBe('stopped')
+      expect(existsSync(join(folder, 'deck.md'))).toBe(false)
+    }
+    expect(run.stdout).not.toContain(SECRET)
+  })
+
+  it('stops the command on a body cut while an image is read, and removes the image read before it', async () => {
+    const second = `${'b'.repeat(32)}.png`
+    const cut = () => new Response(new ReadableStream({ start: controller => controller.error(new TypeError('terminated', { cause: { code: 'ECONNRESET' } })) }), { headers: { 'content-type': 'image/png' } })
+    const run = await pull({ [name]: PNG, [second]: cut }, {}, `# Deck\n\n![A](/media/${name}) ![B](/media/${second})\n`)
+    expect(run.result).toMatchObject({ action: 'stopped', error: { code: 'instance-unreachable' } })
+    expect(existsSync(join(folder, 'media')) ? readdirSync(join(folder, 'media')) : []).toEqual([])
+  })
+
   it('stops reading a body without Content-Length once it passes the weight an instance accepts', async () => {
     const chunk = new Uint8Array(1024 * 1024)
     const endless = () => new Response(new ReadableStream({ pull: controller => controller.enqueue(chunk) }), { headers: { 'content-type': 'image/png' } })

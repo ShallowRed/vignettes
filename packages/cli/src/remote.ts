@@ -25,11 +25,8 @@ export interface RouteRequest {
 
 const TIMEOUT_MS = 30_000
 
-/** The time an upload of an image may take. */
-export const UPLOAD_TIMEOUT_MS = 120_000
-
-/** The time a download of an image may take. */
-export const MEDIA_TIMEOUT_MS = 120_000
+/** The time an upload or a download of an image may take. */
+export const IMAGE_TIMEOUT_MS = 120_000
 
 /** The code of the network error under the `TypeError` of `fetch`, such as `ECONNREFUSED`. */
 function networkCode(error: unknown): string {
@@ -125,17 +122,27 @@ async function failedAnswer(response: Response, url: URL, call: RemoteCall): Pro
  * is not a success to the caller, which classes it by `deckOutcome`: the
  * status, the message of the server without the token, and its `data`.
  */
-export async function callDeckRoute<Answer>(route: Route<Answer>, call: RemoteCall, request: RouteRequest): Promise<DeckAnswer<Answer>> {
+/**
+ * Sends a request of a deck and keeps a successful answer: a network error, a
+ * closed connection or a timeout gives `unreachable`, and a status that is not
+ * a success the failure `failedAnswer` reads.
+ */
+async function answered(route: Omit<Route<unknown>, 'answer'>, call: RemoteCall, request: RouteRequest, accept?: string): Promise<{ ok: true, response: Response } | { ok: false, failure: FailedAnswer, detail: string }> {
   let sent
   try {
-    sent = await send(route, call, request)
+    sent = await send(route, call, request, accept)
   }
   catch (error) {
     return { ok: false, failure: { kind: 'unreachable' }, detail: error instanceof CliError ? error.message : String(error) }
   }
-  const { url, response } = sent
-  if (!response.ok)
-    return failedAnswer(response, url, call)
+  return sent.response.ok ? { ok: true, response: sent.response } : failedAnswer(sent.response, sent.url, call)
+}
+
+export async function callDeckRoute<Answer>(route: Route<Answer>, call: RemoteCall, request: RouteRequest): Promise<DeckAnswer<Answer>> {
+  const sent = await answered(route, call, request)
+  if (!sent.ok)
+    return sent
+  const { response } = sent
   const answer = route.answer.safeParse(await response.json().catch(() => undefined))
   if (!answer.success || repeats(answer.data, call.token))
     return { ok: false, failure: { kind: 'unreadable' }, detail: route.path }
@@ -149,16 +156,10 @@ export async function callDeckRoute<Answer>(route: Route<Answer>, call: RemoteCa
  * a body cut before its end is no answer.
  */
 export async function callMarkdown(route: typeof DECK_MARKDOWN, call: RemoteCall, request: RouteRequest): Promise<DeckAnswer<Uint8Array>> {
-  let sent
-  try {
-    sent = await send(route, call, request, 'text/markdown')
-  }
-  catch (error) {
-    return { ok: false, failure: { kind: 'unreachable' }, detail: error instanceof CliError ? error.message : String(error) }
-  }
-  const { url, response } = sent
-  if (!response.ok)
-    return failedAnswer(response, url, call)
+  const sent = await answered(route, call, request, 'text/markdown')
+  if (!sent.ok)
+    return sent
+  const { response } = sent
   let bytes
   try {
     bytes = new Uint8Array(await response.arrayBuffer())
@@ -178,16 +179,10 @@ export async function callMarkdown(route: typeof DECK_MARKDOWN, call: RemoteCall
  * stops there.
  */
 export async function callMedia(route: typeof MEDIA_FILE, call: RemoteCall, name: string, limit: number): Promise<DeckAnswer<{ bytes: Uint8Array } | { tooLarge: true }>> {
-  let sent
-  try {
-    sent = await send(route, call, { path: name, timeout: MEDIA_TIMEOUT_MS }, 'image/*')
-  }
-  catch (error) {
-    return { ok: false, failure: { kind: 'unreachable' }, detail: error instanceof CliError ? error.message : String(error) }
-  }
-  const { url, response } = sent
-  if (!response.ok)
-    return failedAnswer(response, url, call)
+  const sent = await answered(route, call, { path: name, timeout: IMAGE_TIMEOUT_MS }, 'image/*')
+  if (!sent.ok)
+    return sent
+  const { response } = sent
   if (Number(response.headers.get('content-length') ?? 0) > limit) {
     await response.body?.cancel()
     return { ok: true, answer: { tooLarge: true } }

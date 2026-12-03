@@ -179,7 +179,7 @@ async function copyBeside(path: string, bytes: Uint8Array): Promise<string> {
 /**
  * Writes the bytes `pull` received to `<folder>/<slug>.md` by `writeAtomic`. A
  * symbolic link at that name stops the deck; a file with the same bytes is
- * left as it is; a file with other bytes follows `mode`.
+ * left as it is; a file with other bytes follows `how`.
  */
 export async function writePulled(folder: string, slug: string, bytes: Uint8Array, how: PulledFileMode): Promise<PulledFile> {
   const path = join(folder, `${slug}.md`)
