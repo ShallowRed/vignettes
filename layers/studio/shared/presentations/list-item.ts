@@ -62,6 +62,17 @@ export interface PresentationListItem {
   updatedAt?: number
 }
 
+/** The fields of a deck of the catalog that a personal token receives, the ones the command line reads. */
+export const TOKEN_LIST_FIELDS = ['slug', 'title', 'status', 'project', 'lifecycle', 'published', 'canEdit', 'unpublishedChanges'] as const satisfies readonly (keyof PresentationListItem)[]
+
+/** A deck of the catalog as a personal token receives it. */
+export type TokenListItem = Pick<PresentationListItem, typeof TOKEN_LIST_FIELDS[number]>
+
+/** A deck of the catalog reduced to the fields of a personal token. */
+export function tokenListItem(item: PresentationListItem): TokenListItem {
+  return Object.fromEntries(TOKEN_LIST_FIELDS.flatMap(field => item[field] === undefined ? [] : [[field, item[field]]])) as TokenListItem
+}
+
 /** Canonical in-app path of a deck: stable alias when it has one, slug route otherwise. */
 export function deckPath(item: Pick<PresentationListItem, 'alias' | 'slug'>): string {
   return item.alias ? `/p/${item.alias}` : `/slides/${item.slug}`
