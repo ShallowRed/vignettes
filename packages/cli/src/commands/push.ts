@@ -1,6 +1,6 @@
 import type { MediaRefusal } from '@vignettes/core/media'
 import type { Base, DeckState } from '../files.ts'
-import type { DeckContext } from '../messages.ts'
+import type { AheadContext, DeckContext } from '../messages.ts'
 import type { ExitCode } from '../output.ts'
 import type { DeckOutcome, FailedAnswer, PlannedAction, PushAction, PushProblemCode, RemoteCase, RemoteDraft } from '../push-plan.ts'
 import type { DeckAnswer, RemoteCall } from '../remote.ts'
@@ -15,7 +15,7 @@ import { CREATE_DECK, CURRENT_TOKEN, DECK_DRAFT, PROJECTS, PUBLISH_DECK, SAVE_DR
 import { registerKnownComponents } from '../components.ts'
 import { baseOf, deckFolder, readState, STATE_FILE, writeBase, writeReplacedCopy } from '../files.ts'
 import { readLocalDeck } from '../local-deck.ts'
-import { bodyTooLargeMessage, CliError, passwordMessage, publishedAheadMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
+import { bodyTooLargeMessage, CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
 import { ACTION_EXIT_CODES, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, requestBudget, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
 import { callDeckRoute, callInstance, UPLOAD_TIMEOUT_MS } from '../remote.ts'
@@ -211,8 +211,10 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
   const { local, slug } = deck
   const result: PushResult = { file: deck.file, slug, action: 'skipped', url: context.url, message: '', problems: local.problems.map(checked), warnings: [] }
 
+  // The file and its record, which the message of `published-ahead` names.
+  let fileRecord: AheadContext | undefined
   const done = (action: PushAction, over: Partial<PushResult> = {}, exit: ExitCode = ACTION_EXIT_CODES[action], stops = false): Pushed => {
-    Object.assign(result, { action, message: pushActionMessage(action, context) }, over)
+    Object.assign(result, { action, message: pushActionMessage(action, context, fileRecord) }, over)
     return { result, exit, stops }
   }
   /** A refusal of the command line for this deck, such as a copy it cannot write: code 2, and the next decks go. */
@@ -279,13 +281,13 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
     }
   }
 
-  const stopMessage = action === 'published-ahead' ? { message: publishedAheadMessage(context, deck.file, deck.home, base !== undefined) } : {}
+  fileRecord = { file: deck.file, folder: deck.home, recorded: base !== undefined }
   if (run.dryRun) {
     const writes = plannedWrites(slug, remote, action, local.images.map(image => image.name)).map(writeText)
-    return done(action, { writes, files: local.images.map(({ path, name }) => ({ path, name })), ...stopMessage })
+    return done(action, { writes, files: local.images.map(({ path, name }) => ({ path, name })) })
   }
   if (action === 'unpublished-draft' || action === 'creation-unfinished' || action === 'published-ahead')
-    return done(action, stopMessage)
+    return done(action)
 
   /** The base of the text sent, recorded once the instance holds it as its published version; a failure is a warning. */
   const recorded = async (outcome: 'created' | 'published' | 'identical'): Promise<Pushed> => {

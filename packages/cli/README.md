@@ -125,6 +125,8 @@ A rule of the command line can refuse a deck that a newer version accepts: updat
 - `vignettes pull <slug> --draft --force --out <folder of the file>` copies the file beside itself, writes the draft of the instance and records it; make your change again in the file, then push it;
 - `vignettes push <file> --force` replaces the published version, which the history of the studio keeps.
 
+A deck pushed with `--slug` takes the same `--slug` on `push --force`, and `pull` writes the draft to `<slug>.md`.
+
 The record belongs to the folder and the slug: `push other.md --slug talk` in the folder where `talk.md` was pulled reads the record of `talk`. A deck file that comes from git (`git pull`, another branch) has no record of the version it holds, and stops the same way. A state file that cannot be read stops `pull` and `push` before any request, with the code 2: remove it.
 
 ## Reading a deck from an instance

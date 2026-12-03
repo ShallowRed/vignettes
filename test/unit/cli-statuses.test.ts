@@ -470,6 +470,7 @@ describe('the version a deck file comes from (.vignettes/state.json)', () => {
       const run = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck() } }, options)
       expect(run.document.results[0]).toMatchObject({ action: 'published-ahead', message: expect.stringContaining(`The folder "${home()}" keeps no record of the version first comes from`) })
       expect(run.document.results[0].message).toContain(`vignettes pull first --draft --force --out "${home()}"`)
+      expect(run.document.results[0].message).toContain(`vignettes push "${join(folder, 'first.md')}" --force`)
       expect(run.code).toBe(EXIT_CODES.conflict)
       expect(writes(run.calls)).toEqual([])
       expect(existsSync(join(folder, STATE_FILE))).toBe(false)
@@ -486,6 +487,14 @@ describe('the version a deck file comes from (.vignettes/state.json)', () => {
     await writeBase(home(), ORIGIN, 'first', { published: await textDigest(PUBLISHED), draft: await textDigest(seen) })
     const after = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck({ content: seen, publishedRaw: seen }) } })
     expect(after.document.results[0].action).toBe('published')
+  })
+
+  it('names --slug and the file pull writes when the slug is not the name of the file', async () => {
+    writeFileSync(join(folder, 'other.md'), '---\ntitle: First\n---\n\n# Mine\n')
+    const run = await pushFiles(['other.md'], () => undefined, { decks: { first: publishedDeck() } }, { slug: 'first' })
+    expect(run.document.results[0].action).toBe('published-ahead')
+    expect(run.document.results[0].message).toContain(`which writes "${join(home(), 'first.md')}"`)
+    expect(run.document.results[0].message).toContain(`vignettes push "${join(folder, 'other.md')}" --slug first --force`)
   })
 
   it('stops on another published version, and --force publishes over it with its warning', async () => {
