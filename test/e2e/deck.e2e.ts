@@ -194,11 +194,15 @@ test('a frame loads when its slide is shown', async ({ page }) => {
 const FOCUSING_PAGE = 'http://127.0.0.1:3210/page-focus.html'
 
 // A page that focuses its own field once loaded, as a story's `play` function does.
-async function openFocusingFrame(page: Page) {
-  await page.route(FOCUSING_PAGE, route => route.fulfill({
+function serveFocusingPage(page: Page) {
+  return page.route(FOCUSING_PAGE, route => route.fulfill({
     contentType: 'text/html',
     body: '<input id="champ"><script>setTimeout(() => { document.getElementById("champ").focus(); window.focused = document.activeElement.id }, 200)</script>',
   }))
+}
+
+async function openFocusingFrame(page: Page) {
+  await serveFocusingPage(page)
   await page.goto(`${FRAMES_DECK}#/page-qui-prend-le-focus`)
   await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
   const frame = page.locator('section#page-qui-prend-le-focus iframe')
@@ -209,6 +213,25 @@ async function openFocusingFrame(page: Page) {
 
 test('the keyboard stays on the deck when a frame focuses its page', async ({ page }) => {
   await openFocusingFrame(page)
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('IFRAME')
+
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL(/#\/fin$/)
+})
+
+test('the keyboard stays on the deck when the element that held the focus can no longer take it', async ({ page }) => {
+  await serveFocusingPage(page)
+  await page.goto(FRAMES_DECK)
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  // A control of the page holds the focus, then becomes disabled, as the arrow
+  // of Reveal on the last slide.
+  await page.evaluate(() => {
+    const button = document.body.appendChild(document.createElement('button'))
+    button.focus()
+    button.disabled = true
+    window.location.hash = '#/page-qui-prend-le-focus'
+  })
+  await expect.poll(() => page.frame({ url: FOCUSING_PAGE })?.evaluate(() => (window as any).focused)).toBe('champ')
   await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('IFRAME')
 
   await page.keyboard.press('ArrowRight')

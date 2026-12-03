@@ -15,8 +15,9 @@ interface RevealDeck {
  * `data-frame-active` attribute, styled by `RevealPresentation`); a frame
  * inside a link stays inert, so the click reaches the link. The focus that a
  * frame takes without being active goes back to the element of the page that
- * held it, the editor in the studio, or to the page. A pointer back on the
- * page, a click outside the frame or a change of slide ends the activation.
+ * held it, the editor in the studio, or to the page when that element cannot
+ * take it, as a disabled or hidden control. A pointer back on the page, a
+ * click outside the frame or a change of slide ends the activation.
  * Tab reaches a frame as any other control, and activates it.
  *
  * The frozen bundle inlines the source of this function, so its body refers to
@@ -40,7 +41,7 @@ export function frameFocus() {
           return
         if (held?.isConnected)
           held.focus({ preventScroll: true })
-        else
+        if (document.activeElement === frame)
           frame.blur()
       }
 
