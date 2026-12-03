@@ -32,6 +32,7 @@ packages/
   freeze/        the static bundle of one deck, and the build toggles it reads
   pptx/          the PowerPoint file of a deck, with editable text
   cli/           the command line `vignettes`, built into one file with the packages it reads
+  vignettes/     the package that `npx vignettes` runs: it depends on @vignettes/cli
   theme-kit/     engine CSS: semantic tokens, Reveal patches, layouts, scale presets
   theme-dsfr/    the brand-neutral DSFR base
 
