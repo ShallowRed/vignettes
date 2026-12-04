@@ -47,13 +47,16 @@ describe('the options of the command line (packages/cli/src/usage.ts)', () => {
   it('gives each command the exact list of its options, the common ones apart', () => {
     expect(Object.keys(COMMON_OPTIONS)).toEqual(['json', 'help', 'version'])
     expect(Object.fromEntries(Object.entries(COMMANDS).map(([name, command]) => [name, Object.keys(command.options)]))).toEqual({
-      check: [],
-      login: ['instance', 'name', 'token-stdin'],
-      logout: ['instance', 'local'],
-      whoami: ['instance'],
-      list: ['instance'],
-      push: ['slug', 'folder', 'dry-run', 'force', 'instance'],
-      pull: ['draft', 'out', 'force', 'instance'],
+      'check': [],
+      'login': ['instance', 'name', 'token-stdin'],
+      'logout': ['instance', 'local'],
+      'whoami': ['instance'],
+      'list': ['instance'],
+      'folders': ['instance'],
+      'create-folder': ['title', 'instance'],
+      'default-folder': ['clear', 'instance'],
+      'push': ['slug', 'folder', 'dry-run', 'force', 'instance'],
+      'pull': ['draft', 'out', 'force', 'instance'],
     })
   })
 
@@ -61,7 +64,7 @@ describe('the options of the command line (packages/cli/src/usage.ts)', () => {
     const options = Object.values(COMMANDS).flatMap(command => Object.entries(command.options) as [string, OptionUsage][])
     expect(options.filter(([name]) => /token|secret|password|key/i.test(name))).toEqual([['token-stdin', expect.objectContaining({ type: 'boolean' })]])
     for (const [name, option] of options)
-      expect(option.type === 'boolean' || ['instance', 'name', 'slug', 'folder', 'out'].includes(name), name).toBe(true)
+      expect(option.type === 'boolean' || ['instance', 'name', 'slug', 'folder', 'out', 'title'].includes(name), name).toBe(true)
   })
 })
 
@@ -121,6 +124,15 @@ describe('the entry point (packages/cli/src/cli.ts)', () => {
     expect(status).toBe(EXIT_CODES.usage)
     expect(stdout).toBe('')
     expect(stderr).toContain(named)
+  })
+
+  it.each([
+    ['create-folder', 'vrac', 'notes'],
+    ['default-folder', 'vrac', 'notes'],
+  ])('stops %s with a second operand before any request, with code 2', (command, ...operands) => {
+    const run = vignettes([command, ...operands, '--instance', 'https://studio.example.test', '--json'], { VIGNETTES_TOKEN: 'vgt_made-up-secret-of-the-operand-tests' })
+    expect(run.status).toBe(EXIT_CODES.usage)
+    expect(JSON.parse(run.stdout)).toMatchObject({ command, error: { code: 'unexpected-operand', message: expect.stringContaining('“notes”') } })
   })
 
   it('writes one JSON document on the standard output with --json, an error included', () => {

@@ -13,7 +13,7 @@ import process from 'node:process'
 import { expect, test } from '@playwright/test'
 import { mediaName } from '@vignettes/core/media'
 import { applyRemoteRepublish, planRemoteRepublish } from '../../scripts/lib/remote-republish.ts'
-import { tokensFile } from './fixtures/cli-cases.ts'
+import { CLI_FOLDER, tokensFile } from './fixtures/cli-cases.ts'
 import { startRelay, writes } from './fixtures/cli-relay.ts'
 
 // The command line against the servers of playwright.config.ts, through a
@@ -82,18 +82,14 @@ async function setup(server: Server, name: CliCase) {
     budget += relay.requests.length - before
     return run
   }
-  const pull = async (args: string[]) => {
+  const command = async (args: string[]) => {
     const before = relay.requests.length
-    const run = await vignettes(['pull', ...args], { cwd: folder, origin: relay.origin, token: secret })
+    const run = await vignettes(args, { cwd: folder, origin: relay.origin, token: secret })
     budget += relay.requests.length - before
     return run
   }
-  const list = async () => {
-    const before = relay.requests.length
-    const run = await vignettes(['list'], { cwd: folder, origin: relay.origin, token: secret })
-    budget += relay.requests.length - before
-    return run
-  }
+  const pull = (args: string[]) => command(['pull', ...args])
+  const list = () => command(['list'])
   return {
     relay,
     folder,
@@ -101,6 +97,7 @@ async function setup(server: Server, name: CliCase) {
     push,
     pull,
     list,
+    command,
     write: (file: string, text: string | Uint8Array) => writeFileSync(join(folder, file), text),
     /** A request of the owner straight to the server, as someone else in the studio. */
     owner: (method: string, path: string, body?: unknown) => fetch(`http://127.0.0.1:${SERVERS[server].port}${path}`, {
@@ -468,6 +465,41 @@ test.describe('vignettes push', () => {
       await applyRemoteRepublish(deps, items)
       expect(c.relay.requests.slice(from).map(request => `${request.method} ${request.path}`)).toEqual([`GET /api/presentations/cli-identical-${RUN}?draft`, `PUT /api/presentations/cli-identical-${RUN}`, `POST /api/presentations/cli-identical-${RUN}/publish`])
       expect(await textOf(c, `cli-identical-${RUN}`)).toBe(deck('Identical', 'Republished.'))
+    }
+    finally {
+      await c.close()
+    }
+  })
+})
+
+test.describe('vignettes folders', () => {
+  test('lists the folder of the collaborator, who creates no folder', async () => {
+    const c = await setup('first', 'folders')
+    try {
+      const listed = await c.command(['folders'])
+      expect(listed.status).toBe(0)
+      expect(listed.document.results).toContainEqual({ slug: CLI_FOLDER, title: 'Command line', grant: 'editor', canCreateDeck: true, default: false })
+      const refused = await c.command(['create-folder', `cli-folder-${RUN}`])
+      expect(refused.status).toBe(4)
+      expect(refused.document.error).toMatchObject({ code: 'token-forbidden' })
+    }
+    finally {
+      await c.close()
+    }
+  })
+
+  test('creates a folder, sets it as the default folder and pushes a deck into it', async () => {
+    const c = await setup('first', 'create-folder')
+    const slug = `cli-folder-${RUN}`
+    try {
+      expect((await c.command(['create-folder', slug])).document.results).toEqual([{ slug, title: slug }])
+      const taken = await c.command(['create-folder', slug])
+      expect(taken.status).toBe(5)
+      expect(taken.document.error).toMatchObject({ code: 'folder-taken' })
+      expect((await c.command(['default-folder', slug])).document.results).toEqual([{ folder: slug }])
+      expect((await c.command(['folders'])).document.results).toContainEqual({ slug, title: slug, grant: null, canCreateDeck: true, default: true })
+      c.write(`${slug}-deck.md`, '---\ntitle: In the folder\n---\n\n# In the folder\n')
+      expect((await c.push([`${slug}-deck.md`])).document.results[0]).toMatchObject({ action: 'created', folder: slug })
     }
     finally {
       await c.close()

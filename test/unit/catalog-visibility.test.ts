@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { assertCanCreateInProject } from '../../layers/studio/server/utils/access'
 import { listVisiblePresentations, listVisibleProjects } from '../../layers/studio/server/utils/catalog'
 import { useDraftStore, writeDraftText } from '../../layers/studio/server/utils/collab'
-import { useDbContent, useDeckMeta, usePermissionStore, useProjectPermissionStore } from '../../layers/studio/server/utils/sources'
+import { useDbContent, useDeckMeta, usePermissionStore, useProjectPermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
+import { ACCOUNT_ROLES } from '../../layers/studio/shared/access/roles'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
 // The catalog reports capability, not role: an `editor` grant is what the server
@@ -62,6 +64,25 @@ describe('listVisibleProjects', () => {
     await useProjectPermissionStore().set('client', 10, 'editor', 'boss')
     const folders = await listVisibleProjects(collab())
     expect(folders.find(p => p.slug === 'client')?.myGrant).toBe('editor')
+  })
+
+  it('says of each folder whether the actor may create a deck in it, as the guard of the creation decides', async () => {
+    await useProjectStore().create({ title: 'Client', slug: 'client' })
+    for (const [index, role] of ACCOUNT_ROLES.entries()) {
+      const id = 20 + index
+      await seedAccount(id, role, role)
+      for (const grant of ['editor', 'viewer', undefined] as const) {
+        if (grant)
+          await useProjectPermissionStore().set('client', id, grant, 'boss')
+        else
+          await useProjectPermissionStore().remove('client', id)
+        const folder = (await listVisibleProjects(asUser(id, role))).find(p => p.slug === 'client')
+        const allowed = await assertCanCreateInProject(asUser(id, role), 'client').then(() => true, () => false)
+        expect(folder?.canCreateDeck ?? false, `${role}, ${grant ?? 'no'} grant`).toBe(allowed)
+      }
+    }
+    const visitor = (await listVisibleProjects(anon())).find(p => p.slug === 'client')
+    expect(visitor?.canCreateDeck ?? false).toBe(false)
   })
 })
 

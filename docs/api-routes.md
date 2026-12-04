@@ -9,7 +9,7 @@ Every route resolves the actor from the session cookie, and the routes listed un
 | Route | Access | Effect |
 |-------|--------|--------|
 | `GET /api/presentations` | any | Decks the actor may list, with status, project, theme, grants summary, and the unpublished-changes flag |
-| `GET /api/projects` | any | Project folders the actor may see; privileged actors see every folder |
+| `GET /api/projects` | any | Project folders the actor may see; privileged actors see every folder; `canCreateDeck` says whether the actor may create a deck in each one |
 | `GET /api/presentations/:slug` | gate | The published version of a deck; `?draft` returns the draft to actors who may edit it, with its `stamp` and the id of the published version in `publishedVersion`, which a solo save sends back |
 | `GET /api/presentations/:slug/markdown` | gate | The Markdown of the published version as a `<slug>.md` attachment; `?draft` returns the draft, the live text of an open collab room included, to actors who may edit the deck |
 | `GET /api/templates` | any | The ids of the templates a new deck starts from, the default one first |
@@ -40,7 +40,7 @@ Every route resolves the actor from the session cookie, and the routes listed un
 
 | Route | Access | Effect |
 |-------|--------|--------|
-| `POST /api/admin/projects` | privileged | Create a folder; the slug derives from the title |
+| `POST /api/admin/projects` | privileged, a `write` token included | Create a folder under the slug of the request, else under a slug derived from the title; a `[catalog]` line names the folder and the account |
 | `PATCH /api/admin/projects/:slug` | privileged | Rename, recolor, reorder, or change the slug (cascades to decks and grants) |
 | `DELETE /api/admin/projects/:slug` | owner | Move the folder and its decks to the trash |
 
@@ -138,9 +138,9 @@ A personal token lets the command line and the scripts act as an account without
 The routes that accept a token, with the scope each one requires:
 
 - `read`: `GET /api/tokens/current`, `DELETE /api/tokens/current`, `GET /api/projects`, `GET /api/presentations`, which gives a token the fields of `TOKEN_LIST_FIELDS` of each deck, `GET /api/presentations/:slug` (`?draft` included), `GET /api/presentations/:slug/markdown`, `GET /api/content/decks`, `GET /media/**`, which serves an uploaded image to a token whose account reads a deck the media index keys it to.
-- `write`, which includes `read`: `POST /api/presentations`, `PUT /api/presentations/:slug`, `POST /api/presentations/:slug/publish`, `POST /api/media`, `POST /api/content/push`, `POST /api/content/theme-rename`.
+- `write`, which includes `read`: `POST /api/presentations`, `PUT /api/presentations/:slug`, `POST /api/presentations/:slug/publish`, `POST /api/media`, `POST /api/content/push`, `POST /api/content/theme-rename`, `POST /api/admin/projects`, which creates a folder for an account of the owner or editor role.
 
-The server answers 429 after 20 invalid tokens from one client address in 10 minutes, the address that `clientAddress` (`server/utils/client-address.ts`) reads, and after 300 requests with one token in 5 minutes. The security log records each creation and revocation on a `[security] token-creation` or `token-revocation` line, a `[token]` line records each refused token, and each of these lines names the token by its prefix. The `[api]` and `[content]` lines add that prefix to the login.
+The server answers 429 after 20 invalid tokens from one client address in 10 minutes, the address that `clientAddress` (`server/utils/client-address.ts`) reads, and after 300 requests with one token in 5 minutes. The security log records each creation and revocation on a `[security] token-creation` or `token-revocation` line, a `[token]` line records each refused token, and each of these lines names the token by its prefix. The `[api]`, `[content]` and `[catalog]` lines add that prefix to the login.
 
 ## Password-protected decks
 

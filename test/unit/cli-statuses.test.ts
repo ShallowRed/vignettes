@@ -151,7 +151,7 @@ interface Instance {
   role?: 'editor' | 'viewer'
   /** The decks on the instance before the command. */
   decks?: Record<string, RemoteDraft>
-  folders?: { slug: string, myGrant?: string }[]
+  folders?: { slug: string, myGrant?: string, canCreateDeck?: boolean }[]
   /** Runs at each save, before its answer. */
   onSave?: (slug: string) => void
 }
@@ -160,6 +160,8 @@ function instance(replace: Replace, setup: Instance = {}) {
   const calls: string[] = []
   const decks = new Map(Object.entries(setup.decks ?? {}))
   const reads = new Map<string, number>()
+  // The folder each creation names, null for none.
+  const created = new Map<string, string | null>()
   const fetch: typeof globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input))
     const method = init.method ?? 'GET'
@@ -195,6 +197,7 @@ function instance(replace: Replace, setup: Instance = {}) {
       case 'reread':
         return deck ? Response.json(deck) : Response.json({ statusCode: 404, statusMessage: 'Not found' }, { status: 404 })
       case 'create':
+        created.set(slug, body.project ?? null)
         decks.set(slug, { content: creationDraft(body.raw, body.project ? { project: body.project } : {}), from: 'draft', stamp: 1, publishedRaw: null, publishedVersion: null })
         return Response.json({ slug }, { status: 201 })
       case 'image':
@@ -214,7 +217,7 @@ function instance(replace: Replace, setup: Instance = {}) {
         return Response.json({ ok: true, bytes: 1, digest: body.digest, ...('expectedPublished' in body && { expectedPublished: body.expectedPublished }) })
     }
   }
-  return { fetch, calls, decks }
+  return { fetch, calls, decks, created }
 }
 
 let folder: string
@@ -228,9 +231,9 @@ beforeEach(() => {
 afterEach(() => rmSync(folder, { recursive: true }))
 
 async function pushFiles(files: string[], replace: Replace, setup: Instance = {}, options: Record<string, unknown> = {}) {
-  const { fetch, calls, decks } = instance(replace, setup)
+  const { fetch, calls, decks, created } = instance(replace, setup)
   const run = await runCommand('push', { operands: files.map(file => join(folder, file)), fetch, options: { instance: ORIGIN, json: true, ...options }, environment: { token: SECRET, configHome: folder } })
-  return { ...run, calls, decks, document: JSON.parse(run.stdout) }
+  return { ...run, calls, decks, created, document: JSON.parse(run.stdout) }
 }
 
 const pushBoth = (replace: Replace, setup: Instance = {}) => pushFiles(['first.md', 'second.md'], replace, setup)
@@ -388,6 +391,60 @@ describe('the answers of an instance to push (packages/cli/src/commands/push.ts)
       expect(refused.code).toBe(EXIT_CODES.permission)
       expect(refused.calls.filter(call => call.includes('third') && !call.startsWith('GET'))).toEqual([])
     }
+  })
+
+  it('creates a deck that names no folder in the default folder of the instance, and --folder or the project key wins over it', async () => {
+    writeFileSync(join(folder, 'other.md'), '---\ntitle: Other\n---\n\n# Other\n')
+    mkdirSync(join(folder, 'vignettes'))
+    writeFileSync(join(folder, 'vignettes', 'folders.json'), JSON.stringify({ [ORIGIN]: 'vrac', 'https://other.example.test': 'cli' }))
+    const collaborator = { role: 'viewer' as const, folders: [{ slug: 'vrac', myGrant: 'editor' }, { slug: 'cli', canCreateDeck: true }] }
+    const planned = await pushFiles(['second.md', 'third.md'], () => undefined, collaborator, { 'dry-run': true })
+    expect(planned.document.results).toMatchObject([
+      { action: 'create', folder: 'vrac', message: 'second would be created in the folder vrac, then published.' },
+      { action: 'create', folder: 'cli', message: 'third would be created in the folder cli, then published.' },
+    ])
+    const run = await pushFiles(['second.md', 'third.md'], () => undefined, collaborator)
+    expect(run.document.results).toMatchObject([
+      { action: 'created', folder: 'vrac', message: `Created and published second in the folder vrac: ${ORIGIN}/edit/second` },
+      { action: 'created', folder: 'cli' },
+    ])
+    expect(Object.fromEntries(run.created)).toEqual({ second: 'vrac', third: 'cli' })
+    const chosen = await pushFiles(['other.md'], () => undefined, collaborator, { folder: 'cli' })
+    expect(chosen.document.results[0]).toMatchObject({ action: 'created', folder: 'cli', warnings: [] })
+    const text = await runCommand('push', { operands: [join(folder, 'other.md')], fetch: instance(() => undefined, collaborator).fetch, options: { 'instance': ORIGIN, 'dry-run': true }, environment: { token: SECRET, configHome: folder } })
+    expect(text.stdout).toContain('other would be created in the folder vrac, then published.')
+  })
+
+  it('creates a deck without a folder for an account of a global role, says so, and names folder only for a creation', async () => {
+    const run = await pushFiles(['second.md'], () => undefined)
+    expect(run.document.results[0]).toMatchObject({ action: 'created', folder: null, message: `Created and published second without a folder: ${ORIGIN}/edit/second` })
+    expect(Object.fromEntries(run.created)).toEqual({ second: null })
+    expect((await pushFiles(['second.md'], () => undefined, {}, { 'dry-run': true })).document.results[0]).toMatchObject({ action: 'create', folder: null, message: 'second would be created without a folder, then published.' })
+    const published = '---\ntitle: Second\n---\n\n# Old\n'
+    const existing = await pushFiles(['second.md'], () => undefined, { decks: { second: { content: published, from: 'published', stamp: null, publishedRaw: published, publishedVersion: 1 } } }, { force: true })
+    expect(existing.document.results[0].action).toBe('published')
+    expect(existing.document.results[0]).not.toHaveProperty('folder')
+  })
+
+  it('refuses a deck whose default folder the account may not create a deck in, and names default-folder', async () => {
+    mkdirSync(join(folder, 'vignettes'))
+    writeFileSync(join(folder, 'vignettes', 'folders.json'), JSON.stringify({ [ORIGIN]: 'shut' }))
+    const run = await pushFiles(['second.md'], () => undefined, { role: 'viewer', folders: [{ slug: 'shut', myGrant: 'editor', canCreateDeck: false }] })
+    expect(run.document.results[0]).toMatchObject({ action: 'forbidden', error: { code: 'folder-refused', message: expect.stringContaining('vignettes default-folder <slug>') } })
+    expect(run.code).toBe(EXIT_CODES.permission)
+    expect(run.calls.filter(call => !call.startsWith('GET'))).toEqual([])
+  })
+
+  it('reads folders.json for a deck to create without a folder alone', async () => {
+    mkdirSync(join(folder, 'vignettes'))
+    writeFileSync(join(folder, 'vignettes', 'folders.json'), '{ not json')
+    const published = '---\ntitle: Second\n---\n\n# Old\n'
+    const run = await pushFiles(['third.md', 'second.md'], () => undefined, { folders: [{ slug: 'cli', canCreateDeck: true }], decks: { second: { content: published, from: 'published', stamp: null, publishedRaw: published, publishedVersion: 1 } } }, { force: true })
+    expect(run.document.results.map((result: { action: string }) => result.action)).toEqual(['created', 'published'])
+    expect(run.code).toBe(EXIT_CODES.success)
+    const unfiled = await pushFiles(['first.md', 'third.md'], () => undefined, { folders: [{ slug: 'cli', canCreateDeck: true }] })
+    expect(unfiled.document.results).toMatchObject([{ action: 'refused', error: { code: 'unreadable-config' } }, { action: 'created' }])
+    expect(unfiled.code).toBe(EXIT_CODES.usage)
   })
 
   it('keeps the results of the decks before a list of the folders that fails', async () => {

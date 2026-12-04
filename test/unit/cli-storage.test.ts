@@ -136,6 +136,42 @@ describe('the registered instances (packages/cli/src/storage.ts)', () => {
   })
 })
 
+describe('the default folders (packages/cli/src/storage.ts)', () => {
+  const OTHER = 'https://other.example.test'
+
+  it('sets and removes the default folder of an origin in folders.json, in mode 0600, and keeps those of the other origins', async () => {
+    const storage = createStorage({ configHome: home, loadKeyring: fakeKeyring().load })
+    const file = join(home, 'vignettes', 'folders.json')
+    await expect(storage.defaultFolder(ORIGIN)).resolves.toBeUndefined()
+    await storage.setDefaultFolder(ORIGIN, 'vrac')
+    await storage.setDefaultFolder(OTHER, 'cli')
+    expect(JSON.parse(read(file))).toEqual({ [ORIGIN]: 'vrac', [OTHER]: 'cli' })
+    expect(mode(file)).toBe(0o600)
+    await expect(storage.defaultFolder(ORIGIN)).resolves.toBe('vrac')
+    await storage.setDefaultFolder(ORIGIN, undefined)
+    expect(JSON.parse(read(file))).toEqual({ [OTHER]: 'cli' })
+    await expect(storage.defaultFolder(ORIGIN)).resolves.toBeUndefined()
+  })
+
+  it('leaves folders.json to register and forget', async () => {
+    const storage = createStorage({ configHome: home, loadKeyring: fakeKeyring().load })
+    await storage.setDefaultFolder(ORIGIN, 'vrac')
+    const file = join(home, 'vignettes', 'folders.json')
+    const before = read(file)
+    await storage.register(registration('keyring'))
+    await storage.forget(ORIGIN)
+    expect(read(file)).toBe(before)
+  })
+
+  it('stops with code 2 on a folders.json it cannot read', async () => {
+    const storage = createStorage({ configHome: home, loadKeyring: fakeKeyring().load })
+    await storage.setDefaultFolder(ORIGIN, 'vrac')
+    writeFileSync(join(home, 'vignettes', 'folders.json'), '{ "https://studio.example.test": 1 }')
+    await expect(storage.defaultFolder(ORIGIN)).rejects.toMatchObject({ code: 'unreadable-config' })
+    await expect(storage.setDefaultFolder(ORIGIN, 'cli')).rejects.toMatchObject({ code: 'unreadable-config' })
+  })
+})
+
 describe('login, whoami and logout on the kept secrets (packages/cli/src/commands)', () => {
   const answer = (secret: string) => Response.json({ login: 'ann', role: 'editor', name: 'CLI', prefix: secret.slice(0, 12), scope: 'read', expiresAt: '2027-01-01T00:00:00.000Z' })
   const OTHER = 'vgt_another-made-up-secret-of-the-tests'

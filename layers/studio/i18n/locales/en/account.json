@@ -12,7 +12,7 @@
         "read": "Read",
         "write": "Read and publish",
         "readDescription": "Read the presentations and the folders.",
-        "writeDescription": "Read, create, save and publish the presentations."
+        "writeDescription": "Read, create, save and publish the presentations, and create folders with the Owner or Editor role."
       },
       "state": {
         "revoked": "Revoked",

@@ -29,12 +29,12 @@ const INSTANCE_OPTION = {
 } as const satisfies OptionUsage
 
 export const COMMANDS = {
-  check: {
+  'check': {
     summary: 'Check decks for the problems the studio reports, without network and without writing a file.',
     operands: { name: 'file', required: 1, multiple: true },
     options: {},
   },
-  login: {
+  'login': {
     summary: 'Sign in to an instance with a personal token: check the token, keep it on this machine and register the instance.',
     options: {
       'instance': INSTANCE_OPTION,
@@ -42,33 +42,53 @@ export const COMMANDS = {
       'token-stdin': { type: 'boolean', description: 'Read the token from the standard input, without a question.' },
     },
   },
-  logout: {
+  'logout': {
     summary: 'Revoke the token kept for an instance, then erase it from this machine.',
     options: {
       instance: INSTANCE_OPTION,
       local: { type: 'boolean', description: 'Remove the instance and its token from this machine without contacting the instance: the token stays valid until you revoke it in the studio.' },
     },
   },
-  whoami: {
+  'whoami': {
     summary: 'Show the instance, the account and the token the command line uses.',
     options: { instance: INSTANCE_OPTION },
   },
-  list: {
+  'list': {
     summary: 'List the decks the account of the token sees in the catalog of the instance.',
     options: { instance: INSTANCE_OPTION },
   },
-  push: {
+  'folders': {
+    summary: 'List the folders the account of the token sees on the instance, and the default folder of the instance on this machine.',
+    options: { instance: INSTANCE_OPTION },
+  },
+  'create-folder': {
+    summary: 'Create a folder on the instance, with an account of a global role and a token of the scope write.',
+    operands: { name: 'slug', required: 1, multiple: false },
+    options: {
+      title: { type: 'string', value: 'title', description: 'The title of the folder; its slug by default.' },
+      instance: INSTANCE_OPTION,
+    },
+  },
+  'default-folder': {
+    summary: 'Show, set or remove the default folder of the instance on this machine, where push creates a deck that names no folder.',
+    operands: { name: 'slug', required: 0, multiple: false },
+    options: {
+      clear: { type: 'boolean', description: 'Remove the default folder of the instance on this machine.' },
+      instance: INSTANCE_OPTION,
+    },
+  },
+  'push': {
     summary: 'Check decks, then send them with their local images to an instance and publish them.',
     operands: { name: 'file', required: 1, multiple: true },
     options: {
       'slug': { type: 'string', value: 'slug', description: 'The slug of the deck of a single file; the name of the file without .md by default.' },
-      'folder': { type: 'string', value: 'folder', description: 'The folder of a deck the command creates; the project key of the front matter by default.' },
+      'folder': { type: 'string', value: 'folder', description: 'The folder of a deck the command creates; the project key of the front matter, then the default folder of the instance, by default.' },
       'dry-run': { type: 'boolean', description: 'Read the instance and show what the command would write, without writing.' },
       'force': { type: 'boolean', description: 'Publish over a draft this command did not send, after a copy of that draft beside the file.' },
       'instance': INSTANCE_OPTION,
     },
   },
-  pull: {
+  'pull': {
     summary: 'Write the published version of decks, or their draft, to <slug>.md files, with their uploaded images in media/.',
     operands: { name: 'slug', required: 1, multiple: true },
     options: {

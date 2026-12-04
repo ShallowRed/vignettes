@@ -61,6 +61,8 @@ export interface Project extends ProjectMeta {
   sharedCount?: number
   /** The requesting actor's own grant on this folder, when they hold one. */
   myGrant?: DeckGrant
+  /** The requesting actor may create a deck in this folder. */
+  canCreateDeck?: boolean
 }
 
 /**
