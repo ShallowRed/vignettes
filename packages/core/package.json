@@ -19,8 +19,10 @@
     "src"
   ],
   "dependencies": {
+    "flat": "catalog:",
     "js-yaml": "catalog:",
     "slugify": "catalog:",
+    "yaml": "catalog:",
     "zod": "catalog:"
   }
 }

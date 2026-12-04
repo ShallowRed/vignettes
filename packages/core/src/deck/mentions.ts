@@ -8,6 +8,7 @@ import { frontmatterLineCount } from './frontmatter.ts'
 import { HTML_TAGS } from './html-tags.ts'
 import { LAYOUT_ATTRIBUTES, legacyComponentLayout } from './layout.ts'
 import { blockAttributes, LIST_MARKER, proseLines, walk } from './scan.ts'
+import { yamlHeads } from './yaml-attributes.ts'
 
 /**
  * The places where a deck writes its blocks, directives, attributes and values,
@@ -185,15 +186,41 @@ function attributeBlockAt(text: string, from: number): { attributes?: { from: nu
   return { attributes: { from, to: typeof close === 'number' ? close + 1 : text.length }, written: [...blockAttributes(text.slice(from + 1, end), from + 1)], malformed: typeof close === 'string' }
 }
 
-/** The directives written in a deck with the attributes of their `{…}` block, outside the frontmatter, fenced code and inline code. */
-function* writtenDirectives(raw: string): Generator<{ mention: DirectiveMention, written: WrittenAttribute[], malformed: boolean }> {
+/** The attribute without the colon that binds it: MDC gives `alt` and `:alt` to the same prop. */
+const unbound = (name: string) => name.replace(/^:/, '')
+
+/**
+ * The attributes of the YAML head of each block, by the place of its opening
+ * line (`line:column`), with the head's reading error when it has one.
+ */
+function yamlHeadsByBlock(raw: string): Map<string, ReturnType<typeof yamlHeads>[number]> {
+  return new Map(yamlHeads(raw).map(head => [`${head.block.line}:${head.block.column}`, head]))
+}
+
+/**
+ * The directives written in a deck with the attributes of their `{…}` block,
+ * then those of their YAML head, outside the frontmatter, fenced code and inline
+ * code. An attribute of the head and one of the `{…}` block that give the same
+ * prop: the check reads the head, and the second comes in `overridden`. MDC
+ * gives the head's value when both write the same name, and one of the two
+ * when one of them binds it.
+ */
+function* writtenDirectives(raw: string): Generator<{ mention: DirectiveMention, written: WrittenAttribute[], overridden: WrittenAttribute[], malformed: boolean }> {
+  const heads = yamlHeadsByBlock(raw)
   for (const { line, prose } of proseLines(raw)) {
     for (const match of prose.matchAll(DIRECTIVE_RE)) {
       const [, before, colons, name] = match
       const column = match.index + before!.length
       const length = colons!.length + name!.length
       const { attributes, written, malformed } = attributeBlockAt(prose, column + length)
-      yield { mention: { name: name!, colons: colons!, line, column, length, ...(attributes && { attributes }) }, written, malformed }
+      const head = heads.get(`${line}:${column}`)?.attributes ?? []
+      const fromHead = new Set(head.map(attribute => unbound(attribute.name)))
+      yield {
+        mention: { name: name!, colons: colons!, line, column, length, ...(attributes && { attributes }) },
+        written: [...written.filter(attribute => !fromHead.has(unbound(attribute.name))), ...head.map(({ name, value, line, column, length }) => ({ name, value, line, column, length }))],
+        overridden: written.filter(attribute => fromHead.has(unbound(attribute.name))),
+        malformed,
+      }
     }
   }
 }
@@ -342,13 +369,21 @@ export function valuePlace(raw: readonly string[], mention: ValueMention): TextP
  */
 export function valueMentions(raw: string): ValueMention[] {
   const mentions: ValueMention[] = []
+  const heads = yamlHeadsByBlock(raw)
+  // The rank of the `{…}` block that follows a directive, by the place of the directive.
+  const ranks = new Map<string, number>()
   let rank = 0
   for (const { line, prose } of proseLines(raw)) {
     for (const block of prose.matchAll(ATTRIBUTE_BLOCK_RE)) {
       const before = prose.slice(0, block.index)
-      const tag = BLOCK_TAG_RE.exec(before)?.[1] ?? (before.endsWith(')') ? 'a' : 'span')
+      const directive = BLOCK_TAG_RE.exec(before)
+      const tag = directive?.[1] ?? (before.endsWith(')') ? 'a' : 'span')
+      const head = directive ? heads.get(`${line}:${before.length - directive[0].length}`) : undefined
+      const fromHead = new Set(head?.attributes.map(attribute => unbound(attribute.name)))
+      if (directive)
+        ranks.set(`${line}:${before.length - directive[0].length}`, rank)
       for (const { name, value, column, length } of blockAttributes(block[1]!, block.index + 1)) {
-        if (value !== undefined)
+        if (value !== undefined && !fromHead.has(unbound(name)))
           mentions.push({ tag, name, value, line, column, length, block: rank })
       }
       rank++
@@ -361,7 +396,13 @@ export function valueMentions(raw: string): ValueMention[] {
       mentions.push({ tag: image ? 'img' : 'a', name: image ? 'src' : 'href', value: url, line, column: end - url.length, length: url.length })
     }
   }
-  return mentions
+  for (const [place, head] of heads) {
+    const block = ranks.get(place) ?? rank++
+    for (const { name, value, line, column, length } of head.attributes)
+      mentions.push({ tag: head.block.name, name, value, line, column, length, block })
+  }
+  // Stable: the order within a line stays the order of writing.
+  return mentions.sort((a, b) => a.line - b.line)
 }
 
 /** The written values that the deck refuses, or whose address the page refuses to load. */
@@ -385,7 +426,7 @@ export function attributeMentions(raw: string): AttributeMention[] {
 export interface MalformedAttributes {
   /** The name of the directive. */
   name: string
-  reason: 'brace' | 'quote' | 'typographic'
+  reason: 'brace' | 'quote' | 'typographic' | 'yaml'
   /** 1-based line in the whole document. */
   line: number
   /** 0-based column of the directive, and length of what it covers on its line. */
@@ -426,7 +467,15 @@ export function malformedAttributeMentions(raw: string): MalformedAttributes[] {
         mentions.push({ name: match[3]!, reason, line, column, length: (typeof end === 'number' ? end + 1 : prose.length) - column })
     }
   }
-  return mentions
+  for (const head of yamlHeads(raw)) {
+    // A head left open takes in the rest of the text: its opening line says so better than the YAML error it causes.
+    if (head.close === undefined)
+      mentions.push({ name: head.block.name, reason: 'yaml', line: head.open, column: head.block.column, length: 3 })
+    else if (head.error)
+      mentions.push({ name: head.block.name, reason: 'yaml', line: head.error.line, column: head.error.column, length: head.error.length })
+  }
+  // Stable: the order within a line stays the order of writing.
+  return mentions.sort((a, b) => a.line - b.line)
 }
 
 /** An attribute written in the `{…}` block of a component, placed in the source. */
@@ -473,10 +522,11 @@ export function attributedDirective(tag: string): AttributedDirective | undefine
  * colon (`false-text`), which the component reads as a text, so as true, or a
  * text attribute that holds no text (`no-value`, see `isValueless`). Or an
  * attribute the component needs and the block leaves out (`missing`), placed
- * on the directive.
+ * on the directive. Or an attribute of the `{…}` block that the YAML head writes
+ * again (`duplicate`).
  */
 export interface ComponentAttributeIssue {
-  kind: 'unknown' | 'false-text' | 'no-value' | 'missing'
+  kind: 'unknown' | 'false-text' | 'no-value' | 'missing' | 'duplicate'
   /** The component, by its declared name. */
   component: string
   /** The attribute as written, or as declared when it is missing. */
@@ -494,11 +544,13 @@ export interface ComponentAttributeIssue {
  */
 export function componentAttributeIssues(raw: string): ComponentAttributeIssue[] {
   const issues: ComponentAttributeIssue[] = []
-  for (const { mention: directive, written, malformed } of writtenDirectives(raw)) {
+  for (const { mention: directive, written, overridden, malformed } of writtenDirectives(raw)) {
     const component = directive.name === 'layout' ? undefined : attributedDirective(directive.name)
     if (!component?.attributes)
       continue
     const place = { component: component.name, line: directive.line }
+    for (const mention of overridden)
+      issues.push({ kind: 'duplicate', ...place, name: mention.name, column: mention.column, length: mention.length })
     for (const mention of written) {
       const attribute = attributeNamed(component, mention.name)
       if (!attribute && (PASSTHROUGH_ATTRIBUTE_RE.test(mention.name) || /^(?:v-|@)/.test(mention.name)))
@@ -511,7 +563,7 @@ export function componentAttributeIssues(raw: string): ComponentAttributeIssue[]
           ? 'false-text'
           : !malformed && 'name' in reading && isValueless(directive.name, reading.name, reading.value) ? 'no-value' : undefined
       if (kind)
-        issues.push({ kind, ...place, name: mention.name, column: mention.column, length: mention.length })
+        issues.push({ kind, ...place, line: mention.line ?? place.line, name: mention.name, column: mention.column, length: mention.length })
     }
     for (const attribute of malformed ? [] : component.attributes) {
       if (attribute.required && !written.some(({ name }) => attributeNamed(component, name) === attribute))

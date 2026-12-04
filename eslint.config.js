@@ -283,8 +283,8 @@ export default antfu({
   files: ['packages/core/src/**'],
   rules: {
     'node/no-restricted-import': ['error', [{
-      name: ['**', ...['zod', 'js-yaml', 'slugify', repo('./packages/core/src/**')].map(name => `!${name}`)],
-      message: '@vignettes/core is framework-free: it imports zod, js-yaml, slugify and its own files.',
+      name: ['**', ...['zod', 'js-yaml', 'yaml', 'flat', 'slugify', repo('./packages/core/src/**')].map(name => `!${name}`)],
+      message: '@vignettes/core is framework-free: it imports zod, js-yaml, yaml, flat, slugify and its own files.',
     }]],
     'no-restricted-properties': ['error', PROCESS_ENV],
   },

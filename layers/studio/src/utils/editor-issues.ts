@@ -42,6 +42,7 @@ const COMPONENT_ATTRIBUTE_MESSAGES: Record<ComponentAttributeIssue['kind'], stri
   'false-text': 'attributeFalseText',
   'no-value': 'attributeNoValue',
   'missing': 'attributeMissing',
+  'duplicate': 'attributeDuplicate',
 }
 
 const LAYOUT_MESSAGES: Record<LayoutMention['kind'], string> = {

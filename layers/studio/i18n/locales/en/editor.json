@@ -191,7 +191,8 @@
       "malformedAttributes": {
         "brace": "Add the {'}'} brace that closes the attributes of “{name}”.",
         "quote": "Add the \" quote that closes a value of “{name}”.",
-        "typographic": "Replace the « » or “ ” quotes in the attributes of “{name}” with straight quotes \"."
+        "typographic": "Replace the « » or “ ” quotes in the attributes of “{name}” with straight quotes \".",
+        "yaml": "Fix the YAML head of “{name}”: it holds an error, or its closing --- line is missing."
       },
       "malformedAttributesShort": "Line {line}: attributes of “{name}” to fix",
       "unclosedBlock": "Component {colons}{name} open to the end of the text: add a {colons} line after its content. Without it, the slides that follow go into this component.",
@@ -204,6 +205,8 @@
       "attributeNoValueShort": "Line {line}: “{name}” without a value",
       "attributeMissing": "{component} is missing the attribute “{name}”.",
       "attributeMissingShort": "Line {line}: attribute “{name}” missing",
+      "attributeDuplicate": "“{name}” is written between braces and in the YAML head of {component}: keep one of the two.",
+      "attributeDuplicateShort": "Line {line}: “{name}” written twice",
       "layoutUnknownAttribute": "Unknown :layout attribute: “{name}”. Pick an attribute from the help.",
       "layoutUnknownAttributeShort": "Line {line}: unknown attribute “{name}”",
       "layoutInvalidValue": "Unknown value for “{name}”. Pick a value from the help.",
