@@ -5,6 +5,7 @@ A deck is a markdown document with frontmatter. Its reference lives next to the 
 - [the dialect and the generic components](../packages/nuxt/README.md): frontmatter, slide hierarchy, annotations, layouts, `Quote`, `Image`, `Columns`, `Mermaid`, `Notes`, `Fragments` and the rest.
 - [the explanation kit](../packages/schemas/README.md): `Scheme`, `Diagram`, `Sequence`, `JsonTour` and their props.
 - [live Storybook embeds](../packages/storybook/README.md): `StoryFrame` and `Screens`.
+- [charts](../packages/charts/README.md): `Chart`, drawn with Observable Plot.
 - [themes](theme-system.md) and [backgrounds](backgrounds.md).
 
 What follows is what belongs to this instance rather than to the packages.

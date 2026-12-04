@@ -17,6 +17,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { CHART_COMPONENTS } from '@vignettes/charts/components'
 import { BUILT_IN_COMPONENTS, exampleSource, SYMBOL_KINDS } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
@@ -25,6 +26,7 @@ import { compileScript, parse } from 'vue/compiler-sfc'
 const PACKAGES = [
   { readme: 'packages/nuxt/README.md', dir: 'packages/nuxt/src/runtime/components/mdc', components: BUILT_IN_COMPONENTS, data: { file: 'packages/core/src/deck/component-attributes.ts', name: 'BUILT_IN_ATTRIBUTES', types: './components.ts' } },
   { readme: 'packages/schemas/README.md', dir: 'packages/schemas/src/runtime/components', components: SCHEMA_COMPONENTS, data: { file: 'packages/schemas/src/component-attributes.ts', name: 'SCHEMA_ATTRIBUTES', types: '@vignettes/core/deck' } },
+  { readme: 'packages/charts/README.md', dir: 'packages/charts/src/runtime/components', components: CHART_COMPONENTS, data: { file: 'packages/charts/src/component-attributes.ts', name: 'CHART_ATTRIBUTES', types: '@vignettes/core/deck' } },
   { readme: 'packages/storybook/README.md', dir: 'packages/storybook/src/runtime/components', components: STORYBOOK_COMPONENTS, data: { file: 'packages/storybook/src/component-attributes.ts', name: 'STORYBOOK_ATTRIBUTES', types: '@vignettes/core/deck' } },
 ]
 

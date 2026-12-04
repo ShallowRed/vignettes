@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { CHART_COMPONENTS } from '@vignettes/charts/components'
 import { BUILT_IN_COMPONENTS, DECK_ANNOTATIONS, deckMetaSchema, LAYOUT_ATTRIBUTES, LEGACY_FORMS, LEGACY_FRONTMATTER_KEYS, registerDeckExtension } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
@@ -29,6 +30,7 @@ const COPIED: Record<string, string> = {
   [`${DECKS}/render-module.md`]: 'packages/nuxt/README.md',
   [`${DECKS}/explanation-kit.md`]: 'packages/schemas/README.md',
   [`${DECKS}/storybook.md`]: 'packages/storybook/README.md',
+  [`${DECKS}/charts.md`]: 'packages/charts/README.md',
   [`${DECKS}/cli.md`]: 'packages/cli/README.md',
   [`${THEMES}/theme-system.md`]: 'docs/theme-system.md',
   [`${THEMES}/theme-kit.md`]: 'packages/theme-kit/README.md',
@@ -116,6 +118,10 @@ function formatReference(): string {
     '`@vignettes/storybook`, live story embeds:',
     '',
     ...componentLines(STORYBOOK_COMPONENTS),
+    '',
+    '`@vignettes/charts`, charts drawn with Observable Plot:',
+    '',
+    ...componentLines(CHART_COMPONENTS),
     '',
     '## Earlier forms',
     '',

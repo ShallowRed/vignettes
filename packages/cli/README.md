@@ -15,7 +15,7 @@ vignettes check talk.md
 vignettes check talk.md appendix.md
 ```
 
-The command reads every file first, with the local images it cites, then checks each one with `checkDeck` of `@vignettes/core`, which knows the components built into the command line, those of `@vignettes/schemas` and `@vignettes/storybook` included. It also checks each image a deck cites by a path relative to its file, the `src` of an HTML `<img>` element included: the image is read from the folder of the deck or one of its subfolders, symbolic links resolved, and an instance accepts its format and its weight. A file is read as UTF-8. It writes a line per problem, then a count:
+The command reads every file first, with the local images it cites, then checks each one with `checkDeck` of `@vignettes/core`, which knows the components built into the command line, those of `@vignettes/schemas`, `@vignettes/storybook` and `@vignettes/charts` included. It also checks each image a deck cites by a path relative to its file, the `src` of an HTML `<img>` element included: the image is read from the folder of the deck or one of its subfolders, symbolic links resolved, and an instance accepts its format and its weight. A file is read as UTF-8. It writes a line per problem, then a count:
 
 ```
 talk.md:7:3  error  frontmatter  Value refused: this key takes a number, such as 1280.
@@ -189,7 +189,7 @@ pnpm --filter @vignettes/cli build
 node packages/cli/dist/cli.mjs check examples/controle-du-theme.md
 ```
 
-The build writes one file, `dist/cli.mjs`, that holds the code of `@vignettes/core`, `@vignettes/schemas` and `@vignettes/storybook`. `node packages/cli/src/cli.ts` runs the sources without a build.
+The build writes one file, `dist/cli.mjs`, that holds the code of `@vignettes/core`, `@vignettes/schemas`, `@vignettes/storybook` and `@vignettes/charts`. `node packages/cli/src/cli.ts` runs the sources without a build.
 
 `mise run dev` serves the studio of the repository over https through portless, at `https://vignettes-studio.localhost`, or `https://<branch>.vignettes-studio.localhost` in a worktree. Node trusts the certificate of portless when `NODE_EXTRA_CA_CERTS` names its authority, as the [portless README](https://github.com/vercel-labs/portless#readme) says:
 

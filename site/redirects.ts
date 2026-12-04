@@ -16,5 +16,5 @@ function pagePaths(): string[] {
 
 export const redirects: Record<string, string> = Object.fromEntries([
   ...pagePaths().map(path => [path, `/docs${path}`]),
-  ...references.flatMap(({ path, previous }) => [[path.replace(/^\/docs/, ''), path], [previous, path]]),
+  ...references.flatMap(({ path, previous }) => [[path.replace(/^\/docs/, ''), path], ...(previous ? [[previous, path]] : [])]),
 ])

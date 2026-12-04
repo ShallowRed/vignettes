@@ -4,14 +4,14 @@ import { redirects } from './redirects'
 import { referenceFolder, references } from './references'
 
 // The documentation site: a Docus application that installs the render module
-// and its two extension modules, so the pages show live decks.
+// and its three extension modules, so the pages show live decks.
 //
 // `themes` links to the themes of the repository: the render module compiles
 // the themes of `<rootDir>/themes` and has no option for another directory.
 export default defineNuxtConfig({
   extends: ['docus'],
 
-  modules: ['@nuxt/fonts', '@vignettes/nuxt', '@vignettes/schemas', '@vignettes/storybook'],
+  modules: ['@nuxt/fonts', '@vignettes/nuxt', '@vignettes/charts', '@vignettes/schemas', '@vignettes/storybook'],
 
   site: {
     name: 'Vignettes',
