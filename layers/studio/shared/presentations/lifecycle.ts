@@ -1,3 +1,4 @@
+import type { DeckDirectoryEntry } from '@vignettes/core/deck'
 import type { LifecycleRefusal } from '@vignettes/core/lifecycle-refusals'
 import type { Lifecycle } from '../access/status'
 
@@ -17,11 +18,7 @@ export interface BundleState {
 }
 
 /** A deck of the alias directory, trashed or not: the names `/p/` and `/frozen/` resolve to it. */
-export interface DirectoryNames {
-  slug: string
-  alias: string
-  frozenBundle?: string
-}
+export type DirectoryEntryNames = Pick<DeckDirectoryEntry, 'slug' | 'alias' | 'frozenBundle'>
 
 /** The deck the freeze changes. */
 export interface LifecycleDeck {
@@ -37,7 +34,7 @@ export interface LifecycleDeck {
  * bundle (`frozenBundle ?? slug`), its slug or its alias: `/frozen/<name>/`
  * would then serve the files of one deck behind the access of another.
  */
-export function bundleNameClash(entries: readonly DirectoryNames[], slug: string, name: string): LifecycleRefusal | null {
+export function bundleNameClash(entries: readonly DirectoryEntryNames[], slug: string, name: string): LifecycleRefusal | null {
   const taken = entries.some(entry => entry.slug !== slug
     && [entry.frozenBundle ?? entry.slug, entry.slug, entry.alias].includes(name))
   return taken ? 'name-taken' : null
@@ -53,7 +50,7 @@ export function freezeRefusal(
   deck: LifecycleDeck,
   target: Exclude<Lifecycle, 'live'>,
   bundle: BundleState & { name: string },
-  taken: readonly DirectoryNames[],
+  taken: readonly DirectoryEntryNames[],
   hasStaticBucket: boolean,
 ): LifecycleRefusal | null {
   if (deck.lifecycle === target)

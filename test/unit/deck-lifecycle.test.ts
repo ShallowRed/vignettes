@@ -144,13 +144,11 @@ describe('freezing a deck', () => {
   })
 
   it.each([
-    ['a deck without alias', async () => testRows().update('decks', { alias: null }, { slug: 'talk' }), 'no-alias'],
     ['a bundle without the page of the deck', async () => writeBundle('talk', 'talk', { page: false, source: TEXT, base: BASE }), 'no-bundle'],
     ['an unpublished bundle on an instance with a static bucket', async () => writeBundle('talk', 'talk', { source: TEXT }), 'unpublished'],
     ['a bundle whose mark has no base', async () => writeBundle('talk', 'talk', { source: TEXT, base: null }), 'unpublished'],
     ['a bundle without its text', async () => writeBundle('talk', 'talk', { base: BASE }), 'stale'],
     ['a bundle of an earlier version', async () => publish('talk', `${TEXT}\nMore.\n`), 'stale'],
-    ['a frozen deck', async () => useDeckMeta().setLifecycle('talk', { lifecycle: 'frozen' }, { lifecycle: 'live' }), 'already'],
   ])('refuses %s with 409, and writes nothing', async (_, arrange, reason) => {
     await arrange()
     const before = await row('talk')

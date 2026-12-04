@@ -1,11 +1,11 @@
-import type { BundleState, DirectoryNames, LifecycleDeck } from '../../layers/studio/shared/presentations'
+import type { BundleState, DirectoryEntryNames, LifecycleDeck } from '../../layers/studio/shared/presentations'
 import { describe, expect, it } from 'vitest'
 import { bundleNameClash, freezeRefusal, unfreezeRefusal } from '../../layers/studio/shared/presentations'
 
 const TEXT = '---\ntitle: Talk\n---\n\n# Talk\n'
 const deck: LifecycleDeck = { slug: 'talk', alias: 'talk', lifecycle: 'live', publishedText: TEXT }
 const bundle: BundleState & { name: string } = { name: 'talk-2026', page: true, source: TEXT, base: 'https://static.example/frozen/secret/' }
-const others: DirectoryNames[] = [{ slug: 'notes', alias: 'notes-alias', frozenBundle: 'notes-2026' }]
+const others: DirectoryEntryNames[] = [{ slug: 'notes', alias: 'notes-alias', frozenBundle: 'notes-2026' }]
 
 describe('freezeRefusal', () => {
   it.each([
@@ -56,7 +56,7 @@ describe('bundleNameClash', () => {
   })
 
   it('takes the names of a trashed deck, which a restore brings back into the directory', () => {
-    const trashed: DirectoryNames = { slug: 'old-talk', alias: 'old', frozenBundle: 'talk-2026' }
+    const trashed: DirectoryEntryNames = { slug: 'old-talk', alias: 'old', frozenBundle: 'talk-2026' }
     expect(bundleNameClash([...others, trashed], 'talk', 'talk-2026')).toBe('name-taken')
   })
 })

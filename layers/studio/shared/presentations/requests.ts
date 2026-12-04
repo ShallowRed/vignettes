@@ -1,6 +1,6 @@
 import type { PublicationStatus } from '../access/status'
 import { z } from 'zod'
-import { LifecycleSchema, PublicationStatusSchema } from '../access/status'
+import { PublicationStatusSchema } from '../access/status'
 import { DeckSlugSchema } from './deck-slug'
 
 /** The shortest password of a semi-private deck. */
@@ -41,15 +41,15 @@ export type CreateDeckInput = z.input<typeof CreateDeckSchema>
 /**
  * What `PATCH /api/admin/decks/:slug` accepts; `null` clears a column. The
  * title and the theme are absent: each publication reads them from the
- * frontmatter, so a column written here would not outlive the next one.
+ * frontmatter, so a column written here would not outlive the next one. The
+ * lifecycle and the frozen bundle are absent too: the freeze and the unfreeze
+ * write them, after their checks.
  */
 export const DeckMetaPatchSchema = z.object({
   status: PublicationStatusSchema.optional(),
-  lifecycle: LifecycleSchema.optional(),
   project: z.string().nullable().optional(),
-  // Each names a path segment of `/p/` or `/frozen/`, and the bundle a directory of `.frozen/`.
+  // A path segment of `/p/`.
   alias: DeckSlugSchema.nullable().optional(),
-  frozenBundle: DeckSlugSchema.nullable().optional(),
   unlisted: z.boolean().optional(),
   family: z.string().trim().min(1).max(120).nullable().optional(),
   variantLabel: VariantLabelSchema.nullable().optional(),

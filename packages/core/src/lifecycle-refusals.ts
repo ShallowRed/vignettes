@@ -1,5 +1,6 @@
-// Why the server refuses to freeze or unfreeze a deck: the two routes send the
-// code in the `data.reason` of a 409.
+// Why the server refuses to change the lifecycle of a deck or to give it a
+// name: the freeze, the unfreeze, the metadata patch and `content/push` send
+// the code in the `data.reason` of a 409.
 
 /** The refusals of a change of the lifecycle of a deck. */
 export const LIFECYCLE_REFUSALS = [

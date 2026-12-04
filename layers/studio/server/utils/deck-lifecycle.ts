@@ -1,5 +1,5 @@
 import type { Lifecycle } from '#shared/access'
-import type { DirectoryNames, FreezeRequest } from '#shared/presentations'
+import type { DirectoryEntryNames, FreezeRequest } from '#shared/presentations'
 import type { LifecycleRefusal } from '@vignettes/core/lifecycle-refusals'
 import type { H3Event } from 'h3'
 import type { DeckMetaRecord } from '../db/ports'
@@ -13,10 +13,11 @@ import { securityLog } from './security-log'
 import { deckDirectory, useDbContent, useDeckMeta, useVersionHistory } from './sources'
 
 /**
- * The freeze and the unfreeze of a deck, which write its `lifecycle` and its
- * `frozenBundle` after their checks. A freeze serves the deck from a
- * bundle already published, built from its published version; an unfreeze makes
- * it editable again and keeps its bundle for the next freeze.
+ * The freeze and the unfreeze of a deck, the one module that writes the
+ * `lifecycle` and the `frozenBundle` of an existing deck for a request. A
+ * freeze serves the deck from a bundle already published, built from its
+ * published version; an unfreeze makes it editable again and keeps its bundle
+ * for the next freeze.
  */
 
 /** What both routes answer. */
@@ -24,10 +25,6 @@ export interface LifecycleChange {
   slug: string
   lifecycle: Lifecycle
   frozenBundle: string | null
-}
-
-function refuse(reason: LifecycleRefusal, statusMessage: string): Error {
-  return createError({ statusCode: 409, statusMessage, data: { reason } })
 }
 
 async function untrashedDeck(slug: string): Promise<DeckMetaRecord> {
@@ -38,7 +35,7 @@ async function untrashedDeck(slug: string): Promise<DeckMetaRecord> {
 }
 
 /** The decks of the alias directory other than `slug`, the trashed ones included: a restore brings one back unchecked. */
-async function otherDirectoryNames(slug: string): Promise<DirectoryNames[]> {
+export async function otherDirectoryNames(slug: string): Promise<DirectoryEntryNames[]> {
   const [listed, trashed] = await Promise.all([deckDirectory.list(), useDeckMeta().listTrashed()])
   return [...listed, ...trashed.flatMap(deck => deck.alias ? [{ slug: deck.slug, alias: deck.alias, frozenBundle: deck.frozenBundle }] : [])]
     .filter(entry => entry.slug !== slug)
@@ -54,6 +51,12 @@ const REFUSAL_MESSAGES: Record<LifecycleRefusal, string> = {
   'not-frozen': 'The deck is not frozen',
   'changed': 'The deck changed while it was being frozen or unfrozen',
   'frozen': 'The deck is frozen',
+}
+
+/** The 409 of a refusal, its code in `data.reason`; `subject` names the deck in a batch. */
+export function lifecycleConflict(reason: LifecycleRefusal, subject?: string): Error {
+  const message = REFUSAL_MESSAGES[reason]
+  return createError({ statusCode: 409, statusMessage: subject ? `${subject}: ${message}` : message, data: { reason } })
 }
 
 export async function freezeDeck(event: H3Event, actor: Actor, slug: string, request: FreezeRequest): Promise<LifecycleChange> {
@@ -74,9 +77,9 @@ export async function freezeDeck(event: H3Event, actor: Actor, slug: string, req
   const hasStaticBucket = staticBase(useRuntimeConfig(event).app.cdnURL) !== undefined
   const refusal = freezeRefusal({ ...deck, publishedText }, target, bundle, await otherDirectoryNames(slug), hasStaticBucket)
   if (refusal)
-    throw refuse(refusal, REFUSAL_MESSAGES[refusal])
+    throw lifecycleConflict(refusal)
   if (!await useDeckMeta().setLifecycle(slug, { lifecycle: target, frozenBundle: bundle.name }, { lifecycle: deck.lifecycle, publishedVersion: version! }))
-    throw refuse('changed', REFUSAL_MESSAGES.changed)
+    throw lifecycleConflict('changed')
 
   securityLog(event, 'deck-lifecycle-change', { deck: slug, from: deck.lifecycle, to: target, bundle: bundle.name }, actorLabel(actor))
   return { slug, lifecycle: target, frozenBundle: bundle.name }
@@ -86,9 +89,9 @@ export async function unfreezeDeck(event: H3Event, actor: Actor, slug: string): 
   const deck = await untrashedDeck(slug)
   const refusal = unfreezeRefusal(deck)
   if (refusal)
-    throw refuse(refusal, REFUSAL_MESSAGES[refusal])
+    throw lifecycleConflict(refusal)
   if (!await useDeckMeta().setLifecycle(slug, { lifecycle: 'live' }, { lifecycle: deck.lifecycle }))
-    throw refuse('changed', REFUSAL_MESSAGES.changed)
+    throw lifecycleConflict('changed')
 
   securityLog(event, 'deck-lifecycle-change', { deck: slug, from: deck.lifecycle, to: 'live', bundle: deck.frozenBundle ?? null }, actorLabel(actor))
   return { slug, lifecycle: 'live', frozenBundle: deck.frozenBundle ?? null }

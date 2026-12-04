@@ -44,7 +44,7 @@ describe('the content routes', () => {
 
   it('push plans, then creates a deck from its frontmatter and the registry', async () => {
     const raw = '---\ntitle: Pushed\nstatus: public\n---\n\n# One'
-    const registry = { alias: 'pushed-alias', lifecycle: 'live', frozenBundle: null }
+    const registry = { alias: 'pushed-alias' }
     await expect(push(token({ body: { stubs: [stub('pushed', raw, { registry })], apply: false } })))
       .resolves
       .toEqual([{ slug: 'pushed', action: 'create', folderMissing: null }])
@@ -170,10 +170,46 @@ describe('the content routes', () => {
     expect(await useMediaIndex().decksFor('images/team/b.png')).toEqual(['illustrated'])
   })
 
-  it('push refuses an alias or a frozen bundle that is not a slug', async () => {
-    for (const registry of [{ alias: '../probe', lifecycle: 'frozen', frozenBundle: null }, { alias: 'probe', lifecycle: 'frozen', frozenBundle: '..' }])
-      await expect(push(token({ body: { stubs: [stub('probe', '# P', { registry })], apply: true } }))).rejects.toMatchObject({ statusCode: 400 })
+  it('push refuses an alias that is not a slug', async () => {
+    await expect(push(token({ body: { stubs: [stub('probe', '# P', { registry: { alias: '../probe' } })], apply: true } }))).rejects.toMatchObject({ statusCode: 400 })
     expect(await testRows().select('decks', { slug: 'probe' })).toEqual([])
+  })
+
+  it('push creates a live deck whatever its registry entry says, and writes no frozen bundle', async () => {
+    const registry = { alias: 'cold', lifecycle: 'frozen', frozenBundle: 'cold-2026' }
+    await push(token({ body: { stubs: [stub('cold', V1, { registry })], apply: true } }))
+    expect((await testRows().select('decks', { slug: 'cold' }))[0]).toMatchObject({ alias: 'cold', lifecycle: 'live', frozenBundle: null })
+  })
+
+  it('push leaves out a frozen or archived deck, its version and its alias', async () => {
+    await seedDeck(testRows(), 'iced', { lifecycle: 'frozen', alias: 'iced', frozenBundle: 'iced-2026' })
+    await seedDeck(testRows(), 'shelved', { lifecycle: 'archived' })
+    await expect(push(token({ body: { stubs: [stub('iced', V1, { registry: { alias: 'iced-v2' } }), stub('shelved', '# no title'), stub('fresh', V1)], apply: true } })))
+      .resolves
+      .toEqual([
+        { slug: 'iced', action: 'frozen', folderMissing: null },
+        { slug: 'shelved', action: 'frozen', folderMissing: null },
+        { slug: 'fresh', action: 'create', folderMissing: null },
+      ])
+    expect((await testRows().select('decks', { slug: 'iced' }))[0]).toMatchObject({ alias: 'iced', lifecycle: 'frozen', frozenBundle: 'iced-2026' })
+    expect(await testRows().select('deckVersions', { deckSlug: 'iced' })).toEqual([])
+    expect(await testRows().select('deckVersions', { deckSlug: 'shelved' })).toEqual([])
+  })
+
+  it('push refuses (409) an alias that brings into the directory a bundle name another deck answers to, in the batch or trashed', async () => {
+    // The alias of the first stub is the bundle name of the second.
+    const batch = [stub('first', V1, { registry: { alias: 'second' } }), stub('second', V1, { registry: { alias: 'second-alias' } })]
+    for (const apply of [false, true])
+      await expect(push(token({ body: { stubs: batch, apply } }))).rejects.toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
+    expect(await testRows().select('decks', { slug: 'first' })).toEqual([])
+
+    await seedDeck(testRows(), 'binned-talk', { alias: 'binned-talk', frozenBundle: 'talk', deletedAt: NOW })
+    await expect(push(token({ body: { stubs: [stub('talk', V1, { registry: { alias: 'talk' } })], apply: true } })))
+      .rejects
+      .toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
+    await expect(push(token({ body: { stubs: [stub('talk', V1)], apply: true } })))
+      .resolves
+      .toEqual([{ slug: 'talk', action: 'create', folderMissing: null }])
   })
 
   it('push refuses a plaintext access password', async () => {
