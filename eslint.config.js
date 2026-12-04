@@ -64,7 +64,7 @@ const YJS = { name: withSubpaths(['yjs']), message: 'In shared/, yjs belongs to 
 
 const MDC_HOME = ['packages/nuxt/**', 'nuxt.config.ts', 'layers/studio/src/mdc.config.ts', 'test/**']
 
-const EXTENSION_PACKAGES = ['schemas', 'storybook']
+const EXTENSION_PACKAGES = ['charts', 'schemas', 'storybook']
 function extensionPackage(own) {
   return {
     name: [
@@ -73,21 +73,27 @@ function extensionPackage(own) {
       repo('./packages/**'),
       ...['core', 'nuxt', own].map(dir => `!${repo(`./packages/${dir}/**`)}`),
     ],
-    message: 'An extension package (@vignettes/schemas, @vignettes/storybook) imports @vignettes/core and @vignettes/nuxt, and no other package of the repository: a component two extensions share belongs to @vignettes/nuxt or @vignettes/core.',
+    message: 'An extension package (@vignettes/charts, @vignettes/schemas, @vignettes/storybook) imports @vignettes/core and @vignettes/nuxt, and no other package of the repository: a component two extensions share belongs to @vignettes/nuxt or @vignettes/core.',
   }
 }
 
-// The files of @vignettes/storybook that the command line imports, through
-// @vignettes/storybook/extension: they run in Node, without Vue or Nuxt.
-const STORYBOOK_PURE_FILES = ['extension', 'story-url', 'story-check', 'components', 'component-attributes'].map(name => `packages/storybook/src/${name}.ts`)
-const STORYBOOK_PURE = {
-  name: ['**', ...['@vignettes/core/**', ...STORYBOOK_PURE_FILES.map(file => repo(`./${file}`))].map(name => `!${name}`)],
-  message: 'The files of @vignettes/storybook that the command line imports (extension.ts, story-url.ts, story-check.ts, components.ts, component-attributes.ts) import @vignettes/core and one another.',
+// The files of an extension package that the command line imports, through
+// its entry `./extension`: they run in Node, without Vue or Nuxt.
+function extensionPure(pkg, files) {
+  return {
+    files: files.map(name => `packages/${pkg}/src/${name}.ts`),
+    rule: {
+      name: ['**', ...['@vignettes/core/**', ...files.map(name => repo(`./packages/${pkg}/src/${name}.ts`))].map(name => `!${name}`)],
+      message: `The files of @vignettes/${pkg} that the command line imports (${files.map(name => `${name}.ts`).join(', ')}) import @vignettes/core and one another.`,
+    },
+  }
 }
+const STORYBOOK_PURE = extensionPure('storybook', ['extension', 'story-url', 'story-check', 'components', 'component-attributes'])
+const CHARTS_PURE = extensionPure('charts', ['extension', 'components', 'component-attributes'])
 
 const RENDER_MODULE = {
-  name: [...withSubpaths(['@vignettes/schemas', '@vignettes/storybook']), ...EXTENSION_PACKAGES.map(dir => repo(`./packages/${dir}/**`))],
-  message: 'The render module (@vignettes/nuxt) imports no extension package: @vignettes/schemas and @vignettes/storybook import it and register their components with registerDeckComponents of @vignettes/core/deck.',
+  name: [...withSubpaths(['@vignettes/charts', '@vignettes/schemas', '@vignettes/storybook']), ...EXTENSION_PACKAGES.map(dir => repo(`./packages/${dir}/**`))],
+  message: 'The render module (@vignettes/nuxt) imports no extension package: @vignettes/charts, @vignettes/schemas and @vignettes/storybook import it and register their components with registerDeckComponents of @vignettes/core/deck.',
 }
 
 const DRIVER_HOME = ['layers/studio/server/db/sqlite/**', 'layers/studio/server/db/postgres/**']
@@ -236,12 +242,12 @@ export default antfu({
   rules: {
     'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, extensionPackage(own)]],
   },
-})), {
-  files: STORYBOOK_PURE_FILES,
+})), ...[['storybook', STORYBOOK_PURE], ['charts', CHARTS_PURE]].map(([own, pure]) => ({
+  files: pure.files,
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, extensionPackage('storybook'), STORYBOOK_PURE]],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, extensionPackage(own), pure.rule]],
   },
-}, {
+})), {
   files: SDK_HOME,
   rules: {
     'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, STRUCTURED_YJS_BINDING]],

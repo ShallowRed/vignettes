@@ -16,7 +16,7 @@ const DRIVER = 'The adapters (server/db/sqlite/, server/db/postgres/) read and w
 const MDC = 'MDC is read by the render module'
 const SDK = 'The error tracking SDK is read in'
 const BINDING = 'a Yjs binding of another structure would hold a second source'
-const EXTENSION = 'An extension package (@vignettes/schemas, @vignettes/storybook)'
+const EXTENSION = 'An extension package (@vignettes/charts, @vignettes/schemas, @vignettes/storybook)'
 const RENDER = 'The render module (@vignettes/nuxt) imports no extension package'
 const SITE = 'The site reads three script modules of the studio layer'
 const CLI = '@vignettes/cli imports @vignettes/core'
@@ -24,6 +24,7 @@ const CLI_LAYERS = 'The CLI declares the answers it reads'
 const CLI_KEYRING = 'packages/cli/src/storage.ts loads @napi-rs/keyring'
 const CLI_FILES = 'packages/cli/src/files.ts reads the deck files'
 const STORYBOOK_PURE = 'The files of @vignettes/storybook that the command line imports'
+const CHARTS_PURE = 'The files of @vignettes/charts that the command line imports'
 
 function vue(script: string): string {
   return `<script setup lang="ts">\n${script}\n</script>\n\n<template>\n  <div />\n</template>\n`
@@ -58,6 +59,11 @@ const CASES: Array<[string, string, string | null]> = [
   ['packages/storybook/src/extension.ts', 'import { computed } from \'vue\'\n\nexport const y = computed\n', STORYBOOK_PURE],
   ['packages/storybook/src/extension.ts', 'import { splitSlides } from \'@vignettes/core/deck\'\nimport { buildStoryUrl } from \'./story-url.ts\'\n\nexport const y = [splitSlides, buildStoryUrl]\n', null],
   ['packages/nuxt/src/zz.ts', 'import * as schemas from \'@vignettes/schemas\'\n\nexport const y = schemas\n', RENDER],
+  ['packages/charts/src/zz.ts', 'import { CHART_COMPONENTS } from \'@vignettes/schemas/components\'\n\nexport const y = CHART_COMPONENTS\n', EXTENSION],
+  ['packages/charts/src/extension.ts', 'import { computed } from \'vue\'\n\nexport const y = computed\n', CHARTS_PURE],
+  ['packages/charts/src/component-attributes.ts', 'import { DECK_METADATA } from \'@vignettes/nuxt/injection-keys\'\n\nexport const y = DECK_METADATA\n', CHARTS_PURE],
+  ['packages/charts/src/components.ts', 'import { withAttributes } from \'@vignettes/core/deck\'\nimport { CHART_ATTRIBUTES } from \'./component-attributes.ts\'\n\nexport const y = [withAttributes, CHART_ATTRIBUTES]\n', null],
+  ['packages/nuxt/src/zz.ts', 'export const load = () => import(\'@vignettes/charts/extension\')\n', RENDER],
   ['packages/nuxt/src/zz.ts', 'export const load = () => import(\'../../storybook/src/module\')\n', RENDER],
   ['packages/nuxt/src/zz.ts', 'import { splitSlides } from \'@vignettes/core/deck\'\n\nexport const y = splitSlides\n', null],
   ['site/app/zz.vue', vue('import { useCatalog } from \'../../layers/studio/src/composables/useCatalog\'\n\nuseCatalog()'), SITE],
