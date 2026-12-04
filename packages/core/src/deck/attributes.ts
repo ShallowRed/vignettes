@@ -95,11 +95,15 @@ export function readAttribute(tag: string, name: string, value: unknown): Attrib
   let reading = { name, value }
   if (bound) {
     try {
-      reading = { name: bound, value: typeof value === 'string' ? JSON.parse(value, withoutObjectKeys) : value }
+      reading = { name: bound, value: JSON.parse(typeof value === 'string' ? value : JSON.stringify(value), withoutObjectKeys) }
     }
     catch {
       return { refused: 'binding' }
     }
+  }
+  // An object that a parser gives as it is, as Comark does, loses its prototype keys too.
+  else if (value !== null && typeof value === 'object') {
+    reading = { name, value: JSON.parse(JSON.stringify(value), withoutObjectKeys) }
   }
   const key = attributeKey(reading.name)
   const kind = urlKindOf(tag, reading.name)
@@ -116,7 +120,8 @@ export function readAttribute(tag: string, name: string, value: unknown): Attrib
  * Whether the attribute `name` of the component `tag`, which takes a text,
  * holds no text: written alone (`{ratio}`, which MDC reads as `true`), empty,
  * blank, or bound to a JSON value other than a text or a number. A `true`
- * reaches an attribute that `acceptsTrue`. The attributes a component does not
+ * reaches an attribute that `acceptsTrue`. An `object` attribute holds its
+ * value when it is an object or a list. The attributes a component does not
  * declare, and its `true`/`false` ones, always hold their value.
  */
 export function isValueless(tag: string, name: string, value: unknown): boolean {
@@ -124,6 +129,8 @@ export function isValueless(tag: string, name: string, value: unknown): boolean 
   const attribute = component && attributeNamed(component, name)
   if (!attribute || attribute.boolean || (attribute.acceptsTrue && value === true))
     return false
+  if (attribute.object)
+    return value === null || typeof value !== 'object'
   return typeof value === 'string' ? !value.trim() : typeof value !== 'number'
 }
 

@@ -1,6 +1,8 @@
 import type { MDCElement, MDCNode, MDCRoot } from '@nuxtjs/mdc'
-import { describe, expect, it } from 'vitest'
-import { keepKnownComponents, unknownComponents } from '../../packages/nuxt/src/runtime/utils/slide-rendering.ts'
+import { parseMarkdown } from '@nuxtjs/mdc/runtime'
+import { registerDeckComponents, resetDeckComponents } from '@vignettes/core/deck'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { keepKnownComponents, safeNodes, unknownComponents } from '../../packages/nuxt/src/runtime/utils/slide-rendering.ts'
 
 function el(tag: string, children: MDCNode[] = [], props: Record<string, unknown> = {}): MDCElement {
   return { type: 'element', tag, props, children }
@@ -66,5 +68,41 @@ describe('unknownComponents', () => {
   it('names once each component that keepKnownComponents replaces', () => {
     const tree = root(el('quote', [el('callout', [text('a')])]), el('p', [el('badge', [text('b')]), el('callout', [])]), el('svg', [el('path', [])]))
     expect(unknownComponents(tree, ['Quote'])).toEqual(['callout', 'badge'])
+  })
+})
+
+describe('safeNodes, an object attribute', () => {
+  beforeEach(() => registerDeckComponents([{
+    name: 'Demo',
+    attributes: [
+      { name: 'marks', object: true, description: { fr: 'Marques.', en: 'Marks.' } },
+      { name: 'data', object: true, description: { fr: 'Données.', en: 'Data.' } },
+      { name: 'alt', description: { fr: 'Texte.', en: 'Text.' } },
+    ],
+  }]))
+  afterEach(() => resetDeckComponents())
+
+  async function demoProps(markdown: string) {
+    const ast = await parseMarkdown(markdown)
+    const [demo] = safeNodes(ast.body.children)
+    return demo?.type === 'element' ? demo.props : undefined
+  }
+
+  it('gives the component the object that the YAML head writes', async () => {
+    expect(await demoProps('::Demo\n---\nalt: Poids\nmarks: [{ mark: barX, x: scripts }]\n---\n::'))
+      .toEqual({ alt: 'Poids', marks: [{ mark: 'barX', x: 'scripts' }] })
+  })
+
+  it('takes the prototype keys out of a bound text', async () => {
+    expect(await demoProps('::Demo{:marks=\'[{"__proto__": {"x": 1}, "constructor": {"x": 1}, "y": 2}]\'}\n::')).toEqual({ marks: [{ y: 2 }] })
+    expect(Object.prototype).not.toHaveProperty('x')
+  })
+
+  it('leaves out an object under a key written `:name`, which MDC writes `[object Object]`', async () => {
+    expect(await demoProps('::Demo\n---\n":data": { ok: 1 }\n---\n::')).toEqual({})
+  })
+
+  it('leaves out an object given to a text attribute, and a text given to an object attribute', async () => {
+    expect(await demoProps('::Demo\n---\nalt: { a: 1 }\nmarks: barX\n---\n::')).toEqual({})
   })
 })
