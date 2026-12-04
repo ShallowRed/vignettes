@@ -147,6 +147,10 @@ function deckIssue(problem: ListedDeckProblem, t: Translate, lang: string, docsU
         fix: legacyFix(problem, t),
       }
     }
+    case 'extension': {
+      const message = inLanguage(problem.message, lang)
+      return { ...place, short: message, message }
+    }
   }
 }
 

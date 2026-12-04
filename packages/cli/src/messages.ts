@@ -98,6 +98,8 @@ export function problemMessage(problem: DeckProblem): string {
       return `The deck holds more than ${MAX_DECK_LENGTH} characters, the longest deck an instance accepts.`
     case 'deck-body-too-large':
       return `The request that sends this deck weighs ${problem.bytes} bytes, more than the ${MAX_JSON_BODY_BYTES} bytes an instance reads.`
+    case 'extension':
+      return inLanguage(problem.message, 'en')
   }
 }
 

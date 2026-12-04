@@ -1,5 +1,7 @@
+import type { AddressRead } from '@vignettes/core/deck'
 import type { DECK_MARKDOWN, MEDIA_FILE, Route } from './api.ts'
 import type { FailedAnswer } from './push-plan.ts'
+import { isRefusedEmbedUrl } from '@vignettes/core/deck'
 import manifest from '../package.json' with { type: 'json' }
 import { ErrorBodySchema, ROUTE_REFUSED } from './api.ts'
 import { CliError } from './messages.ts'
@@ -176,6 +178,37 @@ export async function callMarkdown(route: typeof DECK_MARKDOWN, call: RemoteCall
 }
 
 /**
+ * The bytes of a body, read up to `limit`: undefined when its `Content-Length`
+ * or the body itself passes it, and the read stops there. A body cut before
+ * its end throws.
+ */
+async function limitedBody(response: Response, limit: number): Promise<Uint8Array | undefined> {
+  if (Number(response.headers.get('content-length') ?? 0) > limit) {
+    await response.body?.cancel()
+    return undefined
+  }
+  const chunks: Uint8Array[] = []
+  let size = 0
+  const reader = response.body?.getReader()
+  for (let read = await reader?.read(); read && !read.done; read = await reader!.read()) {
+    const { value } = read
+    size += value.length
+    if (size > limit) {
+      await reader!.cancel()
+      return undefined
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
+  }
+  return bytes
+}
+
+/**
  * The bytes of an uploaded image, read up to `limit`: an answer whose
  * `Content-Length` or whose body passes it gives `tooLarge`, and the read
  * stops there.
@@ -184,33 +217,71 @@ export async function callMedia(route: typeof MEDIA_FILE, call: RemoteCall, name
   const sent = await answered(route, call, { path: name, timeout: IMAGE_TIMEOUT_MS }, 'image/*')
   if (!sent.ok)
     return sent
-  const { response } = sent
-  if (Number(response.headers.get('content-length') ?? 0) > limit) {
-    await response.body?.cancel()
-    return { ok: true, answer: { tooLarge: true } }
-  }
-  const chunks: Uint8Array[] = []
-  let size = 0
+  let bytes
   try {
-    const reader = response.body?.getReader()
-    for (let read = await reader?.read(); read && !read.done; read = await reader!.read()) {
-      const { value } = read
-      size += value.length
-      if (size > limit) {
-        await reader!.cancel()
-        return { ok: true, answer: { tooLarge: true } }
-      }
-      chunks.push(value)
-    }
+    bytes = await limitedBody(sent.response, limit)
   }
   catch (error) {
     return { ok: false, failure: { kind: 'unreachable' }, detail: new CliError('instance-unreachable', call.origin, networkCode(error)).message }
   }
-  const bytes = new Uint8Array(size)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.length
+  return { ok: true, answer: bytes ? { bytes } : { tooLarge: true } }
+}
+
+const CHECK_TIMEOUT_MS = 10_000
+const CHECK_BODY_LIMIT = 5_000_000
+const CHECK_READS_AT_ONCE = 4
+
+/** Whether the command line reads an address a check names: `https:`, or `http:` to a host of `LOCAL_HTTP_HOSTS`. */
+function isCheckAddress(address: string): boolean {
+  const url = URL.parse(address)
+  return url?.protocol === 'https:' || (url?.protocol === 'http:' && !isRefusedEmbedUrl(address))
+}
+
+async function readCheckAddress(address: string, fetcher: typeof fetch): Promise<AddressRead> {
+  if (!isCheckAddress(address))
+    return { state: 'failed', reason: 'refused' }
+  let body
+  try {
+    const response = await fetcher(address, {
+      method: 'GET',
+      redirect: 'manual',
+      credentials: 'omit',
+      headers: { 'accept': 'application/json', 'user-agent': `vignettes-cli/${manifest.version}` },
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
+    })
+    if (!response.ok) {
+      await response.body?.cancel()
+      return { state: 'failed', reason: 'status' }
+    }
+    body = await limitedBody(response, CHECK_BODY_LIMIT)
   }
-  return { ok: true, answer: { bytes } }
+  catch {
+    return { state: 'failed', reason: 'network' }
+  }
+  if (!body)
+    return { state: 'failed', reason: 'too-large' }
+  try {
+    return { state: 'read', body: JSON.parse(new TextDecoder().decode(body)) }
+  }
+  catch {
+    return { state: 'failed', reason: 'not-json' }
+  }
+}
+
+/**
+ * Reads the addresses the checks of the extensions name, each once, four at
+ * a time: a `GET` without a token or a cookie, which follows no redirection,
+ * stops after 10 seconds and reads at most 5 MB of JSON. An address outside
+ * `https:`, and `http:` to a host of `LOCAL_HTTP_HOSTS`, is refused without a
+ * request.
+ */
+export async function readCheckAddresses(addresses: readonly string[], fetcher: typeof fetch = globalThis.fetch): Promise<Map<string, AddressRead>> {
+  const pending = [...new Set(addresses)]
+  const reads = new Map<string, AddressRead>()
+  const worker = async () => {
+    for (let address = pending.shift(); address !== undefined; address = pending.shift())
+      reads.set(address, await readCheckAddress(address, fetcher))
+  }
+  await Promise.all(Array.from({ length: CHECK_READS_AT_ONCE }, worker))
+  return reads
 }

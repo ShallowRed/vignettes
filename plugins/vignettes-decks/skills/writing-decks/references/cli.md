@@ -27,6 +27,8 @@ talk.md:31:1  warning  unknown-component  Unknown component “Callout”: the s
 
 Each line gives the file, the line and the column from 1, the severity, the code of the problem and its message. An error breaks or drops content, a warning changes what the author probably meant, an info asks for a cleanup without effect on the slide.
 
+A check that an extension adds may read addresses that a deck names, such as the address of an index file. `check` and `push` read them after the files and, for `push`, before the first request to the instance: each address once per command, four at a time, with a `GET` without a token or a cookie, over `https:`, or over `http:` to `localhost` and `127.0.0.1`. They follow no redirection, stop after 10 seconds and read at most 5 MB of JSON. None of the extensions built into the command line adds such a check.
+
 With `--json`, the standard output holds one JSON document, and the columns count from 0:
 
 ```json

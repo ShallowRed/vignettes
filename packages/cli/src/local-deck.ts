@@ -1,9 +1,10 @@
-import type { DeckProblem, LocalImageFact } from '@vignettes/core/deck'
+import type { DeckCheckRequest, DeckProblem, LocalImageFact } from '@vignettes/core/deck'
 import type { ImageType } from '@vignettes/core/media'
 import { basename } from 'node:path'
-import { checkDeck, checkDeckFiles, checkDeckWrite, deckImageSources, splitFrontmatter, withImageSources } from '@vignettes/core/deck'
+import { checkDeck, checkDeckFiles, checkDeckWrite, deckCheckProblems, deckCheckRequests, deckImageSources, splitFrontmatter, withImageSources } from '@vignettes/core/deck'
 import { mediaName } from '@vignettes/core/media'
 import { deckFolder, readDeck, readImage } from './files.ts'
+import { readCheckAddresses } from './remote.ts'
 
 /** A local image that an instance accepts, with the name it is uploaded under. */
 export interface LocalImage {
@@ -23,6 +24,8 @@ export interface LocalDeck {
   images: LocalImage[]
   /** The problems of `checkDeck`, `checkDeckFiles` and `checkDeckWrite`, in the order of the text. */
   problems: DeckProblem[]
+  /** What the checks of the extensions ask for the deck (`deckCheckRequests`). */
+  requests: DeckCheckRequest[]
 }
 
 /**
@@ -52,5 +55,17 @@ export async function readLocalDeck(file: string): Promise<LocalDeck> {
   }
   const { project } = splitFrontmatter(raw).data
   problems.push(...checkDeckWrite(sent, { slug: basename(file).replace(/\.md$/, ''), left, ...(typeof project === 'string' && { project }) }))
-  return { file, raw, sent, images, problems: problems.sort((a, b) => a.line - b.line || a.column - b.column) }
+  return { file, raw, sent, images, problems: problems.sort((a, b) => a.line - b.line || a.column - b.column), requests: deckCheckRequests(raw) }
+}
+
+/**
+ * The decks with the problems the checks of the extensions find, after one
+ * read of the addresses all the decks name (`readCheckAddresses`).
+ */
+export async function withCheckProblems(decks: readonly LocalDeck[], fetcher?: typeof fetch): Promise<LocalDeck[]> {
+  const reads = await readCheckAddresses(decks.flatMap(deck => deck.requests.flatMap(request => request.addresses)), fetcher)
+  return decks.map(deck => ({
+    ...deck,
+    problems: [...deck.problems, ...deckCheckProblems(deck.requests, reads)].sort((a, b) => a.line - b.line || a.column - b.column),
+  }))
 }

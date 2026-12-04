@@ -1,4 +1,5 @@
 import type { ImageType } from '../media.ts'
+import type { AddressRead, CheckFinding, DeckCheck, DeckMetadata, PlacedMediaReference } from './extensions.ts'
 import type { ImagePath, TextPlace } from './images.ts'
 import type { LayoutMention } from './layout.ts'
 import type { LegacyMention } from './legacy-forms.ts'
@@ -8,9 +9,10 @@ import type { DeckFileIssue } from './schema.ts'
 import { MAX_MEDIA_BYTES } from '../media.ts'
 import { isKnownTheme } from '../theme/tokens.ts'
 import { deckComponentNamed } from './components.ts'
+import { deckChecks } from './extensions.ts'
 import { frontmatterKeyLines, splitFrontmatter, unclosedFrontmatterLine } from './frontmatter.ts'
 import { deckImageSources, leftImagePaths, unreadImagePaths } from './images.ts'
-import { layoutMentions } from './layout.ts'
+import { layoutMentions, mediaReferences } from './layout.ts'
 import { legacyMentions } from './legacy-forms.ts'
 import { attributeMentions, componentAttributeIssues, componentMentions, malformedAttributeMentions, unclosedBlocks, writtenComponentNames } from './mentions.ts'
 import { readDeckFile } from './schema.ts'
@@ -64,6 +66,7 @@ export type DeckProblem
     | (Place & { check: 'deck-empty', severity: DeckProblemSeverity })
     | (Place & { check: 'deck-too-long', severity: DeckProblemSeverity })
     | (Place & { check: 'deck-body-too-large', severity: DeckProblemSeverity, bytes: number })
+    | (CheckFinding & { check: 'extension', severity: DeckProblemSeverity })
 
 /**
  * The checks of `checkDeckFiles` and `checkDeckWrite`, on the files of a deck
@@ -81,7 +84,7 @@ const LAYOUT_SEVERITIES: Record<LayoutMention['kind'], DeckProblemSeverity> = {
 }
 
 /** The checks of `checkDeck` other than the layout, which has a severity per case. */
-type TextCheck = Exclude<DeckProblem['check'], 'layout' | typeof DECK_FILE_CHECKS[number]>
+type TextCheck = Exclude<DeckProblem['check'], 'layout' | 'extension' | typeof DECK_FILE_CHECKS[number]>
 
 /** The severity of each check of `checkDeck`, which decides whether it blocks a publication. */
 const TEXT_SEVERITIES: Record<TextCheck, DeckProblemSeverity> = {
@@ -95,8 +98,8 @@ const TEXT_SEVERITIES: Record<TextCheck, DeckProblemSeverity> = {
   'unknown-component': 'warning',
 }
 
-/** The public name of each problem, by its check, and by its case for a layout. */
-export const PROBLEM_CODES: Record<Exclude<DeckProblem['check'], 'layout'>, string> & { layout: Record<LayoutMention['kind'], string> } = {
+/** The public name of each problem, by its check, and by its case for a layout; a check of an extension names its own codes. */
+export const PROBLEM_CODES: Record<Exclude<DeckProblem['check'], 'layout' | 'extension'>, string> & { layout: Record<LayoutMention['kind'], string> } = {
   'malformed': 'malformed',
   'component-attribute': 'component-attribute',
   'unclosed': 'unclosed',
@@ -128,6 +131,8 @@ export const PROBLEM_CODES: Record<Exclude<DeckProblem['check'], 'layout'>, stri
 }
 
 export function problemCode(problem: DeckProblem): string {
+  if (problem.check === 'extension')
+    return problem.code
   return problem.check === 'layout' ? PROBLEM_CODES.layout[problem.kind] : PROBLEM_CODES[problem.check]
 }
 
@@ -187,6 +192,39 @@ export function checkDeck(raw: string): DeckProblem[] {
     ...legacyMentions(raw).map(mention => ({ ...mention, check: 'legacy' as const, severity: TEXT_SEVERITIES.legacy })),
     ...componentMentions(raw, unknown).map(mention => ({ ...mention, check: 'unknown-component' as const, severity: TEXT_SEVERITIES['unknown-component'] })),
   ]
+  return problems.sort((a, b) => a.line - b.line || a.column - b.column)
+}
+
+/** What a check of an extension asks for a deck: the references of its scheme, the addresses to read, and the frontmatter. */
+export interface DeckCheckRequest {
+  check: DeckCheck
+  references: PlacedMediaReference[]
+  addresses: readonly string[]
+  meta: DeckMetadata
+}
+
+/** The requests of the registered checks that find references of their scheme in the text of a deck. */
+export function deckCheckRequests(raw: string): DeckCheckRequest[] {
+  const references = mediaReferences(raw)
+  const meta = splitFrontmatter(raw).data
+  return deckChecks().flatMap((check) => {
+    const own = references.filter(reference => reference.scheme === check.scheme)
+    return own.length ? [{ check, references: own, addresses: check.addresses(own, meta), meta }] : []
+  })
+}
+
+/**
+ * The problems the checks find in what the command line read at their
+ * addresses, each with the severity its check gives its code, in the order of
+ * the text. A code its check does not declare throws.
+ */
+export function deckCheckProblems(requests: readonly DeckCheckRequest[], reads: ReadonlyMap<string, AddressRead>): DeckProblem[] {
+  const problems = requests.flatMap(({ check, references, meta }) => check.problems(references, reads, meta).map((finding) => {
+    const severity = Object.hasOwn(check.codes, finding.code) ? check.codes[finding.code] : undefined
+    if (!severity)
+      throw new Error(`The check of the media scheme “${check.scheme}” gives the undeclared code “${finding.code}”.`)
+    return { ...finding, check: 'extension' as const, severity }
+  }))
   return problems.sort((a, b) => a.line - b.line || a.column - b.column)
 }
 

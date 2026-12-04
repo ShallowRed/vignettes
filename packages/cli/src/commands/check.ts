@@ -2,7 +2,7 @@ import type { DeckProblem, DeckProblemSeverity } from '@vignettes/core/deck'
 import type { CommandRun } from '../usage.ts'
 import { blockingProblems, problemCode } from '@vignettes/core/deck'
 import { registerKnownComponents } from '../components.ts'
-import { readLocalDeck } from '../local-deck.ts'
+import { readLocalDeck, withCheckProblems } from '../local-deck.ts'
 import { problemMessage } from '../messages.ts'
 import { EXIT_CODES } from '../output.ts'
 
@@ -43,13 +43,15 @@ function report(results: CheckResult[]): string {
 
 /**
  * Checks each file and its local images by `readLocalDeck`, after reading them
- * all: a file that cannot be read stops the command.
+ * all: a file that cannot be read stops the command. Then reads the addresses
+ * the checks of the extensions name, and adds their problems.
  */
-export const check: CommandRun = async ({ operands, output }) => {
+export const check: CommandRun = async ({ operands, output, fetch }) => {
   registerKnownComponents()
-  const decks = []
+  const read = []
   for (const file of operands)
-    decks.push(await readLocalDeck(file))
+    read.push(await readLocalDeck(file))
+  const decks = await withCheckProblems(read, fetch)
   const results = decks.map(({ file, problems }) => ({ file, problems: problems.map(checked) }))
   output.print(report(results))
   const failed = results.some(result => blockingProblems(result.problems).length > 0)
