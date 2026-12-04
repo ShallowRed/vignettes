@@ -6,10 +6,10 @@ import type { LineProblem, Problem } from './editor-problems'
 import { snippetCompletion } from '@codemirror/autocomplete'
 import { EditorState } from '@codemirror/state'
 import { Decoration, hoverTooltip, ViewPlugin } from '@codemirror/view'
-import { DECK_FILE_EXPECTED_TYPES, DECK_URL_MESSAGE, DeckMetaSchema, FRONTMATTER_EMBED_KEYS, frontmatterKeyLines, frontmatterLineCount, inLanguage, isFrontmatterUnclosed, isRefusedEmbedUrl, LEGACY_FRONTMATTER_KEYS, RevealConfigSchema, splitFrontmatter, unclosedFrontmatterLine } from '@vignettes/core/deck'
+import { DECK_FILE_EXPECTED_TYPES, DECK_URL_MESSAGE, deckMetaSchema, frontmatterEmbedKeys, frontmatterKeyLines, frontmatterLineCount, headerKeys, inLanguage, isFrontmatterUnclosed, isRefusedEmbedUrl, LEGACY_FRONTMATTER_KEYS, RevealConfigSchema, splitFrontmatter, unclosedFrontmatterLine } from '@vignettes/core/deck'
 import { isKnownTheme, knownThemes, resolveThemeName } from '@vignettes/core/theme'
 import { load, YAMLException } from 'js-yaml'
-import { DOCS_SECTIONS, FRONTMATTER_KEYS } from '../config/editor-reference'
+import { DOCS_SECTIONS, frontmatterKeyDescription, frontmatterKeys } from '../config/editor-reference'
 import { problemMarks, problemMessage } from './editor-problems'
 import { docsLink, referenceCard } from './editor-tooltip'
 
@@ -23,7 +23,7 @@ import { docsLink, referenceCard } from './editor-tooltip'
 export interface FrontmatterOptions {
   /** Folder slugs completable on `project:`. */
   projects?: readonly string[]
-  /** Interface language of the snippets. */
+  /** Interface language of the snippets and of the descriptions. */
   lang: string
   /** Published themes compiled with other theme packages than the studio's, marked on `theme:`. */
   staleThemes?: readonly string[]
@@ -49,14 +49,14 @@ const indentOf = (text: string) => text.length - text.trimStart().length
 /** The keys that a line at `indent` completes among: top-level, or its parent's children. */
 function fieldsAt(state: EditorState, line: number, indent: number): { fields: readonly FrontmatterKey[], parent?: FrontmatterKey } | null {
   if (indent === 0)
-    return { fields: FRONTMATTER_KEYS }
+    return { fields: frontmatterKeys() }
   for (let n = line - 1; n > 1; n--) {
     const text = state.doc.line(n).text
     if (!text.trim())
       continue
     if (indentOf(text) < indent) {
       const match = KEY_LINE_RE.exec(text)
-      const parent = match ? FRONTMATTER_KEYS.find(field => field.key === match[2]) : undefined
+      const parent = match ? frontmatterKeys().find(field => field.key === match[2]) : undefined
       return parent?.children ? { fields: parent.children, parent } : null
     }
   }
@@ -93,8 +93,8 @@ export function emptyValueKey(state: EditorState, pos: number): FrontmatterKey |
   return fieldsAt(state, line.number, match[1]!.length)?.fields.find(field => field.key === match[2])
 }
 
-function describe(field: FrontmatterKey, t: Translate): string {
-  const description = t(field.descriptionKey)
+function describe(field: FrontmatterKey, t: Translate, lang: string): string {
+  const description = frontmatterKeyDescription(field, t, lang)
   const value = field.defaultKey ? t(field.defaultKey) : field.default
   return value ? t('editor.frontmatter.describeWithDefault', { description, value }) : `${description}.`
 }
@@ -140,7 +140,7 @@ function completionSource(options: FrontmatterOptions) {
       .map(field => snippetCompletion(inLanguage(field.snippet, options.lang).replaceAll('\n', `\n${' '.repeat(indent)}`), {
         label: field.key,
         detail: field.values ? field.values.join(' | ') : field.children ? blockLabel : undefined,
-        info: describe(field, t),
+        info: describe(field, t, options.lang),
         type: 'property',
       }))
     return { from: line.from + indent, options: completions, validFor: /^[\w-]*$/ }
@@ -198,7 +198,8 @@ export function frontmatterProblems(state: EditorState, t: Translate, staleTheme
     })
     return problems
   }
-  const parsed = DeckMetaSchema.safeParse(data ?? {})
+  const parsed = deckMetaSchema().safeParse(data ?? {})
+  const embedKeys = frontmatterEmbedKeys()
   const schemaIssues = new Map(parsed.success ? [] : parsed.error.issues.map(issue => [issue.path.join('.'), issue]))
 
   for (const key of frontmatterKeyLines(state.doc.toString())) {
@@ -227,7 +228,7 @@ export function frontmatterProblems(state: EditorState, t: Translate, staleTheme
       }
       continue
     }
-    if (value && FRONTMATTER_EMBED_KEYS.includes(path.split('.')[0]!) && isRefusedEmbedUrl(unquote(value))) {
+    if (value && embedKeys.includes(path.split('.')[0]!) && isRefusedEmbedUrl(unquote(value))) {
       onValue('warning', t('editor.diagnostics.refusedEmbed'), t('editor.diagnostics.refusedEmbedShort', { line: n }))
       continue
     }
@@ -235,7 +236,7 @@ export function frontmatterProblems(state: EditorState, t: Translate, staleTheme
       // Under `reveal`, the deck passes the options `RevealConfigSchema` names,
       // more than the guide lists.
       const known = indent === 0
-        ? LEGACY_FRONTMATTER_KEYS.includes(name)
+        ? LEGACY_FRONTMATTER_KEYS.includes(name) || headerKeys().has(name)
         : scope?.parent?.key === 'reveal' && Object.hasOwn(RevealConfigSchema.shape, name)
       if (!known && scope)
         problems.push({ from: keyFrom, to: keyTo, severity: 'info', message: t('editor.frontmatter.unknownKey', { key: name }) })
@@ -298,7 +299,7 @@ function checks(t: Translate, staleThemes: readonly string[]): Extension {
 
 // ── Tooltip ─────────────────────────────────────────────────────────────────
 
-function tooltip(t: Translate, staleThemes: readonly string[], docsUrl: FrontmatterOptions['docsUrl']): Extension {
+function tooltip(t: Translate, lang: string, staleThemes: readonly string[], docsUrl: FrontmatterOptions['docsUrl']): Extension {
   return hoverTooltip((view, pos) => {
     const { state } = view
     const line = state.doc.lineAt(pos)
@@ -318,7 +319,7 @@ function tooltip(t: Translate, staleThemes: readonly string[], docsUrl: Frontmat
       above: true,
       create: () => {
         const dom = field
-          ? referenceCard({ syntax: field.key, description: describe(field, t), values: field.values }, t)
+          ? referenceCard({ syntax: field.key, description: describe(field, t, lang), values: field.values }, t)
           : document.createElement('div')
         dom.className = 'cm-source-tooltip'
         if (problem)
@@ -332,5 +333,5 @@ function tooltip(t: Translate, staleThemes: readonly string[], docsUrl: Frontmat
 }
 
 export function frontmatterGuide(options: FrontmatterOptions): { source: ReturnType<typeof completionSource>, extension: Extension } {
-  return { source: completionSource(options), extension: [checks(options.t, options.staleThemes ?? []), tooltip(options.t, options.staleThemes ?? [], options.docsUrl)] }
+  return { source: completionSource(options), extension: [checks(options.t, options.staleThemes ?? []), tooltip(options.t, options.lang, options.staleThemes ?? [], options.docsUrl)] }
 }

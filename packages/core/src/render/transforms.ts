@@ -1,12 +1,14 @@
-import type { MediaLayout, MediaPosition } from '../deck/layout.ts'
+import type { DeckMetadata } from '../deck/extensions.ts'
+import type { MediaLayout, MediaPosition, MediaType } from '../deck/layout.ts'
 import type { AssetRef, DeckModel, Slide } from '../deck/model.ts'
 import type { DeckMeta, ThemeBackgrounds } from '../deck/schema.ts'
+import { deckComponents } from '../deck/components.ts'
+import { mediaSchemes, parseMediaReference } from '../deck/extensions.ts'
 import { inferMediaType } from '../deck/layout.ts'
 import { surfaceLevel } from '../deck/model.ts'
-import { isDeckUrl } from '../deck/urls.ts'
+import { isDeckUrl, isRefusedEmbedUrl } from '../deck/urls.ts'
 import { getThemeTokens } from '../theme/tokens.ts'
 import { deckBrand } from './brand.ts'
-import { buildStoryUrl } from './storybook.ts'
 
 // Named, pure, composable transform steps over the deck model: media resolution,
 // background resolution, asset collection, and the pipeline runner.
@@ -26,26 +28,35 @@ export interface SlideMedia {
   previewImage?: string
 }
 
-/** The address a media pane loads: the story in the deck's Storybook, or `src`. */
-function mediaSource(media: MediaLayout, storybook?: string): string | undefined {
-  return media.story ? buildStoryUrl(storybook, media.story) : media.src
+/**
+ * The address a media pane loads and its type: the frame that the scheme of a
+ * media reference resolves, which the page must be able to load, or `src` with
+ * the type `inferMediaType` gives.
+ */
+function mediaSource(media: MediaLayout, meta: DeckMetadata): { src: string, type: MediaType } | undefined {
+  const reference = parseMediaReference(media.src)
+  if (!reference)
+    return media.src ? { src: media.src, type: inferMediaType(media.src, media.type) } : undefined
+  const src = mediaSchemes().find(scheme => scheme.name === reference.scheme)?.resolve(reference.id, meta)
+  return isDeckUrl(src, 'page') && !isRefusedEmbedUrl(src) ? { src, type: 'iframe' } : undefined
 }
 
 /**
- * The media pane of a slide. Returns null when the slide has no pane (no media,
- * or a media behind the text), or when its address is outside `isDeckUrl`.
+ * The media pane of a slide, whose media references resolve with the
+ * frontmatter `meta`. Returns null when the slide has no pane (no media, or a
+ * media behind the text), or when its address is outside `isDeckUrl`.
  */
 export function resolveSlideMedia(
   media: MediaLayout | undefined,
-  opts: { storybook?: string } = {},
+  meta: DeckMetadata = {},
 ): SlideMedia | null {
   if (!media || media.placement === 'behind')
     return null
-  const src = mediaSource(media, opts.storybook)
-  if (!src)
+  const source = mediaSource(media, meta)
+  if (!source)
     return null
 
-  const type = inferMediaType(src, media.type, Boolean(media.story))
+  const { src, type } = source
   if (!isDeckUrl(src, type === 'image' ? 'image' : 'page'))
     return null
   const scaled = type === 'iframe' && media.fit !== 'contain'
@@ -57,7 +68,7 @@ export function resolveSlideMedia(
     fit: media.fit,
     position: media.position,
     scaled,
-    // Without a lightbox, a scaled story embed is interactive in place.
+    // Without a lightbox, a scaled page is interactive in place.
     interactive: scaled && !media.lightbox,
     viewport: media.viewport,
     hasLightbox: media.lightbox,
@@ -65,6 +76,11 @@ export function resolveSlideMedia(
     previewLink: (media.lightbox && type === 'iframe') ? src : undefined,
     previewImage: (media.lightbox && type !== 'iframe') ? src : undefined,
   }
+}
+
+/** The name of the component whose `layout` key sends its references of `scheme` to `:layout`; undefined when none does. */
+export function mediaSchemeComponent(scheme: string): string | undefined {
+  return deckComponents().find(component => Object.values(component.layout?.references ?? {}).includes(scheme))?.name
 }
 
 /** The image a slide lays behind its text with `:layout{media="behind"}`, when its address is an image address. */
@@ -96,10 +112,10 @@ export function resolveSlideBackground(
   return typeof named === 'string' ? named : backgrounds.default
 }
 
-// Collect the external assets a deck's slides reference (storybook iframes,
-// layout media, backgrounds, the operator's logo) so a renderer can rebase them
-// all in one place.
-export function collectAssets(slides: Slide[], meta: Pick<DeckMeta, 'storybook' | 'theme' | 'backgrounds' | 'brand'>): AssetRef[] {
+// Collect the external assets a deck's slides reference (the frames and images
+// of the media panes, backgrounds, the operator's logo) so a renderer can
+// rebase them all in one place.
+export function collectAssets(slides: Slide[], meta: Pick<DeckMeta, 'theme' | 'backgrounds' | 'brand'> & DeckMetadata): AssetRef[] {
   const assets: AssetRef[] = []
   const seen = new Set<string>()
   const push = (kind: AssetRef['kind'], url: string | undefined, origin: string) => {
@@ -110,12 +126,9 @@ export function collectAssets(slides: Slide[], meta: Pick<DeckMeta, 'storybook' 
   }
 
   const visit = (slide: Slide, origin: string) => {
-    const media = resolveSlideMedia(slide.layout?.media, { storybook: meta.storybook })
+    const media = resolveSlideMedia(slide.layout?.media, meta)
     if (media) {
-      if (media.type === 'iframe')
-        push(slide.layout?.media?.story ? 'storybook' : 'iframe', media.src, origin)
-      else
-        push('image', media.src, origin)
+      push(media.type, media.src, origin)
     }
     push('image', resolveSlideBackground(slide, meta.theme, meta.backgrounds), `${origin}/background`)
     slide.verticalSlides?.forEach((vs, i) => visit(vs, `${origin}/v${i}`))

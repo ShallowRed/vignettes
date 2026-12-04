@@ -1,8 +1,10 @@
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
-import { deckAttributes, isDeckUrl, isRefusedEmbed, isRefusedEmbedUrl, isValueless, parseDeckMeta, readAttribute, readLayout, registerDeckComponents, resetDeckComponents, urlKindOf } from '@vignettes/core/deck'
-import { buildStoryUrl, EMBED_SANDBOX, embedSandbox, resolveSlideMedia } from '@vignettes/core/render'
+import { deckAttributes, isDeckUrl, isRefusedEmbed, isRefusedEmbedUrl, isValueless, parseDeckMeta, readAttribute, readLayout, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, urlKindOf } from '@vignettes/core/deck'
+import { EMBED_SANDBOX, embedSandbox, resolveSlideMedia } from '@vignettes/core/render'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { buildStoryUrl } from '../../packages/storybook/src/story-url.ts'
 
 describe('isDeckUrl', () => {
   it.each([
@@ -72,6 +74,9 @@ describe('isRefusedEmbedUrl', () => {
 })
 
 describe('the storybook frontmatter key', () => {
+  beforeEach(() => registerDeckExtension(STORYBOOK_EXTENSION))
+  afterEach(() => resetDeckExtensions())
+
   it('takes an address of the rule', () => {
     expect(parseDeckMeta({ storybook: 'https://storybook.example.com' }).valid).toBe(true)
   })
@@ -144,6 +149,9 @@ describe('readAttribute', () => {
 })
 
 describe('story and media addresses', () => {
+  beforeEach(() => registerDeckExtension(STORYBOOK_EXTENSION))
+  afterEach(() => resetDeckExtensions())
+
   it('builds no story address from a base outside the rule', () => {
     expect(buildStoryUrl('javascript:alert(1)', 'a--b')).toBeUndefined()
     expect(buildStoryUrl('https://sb.example', 'a--b')).toBe('https://sb.example/iframe.html?id=a--b&viewMode=story')
@@ -159,7 +167,7 @@ describe('story and media addresses', () => {
 
   it('gives no media for a story of a refused base or a refused source', () => {
     const media = (attributes: Record<string, unknown>) => readLayout({ media: 'right', ...attributes }).layout.media
-    expect(resolveSlideMedia(media({ story: 'a--b' }), { storybook: 'javascript:alert(1)' })).toBeNull()
+    expect(resolveSlideMedia(media({ src: 'story:a--b' }), { storybook: 'javascript:alert(1)' })).toBeNull()
     expect(resolveSlideMedia(media({ src: 'data:text/html,<script>alert(1)</script>' }))).toBeNull()
     expect(resolveSlideMedia(media({ src: '/a.png' }))?.src).toBe('/a.png')
   })

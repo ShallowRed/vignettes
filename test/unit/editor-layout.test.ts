@@ -1,8 +1,8 @@
 import type { TextStep } from '@vignettes/core/deck'
 import { history, undo } from '@codemirror/commands'
 import { EditorState } from '@codemirror/state'
-import { MEDIA_PLACEMENTS, MEDIA_SIZES, PLACEHOLDER_IMAGE, registerDeckComponents, resetDeckComponents, TEXT_STEPS } from '@vignettes/core/deck'
-import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
+import { MEDIA_PLACEMENTS, MEDIA_SIZES, PLACEHOLDER_IMAGE, registerDeckExtension, resetDeckExtensions, TEXT_STEPS } from '@vignettes/core/deck'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, describe, expect, it } from 'vitest'
 import { SKETCH_FRAME } from '../../layers/studio/src/config/editor-reference'
 import { blockedPlacements, layoutCandidates, placementSketch, proposalSteps, slideLayoutAt, slideLayoutChange, slideLayoutProposal, slideMediaAt, slidePlacementChange } from '../../layers/studio/src/utils/editor-layout'
@@ -38,7 +38,7 @@ describe('slideLayoutAt', () => {
 
   it('reads an annotation of the decks written before media and size in its current form', () => {
     const doc = '## Un\n\n:layout{name="media-right-xwide" story="a--b" previewWidth="1600"}\n'
-    expect(slideLayoutAt(at(doc, 1))).toMatchObject({ attributes: { media: 'right', size: '3/4', story: 'a--b', viewport: '1600' }, legacy: true })
+    expect(slideLayoutAt(at(doc, 1))).toMatchObject({ attributes: { media: 'right', size: '3/4', src: 'story:a--b', viewport: '1600' }, legacy: true })
   })
 })
 
@@ -87,7 +87,7 @@ describe('placementSketch', () => {
 })
 
 describe('the settings the panel measures', () => {
-  afterEach(() => resetDeckComponents())
+  afterEach(() => resetDeckExtensions())
 
   const BODY = '## Un\n\nTexte.\n\n![Une vue](/a.png)\n\n## Deux\n'
 
@@ -144,7 +144,7 @@ describe('the settings the panel measures', () => {
     expect(layoutCandidates(captioned).sizes).toEqual({})
     expect(Object.keys(layoutCandidates(captioned).steps)).toEqual([...TEXT_STEPS])
     expect(slideMediaAt(at('## Un\n\n:layout{src="/a.png"}\n\n![b](/b.png)\n', 1))?.proposable).toBe(false)
-    registerDeckComponents(STORYBOOK_COMPONENTS)
+    registerDeckExtension(STORYBOOK_EXTENSION)
     const twoMedia = at('## Un\n\n![a](/a.png)\n\n::StoryFrame{story="page--home"}\n::\n', 1)
     expect(slideMediaAt(twoMedia)?.proposable).toBe(false)
     expect(layoutCandidates(twoMedia).sizes).toEqual({})
@@ -160,6 +160,17 @@ describe('the settings the panel measures', () => {
 })
 
 describe('slidePlacementChange', () => {
+  afterEach(() => resetDeckExtensions())
+
+  it('moves a story of the body into :layout as a reference of its scheme, which takes no place behind the text', () => {
+    registerDeckExtension(STORYBOOK_EXTENSION)
+    const doc = '## Un\n\nTexte.\n\n::StoryFrame{story="page--home"}\n::\n'
+    expect(slideMediaAt(at(doc, 3))).toMatchObject({ source: 'body', kind: 'iframe', proposable: true })
+    expect(blockedPlacements(at(doc, 3))).toEqual({ behind: 'not-behind' })
+    expect(at(doc, 3).update(slidePlacementChange(at(doc, 3), 'right')).state.doc.toString())
+      .toBe('## Un\n\n:layout{media="right" src="story:page--home"}\n\nTexte.\n')
+  })
+
   it('moves a media of the body into :layout at the placement chosen', () => {
     const doc = '## Un\n\nTexte.\n\n![Une vue](/a.png)\n'
     expect(at(doc, 3).update(slidePlacementChange(at(doc, 3), 'left')).state.doc.toString())

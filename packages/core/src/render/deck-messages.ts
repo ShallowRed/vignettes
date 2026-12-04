@@ -1,6 +1,6 @@
 /**
  * The texts of the deck chrome (controls, loading veil, print overlay, enlarge
- * hints, an embed without a source, speaker view). They follow the language of the deck,
+ * hints, speaker view). They follow the language of the deck,
  * not the language of the host interface, and ship with the renderer so a
  * frozen bundle has them.
  */
@@ -35,7 +35,6 @@ export interface DeckMessages {
   zoomIn: string
   zoomReset: string
   close: string
-  storyMissing: string
   speakerViewLoading: string
   speakerUpcoming: string
   speakerTime: string
@@ -83,7 +82,6 @@ const FR: DeckMessages = {
   zoomIn: 'Zoom avant',
   zoomReset: 'Réinitialiser',
   close: 'Fermer',
-  storyMissing: 'Indiquez une story, avec la clé storybook dans l\'en-tête de la présentation, ou une adresse dans src.',
   speakerViewLoading: 'Chargement de la vue conférencier…',
   speakerUpcoming: 'Diapositive suivante',
   speakerTime: 'Temps',
@@ -129,7 +127,6 @@ const EN: DeckMessages = {
   zoomIn: 'Zoom in',
   zoomReset: 'Reset',
   close: 'Close',
-  storyMissing: 'Set a story, with the storybook key in the deck header, or an address in src.',
   speakerViewLoading: 'Loading the speaker view…',
   speakerUpcoming: 'Next slide',
   speakerTime: 'Time',

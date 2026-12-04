@@ -1,13 +1,15 @@
 import type { DeckProblem } from '@vignettes/core/deck'
 import { readdirSync, readFileSync } from 'node:fs'
-import { BLOCKING_CODES, blockingProblems, checkDeck, checkDeckFiles, checkDeckWrite, componentMentions, DeckWriteError, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, parserIdFor, prepareDeckWrite, PROBLEM_CODES, problemCode, registerDeckComponents, resetDeckComponents, splitFrontmatter, writtenComponentNames } from '@vignettes/core/deck'
+import { BLOCKING_CODES, blockingProblems, checkDeck, checkDeckFiles, checkDeckWrite, componentMentions, deckCheckProblems, deckCheckRequests, DeckWriteError, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, parserIdFor, prepareDeckWrite, PROBLEM_CODES, problemCode, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, splitFrontmatter, writtenComponentNames } from '@vignettes/core/deck'
 import { MAX_MEDIA_BYTES } from '@vignettes/core/media'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { listedFrontmatterProblems } from '../../layers/studio/src/utils/editor-frontmatter'
 import { PARSERS } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
 import { unknownDeckComponents } from '../../packages/nuxt/src/runtime/utils/slide-map.ts'
+import { DEMO_CHECK_EXTENSION } from './helpers/demo-check.ts'
 
 const placed = (problem: DeckProblem) => [problem.check, problem.severity, problem.line]
 
@@ -49,11 +51,13 @@ describe('checkDeck', () => {
   })
 
   it('places a frontmatter refusal on the line of its key, or of its nearest parent written on a line', () => {
+    registerDeckExtension(STORYBOOK_EXTENSION)
     const raw = '---\ntitle: A\nstorybook: "javascript:alert(1)"\nreveal:\n  width: large\n  dependencies:\n    - src: "data:text/javascript,x"\n---\n'
     expect(checkDeck(raw).map(problem => [...placed(problem), problem.check === 'frontmatter' && problem.key])).toEqual([
       ['frontmatter', 'error', 3, 'storybook'],
       ['frontmatter', 'error', 5, 'reveal.width'],
     ])
+    resetDeckExtensions()
   })
 
   it('places a missing title on the first line, an unreadable YAML block where the parser stops, and an unclosed block on its heading', () => {
@@ -101,6 +105,7 @@ describe('checkDeck', () => {
       'layout-missing-source',
       'layout-unused',
       'layout-behind-needs-image',
+      'layout-unknown-scheme',
       'legacy',
       'frontmatter',
       'unknown-component',
@@ -262,5 +267,37 @@ describe('the problems that block a publication', () => {
     expect(errors.length).toBeGreaterThan(0)
     for (const problem of errors)
       expect(BLOCKING_CODES).toContain(problemCode(problem))
+  })
+})
+
+describe('the checks of an extension (deckCheckRequests, deckCheckProblems)', () => {
+  const DEMO = DEMO_CHECK_EXTENSION
+  const raw = '---\ntitle: A\ndemo: https://index.example\n---\n\n## Un\n\n:layout{src="demo:b"}\n\n## Deux\n\n:layout{src="demo:a"}\n'
+
+  beforeEach(() => registerDeckExtension(DEMO))
+  afterEach(() => resetDeckExtensions())
+
+  it('asks each check with references of its scheme for its addresses, with the frontmatter', () => {
+    expect(deckCheckRequests(raw)).toEqual([{
+      check: DEMO.checks![0],
+      references: [{ scheme: 'demo', id: 'b', line: 8, column: 18, length: 1 }, { scheme: 'demo', id: 'a', line: 12, column: 18, length: 1 }],
+      addresses: ['https://index.example/index.json'],
+      meta: { title: 'A', demo: 'https://index.example' },
+    }])
+    expect(deckCheckRequests('---\ntitle: A\n---\n\n:layout{src="/a.png"}\n')).toEqual([])
+    expect(checkDeck(raw)).toEqual([])
+  })
+
+  it('gives the problems of what was read the severity of their code, in the order of the text', () => {
+    const requests = deckCheckRequests(raw)
+    const problems = deckCheckProblems(requests, new Map([['https://index.example/index.json', { state: 'read', body: ['b'] }]]))
+    expect(problems).toEqual([{ check: 'extension', severity: 'warning', code: 'demo-unknown', message: { fr: 'a inconnu', en: 'a unknown' }, line: 12, column: 18, length: 1 }])
+    expect(problemCode(problems[0]!)).toBe('demo-unknown')
+    expect(deckCheckProblems(requests, new Map([['https://index.example/index.json', { state: 'failed', reason: 'status' }]])).map(problem => [problem.severity, problem.line])).toEqual([['info', 8], ['info', 12]])
+  })
+
+  it('throws for a code its check does not declare', () => {
+    registerDeckExtension({ ...DEMO, checks: [{ ...DEMO.checks![0]!, codes: { 'demo-unchecked': 'info' } }] })
+    expect(() => deckCheckProblems(deckCheckRequests(raw), new Map([['https://index.example/index.json', { state: 'read', body: [] }]]))).toThrow(/demo-unknown/)
   })
 })

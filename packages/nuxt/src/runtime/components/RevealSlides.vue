@@ -6,7 +6,7 @@ import { deckThemeName } from '@vignettes/core/theme'
 import { computed, provide, resolveComponent } from 'vue'
 import { useSlideErrorBoundary } from '../composables/useSlideErrorBoundary.ts'
 import { useSlideIds } from '../composables/useSlideIds.ts'
-import { STORYBOOK_BASE } from '../config/injection-keys.ts'
+import { DECK_METADATA } from '../config/injection-keys.ts'
 import { proseComponents } from '../utils/prose-components.ts'
 import { getSlideClasses, knownComponentNames, resolveSlideBackground, slideKeys } from '../utils/slide-rendering.ts'
 
@@ -16,10 +16,10 @@ const { slideIdMap, getVerticalId } = useSlideIds(
   computed(() => props.presentationData?.slides ?? []),
 )
 
-// Share the deck's Storybook root so MDC components resolve a story id to a full iframe URL.
+// Share the frontmatter, which the components of the extensions read.
 provide(
-  STORYBOOK_BASE,
-  computed(() => props.presentationData?.metadata?.storybook),
+  DECK_METADATA,
+  computed(() => props.presentationData?.metadata ?? {}),
 )
 
 const keys = computed(() => slideKeys(props.presentationData?.slides ?? []))

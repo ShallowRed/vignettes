@@ -2,7 +2,7 @@ import type { LocalizedText } from './components.ts'
 import type { LegacyComponentName } from './layout.ts'
 import type { TextChange } from './text-edits.ts'
 import { frontmatterLineCount, splitFrontmatter } from './frontmatter.ts'
-import { layoutAnnotationChange, layoutAnnotations, layoutAnnotationValues, layoutSource, legacyComponentLayout, legacyComponentName, readLayout, writtenAttributes } from './layout.ts'
+import { layoutAnnotationChange, layoutAnnotations, layoutAnnotationValues, layoutSource, LEGACY_REFERENCE_ATTRIBUTES, legacyComponentLayout, legacyComponentName, readLayout, writtenAttributes } from './layout.ts'
 import { parserIdFor } from './parser.ts'
 import { COMPONENT_LINE_RE, walk } from './scan.ts'
 import { splitSlides } from './split.ts'
@@ -107,12 +107,12 @@ const COMPONENT_FORMS = {
 
 type ComponentFormId = LegacyComponentName
 
-export type LegacyFormId = FrontmatterFormId | ComponentFormId | 'layout'
+export type LegacyFormId = FrontmatterFormId | ComponentFormId | 'layout' | 'layout-story'
 
 export const LEGACY_FORMS: Readonly<Record<LegacyFormId, LegacyForm>> = {
   ...Object.fromEntries(Object.entries<KeyForm>(FRONTMATTER_FORMS).map(([key, { to, description, reach, announced }]) =>
     [key, withEnd({ written: key, ...(to ? { current: to.join('.') } : {}), description, reach, announced })])) as Record<FrontmatterFormId, LegacyForm>,
-  layout: withEnd({
+  'layout': withEnd({
     written: ':layout{name=…}',
     current: ':layout{media=… size=…}',
     description: {
@@ -121,6 +121,16 @@ export const LEGACY_FORMS: Readonly<Record<LegacyFormId, LegacyForm>> = {
     },
     reach: 'wide',
     announced: '2026-12-03',
+  }),
+  'layout-story': withEnd({
+    written: ':layout{story=…}',
+    current: ':layout{src="story:…"}',
+    description: {
+      fr: 'Écrire `src="story:…"`.',
+      en: 'Write `src="story:…"`.',
+    },
+    reach: 'wide',
+    announced: '2026-12-04',
   }),
   ...Object.fromEntries(Object.entries<Omit<LegacyForm, 'written' | 'readUntil'>>(COMPONENT_FORMS).map(([name, form]) => [name, withEnd({ written: `::${name}`, ...form })])) as Record<ComponentFormId, LegacyForm>,
 }
@@ -214,13 +224,26 @@ function frontmatterMentions(raw: string): LegacyMention[] {
   })
 }
 
+/**
+ * The earlier attributes of each `:layout` annotation: the attribute that
+ * wrote a media reference under `layout-story`, on that attribute, and the
+ * others under `layout`, on the annotation. Each mention converts the whole
+ * annotation.
+ */
 function layoutFormMentions(raw: string): LegacyMention[] {
   return layoutAnnotations(raw).flatMap((annotation) => {
     const values = layoutAnnotationValues(annotation)
-    if (!readLayout(values).issues.some(issue => issue.kind === 'legacy'))
+    const legacy = readLayout(values).issues.filter(issue => issue.kind === 'legacy').map(issue => issue.attribute)
+    if (!legacy.length)
       return []
-    const { line, column, length } = annotation
-    return [{ form: 'layout' as const, line, column, length, changes: [layoutAnnotationChange(raw, annotation, layoutSource(values))] }]
+    const changes = [layoutAnnotationChange(raw, annotation, layoutSource(values))]
+    const mentions: LegacyMention[] = []
+    if (legacy.some(attribute => !Object.hasOwn(LEGACY_REFERENCE_ATTRIBUTES, attribute)))
+      mentions.push({ form: 'layout', line: annotation.line, column: annotation.column, length: annotation.length, changes })
+    const reference = annotation.attributes.find(attribute => legacy.includes(attribute.name) && Object.hasOwn(LEGACY_REFERENCE_ATTRIBUTES, attribute.name))
+    if (reference)
+      mentions.push({ form: 'layout-story', line: annotation.line, column: reference.column, length: reference.length, changes })
+    return mentions
   })
 }
 

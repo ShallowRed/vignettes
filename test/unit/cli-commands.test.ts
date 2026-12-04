@@ -5,15 +5,19 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
-import { checkDeck, PROBLEM_CODES, problemCode } from '@vignettes/core/deck'
+import { checkDeck, deckChecks, PROBLEM_CODES, problemCode, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import catalog from '../../layers/studio/i18n/locales/en/catalog.json' with { type: 'json' }
 import editor from '../../layers/studio/i18n/locales/en/editor.json' with { type: 'json' }
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
+import { registerKnownComponents } from '../../packages/cli/src/components.ts'
 import { CliError, problemMessage } from '../../packages/cli/src/messages.ts'
 import { createOutput, EXIT_CODES, exitCodeOf, isInteractive } from '../../packages/cli/src/output.ts'
 import { PUSH_PROBLEM_CODES } from '../../packages/cli/src/push-plan.ts'
+import { readCheckAddresses } from '../../packages/cli/src/remote.ts'
 import { COMMANDS, COMMON_OPTIONS } from '../../packages/cli/src/usage.ts'
+import { runCommand } from './helpers/cli-run.ts'
+import { DEMO_CHECK_EXTENSION } from './helpers/demo-check.ts'
 
 const CLI = resolve('packages/cli/src/cli.ts')
 
@@ -362,7 +366,7 @@ const EDITOR_SENTENCES: [DeckProblem, string, Record<string, string>][] = [
   ...([['unknown', 'attributeUnknown'], ['false-text', 'attributeFalseText'], ['no-value', 'attributeNoValue'], ['missing', 'attributeMissing']] as const).map(([kind, key]) => [{ ...place, check: 'component-attribute', severity: 'warning', kind, component: 'Columns', name: 'gap' }, key, { component: 'Columns', name: 'gap' }] as [DeckProblem, string, Record<string, string>]),
   [{ ...place, check: 'unclosed', severity: 'error', name: 'Columns', colons: '::' }, 'unclosedBlock', { name: 'Columns', colons: '::' }],
   ...([['url', 'refusedUrl'], ['binding', 'refusedBinding'], ['http', 'refusedEmbed']] as const).map(([reason, key]) => [{ ...place, check: 'refused', severity: 'error', name: 'src', reason }, key, {}] as [DeckProblem, string, Record<string, string>]),
-  ...([['unknown-attribute', 'layoutUnknownAttribute'], ['invalid-value', 'layoutInvalidValue'], ['missing-source', 'layoutMissingSource'], ['unused', 'layoutUnused'], ['behind-needs-image', 'layoutBehindNeedsImage']] as const).map(([kind, key]) => [{ ...place, check: 'layout', severity: 'warning', kind, attribute: 'size' }, key, { name: 'size' }] as [DeckProblem, string, Record<string, string>]),
+  ...([['unknown-attribute', 'layoutUnknownAttribute'], ['invalid-value', 'layoutInvalidValue'], ['missing-source', 'layoutMissingSource'], ['unused', 'layoutUnused'], ['behind-needs-image', 'layoutBehindNeedsImage'], ['unknown-scheme', 'layoutUnknownScheme']] as const).map(([kind, key]) => [{ ...place, check: 'layout', severity: 'warning', kind, attribute: 'size' }, key, { name: 'size' }] as [DeckProblem, string, Record<string, string>]),
 ]
 
 // Keys whose second sentence is a help of the screen of the studio: the command
@@ -399,6 +403,7 @@ describe('the sentences of the problems (packages/cli/src/messages.ts)', () => {
   })
 
   it('writes no text of the YAML parser or of the schema, and “front matter” in two words', () => {
+    registerKnownComponents()
     const raws = ['---\ntitle: A\n\n# B\n\n---\n', '---\ntitle: [A\n---\n', '---\nlang: fr\n---\n', '---\ntitle: A\nstorybook: "javascript:x"\nreveal:\n  width: large\nstatus: x\ncode: [1]\n---\n']
     const problems = raws.flatMap(raw => checkDeck(raw)).filter(problem => problem.check === 'frontmatter')
     expect(new Set(problems.map(problem => problem.check === 'frontmatter' && problem.reason))).toEqual(new Set(['unclosed', 'unreadable', 'no-title', 'address', 'value']))
@@ -415,10 +420,105 @@ describe('the sentences of the problems (packages/cli/src/messages.ts)', () => {
     expect(codes.filter(code => !compared.includes(code)).sort()).toEqual(CLI_SENTENCES)
   })
 
-  it('lists every code of PROBLEM_CODES and of PUSH_PROBLEM_CODES in the README', () => {
-    const codes = [...Object.values(PROBLEM_CODES).flatMap(code => typeof code === 'string' ? [code] : Object.values(code)), ...Object.keys(PUSH_PROBLEM_CODES)]
+  it('lists every code of PROBLEM_CODES, of PUSH_PROBLEM_CODES and of the checks of the known extensions in the README', () => {
+    registerKnownComponents()
+    const codes = [...Object.values(PROBLEM_CODES).flatMap(code => typeof code === 'string' ? [code] : Object.values(code)), ...Object.keys(PUSH_PROBLEM_CODES), ...deckChecks().flatMap(check => Object.keys(check.codes))]
     const section = readFileSync(resolve('packages/cli/README.md'), 'utf8').split('## Codes of the problems')[1]!.split('\n## ')[0]!
     const listed = section.split('\n').filter(line => line.startsWith('- ')).flatMap(line => [...line.slice(0, line.indexOf(':')).matchAll(/`([^`]+)`/g)].map(match => match[1]))
     expect(listed.sort()).toEqual(codes.sort())
+  })
+})
+
+describe('the reading of the addresses of the checks (packages/cli/src/remote.ts)', () => {
+  const INDEX = 'https://index.example/index.json'
+
+  function server(answer: (url: string) => Response | Promise<Response>) {
+    const calls: { url: string, init: RequestInit }[] = []
+    const fetch: typeof globalThis.fetch = async (input, init = {}) => {
+      calls.push({ url: String(input), init })
+      return answer(String(input))
+    }
+    return { fetch, calls }
+  }
+
+  it('reads each address once, with a GET without a token or a cookie, and follows no redirection', async () => {
+    const { fetch, calls } = server(() => Response.json(['a']))
+    const reads = await readCheckAddresses([INDEX, INDEX, 'http://localhost:6006/index.json'], fetch)
+    expect(Object.fromEntries(reads)).toEqual({ [INDEX]: { state: 'read', body: ['a'] }, 'http://localhost:6006/index.json': { state: 'read', body: ['a'] } })
+    expect(calls.map(call => call.url).sort()).toEqual(['http://localhost:6006/index.json', INDEX])
+    for (const { init } of calls) {
+      expect(init).toMatchObject({ method: 'GET', redirect: 'manual', credentials: 'omit' })
+      expect(Object.keys(init.headers as Record<string, string>).filter(name => /^(?:authorization|cookie)$/i.test(name))).toEqual([])
+    }
+  })
+
+  it('refuses without a request an address outside https: and http: to the local hosts', async () => {
+    const { fetch, calls } = server(() => Response.json([]))
+    const addresses = ['http://example.com/index.json', 'ftp://index.example/index.json', '/index.json', 'javascript:alert(1)']
+    const reads = await readCheckAddresses(addresses, fetch)
+    expect(addresses.map(address => reads.get(address))).toEqual(addresses.map(() => ({ state: 'failed', reason: 'refused' })))
+    expect(calls).toEqual([])
+  })
+
+  it.each([
+    ['a redirection', () => new Response(null, { status: 302, headers: { location: 'https://elsewhere.example/' } }), 'status'],
+    ['an error status', () => new Response('no', { status: 500 }), 'status'],
+    ['a body that is not JSON', () => new Response('<html>'), 'not-json'],
+    ['a Content-Length above 5 MB', () => new Response('[]', { headers: { 'content-length': String(5_000_001) } }), 'too-large'],
+    ['a body above 5 MB', () => new Response(`"${'a'.repeat(5_000_000)}"`), 'too-large'],
+    ['a network error', () => Promise.reject(new TypeError('fetch failed')), 'network'],
+  ] as [string, () => Response | Promise<Response>, string][])('gives the reason of %s', async (_, answer, reason) => {
+    const { fetch } = server(answer)
+    expect((await readCheckAddresses([INDEX], fetch)).get(INDEX)).toEqual({ state: 'failed', reason })
+  })
+
+  it('reads four addresses at a time', async () => {
+    let open = 0
+    let most = 0
+    const { fetch } = server(async () => {
+      most = Math.max(most, ++open)
+      await new Promise(resolve => setTimeout(resolve, 5))
+      open--
+      return Response.json([])
+    })
+    await readCheckAddresses(Array.from({ length: 9 }, (_, index) => `https://index.example/${index}.json`), fetch)
+    expect(most).toBe(4)
+  })
+
+  it('reads the address of the decks of a check command once, and reports what the check finds', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'vignettes-reads-'))
+    registerDeckExtension(DEMO_CHECK_EXTENSION)
+    try {
+      const deck = (id: string) => `---\ntitle: A\ndemo: https://index.example\n---\n\n# B\n\n:layout{src="demo:${id}"}\n`
+      writeFileSync(join(folder, 'first.md'), deck('a'))
+      writeFileSync(join(folder, 'second.md'), deck('b'))
+      const { fetch, calls } = server(() => Response.json(['a']))
+      const run = await runCommand('check', { operands: [join(folder, 'first.md'), join(folder, 'second.md')], fetch, options: { json: true } })
+      expect(calls.map(call => call.url)).toEqual([INDEX])
+      expect(run.code).toBe(EXIT_CODES.success)
+      expect(JSON.parse(run.stdout).results.map((result: { problems: unknown[] }) => result.problems)).toEqual([[], [{ line: 8, column: 18, severity: 'warning', code: 'demo-unknown', message: 'b unknown' }]])
+    }
+    finally {
+      resetDeckExtensions()
+      rmSync(folder, { recursive: true })
+    }
+  })
+
+  it('reads the index of the Storybook of the decks once, and reports a story it does not list', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'vignettes-stories-'))
+    try {
+      const deck = (id: string) => `---\ntitle: A\nstorybook: https://sb.example/\n---\n\n# B\n\n:layout{src="story:${id}"}\n`
+      writeFileSync(join(folder, 'first.md'), deck('button--primary'))
+      writeFileSync(join(folder, 'second.md'), deck('button--gone'))
+      const { fetch, calls } = server(() => Response.json({ v: 5, entries: { 'button--primary': { id: 'button--primary', type: 'story' } } }))
+      const run = await runCommand('check', { operands: [join(folder, 'first.md'), join(folder, 'second.md')], fetch, options: { json: true } })
+      expect(calls.map(call => call.url)).toEqual(['https://sb.example/index.json'])
+      expect(run.code).toBe(EXIT_CODES.success)
+      expect(JSON.parse(run.stdout).results.map((result: { problems: { code: string }[] }) => result.problems.map(problem => problem.code))).toEqual([[], ['story-unknown']])
+    }
+    finally {
+      resetDeckExtensions()
+      rmSync(folder, { recursive: true })
+    }
   })
 })

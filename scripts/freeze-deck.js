@@ -12,6 +12,8 @@ import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import process from 'node:process'
+import { mediaReferences, registerDeckExtension } from '@vignettes/core/deck'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 
 const args = process.argv.slice(2)
 const positional = args.filter(a => !a.startsWith('--'))
@@ -36,22 +38,12 @@ if (!existsSync(indexPath)) {
   process.exit(1)
 }
 
-// Both the MDC layout annotation and <StoryFrame> carry the id in story="…",
-// so one pattern covers both. De-duplicated, first-seen order.
+// The ids of the `story` references of `:layout` and of the components that
+// embed a story, in either form of `:layout`. De-duplicated, first-seen order.
 function extractStoryIds(markdown) {
-  const ids = []
-  const seen = new Set()
-  const re = /\bstory=["']([^"']+)["']/g
-  let m = re.exec(markdown)
-  while (m !== null) {
-    const id = m[1]
-    if (!seen.has(id)) {
-      seen.add(id)
-      ids.push(id)
-    }
-    m = re.exec(markdown)
-  }
-  return ids
+  registerDeckExtension(STORYBOOK_EXTENSION)
+  const ids = mediaReferences(markdown).filter(reference => reference.scheme === 'story').map(reference => reference.id)
+  return [...new Set(ids)]
 }
 
 const deck = await readFile(deckPath, 'utf-8')

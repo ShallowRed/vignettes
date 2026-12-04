@@ -8,8 +8,6 @@ export interface PresentationMeta {
   lang?: string
   theme?: string
   backgrounds?: ThemeBackgrounds
-  // Published Storybook root (no trailing `iframe.html`); resolves `:layout{story=…}` iframes.
-  storybook?: string
   // 'separator' (the default) splits by --- / ----; 'heading' splits by H1/H2/H3.
   parser?: ParserId
 }

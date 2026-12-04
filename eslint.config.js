@@ -77,6 +77,14 @@ function extensionPackage(own) {
   }
 }
 
+// The files of @vignettes/storybook that the command line imports, through
+// @vignettes/storybook/extension: they run in Node, without Vue or Nuxt.
+const STORYBOOK_PURE_FILES = ['extension', 'story-url', 'story-check', 'components', 'component-attributes'].map(name => `packages/storybook/src/${name}.ts`)
+const STORYBOOK_PURE = {
+  name: ['**', ...['@vignettes/core/**', ...STORYBOOK_PURE_FILES.map(file => repo(`./${file}`))].map(name => `!${name}`)],
+  message: 'The files of @vignettes/storybook that the command line imports (extension.ts, story-url.ts, story-check.ts, components.ts, component-attributes.ts) import @vignettes/core and one another.',
+}
+
 const RENDER_MODULE = {
   name: [...withSubpaths(['@vignettes/schemas', '@vignettes/storybook']), ...EXTENSION_PACKAGES.map(dir => repo(`./packages/${dir}/**`))],
   message: 'The render module (@vignettes/nuxt) imports no extension package: @vignettes/schemas and @vignettes/storybook import it and register their components with registerDeckComponents of @vignettes/core/deck.',
@@ -135,7 +143,7 @@ const CLI_HOMES = {
 const CLI_ENV_MESSAGE = 'packages/cli/src/cli.ts reads the environment and passes the values as arguments.'
 const CLI_OUTPUT_MESSAGE = 'packages/cli/src/output.ts writes the standard output and sets the exit code.'
 const CLI_KEYRING_MESSAGE = 'packages/cli/src/storage.ts loads @napi-rs/keyring, with import() when a command needs a secret, so that check runs without it.'
-const CLI_FETCH_MESSAGE = 'packages/cli/src/remote.ts calls the instances.'
+const CLI_FETCH_MESSAGE = 'packages/cli/src/remote.ts calls the instances and the addresses of the checks.'
 const CLI_FILES_MESSAGE = 'packages/cli/src/files.ts reads the deck files and the images, writes the pulled files, and reads and writes the state file.'
 
 function cliBoundaries(home) {
@@ -147,8 +155,8 @@ function cliBoundaries(home) {
       // storage.ts keeps config.json and credentials.json.
       ...(home === 'files' || home === 'storage' ? [] : [{ name: ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'], message: CLI_FILES_MESSAGE }]),
       {
-        name: ['**', ...['@vignettes/core/**', '@vignettes/schemas/components', '@vignettes/storybook/components', 'zod', 'node:*', 'node:*/**', '@clack/prompts', '@napi-rs/keyring', repo('./packages/cli/**')].map(name => `!${name}`)],
-        message: '@vignettes/cli imports @vignettes/core, @vignettes/schemas/components, @vignettes/storybook/components, zod, the node: modules and its own files.',
+        name: ['**', ...['@vignettes/core/**', '@vignettes/schemas/components', '@vignettes/storybook/extension', 'zod', 'node:*', 'node:*/**', '@clack/prompts', '@napi-rs/keyring', repo('./packages/cli/**')].map(name => `!${name}`)],
+        message: '@vignettes/cli imports @vignettes/core, @vignettes/schemas/components, @vignettes/storybook/extension, zod, the node: modules and its own files.',
       },
     ]],
     // node/no-restricted-import has no importNames: the names of node:process stay here.
@@ -229,6 +237,11 @@ export default antfu({
     'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, extensionPackage(own)]],
   },
 })), {
+  files: STORYBOOK_PURE_FILES,
+  rules: {
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, extensionPackage('storybook'), STORYBOOK_PURE]],
+  },
+}, {
   files: SDK_HOME,
   rules: {
     'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, STRUCTURED_YJS_BINDING]],

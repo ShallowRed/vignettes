@@ -41,11 +41,11 @@ export function mergeRevealConfig(config?: Partial<RevealConfig>): RevealConfig 
   return { ...DEFAULT_REVEAL_CONFIG, ...(config || {}) }
 }
 
-// `sandbox` value for embedded story/app iframes of another site. Each flag lets
+// `sandbox` value for embedded page/app iframes of another site. Each flag lets
 // the embedded page do one thing:
-// - `allow-scripts`: a story or an app runs its script;
+// - `allow-scripts`: a page or an app runs its script;
 // - `allow-same-origin`: the page keeps the origin of its site, so its storage,
-//   its cookies and the requests Storybook makes for its own index work;
+//   its cookies and the requests it makes to its own site work;
 // - `allow-forms`: an app submits its forms;
 // - `allow-popups allow-popups-to-escape-sandbox`: a link that opens a new tab
 //   opens an ordinary one;

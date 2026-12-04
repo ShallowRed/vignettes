@@ -50,6 +50,7 @@ const LAYOUT_MESSAGES: Record<LayoutMention['kind'], string> = {
   'missing-source': 'editor.diagnostics.layoutMissingSource',
   'unused': 'editor.diagnostics.layoutUnused',
   'behind-needs-image': 'editor.diagnostics.layoutBehindNeedsImage',
+  'unknown-scheme': 'editor.diagnostics.layoutUnknownScheme',
 }
 
 const SEVERITY_RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 }
@@ -145,6 +146,10 @@ function deckIssue(problem: ListedDeckProblem, t: Translate, lang: string, docsU
         }),
         fix: legacyFix(problem, t),
       }
+    }
+    case 'extension': {
+      const message = inLanguage(problem.message, lang)
+      return { ...place, short: message, message }
     }
   }
 }

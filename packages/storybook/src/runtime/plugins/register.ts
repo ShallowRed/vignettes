@@ -1,7 +1,7 @@
 import { defineNuxtPlugin } from '#imports'
-import { registerDeckComponents } from '@vignettes/core/deck'
-import { STORYBOOK_COMPONENTS } from '../../components.ts'
+import { registerDeckExtension } from '@vignettes/core/deck'
+import { STORYBOOK_EXTENSION } from '../../extension.ts'
 
 export default defineNuxtPlugin(() => {
-  registerDeckComponents(STORYBOOK_COMPONENTS)
+  registerDeckExtension(STORYBOOK_EXTENSION)
 })

@@ -1,7 +1,7 @@
 import { DECK_ASSET_PREFIXES } from '../deck-assets.ts'
 
 /**
- * The addresses a deck may give, for a link, a frame, an image or its Storybook.
+ * The addresses a deck may give, for a link, a frame, an image or a key of its frontmatter.
  * The schema, the parsers, the renderer and the editor apply this one rule. A
  * deck places its addresses in the page of the studio, so a scheme that runs
  * script there (`javascript:`, `vbscript:`, a `data:` document) and an address
@@ -49,7 +49,7 @@ export function isDeckUrl(value: unknown, kind: DeckUrlKind = 'page'): value is 
 
 /**
  * The hosts a deck may load a frame, an image or a media from over `http:`:
- * the presenter's machine, such as a Storybook in development. The policy of
+ * the presenter's machine, such as a design system served in development. The policy of
  * the studio's pages takes every other host over `https:` only.
  */
 export const LOCAL_HTTP_HOSTS: readonly string[] = ['localhost', '127.0.0.1']

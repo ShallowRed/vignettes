@@ -2,10 +2,10 @@ import type { Slide } from '@vignettes/core/deck'
 import type { PptxFont, PptxImage, PptxStyle } from '@vignettes/pptx'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { componentKey, deckComponentNamed, NOTES_COMPONENT, parserIdFor, registerDeckComponents, resetDeckComponents, splitFrontmatter } from '@vignettes/core/deck'
+import { componentKey, deckComponentNamed, NOTES_COMPONENT, parserIdFor, registerDeckComponents, registerDeckExtension, resetDeckExtensions, splitFrontmatter } from '@vignettes/core/deck'
 import { NATIVE_COMPONENTS, writePptx } from '@vignettes/pptx'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
-import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import JSZip from 'jszip'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PARSERS } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
@@ -21,7 +21,7 @@ const REFUSED = 'python.org'
 
 beforeAll(() => {
   registerDeckComponents(SCHEMA_COMPONENTS)
-  registerDeckComponents(STORYBOOK_COMPONENTS)
+  registerDeckExtension(STORYBOOK_EXTENSION)
 })
 
 // The writer reaches no resource: any request fails the test.
@@ -36,7 +36,7 @@ beforeEach(() => {
   })
 })
 afterEach(() => vi.unstubAllGlobals())
-afterAll(() => resetDeckComponents())
+afterAll(() => resetDeckExtensions())
 
 interface Written {
   meta: Record<string, unknown>
@@ -213,6 +213,7 @@ describe('writePptx', () => {
     const all = (await Promise.all(Object.keys(zip.files).filter(path => /^ppt\/slides\/(?:_rels\/)?slide\d+\.xml(?:\.rels)?$/.test(path)).map(path => zip.file(path)!.async('string')))).join('\n')
     expect(xmlText(all)).toContain('Schéma de cartes')
     expect(all).toContain('https://storybook.example.org/iframe.html?id=compositions-job-board--in-progress')
+    expect(xmlText(all)).toContain('Écran Storybook')
     expect(xmlText(all)).toContain('Le logo d\'un site qui refuse la lecture par un autre site')
     expect(all).toContain('https://www.python.org/static/img/python-logo.png')
     expect(loaded).toContain('https://studio.example/images/placeholder.svg')

@@ -23,6 +23,7 @@ const CLI = '@vignettes/cli imports @vignettes/core'
 const CLI_LAYERS = 'The CLI declares the answers it reads'
 const CLI_KEYRING = 'packages/cli/src/storage.ts loads @napi-rs/keyring'
 const CLI_FILES = 'packages/cli/src/files.ts reads the deck files'
+const STORYBOOK_PURE = 'The files of @vignettes/storybook that the command line imports'
 
 function vue(script: string): string {
   return `<script setup lang="ts">\n${script}\n</script>\n\n<template>\n  <div />\n</template>\n`
@@ -53,6 +54,9 @@ const CASES: Array<[string, string, string | null]> = [
   ['packages/schemas/src/zz.ts', 'import * as api from \'../../cli/src/api\'\n\nexport const y = api\n', EXTENSION],
   ['packages/storybook/src/zz.ts', 'export const load = () => import(\'@vignettes/pptx\')\n', EXTENSION],
   ['packages/storybook/src/zz.ts', 'import { splitSlides } from \'@vignettes/core/deck\'\n\nexport const y = splitSlides\n', null],
+  ['packages/storybook/src/story-check.ts', 'import { useFrameAttributes } from \'@vignettes/nuxt/frame-attributes\'\n\nexport const y = useFrameAttributes\n', STORYBOOK_PURE],
+  ['packages/storybook/src/extension.ts', 'import { computed } from \'vue\'\n\nexport const y = computed\n', STORYBOOK_PURE],
+  ['packages/storybook/src/extension.ts', 'import { splitSlides } from \'@vignettes/core/deck\'\nimport { buildStoryUrl } from \'./story-url.ts\'\n\nexport const y = [splitSlides, buildStoryUrl]\n', null],
   ['packages/nuxt/src/zz.ts', 'import * as schemas from \'@vignettes/schemas\'\n\nexport const y = schemas\n', RENDER],
   ['packages/nuxt/src/zz.ts', 'export const load = () => import(\'../../storybook/src/module\')\n', RENDER],
   ['packages/nuxt/src/zz.ts', 'import { splitSlides } from \'@vignettes/core/deck\'\n\nexport const y = splitSlides\n', null],
@@ -63,6 +67,8 @@ const CASES: Array<[string, string, string | null]> = [
   ['packages/cli/src/zz.ts', 'export const load = () => import(\'@napi-rs/keyring\')\n', CLI_KEYRING],
   ['packages/cli/src/zz.ts', 'export const load = () => import(\'node:fs/promises\')\n', CLI_FILES],
   ['packages/cli/src/zz.ts', 'import { createError } from \'h3\'\n\nexport const y = createError\n', CLI],
+  ['packages/cli/src/zz.ts', 'import { STORYBOOK_COMPONENTS } from \'@vignettes/storybook/components\'\n\nexport const y = STORYBOOK_COMPONENTS\n', CLI],
+  ['packages/cli/src/zz.ts', 'import { STORYBOOK_EXTENSION } from \'@vignettes/storybook/extension\'\n\nexport const y = STORYBOOK_EXTENSION\n', null],
   ['packages/cli/src/storage.ts', 'export const load = () => import(\'@napi-rs/keyring\')\n', null],
   ['packages/cli/src/files.ts', 'import { readFile } from \'node:fs/promises\'\n\nexport const y = readFile\n', null],
   ['packages/cli/src/cli.ts', 'import manifest from \'../package.json\' with { type: \'json\' }\n\nexport const y = manifest\n', null],

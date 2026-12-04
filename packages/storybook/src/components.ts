@@ -2,6 +2,7 @@
 import type { DeckComponent } from '@vignettes/core/deck'
 import { withAttributes } from '@vignettes/core/deck'
 import { STORYBOOK_ATTRIBUTES } from './component-attributes.ts'
+import { STORY_SCHEME } from './story-check.ts'
 
 /** The live story embeds, as the deck dialect names them. */
 export const STORYBOOK_COMPONENTS: readonly DeckComponent[] = withAttributes([
@@ -16,7 +17,7 @@ export const STORYBOOK_COMPONENTS: readonly DeckComponent[] = withAttributes([
       en: 'Screen of a Storybook story, from its id',
     },
     docs: '/reference/storybook#storyframe',
-    layout: { attributes: { story: 'story', src: 'src', type: 'type', fit: 'fit', viewport: 'viewport', previewWidth: 'viewport', lightbox: 'lightbox', title: 'alt', hint: 'hint' } },
+    layout: { attributes: { src: 'src', type: 'type', fit: 'fit', viewport: 'viewport', previewWidth: 'viewport', lightbox: 'lightbox', title: 'alt', hint: 'hint' }, references: { story: STORY_SCHEME } },
   },
   {
     name: 'Screens',

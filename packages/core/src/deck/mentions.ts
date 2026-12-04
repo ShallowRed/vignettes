@@ -1,4 +1,5 @@
 import type { ComponentAttribute } from './components.ts'
+import type { TextPlace } from './images.ts'
 import type { OpenBlock, WrittenAttribute } from './scan.ts'
 import type { SlideRange } from './split.ts'
 import { isRefusedEmbed, isValueless, readAttribute } from './attributes.ts'
@@ -320,6 +321,18 @@ export interface ValueMention {
   length: number
   /** The rank of its `{…}` block in the deck, the same for the values of one block; undefined for the address of a link. */
   block?: number
+}
+
+/** The place of the value inside the text `name="value"` of an attribute, when it is written there without an escape. */
+export function valuePlace(raw: readonly string[], mention: ValueMention): TextPlace | undefined {
+  const text = raw[mention.line - 1]!.slice(mention.column, mention.column + mention.length)
+  const equals = text.indexOf('=')
+  if (equals === -1)
+    return undefined
+  const quoted = text[equals + 1] === '"' || text[equals + 1] === '\''
+  const from = equals + 1 + (quoted ? 1 : 0)
+  const written = text.slice(from, quoted ? -1 : undefined)
+  return written === mention.value ? { line: mention.line, column: mention.column + from, length: written.length } : undefined
 }
 
 /**

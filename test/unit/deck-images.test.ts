@@ -10,7 +10,8 @@ import {
   LEGACY_COMPONENTS,
   parserIdFor,
   registerDeckComponents,
-  resetDeckComponents,
+  registerDeckExtension,
+  resetDeckExtensions,
   splitFrontmatter,
   unreadImagePaths,
   withImageSources,
@@ -18,15 +19,18 @@ import {
 } from '@vignettes/core/deck'
 import { collectAssets } from '@vignettes/core/render'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
-import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { referencedImages } from '../../layers/studio/shared/storage/media-refs'
 import { referencedDeckAssets } from '../../packages/freeze/src/assets.ts'
 import { PARSERS } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
 
 // The components the command line registers (packages/cli/src/components.ts).
-beforeAll(() => registerDeckComponents([...SCHEMA_COMPONENTS, ...STORYBOOK_COMPONENTS]))
-afterAll(() => resetDeckComponents())
+beforeAll(() => {
+  registerDeckExtension(STORYBOOK_EXTENSION)
+  registerDeckComponents(SCHEMA_COMPONENTS)
+})
+afterAll(() => resetDeckExtensions())
 
 const UPLOADED = '/media/0123456789abcdef0123456789abcdef.png'
 
@@ -308,7 +312,7 @@ describe('the images of a deck written by reference (deckImageSources)', () => {
 })
 
 describe('the attributes of the registry that take an image', () => {
-  const components: DeckComponent[] = [...BUILT_IN_COMPONENTS, ...SCHEMA_COMPONENTS, ...STORYBOOK_COMPONENTS]
+  const components: DeckComponent[] = [...BUILT_IN_COMPONENTS, ...SCHEMA_COMPONENTS, ...STORYBOOK_EXTENSION.components!]
   const attributes = [
     ...DECK_ANNOTATIONS.flatMap(annotation => (annotation.images ?? []).map(name => `${annotation.tag}.${name}`)),
     ...components.flatMap(component => [

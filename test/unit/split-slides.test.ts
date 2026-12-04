@@ -1,6 +1,6 @@
-import { attributeMentions, blockEndAround, bodyMedia, componentAttributeIssues, componentMentions, containerPrefix, directiveMentions, escapeBlockStart, escapeHeadingClose, headingTextRange, isSectionSlide, listItemTextStart, malformedAttributeMentions, opensBlock, registerDeckComponents, resetDeckComponents, slideSourceAt, slideTitle, splitSlides, unclosedBlocks } from '@vignettes/core/deck'
+import { attributeMentions, blockEndAround, bodyMedia, componentAttributeIssues, componentMentions, containerPrefix, directiveMentions, escapeBlockStart, escapeHeadingClose, headingTextRange, isSectionSlide, listItemTextStart, malformedAttributeMentions, opensBlock, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, slideSourceAt, slideTitle, splitSlides, unclosedBlocks } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
-import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PARSERS } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
 
@@ -277,7 +277,7 @@ describe('malformedAttributeMentions', () => {
 })
 
 describe('bodyMedia', () => {
-  afterEach(() => resetDeckComponents())
+  afterEach(() => resetDeckExtensions())
 
   const slide = (...lines: string[]) => ['## Une diapositive', '', 'Un texte.', '', ...lines].join('\n')
 
@@ -317,8 +317,8 @@ describe('bodyMedia', () => {
     expect(movable(slide('![x](/a.png){.rounded}', '', '![y](/b.png)'))).toEqual([false, false])
   })
 
-  it('counts a story as a media once the extension registers its components', () => {
-    registerDeckComponents(STORYBOOK_COMPONENTS)
+  it('counts a story as a media once the extension is registered', () => {
+    registerDeckExtension(STORYBOOK_EXTENSION)
     expect(bodyMedia(slide('::StoryFrame{story="page--home" lightbox}', '::'))).toEqual([
       { component: 'StoryFrame', attributes: { story: 'page--home', lightbox: true }, from: 5, to: 6, movable: true },
     ])

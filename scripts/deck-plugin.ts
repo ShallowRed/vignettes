@@ -15,9 +15,10 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { BUILT_IN_COMPONENTS, DECK_ANNOTATIONS, DeckMetaSchema, LAYOUT_ATTRIBUTES, LEGACY_FORMS, LEGACY_FRONTMATTER_KEYS } from '@vignettes/core/deck'
+import { BUILT_IN_COMPONENTS, DECK_ANNOTATIONS, deckMetaSchema, LAYOUT_ATTRIBUTES, LEGACY_FORMS, LEGACY_FRONTMATTER_KEYS, registerDeckExtension } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 
 const DECKS = 'plugins/vignettes-decks/skills/writing-decks/references'
 const THEMES = 'plugins/vignettes-themes/skills/writing-themes/references'
@@ -60,8 +61,10 @@ function keyLine(key: string, schema: unknown): string {
   return `\`${key}\`, holding ${children.join(', ')}`
 }
 
+// The keys of the core and those of the extensions of the repository.
 function frontmatterKeys(): string[] {
-  return Object.entries(DeckMetaSchema.shape).filter(([key]) => !LEGACY_FRONTMATTER_KEYS.includes(key)).map(([key, schema]) => `- ${keyLine(key, schema)}`)
+  registerDeckExtension(STORYBOOK_EXTENSION)
+  return Object.entries(deckMetaSchema().shape).filter(([key]) => !LEGACY_FRONTMATTER_KEYS.includes(key)).map(([key, schema]) => `- ${keyLine(key, schema)}`)
 }
 
 function componentLines(components: readonly DeckComponent[]): string[] {
@@ -82,7 +85,7 @@ function formatReference(): string {
     '',
     '## Frontmatter',
     '',
-    'Validated against `DeckMetaSchema` of `@vignettes/core/deck`. An unknown key is kept and ignored; a malformed value is refused with the name of the key.',
+    'Validated against `deckMetaSchema()` of `@vignettes/core/deck`, which adds the keys of the extensions to those of the core. An unknown key is kept and ignored; a malformed value is refused with the name of the key.',
     '',
     ...frontmatterKeys(),
     '',

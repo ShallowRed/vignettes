@@ -46,7 +46,7 @@ export function titleSlideIndex(slides: readonly Pick<Slide, 'headingLevel'>[]):
   return index === -1 ? 0 : index
 }
 
-export type AssetKind = 'image' | 'iframe' | 'storybook' | 'video'
+export type AssetKind = 'image' | 'iframe' | 'video'
 
 /** An external asset reference, collected for the renderers' rebasing pass. */
 export interface AssetRef {

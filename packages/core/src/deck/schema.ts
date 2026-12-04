@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { PublicationStatusSchema } from '../status.ts'
+import { headerKeys } from './extensions.ts'
 import { splitFrontmatter, unclosedFrontmatterLine } from './frontmatter.ts'
 import { DECK_URL_MESSAGE, isDeckUrl } from './urls.ts'
 
@@ -103,15 +104,16 @@ const BrandFieldSchema = z.custom<false | DeckBrand>(() => true).superRefine((va
     ctx.addIssue({ ...issue })
 })
 
-export const DeckMetaSchema = z
+/** An address of `isDeckUrl`, for a key of the frontmatter; its refusal names the key with the reason `address`. */
+export const DeckAddressSchema = z.string().refine(value => isDeckUrl(value), { message: DECK_URL_MESSAGE })
+
+const DeckMetaSchema = z
   .object({
     title: z.string().optional(),
     lang: z.string().optional(),
     /** Free string; existence is checked separately (isKnownTheme) so a CSS-only theme isn't rejected. */
     theme: z.string().optional(),
     syntax: SyntaxConfigSchema.optional(),
-    /** Root of the live story embeds. */
-    storybook: z.string().refine(value => isDeckUrl(value), { message: DECK_URL_MESSAGE }).optional(),
     backgrounds: ThemeBackgroundsSchema.optional(),
     brand: BrandFieldSchema.optional(),
     reveal: RevealConfigSchema.optional(),
@@ -129,11 +131,29 @@ export const DeckMetaSchema = z
   })
   .catchall(z.unknown())
 
+/** The keys of the frontmatter of the core whose addresses the page loads as an image: the background images and the operator's logo. */
+const FRONTMATTER_EMBED_KEYS: readonly string[] = ['backgrounds', 'brand']
+
+/** Whether the core declares `key` at the root of the frontmatter. */
+export function isCoreFrontmatterKey(key: string): boolean {
+  return Object.hasOwn(DeckMetaSchema.shape, key)
+}
+
 /**
- * The frontmatter keys whose addresses the page loads as a frame or an image:
- * the root of the story embeds, the background images and the operator's logo.
+ * The schema of the frontmatter: the keys of the core, and those that the
+ * registered extensions declare. Its type names the keys of the core: the
+ * catchall types the keys of the extensions as unknown.
  */
-export const FRONTMATTER_EMBED_KEYS: readonly string[] = ['storybook', 'backgrounds', 'brand']
+export function deckMetaSchema(): typeof DeckMetaSchema {
+  const keys: Record<never, never> = Object.fromEntries([...headerKeys()].map(([name, key]) => [name, key.schema.optional()]))
+  return DeckMetaSchema.extend(keys)
+}
+
+/** The keys of the frontmatter whose addresses the page loads as a frame or an image: those of the core, and those of the registered extensions. */
+export function frontmatterEmbedKeys(): string[] {
+  const embedded = [...headerKeys()].filter(([, key]) => key.embed).map(([name]) => name)
+  return [...new Set([...FRONTMATTER_EMBED_KEYS, ...embedded])]
+}
 
 export type RevealConfig = z.infer<typeof RevealConfigSchema>
 
@@ -169,7 +189,7 @@ export function parseDeckMeta(
   input: unknown,
   options: { strict?: boolean, label?: string } = {},
 ): ParseResult {
-  const result = DeckMetaSchema.safeParse(input ?? {})
+  const result = deckMetaSchema().safeParse(input ?? {})
   if (result.success)
     return { meta: result.data, valid: true, issues: [] }
 
@@ -187,7 +207,7 @@ export function parseDeckMeta(
 }
 
 /** What a deck file brought from elsewhere declares: the deck metadata, with a title. */
-const DeckFileSchema = DeckMetaSchema.extend({ title: z.string().trim().min(1) })
+const deckFileSchema = () => deckMetaSchema().extend({ title: z.string().trim().min(1) })
 
 /**
  * The nature of a refusal of a deck file: a block without its closing line, a
@@ -239,7 +259,7 @@ function schemaIssue(issue: z.core.$ZodIssue, data: Record<string, unknown>): De
 
 /**
  * Read the frontmatter of a deck file before it becomes a deck: the block must
- * be closed, the YAML must parse, the values must follow `DeckMetaSchema`, and
+ * be closed, the YAML must parse, the values must follow `deckMetaSchema()`, and
  * the file must give its title. The studio's import and its creation dialog both call it.
  */
 export function readDeckFile(raw: string): DeckFileReading {
@@ -249,7 +269,7 @@ export function readDeckFile(raw: string): DeckFileReading {
   const { data, yamlError } = splitFrontmatter(raw)
   if (yamlError)
     return { valid: false, issues: [{ key: '', reason: 'unreadable', message: yamlError }] }
-  const result = DeckFileSchema.safeParse(data)
+  const result = deckFileSchema().safeParse(data)
   if (result.success)
     return { valid: true, meta: result.data }
   return { valid: false, issues: result.error.issues.map(issue => schemaIssue(issue, data)) }

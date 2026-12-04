@@ -1,15 +1,18 @@
 import type { Slide } from '@vignettes/core/deck'
-import { inferMediaType, readLayout } from '@vignettes/core/deck'
+import { inferMediaType, readLayout, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import {
   behindMedia,
   buildDeckModel,
   collectAssets,
+  mediaSchemeComponent,
   resolveSlideBackground,
   resolveSlideMedia,
   runTransforms,
 } from '@vignettes/core/render'
 import { setThemeRegistry } from '@vignettes/core/theme'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { buildStoryUrl } from '../../packages/storybook/src/story-url.ts'
 
 // A tenant theme with backgrounds, registered the way the server does at runtime.
 beforeAll(() => setThemeRegistry({
@@ -20,7 +23,11 @@ beforeAll(() => setThemeRegistry({
     },
   },
 }))
-afterAll(() => setThemeRegistry(null))
+beforeAll(() => registerDeckExtension(STORYBOOK_EXTENSION))
+afterAll(() => {
+  setThemeRegistry(null)
+  resetDeckExtensions()
+})
 
 const media = (attributes: Record<string, unknown>) => readLayout(attributes).layout.media
 
@@ -32,7 +39,7 @@ describe('resolveSlideMedia (extracted from SlideContent.mediaParts)', () => {
   })
 
   it('resolves a story id to a scaled, interactive iframe', () => {
-    const frame = resolveSlideMedia(media({ story: 'comp--page' }), { storybook: 'https://sb.example' })!
+    const frame = resolveSlideMedia(media({ src: 'story:comp--page' }), { storybook: 'https://sb.example' })!
     expect(frame.type).toBe('iframe')
     expect(frame.src).toBe('https://sb.example/iframe.html?id=comp--page&viewMode=story')
     expect(frame.scaled).toBe(true)
@@ -40,8 +47,23 @@ describe('resolveSlideMedia (extracted from SlideContent.mediaParts)', () => {
     expect(frame.viewport).toBe(1440)
   })
 
+  it('resolves a story reference to the address of its story, and to no pane without the storybook key or the extension', () => {
+    expect(resolveSlideMedia(media({ src: 'story:a--b' }), { storybook: 'https://sb.example/main/' })?.src).toBe(buildStoryUrl('https://sb.example/main/', 'a--b'))
+    expect(resolveSlideMedia(media({ src: 'story:a--b' }), {})).toBeNull()
+    expect(resolveSlideMedia(media({ src: 'story:a--b' }), { storybook: 'http://sb.example' })).toBeNull()
+    const written = media({ src: 'story:a--b' })
+    resetDeckExtensions()
+    expect(resolveSlideMedia(written, { storybook: 'https://sb.example' })).toBeNull()
+    registerDeckExtension(STORYBOOK_EXTENSION)
+  })
+
+  it('names the component that sends a story to :layout', () => {
+    expect(mediaSchemeComponent('story')).toBe('StoryFrame')
+    expect(mediaSchemeComponent('other')).toBeUndefined()
+  })
+
   it('honors the viewport and disables scaling on fit=contain', () => {
-    const frame = resolveSlideMedia(media({ story: 'c--p', viewport: '1600', fit: 'contain' }), { storybook: 'https://sb' })!
+    const frame = resolveSlideMedia(media({ src: 'story:c--p', viewport: '1600', fit: 'contain' }), { storybook: 'https://sb' })!
     expect(frame.fit).toBe('contain')
     expect(frame.scaled).toBe(false)
     expect(frame.viewport).toBe(1600)
@@ -54,7 +76,7 @@ describe('resolveSlideMedia (extracted from SlideContent.mediaParts)', () => {
   })
 
   it('exposes lightbox preview link/image', () => {
-    const frame = resolveSlideMedia(media({ story: 'c--p', lightbox: true }), { storybook: 'https://sb' })!
+    const frame = resolveSlideMedia(media({ src: 'story:c--p', lightbox: true }), { storybook: 'https://sb' })!
     expect(frame.hasLightbox).toBe(true)
     expect(frame.interactive).toBe(false)
     expect(frame.previewLink).toBe(frame.src)
@@ -101,7 +123,8 @@ describe('resolveSlideBackground (precedence preserved)', () => {
 
 describe('collectAssets + pipeline', () => {
   const slides: Slide[] = [
-    { body: {}, headingLevel: 'h1', layout: readLayout({ story: 'c--p' }).layout },
+    // Written out: the extension registers after this list is built.
+    { body: {}, headingLevel: 'h1', layout: { media: { placement: 'right', size: '1/2', src: 'story:c--p', fit: 'cover', position: 'center', alt: '', lightbox: false, viewport: 1440 } } },
     {
       body: {},
       headingLevel: 'h2',
@@ -111,10 +134,10 @@ describe('collectAssets + pipeline', () => {
     },
   ]
 
-  it('collects storybook, image, and background assets (deduped)', () => {
+  it('collects frame, image, and background assets (deduped)', () => {
     const assets = collectAssets(slides, { storybook: 'https://sb', theme: 'brand' })
     const kinds = assets.map(a => a.kind)
-    expect(kinds).toContain('storybook')
+    expect(assets).toContainEqual({ kind: 'iframe', url: 'https://sb/iframe.html?id=c--p&viewMode=story', origin: 'slide[0]' })
     expect(kinds).toContain('image')
     expect(assets.some(a => a.url === '/themes/brand/assets/slide-contrast.png')).toBe(true)
   })

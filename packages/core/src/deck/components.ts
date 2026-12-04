@@ -102,7 +102,7 @@ export const DECK_ANNOTATIONS: readonly DeckAnnotation[] = [
     icon: 'i-lucide-layout-panel-left',
     label: { fr: 'Mise en page', en: 'Layout' },
     example: { attributes: { media: '${right}', src: `\${${PLACEHOLDER_IMAGE}}`, alt: '${Description}' } },
-    description: { fr: 'Image, page ou story à côté, au-dessus, au-dessous ou derrière le texte', en: 'Image, page or story beside, above, below or behind the text' },
+    description: { fr: 'Image ou page web à côté, au-dessus, au-dessous ou derrière le texte', en: 'Image or web page beside, above, below or behind the text' },
     docs: '/ecrire/syntaxe#les-mises-en-page',
   },
   {
@@ -195,10 +195,13 @@ export interface DeckComponent {
 /**
  * The attributes of a media of the body that `:layout` takes, by the name each
  * one takes in `:layout`, and the kind of media the component draws when its
- * address alone could give the other.
+ * address alone could give the other. `references` names, by attribute of the
+ * component, the media scheme of its value, which goes to the `src` of
+ * `:layout` as `<scheme>:<value>`.
  */
 export interface BodyMediaLayoutSpec {
   attributes: Readonly<Record<string, string>>
+  references?: Readonly<Record<string, string>>
   type?: 'image' | 'iframe'
 }
 

@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { creationDraft } from '@vignettes/core/deck'
+import { creationDraft, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
 import { mediaName } from '@vignettes/core/media'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -13,6 +13,7 @@ import { readLocalDeck } from '../../packages/cli/src/local-deck.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
 import { ACTION_EXIT_CODES, deckOutcome, digestOutcome, outcomeExit, TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
 import { runCommand } from './helpers/cli-run'
+import { DEMO_CHECK_EXTENSION } from './helpers/demo-check.ts'
 
 const ROUTES: DeckRoute[] = ['read', 'projects', 'create', 'reread', 'image', 'save', 'publish', 'markdown']
 
@@ -238,6 +239,31 @@ const pushBoth = (replace: Replace, setup: Instance = {}) => pushFiles(['first.m
 const sentOf = async (name: string) => (await readLocalDeck(join(folder, name))).sent
 
 describe('the answers of an instance to push (packages/cli/src/commands/push.ts)', () => {
+  it('reads the addresses of the checks once, before its first request to the instance, and publishes a deck with a warning', async () => {
+    registerDeckExtension(DEMO_CHECK_EXTENSION)
+    try {
+      const deck = (id: string) => `---\ntitle: A\ndemo: https://index.example\n---\n\n# B\n\n:layout{src="demo:${id}"}\n`
+      writeFileSync(join(folder, 'first.md'), deck('a'))
+      writeFileSync(join(folder, 'second.md'), deck('b'))
+      const { fetch: studio, calls } = instance(() => undefined)
+      const fetch: typeof globalThis.fetch = async (input, init) => {
+        if (!String(input).startsWith('https://index.example/'))
+          return studio(input, init)
+        calls.push(`${init?.method} ${String(input)}`)
+        return Response.json(['a'])
+      }
+      const run = await runCommand('push', { operands: [join(folder, 'first.md'), join(folder, 'second.md')], fetch, options: { instance: ORIGIN, json: true }, environment: { token: SECRET, configHome: folder } })
+      expect(calls.slice(0, 2)).toEqual(['GET https://index.example/index.json', 'GET /api/tokens/current'])
+      expect(calls.filter(call => call.includes('index.example'))).toHaveLength(1)
+      const document = JSON.parse(run.stdout)
+      expect(document.results.map((result: { action: string }) => result.action)).toEqual(['created', 'created'])
+      expect(document.results[1].problems).toEqual([expect.objectContaining({ code: 'demo-unknown', severity: 'warning', line: 8 })])
+    }
+    finally {
+      resetDeckExtensions()
+    }
+  })
+
   const failing = ANSWERS.filter(([name]) => name !== 'a body outside its schema' && name !== 'a network error')
   // The decks of these tests have no folder: test 'keeps the results of the decks before a list of the folders that fails' reads the route of the folders. The markdown route is that of pull, tested below.
   it.each(ROUTES.filter(route => route !== 'projects' && route !== 'markdown').flatMap(route => failing.map(([name, answer]) => [route, name, answer] as const)))('gives the %s route of the first deck its action and its code for %s, then sends or skips the second deck', async (route, name, answer) => {

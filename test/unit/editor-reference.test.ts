@@ -4,11 +4,12 @@ import type { ComponentExample } from '@vignettes/core/deck'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
-import { BUILT_IN_COMPONENTS, componentAttributeIssues, DECK_ANNOTATIONS, exampleOpening, exampleSource, malformedAttributeMentions, registerDeckComponents, resetDeckComponents, RevealConfigSchema, unclosedBlocks } from '@vignettes/core/deck'
+import { BUILT_IN_COMPONENTS, componentAttributeIssues, DECK_ANNOTATIONS, exampleOpening, exampleSource, malformedAttributeMentions, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, RevealConfigSchema, unclosedBlocks } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, describe, expect, it } from 'vitest'
-import { annotationEntries, componentEntries, directiveEntry, DOCS_SECTIONS, docsAddress, FRONTMATTER_KEYS, groupedEntries, SKETCH_FRAME, SLIDE_TEMPLATES } from '../../layers/studio/src/config/editor-reference'
+import { annotationEntries, componentEntries, directiveEntry, DOCS_SECTIONS, docsAddress, frontmatterKeyDescription, frontmatterKeys, groupedEntries, SKETCH_FRAME, SLIDE_TEMPLATES } from '../../layers/studio/src/config/editor-reference'
 import { slideTemplateFor } from '../../layers/studio/src/utils/editor-commands'
 import { references } from '../../site/references'
 
@@ -153,8 +154,19 @@ describe('annotationEntries', () => {
 
 describe('frontmatter keys', () => {
   it('offers under `reveal` only options that reach Reveal', () => {
-    const offered = FRONTMATTER_KEYS.find(entry => entry.key === 'reveal')!.children!.map(child => child.key)
+    const offered = frontmatterKeys().find(entry => entry.key === 'reveal')!.children!.map(child => child.key)
     expect(offered.filter(key => !Object.hasOwn(RevealConfigSchema.shape, key))).toEqual([])
+  })
+
+  it('offers the key of a registered extension before backgrounds, with its description in the language of the editor', () => {
+    expect(frontmatterKeys().map(entry => entry.key)).not.toContain('storybook')
+    registerDeckExtension(STORYBOOK_EXTENSION)
+    const keys = frontmatterKeys()
+    const storybook = keys.find(entry => entry.key === 'storybook')!
+    expect(keys[keys.indexOf(storybook) + 1]!.key).toBe('backgrounds')
+    expect(frontmatterKeyDescription(storybook, key => key, 'fr')).toBe(STORYBOOK_EXTENSION.headerKey!.description.fr)
+    expect(frontmatterKeyDescription(storybook, key => key, 'en')).toBe(STORYBOOK_EXTENSION.headerKey!.description.en)
+    resetDeckExtensions()
   })
 })
 
@@ -205,7 +217,7 @@ describe('snippets', () => {
       ...componentEntries('fr'),
       ...annotationEntries('fr'),
       ...SLIDE_TEMPLATES.map(template => ({ label: template.labelKey, snippet: template.snippet.fr! })),
-      ...FRONTMATTER_KEYS.filter(key => key.snippet).map(key => ({ label: key.key, snippet: typeof key.snippet === 'string' ? key.snippet : key.snippet.fr! })),
+      ...frontmatterKeys().filter(key => key.snippet).map(key => ({ label: key.key, snippet: typeof key.snippet === 'string' ? key.snippet : key.snippet.fr! })),
     ]
     expect(snippets.filter(entry => /\$\{\d+\}/.test(entry.snippet)).map(entry => entry.label)).toEqual([])
   })

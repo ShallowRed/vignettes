@@ -39,7 +39,7 @@ const behindDescription = computed(() => behindMedia(props.slide)?.alt)
 
 // null when the slide has no media pane.
 const mediaParts = computed(() =>
-  resolveSlideMedia(props.slide.layout?.media, { storybook: props.metadata?.storybook }))
+  resolveSlideMedia(props.slide.layout?.media, props.metadata ?? {}))
 
 const parsedQuicklink = computed(() => {
   if (!props.slide.quicklink || !isDeckUrl(props.slide.quicklink.href))

@@ -2,7 +2,7 @@
 import type { SlideTemplateKey } from '#shared/telemetry/events'
 import type { ComponentExample, DeckComponent, DeckComponentGroup, LocalizedText, SymbolKind } from '@vignettes/core/deck'
 import { PUBLICATION_STATUSES } from '#shared/access'
-import { annotationSource, attributedDirective, DECK_ANNOTATIONS, DECK_COMPONENT_GROUPS, DeckBrandSchema, deckComponentNamed, deckComponents, exampleOpening, exampleSource, inLanguage, ParserIdSchema, PLACEHOLDER_IMAGE } from '@vignettes/core/deck'
+import { annotationSource, attributedDirective, DECK_ANNOTATIONS, DECK_COMPONENT_GROUPS, DeckBrandSchema, deckComponentNamed, deckComponents, exampleOpening, exampleSource, headerKeys, inLanguage, ParserIdSchema, PLACEHOLDER_IMAGE } from '@vignettes/core/deck'
 import { CODE_THEMES, DEFAULT_BRAND_ON_DARK, DEFAULT_BRAND_SLIDES, DEFAULT_SLIDE_HEIGHT, DEFAULT_SLIDE_WIDTH } from '@vignettes/core/render'
 import { knownThemes } from '@vignettes/core/theme'
 
@@ -83,7 +83,10 @@ export interface SlideTemplate {
 
 export interface FrontmatterKey {
   key: string
-  descriptionKey: string
+  /** Message key of the description, for a key of the core. */
+  descriptionKey?: string
+  /** The description in each language, for a key that an extension declares. */
+  description?: LocalizedText
   /** Closed set of completable values, when the key has one. */
   values?: readonly string[]
   /** The value that applies when the key is absent. */
@@ -161,14 +164,13 @@ const CODE_KEYS: readonly FrontmatterKey[] = [
   { key: 'activeBar', descriptionKey: 'reference.frontmatter.code.activeBar', snippet: 'activeBar: "${#000091}"' },
 ]
 
-export const FRONTMATTER_KEYS: readonly FrontmatterKey[] = [
+const CORE_FRONTMATTER_KEYS: readonly FrontmatterKey[] = [
   { key: 'title', descriptionKey: 'reference.frontmatter.root.title', defaultKey: 'reference.frontmatter.root.titleDefault', snippet: { fr: 'title: "${Titre}"', en: 'title: "${Title}"' } },
   { key: 'theme', descriptionKey: 'reference.frontmatter.root.theme', values: knownThemes(), snippet: 'theme: ${dsfr}' },
   { key: 'lang', descriptionKey: 'reference.frontmatter.root.lang', values: ['fr', 'en'], default: 'fr', snippet: 'lang: ${fr}' },
   { key: 'project', descriptionKey: 'reference.frontmatter.root.project', snippet: { fr: 'project: ${slug-du-dossier}', en: 'project: ${folder-slug}' } },
   { key: 'status', descriptionKey: 'reference.frontmatter.root.status', values: PUBLICATION_STATUSES, default: 'private', snippet: 'status: ${private}' },
   { key: 'unlisted', descriptionKey: 'reference.frontmatter.root.unlisted', values: BOOLEAN, default: 'false', snippet: 'unlisted: ${true}' },
-  { key: 'storybook', descriptionKey: 'reference.frontmatter.root.storybook', snippet: 'storybook: ${https://storybook.example.com}' },
   { key: 'backgrounds', descriptionKey: 'reference.frontmatter.root.backgrounds', snippet: 'backgrounds:\n  default: ${/backgrounds/default.svg}', children: BACKGROUND_KEYS },
   { key: 'brand', descriptionKey: 'reference.frontmatter.root.brand', snippet: 'brand:\n  ministry: [${Ministère}, ${de l\'Intérieur}]', children: BRAND_KEYS },
   { key: 'code', descriptionKey: 'reference.frontmatter.root.code', values: Object.keys(CODE_THEMES), snippet: 'code: ${sombre}', children: CODE_KEYS },
@@ -176,6 +178,21 @@ export const FRONTMATTER_KEYS: readonly FrontmatterKey[] = [
   { key: 'syntax', descriptionKey: 'reference.frontmatter.root.syntax', snippet: 'syntax:\n  split: ${heading}', children: SYNTAX_KEYS, advanced: true },
   { key: 'accessPassword', descriptionKey: 'reference.frontmatter.root.accessPassword', snippet: { fr: 'accessPassword: ${motdepasse}', en: 'accessPassword: ${password}' } },
 ]
+
+/**
+ * The keys of the frontmatter: those of the core, with the keys that the
+ * registered extensions declare before `backgrounds`.
+ */
+export function frontmatterKeys(): readonly FrontmatterKey[] {
+  const declared = [...headerKeys()].map(([key, header]) => ({ key, description: header.description, snippet: `${key}: \${}` }))
+  const at = CORE_FRONTMATTER_KEYS.findIndex(field => field.key === 'backgrounds')
+  return [...CORE_FRONTMATTER_KEYS.slice(0, at), ...declared, ...CORE_FRONTMATTER_KEYS.slice(at)]
+}
+
+/** The description of a key of the frontmatter in the language of the editor. */
+export function frontmatterKeyDescription(field: FrontmatterKey, t: Translate, lang: string): string {
+  return field.description ? inLanguage(field.description, lang) : t(field.descriptionKey ?? '')
+}
 
 /** A component with its texts in the interface language, written with `syntax`; its name stands for a missing label. */
 function componentEntry(component: DeckComponent, syntax: string, lang: string): DirectiveEntry {

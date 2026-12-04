@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/module.ts",
     "./components": "./src/components.ts",
+    "./extension": "./src/extension.ts",
     "./runtime/*": "./src/runtime/*"
   },
   "main": "./src/module.ts",

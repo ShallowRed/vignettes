@@ -1,12 +1,15 @@
 import type { TextChange } from '@vignettes/core/deck'
-import { DeckMetaSchema, LEGACY_FORMS, LEGACY_FRONTMATTER_KEYS, legacyMentions, parserIdFor, RevealConfigSchema, splitFrontmatter, SyntaxConfigSchema } from '@vignettes/core/deck'
-import { describe, expect, it } from 'vitest'
+import { checkDeck, deckMetaSchema, LEGACY_FORMS, LEGACY_FRONTMATTER_KEYS, legacyMentions, parserIdFor, registerDeckExtension, resetDeckExtensions, RevealConfigSchema, splitFrontmatter, SyntaxConfigSchema } from '@vignettes/core/deck'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
+import { afterEach, describe, expect, it } from 'vitest'
 import { headingParser } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
 
 function converted(raw: string): string {
   const changes: TextChange[] = legacyMentions(raw).flatMap(mention => mention.changes).sort((a, b) => b.from - a.from)
   return changes.reduce((text, change) => text.slice(0, change.from) + change.insert + text.slice(change.to), raw)
 }
+
+afterEach(() => resetDeckExtensions())
 
 describe('legacyMentions', () => {
   it('finds nothing in a deck written in the current format', () => {
@@ -49,6 +52,24 @@ describe('legacyMentions', () => {
     const raw = '## A\n\n:layout{name="media-right-wide" src="/a.png" previewWidth="1600"}\n\nTexte\n'
     expect(legacyMentions(raw)).toMatchObject([{ form: 'layout', line: 3, column: 0, length: 65 }])
     expect(converted(raw)).toBe('## A\n\n:layout{media="right" size="2/3" src="/a.png" viewport="1600"}\n\nTexte\n')
+  })
+
+  it('marks the earlier story attribute of :layout on itself, and converts it into a reference', () => {
+    registerDeckExtension(STORYBOOK_EXTENSION)
+    const raw = '---\ntitle: A\n---\n\n## A\n\n:layout{story="a--b" lightbox}\n\nTexte\n'
+    expect(legacyMentions(raw)).toMatchObject([{ form: 'layout-story', line: 7, column: 8, length: 12 }])
+    expect(checkDeck(raw)).toMatchObject([{ check: 'legacy', form: 'layout-story', severity: 'info' }])
+    expect(converted(raw)).toBe('---\ntitle: A\n---\n\n## A\n\n:layout{src="story:a--b" lightbox}\n\nTexte\n')
+  })
+
+  it('marks an annotation that holds the story attribute and another earlier attribute twice, each mention converting the annotation', () => {
+    const raw = '## A\n\n:layout{name="media-right-wide" story="a--b"}\n'
+    const mentions = legacyMentions(raw)
+    expect(mentions.map(({ form, column }) => [form, column])).toEqual([['layout', 0], ['layout-story', 32]])
+    for (const mention of mentions) {
+      const [change] = mention.changes
+      expect(raw.slice(0, change!.from) + change!.insert + raw.slice(change!.to)).toBe('## A\n\n:layout{media="right" size="2/3" src="story:a--b"}\n')
+    }
   })
 
   it('removes a :layout that converts into no attribute, with its line and the blank line after it', () => {
@@ -100,6 +121,7 @@ describe('the conversion of the components of the earlier format', () => {
 describe('the registry of legacy forms', () => {
   it('reads a form of wide reach for 12 months and a form of narrow reach for 3 months after its announcement', () => {
     expect(LEGACY_FORMS.parser).toMatchObject({ reach: 'wide', announced: '2026-12-03', readUntil: '2027-12-03' })
+    expect(LEGACY_FORMS['layout-story']).toMatchObject({ reach: 'wide', announced: '2026-12-04', readUntil: '2027-12-04' })
     expect(LEGACY_FORMS.center).toMatchObject({ reach: 'narrow', announced: '2026-12-03', readUntil: '2027-03-03' })
   })
 
@@ -107,7 +129,7 @@ describe('the registry of legacy forms', () => {
     const nested: Record<string, object> = { syntax: SyntaxConfigSchema.shape, reveal: RevealConfigSchema.shape }
     for (const form of Object.values(LEGACY_FORMS).filter(form => LEGACY_FRONTMATTER_KEYS.includes(form.written) && form.current)) {
       const [root, child] = form.current!.split('.')
-      expect(Object.hasOwn(DeckMetaSchema.shape, root!), form.current).toBe(true)
+      expect(Object.hasOwn(deckMetaSchema().shape, root!), form.current).toBe(true)
       if (child)
         expect(Object.hasOwn(nested[root!]!, child), form.current).toBe(true)
     }

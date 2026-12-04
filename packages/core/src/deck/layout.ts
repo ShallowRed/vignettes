@@ -1,9 +1,13 @@
 import type { BodyMediaLayoutSpec, ComponentAttribute } from './components.ts'
+import type { PlacedMediaReference } from './extensions.ts'
+import type { ValueMention } from './mentions.ts'
 import type { OpenBlock } from './scan.ts'
 import type { TextChange } from './text-edits.ts'
 import { z } from 'zod'
-import { attributeSource } from './attributes.ts'
+import { attributeKey, attributeSource } from './attributes.ts'
 import { componentKey, deckComponentNamed, deckComponents } from './components.ts'
+import { parseMediaReference } from './extensions.ts'
+import { valueMentions, valuePlace } from './mentions.ts'
 import { ATX_RE, BLOCK_CLOSE_RE, blockAttributes, COMPONENT_LINE_RE, MARKDOWN_IMAGE_LINE_RE, proseLines, walk } from './scan.ts'
 
 /**
@@ -51,28 +55,28 @@ export type VerticalAlign = typeof VERTICAL_ALIGNS[number]
 const IMAGE_EXTENSION = /\.(?:png|jpe?g|gif|svg|webp|avif)(?:[?#]|$)/i
 
 /**
- * Whether a media source is shown as a page or an image. An explicit `type` or a
- * story decides; otherwise a URL ending with an image extension is an image, and
- * any other URL a page.
+ * Whether a media source is shown as a page or an image. A media reference
+ * (`parseMediaReference`) is a page; otherwise an explicit `type` decides,
+ * then a URL ending with an image extension is an image, and any other URL a
+ * page.
  */
-export function inferMediaType(src: string, type?: string, story?: boolean): MediaType {
+export function inferMediaType(src: string, type?: string): MediaType {
+  if (parseMediaReference(src))
+    return 'iframe'
   if (type === 'iframe' || type === 'image')
     return type
-  if (story)
-    return 'iframe'
   return IMAGE_EXTENSION.test(src) ? 'image' : 'iframe'
 }
 
-/** The width, in pixels, a page or a story is laid out at before it is shrunk to its pane. */
+/** The width, in pixels, a page is laid out at before it is shrunk to its pane. */
 export const DEFAULT_MEDIA_VIEWPORT = 1440
 
 /** The media pane of a slide. `size` is absent above or below when the media takes the height the text leaves, and behind the text. */
 export interface MediaLayout {
   placement: MediaPlacement
   size?: MediaSize
+  /** An address, or a media reference that `resolveSlideMedia` resolves. */
   src?: string
-  /** A story id of the deck's Storybook, shown in place of `src`. */
-  story?: string
   type?: MediaType
   fit: MediaFit
   position: MediaPosition
@@ -110,11 +114,7 @@ export const LAYOUT_ATTRIBUTES: readonly ComponentAttribute[] = [
   },
   {
     name: 'src',
-    description: { fr: 'Adresse de l\'image ou de la page web', en: 'Address of the image or the web page' },
-  },
-  {
-    name: 'story',
-    description: { fr: 'Identifiant d\'une story du Storybook de la présentation, affichée dans le panneau du média', en: 'Id of a story of the deck\'s Storybook, shown in the media pane' },
+    description: { fr: 'Adresse de l\'image ou de la page web, ou référence `schéma:identifiant` d\'un média qu\'une extension déclare', en: 'Address of the image or the web page, or a `scheme:id` reference of a media that an extension declares' },
   },
   {
     name: 'type',
@@ -149,7 +149,7 @@ export const LAYOUT_ATTRIBUTES: readonly ComponentAttribute[] = [
   {
     name: 'viewport',
     default: String(DEFAULT_MEDIA_VIEWPORT),
-    description: { fr: 'Largeur en pixels à laquelle on affiche la page ou la story avant de la réduire au panneau', en: 'Width in pixels the page or the story is laid out at before it is shrunk to the pane' },
+    description: { fr: 'Largeur en pixels à laquelle on affiche la page avant de la réduire au panneau', en: 'Width in pixels the page is laid out at before it is shrunk to the pane' },
   },
   {
     name: 'veil',
@@ -195,9 +195,10 @@ export const LAYOUT_ATTRIBUTES: readonly ComponentAttribute[] = [
 /**
  * Why an attribute of `:layout` is not read as written. `legacy` marks an
  * attribute of the decks written before `media` and `size`, which the parser
- * also reads.
+ * also reads. `unknown-scheme` marks a media reference whose scheme no
+ * registered extension declares.
  */
-export type LayoutIssueKind = 'unknown-attribute' | 'invalid-value' | 'legacy' | 'missing-source' | 'unused' | 'behind-needs-image'
+export type LayoutIssueKind = 'unknown-attribute' | 'invalid-value' | 'legacy' | 'missing-source' | 'unused' | 'behind-needs-image' | 'unknown-scheme'
 
 export interface LayoutIssue {
   kind: LayoutIssueKind
@@ -215,7 +216,6 @@ const LayoutAttributesSchema = z.strictObject({
   media: z.enum(MEDIA_PLACEMENTS).optional(),
   size: z.enum(MEDIA_SIZES).optional(),
   src: z.string().min(1).optional(),
-  story: z.string().min(1).optional(),
   type: z.enum(MEDIA_TYPES).optional(),
   fit: z.enum(MEDIA_FITS).optional(),
   position: z.enum(MEDIA_POSITIONS).optional(),
@@ -251,12 +251,16 @@ const LEGACY_NAMES: Readonly<Record<string, Attributes>> = {
 
 const LEGACY_VIEWPORT_KEYS = ['previewWidth', 'preview-width', 'previewwidth']
 
+/** The attributes of the earlier format that wrote the id of a media reference, with the scheme of that reference (see `LEGACY_FORMS`). */
+export const LEGACY_REFERENCE_ATTRIBUTES: Readonly<Record<string, string>> = { story: 'story' }
+
 /**
- * The attributes in their current form, and the names of the attributes of
- * the earlier format they replace. A legacy name the format never had stays
- * as written, so validation reports it.
+ * The attributes in their current form, the names of the attributes of the
+ * earlier format they replace, and the names of the attributes an earlier one
+ * overrides. A legacy name the format never had stays as written, so
+ * validation reports it.
  */
-function modernAttributes(attributes: Attributes): { attributes: Attributes, legacy: string[] } {
+function modernAttributes(attributes: Attributes): { attributes: Attributes, legacy: string[], overridden: string[] } {
   const modern: Attributes = {}
   const legacy: string[] = []
   for (const [key, value] of Object.entries(attributes)) {
@@ -275,15 +279,23 @@ function modernAttributes(attributes: Attributes): { attributes: Attributes, leg
     else if (key === 'raw') {
       legacy.push(key)
     }
+    else if (Object.hasOwn(LEGACY_REFERENCE_ATTRIBUTES, key) && typeof value === 'string' && value) {
+      legacy.push(key)
+    }
     else {
       modern[key] = value
     }
   }
-  // An earlier `media-cover` with a page or a story goes to the top: behind the
-  // text, the slide shows an image.
-  if (attributes.name === 'media-cover' && inferMediaType(String(attributes.src ?? ''), String(attributes.type ?? ''), Boolean(attributes.story)) !== 'image')
+  // The reference written in an earlier attribute wins over a `src`, which goes unused.
+  const reference = Object.keys(LEGACY_REFERENCE_ATTRIBUTES).find(key => legacy.includes(key))
+  const overridden = reference && modern.src !== undefined ? ['src'] : []
+  if (reference)
+    modern.src = `${LEGACY_REFERENCE_ATTRIBUTES[reference]}:${String(attributes[reference])}`
+  // An earlier `media-cover` with a page goes to the top: behind the text, the
+  // slide shows an image.
+  if (attributes.name === 'media-cover' && inferMediaType(String(modern.src ?? ''), String(attributes.type ?? '')) !== 'image')
     modern.media = 'top'
-  return { attributes: modern, legacy }
+  return { attributes: modern, legacy, overridden }
 }
 
 function validated(attributes: Attributes, issues: LayoutIssue[]): LayoutAttributes {
@@ -361,8 +373,8 @@ const PANE_SETTINGS = ['size', 'lightbox', 'hint', 'viewport'] as const
 const BEHIND_SETTINGS = ['veil'] as const
 
 /** Where a `:layout` places its media: `media`, or on the right for a source written without it; none without either. */
-export function layoutPlacement(attributes: { media?: unknown, src?: unknown, story?: unknown }): MediaPlacement | undefined {
-  return (attributes.media as MediaPlacement | undefined) ?? (attributes.story || attributes.src ? 'right' : undefined)
+export function layoutPlacement(attributes: { media?: unknown, src?: unknown }): MediaPlacement | undefined {
+  return (attributes.media as MediaPlacement | undefined) ?? (attributes.src ? 'right' : undefined)
 }
 
 /** The share a media at `placement` takes: `size`, or `DEFAULT_SIDE_MEDIA_SIZE` beside the text; none above, below or behind it. */
@@ -372,12 +384,16 @@ export function layoutSize(placement: MediaPlacement | undefined, size: MediaSiz
 
 /**
  * Reads the attributes of a `:layout` annotation. A source without `media`
- * goes to the right; `media` without a source gives no media pane. The issues
- * name each attribute the reading left out or translated.
+ * goes to the right; `media` without a source, or with a media reference of a
+ * scheme no extension declares, gives no media pane. The issues name each
+ * attribute the reading left out or translated.
  */
 export function readLayout(attributes: Attributes): { layout: SlideLayout, issues: LayoutIssue[] } {
-  const { attributes: modern, legacy } = modernAttributes(attributes)
-  const issues: LayoutIssue[] = legacy.map(attribute => ({ kind: 'legacy', attribute }))
+  const { attributes: modern, legacy, overridden } = modernAttributes(attributes)
+  const issues: LayoutIssue[] = [
+    ...legacy.map(attribute => ({ kind: 'legacy' as const, attribute })),
+    ...overridden.map(attribute => ({ kind: 'unused' as const, attribute })),
+  ]
   const attrs = validated(modern, issues)
   const layout: SlideLayout = {}
   if (attrs.heading)
@@ -389,7 +405,7 @@ export function readLayout(attributes: Attributes): { layout: SlideLayout, issue
   if (attrs.inset)
     layout.inset = attrs.inset
 
-  const source = attrs.story || attrs.src
+  const source = attrs.src
   const placement = layoutPlacement(attrs)
   const unused = (names: (keyof LayoutAttributes)[]) => {
     for (const name of names) {
@@ -416,9 +432,14 @@ export function readLayout(attributes: Attributes): { layout: SlideLayout, issue
     issues.push({ kind: 'missing-source', attribute: 'src' })
     return { layout, issues }
   }
+  const reference = parseMediaReference(attrs.src)
+  if (reference && !reference.registered) {
+    issues.push({ kind: 'unknown-scheme', attribute: 'src' })
+    return { layout, issues }
+  }
   // Reveal loads any address of a slide background as an image.
-  if (placement === 'behind' && (attrs.story || attrs.type === 'iframe')) {
-    issues.push({ kind: 'behind-needs-image', attribute: attrs.story ? 'story' : 'type' })
+  if (placement === 'behind' && (reference || attrs.type === 'iframe')) {
+    issues.push({ kind: 'behind-needs-image', attribute: reference ? 'src' : 'type' })
     return { layout, issues }
   }
 
@@ -431,7 +452,7 @@ export function readLayout(attributes: Attributes): { layout: SlideLayout, issue
   layout.media = {
     placement,
     ...(placement === 'behind' ? {} : { size: layoutSize(placement, attrs.size) }),
-    ...(attrs.story ? { story: attrs.story } : { src: attrs.src }),
+    src: attrs.src,
     ...(attrs.type ? { type: attrs.type } : {}),
     fit: attrs.fit ?? 'cover',
     position: attrs.position ?? 'center',
@@ -487,19 +508,21 @@ export function layoutDefault(name: string, attributes: Attributes = {}): string
 /**
  * The attributes of an annotation in their current form, with the media at
  * `placement`, or without a media for `none`: the settings the new placement
- * leaves unused go, and behind the text a story or a page goes too.
+ * leaves unused go, and behind the text a media reference or a page goes too.
  */
 export function layoutForPlacement(attributes: Attributes, placement: MediaPlacement | 'none'): Attributes {
   const next = { ...modernLayoutAttributes(attributes) }
   const drop = (names: readonly string[]) => names.forEach(name => delete next[name])
   if (placement === 'none') {
-    drop(['media', 'src', 'story', ...MEDIA_SETTINGS])
+    drop(['media', 'src', ...MEDIA_SETTINGS])
     return next
   }
   next.media = placement
   delete next.screen
   if (placement === 'behind') {
-    drop([...PANE_SETTINGS, 'story'])
+    drop(PANE_SETTINGS)
+    if (parseMediaReference(next.src))
+      delete next.src
     if (next.type === 'iframe')
       delete next.type
   }
@@ -514,10 +537,11 @@ export const MARKDOWN_IMAGE_LAYOUT: BodyMediaLayoutSpec = { attributes: { src: '
 
 /**
  * The `:layout` attributes that show a media of the body as its component
- * draws it: its attributes under their `:layout` names, a setting the
- * component defaults otherwise than `:layout` written out, and `type` when the
- * address alone would give the other kind. Without `media`, which the caller
- * chooses.
+ * draws it: its attributes under their `:layout` names, the value of an
+ * attribute its `references` names as a media reference in `src`, a setting
+ * the component defaults otherwise than `:layout` written out, and `type` when
+ * the address alone would give the other kind. Without `media`, which the
+ * caller chooses.
  */
 export function bodyMediaLayout(media: { component: string, attributes: Readonly<Record<string, string | true>> }): Attributes {
   const component = media.component === 'image' ? undefined : deckComponents().find(declared => componentKey(declared.name) === componentKey(media.component))
@@ -528,6 +552,11 @@ export function bodyMediaLayout(media: { component: string, attributes: Readonly
     const value = media.attributes[written] ?? declared.find(attribute => attribute.name === written)?.default
     if (value !== undefined && value !== '' && value !== 'false' && value !== layoutDefault(name))
       next[name] = value
+  }
+  for (const [written, scheme] of Object.entries(spec?.references ?? {})) {
+    const value = media.attributes[written]
+    if (typeof value === 'string' && value)
+      next.src = `${scheme}:${value}`
   }
   if (spec?.type && !next.type && typeof next.src === 'string' && inferMediaType(next.src) !== spec.type)
     next.type = spec.type
@@ -698,9 +727,44 @@ export function bodyMedia(text: string): BodyMedia[] {
   if (block)
     found.push({ ...block.media, to: lines.length })
   return found.map(({ spec, content, captioned, ...media }) => {
-    const names = spec?.attributes
+    const names = spec && { ...spec.attributes, ...spec.references }
     const taken = Boolean(names) && Object.keys(media.attributes).every(name => name in names!)
     const movable = found.length === 1 && !content && !captioned && taken && !readLayout({ media: 'right', ...bodyMediaLayout(media) }).issues.length
     return { ...media, movable }
   })
+}
+
+/** The id of a media reference, placed inside the text `name="value"` of its attribute; the attribute itself when its value is written with an escape. */
+function referencePlace(lines: readonly string[], mention: ValueMention, scheme: string, id: string): PlacedMediaReference {
+  const place = valuePlace(lines, mention)
+  if (!place)
+    return { scheme, id, line: mention.line, column: mention.column, length: mention.length }
+  return { scheme, id, line: place.line, column: place.column + place.length - id.length, length: id.length }
+}
+
+/**
+ * The media references of a deck, placed on their id: the `src` of each
+ * `:layout` that holds one, the attributes of the earlier format that wrote
+ * one (`LEGACY_REFERENCE_ATTRIBUTES`), and the attributes that the
+ * `references` of a component's `layout` key name, wherever the component is
+ * written.
+ */
+export function mediaReferences(raw: string): PlacedMediaReference[] {
+  const lines = raw.split('\n')
+  const references: PlacedMediaReference[] = []
+  for (const mention of valueMentions(raw)) {
+    if (componentKey(mention.tag) === 'layout') {
+      const reference = mention.name === 'src' ? parseMediaReference(mention.value) : undefined
+      if (reference)
+        references.push(referencePlace(lines, mention, reference.scheme, reference.id))
+      else if (Object.hasOwn(LEGACY_REFERENCE_ATTRIBUTES, mention.name) && mention.value)
+        references.push(referencePlace(lines, mention, LEGACY_REFERENCE_ATTRIBUTES[mention.name]!, mention.value))
+      continue
+    }
+    const named = Object.entries(deckComponentNamed(mention.tag)?.layout?.references ?? {})
+    const scheme = named.find(([name]) => attributeKey(name) === attributeKey(mention.name))?.[1]
+    if (scheme && mention.value)
+      references.push(referencePlace(lines, mention, scheme, mention.value))
+  }
+  return references
 }

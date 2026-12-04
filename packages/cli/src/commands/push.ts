@@ -14,7 +14,7 @@ import manifest from '../../package.json' with { type: 'json' }
 import { CREATE_DECK, CURRENT_TOKEN, DECK_DRAFT, PROJECTS, PUBLISH_DECK, SAVE_DRAFT, UPLOAD_MEDIA } from '../api.ts'
 import { registerKnownComponents } from '../components.ts'
 import { baseOf, deckFolder, readState, STATE_FILE, writeBase, writeReplacedCopy } from '../files.ts'
-import { readLocalDeck } from '../local-deck.ts'
+import { readLocalDeck, withCheckProblems } from '../local-deck.ts'
 import { bodyTooLargeMessage, CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
 import { ACTION_EXIT_CODES, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, requestBudget, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
@@ -116,7 +116,8 @@ function report(results: PushResult[], dryRun: boolean): string {
 
 /**
  * Pushes each deck file to the instance and publishes it, one deck after the
- * other: it checks every file first and sends nothing when one has an error.
+ * other: it checks every file first, the checks of the extensions included,
+ * and sends nothing when one has an error.
  * A refusal of a deck lets the next decks go; a refusal of the token or a
  * failure of the instance stops the command, and the next decks are skipped.
  */
@@ -135,6 +136,9 @@ export const push: CommandRun = async ({ operands, options, environment, output,
       states.set(home, await readState(home))
     decks.push({ file, slug: slugs[index]!, folder: folderOf(file, local.raw, folderOption), local, home, state: states.get(home)! })
   }
+  // The addresses of the checks are read before the first request to the instance.
+  const checkedDecks = await withCheckProblems(decks.map(deck => deck.local), fetch)
+  decks.forEach((deck, index) => deck.local = checkedDecks[index]!)
 
   const failed = decks.filter(deck => blockingProblems(deck.local.problems).length > 0)
   if (failed.length) {
