@@ -95,6 +95,20 @@ The parser also reads the attributes of decks written before `media` and `size`:
 
 MDC uses colons, and the count says what the component wraps: `:::Name` a container of other components, `::Name` a leaf wrapping text, `:name{…}` an inline. A parent container always takes more colons than its children. A `boolean` or `number` attribute takes a colon and a JSON value, as `:preview="true"`: without the colon, its value is the text (see [Addresses and bound attributes](#addresses-and-bound-attributes)).
 
+A block also takes its attributes in a YAML head: YAML between two `---` lines right after its opening line, at its indent. A text stays a text, and YAML gives a number, a boolean, a list or an object its type, as MDC reads it. A text that holds `: ` or starts with a character YAML reads otherwise, such as a quote or `[`, goes between quotes:
+
+```markdown
+::Quote
+---
+author: Ada Lovelace
+role: "Mathématicienne, 1843"
+---
+The engine might compose elaborate pieces of music.
+::
+```
+
+The check reads the attributes of the YAML head as those between braces, on their line. An attribute written in both places is reported, and a component receives one of the two values. An attribute whose type is a list or an object is written in the YAML head.
+
 The module ships the components below. Two more modules extend the set: `@vignettes/schemas` for the explanation kit, `@vignettes/storybook` for live story embeds. A tenant declares its own components the same way, with `registerDeckComponents` from `@vignettes/core/deck`, in a plugin of the application and in a server plugin, as `packages/schemas/src/runtime/server/register.ts` does: the server checks a deck before it publishes it.
 
 ### Quote
