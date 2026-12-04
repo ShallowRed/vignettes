@@ -3,7 +3,7 @@ import { addComponentsDir, addPlugin, addServerPlugin, createResolver, defineNux
 
 /**
  * Draws a chart on a slide with Observable Plot, from the description the YAML
- * head of `::Chart` writes and the CSV or TSV data of its content.
+ * head of `::Chart` writes and the CSV data of its content.
  */
 export default defineNuxtModule({
   meta: {

@@ -157,7 +157,10 @@ function frameLink(node: Node, context: ReadContext): string | undefined {
 }
 
 function frameOf(node: Node, component: DeckComponent, context: ReadContext): Frame {
-  const label = cleanText(inLanguage(component.label, deckLanguage(context.lang)) || component.name)
+  // A component whose text alternative describes itself, as a chart's does, says what it shows;
+  // the `alt` of a component that takes an image describes that image.
+  const alt = !component.images?.length && typeof node.props?.alt === 'string' ? node.props.alt.trim() : ''
+  const label = cleanText(alt || inLanguage(component.label, deckLanguage(context.lang)) || component.name)
   return { label, href: frameLink(node, context) }
 }
 

@@ -41,6 +41,7 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@vignettes/charts": "workspace:*",
     "@vignettes/core": "workspace:*",
     "@vignettes/schemas": "workspace:*",
     "@vignettes/storybook": "workspace:*",

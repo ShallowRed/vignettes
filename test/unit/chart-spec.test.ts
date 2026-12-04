@@ -1,7 +1,15 @@
 import type { ChartData } from '../../packages/charts/src/runtime/data.ts'
+import { readFileSync } from 'node:fs'
+import { parseMarkdown } from '@nuxtjs/mdc/runtime'
+import { registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
+import { h } from 'vue'
+import { CHARTS_EXTENSION } from '../../packages/charts/src/extension.ts'
+import { chartCodeBlock } from '../../packages/charts/src/runtime/content.ts'
 import { readChartData } from '../../packages/charts/src/runtime/data.ts'
-import { CATEGORY_COLORS, chartPlan, readChartSpec } from '../../packages/charts/src/runtime/spec.ts'
+import { CHART_MESSAGES, chartErrorMessage } from '../../packages/charts/src/runtime/messages.ts'
+import { CATEGORY_COLORS, chartPlan, chartSpecSchema, readChartSpec } from '../../packages/charts/src/runtime/spec.ts'
+import { safeNodes } from '../../packages/nuxt/src/runtime/utils/slide-rendering.ts'
 
 function data(csv: string): ChartData {
   const read = readChartData(csv)
@@ -29,14 +37,15 @@ function plainValues(value: unknown): boolean {
 
 describe('readChartSpec', () => {
   it.each([
-    ['a key outside the list', { alt: 'A', marks: [{ mark: 'barX' }], onclick: 'x' }, ''],
-    ['a mark outside the list', { alt: 'A', marks: [{ mark: 'image' }] }, 'marks.0.mark'],
-    ['a link written in a mark', { alt: 'A', marks: [{ mark: 'barX', x: 'scripts', href: 'scripts' }] }, 'marks.0'],
-    ['a color written as url(…)', { alt: 'A', marks: [{ mark: 'barX' }], color: { range: ['url(#a)'] } }, 'color.range.0'],
-    ['a chart without alt', { marks: [{ mark: 'barX' }] }, 'alt'],
-    ['a chart without marks', { alt: 'A', marks: [] }, 'marks'],
-  ])('refuses %s', (_, props, path) => {
-    expect(readChartSpec(props)).toMatchObject({ error: { code: 'invalid', path } })
+    ['a key outside the list', { alt: 'A', marks: [{ mark: 'barX' }], onclick: 'x' }, { code: 'unknown-key', path: '', key: 'onclick' }],
+    ['a mark outside the list', { alt: 'A', marks: [{ mark: 'image' }] }, { code: 'invalid', path: 'marks.0.mark' }],
+    ['a link written in a mark', { alt: 'A', marks: [{ mark: 'barX', x: 'scripts', href: 'scripts' }] }, { code: 'unknown-key', path: 'marks.0', key: 'href' }],
+    ['a color written as url(…)', { alt: 'A', marks: [{ mark: 'barX' }], color: { range: ['url(#a)'] } }, { code: 'invalid', path: 'color.range.0' }],
+    ['a chart without alt', { marks: [{ mark: 'barX' }] }, { code: 'missing', path: 'alt' }],
+    ['a chart without marks', { alt: 'A' }, { code: 'missing', path: 'marks' }],
+    ['a chart with no mark', { alt: 'A', marks: [] }, { code: 'invalid', path: 'marks' }],
+  ])('refuses %s', (_, props, error) => {
+    expect(readChartSpec(props)).toEqual({ error })
   })
 })
 
@@ -96,5 +105,53 @@ describe('chartPlan', () => {
     })
     expect('panels' in result).toBe(true)
     expect(plainValues(result)).toBe(true)
+  })
+})
+
+describe('the props of Chart.vue', () => {
+  it('declare the keys of the description, no more and no less', () => {
+    const source = readFileSync(new URL('../../packages/charts/src/runtime/components/Chart.vue', import.meta.url), 'utf8')
+    const props = /defineProps<\{([\s\S]*?)\n\}>\(\)/.exec(source)![1]!
+    const names = [...props.matchAll(/^ {2}(\w+)\??:/gm)].map(match => match[1])
+    expect(names.sort()).toEqual(Object.keys(chartSpecSchema.shape).sort())
+  })
+})
+
+describe('a chart through the render pipeline of a slide', () => {
+  it('gives Chart its description and the text of its data block', async () => {
+    registerDeckExtension(CHARTS_EXTENSION)
+    try {
+      const ast = await parseMarkdown(['::Chart', '---', 'alt: Poids', 'marks:', '  - { mark: barX, x: scripts, y: approche }', '---', '```csv', 'approche,scripts', 'HTMX,54', '```', '::'].join('\n'))
+      const [chart] = safeNodes(ast.body.children)
+      expect(chart).toMatchObject({ tag: 'chart', props: { alt: 'Poids', marks: [{ mark: 'barX', x: 'scripts', y: 'approche' }] } })
+      const pre = chart!.type === 'element' ? chart!.children.find(node => node.type === 'element' && node.tag === 'pre') : undefined
+      // The slot renders the `pre` with its props: the component reads them from the VNode.
+      const slot = [h('div', [h('pre', pre!.type === 'element' ? pre!.props : {})])]
+      expect(chartCodeBlock(slot)).toBe('approche,scripts\nHTMX,54\n')
+    }
+    finally {
+      resetDeckExtensions()
+    }
+  })
+
+  it('reads no block in another language', () => {
+    expect(chartCodeBlock([h('pre', { code: 'a', language: 'tsv' })])).toBeUndefined()
+  })
+})
+
+describe('chartErrorMessage', () => {
+  it('names the text alternative when it is missing, and the object that holds an unknown key', () => {
+    expect(chartErrorMessage({ code: 'missing', path: 'alt' }, 'fr')).toBe(CHART_MESSAGES.alt.fr)
+    expect(chartErrorMessage({ code: 'unknown-key', path: '', key: 'onclick' }, 'fr')).toBe('Le graphique ne lit pas la clé « onclick » : retirez-la ou corrigez son nom.')
+    expect(chartErrorMessage({ code: 'unknown-key', path: 'marks.0', key: 'href' }, 'en')).toBe('The chart reads no key “href” in “marks.0”: remove it or fix its name.')
+  })
+
+  it('writes the fields of the error, in French for a language without messages', () => {
+    expect(chartErrorMessage({ code: 'row-length', line: 4, expected: 2, found: 1 }, 'de')).toBe('La ligne 4 des données a 1 cellules, et l\'en-tête en nomme 2.')
+  })
+
+  it('has a message in French and in English for each code', () => {
+    for (const [code, text] of Object.entries(CHART_MESSAGES))
+      expect([code, Boolean(text.fr && text.en)]).toEqual([code, true])
   })
 })

@@ -387,6 +387,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.10.1
+      '@vignettes/charts':
+        specifier: workspace:*
+        version: link:packages/charts
       '@vignettes/core':
         specifier: workspace:*
         version: link:packages/core
@@ -576,6 +579,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.10.1
+      '@vignettes/charts':
+        specifier: workspace:*
+        version: link:../charts
       '@vignettes/core':
         specifier: workspace:*
         version: link:../core

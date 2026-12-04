@@ -100,12 +100,12 @@ export const chartSpecSchema = z.strictObject({
 export type ChartSpec = z.infer<typeof chartSpecSchema>
 export type ChartMark = z.infer<typeof markSchema>
 export type ChartPanel = NonNullable<ChartSpec['panels']>[number]
-/** The options of a scale as the component receives them, before `chartSpecSchema` reads them. */
-export type ChartScale = Record<string, unknown>
 
 /** What keeps a description from being drawn. */
 export type ChartSpecError
-  = | { code: 'invalid', path: string, message: string }
+  = | { code: 'missing', path: string }
+    | { code: 'unknown-key', path: string, key: string }
+    | { code: 'invalid', path: string }
     | { code: 'unknown-field', field: string }
     | { code: 'panel-without-panels' }
     | { code: 'panel-sort' }
@@ -149,7 +149,11 @@ export function readChartSpec(props: Record<string, unknown>): { spec: ChartSpec
   if (parsed.success)
     return { spec: parsed.data }
   const issue = parsed.error.issues[0]!
-  return { error: { code: 'invalid', path: issue.path.join('.'), message: issue.message } }
+  const path = issue.path.join('.')
+  if (issue.code === 'unrecognized_keys')
+    return { error: { code: 'unknown-key', path, key: issue.keys[0]! } }
+  const written = issue.path.reduce<unknown>((value, key) => (value as Record<PropertyKey, unknown> | undefined)?.[key], defined)
+  return { error: { code: written === undefined ? 'missing' : 'invalid', path } }
 }
 
 /**

@@ -161,8 +161,8 @@ function cliBoundaries(home) {
       // storage.ts keeps config.json and credentials.json.
       ...(home === 'files' || home === 'storage' ? [] : [{ name: ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'], message: CLI_FILES_MESSAGE }]),
       {
-        name: ['**', ...['@vignettes/core/**', '@vignettes/schemas/components', '@vignettes/storybook/extension', 'zod', 'node:*', 'node:*/**', '@clack/prompts', '@napi-rs/keyring', repo('./packages/cli/**')].map(name => `!${name}`)],
-        message: '@vignettes/cli imports @vignettes/core, @vignettes/schemas/components, @vignettes/storybook/extension, zod, the node: modules and its own files.',
+        name: ['**', ...['@vignettes/core/**', '@vignettes/charts/extension', '@vignettes/schemas/components', '@vignettes/storybook/extension', 'zod', 'node:*', 'node:*/**', '@clack/prompts', '@napi-rs/keyring', repo('./packages/cli/**')].map(name => `!${name}`)],
+        message: '@vignettes/cli imports @vignettes/core, @vignettes/charts/extension, @vignettes/schemas/components, @vignettes/storybook/extension, zod, the node: modules and its own files.',
       },
     ]],
     // node/no-restricted-import has no importNames: the names of node:process stay here.

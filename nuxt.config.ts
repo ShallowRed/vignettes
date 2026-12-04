@@ -35,7 +35,7 @@ export default defineNuxtConfig({
   // layer registers @nuxt/fonts.
   // Pinia + Pinia Colada power the app-wide data layer (queries + mutations with
   // SSR hydration, cache invalidation and optimistic updates).
-  modules: ['@pinia/nuxt', '@pinia/colada-nuxt', '@nuxtjs/mdc', 'nuxt-auth-utils', '@nuxt/ui', '@vignettes/nuxt', '@vignettes/schemas', '@vignettes/storybook'],
+  modules: ['@pinia/nuxt', '@pinia/colada-nuxt', '@nuxtjs/mdc', 'nuxt-auth-utils', '@nuxt/ui', '@vignettes/nuxt', '@vignettes/charts', '@vignettes/schemas', '@vignettes/storybook'],
 
   // `pnpm build:themes` compiles the themes and generates their tokens before Nuxt starts.
   vignettes: {
