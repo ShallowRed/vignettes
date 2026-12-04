@@ -7,7 +7,7 @@ description: >-
   finished work, proposal to approve, workshop, demo, explanation),
   choosing its frontmatter and how it splits into slides, placing annotations (`:layout`,
   `:subtitle`, `:slide-background`), using its components (`::Columns`,
-  `::Notes`, `::Scheme`, `::Diagram`, `::Sequence`, `::JsonTour`), embedding live Storybook
+  `::Notes`, `::Scheme`, `::Diagram`, `::Sequence`, `::JsonTour`, `::Chart`), embedding live Storybook
   stories (`:layout{src="story:…"}`, `::StoryFrame`, `::Screens`), checking a deck
   with the `vignettes` command line, pushing it to an instance or pulling it
   back, or preparing a deck to import, republish or freeze.
@@ -21,6 +21,7 @@ A deck is one markdown document with YAML frontmatter, written in the dialect th
 - `references/render-module.md`: frontmatter, slide boundaries, annotations, layouts and the components every deck has.
 - `references/explanation-kit.md`: `Scheme`, `Diagram`, `Sequence`, `JsonTour`.
 - `references/storybook.md`: live story embeds and frozen decks.
+- `references/charts.md`: `Chart`, a chart drawn with Observable Plot from CSV data, with its text alternative.
 - `references/cli.md`: the `vignettes` command line, which checks a deck, sends it to an instance and reads it back.
 
 Use only the names these files list. An unknown component renders nothing, and an unknown layout falls back to the default one.

@@ -90,6 +90,10 @@ Written `::Name{…}` … `::` as a block, or `:Name{…}` inline.
 - `StoryFrame`: Screen of a Storybook story, from its id
 - `Screens`: Several Storybook screens side by side
 
+`@vignettes/charts`, charts drawn with Observable Plot:
+
+- `Chart`: Chart drawn with Observable Plot from CSV data, with a data table for screen readers, also written `chart`
+
 ## Earlier forms
 
 Forms of the earlier format that a conversion rewrites into the current form, listed by `LEGACY_FORMS` of `@vignettes/core/deck`. Write the current form: the studio editor marks each earlier one and converts it. Each form stays readable until the date it gives.
