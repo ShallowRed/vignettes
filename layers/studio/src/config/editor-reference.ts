@@ -288,7 +288,7 @@ export const DOCS_SECTIONS = {
   layout: '/ecrire/syntaxe#les-mises-en-page',
   components: '/ecrire/composants',
   unknownComponent: '/studio/problemes-frequents#un-composant-inconnu-est-souligné',
-  refusedAttribute: '/studio/problemes-frequents#adresse-refusée-ou-attribut-refusé',
+  refusedAttribute: '/studio/problemes-frequents#adresse-refusée-adresse-en-http-bloquée-ou-attribut-refusé',
 } as const
 
 /**

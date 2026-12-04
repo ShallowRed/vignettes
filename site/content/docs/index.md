@@ -11,11 +11,11 @@ Le tutoriel de votre première présentation, puis le Markdown dont vous avez be
 :::
 
 :::card{title="Écrire" icon="i-lucide-pen-line" to="/docs/ecrire/syntaxe"}
-La syntaxe, les composants, les stories Storybook, la présentation en direct et l'écriture avec un agent.
+La syntaxe, les composants, les stories Storybook, l'image à côté du texte, la présentation en direct et l'écriture avec un agent.
 :::
 
 :::card{title="Studio" icon="i-lucide-layout-grid" to="/docs/studio/roles-et-partage"}
-Les rôles et le partage, les versions et le brouillon, le catalogue, les jetons d'accès.
+Les rôles et le partage, les versions et le brouillon, le catalogue, les jetons d'accès et les problèmes fréquents.
 :::
 
 :::card{title="Thèmes" icon="i-lucide-palette" to="/docs/themes/theme-dsfr"}

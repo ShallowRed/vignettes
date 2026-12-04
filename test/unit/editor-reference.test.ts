@@ -146,9 +146,11 @@ describe('documentation addresses', () => {
   })
 
   it('of the links between the pages of the site point to a page and a heading', async () => {
-    const content = join(import.meta.dirname, '../../site/content/docs')
+    const content = join(import.meta.dirname, '../../site/content')
     const files = readdirSync(content, { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.md'))
-    const links = files.flatMap(file => [...readFileSync(join(content, file), 'utf8').matchAll(/\]\(\/docs(\/[^)\s#]*)?(?:#([^)\s]+))?\)/g)]
+    // A Markdown link, or the `to` of a card or a button of the pages.
+    const link = /(?:\]\(|\bto[=:]\s*"?)\/docs(\/[^)\s"#]*)?(?:#([^)\s"]+))?/g
+    const links = files.flatMap(file => [...readFileSync(join(content, file), 'utf8').matchAll(link)]
       .map(([link, path = '', anchor]) => ({ file, link, path, anchor })))
     expect(links.length).toBeGreaterThan(0)
     for (const { file, link, path, anchor } of links) {
