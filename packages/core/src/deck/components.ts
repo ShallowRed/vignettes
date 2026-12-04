@@ -142,6 +142,10 @@ export interface ComponentAttribute {
   boolean?: boolean
   /** Takes a text, or `true` when written alone: `{preview}` or `preview="…"`. */
   acceptsTrue?: boolean
+  /** Takes an object or a list, written in the YAML head of the block or bound to JSON (`:name='{…}'`). */
+  object?: boolean
+  /** Takes a number: `name: 3` in the YAML head of the block, `:name="3"` between braces. */
+  number?: boolean
   /** The component needs it. */
   required?: boolean
   /** The value its absence gives. */

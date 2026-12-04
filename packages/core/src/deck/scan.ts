@@ -9,6 +9,9 @@ import { frontmatterLineCount } from './frontmatter.ts'
 export const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/
 export const BLOCK_OPEN_RE = /^(\s*)(:{2,})([a-z][\w-]*)/i
 export const BLOCK_CLOSE_RE = /^\s*(:{2,})\s*$/
+// The line that opens or closes the YAML head of a block, as remark-mdc reads it:
+// at the indent of the block, a dash, then dashes and spaces, three or more.
+const YAML_HEAD_RE = /^([ \t]*)-[- \t]{2,}$/
 export const ATX_RE = /^ {0,3}(#{1,6})(?:[ \t]|$)/
 export const THEMATIC_BREAK_RE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/
 export const SETEXT_H1_RE = /^ {0,3}=+[ \t]*$/
@@ -67,16 +70,43 @@ interface WalkedLine {
   fence?: 'open' | 'close'
   /** The line belongs to fenced code or to an MDC block, its opening and closing lines included. */
   nested: boolean
+  /**
+   * The line belongs to the YAML head of the innermost open block, its `---` lines
+   * included: the lines between two `---` right after the line that opens the
+   * block. No fence, block line or prose is read there.
+   */
+  yaml?: true
   /** The blocks still open once the line is read, until the walk reads the next line. */
   open: readonly OpenBlock[]
+}
+
+/** The line opens or closes the YAML head of a block written at `indent`. */
+export function isYamlHeadEdge(text: string, indent: number): boolean {
+  const match = YAML_HEAD_RE.exec(text)
+  return Boolean(match && match[1]!.length === indent)
 }
 
 /** Reads the lines from `from` on, following fenced code and the MDC blocks. */
 export function* walk(lines: string[], from: number): Generator<WalkedLine> {
   const open: OpenBlock[] = []
   let fence: string | undefined
+  // The indent of the block opened on the line before, whose head may start here.
+  let opened: number | undefined
+  // The indent of the block whose head is being read. A head left open runs to
+  // the end of the document, as in remark-mdc.
+  let head: number | undefined
   for (let index = from; index < lines.length; index++) {
     const text = lines[index]!.replace(/\r$/, '')
+    if (head !== undefined || (opened !== undefined && isYamlHeadEdge(text, opened))) {
+      if (head === undefined)
+        head = opened
+      else if (isYamlHeadEdge(text, head))
+        head = undefined
+      opened = undefined
+      yield { index, text, code: false, nested: true, yaml: true, open }
+      continue
+    }
+    opened = undefined
     const fenceOpen = fence ? undefined : FENCE_RE.exec(text)
     const close = fence || fenceOpen ? undefined : BLOCK_CLOSE_RE.exec(text)
     const name = fence || fenceOpen || close ? undefined : BLOCK_OPEN_RE.exec(text)
@@ -98,6 +128,7 @@ export function* walk(lines: string[], from: number): Generator<WalkedLine> {
     }
     else if (name) {
       open.push({ name: name[3]!, colons: name[2]!, line: index + 1, column: name[1]!.length, length: name[2]!.length + name[3]!.length })
+      opened = name[1]!.length
     }
     yield { index, text, code, ...(edge && { fence: edge }), nested, open }
   }
@@ -151,12 +182,12 @@ export function scan(lines: string[], from: number): ScannedLine[] {
 const INLINE_CODE_RE = /(`+)[^`]+\1/g
 
 /**
- * The lines of a deck outside the frontmatter and fenced code, with inline code
+ * The lines of a deck outside the frontmatter, fenced code and the YAML heads of the blocks, with inline code
  * blanked so the columns stay those of the source.
  */
 export function* proseLines(raw: string): Generator<{ line: number, prose: string }> {
-  for (const { index, text, code } of walk(raw.split('\n'), frontmatterLineCount(raw))) {
-    if (!code)
+  for (const { index, text, code, yaml } of walk(raw.split('\n'), frontmatterLineCount(raw))) {
+    if (!code && !yaml)
       yield { line: index + 1, prose: text.replace(INLINE_CODE_RE, inline => ' '.repeat(inline.length)) }
   }
 }
@@ -172,6 +203,8 @@ export interface WrittenAttribute {
   /** 0-based column in the line, and length of the attribute's text. */
   column: number
   length: number
+  /** 1-based line of an attribute of the YAML head; one of the `{…}` block is on the line of its directive. */
+  line?: number
 }
 
 /** The attributes of the `{…}` block whose content starts at `offset` in its line. */

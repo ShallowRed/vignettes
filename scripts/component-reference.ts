@@ -166,6 +166,8 @@ export function componentBlock(component: DeckComponent, api: ComponentApi, file
 }
 
 const STRING_LITERAL = /^'([^']*)'$/
+// A list, a record or an object literal.
+const OBJECT_TYPE = /\[\]$|^(?:readonly |Array<|ReadonlyArray<|Record<|Readonly<|\{)/
 
 /** The attribute a prop gives to the editor. */
 export function componentAttribute(prop: ComponentApi['props'][number], file: string): ComponentAttribute {
@@ -179,6 +181,9 @@ export function componentAttribute(prop: ComponentApi['props'][number], file: st
     ...(values ? { values } : {}),
     ...(prop.type === 'boolean' ? { boolean: true } : {}),
     ...(prop.type !== 'boolean' && members.includes('boolean') ? { acceptsTrue: true } : {}),
+    // The deck writes an object in the YAML head of the block.
+    ...(members.every(member => OBJECT_TYPE.test(member)) ? { object: true } : {}),
+    ...(prop.type === 'number' ? { number: true } : {}),
     ...(prop.optional ? {} : { required: true }),
     ...(fallback === undefined ? {} : { default: fallback }),
     ...(prop.symbol ? { symbol: prop.symbol } : {}),
@@ -196,6 +201,10 @@ function attributeSource(attribute: ComponentAttribute): string {
     fields.push('boolean: true')
   if (attribute.acceptsTrue)
     fields.push('acceptsTrue: true')
+  if (attribute.object)
+    fields.push('object: true')
+  if (attribute.number)
+    fields.push('number: true')
   if (attribute.required)
     fields.push('required: true')
   if (attribute.default !== undefined)

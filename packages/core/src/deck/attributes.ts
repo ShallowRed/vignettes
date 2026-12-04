@@ -1,4 +1,5 @@
 import type { DeckUrlKind } from './urls.ts'
+import { parse } from 'yaml'
 import { attributeNamed, componentKey, DECK_ANNOTATIONS, deckComponentNamed } from './components.ts'
 import { parseMediaReference } from './extensions.ts'
 import { isDeckUrl, isRefusedEmbedUrl } from './urls.ts'
@@ -95,11 +96,15 @@ export function readAttribute(tag: string, name: string, value: unknown): Attrib
   let reading = { name, value }
   if (bound) {
     try {
-      reading = { name: bound, value: typeof value === 'string' ? JSON.parse(value, withoutObjectKeys) : value }
+      reading = { name: bound, value: JSON.parse(typeof value === 'string' ? value : JSON.stringify(value), withoutObjectKeys) }
     }
     catch {
       return { refused: 'binding' }
     }
+  }
+  // An object that a parser gives as it is, as Comark does, loses its prototype keys too.
+  else if (value !== null && typeof value === 'object') {
+    reading = { name, value: JSON.parse(JSON.stringify(value), withoutObjectKeys) }
   }
   const key = attributeKey(reading.name)
   const kind = urlKindOf(tag, reading.name)
@@ -116,7 +121,8 @@ export function readAttribute(tag: string, name: string, value: unknown): Attrib
  * Whether the attribute `name` of the component `tag`, which takes a text,
  * holds no text: written alone (`{ratio}`, which MDC reads as `true`), empty,
  * blank, or bound to a JSON value other than a text or a number. A `true`
- * reaches an attribute that `acceptsTrue`. The attributes a component does not
+ * reaches an attribute that `acceptsTrue`. An `object` attribute holds its
+ * value when it is an object or a list. The attributes a component does not
  * declare, and its `true`/`false` ones, always hold their value.
  */
 export function isValueless(tag: string, name: string, value: unknown): boolean {
@@ -124,6 +130,8 @@ export function isValueless(tag: string, name: string, value: unknown): boolean 
   const attribute = component && attributeNamed(component, name)
   if (!attribute || attribute.boolean || (attribute.acceptsTrue && value === true))
     return false
+  if (attribute.object)
+    return value === null || typeof value !== 'object'
   return typeof value === 'string' ? !value.trim() : typeof value !== 'number'
 }
 
@@ -140,6 +148,19 @@ export function deckAttributes(tag: string, props: Readonly<Record<string, unkno
       kept[reading.name] = reading.value
   }
   return kept
+}
+
+/**
+ * The YAML of a text value of an attribute written in the head of a block:
+ * as it is when YAML reads it back as the same text, else between double quotes.
+ */
+export function yamlValueSource(value: string): string {
+  try {
+    if (value && value === value.trim() && parse(value, { logLevel: 'error' }) === value)
+      return value
+  }
+  catch {}
+  return JSON.stringify(value)
 }
 
 /**

@@ -250,3 +250,13 @@ describe('deckAttributes, an attribute that holds no text', () => {
     expect(isValueless('column', 'ratio', '1/3')).toBe(false)
   })
 })
+
+describe('readAttribute, an object', () => {
+  it.each([
+    ['bound to a text', ':marks', '{"__proto__": {"x": 1}, "constructor": {"x": 1}, "prototype": 1, "y": [{"__proto__": 1, "z": 2}]}'],
+    ['bound to an object', ':marks', JSON.parse('{"__proto__": {"x": 1}, "y": [{"__proto__": 1, "z": 2}]}')],
+    ['given as it is', 'marks', JSON.parse('{"__proto__": {"x": 1}, "y": [{"__proto__": 1, "z": 2}]}')],
+  ])('loses its prototype keys, %s', (_, name, value) => {
+    expect(readAttribute('Demo', name, value)).toEqual({ name: 'marks', value: { y: [{ z: 2 }] } })
+  })
+})

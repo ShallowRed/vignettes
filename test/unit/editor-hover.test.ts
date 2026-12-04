@@ -47,3 +47,17 @@ describe('referenceAt', () => {
     expect(referenceAt(raw, 5, 3, options)).toBeNull()
   })
 })
+
+describe('referenceAt, the YAML head of a block', () => {
+  it('describes an attribute that the head writes, over its key', () => {
+    const head = ['::Quote', '---', 'author: Ada', '---', 'Texte', '::'].join('\n')
+    expect(referenceAt(head, 3, 2, options)).toMatchObject({ from: 0, to: 6, card: { syntax: 'author' } })
+    expect(referenceAt(head, 3, 9, options)).toBeNull()
+  })
+
+  it('covers the key of an attribute the head binds by its value', () => {
+    const head = ['::Column', '---', 'span: 2', '---', 'Texte', '::'].join('\n')
+    expect(referenceAt(head, 3, 2, options)).toMatchObject({ from: 0, to: 4, card: { syntax: 'span' } })
+    expect(referenceAt(head, 3, 5, options)).toBeNull()
+  })
+})

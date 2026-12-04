@@ -13,6 +13,7 @@ const MALFORMED: Record<Problem<'malformed'>['reason'], (name: string) => string
   brace: name => `Add the } brace that closes the attributes of “${name}”.`,
   quote: name => `Add the " quote that closes a value of “${name}”.`,
   typographic: name => `Replace the « » or “ ” quotes in the attributes of “${name}” with straight quotes ".`,
+  yaml: name => `Fix the YAML head of “${name}”: it holds an error, or its closing --- line is missing.`,
 }
 
 const COMPONENT_ATTRIBUTE: Record<ComponentAttributeIssue['kind'], (problem: ComponentAttributeIssue) => string> = {
@@ -20,6 +21,7 @@ const COMPONENT_ATTRIBUTE: Record<ComponentAttributeIssue['kind'], (problem: Com
   'false-text': ({ name }) => `${name}="false" is read as a text, so as true: write :${name}="false".`,
   'no-value': ({ component, name }) => `“${name}” has no value: ${component} ignores it. Write ${name}="…".`,
   'missing': ({ component, name }) => `${component} is missing the attribute “${name}”.`,
+  'duplicate': ({ component, name }) => `“${name}” is written between braces and in the YAML head of ${component}: keep one of the two.`,
 }
 
 const REFUSED: Record<Problem<'refused'>['reason'], string> = {
