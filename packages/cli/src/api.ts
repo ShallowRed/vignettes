@@ -29,11 +29,22 @@ export const CURRENT_TOKEN: Route<CurrentToken> = { method: 'GET', path: '/api/t
 /** The revocation of the token of the request, from `api/tokens/current.delete.ts`. */
 export const REVOKE_TOKEN: Route<{ action: 'revoked' }> = { method: 'DELETE', path: '/api/tokens/current', answer: z.object({ action: z.literal('revoked') }) }
 
-/** The folders the account sees, with its own grant on each, from `api/projects.get.ts`. */
-export const PROJECTS: Route<{ slug: string, myGrant?: string }[]> = {
+/**
+ * The folders the account sees, from `api/projects.get.ts`: the title, the grant
+ * of the account on each, and whether it may create a deck there, on an instance
+ * that says so.
+ */
+export const PROJECTS: Route<{ slug: string, title?: string, myGrant?: string, canCreateDeck?: boolean }[]> = {
   method: 'GET',
   path: '/api/projects',
-  answer: z.array(z.object({ slug: z.string(), myGrant: z.string().optional() })),
+  answer: z.array(z.object({ slug: z.string(), title: z.string().optional(), myGrant: z.string().optional(), canCreateDeck: z.boolean().optional() })),
+}
+
+/** The row of a created folder, from `api/admin/projects/index.post.ts`. */
+export const CREATE_FOLDER: Route<{ slug: string, title?: string }> = {
+  method: 'POST',
+  path: '/api/admin/projects',
+  answer: z.object({ slug: z.string(), title: z.string().optional() }),
 }
 
 const DeckDraftSchema = z.object({
@@ -110,4 +121,4 @@ export const ErrorBodySchema = z.object({
 })
 
 /** Every route the command line calls. */
-export const ROUTES: Omit<Route<unknown>, 'answer'>[] = [CURRENT_TOKEN, REVOKE_TOKEN, PROJECTS, LIST_DECKS, DECK_DRAFT, DECK_MARKDOWN, CREATE_DECK, SAVE_DRAFT, PUBLISH_DECK, UPLOAD_MEDIA, MEDIA_FILE]
+export const ROUTES: Omit<Route<unknown>, 'answer'>[] = [CURRENT_TOKEN, REVOKE_TOKEN, PROJECTS, CREATE_FOLDER, LIST_DECKS, DECK_DRAFT, DECK_MARKDOWN, CREATE_DECK, SAVE_DRAFT, PUBLISH_DECK, UPLOAD_MEDIA, MEDIA_FILE]

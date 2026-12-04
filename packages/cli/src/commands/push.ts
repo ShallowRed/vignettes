@@ -4,6 +4,7 @@ import type { AheadContext, DeckContext } from '../messages.ts'
 import type { ExitCode } from '../output.ts'
 import type { DeckOutcome, FailedAnswer, PlannedAction, PushAction, PushProblemCode, RemoteCase, RemoteDraft } from '../push-plan.ts'
 import type { DeckAnswer, RemoteCall } from '../remote.ts'
+import type { Storage } from '../storage.ts'
 import type { CommandRun } from '../usage.ts'
 import type { CheckedProblem } from './check.ts'
 import { basename, join } from 'node:path'
@@ -17,7 +18,7 @@ import { baseOf, deckFolder, readState, STATE_FILE, writeBase, writeReplacedCopy
 import { readLocalDeck, withCheckProblems } from '../local-deck.ts'
 import { bodyTooLargeMessage, CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
-import { ACTION_EXIT_CODES, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, requestBudget, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
+import { ACTION_EXIT_CODES, canCreateDeckIn, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, requestBudget, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
 import { callDeckRoute, callInstance, IMAGE_TIMEOUT_MS } from '../remote.ts'
 import { checkSlugs } from '../slugs.ts'
 import { resolveTarget } from '../target.ts'
@@ -42,6 +43,8 @@ export interface PushResult {
   files?: { path: string, name: string }[]
   /** The copy of the draft that `--force` replaced. */
   replaced?: string
+  /** For `create` and `created`: the folder of the deck, or null for a deck without a folder. */
+  folder?: string | null
   /** The error that stopped the deck or the command. */
   error?: { code: string, message: string }
 }
@@ -57,10 +60,11 @@ interface Deck {
   state: DeckState
 }
 
-/** A folder of `GET /api/projects`, with the grant of the account on it. */
+/** A folder of `GET /api/projects`, with the grant of the account on it and whether it may create a deck there. */
 interface Folder {
   slug: string
   myGrant?: string
+  canCreateDeck?: boolean
 }
 
 /** A result, the exit code it gives the command, and whether it stops the command. */
@@ -84,7 +88,7 @@ function deckSlugs(files: string[], option: string | undefined): string[] {
   return slugs
 }
 
-/** The folder of a deck to create: `--folder`, else the project key of the file; both, and different, stop the command. */
+/** The folder a deck to create names: `--folder`, else the project key of the file; both, and different, stop the command. */
 function folderOf(file: string, raw: string, option: string | undefined): string | undefined {
   const project = projectOf(raw)
   if (option && project && option !== project)
@@ -160,7 +164,7 @@ export const push: CommandRun = async ({ operands, options, environment, output,
   if (budget > TOKEN_REQUEST_LIMIT)
     throw new CliError('too-many-requests-planned', String(budget), String(TOKEN_REQUEST_LIMIT))
 
-  const { origin, token } = await resolveTarget({ instance: options.instance as string | undefined, environment, keyring })
+  const { origin, token, storage } = await resolveTarget({ instance: options.instance as string | undefined, environment, keyring })
   output.setInstance(origin)
   if (!token)
     throw new CliError('not-signed-in', origin)
@@ -170,6 +174,7 @@ export const push: CommandRun = async ({ operands, options, environment, output,
     throw new CliError('read-scope', origin)
   const privileged = current.role === 'editor'
   let projects: Promise<DeckAnswer<Folder[]>> | undefined
+  let fallback: ReturnType<Storage['defaultFolder']> | undefined
 
   const results: PushResult[] = []
   let exit: ExitCode = EXIT_CODES.success
@@ -188,6 +193,7 @@ export const push: CommandRun = async ({ operands, options, environment, output,
       privileged,
       folderOption: Boolean(folderOption),
       projects: () => projects ??= callDeckRoute(PROJECTS, call, {}),
+      defaultFolder: () => fallback ??= storage.defaultFolder(origin),
     })
     results.push(pushed.result)
     if (exit === EXIT_CODES.success)
@@ -207,6 +213,8 @@ interface DeckRun {
   folderOption: boolean
   /** The answer of `GET /api/projects`, read once for the first deck to create. */
   projects: () => Promise<DeckAnswer<Folder[]>>
+  /** The default folder of the instance in `folders.json`, read once for the first deck to create that names no folder. */
+  defaultFolder: () => Promise<string | undefined>
 }
 
 /** The steps of one deck: read, plan, then create, upload, save and publish. */
@@ -217,8 +225,11 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
 
   // The file and its record, which the message of `published-ahead` names.
   let fileRecord: AheadContext | undefined
+  // The folder of a deck to create, null for none.
+  let folder: string | null = null
   const done = (action: PushAction, over: Partial<PushResult> = {}, exit: ExitCode = ACTION_EXIT_CODES[action], stops = false): Pushed => {
-    Object.assign(result, { action, message: pushActionMessage(action, context, fileRecord) }, over)
+    const creation = action === 'create' || action === 'created' ? { folder } : {}
+    Object.assign(result, { action, message: pushActionMessage(action, context, fileRecord, folder) }, creation, over)
     return { result, exit, stops }
   }
   /** A refusal of the command line for this deck, such as a copy it cannot write: code 2, and the next decks go. */
@@ -272,16 +283,31 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
     .map(({ code, value }) => ({ code, message: pushProblemMessage(code, value ?? '', context) }))
 
   if (action === 'create') {
-    if (!run.privileged && !deck.folder)
-      return refusedHere(new CliError('folder-required', slug))
+    let fromDefault = false
     if (deck.folder) {
+      folder = deck.folder
+    }
+    else {
+      try {
+        folder = await run.defaultFolder() ?? null
+      }
+      catch (error) {
+        return refusedHere(error)
+      }
+      fromDefault = folder !== null
+    }
+    if (!run.privileged && !folder)
+      return refusedHere(new CliError('folder-required', slug))
+    if (folder) {
       // A failure of the list stops this deck as a failure of its own route, and keeps the results of the decks before it.
       const listed = await run.projects()
       if (!listed.ok)
         return failure(deckOutcome('projects', listed.failure), listed.detail)
-      const folder = listed.answer.find(project => project.slug === deck.folder)
-      if (!folder || (!run.privileged && folder.myGrant !== 'editor'))
-        return done('forbidden', { error: { code: 'folder-refused', message: new CliError('folder-refused', context.origin, deck.folder).message } })
+      const found = listed.answer.find(project => project.slug === folder)
+      if (!found || !canCreateDeckIn(found, run.privileged)) {
+        const error = new CliError('folder-refused', context.origin, folder, ...(fromDefault ? ['default'] : []))
+        return done('forbidden', { error: { code: error.code, message: error.message } })
+      }
     }
   }
 
@@ -305,7 +331,7 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
   }
 
   if (action === 'create') {
-    const created = await callDeckRoute(CREATE_DECK, call, { json: { slug, raw: sent, ...(deck.folder && { project: deck.folder }) } })
+    const created = await callDeckRoute(CREATE_DECK, call, { json: { slug, raw: sent, ...(folder && { project: folder }) } })
     if (!created.ok)
       return failure(deckOutcome('create', created.failure), created.detail)
   }

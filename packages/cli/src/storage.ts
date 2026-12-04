@@ -37,6 +37,8 @@ const ConfigSchema = z.object({
 
 const CredentialsSchema = z.record(z.string(), z.string())
 
+const FoldersSchema = z.record(z.string(), z.string())
+
 /** An instance `login` registered: no secret; the prefix names its token, `store` the place of its secret. */
 export type StoredInstance = z.infer<typeof StoredInstanceSchema>
 
@@ -68,6 +70,10 @@ export interface Storage {
   saveSecret: (origin: string, secret: string) => Promise<SecretPlace>
   /** Erases the secret of an instance at its registered place; a keyring that fails stops the command. */
   deleteSecret: (instance: StoredInstance) => Promise<void>
+  /** The default folder of an origin on this machine, from `folders.json`. */
+  defaultFolder: (origin: string) => Promise<string | undefined>
+  /** Sets the default folder of an origin, or removes it with undefined, and keeps those of the other origins. */
+  setDefaultFolder: (origin: string, folder: string | undefined) => Promise<void>
 }
 
 /** `$XDG_CONFIG_HOME/vignettes`, `~/.config/vignettes` when the variable is unset or relative. */
@@ -116,10 +122,12 @@ export function createStorage(options: { configHome?: string, loadKeyring?: Keyr
   const folder = configFolder(options.configHome)
   const configFile = join(folder, 'config.json')
   const credentialsFile = join(folder, 'credentials.json')
+  const foldersFile = join(folder, 'folders.json')
   const loadKeyring = options.loadKeyring ?? loadSystemKeyring
 
   const readConfig = () => readJson(configFile, ConfigSchema, { instances: [] })
   const readCredentials = () => readJson(credentialsFile, CredentialsSchema, {})
+  const readFolders = () => readJson(foldersFile, FoldersSchema, {})
 
   async function writeCredentials(credentials: Record<string, string>): Promise<void> {
     if (Object.keys(credentials).length > 0)
@@ -196,6 +204,17 @@ export function createStorage(options: { configHome?: string, loadKeyring?: Keyr
       catch {
         throw new CliError('secret-not-erased', origin)
       }
+    },
+    defaultFolder: async origin => (await readFolders())[origin],
+    async setDefaultFolder(origin, slug) {
+      const folders = await readFolders()
+      if (slug === undefined && !Object.hasOwn(folders, origin))
+        return
+      if (slug === undefined)
+        delete folders[origin]
+      else
+        folders[origin] = slug
+      await writePrivate(foldersFile, folders)
     },
   }
 }

@@ -11,9 +11,10 @@ import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useProjectStore } from '../../layers/studio/server/utils/sources'
 import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
-import { CREATE_DECK, CURRENT_TOKEN, DECK_DRAFT, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
+import { CREATE_DECK, CREATE_FOLDER, CURRENT_TOKEN, DECK_DRAFT, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
 import { TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
+import { createStorage } from '../../packages/cli/src/storage.ts'
 import { runCommand } from './helpers/cli-run'
 import { fakeKeyring } from './helpers/keyring'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
@@ -43,11 +44,13 @@ const { default: publishDeck } = await import('../../layers/studio/server/api/pr
 const { default: uploadMedia } = await import('../../layers/studio/server/api/media.post')
 const { default: deckMarkdown } = await import('../../layers/studio/server/api/presentations/[slug]/markdown.get')
 const { default: listDecks } = await import('../../layers/studio/server/api/presentations.get')
+const { default: createProject } = await import('../../layers/studio/server/api/admin/projects/index.post')
 
 const ORIGIN = 'https://studio.example.test'
 const HANDLERS: Record<string, (event: unknown) => Promise<unknown>> = {
   'GET /api/tokens/current': currentToken,
   'DELETE /api/tokens/current': revokeToken,
+  'POST /api/admin/projects': createProject,
 }
 
 interface Call { method: string, url: string, redirect: RequestRedirect | undefined, authorization: string | null, userAgent: string | null }
@@ -77,7 +80,8 @@ const studio: typeof fetch = async (input, init) => {
   if (!handler)
     return new Response(null, { status: 404 })
   try {
-    return Response.json(await handler(anon({ method, path: url.pathname, headers: Object.fromEntries(headers) })))
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
+    return Response.json(await handler(anon({ method, path: url.pathname, headers: Object.fromEntries(headers), body })))
   }
   catch (error) {
     const { statusCode = 500, statusMessage = '' } = error as { statusCode?: number, statusMessage?: string }
@@ -85,9 +89,9 @@ const studio: typeof fetch = async (input, init) => {
   }
 }
 
-/** A secret the studio creates for the test account. */
-async function createdSecret(): Promise<string> {
-  const created = await createToken(asUser(1, 'ann', { method: 'POST', path: '/api/tokens', body: { name: 'CLI', scope: 'read', days: 30 } })) as { secret: string }
+/** A secret the studio creates for the test account, or for another account. */
+async function createdSecret(scope: 'read' | 'write' = 'read', account: [number, string] = [1, 'ann']): Promise<string> {
+  const created = await createToken(asUser(...account, { method: 'POST', path: '/api/tokens', body: { name: 'CLI', scope, days: 30 } })) as { secret: string }
   return created.secret
 }
 
@@ -126,7 +130,15 @@ describe('the routes of the command line (packages/cli/src/api.ts)', () => {
     expect(await deckMarkdown(markdown)).toBe(raw)
     expect(markdown.responseHeaders['content-type']).toMatch(/^text\/markdown\s*;/)
     await useProjectStore().create({ title: 'Command line', slug: 'cli' })
-    expect(read(await listProjects(as({})), PROJECTS)).toEqual([{ slug: 'cli' }])
+    expect(read(await listProjects(as({})), PROJECTS)).toEqual([{ slug: 'cli', title: 'Command line', canCreateDeck: true }])
+  })
+
+  it('reads the folders and the created folder the handlers give a token', async () => {
+    const secret = await createdSecret('write')
+    const event = (method: string, path: string, body?: unknown) => anon({ method, path, headers: { authorization: `Bearer ${secret}` }, body, context: {} })
+    const created = await createProject(event('POST', '/api/admin/projects', { title: 'Vrac', slug: 'vrac' }))
+    expect(CREATE_FOLDER.answer.parse(created)).toEqual({ slug: 'vrac', title: 'Vrac' })
+    expect(PROJECTS.answer.parse(await listProjects(event('GET', '/api/projects')))).toEqual([{ slug: 'vrac', title: 'Vrac', canCreateDeck: true }])
   })
 
   it('copies the two 429 messages and the refusal of a route of personal-token.ts', () => {
@@ -354,5 +366,134 @@ describe('list against an instance (packages/cli/src/commands/list.ts)', () => {
     const unread = await run(answering([{ slug: 'x' }]).fetch)
     expect(unread.code).toBe(EXIT_CODES.instance)
     expect(JSON.parse(unread.stdout)).toMatchObject({ error: { code: 'instance-answer' } })
+  })
+})
+
+describe('folders, create-folder and default-folder against an instance (packages/cli/src/commands)', () => {
+  const SECRET = 'vgt_folders-secret-of-the-route-tests'
+  const account = (scope: string, role = 'editor') => ({ login: 'ann', role, name: 'CLI', prefix: 'vgt_folders-', scope, expiresAt: '2027-01-01T00:00:00.000Z' })
+  /** An instance that answers each route by its `METHOD path`, and 404 elsewhere. */
+  const routes = (answers: Record<string, () => Response>) => {
+    const calls: string[] = []
+    const fetch: typeof globalThis.fetch = async (input, init = {}) => {
+      const key = `${init.method ?? 'GET'} ${new URL(String(input)).pathname}`
+      calls.push(key)
+      return answers[key]?.() ?? Response.json({ statusCode: 404 }, { status: 404 })
+    }
+    return { fetch, calls }
+  }
+  const run = (name: 'folders' | 'create-folder' | 'default-folder', fetch: typeof globalThis.fetch, input: { operands?: string[], options?: Record<string, string | boolean>, token?: string } = {}) =>
+    runCommand(name, { fetch, operands: input.operands ?? [], options: { instance: ORIGIN, json: true, ...input.options }, environment: environment({ token: input.token ?? SECRET }) })
+  const foldersFile = () => join(home, 'vignettes', 'folders.json')
+
+  it('lists the folders in the order of the answer, with the grant, the right to create a deck and the default folder, by GET /api/projects alone', async () => {
+    await createStorage({ configHome: home }).setDefaultFolder(ORIGIN, 'cli')
+    const { fetch, calls } = routes({ 'GET /api/projects': () => Response.json([
+      { slug: 'cli', title: 'Command line', myGrant: 'editor', canCreateDeck: true },
+      { slug: 'notes', myGrant: 'viewer', canCreateDeck: false },
+      { slug: 'old' },
+    ]) })
+    const listed = await run('folders', fetch)
+    expect(listed.code).toBe(EXIT_CODES.success)
+    expect(JSON.parse(listed.stdout).results).toEqual([
+      { slug: 'cli', title: 'Command line', grant: 'editor', canCreateDeck: true, default: true },
+      { slug: 'notes', title: 'notes', grant: 'viewer', canCreateDeck: false, default: false },
+      { slug: 'old', title: 'old', grant: null, canCreateDeck: null, default: false },
+    ])
+    expect((await run('folders', fetch, { options: { json: false } })).stdout).toBe('cli  create  Command line  (default)\nnotes  read  notes\nold  -  old\n')
+    expect(calls).toEqual(['GET /api/projects', 'GET /api/projects'])
+    const empty = await run('folders', routes({ 'GET /api/projects': () => Response.json([]) }).fetch, { options: { json: false } })
+    expect(empty).toMatchObject({ code: EXIT_CODES.success, stdout: expect.stringContaining('sees no folder') })
+  })
+
+  it('creates a folder with a write token on the studio, then stops with folder-taken on the same slug', async () => {
+    const secret = await createdSecret('write')
+    const created = await run('create-folder', studio, { operands: ['vrac'], options: { title: '  Vrac  ' }, token: secret })
+    expect(created.code).toBe(EXIT_CODES.success)
+    expect(JSON.parse(created.stdout).results).toEqual([{ slug: 'vrac', title: 'Vrac' }])
+    expect(calls.map(call => `${call.method} ${new URL(call.url).pathname}`)).toEqual(['GET /api/tokens/current', 'POST /api/admin/projects'])
+    expect(JSON.parse((await run('create-folder', studio, { operands: ['notes'], token: secret })).stdout).results).toEqual([{ slug: 'notes', title: 'notes' }])
+    const taken = await run('create-folder', studio, { operands: ['vrac'], token: secret })
+    expect(taken.code).toBe(EXIT_CODES.conflict)
+    expect(JSON.parse(taken.stdout)).toMatchObject({ ok: false, error: { code: 'folder-taken' } })
+    expectNoSecret(taken, secret)
+  })
+
+  it('refuses an invalid slug before any request, and a read token after the read of the token alone', async () => {
+    const silent = routes({})
+    const invalid = await run('create-folder', silent.fetch, { operands: ['two words'] })
+    expect(invalid.code).toBe(EXIT_CODES.usage)
+    expect(JSON.parse(invalid.stdout)).toMatchObject({ error: { code: 'invalid-folder-slug' } })
+    expect(silent.calls).toEqual([])
+    const { fetch, calls: sent } = routes({ 'GET /api/tokens/current': () => Response.json(account('read')) })
+    const read = await run('create-folder', fetch, { operands: ['vrac'] })
+    expect(read.code).toBe(EXIT_CODES.permission)
+    expect(JSON.parse(read.stdout)).toMatchObject({ error: { code: 'folder-read-scope' } })
+    expect(sent).toEqual(['GET /api/tokens/current'])
+  })
+
+  it('gives the refusal of an account without a global role, of an earlier instance and an answer outside its schema their codes', async () => {
+    await seedAccount(2, 'vic', 'viewer')
+    const viewer = await run('create-folder', studio, { operands: ['vrac'], token: await createdSecret('write', [2, 'vic']) })
+    expect(viewer.code).toBe(EXIT_CODES.permission)
+    expect(JSON.parse(viewer.stdout)).toMatchObject({ error: { code: 'token-forbidden' } })
+    const answering = (answer: () => Response) => routes({ 'GET /api/tokens/current': () => Response.json(account('write')), 'POST /api/admin/projects': answer }).fetch
+    const earlier = await run('create-folder', answering(() => Response.json({ statusCode: 403, statusMessage: ROUTE_REFUSED }, { status: 403 })), { operands: ['vrac'] })
+    expect(earlier.code).toBe(EXIT_CODES.permission)
+    expect(JSON.parse(earlier.stdout)).toMatchObject({ error: { code: 'route-refused' } })
+    const unread = await run('create-folder', answering(() => Response.json({ slug: 1 }, { status: 201 })), { operands: ['vrac'] })
+    expect(unread.code).toBe(EXIT_CODES.instance)
+    expect(JSON.parse(unread.stdout)).toMatchObject({ error: { code: 'instance-answer' } })
+  })
+
+  it('sets as default a folder the instance lists where the account may create a deck, for its origin alone', async () => {
+    await createStorage({ configHome: home }).setDefaultFolder('https://other.example.test', 'notes')
+    const { fetch, calls: sent } = routes({
+      'GET /api/tokens/current': () => Response.json(account('read', 'viewer')),
+      'GET /api/projects': () => Response.json([{ slug: 'cli', myGrant: 'editor' }, { slug: 'notes', myGrant: 'viewer' }, { slug: 'shut', myGrant: 'editor', canCreateDeck: false }]),
+    })
+    const set = await run('default-folder', fetch, { operands: ['cli'] })
+    expect(set.code).toBe(EXIT_CODES.success)
+    expect(JSON.parse(set.stdout).results).toEqual([{ folder: 'cli' }])
+    expect(sent).toEqual(['GET /api/tokens/current', 'GET /api/projects'])
+    expect(JSON.parse(readFileSync(foldersFile(), 'utf8'))).toEqual({ 'https://other.example.test': 'notes', [ORIGIN]: 'cli' })
+    for (const slug of ['notes', 'shut', 'absent']) {
+      const refused = await run('default-folder', fetch, { operands: [slug] })
+      expect(refused.code).toBe(EXIT_CODES.permission)
+      expect(JSON.parse(refused.stdout)).toMatchObject({ error: { code: 'folder-refused' } })
+    }
+    expect(JSON.parse(readFileSync(foldersFile(), 'utf8'))[ORIGIN]).toBe('cli')
+    const both = await run('default-folder', fetch, { operands: ['cli'], options: { clear: true } })
+    expect(both.code).toBe(EXIT_CODES.usage)
+    expect(JSON.parse(both.stdout)).toMatchObject({ error: { code: 'unexpected-operand' } })
+  })
+
+  it('shows and removes the default folder of a registered instance whose secret is missing, without a request and without the keyring', async () => {
+    const storage = createStorage({ configHome: home })
+    await storage.register({ name: 'studio', origin: ORIGIN, login: 'ann', prefix: 'vgt_abcdefgh', store: 'keyring' })
+    await storage.setDefaultFolder(ORIGIN, 'vrac')
+    const keyring = vi.fn(fakeKeyring('locked').load)
+    const { fetch, calls: sent } = routes({})
+    const local = (options: Record<string, boolean>) => runCommand('default-folder', { fetch, keyring, options: { json: true, ...options }, environment: environment() })
+    const shown = await local({})
+    expect(shown.code).toBe(EXIT_CODES.success)
+    expect(JSON.parse(shown.stdout)).toMatchObject({ instance: ORIGIN, results: [{ folder: 'vrac' }] })
+    const cleared = await local({ clear: true })
+    expect(JSON.parse(cleared.stdout).results).toEqual([{ folder: null }])
+    expect((await local({ json: false })).stdout).toContain('This machine has no default folder for https://studio.example.test')
+    expect(JSON.parse(readFileSync(foldersFile(), 'utf8'))).toEqual({})
+    expect(sent).toEqual([])
+    expect(keyring).not.toHaveBeenCalled()
+  })
+
+  it('keeps folders.json through login and logout', async () => {
+    const secret = await createdSecret()
+    const common = { fetch: studio, keyring: fakeKeyring().load, environment: environment() }
+    await runCommand('login', { ...common, options: { 'instance': ORIGIN, 'token-stdin': true }, stdin: Readable.from([secret]) })
+    await createStorage({ configHome: home }).setDefaultFolder(ORIGIN, 'vrac')
+    const before = readFileSync(foldersFile(), 'utf8')
+    expect(await runCommand('logout', common)).toMatchObject({ code: EXIT_CODES.success })
+    await runCommand('login', { ...common, options: { 'instance': ORIGIN, 'token-stdin': true }, stdin: Readable.from([await createdSecret()]) })
+    expect(readFileSync(foldersFile(), 'utf8')).toBe(before)
   })
 })

@@ -1,7 +1,11 @@
+import type { DeckGrant } from '../../layers/studio/shared/access/roles'
 import type { PlannedAction, RemoteCase, RemoteDraft } from '../../packages/cli/src/push-plan.ts'
 import { creationDraft, stringifyDocument } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
-import { ACTION_EXIT_CODES, ACTIONS, classifyRemote, isDraftSeen, isPublishedAhead, planDeck, plannedWrites, planWarnings, requestBudget, unknownUploads } from '../../packages/cli/src/push-plan.ts'
+import { mayEdit } from '../../layers/studio/shared/access/decide'
+import { RoleSchema } from '../../layers/studio/shared/access/roles'
+import { tokenRole } from '../../layers/studio/shared/access/tokens'
+import { ACTION_EXIT_CODES, ACTIONS, canCreateDeckIn, classifyRemote, isDraftSeen, isPublishedAhead, mayCreateDeckIn, planDeck, plannedWrites, planWarnings, requestBudget, unknownUploads } from '../../packages/cli/src/push-plan.ts'
 import { planRemoteRepublish } from '../../scripts/lib/remote-republish.ts'
 
 const SENT = '---\ntitle: Talk\nstatus: public\n---\n\n# One\n\n![a](/media/0123456789abcdef0123456789abcdef.png)\n'
@@ -168,6 +172,22 @@ describe('the warnings of the reads (packages/cli/src/push-plan.ts)', () => {
     expect(replaced(draft({ content: creationDraft(SENT, { project: 'cli' }), publishedRaw: null, publishedVersion: null }))).toEqual([])
     expect(replaced(draft({ content: FOREIGN, publishedRaw: null, publishedVersion: null }), true)).toEqual([])
     expect(replaced(draft({ publishedRaw: SENT, content: FOREIGN }))).toEqual([])
+  })
+})
+
+describe('the folders where an account creates a deck (packages/cli/src/push-plan.ts)', () => {
+  const GRANTS: (DeckGrant | undefined)[] = ['editor', 'viewer', undefined]
+
+  it.each(RoleSchema.options.flatMap(role => GRANTS.map(grant => [role, grant] as const)))('decides as mayEdit of the studio for a token of the role %s with the grant %s', (role, grant) => {
+    expect(mayCreateDeckIn(tokenRole(role) === 'editor', grant)).toBe(mayEdit(tokenRole(role), grant))
+  })
+
+  it('reads canCreateDeck of the folder, and decides by the role and the grant on an instance that does not give it', () => {
+    expect(canCreateDeckIn({ canCreateDeck: false, myGrant: 'editor' }, true)).toBe(false)
+    expect(canCreateDeckIn({ canCreateDeck: true }, false)).toBe(true)
+    expect(canCreateDeckIn({ myGrant: 'editor' }, false)).toBe(true)
+    expect(canCreateDeckIn({ myGrant: 'viewer' }, false)).toBe(false)
+    expect(canCreateDeckIn({}, true)).toBe(true)
   })
 })
 

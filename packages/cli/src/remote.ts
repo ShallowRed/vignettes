@@ -1,5 +1,6 @@
 import type { AddressRead } from '@vignettes/core/deck'
 import type { DECK_MARKDOWN, MEDIA_FILE, Route } from './api.ts'
+import type { CliErrorCode } from './messages.ts'
 import type { FailedAnswer } from './push-plan.ts'
 import { isRefusedEmbedUrl } from '@vignettes/core/deck'
 import manifest from '../package.json' with { type: 'json' }
@@ -23,6 +24,8 @@ export interface RouteRequest {
   form?: FormData
   /** In milliseconds; 30 seconds by default. */
   timeout?: number
+  /** For `callInstance`: the code of a status that its classes leave to `instance-error`, such as 409. */
+  refusals?: Partial<Record<number, CliErrorCode>>
 }
 
 const TIMEOUT_MS = 30_000
@@ -98,6 +101,9 @@ export async function callInstance<Answer>(route: Route<Answer>, call: RemoteCal
   }
   if (response.status === 404)
     throw new CliError('route-unknown', call.origin, route.path)
+  const refusal = response.ok ? undefined : request.refusals?.[response.status]
+  if (refusal)
+    throw new CliError(refusal, call.origin, route.path)
   if (!response.ok)
     throw new CliError('instance-error', call.origin, String(response.status))
   const answer = route.answer.safeParse(await response.json().catch(() => undefined))

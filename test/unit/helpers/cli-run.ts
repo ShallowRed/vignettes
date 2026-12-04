@@ -3,6 +3,9 @@ import process from 'node:process'
 import { vi } from 'vitest'
 import manifest from '../../../packages/cli/package.json' with { type: 'json' }
 import { check } from '../../../packages/cli/src/commands/check.ts'
+import { createFolder } from '../../../packages/cli/src/commands/create-folder.ts'
+import { defaultFolder } from '../../../packages/cli/src/commands/default-folder.ts'
+import { folders } from '../../../packages/cli/src/commands/folders.ts'
 import { list } from '../../../packages/cli/src/commands/list.ts'
 import { login } from '../../../packages/cli/src/commands/login.ts'
 import { logout } from '../../../packages/cli/src/commands/logout.ts'
@@ -11,7 +14,7 @@ import { push } from '../../../packages/cli/src/commands/push.ts'
 import { whoami } from '../../../packages/cli/src/commands/whoami.ts'
 import { createOutput } from '../../../packages/cli/src/output.ts'
 
-const RUNS: Record<CommandName, CommandRun> = { check, login, logout, whoami, list, push, pull }
+const RUNS: Record<CommandName, CommandRun> = { check, login, logout, whoami, list, 'folders': folders, 'create-folder': createFolder, 'default-folder': defaultFolder, push, pull }
 
 export type RunInput = Partial<Omit<CommandInput, 'output' | 'environment'>> & { environment?: Partial<CommandInput['environment']> }
 

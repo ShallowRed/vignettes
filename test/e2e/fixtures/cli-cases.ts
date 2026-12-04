@@ -23,6 +23,8 @@ export const CLI_CASES = {
   'images': 'collaborator',
   'list': 'collaborator',
   'stories': 'collaborator',
+  'folders': 'collaborator',
+  'create-folder': 'owner',
   'owner': 'owner',
 } as const satisfies Record<string, CliAccount>
 

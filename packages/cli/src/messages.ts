@@ -202,15 +202,21 @@ function publishedAheadMessage(deck: DeckContext, ahead: AheadContext): string {
   return `${cause} Run vignettes pull ${deck.slug} --draft --force --out "${ahead.folder}", which writes "${pulled}" after a copy of a file of that name beside itself, then make your change again in "${pulled}" and push it; or run vignettes push "${ahead.file}"${slug} --force to replace the published version, which the history of the studio keeps.`
 }
 
-/** One sentence per action of the results of `push`; `published-ahead` names the file it stops through `ahead`. */
-export function pushActionMessage(action: PushAction, deck: DeckContext, ahead?: AheadContext): string {
+/** Where a deck goes: `in the folder <slug>`, or `without a folder` for null. */
+const folderPlace = (folder: string | null) => folder === null ? 'without a folder' : `in the folder ${folder}`
+
+/**
+ * One sentence per action of the results of `push`; `published-ahead` names the
+ * file it stops through `ahead`, and `create` and `created` the folder of the deck.
+ */
+export function pushActionMessage(action: PushAction, deck: DeckContext, ahead?: AheadContext, folder: string | null = null): string {
   switch (action) {
     case 'create':
-      return `${deck.slug} would be created, then published.`
+      return `${deck.slug} would be created ${folderPlace(folder)}, then published.`
     case 'publish':
       return `${deck.slug} would be published.`
     case 'created':
-      return `Created and published ${deck.slug}: ${deck.url}`
+      return `Created and published ${deck.slug} ${folderPlace(folder)}: ${deck.url}`
     case 'published':
       return `Published ${deck.slug}: ${deck.url}`
     case 'identical':
@@ -240,6 +246,16 @@ export function pushActionMessage(action: PushAction, deck: DeckContext, ahead?:
     case 'skipped':
       return `${deck.slug} was not sent: the command stopped at an earlier deck.`
   }
+}
+
+/** The text of `folders` for an account that sees no folder. */
+export function noFolderMessage(origin: string): string {
+  return `The account of this token sees no folder on ${origin}.`
+}
+
+/** The text of `default-folder` for an instance without a default folder on this machine. */
+export function noDefaultFolderMessage(origin: string): string {
+  return `This machine has no default folder for ${origin}: set one with vignettes default-folder <slug>.`
 }
 
 export type CliErrorCode
@@ -289,6 +305,9 @@ export type CliErrorCode
     | 'read-scope'
     | 'folder-required'
     | 'folder-refused'
+    | 'invalid-folder-slug'
+    | 'folder-read-scope'
+    | 'folder-taken'
     | 'replaced-copy-differs'
     | 'too-many-token-requests'
     | 'too-many-invalid-tokens'
@@ -303,7 +322,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'unknown-option': name => `Unknown option “${name}”: run the command with --help for its options.`,
   'missing-option-value': name => `The option “${name}” takes a value: write ${name} <value>.`,
   'unexpected-option-value': name => `The option “${name}” takes no value.`,
-  'unexpected-operand': operand => `Unexpected argument “${operand}”: this command takes no file or name after it.`,
+  'unexpected-operand': operand => `Unexpected argument “${operand}”: this command takes no other argument.`,
   'missing-operand': operand => `Give at least one <${operand}> after the command.`,
   'missing-file': file => `The file “${file}” does not exist.`,
   'unreadable-file': file => `The file “${file}” cannot be read.`,
@@ -342,8 +361,13 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'folder-differs': (file, folder, project) => `--folder names “${folder}” and the front matter of ${file} names “${project}”: give one folder.`,
   'too-many-requests-planned': (count, limit) => `This command would send up to ${count} requests, and an instance accepts ${limit} requests of a token in 5 minutes: run it on fewer decks at a time.`,
   'read-scope': origin => `The token sent to “${origin}” has the scope read, which publishes nothing: create a token of the scope write in the studio, or run the command with --dry-run.`,
-  'folder-required': slug => `${slug} does not exist on the instance, and an account without a global role creates a deck in a folder: give --folder <folder>, or the project key of the front matter.`,
-  'folder-refused': (origin, folder) => `The instance “${origin}” has no folder “${folder}” in which this account may create a deck.`,
+  'folder-required': slug => `${slug} does not exist on the instance, and an account without a global role creates a deck in a folder: give --folder <folder> or the project key of the front matter, or set a default folder with vignettes default-folder <slug>.`,
+  'folder-refused': (origin, folder, from) => `The instance “${origin}” has no folder “${folder}” in which this account may create a deck.${from === 'default'
+    ? ' It is the default folder of this machine for the instance: set another one with vignettes default-folder <slug>, or give --folder <folder>.'
+    : ''}`,
+  'invalid-folder-slug': slug => `“${slug}” cannot be the slug of a folder: a slug holds letters, digits, dashes and underscores, and starts with a letter or a digit.`,
+  'folder-read-scope': origin => `The token sent to “${origin}” has the scope read, which creates no folder: create a token of the scope write in the studio.`,
+  'folder-taken': origin => `The instance “${origin}” refuses this slug: a folder holds it, one in the trash included, or the instance reserves it. Choose another slug.`,
   'replaced-copy-differs': file => `${file} exists and holds another text than the draft this command would replace: move it, then run the command again.`,
   'too-many-token-requests': () => 'This token sent more than 300 requests in 5 minutes: wait 5 minutes, then run the same command again; it resumes where it stopped.',
   'too-many-invalid-tokens': () => 'This address sent 20 refused tokens in 10 minutes, and the instance refuses every token from it for 10 minutes: check VIGNETTES_TOKEN or run vignettes login, then wait 10 minutes.',

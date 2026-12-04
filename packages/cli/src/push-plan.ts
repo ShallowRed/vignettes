@@ -69,6 +69,21 @@ export function classifyRemote(sent: string, state: RemoteDraft | null, draftSee
   return 'foreign-draft'
 }
 
+/**
+ * Whether an account may create a deck in a folder: a global role, which a
+ * token caps at editor, or the editor grant on the folder. A copy of `mayEdit`
+ * of layers/studio/shared/access/decide.ts for an instance that does not give
+ * `canCreateDeck`; test/unit/cli-push-plan.test.ts compares them.
+ */
+export function mayCreateDeckIn(privileged: boolean, grant: string | undefined): boolean {
+  return privileged || grant === 'editor'
+}
+
+/** Whether the account may create a deck in a folder of `GET /api/projects`: its `canCreateDeck`, else `mayCreateDeckIn`. */
+export function canCreateDeckIn(folder: { myGrant?: string, canCreateDeck?: boolean }, privileged: boolean): boolean {
+  return folder.canCreateDeck ?? mayCreateDeckIn(privileged, folder.myGrant)
+}
+
 /** Whether the draft of the instance, by its digest, is the one the base records. */
 export function isDraftSeen(base: Base | undefined, draftDigest: string): boolean {
   return base?.draft === draftDigest
