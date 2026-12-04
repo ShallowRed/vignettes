@@ -12,7 +12,7 @@ Where does a rule of the deck format live, so that every program that reads a de
 
 ## Decision
 
-We define the format once, in `packages/core/src/deck`: the reading of the lines, the cutting into slides, the list of the annotations, layouts and components, and the schema of the frontmatter. The parsers, the editor, the catalog and the scripts read these modules, and we add a new rule there, never in one of its readers. An extension package declares its components as data in its own contract (`packages/schemas/src/components.ts`, `packages/storybook/src/components.ts`) and registers them in its Nuxt plugin.
+We define the format once, in `packages/core/src/deck`: the reading of the lines, the cutting into slides, the list of the annotations, layouts and components, and the schema of the frontmatter. The parsers, the editor, the catalog and the scripts read these modules, and we add a new rule there, never in one of its readers. An extension package declares its components as data in its own contract (`packages/schemas/src/components.ts`, `packages/storybook/src/components.ts`) and registers them in its Nuxt plugin. [0026](0026-extensions-add-media-schemes-a-key-and-checks.md) amends this decision: an extension package also declares to the core its media schemes, its frontmatter key and its checks.
 
 ## Consequences
 
