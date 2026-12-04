@@ -201,7 +201,8 @@ export async function listVisiblePresentations(event: H3Event): Promise<Presenta
  * decks: an unprivileged actor only sees a folder once it holds at least one
  * deck they can list. Privileged actors see every folder, including empty ones
  * (e.g. a project just created, before it has any deck). The ungrouped bucket
- * has no project row and is never returned here.
+ * has no project row and is never returned here. Each folder says whether the
+ * actor may create a deck in it, by the rule of `assertCanCreateInProject`.
  */
 export async function listVisibleProjects(event: H3Event): Promise<Project[]> {
   const [actor, projects, visible] = await Promise.all([
@@ -211,7 +212,7 @@ export async function listVisibleProjects(event: H3Event): Promise<Project[]> {
   ])
   if (isPrivileged(actor.role)) {
     const shared = await useStores().catalog.projectGrantCounts()
-    return projects.map(p => ({ ...p, sharedCount: shared.get(p.slug) ?? 0 }))
+    return projects.map(p => ({ ...p, sharedCount: shared.get(p.slug) ?? 0, canCreateDeck: mayEdit(actor.role) }))
   }
 
   // A folder grant applies to the whole folder (creating a deck inside it
@@ -222,5 +223,8 @@ export async function listVisibleProjects(event: H3Event): Promise<Project[]> {
   )
   return projects
     .filter(p => populated.has(p.slug) || mine.has(p.slug))
-    .map(p => (mine.has(p.slug) ? { ...p, myGrant: mine.get(p.slug) } : p))
+    .map((p) => {
+      const grant = mine.get(p.slug)
+      return { ...p, ...(grant && { myGrant: grant }), canCreateDeck: mayEdit(actor.role, grant) }
+    })
 }

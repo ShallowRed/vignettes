@@ -6,7 +6,7 @@ import { assertOwner, decideMediaAccess } from '../../layers/studio/server/utils
 import { actorLabel, getActor } from '../../layers/studio/server/utils/actor'
 import { hashToken, mintToken, TOKEN_ROUTES, useTokenStore } from '../../layers/studio/server/utils/personal-token'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
-import { useDeckMeta, usePermissionStore } from '../../layers/studio/server/utils/sources'
+import { useDeckMeta, usePermissionStore, useProjectPermissionStore } from '../../layers/studio/server/utils/sources'
 import { useUserStore } from '../../layers/studio/server/utils/users'
 import { scopeAllows, tokenRole, tokenState } from '../../layers/studio/shared/access/tokens'
 import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
@@ -29,6 +29,8 @@ const { default: markdown } = await import('../../layers/studio/server/api/prese
 const { default: history } = await import('../../layers/studio/server/api/presentations/[slug]/history.get')
 const { default: contentDecks } = await import('../../layers/studio/server/api/content/decks.get')
 const { default: listDecks } = await import('../../layers/studio/server/api/presentations.get')
+const { default: createProject } = await import('../../layers/studio/server/api/admin/projects/index.post')
+const { default: patchProject } = await import('../../layers/studio/server/api/admin/projects/[slug].patch')
 const { default: sameOrigin } = await import('../../layers/studio/server/middleware/same-origin')
 const { default: sessionActivity } = await import('../../layers/studio/server/middleware/session-activity')
 
@@ -282,6 +284,32 @@ describe('a request with a token', () => {
     await expect(history(bearer(secret, { method: 'GET', path: '/api/presentations/deck/history', params: { slug: 'deck' } }))).rejects.toMatchObject({ statusCode: 403 })
     await expect(getActor(bearer(secret, { method: 'GET', path: '/api/presentations/deck/../../admin/users' }))).rejects.toMatchObject({ statusCode: 403 })
     await expect(getActor(bearer(secret, { method: 'POST', path: '/api/projects' }))).rejects.toMatchObject({ statusCode: 403 })
+  })
+
+  it('creates a folder with the write token of an owner or an editor, without a grant, and logs it by prefix', async () => {
+    const create = (secret: string, slug: string) => createProject(bearer(secret, { method: 'POST', path: '/api/admin/projects', body: { title: 'Vrac', slug } }))
+    const owner = await tokenOf(OWNER)
+    const editor = await tokenOf(EDITOR)
+    await expect(create(owner, 'vrac')).resolves.toMatchObject({ slug: 'vrac', title: 'Vrac' })
+    await expect(create(editor, 'notes')).resolves.toMatchObject({ slug: 'notes' })
+    expect(await useProjectPermissionStore().listForProject('vrac')).toEqual([])
+    expect(logs).toContain(`[catalog] ann via ${owner.slice(0, 12)} created the folder vrac`)
+    expect(logs).toContain(`[catalog] eve via ${editor.slice(0, 12)} created the folder notes`)
+    expect(logs.join('\n')).not.toContain(owner)
+    await createProject(session(EDITOR, 'POST', '/api/admin/projects', { body: { title: 'Atelier', slug: 'atelier' } }))
+    expect(logs).toContain('[catalog] eve created the folder atelier')
+  })
+
+  it('creates no folder with a read token, with the token of a viewer who holds a folder grant, nor changes one', async () => {
+    const create = (secret: string) => createProject(bearer(secret, { method: 'POST', path: '/api/admin/projects', body: { title: 'Vrac', slug: 'vrac' } }))
+    await expect(create(await tokenOf(EDITOR, { scope: 'read' }))).rejects.toMatchObject({ statusCode: 403 })
+    await create(await tokenOf(EDITOR))
+    await useProjectPermissionStore().set('vrac', VIEWER.id, 'editor', 'ann')
+    await expect(create(await tokenOf(VIEWER))).rejects.toMatchObject({ statusCode: 403, statusMessage: 'Owner or editor role required' })
+    const editor = await tokenOf(EDITOR)
+    await expect(patchProject(bearer(editor, { method: 'PATCH', path: '/api/admin/projects/vrac', params: { slug: 'vrac' }, body: { title: 'Autre' } })))
+      .rejects
+      .toMatchObject({ statusCode: 403, statusMessage: 'This route does not accept a personal token' })
   })
 
   it('follows the route the router matched over the path', async () => {
