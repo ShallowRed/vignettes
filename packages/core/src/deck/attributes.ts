@@ -1,4 +1,5 @@
 import type { DeckUrlKind } from './urls.ts'
+import { parse } from 'yaml'
 import { attributeNamed, componentKey, DECK_ANNOTATIONS, deckComponentNamed } from './components.ts'
 import { parseMediaReference } from './extensions.ts'
 import { isDeckUrl, isRefusedEmbedUrl } from './urls.ts'
@@ -147,6 +148,19 @@ export function deckAttributes(tag: string, props: Readonly<Record<string, unkno
       kept[reading.name] = reading.value
   }
   return kept
+}
+
+/**
+ * The YAML of a text value of an attribute written in the head of a block:
+ * as it is when YAML reads it back as the same text, else between double quotes.
+ */
+export function yamlValueSource(value: string): string {
+  try {
+    if (value && value === value.trim() && parse(value, { logLevel: 'error' }) === value)
+      return value
+  }
+  catch {}
+  return JSON.stringify(value)
 }
 
 /**

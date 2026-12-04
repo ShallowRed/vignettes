@@ -4,7 +4,7 @@ import type { ComponentAttribute } from '@vignettes/core/deck'
 import { inLanguage } from '@vignettes/core/deck'
 import { useCursorReading } from '../composables/useCursorReading'
 import { directiveEntry } from '../config/editor-reference'
-import { attributeChange, attributeValue, componentAt } from '../utils/editor-properties'
+import { attributeChange, attributeValue, componentAt, isEditable } from '../utils/editor-properties'
 import { menuWidth } from '../utils/toolbar-buttons'
 
 // The attributes of the component under the cursor. Each choice rewrites its
@@ -35,6 +35,7 @@ function set(attribute: ComponentAttribute, value: string) {
 }
 
 const value = (attribute: ComponentAttribute) => current.value ? attributeValue(current.value, attribute) : ''
+const editable = (attribute: ComponentAttribute) => Boolean(current.value && isEditable(current.value, attribute))
 </script>
 
 <template>
@@ -80,6 +81,7 @@ const value = (attribute: ComponentAttribute) => current.value ? attributeValue(
                 v-if="attribute.boolean"
                 size="sm"
                 :model-value="value(attribute) === 'true'"
+                :disabled="!editable(attribute)"
                 :aria-label="attribute.name"
                 @update:model-value="set(attribute, $event ? 'true' : 'false')"
               />
@@ -88,8 +90,14 @@ const value = (attribute: ComponentAttribute) => current.value ? attributeValue(
               :text="inLanguage(attribute.description, locale)"
               class="block text-xs text-muted [&_code]:text-default"
             />
+            <p
+              v-if="!editable(attribute)"
+              class="text-xs text-muted"
+            >
+              {{ t('editor.properties.inText') }}
+            </p>
             <ChoiceRow
-              v-if="attribute.values"
+              v-else-if="attribute.values"
               :choices="attribute.values.map(choice => ({ value: choice, label: choice, active: value(attribute) === choice }))"
               @choose="set(attribute, value(attribute) === $event && attribute.default === undefined ? '' : $event)"
             />

@@ -35,14 +35,17 @@ type ReferenceOptions = Pick<HoverOptions, 'lang' | 'docsUrl'>
  * annotation, as the deck core reads them.
  */
 export function referenceAt(raw: string, line: number, column: number, options: ReferenceOptions): LineReference | null {
+  const text = raw.split('\n')[line - 1] ?? ''
+  // The YAML head writes `height: 3` for the attribute `:height`.
+  const nameLength = (mention: { name: string, column: number }) => text.startsWith(mention.name, mention.column) ? mention.name.length : mention.name.replace(/^:/, '').length
   const written = componentAttributeMentions(raw)
-    .find(mention => mention.line === line && column >= mention.column && column <= mention.column + mention.name.length)
+    .find(mention => mention.line === line && column >= mention.column && column <= mention.column + nameLength(mention))
   const component = written && attributedDirective(written.tag)
   const declared = component && attributeNamed(component, written.name)
   if (declared) {
     return {
       from: written.column,
-      to: written.column + written.name.length,
+      to: written.column + nameLength(written),
       card: { syntax: declared.name, description: inLanguage(declared.description, options.lang), values: declared.values, default: declared.default, docs: options.docsUrl(component.docs) },
     }
   }
