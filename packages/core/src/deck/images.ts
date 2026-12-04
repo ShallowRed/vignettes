@@ -74,7 +74,8 @@ export interface ImageSource extends TextPlace {
   /**
    * False when the place is not that of the address as written, for a value of
    * the front matter written otherwise than on the line of its key, in block
-   * style, or a value of an attribute written with an escape: the place is then
+   * style, or a value of an attribute written with an escape or, in the YAML
+   * head of a block, as a block scalar: the place is then
    * that of its key or of its attribute, and the address cannot be replaced.
    * False too for the `src` of an HTML `<img>` or the destination of a reference
    * definition that holds a character reference, which HTML and markdown
@@ -127,6 +128,11 @@ function blockMedia(tag: string, written: readonly ValueMention[]): { src: Value
     return { src, type: layoutMediaType(attributes) }
   }
   return { src, type: spec.type ?? inferMediaType(src.value) }
+}
+
+/** The place of an attribute's value as written: in the `{…}` block, or in the YAML head of its block. */
+function writtenPlace(lines: readonly string[], mention: ValueMention): TextPlace | undefined {
+  return mention.head ? mention.head.written : valuePlace(lines, mention)
 }
 
 /** The values of a deck grouped by their `{…}` block, and the addresses of its links alone. */
@@ -311,7 +317,7 @@ export function deckImageSources(raw: string): ImageSource[] {
     if (seen.has(at))
       return
     seen.add(at)
-    const place = mention.block === undefined ? mention : valuePlace(lines, mention)
+    const place = mention.block === undefined ? mention : writtenPlace(lines, mention)
     const { line, column, length } = place ?? mention
     sources.push({ value: mention.value, source: classifyImageSource(mention.value), line, column, length, placed: Boolean(place) })
   }
@@ -354,7 +360,7 @@ export function unreadImagePaths(raw: string): ImagePath[] {
   for (const group of groupedValues(raw)) {
     const media = blockMedia(group[0]!.tag, group)
     if (media?.type === 'iframe' && local(media.src.value)) {
-      const place = valuePlace(raw.split('\n'), media.src) ?? media.src
+      const place = writtenPlace(raw.split('\n'), media.src) ?? media.src
       paths.push({ value: media.src.value, line: place.line, column: place.column, length: place.length })
     }
   }

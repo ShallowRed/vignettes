@@ -543,3 +543,40 @@ describe('the text pull writes (withPulledImages)', () => {
     expect(withPulledImages(other, names)).toBe(other)
   })
 })
+
+describe('an image written in the YAML head of a block', () => {
+  const deck = (...head: string[]) => ['---', 'title: A', '---', '', '::Image', '---', ...head, '---', '::', ''].join('\n')
+
+  it.each([
+    ['plain', 'src: ./a.png', './a.png'],
+    ['between double quotes', 'src: "./a.png"', './a.png'],
+    ['between single quotes', 'src: \'./a.png\'', './a.png'],
+    ['with a query', 'src: ./a.png?v=2', './a.png?v=2'],
+  ])('reads it and writes its uploaded name in place, %s', (_, line, written) => {
+    const raw = deck(line, 'alt: A')
+    expect(read(raw)).toEqual([[written, 'local', written]])
+    const { text, unplaced } = withImageSources(raw, namesOf(raw))
+    expect(unplaced).toEqual([])
+    expect(text.split('\n')[6]).toBe(line.replace('./a.png', `/media/${namesOf(raw).get('./a.png')}`))
+  })
+
+  it.each([
+    ['a block scalar', ['src: >-', '  ./a.png']],
+    ['a value with an escape', ['src: "./a\\u002Epng"']],
+  ])('leaves %s as written and says so', (_, head) => {
+    const raw = deck(...head)
+    const { text, unplaced } = withImageSources(raw, namesOf(raw))
+    expect(text).toBe(raw)
+    expect(unplaced.map(source => source.value)).toEqual(['./a.png'])
+  })
+
+  it('places a page of the head on its value', () => {
+    const raw = ['---', 'title: A', '---', '', '::Iframe', '---', 'src: ./page.html', '---', '::', ''].join('\n')
+    expect(unreadImagePaths(raw)).toEqual([{ value: './page.html', line: 7, column: 5, length: 11 }])
+  })
+
+  it('reads the value of the head, not the one between braces it replaces', () => {
+    const raw = ['---', 'title: A', '---', '', '::Image{src="./braces.png"}', '---', 'src: ./head.png', '---', '::', ''].join('\n')
+    expect(read(raw).map(([value]) => value)).toEqual(['./head.png'])
+  })
+})

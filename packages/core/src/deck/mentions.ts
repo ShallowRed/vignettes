@@ -2,6 +2,7 @@ import type { ComponentAttribute } from './components.ts'
 import type { TextPlace } from './images.ts'
 import type { OpenBlock, WrittenAttribute } from './scan.ts'
 import type { SlideRange } from './split.ts'
+import type { YamlValueForm } from './yaml-attributes.ts'
 import { isRefusedEmbed, isValueless, readAttribute } from './attributes.ts'
 import { ANNOTATION_TAGS, attributeNamed, componentKey, DECK_ANNOTATIONS, deckComponentNamed, deckComponents } from './components.ts'
 import { frontmatterLineCount } from './frontmatter.ts'
@@ -348,6 +349,12 @@ export interface ValueMention {
   length: number
   /** The rank of its `{…}` block in the deck, the same for the values of one block; undefined for the address of a link. */
   block?: number
+  /**
+   * For an attribute of a YAML head: the place of its value as written, inside
+   * its quotes; undefined when the value cannot be rewritten in place (a block
+   * scalar, a quoted value with an escape, a nested value).
+   */
+  head?: { written?: TextPlace }
 }
 
 /** The place of the value inside the text `name="value"` of an attribute, when it is written there without an escape. */
@@ -360,6 +367,14 @@ export function valuePlace(raw: readonly string[], mention: ValueMention): TextP
   const from = equals + 1 + (quoted ? 1 : 0)
   const written = text.slice(from, quoted ? -1 : undefined)
   return written === mention.value ? { line: mention.line, column: mention.column + from, length: written.length } : undefined
+}
+
+/** The place of a value of a YAML head inside its quotes, when it reads there as written. */
+function writtenValue(lines: readonly string[], value: string, form: YamlValueForm, place?: TextPlace): TextPlace | undefined {
+  if (!place || form === 'block')
+    return undefined
+  const inner = form === 'plain' ? place : { line: place.line, column: place.column + 1, length: place.length - 2 }
+  return lines[inner.line - 1]!.slice(inner.column, inner.column + inner.length) === value ? inner : undefined
 }
 
 /**
@@ -396,10 +411,11 @@ export function valueMentions(raw: string): ValueMention[] {
       mentions.push({ tag: image ? 'img' : 'a', name: image ? 'src' : 'href', value: url, line, column: end - url.length, length: url.length })
     }
   }
+  const lines = raw.split('\n')
   for (const [place, head] of heads) {
     const block = ranks.get(place) ?? rank++
-    for (const { name, value, line, column, length } of head.attributes)
-      mentions.push({ tag: head.block.name, name, value, line, column, length, block })
+    for (const { name, value, line, column, length, form, valuePlace } of head.attributes)
+      mentions.push({ tag: head.block.name, name, value, line, column, length, block, head: { written: writtenValue(lines, value, form, valuePlace) } })
   }
   // Stable: the order within a line stays the order of writing.
   return mentions.sort((a, b) => a.line - b.line)
