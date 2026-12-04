@@ -27,7 +27,7 @@ packages/
   core/          the dialect: schema, model, deck resolution, transforms, theme tokens, component contract
   nuxt/          the render module: Reveal layer, generic components, parsers, theme pipeline
   schemas/       pictogram steps, drawn diagrams, guided file reading
-  storybook/     story embeds and their scaling
+  storybook/     the Storybook extension: story embeds, their scaling, the check of the stories
   typographie/   the French orthotypography directive
   freeze/        the static bundle of one deck, and the build toggles it reads
   pptx/          the PowerPoint file of a deck, with editable text
@@ -55,33 +55,20 @@ session, crypto, filesystem or YAML sit in `layers/studio/server/utils/`. A `sha
 module usually has a matching `server/utils/<x>` adapter, as `shared/access` has
 `server/utils/access.ts`.
 
-`eslint.config.js` checks these boundaries: `@vignettes/core` imports zod, js-yaml, slugify and its own files; the extension modules `@vignettes/schemas` and `@vignettes/storybook` import `@vignettes/core` and `@vignettes/nuxt`, and no other package of the repository, and `@vignettes/nuxt` imports neither of them; `@vignettes/pptx` imports `@vignettes/core`, pptxgenjs, jszip and pptx-embed-fonts and uses no browser global (`fetch`, `XMLHttpRequest`, `document`, `window`, `Image`, `navigator`), so the render module gives it the images and the font; `@vignettes/cli` imports `@vignettes/core`, the component data of `@vignettes/schemas` and `@vignettes/storybook`, zod and the `node:` modules, reads nothing of `layers/`, and gives each resource one module of `packages/cli/src`: `cli.ts` reads `process.env`, `output.ts` writes the standard output and sets the exit code, `prompt.ts` asks the questions through `@clack/prompts`, `storage.ts` loads `@napi-rs/keyring` by `import()`, `files.ts` reads the deck files and their images, writes the pulled files, and reads and writes the state file, and `remote.ts` calls `fetch`; `shared/` imports no framework, no I/O module and no render module, reads no `process.env`, and keeps `yjs` to `shared/collab`; `server/` reads `process.env` through `server/utils/config.ts` alone, and the host a request reaches through `server/utils/deck-origin.ts` alone; drizzle-orm and the database drivers (better-sqlite3, pg, PGlite) are imported by the adapters (`server/db/sqlite/`, `server/db/postgres/`), the test helpers and `test/unit/migrations.test.ts`; `@nuxtjs/mdc` is imported by the render module, the configuration files and the tests. The `exports` of `@vignettes/nuxt` list its public entry points, and its slide helpers stay out of the auto-imports, so a helper reached without an `import` cannot escape these rules. The rules read `import`, `export … from` and `import()` of a literal, and compare the file a relative path reaches with the paths of the boundary.
+`eslint.config.js` checks these boundaries: `@vignettes/core` imports zod, js-yaml, slugify and its own files; the extension modules `@vignettes/schemas` and `@vignettes/storybook` import `@vignettes/core` and `@vignettes/nuxt`, and no other package of the repository, and `@vignettes/nuxt` imports neither of them; `@vignettes/pptx` imports `@vignettes/core`, pptxgenjs, jszip and pptx-embed-fonts and uses no browser global (`fetch`, `XMLHttpRequest`, `document`, `window`, `Image`, `navigator`), so the render module gives it the images and the font; the files of `@vignettes/storybook` that the command line imports (`extension.ts`, `story-url.ts`, `story-check.ts`, `components.ts`, `component-attributes.ts`) import `@vignettes/core` and one another; `@vignettes/cli` imports `@vignettes/core`, the component data of `@vignettes/schemas`, the extension of `@vignettes/storybook` (`@vignettes/storybook/extension`), zod and the `node:` modules, reads nothing of `layers/`, and gives each resource one module of `packages/cli/src`: `cli.ts` reads `process.env`, `output.ts` writes the standard output and sets the exit code, `prompt.ts` asks the questions through `@clack/prompts`, `storage.ts` loads `@napi-rs/keyring` by `import()`, `files.ts` reads the deck files and their images, writes the pulled files, and reads and writes the state file, and `remote.ts` calls `fetch`, for the instances and the addresses the checks of the extensions name; `shared/` imports no framework, no I/O module and no render module, reads no `process.env`, and keeps `yjs` to `shared/collab`; `server/` reads `process.env` through `server/utils/config.ts` alone, and the host a request reaches through `server/utils/deck-origin.ts` alone; drizzle-orm and the database drivers (better-sqlite3, pg, PGlite) are imported by the adapters (`server/db/sqlite/`, `server/db/postgres/`), the test helpers and `test/unit/migrations.test.ts`; `@nuxtjs/mdc` is imported by the render module, the configuration files and the tests. The `exports` of `@vignettes/nuxt` list its public entry points, and its slide helpers stay out of the auto-imports, so a helper reached without an `import` cannot escape these rules. The rules read `import`, `export … from` and `import()` of a literal, and compare the file a relative path reaches with the paths of the boundary.
 
 The deck core is the workspace package `@vignettes/core`, which depends on nothing in the
 application and ships its TypeScript sources (`build.transpile` for Vite,
 `nitro.externals.inline` for the server bundle).
 
-- **`@vignettes/core/deck`** — "what is the config of this deck?". `resolveDeck()` is the pure pivot
-  the three deck routes converge on: it merges layers (preset → stub → note-frontmatter
-  whitelist), validates once through the zod `DeckMetaSchema`, and returns metadata + body +
-  provenance. Also exposes the **parser port**: `ParserId = 'heading' | 'separator'`,
-  `parserIdFor(meta)`, and the `DeckParser` contract. The concrete parsers depend on the MDC
-  runtime, so they live in the render module (`PARSERS` registry);
-  `usePresentation` selects one via `PARSERS[parserIdFor(metadata)]`.
-- **`@vignettes/core/render`** — the writer side: Reveal config defaults,
-  iframe sandbox policy, asset-URL rebasing, Storybook embed URL shape, named transforms, print writer.
-- **`@vignettes/core/theme`** — theme **tokens** are the single source of truth for a theme's data
-  (backgrounds, Reveal dimensions), from which presets, backgrounds, and the generated SCSS
-  partial derive; `consistency` cross-checks tokens ↔ compiled CSS ↔ source at boot.
-- **`@vignettes/core/status`** — the publication status and lifecycle vocabulary, re-exported by `shared/access`.
-- **`shared/access`** — "may this actor view/list/admin this deck?". Pure `Role`,
-  `PublicationStatus`, `decideAccess`/`canList` capability matrix, env login→role resolution.
-- **`shared/collab`** — markdown ↔ Y.Doc conversion for the collaborative draft.
-- **`shared/presentations`** — catalog wire contract + status display config, shared by
-  `GET /api/presentations` and the home/admin pages; the history contract and its order
-  (`history.ts`); the family rules (`family.ts`: a replacement never loops, a family stays
-  inside one folder).
-- **`shared/projects`** — project-registry schema (YAML I/O in `server/utils/projects.ts`).
+- **`@vignettes/core/deck`**: "what is the config of this deck?". `resolveDeck()` is the pure pivot the three deck routes converge on: it merges layers (preset → stub → note-frontmatter whitelist), validates once through the zod schema of `deckMetaSchema()`, which holds the keys of the core and those of the registered extensions, and returns metadata + body + provenance. Also exposes the **parser port**: `ParserId = 'heading' | 'separator'`, `parserIdFor(meta)`, and the `DeckParser` contract. The concrete parsers depend on the MDC runtime, so they live in the render module (`PARSERS` registry); `usePresentation` selects one via `PARSERS[parserIdFor(metadata)]`.
+- **`@vignettes/core/render`**: the writer side, with the Reveal config defaults, iframe sandbox policy, asset-URL rebasing, the address of a media reference through the scheme that resolves it, named transforms, print writer.
+- **`@vignettes/core/theme`**: theme **tokens** are the single source of truth for a theme's data (backgrounds, Reveal dimensions), from which presets, backgrounds, and the generated SCSS partial derive; `consistency` cross-checks tokens ↔ compiled CSS ↔ source at boot.
+- **`@vignettes/core/status`**: the publication status and lifecycle vocabulary, re-exported by `shared/access`.
+- **`shared/access`**: "may this actor view/list/admin this deck?". Pure `Role`, `PublicationStatus`, `decideAccess`/`canList` capability matrix, env login→role resolution.
+- **`shared/collab`**: markdown ↔ Y.Doc conversion for the collaborative draft.
+- **`shared/presentations`**: catalog wire contract + status display config, shared by `GET /api/presentations` and the home/admin pages; the history contract and its order (`history.ts`); the family rules (`family.ts`: a replacement never loops, a family stays inside one folder).
+- **`shared/projects`**: project-registry schema (YAML I/O in `server/utils/projects.ts`).
 
 ## Data Flow
 ```
@@ -194,6 +181,8 @@ In bundle mode (`BUNDLE_ONLY_SLUG`), `nuxt generate` prerenders the one deck and
 A **theme** is a directory with a manifest and an SCSS entry, in the application or in the content space; `docs/theme-system.md` holds the recipe.
 
 A **component** is a Vue file plus an entry declared with `registerDeckComponents`, which a Nuxt module or the application does in a plugin. `@vignettes/schemas` and `@vignettes/storybook` are two such modules.
+
+An **extension** is what a package declares with `registerDeckExtension` of `@vignettes/core/deck`: its components, its media schemes (a `src` of `:layout` written `<scheme>:<id>`, resolved to the address of a frame), one key of the frontmatter under its name, and its checks, which `vignettes check` and `vignettes push` run on the addresses the command line reads ([0026](decisions/0026-extensions-add-media-schemes-a-key-and-checks.md)). `@vignettes/storybook` registers `STORYBOOK_EXTENSION` in its Nuxt plugin and its Nitro plugin, the command line in `registerKnownComponents`.
 
 A **parser** implements the `DeckParser` port of `@vignettes/core/deck` and joins the `PARSERS` registry of the render module.
 

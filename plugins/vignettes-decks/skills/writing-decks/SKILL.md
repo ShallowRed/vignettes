@@ -8,7 +8,7 @@ description: >-
   choosing its frontmatter and how it splits into slides, placing annotations (`:layout`,
   `:subtitle`, `:slide-background`), using its components (`::Columns`,
   `::Notes`, `::Scheme`, `::Diagram`, `::Sequence`, `::JsonTour`), embedding live Storybook
-  stories (`:layout{story=…}`, `::StoryFrame`, `::Screens`), checking a deck
+  stories (`:layout{src="story:…"}`, `::StoryFrame`, `::Screens`), checking a deck
   with the `vignettes` command line, pushing it to an instance or pulling it
   back, or preparing a deck to import, republish or freeze.
 ---
@@ -57,11 +57,12 @@ Before writing the slides, read `references/writing.md`: establish the need the 
 
 Declare one Storybook root in the frontmatter (`storybook: https://…`) and name each story by its id, `<componentId>--<storyName>`, as the Storybook manager shows it after `/story/` in its address. The components build the iframe address from these two; a Storybook address pasted in a slide breaks the frozen copy of the deck.
 
-- One story beside the text: `:layout{media="right" size="2/3" story="…"}`.
+- One story beside the text: `:layout{media="right" size="2/3" src="story:<id>"}`. The core reads the earlier `:layout{story=…}` until 2027-12-04: convert it in an existing deck.
 - Several side by side: `::Screens` holding `::StoryFrame` blocks.
 - A slide that shows screens, with the detail in `::Notes`: `:layout{screen}` gives the screens the height the one-line heading leaves (`heading="hidden"` gives them the whole slide). Leave `ratio` out so each screen fills its room; with a `ratio`, two screens side by side keep the height their width allows.
 - A screen takes clicks once the audience clicks it, so a story with a `play` function leaves the keyboard to the deck.
 - `viewport` sets the width the story renders at before it is scaled to its frame: raise it to show more of the page, lower it to zoom in. Galleries of three columns or more read better with a lower value or `ratio="portrait"`.
+- `npx vignettes check` reads the `index.json` of the Storybook and warns, as `story-unknown`, on each id the index does not list as a story: fix the id before pushing.
 - A local Storybook that is stopped leaves empty frames; a deployed one must allow being framed by the instance. Freezing the deck (`references/storybook.md`, section on frozen decks) serves the stories from the deck itself.
 
 ## Checking and publishing the deck

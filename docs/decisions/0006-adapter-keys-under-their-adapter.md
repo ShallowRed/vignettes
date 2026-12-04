@@ -25,5 +25,5 @@ We write a key that belongs to an adapter under the key of that adapter: `split`
 
 ## Confirmation
 
-- `DeckMetaSchema` of `packages/core/src/deck/schema.ts` lists the keys of the frontmatter, and the editor marks a key it does not know, as information.
+- `deckMetaSchema()` of `packages/core/src/deck/schema.ts` lists the keys of the frontmatter, and the editor marks a key it does not know, as information.
 - The reviewer checks by hand where a new key of the frontmatter goes.

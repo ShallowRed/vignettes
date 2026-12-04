@@ -44,7 +44,7 @@ A deck is a markdown document with frontmatter:
 title: Presentation title # defaults to the slug
 theme: dsfr # a compiled theme name, or one of its aliases
 lang: fr # French orthotypography applies when lang is absent or starts with fr
-storybook: https://sb.example # root for live story embeds
+storybook: https://sb.example # root for live story embeds, with @vignettes/storybook
 reveal:
   transition: slide # Reveal options
 syntax:
@@ -76,9 +76,9 @@ An annotation is a `:tag{...}` directive the parser reads and removes from the b
 
 `:layout` takes these attributes, defined once in `packages/core/src/deck/layout.ts`:
 
-- `media`: `right`, `left`, `top`, `bottom` or `behind`. A `src` or a `story` without `media` goes to the right.
+- `media`: `right`, `left`, `top`, `bottom` or `behind`. A `src` without `media` goes to the right.
 - `size`: `1/3`, `1/2`, `2/3` or `3/4`, the share of the slide the media takes, of its width on a side and of its height at the top or the bottom. A side media takes `1/2` by default; at the top or the bottom, the media takes the height the text leaves. At `2/3` and `3/4` on a side, the text shrinks to fit its column.
-- `src`, or `story` for a story of the deck's Storybook, and `type` (`image` or `iframe`). Without `type`, a `src` ending with an image extension is an image and any other a page.
+- `src` and `type` (`image` or `iframe`). Without `type`, a `src` ending with an image extension is an image and any other a page. A `src` written `<scheme>:<id>` names a media that an extension declares, such as `story:<id>` for a story of the deck's Storybook with `@vignettes/storybook`, and is a page.
 - `fit` (`cover` by default, `contain`) and `position` (`center` by default, `top`, `bottom`, `left`, `right`) frame the media.
 - `alt` describes the media, `lightbox` opens it full screen on a click, `hint` writes a text with an arrow towards it at the bottom of the text column.
 - `viewport`, `1440` by default, is the width in pixels a page or a story is laid out at before it shrinks to its pane.
@@ -317,6 +317,8 @@ Content: The notes, in markdown.
 ## Addresses and bound attributes
 
 An address in a deck, for `storybook`, a `src`, an `href`, a markdown link or `:slide-background`, is an `http://` or `https://` URL or a path on the site that shows the deck. An image also takes a `data:image` URL; a component lists its image props under `images` in its declaration. `isDeckUrl` of `@vignettes/core/deck` defines the rule: the schema reports another address, the parser and the renderer remove it, and the editor marks it in the `{…}` attributes of a component, an annotation or a span, and in an inline markdown link or image.
+
+The `src` of `:layout` also takes a media reference, `<scheme>:<id>`. The extension that declares the scheme resolves it to the address of a frame, and the renderer shows that address when `isDeckUrl` takes it as a page and `isRefusedEmbedUrl` lets the page load it.
 
 An attribute written with a colon, as `:preview="true"`, takes a JSON value: `true`, `2`, `"text"`, an array or an object. The parser removes a bound attribute whose value is not JSON, and the directives `v-bind`, `v-on`, `@` and `v-model`.
 

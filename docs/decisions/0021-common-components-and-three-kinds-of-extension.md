@@ -12,7 +12,7 @@ How does the deck language stay open to extension while a deck written on one in
 
 ## Decision
 
-The central system of the language holds the reading of the text, the registry of the components (`registerDeckComponents` and `deckComponents` of `packages/core/src/deck/components.ts`) and the contract of a component (`DeckComponent` in the same file). A set of common components is guaranteed on every instance. A common component can come from a package that registers it in its Nuxt plugin, as `@vignettes/schemas` and `@vignettes/storybook` register theirs.
+The central system of the language holds the reading of the text, the registry of the components (`registerDeckComponents` and `deckComponents` of `packages/core/src/deck/components.ts`) and the contract of a component (`DeckComponent` in the same file). A set of common components is guaranteed on every instance. A common component can come from a package that registers it in its Nuxt plugin, as `@vignettes/schemas` and `@vignettes/storybook` register theirs. [0026](0026-extensions-add-media-schemes-a-key-and-checks.md) amends this decision: a package declares, with `registerDeckExtension`, its media schemes, its frontmatter key and its checks beside its components.
 
 We extend the language in three kinds of ways:
 
