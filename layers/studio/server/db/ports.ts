@@ -62,6 +62,12 @@ export type DeckMetaPatch = Partial<
   & Record<'project' | 'theme' | 'alias' | 'frozenBundle' | 'accessPasswordHash' | 'family' | 'variantLabel' | 'supersededBy', string | null>
 >
 
+/** What {@link DeckMetaStore.setLifecycle} writes. */
+export interface LifecycleState {
+  lifecycle: Lifecycle
+  frozenBundle?: string
+}
+
 export interface DeckMetaStore {
   /** The live deck; null when it has no row or is in the trash. */
   get: (slug: string) => Promise<DeckMetaRecord | null>
@@ -87,6 +93,13 @@ export interface DeckMetaStore {
    * false when the row holds another hash.
    */
   replacePasswordHash: (slug: string, from: string, to: string) => Promise<boolean>
+  /**
+   * Write the lifecycle of a live deck, and its bundle when `state` names one,
+   * while the row still holds `expected.lifecycle` and, when given,
+   * `expected.publishedVersion`. Leaves `managed` and every other column as they
+   * are. Returns false when the row is absent, trashed or holds other values.
+   */
+  setLifecycle: (slug: string, state: LifecycleState, expected: { lifecycle: Lifecycle, publishedVersion?: number }) => Promise<boolean>
   /** Move a deck to the trash (reversible). Returns false when nothing existed. */
   softDelete: (slug: string) => Promise<boolean>
   /** Bring a trashed deck back. Returns false when nothing was trashed. */

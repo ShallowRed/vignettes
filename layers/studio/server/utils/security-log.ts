@@ -11,6 +11,7 @@ export type SecurityEvent
     | 'grant-change'
     | 'deck-password-change'
     | 'deck-password-lockout'
+    | 'deck-lifecycle-change'
     | 'token-creation'
     | 'token-revocation'
 

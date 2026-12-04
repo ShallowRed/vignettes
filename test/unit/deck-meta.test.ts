@@ -25,6 +25,29 @@ describe.each(ADAPTERS)('deck meta ($name)', (adapter) => {
     expect((await db.rows.select('decks', { slug: 'd' }))[0]).toMatchObject({ accessPasswordHash: 'new', updatedAt: NOW })
   })
 
+  it('writes the lifecycle while the row holds the expected state and version, and leaves managed and updatedAt as they are', async () => {
+    await seedDeck(db.rows, 'd', { alias: 'd', updatedAt: NOW })
+    const [one] = await db.rows.insert('deckVersions', { deckSlug: 'd', raw: '# one', publishedBy: 'ana', publishedAt: NOW })
+    const [two] = await db.rows.insert('deckVersions', { deckSlug: 'd', raw: '# two', publishedBy: 'ana', publishedAt: NOW })
+    await db.rows.update('decks', { publishedVersionId: two!.id }, { slug: 'd' })
+
+    await expect(meta().setLifecycle('d', { lifecycle: 'frozen', frozenBundle: 'b' }, { lifecycle: 'live', publishedVersion: one!.id })).resolves.toBe(false)
+    await expect(meta().setLifecycle('d', { lifecycle: 'frozen', frozenBundle: 'b' }, { lifecycle: 'archived', publishedVersion: two!.id })).resolves.toBe(false)
+    await expect(meta().setLifecycle('d', { lifecycle: 'frozen', frozenBundle: 'b' }, { lifecycle: 'live', publishedVersion: two!.id })).resolves.toBe(true)
+    expect((await db.rows.select('decks', { slug: 'd' }))[0]).toMatchObject({ lifecycle: 'frozen', frozenBundle: 'b', managed: false, updatedAt: NOW })
+
+    // The unfreeze keeps the bundle, and needs no version.
+    await expect(meta().setLifecycle('d', { lifecycle: 'live' }, { lifecycle: 'frozen' })).resolves.toBe(true)
+    expect((await db.rows.select('decks', { slug: 'd' }))[0]).toMatchObject({ lifecycle: 'live', frozenBundle: 'b', managed: false })
+  })
+
+  it('writes no lifecycle on a trashed or absent deck', async () => {
+    await seedDeck(db.rows, 'binned', { deletedAt: NOW })
+    await expect(meta().setLifecycle('binned', { lifecycle: 'frozen' }, { lifecycle: 'live' })).resolves.toBe(false)
+    await expect(meta().setLifecycle('ghost', { lifecycle: 'frozen' }, { lifecycle: 'live' })).resolves.toBe(false)
+    expect((await db.rows.select('decks', { slug: 'binned' }))[0]).toMatchObject({ lifecycle: 'live' })
+  })
+
   it('update makes the row managed, creating or patching it', async () => {
     const created = await meta().update('fresh', { status: 'public', alias: 'fresh-alias' })
     expect(created).toMatchObject({ slug: 'fresh', status: 'public', alias: 'fresh-alias', managed: true })

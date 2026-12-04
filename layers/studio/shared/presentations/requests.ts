@@ -59,6 +59,16 @@ export const DeckMetaPatchSchema = z.object({
 }).strict()
 export type DeckMetaPatch = z.input<typeof DeckMetaPatchSchema>
 
+/**
+ * What `POST /api/presentations/:slug/freeze` accepts: the bundle to serve the
+ * deck from, and `archive` to archive it.
+ */
+export const FreezeRequestSchema = z.object({
+  bundle: DeckSlugSchema.optional(),
+  archive: z.boolean().optional(),
+}).strict()
+export type FreezeRequest = z.input<typeof FreezeRequestSchema>
+
 /** What `POST /api/presentations/:slug/duplicate` accepts. */
 export const DuplicateDeckSchema = z.object({
   slug: DeckSlugSchema,
