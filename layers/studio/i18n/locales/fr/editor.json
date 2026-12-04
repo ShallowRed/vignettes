@@ -215,7 +215,9 @@
       "layoutUnused": "Retirez « {name} » : cet attribut est sans effet avec ce placement du média.",
       "layoutUnusedShort": "Ligne {line} : « {name} » sans effet",
       "layoutBehindNeedsImage": "Derrière le texte, le média est une image : indiquez son adresse dans src.",
-      "layoutBehindNeedsImageShort": "Ligne {line} : image requise derrière le texte"
+      "layoutBehindNeedsImageShort": "Ligne {line} : image requise derrière le texte",
+      "layoutUnknownScheme": "Schéma d'adresse inconnu dans « {name} » : aucune extension ne le déclare, la diapositive n'a pas de média.",
+      "layoutUnknownSchemeShort": "Ligne {line} : schéma d'adresse inconnu"
     },
     "properties": {
       "open": "Propriétés",

@@ -58,6 +58,7 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 - `layout-unknown-attribute` and `layout-invalid-value`, warnings: an attribute of `:layout` that it does not know, or a value outside its set.
 - `layout-missing-source` and `layout-behind-needs-image`, errors: a media without an address, or a media behind the text that is not an image.
 - `layout-unused`, info: an attribute of `:layout` without effect with this placement of the media.
+- `layout-unknown-scheme`, warning: a `src` of `:layout` written `scheme:id` whose scheme no extension built into the command line declares; the slide shows no media.
 - `legacy`, info: a form of an earlier version of the format, which the studio converts.
 - `unknown-component`, warning: a component absent from the components built into the command line; the studio shows its content without formatting.
 - `unknown-theme`, info: a theme absent from the themes built into the command line, which an instance may publish.

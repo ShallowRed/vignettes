@@ -77,6 +77,7 @@ const LAYOUT_SEVERITIES: Record<LayoutMention['kind'], DeckProblemSeverity> = {
   'missing-source': 'error',
   'unused': 'info',
   'behind-needs-image': 'error',
+  'unknown-scheme': 'warning',
 }
 
 /** The checks of `checkDeck` other than the layout, which has a severity per case. */
@@ -106,6 +107,7 @@ export const PROBLEM_CODES: Record<Exclude<DeckProblem['check'], 'layout'>, stri
     'missing-source': 'layout-missing-source',
     'unused': 'layout-unused',
     'behind-needs-image': 'layout-behind-needs-image',
+    'unknown-scheme': 'layout-unknown-scheme',
   },
   'legacy': 'legacy',
   'frontmatter': 'frontmatter',

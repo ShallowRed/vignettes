@@ -215,7 +215,9 @@
       "layoutUnused": "Remove “{name}”: this attribute has no effect with this placement of the media.",
       "layoutUnusedShort": "Line {line}: “{name}” has no effect",
       "layoutBehindNeedsImage": "Behind the text, the media is an image: enter its address in src.",
-      "layoutBehindNeedsImageShort": "Line {line}: image required behind the text"
+      "layoutBehindNeedsImageShort": "Line {line}: image required behind the text",
+      "layoutUnknownScheme": "Unknown address scheme in “{name}”: no extension declares it, so the slide has no media.",
+      "layoutUnknownSchemeShort": "Line {line}: unknown address scheme"
     },
     "properties": {
       "open": "Properties",

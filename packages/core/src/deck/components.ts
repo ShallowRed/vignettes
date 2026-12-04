@@ -195,10 +195,13 @@ export interface DeckComponent {
 /**
  * The attributes of a media of the body that `:layout` takes, by the name each
  * one takes in `:layout`, and the kind of media the component draws when its
- * address alone could give the other.
+ * address alone could give the other. `references` names, by attribute of the
+ * component, the media scheme of its value, which goes to the `src` of
+ * `:layout` as `<scheme>:<value>`.
  */
 export interface BodyMediaLayoutSpec {
   attributes: Readonly<Record<string, string>>
+  references?: Readonly<Record<string, string>>
   type?: 'image' | 'iframe'
 }
 

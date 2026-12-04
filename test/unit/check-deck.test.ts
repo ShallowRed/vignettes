@@ -101,6 +101,7 @@ describe('checkDeck', () => {
       'layout-missing-source',
       'layout-unused',
       'layout-behind-needs-image',
+      'layout-unknown-scheme',
       'legacy',
       'frontmatter',
       'unknown-component',

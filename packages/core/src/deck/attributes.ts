@@ -1,5 +1,6 @@
 import type { DeckUrlKind } from './urls.ts'
 import { attributeNamed, componentKey, DECK_ANNOTATIONS, deckComponentNamed } from './components.ts'
+import { parseMediaReference } from './extensions.ts'
 import { isDeckUrl, isRefusedEmbedUrl } from './urls.ts'
 
 /**
@@ -82,7 +83,8 @@ export type AttributeReading
  * `constructor` and `prototype`. A directive (`v-bind`, `v-on`, `@`,
  * `v-model`), one of these names, an address outside `isDeckUrl`, an
  * address of Reveal's overlay holding markup characters, and an SVG animation
- * of an address are refused.
+ * of an address are refused. The `src` of `:layout` also takes a media
+ * reference (`parseMediaReference`), which `resolveSlideMedia` resolves.
  */
 export function readAttribute(tag: string, name: string, value: unknown): AttributeReading {
   if (DIRECTIVE_RE.test(name))
@@ -101,7 +103,7 @@ export function readAttribute(tag: string, name: string, value: unknown): Attrib
   }
   const key = attributeKey(reading.name)
   const kind = urlKindOf(tag, reading.name)
-  if (kind && !isDeckUrl(reading.value, kind))
+  if (kind && !isDeckUrl(reading.value, kind) && !(componentKey(tag) === 'layout' && key === 'src' && parseMediaReference(reading.value)))
     return { refused: 'url' }
   if (OVERLAY_ATTRIBUTES.has(key) && MARKUP_RE.test(String(reading.value)))
     return { refused: 'url' }

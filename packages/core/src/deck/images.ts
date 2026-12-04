@@ -4,7 +4,7 @@ import { attributeKey, urlKindOf } from './attributes.ts'
 import { componentKey, deckComponentNamed } from './components.ts'
 import { frontmatterKeyLines, frontmatterLineCount, splitFrontmatter } from './frontmatter.ts'
 import { inferMediaType, LEGACY_COMPONENTS, legacyComponentName } from './layout.ts'
-import { valueMentions } from './mentions.ts'
+import { valueMentions, valuePlace } from './mentions.ts'
 import { parserIdFor } from './parser.ts'
 import { ATX_RE, BLOCK_CLOSE_RE, COMPONENT_LINE_RE, LINK_DEFINITION_RE, linkDefinitionLines, proseLines, walk } from './scan.ts'
 import { splitSlides } from './split.ts'
@@ -90,18 +90,6 @@ export interface ImagePath extends TextPlace {
 
 const LAYOUT_TAG = 'layout'
 
-/** The place of the value inside the text `name="value"` of an attribute, when it is written there without an escape. */
-function valuePlace(raw: string[], mention: ValueMention): TextPlace | undefined {
-  const text = raw[mention.line - 1]!.slice(mention.column, mention.column + mention.length)
-  const equals = text.indexOf('=')
-  if (equals === -1)
-    return undefined
-  const quoted = text[equals + 1] === '"' || text[equals + 1] === '\''
-  const from = equals + 1 + (quoted ? 1 : 0)
-  const written = text.slice(from, quoted ? -1 : undefined)
-  return written === mention.value ? { line: mention.line, column: mention.column + from, length: written.length } : undefined
-}
-
 /** The media type that the `src` of a block reads as, from the `:layout` attributes the block gives. */
 function layoutMediaType(attributes: Readonly<Record<string, unknown>>): 'image' | 'iframe' | undefined {
   return typeof attributes.src === 'string'
@@ -113,6 +101,7 @@ function layoutMediaType(attributes: Readonly<Record<string, unknown>>): 'image'
  * The `:layout` attributes a block gives its media: those of `:layout`, those
  * a component of the earlier format translates (`LEGACY_COMPONENTS`), and
  * those a component sends to `src`, `type` and `story` by its `layout` key.
+ * A component that writes an attribute its `references` names draws a frame.
  * Undefined for a block that draws no media from a `src`.
  */
 function blockMedia(tag: string, written: readonly ValueMention[]): { src: ValueMention, type: 'image' | 'iframe' | undefined } | undefined {
@@ -131,6 +120,9 @@ function blockMedia(tag: string, written: readonly ValueMention[]): { src: Value
   const src = sent('src').at(-1)
   if (!src)
     return undefined
+  const references = Object.keys(spec.references ?? {}).map(attributeKey)
+  if (written.some(mention => references.includes(attributeKey(mention.name))))
+    return { src, type: 'iframe' }
   if (Object.values(spec.attributes).includes('type')) {
     const attributes = { src: src.value, type: sent('type').at(-1)?.value, story: sent('story').at(-1)?.value }
     return { src, type: layoutMediaType(attributes) }

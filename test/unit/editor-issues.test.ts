@@ -81,6 +81,12 @@ describe('editorIssues', () => {
     expect(messages('---\ntitle: A\nsyntax: { split: foo }\n---\n')).toEqual([expect.stringMatching(/^editor\.frontmatter\.invalidValue \{"keys":".+"\}$/)])
   })
 
+  it('lists a media reference of a scheme no extension declares as a warning on its src', () => {
+    const raw = '---\ntitle: A\n---\n\n## Un\n\n:layout{src="demo:x"}\n'
+    const [issue] = editorIssues(raw, { ...none, deck: checkDeck(raw) }, t, 'fr', () => undefined)
+    expect(issue).toMatchObject({ line: 7, column: 8, severity: 'warning', short: 'editor.diagnostics.layoutUnknownSchemeShort', message: 'editor.diagnostics.layoutUnknownScheme' })
+  })
+
   it('lists an unknown component as a warning', () => {
     const raw = '---\ntitle: T\n---\n\n::Callout\nTexte\n::\n'
     const listed = editorIssues(raw, { ...none, unknown: [{ name: 'Callout', line: 5, column: 0, length: 9 }], deck: checkDeck(raw) }, t, 'fr', () => undefined)
