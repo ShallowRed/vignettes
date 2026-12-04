@@ -1,7 +1,7 @@
 ---
 seo:
   title: Vignettes
-  description: Écrivez, publiez, présentez.
+  description: Écrivez vos présentations en Markdown, publiez-les dans le studio de votre équipe et présentez-les depuis le navigateur.
 ---
 
 ::u-page-hero{:ui='{"container":"pb-10 sm:pb-12 lg:pb-16"}'}
@@ -103,7 +103,7 @@ description: Dans le composant Fragments, les éléments d'une liste apparaissen
 ---
 icon: i-lucide-workflow
 title: Des schémas écrits en texte
-description: Étapes illustrées, cartes reliées par des flèches, diagrammes Mermaid.
+description: Vous écrivez des étapes illustrées, des cartes reliées par des flèches ou un diagramme Mermaid.
 ---
 :::
 
@@ -171,7 +171,7 @@ Un lien ouvre la présentation, sur un ordinateur comme sur un téléphone. Vous
 ---
 icon: i-lucide-presentation
 title: Vue conférencier
-description: La diapositive suivante, un chronomètre et vos notes, dans une seconde fenêtre.
+description: Une seconde fenêtre vous montre la diapositive suivante, un chronomètre et vos notes.
 to: /docs/ecrire/presenter#la-vue-conférencier
 ---
 :::
@@ -180,7 +180,7 @@ to: /docs/ecrire/presenter#la-vue-conférencier
 ---
 icon: i-lucide-file-down
 title: Export PDF
-description: Chaque diapositive sur une page, dans un fichier à joindre à un courriel.
+description: Vous exportez la présentation en PDF, une diapositive par page, pour la joindre à un courriel.
 to: /docs/ecrire/presenter#exporter-en-pdf
 ---
 :::
@@ -204,7 +204,7 @@ Aux couleurs de votre équipe
 
 #description
 
-Le thème du Système de design de l'État est fourni. Pour votre équipe, vous écrivez un thème avec ses couleurs et sa police, puis vous le choisissez par une ligne de l'en-tête de la présentation.
+Le thème du Système de design de l'État est fourni. Pour votre équipe, vous écrivez un thème avec ses couleurs et sa police, la personne qui exploite votre studio le publie, puis vous le choisissez par une ligne de l'en-tête de la présentation.
 
 #links
 
@@ -266,7 +266,7 @@ to: /docs/studio/versions-et-brouillon
 ---
 icon: i-lucide-lock-keyhole
 title: Un accès par présentation
-description: Publique, privée ou protégée par un mot de passe, et partagée avec un compte GitHub ou Google.
+description: Vous rendez une présentation publique, privée ou protégée par un mot de passe, et vous la partagez avec un compte GitHub ou Google.
 to: /docs/studio/roles-et-partage
 ---
 :::
@@ -281,7 +281,7 @@ Demandez la présentation à votre agent de code
 
 #description
 
-Une skill donne à votre agent les règles du format. Depuis le dépôt de votre produit, il lit le code et la documentation, puis il écrit le fichier que vous importez dans le studio.
+Une skill donne à votre agent les règles du format. Depuis le dépôt de votre produit, il lit le code et la documentation, écrit le fichier et le vérifie avec `vignettes check`, puis, avec votre accord, l'envoie au studio.
 
 #links
 
@@ -309,7 +309,7 @@ docs/presentations/revue-de-sprint.md.
 :::u-page-c-t-a
 ---
 title: Votre première présentation
-description: Le tutoriel vous guide de la page blanche au lien envoyé à un collègue, puis à la présentation avec vos notes.
+description: Dans le tutoriel, vous écrivez une présentation de trois diapositives, vous envoyez son lien à un collègue, puis vous la présentez avec vos notes.
 variant: subtle
 links:
   - label: Commencer le tutoriel
