@@ -403,6 +403,7 @@ describe('the sentences of the problems (packages/cli/src/messages.ts)', () => {
   })
 
   it('writes no text of the YAML parser or of the schema, and “front matter” in two words', () => {
+    registerKnownComponents()
     const raws = ['---\ntitle: A\n\n# B\n\n---\n', '---\ntitle: [A\n---\n', '---\nlang: fr\n---\n', '---\ntitle: A\nstorybook: "javascript:x"\nreveal:\n  width: large\nstatus: x\ncode: [1]\n---\n']
     const problems = raws.flatMap(raw => checkDeck(raw)).filter(problem => problem.check === 'frontmatter')
     expect(new Set(problems.map(problem => problem.check === 'frontmatter' && problem.reason))).toEqual(new Set(['unclosed', 'unreadable', 'no-title', 'address', 'value']))
@@ -496,6 +497,24 @@ describe('the reading of the addresses of the checks (packages/cli/src/remote.ts
       expect(calls.map(call => call.url)).toEqual([INDEX])
       expect(run.code).toBe(EXIT_CODES.success)
       expect(JSON.parse(run.stdout).results.map((result: { problems: unknown[] }) => result.problems)).toEqual([[], [{ line: 8, column: 18, severity: 'warning', code: 'demo-unknown', message: 'b unknown' }]])
+    }
+    finally {
+      resetDeckExtensions()
+      rmSync(folder, { recursive: true })
+    }
+  })
+
+  it('reads the index of the Storybook of the decks once, and reports a story it does not list', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'vignettes-stories-'))
+    try {
+      const deck = (id: string) => `---\ntitle: A\nstorybook: https://sb.example/\n---\n\n# B\n\n:layout{src="story:${id}"}\n`
+      writeFileSync(join(folder, 'first.md'), deck('button--primary'))
+      writeFileSync(join(folder, 'second.md'), deck('button--gone'))
+      const { fetch, calls } = server(() => Response.json({ v: 5, entries: { 'button--primary': { id: 'button--primary', type: 'story' } } }))
+      const run = await runCommand('check', { operands: [join(folder, 'first.md'), join(folder, 'second.md')], fetch, options: { json: true } })
+      expect(calls.map(call => call.url)).toEqual(['https://sb.example/index.json'])
+      expect(run.code).toBe(EXIT_CODES.success)
+      expect(JSON.parse(run.stdout).results.map((result: { problems: { code: string }[] }) => result.problems.map(problem => problem.code))).toEqual([[], ['story-unknown']])
     }
     finally {
       resetDeckExtensions()

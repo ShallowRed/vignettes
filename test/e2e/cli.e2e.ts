@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test'
+import type { AddressInfo } from 'node:net'
 import type { CliCase, SeededToken } from './fixtures/cli-cases.ts'
 import type { Relay } from './fixtures/cli-relay.ts'
 import { Buffer } from 'node:buffer'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
@@ -516,6 +518,32 @@ test.describe('vignettes pull', () => {
   })
 })
 
+test.describe('the stories of a pushed deck', () => {
+  test('reads the index of the Storybook once, and publishes a deck whose story it does not list, with the warning', async () => {
+    const paths: string[] = []
+    const index = createServer((request, response) => {
+      paths.push(request.url ?? '')
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(JSON.stringify({ v: 5, entries: { 'button--primary': { id: 'button--primary', type: 'story' } } }))
+    })
+    await new Promise<void>(done => index.listen(0, '127.0.0.1', done))
+    const c = await setup('first', 'stories')
+    try {
+      const storybook = `storybook: http://127.0.0.1:${(index.address() as AddressInfo).port}\n`
+      c.write(`cli-stories-${RUN}.md`, deck('Stories', ':layout{src="story:button--gone"}\n\n::StoryFrame{story="button--primary"}\n::', storybook))
+      const run = await c.push([`cli-stories-${RUN}.md`])
+      expect(run.status, run.stdout).toBe(0)
+      expect(run.document.results[0]).toMatchObject({ action: 'created', problems: [expect.objectContaining({ code: 'story-unknown', severity: 'warning' })] })
+      expect(paths).toEqual(['/index.json'])
+      expect(await textOf(c, `cli-stories-${RUN}`)).toContain(':layout{src="story:button--gone"}')
+    }
+    finally {
+      await c.close()
+      index.close()
+    }
+  })
+})
+
 test.describe('the publication route', () => {
   // The server registers the components of the extension packages: an image
   // attribute of `::JsonTour` reads as an image there, as in the editor.
@@ -533,5 +561,22 @@ test.describe('the publication route', () => {
     const refused = await call('POST', `/api/presentations/${slug}/publish`)
     expect(refused.status).toBe(400)
     expect((await refused.json()).data.problems).toEqual([expect.objectContaining({ code: 'refused' })])
+  })
+
+  // The server registers the extension of `@vignettes/storybook`: a story
+  // behind the text is a frame it refuses there, where an unknown scheme would
+  // only warn.
+  test('reads a story reference with the media scheme of the extension', async () => {
+    const slug = `story-behind-${RUN}`
+    const call = (method: string, path: string, body?: unknown) => fetch(`http://127.0.0.1:${SERVERS.first.port}${path}`, {
+      method,
+      headers: { 'authorization': `Bearer ${CONTENT_TOKEN}`, 'host': SERVERS.first.host, 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    expect((await call('POST', '/api/content/push', { stubs: [{ slug, raw: deck('Story', 'Text'), registry: null, unlisted: false }], apply: true })).status).toBe(200)
+    expect((await call('PUT', `/api/presentations/${slug}`, { raw: deck('Story', ':layout{media="behind" src="story:a--b"}\n\nText') })).status).toBe(200)
+    const refused = await call('POST', `/api/presentations/${slug}/publish`)
+    expect(refused.status).toBe(400)
+    expect((await refused.json()).data.problems).toEqual([expect.objectContaining({ code: 'layout-behind-needs-image' })])
   })
 })

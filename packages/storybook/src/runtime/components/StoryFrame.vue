@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { DEFAULT_MEDIA_VIEWPORT, inferMediaType } from '@vignettes/core/deck'
+import { DEFAULT_MEDIA_VIEWPORT, inferMediaType, inLanguage } from '@vignettes/core/deck'
+import { deckLanguage } from '@vignettes/core/render'
 import { useDeckMessages } from '@vignettes/nuxt/deck-messages'
 import { useFrameAttributes } from '@vignettes/nuxt/frame-attributes'
-import { STORYBOOK_BASE } from '@vignettes/nuxt/injection-keys'
+import { DECK_METADATA } from '@vignettes/nuxt/injection-keys'
 import { computed, inject } from 'vue'
-import { buildStoryUrl, resolveAspectRatio } from '../storybook.ts'
+import { buildStoryUrl, deckStorybook, resolveAspectRatio, STORY_MISSING } from '../../story-url.ts'
 
 // Embeds a Storybook story (by id, resolved against the deck's `storybook` root) or an
 // arbitrary iframe/image. Iframes render at a logical width (`viewport`) and scale down
@@ -92,16 +93,22 @@ defineSlots<{
 const messages = useDeckMessages()
 const frameAttributes = useFrameAttributes()
 
-const storybookBase = inject(STORYBOOK_BASE, undefined)
+const metadata = inject(DECK_METADATA, undefined)
 
 const resolvedSrc = computed(() => {
   if (props.story)
-    return buildStoryUrl(storybookBase?.value, props.story) ?? props.src
+    return buildStoryUrl(deckStorybook(metadata?.value ?? {}), props.story) ?? props.src
   return props.src
 })
 
+// A story is a page unless `type` says otherwise.
 const isIframe = computed(() =>
-  inferMediaType(resolvedSrc.value ?? '', props.type, Boolean(props.story)) === 'iframe')
+  inferMediaType(resolvedSrc.value ?? '', props.type ?? (props.story ? 'iframe' : undefined)) === 'iframe')
+
+const missingText = computed(() => {
+  const lang = metadata?.value.lang
+  return inLanguage(STORY_MISSING, deckLanguage(typeof lang === 'string' ? lang : undefined))
+})
 
 // An iframe has no height of its own: a frame that does not grow takes `wide`
 // without a ratio (the default of `.story-frame__media`).
@@ -134,7 +141,7 @@ const scaledFrameStyle = computed(() =>
         v-if="missing"
         class="story-frame__missing"
       >
-        {{ messages.storyMissing }}
+        {{ missingText }}
       </p>
 
       <a

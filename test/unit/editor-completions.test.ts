@@ -3,8 +3,9 @@ import type { TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { CompletionContext } from '@codemirror/autocomplete'
 import { EditorState } from '@codemirror/state'
-import { registerDeckComponents, resetDeckComponents } from '@vignettes/core/deck'
+import { registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { bodySource, hintAt } from '../../layers/studio/src/utils/editor-completions'
 import { frontmatterGuide } from '../../layers/studio/src/utils/editor-frontmatter'
@@ -151,8 +152,13 @@ describe('completion hint', () => {
     expect(hint('--- \ntitle: Deck\n|\n---\n')).toEqual({ kind: 'insert' })
   })
 
-  it('describes a free value of the frontmatter', () => {
-    expect(hint('---\nstorybook: |\n---\n')).toMatchObject({ kind: 'free', key: { key: 'storybook' } })
+  it('describes a free value of the frontmatter, the key of an extension included', () => {
+    expect(hint('---\nproject: |\n---\n')).toMatchObject({ kind: 'free', key: { key: 'project' } })
+    expect(hint('---\nstorybook: |\n---\n')).toBeNull()
+    registerDeckExtension(STORYBOOK_EXTENSION)
+    expect(hint('---\nstorybook: |\n---\n')).toMatchObject({ kind: 'free', key: { key: 'storybook', description: STORYBOOK_EXTENSION.headerKey!.description } })
+    resetDeckExtensions()
+    registerDeckComponents(SCHEMA_COMPONENTS)
     expect(hint('---\nreveal:|\n---\n')).toBeNull()
   })
 

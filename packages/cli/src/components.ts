@@ -1,8 +1,9 @@
-import { registerDeckComponents } from '@vignettes/core/deck'
+import { registerDeckComponents, registerDeckExtension } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
-import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 
-/** Adds the components of the extension packages of the repository to those the checks know. */
+/** Adds the extensions of the repository to the format the checks read: the components, media schemes, frontmatter key and checks of each one. */
 export function registerKnownComponents(): void {
-  registerDeckComponents([...SCHEMA_COMPONENTS, ...STORYBOOK_COMPONENTS])
+  registerDeckExtension(STORYBOOK_EXTENSION)
+  registerDeckComponents(SCHEMA_COMPONENTS)
 }

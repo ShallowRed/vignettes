@@ -21,21 +21,19 @@ import {
   unreadImagePaths,
 } from '@vignettes/core/deck'
 import { collectAssets, resolveSlideMedia } from '@vignettes/core/render'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { headingParser } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
+import { DEMO_TEXT, demoScheme } from './helpers/demo-check.ts'
 
-const text = { fr: 'Démo', en: 'Demo' }
-
-function demoScheme(resolve: MediaScheme['resolve'] = (id, meta) => `${String(meta.demo ?? 'https://demo.example')}/frame/${id}`): MediaScheme {
-  return { name: 'demo', label: text, placeholder: text, icon: 'i-lucide-box', resolve }
-}
+const frameScheme = (resolve: MediaScheme['resolve'] = (id, meta) => `${String(meta.demo ?? 'https://demo.example')}/frame/${id}`) => demoScheme(resolve)
 
 const DEMO: DeckExtension = {
   name: 'demo',
   components: [{ name: 'DemoFrame', group: 'media', layout: { attributes: { src: 'src', title: 'alt' }, references: { item: 'demo' } } }],
-  mediaSchemes: [demoScheme()],
-  headerKey: { schema: z.string().refine(value => value.startsWith('https://'), { message: 'Expected an https:// address' }), embed: true, description: text },
+  mediaSchemes: [frameScheme()],
+  headerKey: { schema: z.string().refine(value => value.startsWith('https://'), { message: 'Expected an https:// address' }), embed: true, description: DEMO_TEXT },
   checks: [{ scheme: 'demo', codes: { 'demo-unknown': 'warning' }, addresses: () => [], problems: () => [] }],
 }
 
@@ -67,12 +65,12 @@ describe('registerDeckExtension', () => {
   })
 
   it.each([
-    ['a scheme name outside the form', { name: 'bad', mediaSchemes: [{ ...demoScheme(), name: 'Demo' }] }, /media scheme name/],
-    ['a scheme name of an address scheme', { name: 'bad', mediaSchemes: [{ ...demoScheme(), name: 'https' }] }, /media scheme name/],
-    ['a scheme another extension declares', { name: 'other', mediaSchemes: [demoScheme()] }, /declared twice/],
+    ['a scheme name outside the form', { name: 'bad', mediaSchemes: [{ ...frameScheme(), name: 'Demo' }] }, /media scheme name/],
+    ['a scheme name of an address scheme', { name: 'bad', mediaSchemes: [{ ...frameScheme(), name: 'https' }] }, /media scheme name/],
+    ['a scheme another extension declares', { name: 'other', mediaSchemes: [frameScheme()] }, /declared twice/],
     ['a key of the core', { name: 'theme', headerKey: DEMO.headerKey }, /key of the core/],
-    ['a code of the core', { name: 'other', mediaSchemes: [{ ...demoScheme(), name: 'other' }], checks: [{ ...DEMO.checks![0]!, scheme: 'other', codes: { 'layout-unused': 'info' } }] }, /problem code/],
-    ['a code of another extension', { name: 'other', mediaSchemes: [{ ...demoScheme(), name: 'other' }], checks: [{ ...DEMO.checks![0]!, scheme: 'other' }] }, /problem code/],
+    ['a code of the core', { name: 'other', mediaSchemes: [{ ...frameScheme(), name: 'other' }], checks: [{ ...DEMO.checks![0]!, scheme: 'other', codes: { 'layout-unused': 'info' } }] }, /problem code/],
+    ['a code of another extension', { name: 'other', mediaSchemes: [{ ...frameScheme(), name: 'other' }], checks: [{ ...DEMO.checks![0]!, scheme: 'other' }] }, /problem code/],
     ['a check of a scheme it does not declare', { name: 'other', checks: [{ ...DEMO.checks![0]!, scheme: 'demo', codes: {} }] }, /does not declare/],
   ] as [string, DeckExtension, RegExp][])('refuses %s', (_, extension, message) => {
     registerDeckExtension(DEMO)
@@ -113,7 +111,7 @@ describe('a media reference in the src of :layout', () => {
   })
 
   it('gives a frame for an address that ends as an image, with or without type="image"', () => {
-    registerDeckExtension({ ...DEMO, mediaSchemes: [demoScheme(id => `https://demo.example/${id}.png`)] })
+    registerDeckExtension({ ...DEMO, mediaSchemes: [frameScheme(id => `https://demo.example/${id}.png`)] })
     for (const attributes of [{ src: 'demo:x' }, { src: 'demo:x', type: 'image' }]) {
       expect(resolveSlideMedia(media(attributes))).toMatchObject({ src: 'https://demo.example/x.png', type: 'iframe' })
       expect(collectAssets([{ body: { type: 'root', children: [] }, layout: { media: media(attributes) } } as never], {})).toEqual([{ kind: 'iframe', url: 'https://demo.example/x.png', origin: 'slide[0]' }])
@@ -121,7 +119,7 @@ describe('a media reference in the src of :layout', () => {
   })
 
   it.each(['javascript:alert(1)', 'http://example.com', '//example.com'])('keeps out of the pane the address %s that a scheme resolves', (address) => {
-    registerDeckExtension({ ...DEMO, mediaSchemes: [demoScheme(() => address)] })
+    registerDeckExtension({ ...DEMO, mediaSchemes: [frameScheme(() => address)] })
     expect(resolveSlideMedia(media({ src: 'demo:x' }))).toBeNull()
   })
 
@@ -168,5 +166,20 @@ describe('the key of the frontmatter of an extension', () => {
     expect(frontmatterEmbedKeys()).toContain('demo')
     resetDeckExtensions()
     expect(readDeckFile('---\ntitle: A\ndemo: ftp://x\n---\n').valid).toBe(true)
+  })
+})
+
+describe('the extension of @vignettes/storybook', () => {
+  it('resolves a story with the storybook key of the deck, and gives no pane without it', () => {
+    registerDeckExtension(STORYBOOK_EXTENSION)
+    expect(resolveSlideMedia(media({ src: 'story:a--b' }), { storybook: 'https://sb.example' })?.src).toBe('https://sb.example/iframe.html?id=a--b&viewMode=story')
+    expect(resolveSlideMedia(media({ src: 'story:a--b' }), {})).toBeNull()
+  })
+
+  it('refuses a storybook key outside the addresses of a deck on its line, and takes a valid one', () => {
+    registerDeckExtension(STORYBOOK_EXTENSION)
+    expect(checkDeck('---\ntitle: A\nstorybook: "javascript:alert(1)"\n---\n')).toMatchObject([{ check: 'frontmatter', key: 'storybook', reason: 'address', line: 3 }])
+    expect(checkDeck('---\ntitle: A\nstorybook: https://sb.example\n---\n')).toEqual([])
+    expect(frontmatterEmbedKeys()).toContain('storybook')
   })
 })

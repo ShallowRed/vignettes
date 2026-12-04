@@ -2,7 +2,7 @@
 
 # @vignettes/cli
 
-The command line of Vignettes. `vignettes check` reads deck files and reports the problems the studio reports in its editor, without network and without writing a file. `vignettes login`, `whoami` and `logout` sign in to an instance with a personal token, show the account of the token and revoke it. `vignettes list` lists the decks the account of the token sees on an instance, `vignettes push` sends decks with their local images to an instance and publishes them, and `vignettes pull` writes the text of decks and their images from an instance.
+The command line of Vignettes. `vignettes check` reads deck files and reports the problems the studio reports in its editor, without writing a file. `vignettes login`, `whoami` and `logout` sign in to an instance with a personal token, show the account of the token and revoke it. `vignettes list` lists the decks the account of the token sees on an instance, `vignettes push` sends decks with their local images to an instance and publishes them, and `vignettes pull` writes the text of decks and their images from an instance.
 
 ```bash
 npm install --global @vignettes/cli
@@ -27,7 +27,7 @@ talk.md:31:1  warning  unknown-component  Unknown component “Callout”: the s
 
 Each line gives the file, the line and the column from 1, the severity, the code of the problem and its message. An error breaks or drops content, a warning changes what the author probably meant, an info asks for a cleanup without effect on the slide.
 
-A check that an extension adds may read addresses that a deck names, such as the address of an index file. `check` and `push` read them after the files and, for `push`, before the first request to the instance: each address once per command, four at a time, with a `GET` without a token or a cookie, over `https:`, or over `http:` to `localhost` and `127.0.0.1`. They follow no redirection, stop after 10 seconds and read at most 5 MB of JSON. None of the extensions built into the command line adds such a check.
+A check that an extension adds may read addresses that a deck names, such as the address of an index file. `check` and `push` read them after the files and, for `push`, before the first request to the instance: each address once per command, four at a time, with a `GET` without a token or a cookie, over `https:`, or over `http:` to `localhost` and `127.0.0.1`. They follow no redirection, stop after 10 seconds and read at most 5 MB of JSON. `check` and `push` read the index of the Storybook a deck declares under its `storybook` key, at `<storybook>/index.json`, to find the stories the deck cites.
 
 With `--json`, the standard output holds one JSON document, and the columns count from 0:
 
@@ -62,6 +62,9 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 - `layout-unused`, info: an attribute of `:layout` without effect with this placement of the media.
 - `layout-unknown-scheme`, warning: a `src` of `:layout` written `scheme:id` whose scheme no extension built into the command line declares; the slide shows no media.
 - `legacy`, info: a form of an earlier version of the format, which the studio converts.
+- `story-unknown`, warning: a story the deck cites, `src="story:<id>"` or the `story` of `::StoryFrame`, that the index of its Storybook does not list as a story.
+- `story-storybook-missing`, warning: the deck cites a story and has no `storybook` key, so the slide shows no story.
+- `story-unchecked`, info: the command line could not read the index of the Storybook, and gives the reason: an address that is not a full `https:` address, an `http:` address of another host than `localhost` and `127.0.0.1`, the network, an error or a redirection, an answer that is not JSON or is over 5 MB, an index without `entries`.
 - `unknown-component`, warning: a component absent from the components built into the command line; the studio shows its content without formatting.
 - `unknown-theme`, info: a theme absent from the themes built into the command line, which an instance may publish.
 - `image-missing`, error: no file at the path of a local image, read from the folder of the deck.

@@ -1,5 +1,7 @@
 import { EditorState } from '@codemirror/state'
-import { describe, expect, it } from 'vitest'
+import { registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { frontmatterProblems } from '../../layers/studio/src/utils/editor-frontmatter'
 import { placeProblems } from '../../layers/studio/src/utils/editor-problems'
 
@@ -15,12 +17,20 @@ describe('placeProblems', () => {
 })
 
 describe('frontmatterProblems', () => {
+  beforeAll(() => registerDeckExtension(STORYBOOK_EXTENSION))
+  afterAll(() => resetDeckExtensions())
+
   it('marks a storybook address the deck refuses', () => {
     const state = EditorState.create({ doc: '---\ntitle: T\nstorybook: javascript:alert(1)\n---\n# T' })
     const problems = frontmatterProblems(state, key => key)
     expect(problems.map(({ from, to, message }) => [state.sliceDoc(from, to), message])).toEqual([
       ['javascript:alert(1)', 'editor.diagnostics.refusedUrl'],
     ])
+  })
+
+  it('takes the storybook key of the extension as a known key', () => {
+    const state = EditorState.create({ doc: '---\ntitle: T\nstorybook: https://sb.example\n---\n# T' })
+    expect(frontmatterProblems(state, key => key)).toEqual([])
   })
 
   it('marks a reveal option the deck does not pass to Reveal', () => {

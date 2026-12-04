@@ -1,4 +1,5 @@
-import { deckRevealOptions, parseDeckMeta, readDeckFile } from '@vignettes/core/deck'
+import { deckRevealOptions, parseDeckMeta, readDeckFile, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { describe, expect, it } from 'vitest'
 
 describe('parseDeckMeta', () => {
@@ -50,16 +51,18 @@ describe('readDeckFile', () => {
   })
 
   it('gives the type or the values a refused value takes, when the schema gives them', () => {
+    registerDeckExtension(STORYBOOK_EXTENSION)
     const raw = '---\ntitle: A\nstorybook: "javascript:x"\nreveal:\n  width: large\nbrand:\n  slides: some\ncode: [1]\n---\n'
     expect(readDeckFile(raw)).toEqual({
       valid: false,
       issues: [
-        { key: 'storybook', reason: 'address', message: expect.any(String) },
         { key: 'brand.slides', reason: 'value', message: expect.any(String), values: ['cover', 'all'] },
         { key: 'reveal.width', reason: 'value', message: expect.any(String), expected: 'number' },
         { key: 'code', reason: 'value', message: expect.any(String) },
+        { key: 'storybook', reason: 'address', message: expect.any(String) },
       ],
     })
+    resetDeckExtensions()
   })
 
   it('reports a block that is not YAML without a key', () => {

@@ -3,7 +3,7 @@ import { IMAGE_EXTENSIONS, isMediaName } from '../media.ts'
 import { attributeKey, urlKindOf } from './attributes.ts'
 import { componentKey, deckComponentNamed } from './components.ts'
 import { frontmatterKeyLines, frontmatterLineCount, splitFrontmatter } from './frontmatter.ts'
-import { inferMediaType, LEGACY_COMPONENTS, legacyComponentName } from './layout.ts'
+import { inferMediaType, LEGACY_COMPONENTS, legacyComponentName, modernLayoutAttributes } from './layout.ts'
 import { valueMentions, valuePlace } from './mentions.ts'
 import { parserIdFor } from './parser.ts'
 import { ATX_RE, BLOCK_CLOSE_RE, COMPONENT_LINE_RE, LINK_DEFINITION_RE, linkDefinitionLines, proseLines, walk } from './scan.ts'
@@ -93,14 +93,14 @@ const LAYOUT_TAG = 'layout'
 /** The media type that the `src` of a block reads as, from the `:layout` attributes the block gives. */
 function layoutMediaType(attributes: Readonly<Record<string, unknown>>): 'image' | 'iframe' | undefined {
   return typeof attributes.src === 'string'
-    ? inferMediaType(attributes.src, typeof attributes.type === 'string' ? attributes.type : undefined, attributes.story !== undefined)
+    ? inferMediaType(attributes.src, typeof attributes.type === 'string' ? attributes.type : undefined)
     : undefined
 }
 
 /**
  * The `:layout` attributes a block gives its media: those of `:layout`, those
  * a component of the earlier format translates (`LEGACY_COMPONENTS`), and
- * those a component sends to `src`, `type` and `story` by its `layout` key.
+ * those a component sends to `src` and `type` by its `layout` key.
  * A component that writes an attribute its `references` names draws a frame.
  * Undefined for a block that draws no media from a `src`.
  */
@@ -109,7 +109,7 @@ function blockMedia(tag: string, written: readonly ValueMention[]): { src: Value
   const legacy = legacyComponentName(tag)
   if (componentKey(tag) === LAYOUT_TAG || legacy) {
     const src = written.findLast(mention => mention.name === 'src')
-    const attributes = legacy ? LEGACY_COMPONENTS[legacy](values) : values
+    const attributes = legacy ? LEGACY_COMPONENTS[legacy](values) : modernLayoutAttributes(values)
     return src && { src, type: layoutMediaType(attributes) }
   }
   const spec = deckComponentNamed(tag)?.layout
@@ -121,10 +121,9 @@ function blockMedia(tag: string, written: readonly ValueMention[]): { src: Value
   if (!src)
     return undefined
   const references = Object.keys(spec.references ?? {}).map(attributeKey)
-  if (written.some(mention => references.includes(attributeKey(mention.name))))
-    return { src, type: 'iframe' }
-  if (Object.values(spec.attributes).includes('type')) {
-    const attributes = { src: src.value, type: sent('type').at(-1)?.value, story: sent('story').at(-1)?.value }
+  const referenced = written.some(mention => references.includes(attributeKey(mention.name)))
+  if (referenced || Object.values(spec.attributes).includes('type')) {
+    const attributes = { src: src.value, type: sent('type').at(-1)?.value ?? (referenced ? 'iframe' : undefined) }
     return { src, type: layoutMediaType(attributes) }
   }
   return { src, type: spec.type ?? inferMediaType(src.value) }

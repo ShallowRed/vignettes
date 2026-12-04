@@ -3,7 +3,7 @@ import type { DeckProblemSeverity } from './check.ts'
 import type { DeckComponent, LocalizedText } from './components.ts'
 import { PROBLEM_CODES } from './check.ts'
 import { registerDeckComponents, resetDeckComponents } from './components.ts'
-import { DeckMetaSchema } from './schema.ts'
+import { isCoreFrontmatterKey } from './schema.ts'
 
 /**
  * The extensions of a deck. A package adds to the format its components, its
@@ -104,7 +104,7 @@ function refusal(extension: DeckExtension, others: readonly DeckExtension[]): st
     if (otherSchemes.has(name) || schemes.indexOf(name) !== index)
       return `the media scheme “${name}” is declared twice`
   }
-  if (extension.headerKey && Object.hasOwn(DeckMetaSchema.shape, extension.name))
+  if (extension.headerKey && isCoreFrontmatterKey(extension.name))
     return `the frontmatter key “${extension.name}” is a key of the core`
   const taken = new Set([...coreCodes(), ...others.flatMap(other => (other.checks ?? []).flatMap(check => Object.keys(check.codes)))])
   for (const check of extension.checks ?? []) {

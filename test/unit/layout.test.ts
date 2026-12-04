@@ -1,5 +1,10 @@
-import { bodyMediaLayout, LAYOUT_ATTRIBUTES, layoutAnnotationChange, layoutAnnotations, layoutDefault, layoutForPlacement, layoutMentions, layoutSource, legacyComponentLayout, readLayout } from '@vignettes/core/deck'
-import { describe, expect, it } from 'vitest'
+import { bodyMediaLayout, LAYOUT_ATTRIBUTES, layoutAnnotationChange, layoutAnnotations, layoutDefault, layoutForPlacement, layoutMentions, layoutSource, legacyComponentLayout, readLayout, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
+import { resolveSlideMedia } from '@vignettes/core/render'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+beforeAll(() => registerDeckExtension(STORYBOOK_EXTENSION))
+afterAll(() => resetDeckExtensions())
 
 describe('readLayout', () => {
   it('places a media with its defaults', () => {
@@ -10,7 +15,7 @@ describe('readLayout', () => {
   })
 
   it('places a source without media on the right', () => {
-    expect(readLayout({ story: 'page--home' }).layout.media).toMatchObject({ placement: 'right', story: 'page--home' })
+    expect(readLayout({ src: 'story:page--home' }).layout.media).toMatchObject({ placement: 'right', src: 'story:page--home' })
   })
 
   it('leaves the size of a media at the top or the bottom to the text, unless given', () => {
@@ -60,7 +65,7 @@ describe('readLayout', () => {
   })
 
   it('keeps a story or a page from going behind the text', () => {
-    expect(readLayout({ media: 'behind', story: 'a--b' })).toEqual({ layout: {}, issues: [{ kind: 'behind-needs-image', attribute: 'story' }] })
+    expect(readLayout({ media: 'behind', src: 'story:a--b' })).toEqual({ layout: {}, issues: [{ kind: 'behind-needs-image', attribute: 'src' }] })
     expect(readLayout({ media: 'behind', src: 'https://example.com', type: 'iframe' }).issues).toEqual([{ kind: 'behind-needs-image', attribute: 'type' }])
     expect(readLayout({ media: 'behind', src: 'https://picsum.photos/1920/1080' }).layout.media).toMatchObject({ placement: 'behind' })
   })
@@ -85,7 +90,7 @@ describe('readLayout', () => {
       expect(layout.media).toMatchObject(media)
       expect(issues.every(issue => issue.kind === 'legacy')).toBe(true)
     }
-    expect(readLayout({ name: 'media-cover', story: 'a--b' }).layout.media).toMatchObject({ placement: 'top', story: 'a--b' })
+    expect(readLayout({ name: 'media-cover', story: 'a--b' }).layout.media).toMatchObject({ placement: 'top', src: 'story:a--b' })
     expect(readLayout({ name: 'media-cover', src: 'https://example.com' }).layout.media).toMatchObject({ placement: 'top' })
     expect(readLayout({ name: 'grid-compact' }).layout).toEqual({ heading: 'compact' })
     expect(readLayout({ name: 'full' }).layout).toEqual({})
@@ -96,10 +101,28 @@ describe('readLayout', () => {
   })
 })
 
+describe('the earlier story attribute of :layout', () => {
+  it('reads story=x as src="story:x", which wins over a written src', () => {
+    expect(readLayout({ story: 'a--b' })).toMatchObject({ layout: { media: { src: 'story:a--b' } }, issues: [{ kind: 'legacy', attribute: 'story' }] })
+    expect(readLayout({ story: 'a--b', src: '/a.png' })).toMatchObject({
+      layout: { media: { src: 'story:a--b' } },
+      issues: [{ kind: 'legacy', attribute: 'story' }, { kind: 'unused', attribute: 'src' }],
+    })
+    expect(layoutMentions('## Un\n\n:layout{story="a--b" src="/a.png"}\n')).toEqual([{ kind: 'unused', attribute: 'src', line: 3, column: 21, length: 12 }])
+  })
+
+  it('renders the same frame as the reference it converts into', () => {
+    const meta = { storybook: 'https://sb.example' }
+    const earlier = resolveSlideMedia(readLayout({ story: 'a--b' }).layout.media, meta)
+    expect(earlier).toEqual(resolveSlideMedia(readLayout({ src: 'story:a--b' }).layout.media, meta))
+    expect(earlier?.src).toBe('https://sb.example/iframe.html?id=a--b&viewMode=story')
+  })
+})
+
 describe('layoutSource', () => {
   it('writes the attributes of the earlier writing in their current form, in the order of the reference', () => {
     expect(layoutSource({ lightbox: 'true', story: 'a--b', name: 'media-right-xwide', previewWidth: '1600' }))
-      .toBe(':layout{media="right" size="3/4" story="a--b" lightbox viewport="1600"}')
+      .toBe(':layout{media="right" size="3/4" src="story:a--b" lightbox viewport="1600"}')
   })
 
   it('keeps a value that holds a double quote, and writes nothing without attributes', () => {
@@ -128,7 +151,8 @@ describe('layoutForPlacement', () => {
   })
 
   it('drops a story, a page and the pane settings behind the text, and the veil elsewhere', () => {
-    expect(layoutForPlacement({ media: 'right', story: 'a--b', src: '/a.png', type: 'iframe', size: '3/4', viewport: '1600', lightbox: true }, 'behind')).toEqual({ media: 'behind', src: '/a.png' })
+    expect(layoutForPlacement({ media: 'right', src: 'story:a--b', type: 'iframe', size: '3/4', viewport: '1600', lightbox: true }, 'behind')).toEqual({ media: 'behind' })
+    expect(layoutForPlacement({ media: 'right', src: '/page', type: 'iframe', lightbox: true }, 'behind')).toEqual({ media: 'behind', src: '/page' })
     expect(layoutForPlacement({ media: 'behind', src: '/a.png', veil: '40%' }, 'top')).toEqual({ media: 'top', src: '/a.png' })
   })
 
@@ -204,7 +228,7 @@ describe('bodyMediaLayout', () => {
   })
 
   it('writes nothing for a component that no package registers', () => {
-    expect(bodyMediaLayout({ component: 'StoryFrame', attributes: { story: 'a--b', src: '/x.png' } })).toEqual({})
+    expect(bodyMediaLayout({ component: 'UnknownFrame', attributes: { story: 'a--b', src: '/x.png' } })).toEqual({})
   })
 
   it('writes out a setting the component defaults otherwise than :layout', () => {
@@ -222,7 +246,7 @@ describe('the text step and the inset of :layout', () => {
     expect(readLayout({ text: 'sm', inset: 'tight' })).toEqual({ layout: { text: 'sm', inset: 'tight' }, issues: [] })
     expect(readLayout({ media: 'right', src: '/a.png', text: 'lg' }).layout).toMatchObject({ text: 'lg', media: { placement: 'right' } })
     expect(readLayout({ media: 'right', text: 'xs' })).toMatchObject({ layout: { text: 'xs' }, issues: [{ kind: 'missing-source' }] })
-    expect(readLayout({ media: 'behind', story: 'a--b', inset: 'tight' })).toMatchObject({ layout: { inset: 'tight' }, issues: [{ kind: 'behind-needs-image' }] })
+    expect(readLayout({ media: 'behind', src: 'story:a--b', inset: 'tight' })).toMatchObject({ layout: { inset: 'tight' }, issues: [{ kind: 'behind-needs-image' }] })
   })
 
   it('reads md as the size of the theme, and leaves it written', () => {

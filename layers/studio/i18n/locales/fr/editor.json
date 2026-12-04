@@ -210,7 +210,7 @@
       "layoutInvalidValueShort": "Ligne {line} : valeur de « {name} » inconnue",
       "legacyShort": "Ligne {line} : {name} à convertir",
       "legacyUntil": "{description} Lisible jusqu'au {date}.",
-      "layoutMissingSource": "Média sans adresse : ajoutez l'attribut src ou story.",
+      "layoutMissingSource": "Média sans adresse : ajoutez l'attribut src.",
       "layoutMissingSourceShort": "Ligne {line} : média sans adresse",
       "layoutUnused": "Retirez « {name} » : cet attribut est sans effet avec ce placement du média.",
       "layoutUnusedShort": "Ligne {line} : « {name} » sans effet",
@@ -239,7 +239,6 @@
       "sizeOverflows": "Le texte dépasse de la diapositive à cette taille.",
       "sizeShrinks": "Le texte du corps passe à {percent} % de sa taille.",
       "src": "Adresse de l'image ou de la page",
-      "story": "Story du Storybook",
       "alt": "Description du média",
       "fit": "Cadrage",
       "fits": {
@@ -272,7 +271,7 @@
         "print": "À l'impression"
       },
       "legacy": "Format de :layout à convertir en attributs.",
-      "missingSource": "Indiquez l'adresse d'une image ou d'une page, ou l'identifiant d'une story.",
+      "missingSource": "Indiquez l'adresse d'une image ou d'une page.",
       "outside": "Placez le curseur dans une diapositive pour régler sa mise en page.",
       "measuring": "Mesure de la mise en page…",
       "sizeFits": "Le texte tient avec le média sur {size} de la largeur.",

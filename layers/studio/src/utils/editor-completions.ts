@@ -6,7 +6,7 @@ import type { ComponentAttributeEntry, FrontmatterKey, ReferenceEntry, Translate
 import { autocompletion, CompletionContext, completionStatus, snippet, snippetCompletion, startCompletion } from '@codemirror/autocomplete'
 import { Decoration, keymap, ViewPlugin, WidgetType } from '@codemirror/view'
 import { attributedDirective, blocksAround, codeLines, componentKey } from '@vignettes/core/deck'
-import { annotationEntries, childEntries, componentAttributeEntries, componentEntries } from '../config/editor-reference'
+import { annotationEntries, childEntries, componentAttributeEntries, componentEntries, frontmatterKeyDescription } from '../config/editor-reference'
 import { emptyValueKey, frontmatterGuide, inFrontmatter as inFrontmatterLine } from './editor-frontmatter'
 import { directiveAt } from './editor-properties'
 import { symbolCompletions } from './editor-symbols'
@@ -329,7 +329,7 @@ function completionHint(sources: HintSources, t: Translate, lang: string): Exten
   function decorate(view: EditorView, hint: Hint | null): DecorationSet {
     if (!hint)
       return Decoration.none
-    const text = hint.kind === 'free' ? t(hint.key!.descriptionKey) : hint.kind === 'insert' ? '' : t(`editor.hints.${hint.kind}`)
+    const text = hint.kind === 'free' ? frontmatterKeyDescription(hint.key!, t, lang) : hint.kind === 'insert' ? '' : t(`editor.hints.${hint.kind}`)
     const widget = new HintWidget(text, hint.kind, hint.kind === 'insert' ? choices(hint) : [])
     return Decoration.set([Decoration.widget({ widget, side: 1 }).range(view.state.doc.lineAt(view.state.selection.main.head).to)])
   }

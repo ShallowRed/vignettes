@@ -1,6 +1,11 @@
-import type { DeckExtension } from '@vignettes/core/deck'
+import type { DeckExtension, MediaScheme } from '@vignettes/core/deck'
 
-const text = { fr: 'Démo', en: 'Demo' }
+export const DEMO_TEXT = { fr: 'Démo', en: 'Demo' }
+
+/** The media scheme `demo` of the test extensions, resolved by `resolve`. */
+export function demoScheme(resolve: MediaScheme['resolve']): MediaScheme {
+  return { name: 'demo', label: DEMO_TEXT, placeholder: DEMO_TEXT, icon: 'i-lucide-box', resolve }
+}
 
 /**
  * An extension whose check reads `<demo>/index.json`, the list of the ids
@@ -8,7 +13,7 @@ const text = { fr: 'Démo', en: 'Demo' }
  */
 export const DEMO_CHECK_EXTENSION: DeckExtension = {
   name: 'demo',
-  mediaSchemes: [{ name: 'demo', label: text, placeholder: text, icon: 'i-lucide-box', resolve: id => `https://demo.example/${id}` }],
+  mediaSchemes: [demoScheme(id => `https://demo.example/${id}`)],
   checks: [{
     scheme: 'demo',
     codes: { 'demo-unknown': 'warning', 'demo-unchecked': 'info' },

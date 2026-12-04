@@ -134,7 +134,7 @@ Le voile reste dessiné quand l'image manque.
 
 ### Une story à droite
 
-:layout{media="right" size="2/3" story="compositions-job-board--in-progress"}
+:layout{media="right" size="2/3" src="story:compositions-job-board--in-progress"}
 
 Une story devient un cadre avec un lien vers elle.
 

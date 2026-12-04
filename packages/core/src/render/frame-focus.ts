@@ -7,7 +7,7 @@ interface RevealDeck {
 
 /**
  * Reveal plugin that keeps the keyboard on the deck while a frame of a slide
- * runs a script that focuses its own page, as a Storybook story with a `play`
+ * runs a script that focuses its own page, as a component demo with a `play`
  * function does. Reveal reads its keys on the document, and a focused frame
  * receives them instead.
  *

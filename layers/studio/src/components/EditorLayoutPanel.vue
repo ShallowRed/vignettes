@@ -4,7 +4,7 @@ import type { EditorView } from '@codemirror/view'
 import type { MediaPlacement, MediaSize, TextStep } from '@vignettes/core/deck'
 import type { LayoutProposal, LayoutReading } from '../utils/editor-layout'
 import type { Choice, ChoiceNote } from './ChoiceRow.vue'
-import { DEFAULT_SIDE_MEDIA_SIZE, DEFAULT_TEXT_STEP, HEADING_MODES, layoutDefault, layoutPlacement, layoutSize, MEDIA_FITS, MEDIA_PLACEMENTS, MEDIA_POSITIONS, MEDIA_SIZES, TEXT_STEPS, VERTICAL_ALIGNS } from '@vignettes/core/deck'
+import { DEFAULT_SIDE_MEDIA_SIZE, DEFAULT_TEXT_STEP, HEADING_MODES, inLanguage, layoutDefault, layoutPlacement, layoutSize, MEDIA_FITS, MEDIA_PLACEMENTS, MEDIA_POSITIONS, MEDIA_SIZES, mediaSchemes, parseMediaReference, TEXT_STEPS, VERTICAL_ALIGNS } from '@vignettes/core/deck'
 import { useCursorReading } from '../composables/useCursorReading'
 import { LAYOUT_PROBE } from '../composables/useLayoutProbe'
 import { blockedPlacements, heldByFloor, layoutCandidates, placementSketch, slideLayoutAt, slideLayoutChange, slideLayoutProposal, slidePlacementChange } from '../utils/editor-layout'
@@ -255,13 +255,40 @@ const shownRows = computed(() => {
   ]
 })
 
-const fields = computed(() => placement.value === 'none'
-  ? []
-  : [
-      { name: 'src', label: t('editor.layout.src'), icon: 'i-lucide-link', placeholder: '/images/…' },
-      ...(placement.value === 'behind' ? [] : [{ name: 'story', label: t('editor.layout.story'), icon: 'i-lucide-book-open', placeholder: 'composant--story' }]),
-      { name: 'alt', label: t('editor.layout.alt'), icon: 'i-lucide-captions', placeholder: '' },
-    ])
+// A media reference of a registered scheme shows in the field of its scheme,
+// and the src field is then empty: both write src, so writing one empties the other.
+const reference = computed(() => {
+  const read = parseMediaReference(attributes.value.src)
+  return read?.registered ? read : undefined
+})
+
+interface Field {
+  key: string
+  label: string
+  icon: string
+  placeholder: string
+  value: string
+  write: (written: string) => void
+}
+
+const fields = computed((): Field[] => {
+  if (placement.value === 'none')
+    return []
+  const text = (name: string) => (attributes.value[name] as string | undefined) ?? ''
+  const schemes = placement.value === 'behind' ? [] : mediaSchemes()
+  return [
+    { key: 'src', label: t('editor.layout.src'), icon: 'i-lucide-link', placeholder: '/images/…', value: reference.value ? '' : text('src'), write: written => set('src', written) },
+    ...schemes.map(scheme => ({
+      key: `scheme:${scheme.name}`,
+      label: inLanguage(scheme.label, locale.value),
+      icon: scheme.icon,
+      placeholder: inLanguage(scheme.placeholder, locale.value),
+      value: reference.value?.scheme === scheme.name ? reference.value.id : '',
+      write: (written: string) => set('src', written ? `${scheme.name}:${written}` : undefined),
+    })),
+    { key: 'alt', label: t('editor.layout.alt'), icon: 'i-lucide-captions', placeholder: '', value: text('alt'), write: written => set('alt', written) },
+  ]
+})
 </script>
 
 <template>
@@ -360,21 +387,21 @@ const fields = computed(() => placement.value === 'none'
 
           <UFormField
             v-for="field in fields"
-            :key="field.name"
+            :key="field.key"
             :label="field.label"
             size="sm"
           >
             <UInput
-              :model-value="(attributes[field.name] as string) ?? ''"
+              :model-value="field.value"
               :icon="field.icon"
               class="w-full"
               :placeholder="field.placeholder"
-              @update:model-value="set(field.name, $event)"
+              @update:model-value="field.write(String($event))"
             />
           </UFormField>
 
           <p
-            v-if="placement !== 'none' && !attributes.src && !attributes.story"
+            v-if="placement !== 'none' && !attributes.src"
             class="text-xs text-warning"
           >
             {{ t('editor.layout.missingSource') }}

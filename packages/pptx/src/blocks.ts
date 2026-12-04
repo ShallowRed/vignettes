@@ -1,6 +1,6 @@
 import type { DeckComponent, MediaPlacement, MediaSize, Slide } from '@vignettes/core/deck'
-import { bindingPath, columnGroups, componentKey, deckComponentNamed, inLanguage, isDeckUrl, surfaceLevel, urlKindOf } from '@vignettes/core/deck'
-import { behindMedia, buildStoryUrl, deckLanguage, resolveSlideMedia } from '@vignettes/core/render'
+import { bindingPath, columnGroups, componentKey, deckComponentNamed, inLanguage, isDeckUrl, parseMediaReference, readLayout, surfaceLevel, urlKindOf } from '@vignettes/core/deck'
+import { behindMedia, deckLanguage, mediaSchemeComponent, resolveSlideMedia } from '@vignettes/core/render'
 
 /**
  * The components of the deck contract that the writer writes as PowerPoint
@@ -50,7 +50,7 @@ export type SlideRole = 'title' | 'section' | 'content'
 /** The surface level of the slides of each role: the class of their section and the tag of their heading. */
 export const ROLE_LEVELS: Readonly<Record<SlideRole, 'h1' | 'h2' | 'h3'>> = { title: 'h1', section: 'h2', content: 'h3' }
 
-/** The media pane of a slide: an image, or the frame of a story or a page. */
+/** The media pane of a slide: an image, or the frame of a page or of a media reference. */
 export interface PaneMedia {
   placement: Exclude<MediaPlacement, 'behind'>
   size: MediaSize
@@ -74,7 +74,7 @@ export interface SlidePlan {
 }
 
 export interface ReadContext {
-  /** The frontmatter, read for the deck's Storybook and for `{{ … }}` bindings. */
+  /** The frontmatter, read for the media references and for `{{ … }}` bindings. */
   meta: Readonly<Record<string, unknown>>
   lang: string
   resolveUrl: (url: string) => string
@@ -121,16 +121,25 @@ function linkAddress(href: unknown, context: ReadContext): string | undefined {
   }
 }
 
-function storyLink(story: unknown, context: ReadContext): string | undefined {
-  const storybook = typeof context.meta.storybook === 'string' ? context.meta.storybook : undefined
-  return typeof story === 'string' ? linkAddress(buildStoryUrl(storybook, story), context) : undefined
+/** The page of a media reference that an attribute of the component names by the `references` of its `layout` key, resolved as `:layout` resolves it. */
+function referenceLink(node: Node, context: ReadContext): string | undefined {
+  for (const [name, scheme] of Object.entries(componentOf(node)?.layout?.references ?? {})) {
+    const value = node.props?.[name]
+    if (typeof value !== 'string' || !value)
+      continue
+    const resolved = resolveSlideMedia(readLayout({ src: `${scheme}:${value}` }).layout.media, context.meta)
+    const link = resolved && linkAddress(resolved.src, context)
+    if (link)
+      return link
+  }
+  return undefined
 }
 
-/** The page a component shows: its story, its `src` or `href`, or the story of the first component inside it that shows one. */
+/** The page a component shows: its media reference, its `src` or `href`, or the page of the first component inside it that shows one. */
 function frameLink(node: Node, context: ReadContext): string | undefined {
-  const story = storyLink(node.props?.story, context)
-  if (story)
-    return story
+  const reference = referenceLink(node, context)
+  if (reference)
+    return reference
   for (const name of ['src', 'href']) {
     const value = node.props?.[name]
     if (value !== undefined && urlKindOf(node.tag ?? '', name) === 'page') {
@@ -406,8 +415,7 @@ function paneMedia(slide: Slide, context: ReadContext): PaneMedia | undefined {
   const layout = slide.layout?.media
   if (!layout || layout.placement === 'behind')
     return undefined
-  const storybook = typeof context.meta.storybook === 'string' ? context.meta.storybook : undefined
-  const resolved = resolveSlideMedia(layout, { storybook })
+  const resolved = resolveSlideMedia(layout, context.meta)
   if (!resolved)
     return undefined
   // At the top or the bottom the page gives the media the height the text
@@ -415,7 +423,8 @@ function paneMedia(slide: Slide, context: ReadContext): PaneMedia | undefined {
   const size = layout.size ?? '1/2'
   if (resolved.type === 'image')
     return { placement: layout.placement, size, image: { src: resolved.src, alt: cleanText(resolved.alt), fit: resolved.fit } }
-  const component = deckComponentNamed(layout.story ? 'StoryFrame' : 'Iframe')
+  const scheme = parseMediaReference(layout.src)?.scheme
+  const component = deckComponentNamed((scheme && mediaSchemeComponent(scheme)) || 'Iframe')
   const label = component ? inLanguage(component.label, deckLanguage(context.lang)) || component.name : 'Page'
   return { placement: layout.placement, size, frame: { label: cleanText(label), href: linkAddress(resolved.src, context) } }
 }

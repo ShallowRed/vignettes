@@ -4,6 +4,7 @@ import { BLOCKING_CODES, blockingProblems, checkDeck, checkDeckFiles, checkDeckW
 import { MAX_MEDIA_BYTES } from '@vignettes/core/media'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
+import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { listedFrontmatterProblems } from '../../layers/studio/src/utils/editor-frontmatter'
 import { PARSERS } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
@@ -50,11 +51,13 @@ describe('checkDeck', () => {
   })
 
   it('places a frontmatter refusal on the line of its key, or of its nearest parent written on a line', () => {
+    registerDeckExtension(STORYBOOK_EXTENSION)
     const raw = '---\ntitle: A\nstorybook: "javascript:alert(1)"\nreveal:\n  width: large\n  dependencies:\n    - src: "data:text/javascript,x"\n---\n'
     expect(checkDeck(raw).map(problem => [...placed(problem), problem.check === 'frontmatter' && problem.key])).toEqual([
       ['frontmatter', 'error', 3, 'storybook'],
       ['frontmatter', 'error', 5, 'reveal.width'],
     ])
+    resetDeckExtensions()
   })
 
   it('places a missing title on the first line, an unreadable YAML block where the parser stops, and an unclosed block on its heading', () => {

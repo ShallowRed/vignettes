@@ -6,8 +6,9 @@ import {
   componentAttributeEntries,
   DOCS_SECTIONS,
   EDITOR_SHORTCUTS,
-  FRONTMATTER_KEYS,
+  frontmatterKeyDescription,
   groupedEntries,
+  frontmatterKeys as referenceFrontmatterKeys,
   STRUCTURE_HELP,
 } from '../config/editor-reference'
 
@@ -58,7 +59,7 @@ const groups = computed(() => {
 const layoutChoices = computed(() => componentAttributeEntries('layout', locale.value)?.filter(entry => entry.values) ?? [])
 
 const structure = computed(() => STRUCTURE_HELP[props.parser])
-const frontmatterKeys = FRONTMATTER_KEYS.filter(entry => !entry.advanced)
+const frontmatterKeys = computed(() => referenceFrontmatterKeys().filter(entry => !entry.advanced))
 const shortcuts = computed(() => EDITOR_SHORTCUTS.map(entry => ({
   keys: entry.keys,
   descriptionKey: props.autosave ? entry.sharedDescriptionKey ?? entry.descriptionKey : entry.descriptionKey,
@@ -235,7 +236,7 @@ const shortcuts = computed(() => EDITOR_SHORTCUTS.map(entry => ({
                 >{{ entry.values.join(' | ') }}</span>
               </p>
               <p class="mt-0.5 text-sm text-muted">
-                {{ t(entry.descriptionKey) }}
+                {{ frontmatterKeyDescription(entry, t, locale) }}
               </p>
             </li>
           </ul>

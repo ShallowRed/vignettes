@@ -102,27 +102,28 @@ export function slideMediaAt(state: EditorState): SlideMediaAtCursor | undefined
   const found = bodyMedia(lines.join('\n')).map(media => ({ ...media, from: media.from + at.startLine - 1, to: media.to + at.startLine - 1 }))
   const placement = layoutPlacement(at.attributes)
   if (placement) {
-    const { src, story, type } = at.attributes as { src?: string, story?: string, type?: string }
-    return { source: 'layout', placement, kind: inferMediaType(src ?? '', type, Boolean(story)), bodyCount: found.length, proposable: (placement === 'right' || placement === 'left') && !found.length }
+    const { src, type } = at.attributes as { src?: string, type?: string }
+    return { source: 'layout', placement, kind: inferMediaType(src ?? '', type), bodyCount: found.length, proposable: (placement === 'right' || placement === 'left') && !found.length }
   }
   const [body] = found
   if (!body)
     return undefined
-  const { src = '', story, type } = bodyMediaLayout(body) as { src?: string, story?: string, type?: string }
-  return { source: 'body', placement: 'right', kind: inferMediaType(src, type, Boolean(story)), body, bodyCount: found.length, proposable: body.movable }
+  const { src = '', type } = bodyMediaLayout(body) as { src?: string, type?: string }
+  return { source: 'body', placement: 'right', kind: inferMediaType(src, type), body, bodyCount: found.length, proposable: body.movable }
 }
 
 /**
  * Why the media of a slide cannot take a placement: the slide has several media
  * in its body, its media has a caption or a setting `:layout` does not take, or
- * it is a page or a story, which an image behind the text cannot show.
+ * it is a page or a media reference, which an image behind the text cannot
+ * show.
  */
 export type BlockedPlacement = 'several' | 'kept' | 'not-behind'
 
 /**
  * The placements a media written in the body of the slide under the cursor
  * cannot take: none when `:layout` cannot show it as its component does, and
- * behind the text for a page or a story.
+ * behind the text for a page or a media reference.
  */
 export function blockedPlacements(state: EditorState): Partial<Record<MediaPlacement, BlockedPlacement>> {
   if (layoutPlacement(slideLayoutAt(state).attributes))
@@ -153,7 +154,7 @@ export function slidePlacementChange(state: EditorState, placement: MediaPlaceme
       return slideLayoutProposal(state, layoutForPlacement({ ...written, ...bodyMediaLayout(media.body) }, placement))
   }
   const next = layoutForPlacement(written, placement)
-  if (!next.src && !next.story)
+  if (!next.src)
     next.src = PLACEHOLDER_IMAGE
   return slideLayoutChange(state, next)
 }
@@ -253,7 +254,7 @@ export function heldByFloor(step: LayoutReading, from: LayoutReading): boolean {
 /**
  * The path of the proposal, from the least visible change to the most: the
  * size of a media beside the text, for an image the half of the slide then
- * its third, for a page or a story two thirds then the half; a heading on one
+ * its third, for a page two thirds then the half; a heading on one
  * line; a step of the text below; the tight inset; a second step below. Each
  * change keeps the ones before it, a step that the floor holds is passed, and
  * the path stops at the first setting that fits. A text that fits as written,

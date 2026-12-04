@@ -6,13 +6,12 @@ The names a deck can use, read from the code that parses and renders it. The sli
 
 ## Frontmatter
 
-Validated against `DeckMetaSchema` of `@vignettes/core/deck`. An unknown key is kept and ignored; a malformed value is refused with the name of the key.
+Validated against `deckMetaSchema()` of `@vignettes/core/deck`, which adds the keys of the extensions to those of the core. An unknown key is kept and ignored; a malformed value is refused with the name of the key.
 
 - `title`
 - `lang`
 - `theme`
 - `syntax`, holding `split` (`separator`, `heading`)
-- `storybook`
 - `backgrounds`, holding `h1`, `h2`, `h3`, `default`
 - `brand`
 - `reveal`, holding `hash`, `transition`, `backgroundTransition`, `slideNumber`, `embedded`, `margin`, `minScale`, `maxScale`, `width`, `height`, `controls`, `progress`, `keyboard`, `touch`, `loop`, `fragments`, `fragmentInURL`, `help`, `showNotes`, `autoPlayMedia`, `preloadIframes`, `autoSlide`, `view`, `navigationMode` (`default`, `linear`, `grid`), `pdfMaxPagesPerSlide`, `pdfSeparateFragments`
@@ -20,6 +19,7 @@ Validated against `DeckMetaSchema` of `@vignettes/core/deck`. An unknown key is 
 - `status`: `public`, `private`, `semi-private`
 - `project`
 - `accessPassword`
+- `storybook`
 
 ## Annotations
 
@@ -28,7 +28,7 @@ Written `:tag{…}` on a line of the slide. The parser reads them and removes th
 - `:slide-background`: Background image of this slide
 - `:pretitle`: Text above the title
 - `:subtitle`: Text below the title
-- `:layout`: Image, page or story beside, above, below or behind the text
+- `:layout`: Image or web page beside, above, below or behind the text
 - `:quicklink`: Link shown at the bottom of the slide
 
 ## Layouts
@@ -37,15 +37,14 @@ Set by the attributes of `:layout{…}`, read by `readLayout` of `@vignettes/cor
 
 - `media` (`right`, `left`, `top`, `bottom`, `behind`), `right` by default: Place of the media: right, left, top, bottom or behind the text
 - `size` (`1/3`, `1/2`, `2/3`, `3/4`): Share of the slide the media takes: of its width on a side, 1/2 by default; of its height at the top or the bottom, where the media takes by default the height the text leaves
-- `src`: Address of the image or the web page
-- `story`: Id of a story of the deck's Storybook, shown in the media pane
+- `src`: Address of the image or the web page, or a `scheme:id` reference of a media that an extension declares
 - `type` (`image`, `iframe`): Image or web page, for an address without an image extension
 - `fit` (`cover`, `contain`), `cover` by default: cover fills the pane and may crop the edges, contain shows the whole media
 - `position` (`center`, `top`, `bottom`, `left`, `right`), `center` by default: Part of the media kept when cover crops it
 - `alt`: Description of the media for people who cannot see it
 - `lightbox`: The media opens full screen on a click
 - `hint`: Text at the bottom of the text column, with an arrow towards the media
-- `viewport`, `1440` by default: Width in pixels the page or the story is laid out at before it is shrunk to the pane
+- `viewport`, `1440` by default: Width in pixels the page is laid out at before it is shrunk to the pane
 - `veil`: Behind the text: dark veil over the image, as a percentage, with the text in a light color; without a veil, the text sits on a card
 - `align` (`top`, `center`, `bottom`): Vertical alignment of the content: of the heading and the text on a title or a section slide, of the body under the heading on a content slide, of the text in its column beside a media, of the text card over an image. By default: centered; at the top for a caption column at 3/4 and for a text above or below a media; at the bottom for the card over an image
 - `text` (`xs`, `sm`, `md`, `lg`, `xl`), `md` by default: Size of the body of the slide (text, lists, quotes and their spacing), from xs to xl around the size of the theme; the headings keep their size, and the text stays above the smallest size of the theme
@@ -100,5 +99,6 @@ Forms of the earlier format that a conversion rewrites into the current form, li
 - `transition` → `reveal.transition`, readable until 2027-03-03: No effect at the root: write the transition under the `reveal` key.
 - `center`, readable until 2027-03-03: No effect: write the vertical alignment of a slide in the `align` attribute of `:layout`.
 - `:layout{name=…}` → `:layout{media=… size=…}`, readable until 2027-12-03: Earlier form of the attributes of `:layout`: `name="media-right-wide"`, `previewWidth`, `title`, `raw`.
+- `:layout{story=…}` → `:layout{src="story:…"}`, readable until 2027-12-04: Write `src="story:…"`.
 - `::FullScreenImage` → `:layout{media="behind" src=…}`, readable until 2027-03-03: Earlier component of an image behind the text: the content of the block goes in the slide, the image in `:layout{media="behind"}`.
 - `::SplitSlide` → `:layout{media=… size=… src=…}`, readable until 2027-03-03: Earlier component of a media beside the text: the content of the block goes in the slide, the media in `:layout`, with its place in `media` and its share in `size`.

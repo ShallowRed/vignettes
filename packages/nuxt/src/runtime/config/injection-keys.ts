@@ -5,9 +5,9 @@ import type { ComputedRef, InjectionKey } from 'vue'
 // Lets a component of a slide tell Reveal that it added or moved fragments, provided by `RevealPresentation`.
 export const REVEAL_SYNC: InjectionKey<() => void> = Symbol('revealSync')
 
-// The deck's frontmatter `storybook` root, read by the components that embed a story.
-export const STORYBOOK_BASE: InjectionKey<ComputedRef<string | undefined>>
-  = Symbol('storybookBase')
+// The frontmatter of the deck, read by the components that an extension adds.
+export const DECK_METADATA: InjectionKey<ComputedRef<Readonly<Record<string, unknown>>>>
+  = Symbol('deckMetadata')
 
 // The chrome texts in the language of the deck, provided by `RevealPresentation`.
 export const DECK_MESSAGES_KEY: InjectionKey<ComputedRef<DeckMessages>>

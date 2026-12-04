@@ -102,7 +102,7 @@ export const DECK_ANNOTATIONS: readonly DeckAnnotation[] = [
     icon: 'i-lucide-layout-panel-left',
     label: { fr: 'Mise en page', en: 'Layout' },
     example: { attributes: { media: '${right}', src: `\${${PLACEHOLDER_IMAGE}}`, alt: '${Description}' } },
-    description: { fr: 'Image, page ou story à côté, au-dessus, au-dessous ou derrière le texte', en: 'Image, page or story beside, above, below or behind the text' },
+    description: { fr: 'Image ou page web à côté, au-dessus, au-dessous ou derrière le texte', en: 'Image or web page beside, above, below or behind the text' },
     docs: '/ecrire/syntaxe#les-mises-en-page',
   },
   {

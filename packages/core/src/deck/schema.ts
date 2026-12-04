@@ -104,15 +104,16 @@ const BrandFieldSchema = z.custom<false | DeckBrand>(() => true).superRefine((va
     ctx.addIssue({ ...issue })
 })
 
-export const DeckMetaSchema = z
+/** An address of `isDeckUrl`, for a key of the frontmatter; its refusal names the key with the reason `address`. */
+export const DeckAddressSchema = z.string().refine(value => isDeckUrl(value), { message: DECK_URL_MESSAGE })
+
+const DeckMetaSchema = z
   .object({
     title: z.string().optional(),
     lang: z.string().optional(),
     /** Free string; existence is checked separately (isKnownTheme) so a CSS-only theme isn't rejected. */
     theme: z.string().optional(),
     syntax: SyntaxConfigSchema.optional(),
-    /** Root of the live story embeds. */
-    storybook: z.string().refine(value => isDeckUrl(value), { message: DECK_URL_MESSAGE }).optional(),
     backgrounds: ThemeBackgroundsSchema.optional(),
     brand: BrandFieldSchema.optional(),
     reveal: RevealConfigSchema.optional(),
@@ -130,23 +131,25 @@ export const DeckMetaSchema = z
   })
   .catchall(z.unknown())
 
-/**
- * The frontmatter keys whose addresses the page loads as a frame or an image:
- * the root of the story embeds, the background images and the operator's logo.
- */
-export const FRONTMATTER_EMBED_KEYS: readonly string[] = ['storybook', 'backgrounds', 'brand']
+/** The keys of the frontmatter of the core whose addresses the page loads as an image: the background images and the operator's logo. */
+const FRONTMATTER_EMBED_KEYS: readonly string[] = ['backgrounds', 'brand']
+
+/** Whether the core declares `key` at the root of the frontmatter. */
+export function isCoreFrontmatterKey(key: string): boolean {
+  return Object.hasOwn(DeckMetaSchema.shape, key)
+}
 
 /**
- * `DeckMetaSchema` with the keys of the frontmatter that the registered
- * extensions declare. Its type names the keys of the core: the catchall types
- * the keys of the extensions as unknown.
+ * The schema of the frontmatter: the keys of the core, and those that the
+ * registered extensions declare. Its type names the keys of the core: the
+ * catchall types the keys of the extensions as unknown.
  */
 export function deckMetaSchema(): typeof DeckMetaSchema {
   const keys: Record<never, never> = Object.fromEntries([...headerKeys()].map(([name, key]) => [name, key.schema.optional()]))
   return DeckMetaSchema.extend(keys)
 }
 
-/** `FRONTMATTER_EMBED_KEYS` and the keys of the registered extensions whose address the page loads. */
+/** The keys of the frontmatter whose addresses the page loads as a frame or an image: those of the core, and those of the registered extensions. */
 export function frontmatterEmbedKeys(): string[] {
   const embedded = [...headerKeys()].filter(([, key]) => key.embed).map(([name]) => name)
   return [...new Set([...FRONTMATTER_EMBED_KEYS, ...embedded])]

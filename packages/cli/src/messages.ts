@@ -47,7 +47,7 @@ const FRONTMATTER: Record<DeckFileIssueReason, (problem: FrontmatterProblem) => 
 const LAYOUT: Record<LayoutMention['kind'], (attribute: string) => string> = {
   'unknown-attribute': attribute => `Unknown :layout attribute: “${attribute}”.`,
   'invalid-value': attribute => `Unknown value for “${attribute}”.`,
-  'missing-source': () => 'Media without an address: add the src or story attribute.',
+  'missing-source': () => 'Media without an address: add the src attribute.',
   'unused': attribute => `Remove “${attribute}”: this attribute has no effect with this placement of the media.`,
   'behind-needs-image': () => 'Behind the text, the media is an image: enter its address in src.',
   'unknown-scheme': attribute => `Unknown address scheme in “${attribute}”: no extension declares it, so the slide has no media.`,

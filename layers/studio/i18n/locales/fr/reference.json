@@ -78,7 +78,6 @@
         "project": "Dossier du catalogue ; pour une présentation créée dans le studio, choisissez-le dans Réglages",
         "status": "Visibilité ; pour une présentation créée dans le studio, réglez-la dans Réglages",
         "unlisted": "Accessible par lien mais absente du catalogue ; pour une présentation créée dans le studio, réglez ce choix dans Réglages",
-        "storybook": "Adresse du Storybook publié, sans iframe.html, qui sert aux ::StoryFrame et à l'option story de :layout",
         "backgrounds": "Images de fond par rôle de diapositive",
         "brand": "Bloc marque de l'État en haut des diapositives, pour les thèmes DSFR ; false retire celui du thème",
         "code": "Couleurs et corps des blocs de code : un thème (nuit, sombre, clair) ou ses réglages",

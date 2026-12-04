@@ -210,7 +210,7 @@
       "layoutInvalidValueShort": "Line {line}: unknown value of “{name}”",
       "legacyShort": "Line {line}: {name} to convert",
       "legacyUntil": "{description} Readable until {date}.",
-      "layoutMissingSource": "Media without an address: add the src or story attribute.",
+      "layoutMissingSource": "Media without an address: add the src attribute.",
       "layoutMissingSourceShort": "Line {line}: media without an address",
       "layoutUnused": "Remove “{name}”: this attribute has no effect with this placement of the media.",
       "layoutUnusedShort": "Line {line}: “{name}” has no effect",
@@ -239,7 +239,6 @@
       "sizeOverflows": "The text overflows the slide at this size.",
       "sizeShrinks": "The body text shrinks to {percent}% of its size.",
       "src": "Address of the image or the page",
-      "story": "Storybook story",
       "alt": "Media description",
       "fit": "Framing",
       "fits": {
@@ -272,7 +271,7 @@
         "print": "In print"
       },
       "legacy": ":layout format to convert into attributes.",
-      "missingSource": "Enter the address of an image or a page, or the id of a story.",
+      "missingSource": "Enter the address of an image or a page.",
       "outside": "Place the cursor in a slide to set its layout.",
       "measuring": "Measuring the layout…",
       "sizeFits": "The text fits with the media on {size} of the width.",
