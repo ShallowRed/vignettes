@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { listedFrontmatterProblems } from '../../layers/studio/src/utils/editor-frontmatter'
 import { editorIssues } from '../../layers/studio/src/utils/editor-issues'
 
-const t = ((key: string, params?: Record<string, unknown>) => params?.keys ? `${key} ${JSON.stringify({ keys: params.keys })}` : key) as Parameters<typeof editorIssues>[2]
+const t = ((key: string, params?: Record<string, unknown>) => params?.keys || params?.date ? `${key} ${JSON.stringify({ keys: params.keys, description: params.description, date: params.date })}` : key) as Parameters<typeof editorIssues>[2]
 const none: PreviewFindings = { overflow: null, brokenImages: [], frontmatter: [], unknown: [], deck: [], rendering: [] }
 
 describe('editorIssues', () => {
@@ -44,6 +44,7 @@ describe('editorIssues', () => {
     const [issue] = editorIssues(raw, { ...none, deck: checkDeck(raw) }, t, 'en', () => undefined)
     expect(issue).toMatchObject({ line: 3, severity: 'info', short: 'editor.diagnostics.legacyShort', fix: { label: 'editor.convert' } })
     expect(issue!.message).toContain('`align` attribute of `:layout`')
+    expect(issue!.message).toContain('"date":"March 3, 2027"')
     const state = EditorState.create({ doc: raw })
     expect(state.update(issue!.fix!.change(state, state.doc.line(3).from)!).state.doc.toString()).toBe('---\ntitle: A\n---\n')
   })

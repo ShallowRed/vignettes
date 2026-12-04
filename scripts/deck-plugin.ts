@@ -116,9 +116,9 @@ function formatReference(): string {
     '',
     '## Earlier forms',
     '',
-    'Forms of the earlier format that a conversion rewrites into the current form, listed by `LEGACY_FORMS` of `@vignettes/core/deck`. Write the current form: the studio editor marks each earlier one and converts it.',
+    'Forms of the earlier format that a conversion rewrites into the current form, listed by `LEGACY_FORMS` of `@vignettes/core/deck`. Write the current form: the studio editor marks each earlier one and converts it. Each form stays readable until the date it gives.',
     '',
-    ...Object.values(LEGACY_FORMS).map(form => `- \`${form.written}\`${form.current ? ` → \`${form.current}\`` : ''}: ${form.description.en}`),
+    ...Object.values(LEGACY_FORMS).map(form => `- \`${form.written}\`${form.current ? ` → \`${form.current}\`` : ''}, readable until ${form.readUntil}: ${form.description.en}`),
     '',
   ].join('\n')
 }

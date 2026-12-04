@@ -48,7 +48,7 @@ registerDeckComponents([
 
 ## Earlier forms
 
-`LEGACY_FORMS` lists the forms of the earlier format that a deck may still hold and that a conversion rewrites into the current format, and `legacyMentions` finds them in a deck with the changes that convert each one. The studio editor marks them and converts them, the content import names the decks that hold one, and the reference of the deck authoring plugin lists them. A change to the format that retires a form adds its entry there.
+`LEGACY_FORMS` lists the forms of the earlier format that a deck may still hold and that a conversion rewrites into the current format, and `legacyMentions` finds them in a deck with the changes that convert each one. The studio editor marks them and converts them, the content import names the decks that hold one, and the reference of the deck authoring plugin lists them. A change to the format that retires a form adds its entry there, with its reach and the day of the announcement, from which `readUntil` gives the last day the core reads it ([decision 0019](https://github.com/ShallowRed/vignettes/blob/main/docs/decisions/0019-graded-deprecation-of-earlier-forms.md)).
 
 ## Entry points
 

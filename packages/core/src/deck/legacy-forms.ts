@@ -22,10 +22,34 @@ export interface LegacyForm {
   /** The current form it converts into; none for a form without effect, which the conversion removes. */
   current?: string
   description: LocalizedText
+  /** How far the form reaches in the decks, which sets how long the core reads it. */
+  reach: LegacyReach
+  /** The day we announced the end of its reading, `YYYY-MM-DD`. */
+  announced: string
+  /** The last day the core reads it, `YYYY-MM-DD`: `announced` plus the months of its reach. */
+  readUntil: string
+}
+
+/**
+ * A form has a wide reach when many decks hold it or when it structures a deck
+ * (the split into slides, the meaning of a frontmatter key), and a narrow reach
+ * when it sits inside one slide of few decks or is a key without effect. Decision 0019 sets the months.
+ */
+export type LegacyReach = 'narrow' | 'wide'
+
+const LEGACY_READING_MONTHS: Readonly<Record<LegacyReach, number>> = { narrow: 3, wide: 12 }
+
+/** What an entry declares of the end of its reading; `LEGACY_FORMS` adds `readUntil`. */
+type Deprecation = Pick<LegacyForm, 'reach' | 'announced'>
+
+function withEnd<T extends Deprecation>(form: T): T & { readUntil: string } {
+  const [year, month, day] = form.announced.split('-').map(Number) as [number, number, number]
+  const end = new Date(Date.UTC(year, month - 1 + LEGACY_READING_MONTHS[form.reach], day))
+  return { ...form, readUntil: end.toISOString().slice(0, 10) }
 }
 
 /** Where the conversion moves a root key: a root key, or a key under a root key; none for a key it removes. */
-interface KeyForm {
+interface KeyForm extends Deprecation {
   to?: readonly [string] | readonly [string, string]
   description: LocalizedText
 }
@@ -35,17 +59,25 @@ const FRONTMATTER_FORMS = {
   parser: {
     to: ['syntax', 'split'],
     description: { fr: 'Ancienne écriture de `split` sous la clé `syntax`.', en: 'Earlier form of `split` under the `syntax` key.' },
+    reach: 'wide',
+    announced: '2026-12-03',
   },
   access: {
     to: ['status'],
     description: { fr: 'Ancienne écriture de `status`.', en: 'Earlier form of `status`.' },
+    reach: 'wide',
+    announced: '2026-12-03',
   },
   transition: {
     to: ['reveal', 'transition'],
     description: { fr: 'Sans effet à la racine : écrivez la transition sous la clé `reveal`.', en: 'No effect at the root: write the transition under the `reveal` key.' },
+    reach: 'narrow',
+    announced: '2026-12-03',
   },
   center: {
     description: { fr: 'Sans effet : écrivez l\'alignement vertical d\'une diapositive dans l\'attribut `align` de `:layout`.', en: 'No effect: write the vertical alignment of a slide in the `align` attribute of `:layout`.' },
+    reach: 'narrow',
+    announced: '2026-12-03',
   },
 } satisfies Record<string, KeyForm>
 
@@ -59,6 +91,8 @@ const COMPONENT_FORMS = {
       fr: 'Ancien composant d\'image derrière le texte : le contenu du bloc va dans la diapositive, l\'image dans `:layout{media="behind"}`.',
       en: 'Earlier component of an image behind the text: the content of the block goes in the slide, the image in `:layout{media="behind"}`.',
     },
+    reach: 'narrow',
+    announced: '2026-12-03',
   },
   SplitSlide: {
     current: ':layout{media=… size=… src=…}',
@@ -66,25 +100,29 @@ const COMPONENT_FORMS = {
       fr: 'Ancien composant d\'un média à côté du texte : le contenu du bloc va dans la diapositive, le média dans `:layout`, avec sa place dans `media` et sa part dans `size`.',
       en: 'Earlier component of a media beside the text: the content of the block goes in the slide, the media in `:layout`, with its place in `media` and its share in `size`.',
     },
+    reach: 'narrow',
+    announced: '2026-12-03',
   },
-} satisfies Record<LegacyComponentName, Omit<LegacyForm, 'written'>>
+} satisfies Record<LegacyComponentName, Omit<LegacyForm, 'written' | 'readUntil'>>
 
 type ComponentFormId = LegacyComponentName
 
 export type LegacyFormId = FrontmatterFormId | ComponentFormId | 'layout'
 
 export const LEGACY_FORMS: Readonly<Record<LegacyFormId, LegacyForm>> = {
-  ...Object.fromEntries(Object.entries<KeyForm>(FRONTMATTER_FORMS).map(([key, { to, description }]) =>
-    [key, { written: key, ...(to ? { current: to.join('.') } : {}), description }])) as Record<FrontmatterFormId, LegacyForm>,
-  layout: {
+  ...Object.fromEntries(Object.entries<KeyForm>(FRONTMATTER_FORMS).map(([key, { to, description, reach, announced }]) =>
+    [key, withEnd({ written: key, ...(to ? { current: to.join('.') } : {}), description, reach, announced })])) as Record<FrontmatterFormId, LegacyForm>,
+  layout: withEnd({
     written: ':layout{name=…}',
     current: ':layout{media=… size=…}',
     description: {
       fr: 'Ancienne écriture des attributs de `:layout` : `name="media-right-wide"`, `previewWidth`, `title`, `raw`.',
       en: 'Earlier form of the attributes of `:layout`: `name="media-right-wide"`, `previewWidth`, `title`, `raw`.',
     },
-  },
-  ...Object.fromEntries(Object.entries<Omit<LegacyForm, 'written'>>(COMPONENT_FORMS).map(([name, form]) => [name, { written: `::${name}`, ...form }])) as Record<ComponentFormId, LegacyForm>,
+    reach: 'wide',
+    announced: '2026-12-03',
+  }),
+  ...Object.fromEntries(Object.entries<Omit<LegacyForm, 'written' | 'readUntil'>>(COMPONENT_FORMS).map(([name, form]) => [name, withEnd({ written: `::${name}`, ...form })])) as Record<ComponentFormId, LegacyForm>,
 }
 
 /** The root keys of the frontmatter that only the earlier format writes. */

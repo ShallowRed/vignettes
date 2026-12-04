@@ -93,12 +93,12 @@ Written `::Name{…}` … `::` as a block, or `:Name{…}` inline.
 
 ## Earlier forms
 
-Forms of the earlier format that a conversion rewrites into the current form, listed by `LEGACY_FORMS` of `@vignettes/core/deck`. Write the current form: the studio editor marks each earlier one and converts it.
+Forms of the earlier format that a conversion rewrites into the current form, listed by `LEGACY_FORMS` of `@vignettes/core/deck`. Write the current form: the studio editor marks each earlier one and converts it. Each form stays readable until the date it gives.
 
-- `parser` → `syntax.split`: Earlier form of `split` under the `syntax` key.
-- `access` → `status`: Earlier form of `status`.
-- `transition` → `reveal.transition`: No effect at the root: write the transition under the `reveal` key.
-- `center`: No effect: write the vertical alignment of a slide in the `align` attribute of `:layout`.
-- `:layout{name=…}` → `:layout{media=… size=…}`: Earlier form of the attributes of `:layout`: `name="media-right-wide"`, `previewWidth`, `title`, `raw`.
-- `::FullScreenImage` → `:layout{media="behind" src=…}`: Earlier component of an image behind the text: the content of the block goes in the slide, the image in `:layout{media="behind"}`.
-- `::SplitSlide` → `:layout{media=… size=… src=…}`: Earlier component of a media beside the text: the content of the block goes in the slide, the media in `:layout`, with its place in `media` and its share in `size`.
+- `parser` → `syntax.split`, readable until 2027-12-03: Earlier form of `split` under the `syntax` key.
+- `access` → `status`, readable until 2027-12-03: Earlier form of `status`.
+- `transition` → `reveal.transition`, readable until 2027-03-03: No effect at the root: write the transition under the `reveal` key.
+- `center`, readable until 2027-03-03: No effect: write the vertical alignment of a slide in the `align` attribute of `:layout`.
+- `:layout{name=…}` → `:layout{media=… size=…}`, readable until 2027-12-03: Earlier form of the attributes of `:layout`: `name="media-right-wide"`, `previewWidth`, `title`, `raw`.
+- `::FullScreenImage` → `:layout{media="behind" src=…}`, readable until 2027-03-03: Earlier component of an image behind the text: the content of the block goes in the slide, the image in `:layout{media="behind"}`.
+- `::SplitSlide` → `:layout{media=… size=… src=…}`, readable until 2027-03-03: Earlier component of a media beside the text: the content of the block goes in the slide, the media in `:layout`, with its place in `media` and its share in `size`.
