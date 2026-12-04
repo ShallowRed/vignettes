@@ -87,7 +87,7 @@ Le Markdown que vous connaissez
 
 #description
 
-Un titre commence une diapositive. Pour des colonnes, une citation, des étapes ou un diagramme, vous ajoutez un composant par son nom.
+Une ligne `---` sépare deux diapositives. Pour des colonnes, une citation, des étapes ou un diagramme, vous ajoutez un composant par son nom.
 
 #features
 
@@ -95,7 +95,7 @@ Un titre commence une diapositive. Pour des colonnes, une citation, des étapes 
 ---
 icon: i-lucide-list-checks
 title: Point par point
-description: Les éléments d'une liste apparaissent un à un, à chaque appui sur la flèche.
+description: Dans le composant Fragments, les éléments d'une liste apparaissent un à un, à chaque appui sur la flèche.
 ---
 :::
 
