@@ -144,6 +144,19 @@ describe('documentation addresses', () => {
         expect(await anchors(source), docs).toContain(anchor)
     }
   })
+
+  it('of the links between the pages of the site point to a page and a heading', async () => {
+    const content = join(import.meta.dirname, '../../site/content/docs')
+    const files = readdirSync(content, { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.md'))
+    const links = files.flatMap(file => [...readFileSync(join(content, file), 'utf8').matchAll(/\]\(\/docs(\/[^)\s#]*)?(?:#([^)\s]+))?\)/g)]
+      .map(([link, path = '', anchor]) => ({ file, link, path, anchor })))
+    expect(links.length).toBeGreaterThan(0)
+    for (const { file, link, path, anchor } of links) {
+      const source = pageSource(path)
+      if (anchor)
+        expect(await anchors(source), `${file}: ${link}`).toContain(anchor)
+    }
+  })
 })
 
 describe('annotationEntries', () => {
