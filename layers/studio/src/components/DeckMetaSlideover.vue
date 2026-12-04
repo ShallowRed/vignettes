@@ -167,7 +167,7 @@ const { mutate: save, isLoading: saving } = useMutation({
     emit('saved')
   },
   onError(e: any) {
-    toast.add({ title: requestErrorMessage(e, t('deck.meta.saveFailed')), icon: 'i-lucide-triangle-alert', color: 'error' })
+    toast.add({ title: requestErrorMessage(e, t('deck.meta.saveFailed'), reason => t(`catalog.lifecycle.refusals.${reason}`)), icon: 'i-lucide-triangle-alert', color: 'error' })
   },
 })
 

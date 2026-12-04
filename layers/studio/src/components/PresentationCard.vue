@@ -71,8 +71,8 @@ const facts = computed<Fact[]>(() => {
 
 const { deckActions } = useDeckActions(emit)
 const actions = computed<DropdownMenuItem[][]>(() => {
-  const { manage, downloads, family, trash } = deckActions(deck.value, props.admin === true)
-  return [manage, downloads, family, trash].filter(group => group.length > 0)
+  const { manage, downloads, family, lifecycle, trash } = deckActions(deck.value, props.admin === true)
+  return [manage, downloads, family, lifecycle, trash].filter(group => group.length > 0)
 })
 const hasMenu = computed(() => actions.value.length > 0)
 const hasActions = computed(() => canEdit.value || hasMenu.value)

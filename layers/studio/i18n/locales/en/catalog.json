@@ -27,6 +27,45 @@
       "downloadFailed": "The download failed",
       "actionsLabel": "Actions for “{title}”"
     },
+    "lifecycle": {
+      "freeze": {
+        "menu": "Freeze…",
+        "title": "Freeze the presentation?",
+        "noticeTitle": "Frozen version online",
+        "noticeDescription": "The address {address} shows the frozen version of the presentation. Nobody can edit it while it stays frozen.",
+        "confirm": "Freeze",
+        "done": "Presentation frozen"
+      },
+      "archive": {
+        "menu": "Archive…",
+        "title": "Archive the presentation?",
+        "noticeTitle": "Out of the public catalog",
+        "noticeDescription": "The presentation is frozen and leaves the public catalog. The address {address} still shows its frozen version.",
+        "confirm": "Archive",
+        "done": "Presentation archived"
+      },
+      "unfreeze": {
+        "menu": "Unfreeze…",
+        "title": "Unfreeze the presentation?",
+        "noticeTitle": "Editable again",
+        "noticeDescription": "The presentation becomes editable, and the address {address} shows its published version again.",
+        "noticeDescriptionArchived": "The presentation becomes editable and returns to the public catalog. The address {address} shows its published version again.",
+        "confirm": "Unfreeze",
+        "done": "Presentation unfrozen"
+      },
+      "failed": "The change failed",
+      "refusals": {
+        "no-alias": "The presentation has no stable address. Choose one in its settings before freezing it.",
+        "no-bundle": "No frozen version exists for this presentation. Ask whoever runs the instance to build and publish it.",
+        "unpublished": "The frozen version is not published on the static storage of the instance. Ask whoever runs the instance to publish it.",
+        "stale": "The frozen version does not match the latest published version. Ask whoever runs the instance to rebuild it.",
+        "name-taken": "The name of the frozen version, or the chosen stable address, is already that of another presentation.",
+        "already": "The presentation is already in this state.",
+        "not-frozen": "The presentation is not frozen.",
+        "changed": "The presentation changed in the meantime. Try again.",
+        "frozen": "The presentation is frozen. Unfreeze it to change its stable address."
+      }
+    },
     "folders": {
       "edit": "Edit…",
       "manageAccess": "Manage access…",
