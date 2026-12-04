@@ -22,8 +22,8 @@ Les rôles et le partage, les versions et le brouillon, le catalogue, les jetons
 Le thème du Système de design de l'État et l'écriture du thème de votre équipe.
 :::
 
-:::card{title="Référence" icon="i-lucide-book-open" to="/docs/reference/nuxt"}
-Les composants, leurs attributs, et le système de thèmes.
+:::card{title="Référence" icon="i-lucide-book-open" to="/docs/reference/cli"}
+La ligne de commande, les composants et leurs attributs, le cœur du format et le système de thèmes.
 :::
 
 ::
