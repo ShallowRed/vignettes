@@ -114,9 +114,9 @@ freezeDeck({
 if (noUpload)
   console.log(`   publish later with: mise run freeze:push -- ${descriptor.bundle}`)
 
-console.log(`\n▶ flip-lifecycle: set lifecycle "frozen" and frozenBundle "${descriptor.bundle}" on "${slug}" (PATCH /api/admin/decks/${slug}),`)
+console.log(`\n▶ flip-lifecycle: run vignettes freeze ${slug} --bundle ${descriptor.bundle} once the bundle is published,`)
 console.log(`  so /p/${descriptor.alias} redirects to ${descriptor.servedUrl}`)
-console.log(`\n✓ ${descriptor.alias} frozen, served at ${descriptor.servedUrl}`)
+console.log(`\n✓ bundle ${descriptor.bundle} built for ${descriptor.alias}, served at ${descriptor.servedUrl} once frozen`)
 
 function gitCommit(): string {
   try {
