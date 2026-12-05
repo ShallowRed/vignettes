@@ -1,10 +1,19 @@
 import { isPrivileged } from '#shared/access'
 import { DeckWriteError } from '@vignettes/core/deck'
 import { isDigest, textDigest } from '@vignettes/core/digest'
+import { PublishedVersionChangedError } from '../../../db/ports'
 import { assertCanEditDeck } from '../../../utils/access'
 import { announcePublication, currentDraftText } from '../../../utils/collab'
 import { assertPublishable } from '../../../utils/publication'
 import { useDbContent } from '../../../utils/sources'
+
+function publishedConflict() {
+  return createError({
+    statusCode: 409,
+    statusMessage: 'The published version differs from the one this publication was asked over',
+    data: { conflict: true },
+  })
+}
 
 /**
  * Publish a deck: derive the markdown from its draft and persist it as a new
@@ -55,14 +64,14 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  // The version this publication replaces: the save checks it in its
+  // transaction, so a publication that lands meanwhile answers 409.
+  let expectedPublishedVersion: number | null | undefined
   if (expectedPublished !== undefined) {
+    expectedPublishedVersion = await useDbContent().publishedVersion(slug)
     const current = (await useDbContent().source.load(slug))?.raw
     if ((current === undefined ? null : await textDigest(current)) !== expectedPublished) {
-      throw createError({
-        statusCode: 409,
-        statusMessage: 'The published version differs from the one this publication was asked over',
-        data: { conflict: true },
-      })
+      throw publishedConflict()
     }
   }
 
@@ -71,13 +80,15 @@ export default defineEventHandler(async (event) => {
 
   try {
     // An account without a global role sets no access axis from the text it publishes.
-    const result = await useDbContent().writer.save({ slug, raw: draft, actor: editor.login ?? 'unknown', accessFromText: isPrivileged(editor.role) })
+    const result = await useDbContent().writer.save({ slug, raw: draft, actor: editor.login ?? 'unknown', accessFromText: isPrivileged(editor.role), expectedPublishedVersion })
     announcePublication(slug)
     return { ok: true, ...result, ...(digest === undefined ? {} : { digest }), ...(expectedPublished === undefined ? {} : { expectedPublished }) }
   }
   catch (error) {
     if (error instanceof DeckWriteError)
       throw createError({ statusCode: 400, statusMessage: error.message })
+    if (error instanceof PublishedVersionChangedError)
+      throw publishedConflict()
     throw error
   }
 })

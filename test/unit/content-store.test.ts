@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PublishedVersionChangedError } from '../../layers/studio/server/db/ports'
 import { ADAPTERS, useAdapter } from './helpers/adapters'
 
 const DECK = `---
@@ -48,6 +49,20 @@ describe.each(ADAPTERS)('deck content ($name)', (adapter) => {
     const versions = await db.rows.select('deckVersions', { deckSlug: 'd' })
     expect(versions.map(v => v.raw)).toEqual(['# v1', '# v2'])
     expect(versions.map(v => v.publishedBy)).toEqual(['a', 'b'])
+  })
+
+  it('writes over the published version it expects, and refuses another without writing', async () => {
+    await expect(content().writer.save({ slug: 'd', raw: '# v1', actor: 'a', accessFromText: true, expectedPublishedVersion: null })).resolves.toBeDefined()
+    const first = await content().publishedVersion('d')
+    await content().writer.save({ slug: 'd', raw: '# v2', actor: 'b', accessFromText: true, expectedPublishedVersion: first })
+    await expect(content().writer.save({ slug: 'd', raw: '# v3', actor: 'c', accessFromText: true, expectedPublishedVersion: first }))
+      .rejects
+      .toBeInstanceOf(PublishedVersionChangedError)
+    await expect(content().writer.save({ slug: 'new', raw: '# n', actor: 'c', accessFromText: true, expectedPublishedVersion: first }))
+      .rejects
+      .toBeInstanceOf(PublishedVersionChangedError)
+    expect((await content().source.load('d'))?.raw).toBe('# v2')
+    expect(await content().source.load('new')).toBeNull()
   })
 
   it('does not serve a soft-deleted deck', async () => {
