@@ -1,6 +1,6 @@
 # @vignettes/core
 
-What a deck is, without a framework: the dialect contract, the metadata schema, the slide model, deck resolution, the render transforms and the theme tokens. It depends on `zod` and `js-yaml`, and runs the same on a client, a server or in a command.
+What a deck is, without a framework: the dialect contract, the metadata schema, the slide model, deck resolution, the render transforms and the theme tokens. It depends on `zod`, `js-yaml`, `yaml`, `flat` and `slugify`, and runs the same on a client, a server or in a command.
 
 ```bash
 pnpm add @vignettes/core
@@ -60,4 +60,4 @@ registerDeckComponents([
 
 ## Entry points
 
-`./deck`, `./render`, `./theme`, `./status`, `./slugify`, `./deck-assets`, `./media`, the rules of an uploaded image and its name, and `./digest`, the SHA-256 of a text or of some bytes.
+`./deck`, `./render`, `./theme`, `./status`, `./slugify`, `./deck-assets`, `./media`, the rules of an uploaded image and its name, `./digest`, the SHA-256 of a text or of some bytes, and `./paths`, the segments of a relative path that stay under the folder it is read in.
