@@ -212,6 +212,23 @@ describe('the content routes', () => {
       .toEqual([{ slug: 'talk', action: 'create', folderMissing: null }])
   })
 
+  it('push refuses (409) a new slug that is the alias of another deck, and an alias that is the slug of another deck', async () => {
+    await seedDeck(testRows(), 'bilan-2026', { alias: 'bilan' })
+    await expect(push(token({ body: { stubs: [stub('bilan', V1)], apply: true } }))).rejects.toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
+    await expect(push(token({ body: { stubs: [stub('talk', V1, { registry: { alias: 'bilan-2026' } })], apply: true } })))
+      .rejects
+      .toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
+    expect(await testRows().select('decks', { slug: 'talk' })).toEqual([])
+  })
+
+  it('push refuses (409) an alias that is the slug of a deck the same batch creates, in either order', async () => {
+    const created = stub('first', V1)
+    const aliased = stub('second', V1, { registry: { alias: 'first' } })
+    for (const stubs of [[created, aliased], [aliased, created]])
+      await expect(push(token({ body: { stubs, apply: true } }))).rejects.toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
+    expect(await testRows().select('decks', { slug: 'first' })).toEqual([])
+  })
+
   it('push refuses a plaintext access password', async () => {
     await expect(push(token({ body: { stubs: [stub('locked', '---\naccessPassword: hunter22\n---\n\n# L')], apply: true } })))
       .rejects

@@ -41,6 +41,20 @@ export function bundleNameClash(entries: readonly DirectoryEntryNames[], slug: s
 }
 
 /**
+ * `name-taken` when `alias`, given to the deck `slug`, is the slug of another
+ * deck (`slugs`, trashed decks included) or a name another deck of the
+ * directory answers to: `/slides/<alias>` would lead to one of two decks.
+ */
+export function aliasClash(entries: readonly DirectoryEntryNames[], slugs: ReadonlySet<string>, slug: string, alias: string): LifecycleRefusal | null {
+  return alias !== slug && slugs.has(alias) ? 'name-taken' : bundleNameClash(entries, slug, alias)
+}
+
+/** `name-taken` when the slug of a deck being created is the alias of another deck: `/slides/<slug>` leads to that deck. */
+export function slugClash(entries: readonly DirectoryEntryNames[], slug: string): LifecycleRefusal | null {
+  return entries.some(entry => entry.slug !== slug && entry.alias === slug) ? 'name-taken' : null
+}
+
+/**
  * Whether `deck` may become `target` on the bundle `bundle`: the deck has an
  * alias, the page of the bundle exists, the bundle is published when the
  * instance has a static bucket, its text is the published version, and no

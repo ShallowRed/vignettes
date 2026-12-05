@@ -1,4 +1,4 @@
-import { bundleNameClash, DeckMetaPatchSchema, familyFolder, isFrozen, replacementLoops } from '#shared/presentations'
+import { aliasClash, bundleNameClash, DeckMetaPatchSchema, familyFolder, isFrozen, replacementLoops } from '#shared/presentations'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { assertPrivileged } from '../../../utils/access'
 import { lifecycleConflict, otherDirectoryNames } from '../../../utils/deck-lifecycle'
@@ -32,14 +32,18 @@ export default defineEventHandler(async (event) => {
 
   const deck = await useDeckMeta().get(slug)
 
-  // The alias leads `/p/` to the bundle of a frozen deck, and brings the
-  // bundle name of the deck into the directory, where it must stay unique.
+  // The alias leads `/p/` and `/slides/<alias>` to this deck, and brings the
+  // bundle name of the deck into the directory: both stay unique there.
   const { alias } = parsed.data
   if (alias !== undefined && alias !== (deck?.alias ?? null)) {
     if (deck && isFrozen(deck))
       throw lifecycleConflict('frozen')
-    if (alias && bundleNameClash(await otherDirectoryNames(slug), slug, deck?.frozenBundle ?? slug))
-      throw lifecycleConflict('name-taken')
+    if (alias) {
+      const others = await otherDirectoryNames(slug)
+      const slugs = new Set(await useDeckMeta().existsIncludingTrashed(alias) ? [alias] : [])
+      if (aliasClash(others, slugs, slug, alias) || bundleNameClash(others, slug, deck?.frozenBundle ?? slug))
+        throw lifecycleConflict('name-taken')
+    }
   }
 
   // A deck filed under a slug with no folder would show as a folder nobody can

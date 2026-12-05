@@ -1,5 +1,8 @@
 import { ACCESS_KEYS, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
 
+/** The access of a deck that an owner or an editor opens: private, listed, without a password. */
+const PRIVATE_ACCESS = { status: 'private', unlisted: false, accessPasswordHash: null } as const
+
 /** The access axes of a deck row, as its columns hold them: who opens the deck, whether the public catalog lists it, and its folder. */
 export interface AccessAxes {
   status: string
@@ -61,5 +64,16 @@ export function publicationAccess(current: PublicationRow | undefined, raw: stri
       project: current.project,
     }
   }
-  return { status: 'private', unlisted: false, accessPasswordHash: null, project: current?.project ?? null }
+  return { ...PRIVATE_ACCESS, project: current?.project ?? null }
+}
+
+/**
+ * The access of a copy of `source`: the access of the source for an account
+ * of a global role, and a private copy without a password for another, as a
+ * deck it publishes first (decision 0023).
+ */
+export function copyAccess<Status extends string>(source: Omit<AccessAxes, 'project' | 'status'> & { status: Status }, keepsSourceAccess: boolean): Omit<AccessAxes, 'project' | 'status'> & { status: Status | 'private' } {
+  return keepsSourceAccess
+    ? { status: source.status, unlisted: source.unlisted, accessPasswordHash: source.accessPasswordHash }
+    : { ...PRIVATE_ACCESS }
 }
