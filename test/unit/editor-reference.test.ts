@@ -1,9 +1,6 @@
 /* eslint-disable no-template-curly-in-string -- `${…}` is the snippet placeholder syntax */
-import type { MDCNode } from '@nuxtjs/mdc'
 import type { ComponentExample } from '@vignettes/core/deck'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { parseMarkdown } from '@nuxtjs/mdc/runtime'
+import { readFileSync } from 'node:fs'
 import { CHART_COMPONENTS } from '@vignettes/charts/components'
 import { BUILT_IN_COMPONENTS, componentAttributeIssues, DECK_ANNOTATIONS, exampleOpening, exampleSource, malformedAttributeMentions, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, RevealConfigSchema, unclosedBlocks } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
@@ -12,7 +9,7 @@ import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, describe, expect, it } from 'vitest'
 import { annotationEntries, componentEntries, directiveEntry, DOCS_SECTIONS, docsAddress, frontmatterKeyDescription, frontmatterKeys, groupedEntries, SKETCH_FRAME, SLIDE_TEMPLATES } from '../../layers/studio/src/config/editor-reference'
 import { slideTemplateFor } from '../../layers/studio/src/utils/editor-commands'
-import { references } from '../../site/references'
+import { anchors, documentationFiles, pageSource } from './helpers/documentation.ts'
 
 afterEach(() => resetDeckComponents())
 
@@ -97,41 +94,6 @@ describe('docsAddress', () => {
   })
 })
 
-// The source of a page of the documentation site, by its path under `/docs`: a
-// reference kept beside the code, or a file of site/content/docs whose folders
-// and name carry an order prefix.
-function pageSource(path: string): string {
-  const reference = references.find(entry => entry.path === `/docs${path}`)
-  if (reference)
-    return readFileSync(join(import.meta.dirname, '../..', reference.file), 'utf8')
-  let dir = join(import.meta.dirname, '../../site/content/docs')
-  const segments = path.split('/').filter(Boolean)
-  if (!segments.length)
-    return readFileSync(join(dir, 'index.md'), 'utf8')
-  for (const [index, segment] of segments.entries()) {
-    const last = index === segments.length - 1
-    const name = readdirSync(dir).find(entry => entry.replace(/^\d+\./, '') === (last ? `${segment}.md` : segment))
-    if (!name)
-      throw new Error(`no page ${path}`)
-    dir = join(dir, name)
-  }
-  return readFileSync(dir, 'utf8')
-}
-
-// The ids MDC gives the headings of a page, which the documentation site renders.
-async function anchors(source: string): Promise<string[]> {
-  const ids: string[] = []
-  const visit = (node: MDCNode) => {
-    if (node.type === 'element') {
-      if (/^h[1-6]$/.test(node.tag) && typeof node.props?.id === 'string')
-        ids.push(node.props.id)
-      node.children.forEach(visit)
-    }
-  }
-  ;(await parseMarkdown(source)).body.children.forEach(visit)
-  return ids
-}
-
 describe('documentation addresses', () => {
   it('point to a heading of a page of the documentation site', async () => {
     const paths = [
@@ -146,16 +108,20 @@ describe('documentation addresses', () => {
     }
   })
 
-  it('of the links between the pages of the site point to a page and a heading', async () => {
-    const content = join(import.meta.dirname, '../../site/content')
-    const files = readdirSync(content, { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.md'))
+  it('of the links of the pages and of the published references point to a page and a heading', async () => {
     // A Markdown link, or the `to` of a card or a button of the pages.
     const link = /(?:\]\(|\bto[=:]\s*"?)\/docs(\/[^)\s"#]*)?(?:#([^)\s"]+))?/g
-    const links = files.flatMap(file => [...readFileSync(join(content, file), 'utf8').matchAll(link)]
-      .map(([link, path = '', anchor]) => ({ file, link, path, anchor })))
-    expect(links.length).toBeGreaterThan(0)
-    for (const { file, link, path, anchor } of links) {
-      const source = pageSource(path)
+    const sameFile = /\]\(#([^)\s]+)\)/g
+    const links = documentationFiles().flatMap((file) => {
+      const source = readFileSync(file, 'utf8')
+      return [
+        ...[...source.matchAll(link)].map(([link, path = '', anchor]) => ({ file, link, source: pageSource(path), anchor })),
+        ...[...source.matchAll(sameFile)].map(([link, anchor]) => ({ file, link, source, anchor })),
+      ]
+    })
+    expect(links.some(({ link }) => link.startsWith('](#'))).toBe(true)
+    expect(links.some(({ link }) => !link.startsWith('](#'))).toBe(true)
+    for (const { file, link, source, anchor } of links) {
       if (anchor)
         expect(await anchors(source), `${file}: ${link}`).toContain(anchor)
     }
