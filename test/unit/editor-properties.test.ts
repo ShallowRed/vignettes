@@ -1,7 +1,7 @@
 import { EditorState } from '@codemirror/state'
 import { registerDeckComponents, resetDeckComponents } from '@vignettes/core/deck'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { attributeChange, attributeValue, componentAt, isEditable } from '../../layers/studio/src/utils/editor-properties'
+import { attributeChange, attributeGroups, attributeValue, componentAt, isEditable } from '../../layers/studio/src/utils/editor-properties'
 
 // The state with the caret at `|` in `doc`.
 function at(doc: string) {
@@ -105,5 +105,31 @@ describe('the YAML head of a block', () => {
     const author = componentAt(state)!.directive.attributes!.find(attribute => attribute.name === 'author')!
     expect(isEditable(componentAt(state)!, author)).toBe(false)
     expect(set(doc, 'author', 'Grace')).toBe(doc.replace('|', ''))
+  })
+})
+
+describe('attributeGroups', () => {
+  const description = { fr: 'Texte.', en: 'Text.' }
+  beforeAll(() => registerDeckComponents([{ name: 'Plot', attributes: [
+    { name: 'alt', required: true, description },
+    { name: 'title', description },
+    { name: 'height', number: true, description },
+    { name: 'marks', object: true, description },
+  ] }]))
+  afterAll(() => resetDeckComponents())
+
+  const names = (attributes: { name: string }[]) => attributes.map(attribute => attribute.name)
+
+  it('shows the required and the written attributes, folds the others and names those only the text changes', () => {
+    const groups = attributeGroups(componentAt(at('::Plot{height="200"}\nText|\n::'))!)
+    expect(names(groups.editable)).toEqual(['alt', 'title', 'height'])
+    expect(names(groups.shown)).toEqual(['alt', 'height'])
+    expect(names(groups.inText)).toEqual(['marks'])
+  })
+
+  it('keeps showing a pinned attribute once the text no longer writes it', () => {
+    const component = componentAt(at('::Plot\nText|\n::'))!
+    expect(names(attributeGroups(component).shown)).toEqual(['alt'])
+    expect(names(attributeGroups(component, new Set(['height'])).shown)).toEqual(['alt', 'height'])
   })
 })

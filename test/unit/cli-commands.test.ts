@@ -70,6 +70,14 @@ describe('the options of the command line (packages/cli/src/usage.ts)', () => {
     for (const [name, option] of options)
       expect(option.type === 'boolean' || ['instance', 'name', 'slug', 'folder', 'out', 'title', 'bundle'].includes(name), name).toBe(true)
   })
+
+  it('names each command and each option in the README, which the documentation site publishes', () => {
+    const readme = readFileSync(resolve('packages/cli/README.md'), 'utf8')
+    const options = [...Object.keys(COMMON_OPTIONS), ...Object.values(COMMANDS).flatMap(command => Object.keys(command.options))]
+    const named = (text: string) => new RegExp(`${text}(?![\\w-])`).test(readme)
+    expect(Object.keys(COMMANDS).filter(name => !named(`vignettes ${name}`))).toEqual([])
+    expect([...new Set(options)].filter(name => !named(`--${name}`))).toEqual([])
+  })
 })
 
 describe('the entry point (packages/cli/src/cli.ts)', () => {
