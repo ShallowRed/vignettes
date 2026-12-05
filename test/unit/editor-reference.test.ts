@@ -4,6 +4,7 @@ import type { ComponentExample } from '@vignettes/core/deck'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
+import { CHART_COMPONENTS } from '@vignettes/charts/components'
 import { BUILT_IN_COMPONENTS, componentAttributeIssues, DECK_ANNOTATIONS, exampleOpening, exampleSource, malformedAttributeMentions, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, RevealConfigSchema, unclosedBlocks } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
@@ -134,7 +135,7 @@ async function anchors(source: string): Promise<string[]> {
 describe('documentation addresses', () => {
   it('point to a heading of a page of the documentation site', async () => {
     const paths = [
-      ...[...BUILT_IN_COMPONENTS, ...SCHEMA_COMPONENTS, ...STORYBOOK_COMPONENTS, ...DECK_ANNOTATIONS].flatMap(entry => entry.docs ?? []),
+      ...[...BUILT_IN_COMPONENTS, ...SCHEMA_COMPONENTS, ...STORYBOOK_COMPONENTS, ...CHART_COMPONENTS, ...DECK_ANNOTATIONS].flatMap(entry => entry.docs ?? []),
       ...Object.values(DOCS_SECTIONS),
     ]
     for (const docs of paths) {
