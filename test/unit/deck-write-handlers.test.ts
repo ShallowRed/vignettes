@@ -7,7 +7,7 @@ import { hasRoom, useCollabServer, useDraftStore, useSnapshotStore } from '../..
 import { useStores } from '../../layers/studio/server/utils/db'
 import { storeMedia } from '../../layers/studio/server/utils/media-store'
 import { useContentArchive, useDbContent, useDeckMeta, usePermissionStore, useProjectPermissionStore } from '../../layers/studio/server/utils/sources'
-import { yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
+import { DECK_TEXT_FIELD, yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 // Drive the write handlers directly: the h3 auto-imports read from the event
@@ -252,6 +252,18 @@ describe('loading a deck for edit (GET /api/presentations/:slug?draft)', () => {
     const loaded = await loadDeck(editor({ params: { slug: 'deck' }, query: { draft: '' } }))
     expect(loaded).toMatchObject({ content: '# draft', from: 'draft', publishedRaw: '# published', publishedVersion: await useDbContent().publishedVersion('deck') })
     expect(typeof loaded.publishedAt).toBe('number')
+  })
+
+  it('returns the text of an open room, keystrokes not yet stored included', async () => {
+    await save('# draft', null)
+    const room = await useCollabServer().openDirectConnection('deck', { deck: 'deck' })
+    try {
+      room.document!.getText(DECK_TEXT_FIELD).insert(0, 'typed ')
+      await expect(loadDeck(editor({ params: { slug: 'deck' }, query: { draft: '' } }))).resolves.toMatchObject({ content: 'typed # draft' })
+    }
+    finally {
+      await room.disconnect()
+    }
   })
 
   it('reports a never-published deck as such', async () => {
