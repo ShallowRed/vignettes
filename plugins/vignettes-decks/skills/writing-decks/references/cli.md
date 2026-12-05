@@ -34,7 +34,7 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 ```json
 {
   "ok": false,
-  "cli": "0.3.0",
+  "cli": "0.4.0",
   "command": "check",
   "instance": null,
   "results": [
@@ -180,7 +180,7 @@ vignettes freeze talk --archive
 vignettes unfreeze talk
 ```
 
-A frozen deck is served by its alias, `/p/<alias>`, from a bundle that `mise run freeze` built from its published version and published, and its editors cannot edit it. `freeze <slug>` freezes the deck on the bundle `--bundle` names, or else on the first of the bundle of the deck, its alias and its slug whose bundle holds the page of the deck. `--archive` archives it: an archived deck is frozen and leaves the public catalog. `freeze` moves a frozen deck to archived with `--archive`, and an archived deck to frozen without it. `unfreeze <slug>` makes a frozen or archived deck live and editable again; the deck keeps the name of its bundle for the next freeze. Both commands take an account of a global role, owner or editor, and a token of the scope write.
+A frozen deck is served by its alias, `/p/<alias>`, from a bundle that `mise run freeze` built from its published version and published, and its editors cannot edit it. `freeze <slug>` freezes the deck on the bundle `--bundle` names, or else on the first of the bundle of the deck, its alias and its slug whose bundle holds the page of the deck. `--archive` archives it: an archived deck is frozen and leaves the public catalog. `freeze` moves a frozen deck to archived with `--archive`, and an archived deck to frozen without it. `unfreeze <slug>` makes a frozen or archived deck live and editable again; the deck keeps the name of its bundle for the next freeze. Both commands take an account of a global role, owner or editor, and a token of the scope write. Version 0.4.0 adds `freeze` and `unfreeze`; version 0.3.0 reports both as unknown commands.
 
 A slug or a bundle name that is not a slug stops the command with `invalid-deck-name`, code 2, before any request. An instance that refuses the change answers with one of these codes, which the text output writes before its sentence and the JSON result gives in `reason`, with the code 5:
 
