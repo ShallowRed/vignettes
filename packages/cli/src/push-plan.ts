@@ -104,7 +104,7 @@ export function isPublishedAhead(base: Base | undefined, publishedDigest: string
   return base === undefined || (publishedDigest !== base.published && publishedDigest !== base.draft)
 }
 
-export function hasAccessKeys(sent: string): boolean {
+function hasAccessKeys(sent: string): boolean {
   const { data } = splitFrontmatter(sent)
   return Object.values(ACCESS_KEYS).some(key => Object.hasOwn(data, key))
 }

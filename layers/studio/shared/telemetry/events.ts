@@ -24,7 +24,7 @@ export const EDITOR_PANELS = ['help', 'symbols', 'history', 'outline', 'meta'] a
 export type EditorPanel = typeof EDITOR_PANELS[number]
 
 /** A component registered at runtime, by an extension package or a tenant, is sent under this name. */
-export const EXTENSION_COMPONENT = 'extension'
+const EXTENSION_COMPONENT = 'extension'
 
 const COMPONENT_NAMES = [
   ...BUILT_IN_COMPONENTS.map(component => component.name),

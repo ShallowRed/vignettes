@@ -3,10 +3,9 @@ import type { GrantSummary, PublicationStatus } from '#shared/access'
 import type { PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
 import { PUBLICATION_STATUSES, sharingLimit } from '#shared/access'
-import { ACCESS_PASSWORD_MIN_LENGTH, STATUS_CONFIG } from '#shared/presentations'
+import { ACCESS_PASSWORD_MIN_LENGTH, slugifyDeck, STATUS_CONFIG } from '#shared/presentations'
 import { useMutation, useQuery } from '@pinia/colada'
 import { isDeckSlug } from '@vignettes/core/deck'
-import { slugify } from '@vignettes/core/slugify'
 import { deckApi } from '../api'
 import { useAppSession } from '../composables/useAppSession'
 import { useCatalog, useCatalogCache } from '../composables/useCatalog'
@@ -135,7 +134,7 @@ const replacementItems = computed(() => [
 // A slug stays as typed; any other text becomes one, since the alias names a path segment of `/p/`.
 function aliasOf(text: string): string {
   const trimmed = text.trim()
-  return isDeckSlug(trimmed) ? trimmed : slugify(trimmed, { lower: true, strict: true })
+  return isDeckSlug(trimmed) ? trimmed : slugifyDeck(trimmed)
 }
 
 function close() {

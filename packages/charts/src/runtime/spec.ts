@@ -10,11 +10,11 @@ import { z } from 'zod'
  * each panel, as data too.
  */
 
-export const MARK_NAMES = ['barX', 'barY', 'dot', 'line', 'lineX', 'lineY', 'areaY', 'text', 'ruleX', 'ruleY', 'tickX', 'tickY', 'cell'] as const
+const MARK_NAMES = ['barX', 'barY', 'dot', 'line', 'lineX', 'lineY', 'areaY', 'text', 'ruleX', 'ruleY', 'tickX', 'tickY', 'cell'] as const
 export type MarkName = typeof MARK_NAMES[number]
 
 /** The value of a channel standing for the field of the current panel. */
-export const PANEL_FIELD = '$panel'
+const PANEL_FIELD = '$panel'
 
 const CHANNELS = ['x', 'y', 'x1', 'x2', 'y1', 'y2', 'fx', 'fy', 'fill', 'stroke', 'r', 'text', 'z'] as const
 const COLOR_CHANNELS = new Set<string>(['fill', 'stroke'])
@@ -23,7 +23,7 @@ const COLOR_CHANNELS = new Set<string>(['fill', 'stroke'])
 const NAMED_COLORS = new Set(('aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen currentcolor none').split(' '))
 
 /** A color the description may write: hexadecimal, a CSS named color, or a custom property of the theme. `url(…)` is refused. */
-export function isChartColor(value: string): boolean {
+function isChartColor(value: string): boolean {
   const color = value.trim().toLowerCase()
   return /^#[0-9a-f]{3,8}$/.test(color) || /^var\(--[\w-]+\)$/.test(color) || NAMED_COLORS.has(color)
 }
