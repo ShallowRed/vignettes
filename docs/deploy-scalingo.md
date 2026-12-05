@@ -52,26 +52,9 @@ The build then writes the app files to the bucket and fails when a write fails. 
 
 To serve the app files from the container again, remove `NUXT_APP_CDN_URL` and deploy: a restart keeps the address the build holds.
 
-### Publish a frozen bundle
+### Create the publication key
 
-A published bundle page loads its files from the static bucket, under a secret path ([0025](decisions/0025-published-bundle-files-under-a-secret-path.md)).
-
-1. Create an IAM application with an API key for publishing, with `ObjectStorageObjectsRead` and `ObjectStorageObjectsWrite` on the project of each bucket, and add to the policy of the static bucket a statement that lets it write, delete and list `frozen/*`. Keep its key out of the instance: the container never publishes.
-2. Publish with the variables of the instance and the publication key, as `STATIC_PUBLISH_S3_ACCESS_KEY_ID` and `STATIC_PUBLISH_S3_SECRET_ACCESS_KEY`:
-
-```sh
-mise run freeze:push -- <bundle>
-```
-
-The command writes a pending mark, the bundle to the private bucket, its loaded files to the static bucket, then the mark that names their address; a run that stops halfway leaves the bundle served from the private bucket, and the same command finishes it. `--revoke` also removes the loaded files of the previous publication, which the tabs open on it still use: run it when a person loses access to the deck.
-
-3. Freeze the deck on the published bundle, from its menu in the studio or with the command line, by an account of the owner or editor role ([0027](decisions/0027-freezing-a-deck-in-two-gestures.md)):
-
-```sh
-npx vignettes freeze <slug> --bundle <bundle>
-```
-
-The instance refuses the freeze when the bundle holds another text than the published version of the deck, and the command prints the reason.
+A published bundle page loads its files from the static bucket, under a secret path ([0025](decisions/0025-published-bundle-files-under-a-secret-path.md)). The files go there with a publication key: create an IAM application with an API key for publishing, with `ObjectStorageObjectsRead` and `ObjectStorageObjectsWrite` on the project of each bucket, and add to the policy of the static bucket a statement that lets it write, delete and list `frozen/*`. Keep its key out of the instance, since the container never publishes, and store it in Infisical, in the `prod` environment, under a folder of the instance, as `STATIC_PUBLISH_S3_ACCESS_KEY_ID` and `STATIC_PUBLISH_S3_SECRET_ACCESS_KEY`.
 
 ## Create the GitHub OAuth app
 
@@ -146,39 +129,75 @@ sc scale web:1
 
 ## Publish themes and decks
 
-The tasks run from a checkout of the repository, with the settings of the instance in a [mise environment](https://mise.jdx.dev/configuration/environments.html): `MISE_ENV=<env>` loads `mise.<env>.local.toml`, which git ignores. Its variables replace those of `mise.local.toml` and of the shell; the other variables of `mise.local.toml` still apply. Create it with the address of the instance:
+The tasks of this section and of [Publish a frozen bundle](#publish-a-frozen-bundle) run from a checkout of the repository, on the settings of one instance, which a [mise environment](https://mise.jdx.dev/configuration/environments.html) gives them: `MISE_ENV=<env>` loads `mise.<env>.local.toml`, which git ignores. Its variables replace those of `mise.local.toml` and of the shell, and the other variables of `mise.local.toml` still apply, so the file sets each setting of the instance:
 
 ```toml
 # mise.<env>.local.toml
 [env]
+INFISICAL_DISABLE = "1"
 VIGNETTES_REMOTE = "https://<app>.osc-fr1.scalingo.io"
+NUXT_PUBLIC_DEFAULT_THEME = "{{ exec(command='scalingo --region osc-fr1 --app <app> env-get NUXT_PUBLIC_DEFAULT_THEME') }}"
+NUXT_CONTENT_TOKEN = { value = "{{ exec(command='scalingo --region osc-fr1 --app <app> env-get NUXT_CONTENT_TOKEN') }}", redact = true }
+NUXT_FROZEN_S3_BUCKET = "{{ exec(command='scalingo --region osc-fr1 --app <app> env-get NUXT_FROZEN_S3_BUCKET') }}"
+NUXT_FROZEN_S3_ACCESS_KEY_ID = { value = "{{ exec(command='scalingo --region osc-fr1 --app <app> env-get NUXT_FROZEN_S3_ACCESS_KEY_ID') }}", redact = true }
+NUXT_FROZEN_S3_SECRET_ACCESS_KEY = { value = "{{ exec(command='scalingo --region osc-fr1 --app <app> env-get NUXT_FROZEN_S3_SECRET_ACCESS_KEY') }}", redact = true }
+NUXT_STATIC_S3_BUCKET = "{{ exec(command='scalingo --region osc-fr1 --app <app> env-get NUXT_STATIC_S3_BUCKET') }}"
+NUXT_APP_CDN_URL = "{{ exec(command='scalingo --region osc-fr1 --app <app> env-get NUXT_APP_CDN_URL') }}"
+STATIC_PUBLISH_S3_ACCESS_KEY_ID = { value = "{{ exec(command='infisical secrets get STATIC_PUBLISH_S3_ACCESS_KEY_ID --env=prod --path=<folder> --plain') }}", redact = true }
+STATIC_PUBLISH_S3_SECRET_ACCESS_KEY = { value = "{{ exec(command='infisical secrets get STATIC_PUBLISH_S3_SECRET_ACCESS_KEY --env=prod --path=<folder> --plain') }}", redact = true }
 ```
 
-With `INFISICAL_DISABLE=1`, `scripts/with-secrets.sh` runs each task on the environment of the shell, where the commands below put the content token and the bucket keys of the instance.
+Each `exec` reads a setting where the instance reads it, with the Scalingo CLI, and the publication key in its Infisical folder, with the Infisical CLI. mise runs these commands each time it loads the configuration, and writes their output to its cache only for a value that sets `cache_key` or `cache_duration` ([templates](https://mise.jdx.dev/templates.html)): the secrets stay off the disk. `redact = true` prints `[redacted]` for the value of a secret in the output of the tasks. `scalingo env-get` fails on a variable the instance does not set, and mise then stops loading the file: write the value of such a setting in place of its `exec`. An instance that leaves `NUXT_PUBLIC_DEFAULT_THEME` unset gives a deck the theme `dsfr`: write `"dsfr"`. For an instance without a static bucket, write `""` for `NUXT_STATIC_S3_BUCKET` and `NUXT_APP_CDN_URL`, and leave out the two lines of the publication key.
+
+With `INFISICAL_DISABLE = "1"`, `scripts/with-secrets.sh` runs each task on these variables. It refuses a task when `MISE_ENV` is set and `INFISICAL_DISABLE` is not, since Infisical would add the secrets of the production to the settings of the instance.
 
 `theme:push` uploads a tenant theme of the content space to the bucket, and the instance reads it within a minute:
 
 ```sh
-INFISICAL_DISABLE=1 \
-NUXT_FROZEN_S3_BUCKET="$(sc env-get NUXT_FROZEN_S3_BUCKET)" \
-NUXT_FROZEN_S3_ACCESS_KEY_ID="$(sc env-get NUXT_FROZEN_S3_ACCESS_KEY_ID)" \
-NUXT_FROZEN_S3_SECRET_ACCESS_KEY="$(sc env-get NUXT_FROZEN_S3_SECRET_ACCESS_KEY)" \
 MISE_ENV=<env> mise run theme:push -- <theme> --apply
 ```
 
-`MISE_ENV=<env> mise run assets:push -- --apply`, with the same variables, uploads the images of `presentations/assets` that the decks reference.
+`MISE_ENV=<env> mise run assets:push -- --apply` uploads the images of `presentations/assets` that the decks reference.
 
 `content:push` sends deck stubs of the content space to the instance through its content routes. Without `--apply`, it prints what it would do:
 
 ```sh
-INFISICAL_DISABLE=1 \
-NUXT_CONTENT_TOKEN="$(sc env-get NUXT_CONTENT_TOKEN)" \
 MISE_ENV=<env> mise run content:push -- <slug>[,<slug>] --apply
 ```
 
 For a republished deck, the output says `brouillon mis à jour` when its draft held the text of the replaced version and takes the text of the new one, and `brouillon gardé` when its draft holds changes not published, which stay in the editor.
 
 A new deck goes to the folder that the `project` key of its frontmatter names. `--folder <slug>` creates it in that folder of the instance and sets its `project` key to it. The instance refuses a folder it lacks, which you create in the studio first, and a known deck filed in another folder, which you move from the studio.
+
+## Publish a frozen bundle
+
+A deck is frozen in two gestures ([0027](decisions/0027-freezing-a-deck-in-two-gestures.md)): the person who runs the instance builds and publishes the bundle of its published version, then an account of the owner or editor role freezes the deck on that bundle.
+
+1. Build and publish the bundle, from a checkout of `main` up to date, with the profile of [Publish themes and decks](#publish-themes-and-decks). The bundle renders with the code, the themes and the images of `presentations/assets` of the checkout, and the task prints the commit it builds from. For a deck that embeds Storybook stories, add `--storybook <dir>` with the built Storybook; `mise tasks info freeze` lists the other flags.
+
+```sh
+MISE_ENV=<env> mise run freeze -- --pull <slug>
+```
+
+The task reads the published version of the deck on the instance with its content token. Before the build, and without writing to a bucket, it refuses an instance with a static bucket and without the publication key, a deck without a published version or without an alias, an alias or a bundle name that is not a slug, a theme or an image of `presentations/assets` that the checkout lacks, and a bundle of the same name that the private bucket holds with another text or for another deck. Such a bundle may be served by another instance that shares the bucket ([0009](decisions/0009-one-instance-per-organisation.md)): `--replace` overwrites it. A task stopped before the upload leaves the buckets as they were, and the same command starts again.
+
+The task builds the bundle in `.frozen/<bundle>/`, where `<bundle>` is the bundle name of the deck or else its alias. The upload writes a pending mark, the bundle to the private bucket, its loaded files to the static bucket, then the mark that names their address; a bundle uploaded halfway is served from the private bucket. When the upload fails, the task prints the command that uploads the built bundle again, with the same profile:
+
+```sh
+MISE_ENV=<env> mise run freeze:push -- <bundle>
+```
+
+`freeze:push` refuses a bundle built from another instance than the one `VIGNETTES_REMOTE` names. `--revoke` also removes the loaded files of the previous publication, which the tabs open on it still use: run it when a person loses access to the deck.
+
+A build writes `.frozen/<bundle>/` and `.output/` in the checkout, and replaces the `.output/` of a server built there before: run one build at a time per checkout.
+
+2. Freeze the deck on the published bundle, from its menu in the studio or with the command line, by an account of the owner or editor role. The task ends with this command:
+
+```sh
+npx vignettes freeze <slug> --bundle <bundle> --instance <address>
+```
+
+The instance refuses the freeze when the bundle holds another text than the published version of the deck, and the command prints the reason.
 
 ## Check the instance
 

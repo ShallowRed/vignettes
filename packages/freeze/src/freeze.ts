@@ -19,6 +19,8 @@ export interface FreezeRun {
   contentDir?: string
   /** Extra environment for the build, such as the database the deck comes from. */
   env?: Record<string, string>
+  /** The environment the build starts from, `process.env` by default. */
+  baseEnv?: Record<string, string | undefined>
   /** The command that generates the static site; `pnpm generate` by default. */
   build?: { command: string, args: string[] }
   /** Where the generated site puts the deck page, `slides/<slug>` by default. */
@@ -56,7 +58,7 @@ export function bundleBuildEnv(descriptor: FreezeDescriptor, publicDir: string, 
  * Every path inside the bundle is relative, so it renders wherever it is served.
  */
 export function freezeDeck(run: FreezeRun): string {
-  const { root, descriptor, raw, storybookDir, contentDir, env = {}, upload, provenance, log = console.log } = run
+  const { root, descriptor, raw, storybookDir, contentDir, env = {}, baseEnv = process.env, upload, provenance, log = console.log } = run
   const build = run.build ?? { command: 'pnpm', args: ['generate'] }
   const deckPath = run.deckPath ?? ((slug: string) => join('slides', slug))
   const here = import.meta.dirname
@@ -71,7 +73,7 @@ export function freezeDeck(run: FreezeRun): string {
     body()
   }
   const exec = (cmd: string, argv: string[], extra: Record<string, string> = {}) =>
-    execFileSync(cmd, argv, { cwd: root, stdio: 'inherit', env: { ...process.env, ...extra } })
+    execFileSync(cmd, argv, { cwd: root, stdio: 'inherit', env: { ...baseEnv, ...extra } })
 
   try {
     step('build-bundle', () => {

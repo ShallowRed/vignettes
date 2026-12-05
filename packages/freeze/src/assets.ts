@@ -91,6 +91,35 @@ export function referencedDeckAssets(markdown: string): string[] {
 }
 
 /**
+ * Where a deck asset comes from: a path the build already ships (`public/`, or
+ * the bundle that holds it), its file in the content space, or nowhere. A `..`
+ * segment is nowhere: the deck text is written by its editors, and such a path
+ * would reach a file outside the content space.
+ */
+function locateDeckAsset(root: string, url: string, shipped: (segments: string[]) => boolean, contentDirName?: string):
+  | { from: 'shipped', segments: string[] }
+  | { from: 'content', segments: string[], source: string }
+  | { from: 'nowhere' } {
+  const segments = safePathSegments(url)
+  if (!segments)
+    return { from: 'nowhere' }
+  if (shipped(segments))
+    return { from: 'shipped', segments }
+  const [prefix, ...parts] = segments as [string, ...string[]]
+  const source = join(root, deckAssetLocalPath(contentDirName, prefix, ...parts))
+  return existsSync(source) ? { from: 'content', segments, source } : { from: 'nowhere' }
+}
+
+/**
+ * The deck assets a document references that the build would find neither in
+ * `public/` nor in the content space: its bundle would miss them.
+ */
+export function missingDeckAssets(root: string, markdown: string, contentDirName?: string): string[] {
+  return referencedDeckAssets(markdown).filter(url =>
+    locateDeckAsset(root, url, segments => existsSync(join(root, 'public', ...segments)), contentDirName).from === 'nowhere')
+}
+
+/**
  * Copy the deck assets a document references from the content space into the
  * bundle, at the same path. Files the application ships under `public/` are
  * already there; a missing file is reported rather than failing the freeze.
@@ -99,25 +128,16 @@ export function copyDeckAssets(root: string, markdown: string, outDir: string, c
   const copied: string[] = []
   const missing: string[] = []
   for (const url of referencedDeckAssets(markdown)) {
-    // The deck text is written by its editors: a `..` segment would copy a file from outside the content space.
-    const segments = safePathSegments(url)
-    if (!segments) {
+    const asset = locateDeckAsset(root, url, segments => existsSync(join(outDir, ...segments)), contentDirName)
+    if (asset.from === 'nowhere') {
       missing.push(url)
       continue
     }
-    const target = join(outDir, ...segments)
-    if (existsSync(target)) {
-      copied.push(url)
-      continue
+    if (asset.from === 'content') {
+      const target = join(outDir, ...asset.segments)
+      mkdirSync(dirname(target), { recursive: true })
+      cpSync(asset.source, target)
     }
-    const [prefix, ...parts] = segments as [string, ...string[]]
-    const source = join(root, deckAssetLocalPath(contentDirName, prefix, ...parts))
-    if (!existsSync(source)) {
-      missing.push(url)
-      continue
-    }
-    mkdirSync(dirname(target), { recursive: true })
-    cpSync(source, target)
     copied.push(url)
   }
   return { copied, missing }

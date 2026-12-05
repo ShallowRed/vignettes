@@ -260,9 +260,9 @@ export interface LifecycleContext {
 
 const LIFECYCLE_REFUSAL_MESSAGES: Record<LifecycleRefusal, (deck: LifecycleContext) => string> = {
   'no-alias': ({ slug }) => `${slug} has no alias, and /p/<alias> is the address that serves its bundle: give it an alias in the studio, then run the command again.`,
-  'no-bundle': ({ slug }) => `No bundle of the instance holds the page of ${slug}: ask the people who run the instance to build and publish it with mise run freeze, or name the bundle with --bundle <name>.`,
-  'unpublished': ({ slug }) => `The bundle of ${slug} is not published in the static bucket of the instance: ask the people who run the instance to publish it with mise run freeze, then run the command again.`,
-  'stale': ({ slug }) => `The bundle of ${slug} holds another text than its published version, or the deck has no published version: ask the people who run the instance to build and publish the bundle again with mise run freeze, then run the command again.`,
+  'no-bundle': ({ slug }) => `No bundle of the instance holds the page of ${slug}: ask the people who run the instance to build and publish it with mise run freeze -- --pull ${slug}, or name the bundle with --bundle <name>.`,
+  'unpublished': ({ slug }) => `The bundle of ${slug} is not published in the static bucket of the instance: ask the people who run the instance to publish it with mise run freeze -- --pull ${slug}, then run the command again.`,
+  'stale': ({ slug }) => `The bundle of ${slug} holds another text than its published version, or the deck has no published version: ask the people who run the instance to build and publish the bundle again with mise run freeze -- --pull ${slug}, then run the command again.`,
   'name-taken': ({ slug }) => `Another deck than ${slug} answers to the name of this bundle, by its bundle, its slug or its alias, a deck in the trash included: name another bundle with --bundle <name>.`,
   'already': ({ slug, target }) => `${slug} is ${target} already.`,
   'not-frozen': ({ slug }) => `${slug} is neither frozen nor archived: there is nothing to unfreeze.`,
