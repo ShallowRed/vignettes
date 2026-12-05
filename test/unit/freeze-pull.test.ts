@@ -258,7 +258,7 @@ describe('freezeFromInstance', () => {
       priv.objects['frozen/bilan-2026/source/bilan.md'] = 'un texte écrit pendant la construction'
       return fakeBuild(run)
     }
-    await expect(freezeFromInstance(options(), deps({ private: priv, build }))).rejects.toThrow(/another bundle[^\n]*--replace to overwrite it$/)
+    await expect(freezeFromInstance(options(), deps({ private: priv, build }))).rejects.toThrow(/another bundle[^\n]*overwrite it with --replace/)
     expect(priv.writes()).toEqual([])
   })
 })
