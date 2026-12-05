@@ -1,15 +1,18 @@
+import { isPrivileged } from '#shared/access'
 import { markdownToYDocUpdate } from '#shared/collab/ydoc'
-import { DuplicateDeckSchema } from '#shared/presentations'
+import { copyAccess, DuplicateDeckSchema, slugClash } from '#shared/presentations'
 import { splitFrontmatter, stringifyDocument } from '@vignettes/core/deck'
 import { assertCanCreateInProject, assertCanEditDeck } from '../../../utils/access'
 import { currentDraftText, useDraftStore } from '../../../utils/collab'
+import { lifecycleConflict, otherDirectoryNames } from '../../../utils/deck-lifecycle'
 import { useDbContent, useDeckMeta } from '../../../utils/sources'
 
 /**
  * Copy a deck into a new one, as a draft: its published text, or its draft
- * when nothing is published. The copy keeps the folder, the theme and the
- * access of the source. A variant joins the source's family, which the
- * source's title names when it had none; an edition replaces the source.
+ * when nothing is published. The copy keeps the folder and the theme of the
+ * source, and its access for an account of a global role (`copyAccess`). A
+ * variant joins the source's family, which the source's title names when it
+ * had none; an edition replaces the source.
  * POST /api/presentations/:slug/duplicate   body: { slug, mode, title?, variantLabel?, sourceVariantLabel? }
  */
 export default defineEventHandler(async (event) => {
@@ -31,7 +34,7 @@ export default defineEventHandler(async (event) => {
   if (!source) {
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
   }
-  await assertCanCreateInProject(event, source.project)
+  const actor = await assertCanCreateInProject(event, source.project)
 
   const drafts = useDraftStore()
   if (!drafts.isWritable()) {
@@ -40,6 +43,9 @@ export default defineEventHandler(async (event) => {
   if (await meta.existsIncludingTrashed(body.slug)) {
     throw createError({ statusCode: 409, statusMessage: `A deck "${body.slug}" already exists (it may be in the trash)` })
   }
+  // `/slides/<alias>` leads to the deck of that alias.
+  if (slugClash(await otherDirectoryNames(body.slug), body.slug))
+    throw lifecycleConflict('name-taken', body.slug)
 
   const raw = (await useDbContent().source.load(slug))?.raw ?? await currentDraftText(slug)
   if (!raw) {
@@ -52,11 +58,10 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 409, statusMessage: `A deck "${body.slug}" already exists` })
 
   const family = body.mode === 'variant' ? source.family ?? source.title : source.family
+  const access = copyAccess({ status: source.status, unlisted: source.unlisted, accessPasswordHash: source.accessPasswordHash ?? null }, isPrivileged(actor.role))
   const created = await meta.update(body.slug, {
     title,
-    status: source.status,
-    unlisted: source.unlisted,
-    accessPasswordHash: source.accessPasswordHash ?? null,
+    ...access,
     project: source.project ?? null,
     theme: source.theme ?? null,
     family: family ?? null,

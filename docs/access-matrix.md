@@ -62,6 +62,7 @@ An invited account holding only an `editor` grant (deck or folder) must be able 
 | Upload an image | yes, through `?deck=<slug>` checked against the grant | `api/media.post.ts` |
 | Download the Markdown | the published version as for reading, the draft on the deck of the grant | `gateDeckAccess`, `assertCanEditDeck` (`[slug]/markdown.get.ts`) |
 | Create a presentation | yes, in a folder where they hold an `editor` grant | `assertCanCreateInProject` |
+| Copy a presentation (variant, edition) | yes, with an `editor` grant on the folder of the source; the copy is private, without the password of the source | `copyAccess`, `[slug]/duplicate.post.ts` |
 | See the pencil in the catalog | yes (`canEdit` per deck, `myGrant` per folder) | `mayEdit` in `utils/catalog.ts` |
 | Change the access metadata (status, password, folder) | no: global editor/owner role | `PATCH /:slug` |
 | Share the deck: list, add by handle, change, remove its grants | yes, on the deck of the grant; they remove their own grant and do not change it; a grant they give ends by the end of their own access | `assertCanShareDeck`, `mayWriteGrantOf`, `mayGrantUntil` |

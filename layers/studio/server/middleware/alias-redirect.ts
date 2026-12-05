@@ -2,9 +2,10 @@ import { serverConfig } from '../utils/config'
 import { deckDirectory } from '../utils/sources'
 
 /**
- * 301-redirect any `/slides/<x>` that resolves to a directory entry (by alias, stub
+ * Redirect any `/slides/<x>` that resolves to a directory entry (by alias, stub
  * slug, or historical `aliases:` path) to its canonical `/p/<alias>`, so a single
- * URL serves each deck. Decks not in the directory pass through untouched.
+ * URL serves each deck. Decks not in the directory pass through untouched. The
+ * redirect is temporary, since a metadata patch moves an alias to another deck.
  *
  * `?draft` is the editors' view of the slug route and stays on it.
  *
@@ -28,6 +29,6 @@ export default defineEventHandler(async (event) => {
 
   const entry = await deckDirectory.resolveAlias(candidate)
   if (entry) {
-    await sendRedirect(event, `/p/${entry.alias}`, 301)
+    await sendRedirect(event, `/p/${entry.alias}`, 302)
   }
 })
