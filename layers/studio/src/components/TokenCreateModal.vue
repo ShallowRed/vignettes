@@ -56,10 +56,10 @@ const { mutate: runCreate, isLoading: pending } = useMutation({
   },
 })
 
-const canSubmit = computed(() => state.name.trim().length > 0 && !pending.value)
+const blockedReason = computed(() => state.name.trim() ? undefined : t('catalog.form.missing.name'))
 
 function submit() {
-  runIfValid(canSubmit.value, runCreate)
+  runIfValid(!blockedReason.value && !pending.value, runCreate)
 }
 
 const secretInput = useTemplateRef<{ inputRef?: HTMLInputElement }>('secretInput')
@@ -166,28 +166,24 @@ async function copy() {
     </template>
 
     <template #footer>
-      <div class="flex justify-end gap-2 w-full">
+      <div
+        v-if="secret"
+        class="flex justify-end w-full"
+      >
         <UButton
-          v-if="secret"
           :label="t('account.tokens.created.done')"
           @click="() => { open = false }"
         />
-        <template v-else>
-          <UButton
-            :label="t('common.actions.cancel')"
-            color="neutral"
-            variant="ghost"
-            @click="() => { open = false }"
-          />
-          <UButton
-            :label="t('account.tokens.form.submit')"
-            icon="i-lucide-key-round"
-            :loading="pending"
-            :disabled="!canSubmit"
-            @click="submit"
-          />
-        </template>
       </div>
+      <FormModalFooter
+        v-else
+        :label="t('account.tokens.form.submit')"
+        icon="i-lucide-key-round"
+        :loading="pending"
+        :blocked-reason="blockedReason"
+        @cancel="() => { open = false }"
+        @submit="submit"
+      />
     </template>
   </UModal>
 </template>
