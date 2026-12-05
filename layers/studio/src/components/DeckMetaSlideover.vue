@@ -286,7 +286,7 @@ const audience = computed(() => {
                 :placeholder="t('deck.meta.aliasPlaceholder')"
                 class="w-full font-mono"
                 :ui="{ base: 'ps-9', leading: 'ps-3' }"
-                :aria-label="t('deck.meta.alias')"
+                :aria-label="t('deck.meta.stableAddress')"
                 @blur="state.alias = aliasOf(state.alias)"
               >
                 <template #leading>
