@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDraftStore, writeDraftText } from '../../layers/studio/server/utils/collab'
 import { useStores } from '../../layers/studio/server/utils/db'
-import { useDbContent, useDeckMeta, usePermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
+import { hashAccessPassword } from '../../layers/studio/server/utils/password'
+import { useDbContent, useDeckMeta, usePermissionStore, useProjectPermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
@@ -67,9 +68,10 @@ describe('the alias and the lifecycle of PATCH /api/admin/decks/:slug', () => {
   })
 
   it('refuses an alias that brings into the directory a bundle name another deck answers to, trashed or not', async () => {
-    await patch('other', { alias: 'talk' })
+    // The metadata store holds what the route refuses: an alias equal to another slug.
+    await useDeckMeta().update('other', { alias: 'talk' })
     await expect(patch('talk', { alias: 'talk-v2' })).rejects.toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
-    await patch('other', { alias: null })
+    await useDeckMeta().update('other', { alias: null })
     await expect(patch('talk', { alias: 'talk-v2' })).resolves.toMatchObject({ alias: 'talk-v2' })
 
     await useDbContent().writer.save({ slug: 'old', raw: '---\ntitle: Old\n---\n\n# Old\n', actor: 'boss', accessFromText: true })
@@ -77,6 +79,13 @@ describe('the alias and the lifecycle of PATCH /api/admin/decks/:slug', () => {
     await useDeckMeta().softDelete('old')
     await expect(patch('other', { alias: 'other-alias' })).rejects.toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
     expect((await useDeckMeta().get('other'))?.alias).toBeUndefined()
+  })
+
+  it('refuses an alias that is the slug or the alias of another deck', async () => {
+    await expect(patch('talk', { alias: 'other' })).rejects.toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
+    await patch('other', { alias: 'shared' })
+    await expect(patch('talk', { alias: 'shared' })).rejects.toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
+    expect((await useDeckMeta().get('talk'))?.alias).toBeUndefined()
   })
 })
 
@@ -125,6 +134,19 @@ describe('copying a deck (POST /api/presentations/:slug/duplicate)', () => {
     await expect(copy({ slug: 'other', mode: 'variant' })).rejects.toMatchObject({ statusCode: 409 })
     await expect(copy({ slug: 'x', mode: 'clone' })).rejects.toMatchObject({ statusCode: 400 })
     await expect(duplicate(asUser(10, 'vi', { params: { slug: 'talk' }, body: { slug: 'x', mode: 'variant' } }))).rejects.toMatchObject({ statusCode: 403 })
+  })
+
+  it('refuses a slug that is the alias of another deck', async () => {
+    await patch('other', { alias: 'talk-2027' })
+    await expect(copy({ slug: 'talk-2027', mode: 'edition' })).rejects.toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
+  })
+
+  it('gives an account without a global role a private copy, which an owner or an editor opens', async () => {
+    await useProjectPermissionStore().set('client', 10, 'editor', 'boss')
+    await useDeckMeta().update('talk', { unlisted: true, accessPasswordHash: await hashAccessPassword('open-sesame') })
+    const created = await duplicate(asUser(10, 'vi', { params: { slug: 'talk' }, body: { slug: 'talk-vi', mode: 'variant' } }))
+    expect(created).toMatchObject({ slug: 'talk-vi', status: 'private', unlisted: false, project: 'client' })
+    expect((await useDeckMeta().get('talk-vi'))?.accessPasswordHash).toBeUndefined()
   })
 
   it('answers a visitor the same way for an unknown deck and a private one', async () => {

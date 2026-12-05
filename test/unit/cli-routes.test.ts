@@ -6,14 +6,14 @@ import process from 'node:process'
 import { Readable } from 'node:stream'
 import { textDigest } from '@vignettes/core/digest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ROUTE_NOT_FOR_TOKENS, TOO_MANY_INVALID_TOKENS as SERVER_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS as SERVER_TOKEN_REQUESTS, TOKEN_ROUTES } from '../../layers/studio/server/utils/personal-token'
+import { REQUESTS_PER_TOKEN, ROUTE_NOT_FOR_TOKENS, TOO_MANY_INVALID_TOKENS as SERVER_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS as SERVER_TOKEN_REQUESTS, TOKEN_ROUTES } from '../../layers/studio/server/utils/personal-token'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDeckMeta, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
 import { CREATE_DECK, CREATE_FOLDER, CURRENT_TOKEN, DECK_DRAFT, FREEZE_DECK, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, UNFREEZE_DECK, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
-import { TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
+import { TOKEN_REQUEST_LIMIT, TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
 import { createStorage } from '../../packages/cli/src/storage.ts'
 import { runCommand } from './helpers/cli-run'
 import { fakeKeyring } from './helpers/keyring'
@@ -169,7 +169,8 @@ describe('the routes of the command line (packages/cli/src/api.ts)', () => {
     expect(PROJECTS.answer.parse(await listProjects(event('GET', '/api/projects')))).toEqual([{ slug: 'vrac', title: 'Vrac', canCreateDeck: true }])
   })
 
-  it('copies the two 429 messages and the refusal of a route of personal-token.ts', () => {
+  it('copies the request limit, the two 429 messages and the refusal of a route of personal-token.ts', () => {
+    expect(TOKEN_REQUEST_LIMIT).toBe(REQUESTS_PER_TOKEN)
     expect(TOO_MANY_TOKEN_REQUESTS).toBe(SERVER_TOKEN_REQUESTS)
     expect(TOO_MANY_INVALID_TOKENS).toBe(SERVER_INVALID_TOKENS)
     expect(ROUTE_REFUSED).toBe(ROUTE_NOT_FOR_TOKENS)

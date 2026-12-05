@@ -16,7 +16,20 @@ import type { ContentSource, ContentWriter, DeckDirectory, DeckWriteInput, DeckW
  * (`publicationAccess` of `#shared/presentations`).
  */
 export type DeckContentWriter = Omit<ContentWriter, 'save'> & {
-  save: (input: DeckWriteInput & { accessFromText: boolean }) => Promise<DeckWriteResult>
+  /**
+   * With `expectedPublishedVersion`, the save writes only while the served
+   * version of the deck is that one, null for none, and throws
+   * `PublishedVersionChangedError` otherwise.
+   */
+  save: (input: DeckWriteInput & { accessFromText: boolean, expectedPublishedVersion?: number | null }) => Promise<DeckWriteResult>
+}
+
+/** Another publication changed the served version of a deck since its caller read it. */
+export class PublishedVersionChangedError extends Error {
+  constructor(slug: string) {
+    super(`The published version of ${slug} changed meanwhile`)
+    this.name = 'PublishedVersionChangedError'
+  }
 }
 
 /** The published versions of the decks: the content ports, plus the date of the served version. */
