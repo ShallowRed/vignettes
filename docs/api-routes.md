@@ -33,8 +33,24 @@ Every route resolves the actor from the session cookie, and the routes listed un
 | `GET /api/presentations/:slug/snapshots/:id` | may edit | One draft snapshot with its markdown |
 | `POST /api/presentations/:slug/snapshots/:id/restore` | may edit | Copy a snapshot into the draft; the replaced draft stays as a snapshot |
 | `DELETE /api/presentations/:slug` | owner | Move the deck to the trash; refused while a collaboration session is open |
-| `PATCH /api/admin/decks/:slug` | privileged | Edit catalog and access metadata (status, project, password, alias, family, variant, replacement); the title and the theme come from the frontmatter at each publication; a family stays inside one folder and a replacement never loops |
+| `PATCH /api/admin/decks/:slug` | privileged | Edit catalog and access metadata (status, project, password, alias, unlisted, family, variant, replacement); the title and the theme come from the frontmatter at each publication; a family stays inside one folder and a replacement never loops. The body is strict: a `400` refuses `lifecycle`, `frozenBundle` and any other key, and the freeze routes below write the lifecycle. A `409` refuses a change of the alias of a frozen or archived deck (`frozen`) and an alias that would give the alias directory a second entry with the bundle name of this deck (`name-taken`) |
+| `POST /api/presentations/:slug/freeze` | privileged, a `write` token included | Freeze the deck on a bundle already built and published: `/p/<alias>` then serves the bundle, and its editors cannot edit it. The optional body `{ bundle?, archive? }` names the bundle, by default the first of the bundle of the deck, its alias and its slug whose bundle holds the page of the deck, and `archive: true` archives the deck, which also leaves the public catalog. The freeze moves a frozen deck to archived with `archive: true`, and an archived deck to frozen without it. The answer is `{ slug, lifecycle, frozenBundle }` |
+| `POST /api/presentations/:slug/unfreeze` | privileged, a `write` token included | Make a frozen or archived deck live and editable; the deck keeps `frozenBundle` for the next freeze. The answer is `{ slug, lifecycle, frozenBundle }` |
 | `POST /api/media?deck=:slug` | may edit | Upload an image; the response gives its `/media/<hash>.<ext>` URL, and the deck is keyed to the image so the serving route knows who may see it; a refusal answers 415 for a format outside PNG, JPG, WEBP, GIF, SVG and AVIF, 413 above 10 MB and 503 when the storage fails, with the cause in its message and in `data.reason` |
+
+The freeze, the unfreeze and the metadata patch answer a refusal with a `409` whose `data.reason` holds a code of `LIFECYCLE_REFUSALS` (`@vignettes/core/lifecycle-refusals`):
+
+- `no-alias`: the deck has no alias, so `/p/` cannot lead to its bundle;
+- `no-bundle`: the bundle holds no page `slides/<slug>--standalone/index.html`;
+- `unpublished`: the instance has a static bucket, and the bundle has no publication mark with a `base` ([0025](decisions/0025-published-bundle-files-under-a-secret-path.md));
+- `stale`: the `source/<slug>.md` of the bundle is missing or differs from the published version, or the deck has no published version;
+- `name-taken`: another deck of the alias directory, trashed decks included, answers to this name by its bundle name, its slug or its alias;
+- `already`: the deck is in the requested state;
+- `not-frozen`: the unfreeze of a live deck;
+- `changed`: the published version or the lifecycle changed between the reading and the writing;
+- `frozen`: the change of the alias of a frozen or archived deck by the metadata patch.
+
+Each accepted freeze and unfreeze writes a `[security] deck-lifecycle-change` line with the actor, the deck, the lifecycle before and after, and the bundle. [0027](decisions/0027-freezing-a-deck-in-two-gestures.md) records why the lifecycle of a deck changes through these two routes.
 
 ## Projects
 
@@ -119,7 +135,7 @@ The kit answers 404 unless `NUXT_RECETTE_ENABLED=1` or the app runs in developme
 
 | Route | Access | Effect |
 |-------|--------|--------|
-| `POST /api/content/push` | content token, or privileged | `content:push`: publish stubs of the content space, or say what it would do; a new deck takes its access axes from the frontmatter, a known one keeps them; a `folder` files a created deck there and sets its `project` key, and refuses a known deck filed elsewhere; a republished deck reports its draft in `draft`: `updated`, `kept` when it holds changes not published, `none` without a draft, `failed`; a `400` refuses the whole push when a created or republished deck holds an error of `checkDeck`, and lists them by slug in `data.problems` |
+| `POST /api/content/push` | content token, or privileged | `content:push`: publish stubs of the content space, or say what it would do; a new deck takes its access axes from the frontmatter, a known one keeps them; a `folder` files a created deck there and sets its `project` key, and refuses a known deck filed elsewhere; a republished deck reports its draft in `draft`: `updated`, `kept` when it holds changes not published, `none` without a draft, `failed`; a created deck is `live`, and a `registry` entry writes the alias only; a frozen or archived deck of the batch is left as it is with the action `frozen`, as a trashed one is with `trashed`; a `409` with `name-taken` in `data.reason` refuses an alias that would give the alias directory a second entry with the same bundle name; a `400` refuses the whole push when a created or republished deck holds an error of `checkDeck`, and lists them by slug in `data.problems` |
 | `GET /api/content/decks?slugs=<slug>[,<slug>]` | content token, or privileged | `content:pull`: the catalog axes and the published markdown of live decks; the access password column stays on the instance, and a hash written in the frontmatter travels with the markdown |
 | `POST /api/content/theme-rename` | content token, or privileged | `theme:rename`: rename a theme in the `theme` column, the published versions, the snapshots and the drafts of the decks declaring it, in one transaction, or say which decks it would rewrite |
 
@@ -138,7 +154,7 @@ A personal token lets the command line and the scripts act as an account without
 The routes that accept a token, with the scope each one requires:
 
 - `read`: `GET /api/tokens/current`, `DELETE /api/tokens/current`, `GET /api/projects`, `GET /api/presentations`, which gives a token the fields of `TOKEN_LIST_FIELDS` of each deck, `GET /api/presentations/:slug` (`?draft` included), `GET /api/presentations/:slug/markdown`, `GET /api/content/decks`, `GET /media/**`, which serves an uploaded image to a token whose account reads a deck the media index keys it to.
-- `write`, which includes `read`: `POST /api/presentations`, `PUT /api/presentations/:slug`, `POST /api/presentations/:slug/publish`, `POST /api/media`, `POST /api/content/push`, `POST /api/content/theme-rename`, `POST /api/admin/projects`, which creates a folder for an account of the owner or editor role.
+- `write`, which includes `read`: `POST /api/presentations`, `PUT /api/presentations/:slug`, `POST /api/presentations/:slug/publish`, `POST /api/media`, `POST /api/presentations/:slug/freeze`, `POST /api/presentations/:slug/unfreeze`, `POST /api/content/push`, `POST /api/content/theme-rename`, `POST /api/admin/projects`, which creates a folder for an account of the owner or editor role.
 
 The server answers 429 after 20 invalid tokens from one client address in 10 minutes, the address that `clientAddress` (`server/utils/client-address.ts`) reads, and after 300 requests with one token in 5 minutes. The security log records each creation and revocation on a `[security] token-creation` or `token-revocation` line, a `[token]` line records each refused token, and each of these lines names the token by its prefix. The `[api]`, `[content]` and `[catalog]` lines add that prefix to the login.
 

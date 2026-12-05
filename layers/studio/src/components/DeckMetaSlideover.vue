@@ -14,7 +14,7 @@ import { useDeckLinks } from '../composables/useDeckLinks'
 import { useSharing } from '../composables/useSharing'
 import { grantsQuery } from '../queries'
 import { countAudience } from '../utils/audience'
-import { requestErrorMessage } from '../utils/request-error'
+import { lifecycleRefusalMessage } from '../utils/deck-lifecycle-actions'
 
 /**
  * Deck settings panel, in three tabs: who can open the deck (link, visibility,
@@ -167,7 +167,7 @@ const { mutate: save, isLoading: saving } = useMutation({
     emit('saved')
   },
   onError(e: any) {
-    toast.add({ title: requestErrorMessage(e, t('deck.meta.saveFailed')), icon: 'i-lucide-triangle-alert', color: 'error' })
+    toast.add({ title: lifecycleRefusalMessage(e, t('deck.meta.saveFailed'), t), icon: 'i-lucide-triangle-alert', color: 'error' })
   },
 })
 

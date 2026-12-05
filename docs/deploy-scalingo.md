@@ -65,6 +65,14 @@ mise run freeze:push -- <bundle>
 
 The command writes a pending mark, the bundle to the private bucket, its loaded files to the static bucket, then the mark that names their address; a run that stops halfway leaves the bundle served from the private bucket, and the same command finishes it. `--revoke` also removes the loaded files of the previous publication, which the tabs open on it still use: run it when a person loses access to the deck.
 
+3. Freeze the deck on the published bundle, from its menu in the studio or with the command line, by an account of the owner or editor role ([0027](decisions/0027-freezing-a-deck-in-two-gestures.md)):
+
+```sh
+npx vignettes freeze <slug> --bundle <bundle>
+```
+
+The instance refuses the freeze when the bundle holds another text than the published version of the deck, and the command prints the reason.
+
 ## Create the GitHub OAuth app
 
 In GitHub, under Settings, Developer settings, OAuth Apps, create an app with the homepage `https://<app>.osc-fr1.scalingo.io` and the authorization callback URL `https://<app>.osc-fr1.scalingo.io/auth/github`. With a custom domain, both use that domain. Generate a client secret.

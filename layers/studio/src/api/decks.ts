@@ -1,4 +1,4 @@
-import type { CreateDeckInput, DeckDraftSource, DeckMetaPatch, DuplicateDeckInput } from '#shared/presentations'
+import type { CreateDeckInput, DeckDraftSource, DeckMetaPatch, DuplicateDeckInput, FreezeRequest } from '#shared/presentations'
 import type { Fetcher } from './http'
 
 /** Deck reads and writes. `trash` is a soft-delete (reversible from the corbeille). */
@@ -23,4 +23,9 @@ export const deckApi = {
     fetch<{ stamp?: number | null }>(`/api/presentations/${slug}`, { method: 'PUT', body }),
   publish: (fetch: Fetcher, slug: string) =>
     fetch(`/api/presentations/${slug}/publish`, { method: 'POST' }),
+  /** A refusal answers 409 with a code of `LIFECYCLE_REFUSALS` in `data.reason`. */
+  freeze: (fetch: Fetcher, slug: string, body: FreezeRequest = {}) =>
+    fetch(`/api/presentations/${slug}/freeze`, { method: 'POST', body }),
+  unfreeze: (fetch: Fetcher, slug: string) =>
+    fetch(`/api/presentations/${slug}/unfreeze`, { method: 'POST' }),
 }

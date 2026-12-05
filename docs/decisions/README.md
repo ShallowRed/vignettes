@@ -29,3 +29,4 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0024](0024-app-files-from-a-static-bucket.md) An instance whose router limits queued requests serves its app files from a static bucket.
 - [0025](0025-published-bundle-files-under-a-secret-path.md) A published frozen bundle loads its files from the static bucket under a secret path.
 - [0026](0026-extensions-add-media-schemes-a-key-and-checks.md) An extension package adds to the deck format its media schemes, its frontmatter key and its checks.
+- [0027](0027-freezing-a-deck-in-two-gestures.md) A deck is frozen in two gestures, and the freeze and the unfreeze are the one way a request changes its frozen state.

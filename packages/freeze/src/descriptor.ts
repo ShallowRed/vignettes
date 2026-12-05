@@ -92,7 +92,7 @@ export function buildFreezeDescriptor(
     },
     {
       id: 'flip-lifecycle',
-      description: `Set lifecycle 'frozen' and frozenBundle '${bundle}' on the deck '${slug}'`,
+      description: `Freeze the deck with: vignettes freeze ${slug} --bundle ${bundle}`,
       enabled: true,
     },
   ]
