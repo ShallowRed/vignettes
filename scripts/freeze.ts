@@ -15,7 +15,7 @@
  * Storybook is copied into the bundle so the embeds keep rendering.
  *
  * Usage: node scripts/freeze.ts <alias> [--storybook <dir>] [--theme <name>]
- *                               [--dry-run] [--no-upload] [--replace] [--db <path>]
+ *                               [--dry-run] [--no-upload] [--db <path>]
  *        node scripts/freeze.ts --pull <slug> [--replace] [--storybook <dir>]
  *                               [--theme <name>] [--dry-run] [--no-upload]
  */
@@ -93,11 +93,15 @@ export interface FreezeArgs {
 }
 
 const USAGE = [
-  'Usage: node scripts/freeze.ts <alias> [--storybook <dir>] [--theme <name>] [--dry-run] [--no-upload] [--replace] [--db <path>]',
+  'Usage: node scripts/freeze.ts <alias> [--storybook <dir>] [--theme <name>] [--dry-run] [--no-upload] [--db <path>]',
   '       node scripts/freeze.ts --pull <slug> [--replace] [--storybook <dir>] [--theme <name>] [--dry-run] [--no-upload]',
 ].join('\n')
 
-/** Read the arguments of the task; an unknown flag, or an alias given with `--pull` or without it, throws the usage. */
+/**
+ * Read the arguments of the task; an unknown flag, an alias given with `--pull`
+ * or without it, and `--replace` without `--pull`, which reads the state of the
+ * deck on its instance, throw the usage.
+ */
 export function readFreezeArgs(args: string[]): FreezeArgs {
   let parsed
   try {
@@ -120,7 +124,7 @@ export function readFreezeArgs(args: string[]): FreezeArgs {
   }
   const { values, positionals } = parsed
   const [alias, ...extra] = positionals
-  if (extra.length || Boolean(values.pull) === Boolean(alias) || (values.pull && values.db))
+  if (extra.length || Boolean(values.pull) === Boolean(alias) || (values.pull && values.db) || (values.replace && !values.pull))
     throw new Error(USAGE)
   return {
     pull: values.pull,
@@ -262,7 +266,7 @@ export interface DatabaseDeps {
 /** The deck of the local database, as the task reads it without `--pull`. */
 export async function freezeFromDatabase(
   root: string,
-  { alias, dbFile, storybookDir, themeOverride, dryRun, noUpload, replace }: FreezeArgs & { alias: string },
+  { alias, dbFile, storybookDir, themeOverride, dryRun, noUpload }: FreezeArgs & { alias: string },
   env: Env,
   deps: DatabaseDeps,
 ) {
@@ -311,7 +315,7 @@ export async function freezeFromDatabase(
     provenance: { storybook: frontmatter.storybook ?? null, gitCommit: gitCommit(root) },
     upload: noUpload
       ? undefined
-      : (bundle, dir) => deps.node(['scripts/upload-frozen.js', bundle, '--dir', dir, ...(replace ? ['--replace'] : [])]),
+      : (bundle, dir) => deps.node(['scripts/upload-frozen.js', bundle, '--dir', dir]),
   })
 
   if (noUpload)

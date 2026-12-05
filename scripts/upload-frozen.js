@@ -11,7 +11,8 @@
  * removes the files of the previous publication, which open tabs still load.
  *
  * A bundle of the same name that holds another text stops the upload, unless
- * `--replace`, which removes it first and keeps its publication mark.
+ * `--replace`, which removes it first and keeps its publication mark; it takes
+ * a bundle read on its instance with `mise run freeze -- --pull`.
  *
  * Usage: node scripts/upload-frozen.js <alias> [--dir <path>] [--dry-run] [--revoke] [--replace]
  */
@@ -35,6 +36,7 @@ import {
   parsePublicationMark,
   PUBLICATION_MARK,
   publishedKey,
+  publishedPrefix,
   secretPathOf,
   STATIC_S3_ENV_PREFIX,
   staticBase,
@@ -135,7 +137,7 @@ export async function makeRoomForBundle(client, bucket, bundle, slug, raw, { rep
 
 /** Why a bundle in place stops the upload. */
 export function otherBundle(bundle) {
-  return `the private bucket holds another bundle under ${frozenObjectKey(bundle)}/, of another text or another deck, perhaps served by an instance that shares the bucket: run again with --replace to overwrite it`
+  return `the private bucket holds another bundle under ${frozenObjectKey(bundle)}/, of another text or another deck, perhaps served by an instance that shares the bucket: overwrite it with --replace, for a bundle built with mise run freeze -- --pull <slug>`
 }
 
 /** Remove the objects under a prefix, except the keys kept; a key S3 did not delete fails the removal. */
@@ -155,12 +157,17 @@ async function deleteUnder(client, bucket, prefix, { keep = [], label }) {
 
 /**
  * Refuse a bundle built from the deck of another instance than `VIGNETTES_REMOTE`:
- * its provenance names the instance it was read on.
+ * its provenance names the instance it was read on. `replace` overwrites a
+ * bundle in place only for a bundle read on its instance, whose task compared
+ * the deck there.
  */
-export function checkProvenance(dir, env) {
+export function checkProvenance(dir, env, { replace = false } = {}) {
   const provenance = readProvenance(dir)
-  if (!provenance?.instance)
+  if (!provenance?.instance) {
+    if (replace)
+      throw new Error('--replace overwrites a bundle in place only for a bundle read on its instance: build it with mise run freeze -- --pull <slug> --replace')
     return
+  }
   const remote = env.VIGNETTES_REMOTE?.trim().replace(/\/$/, '')
   if (provenance.instance !== remote)
     throw new Error(`the bundle was built from ${provenance.instance}, and VIGNETTES_REMOTE names ${remote || 'no instance'}: upload it with the profile of ${provenance.instance}`)
@@ -261,8 +268,8 @@ export async function uploadBundle({ alias, files, privateBucket, privateClient,
     // The previous publication stays for the tabs open on it, unless revoked.
     const kept = revoke ? [] : previous.slice(-1)
     for (const path of [...previous, ...unfinished].filter(path => !kept.includes(path)))
-      await deleteUnder(staticClient, publication.bucket.bucket, `frozen/${path}/`, { label: 'static bucket' })
-    await writeMark(privateClient, privateBucket, alias, { base: `${publication.base}/frozen/${secretPath}/`, previous: kept, pending: [] })
+      await deleteUnder(staticClient, publication.bucket.bucket, publishedPrefix(path), { label: 'static bucket' })
+    await writeMark(privateClient, privateBucket, alias, { base: `${publication.base}/${publishedPrefix(secretPath)}`, previous: kept, pending: [] })
     return progress
   }
   catch (error) {
@@ -292,7 +299,7 @@ async function main() {
   }
 
   const config = frozenS3ConfigFromEnv(process.env)
-  checkProvenance(dir, process.env)
+  checkProvenance(dir, process.env, { replace })
   const publication = publicationTarget(process.env, { upload: !dryRun })
   const files = await bundleFiles(dir)
   const totalBytes = files.reduce((n, f) => n + statSync(f.path).size, 0)

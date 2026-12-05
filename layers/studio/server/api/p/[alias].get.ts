@@ -1,5 +1,6 @@
 import { isFrozen } from '#shared/presentations'
 import { resolveDeck } from '@vignettes/core/deck'
+import { bundleDeckDir } from '@vignettes/freeze/descriptor'
 import { gateDeckAccess, gateOptionsOf } from '../../utils/access'
 import { deckDirectory, publishedSource } from '../../utils/sources'
 
@@ -42,7 +43,7 @@ export default defineEventHandler(async (event) => {
     const bundle = entry.frozenBundle ?? entry.slug
     return {
       lifecycle: entry.lifecycle,
-      frozenUrl: `/frozen/${bundle}/slides/${entry.slug}--standalone/`,
+      frozenUrl: `/frozen/${bundle}/slides/${bundleDeckDir(entry.slug)}/`,
       content: '',
     }
   }

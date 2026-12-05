@@ -196,6 +196,11 @@ describe('checkProvenance', () => {
   it('lets through a bundle built from the local database, which names no instance', () => {
     expect(() => checkProvenance(built({ gitCommit: 'abc1234' }), { VIGNETTES_REMOTE: 'https://vignettes.example.org' })).not.toThrow()
   })
+
+  it('refuses --replace for a bundle built from the local database, and lets it for a bundle read on its instance', () => {
+    expect(() => checkProvenance(built({ gitCommit: 'abc1234' }), {}, { replace: true })).toThrow(/--pull <slug> --replace/)
+    expect(() => checkProvenance(built({ instance: 'https://csplab.example.org' }), { VIGNETTES_REMOTE: 'https://csplab.example.org' }, { replace: true })).not.toThrow()
+  })
 })
 
 describe('makeRoomForBundle', () => {

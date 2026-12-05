@@ -258,15 +258,15 @@ describe('freezeFromInstance', () => {
       priv.objects['frozen/bilan-2026/source/bilan.md'] = 'un texte écrit pendant la construction'
       return fakeBuild(run)
     }
-    await expect(freezeFromInstance(options(), deps({ private: priv, build }))).rejects.toThrow(/another bundle[^\n]*--replace to overwrite it$/)
+    await expect(freezeFromInstance(options(), deps({ private: priv, build }))).rejects.toThrow(/another bundle[^\n]*overwrite it with --replace/)
     expect(priv.writes()).toEqual([])
   })
 })
 
 describe('readFreezeArgs', () => {
   it('reads the alias of a deck of the local database, or the slug of --pull', () => {
-    expect(readFreezeArgs(['bilan-2026', '--replace'])).toMatchObject({ alias: 'bilan-2026', replace: true })
-    expect(readFreezeArgs(['--pull', 'bilan', '--theme', 'dsfr'])).toMatchObject({ pull: 'bilan', themeOverride: 'dsfr', alias: undefined })
+    expect(readFreezeArgs(['bilan-2026'])).toMatchObject({ alias: 'bilan-2026', replace: false })
+    expect(readFreezeArgs(['--pull', 'bilan', '--theme', 'dsfr', '--replace'])).toMatchObject({ pull: 'bilan', themeOverride: 'dsfr', alias: undefined, replace: true })
   })
 
   it('refuses an alias given with --pull, and a command with neither', () => {
@@ -276,6 +276,10 @@ describe('readFreezeArgs', () => {
 
   it('refuses an unknown flag', () => {
     expect(() => readFreezeArgs(['bilan-2026', '--staging'])).toThrow(/Usage/)
+  })
+
+  it('refuses --replace without --pull, which reads the state of the deck on its instance', () => {
+    expect(() => readFreezeArgs(['bilan-2026', '--replace'])).toThrow(/Usage/)
   })
 })
 
@@ -301,7 +305,7 @@ describe('freezeFromDatabase', () => {
     expect(existsSync(join(root, 'absent.db'))).toBe(false)
   })
 
-  it('passes --replace to the upload of the built bundle', async () => {
+  it('uploads the built bundle with upload-frozen.js', async () => {
     const node: string[][] = []
     const deps: DatabaseDeps = {
       build: async (run) => {
@@ -311,7 +315,7 @@ describe('freezeFromDatabase', () => {
       },
       node: args => node.push(args),
     }
-    await freezeFromDatabase(root, { ...flags, replace: true, alias: 'bilan-2026', dbFile: await localDatabase() }, { PATH: '/usr/bin' }, deps)
-    expect(node).toEqual([['scripts/upload-frozen.js', 'bilan-2026', '--dir', expect.any(String), '--replace']])
+    await freezeFromDatabase(root, { ...flags, alias: 'bilan-2026', dbFile: await localDatabase() }, { PATH: '/usr/bin' }, deps)
+    expect(node).toEqual([['scripts/upload-frozen.js', 'bilan-2026', '--dir', expect.any(String)]])
   })
 })
