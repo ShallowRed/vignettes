@@ -38,8 +38,19 @@ export function pageSource(path: string): string {
   return readFileSync(dir, 'utf8')
 }
 
+const parsed = new Map<string, Promise<string[]>>()
+
 /** The ids MDC gives the headings of a page, which the documentation site renders. */
-export async function anchors(source: string): Promise<string[]> {
+export function anchors(source: string): Promise<string[]> {
+  let ids = parsed.get(source)
+  if (!ids) {
+    ids = headingIds(source)
+    parsed.set(source, ids)
+  }
+  return ids
+}
+
+async function headingIds(source: string): Promise<string[]> {
   const ids: string[] = []
   const visit = (node: MDCNode) => {
     if (node.type === 'element') {
