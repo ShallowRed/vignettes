@@ -223,7 +223,9 @@
       "layoutUnknownSchemeShort": "Ligne {line} : schéma d'adresse inconnu"
     },
     "properties": {
-      "inText": "Modifiez cet attribut dans le texte.",
+      "others": "Autres attributs ({count})",
+      "fewer": "Masquer les autres attributs",
+      "inTextList": "À modifier dans le texte :",
       "open": "Propriétés",
       "none": "Placez le curseur dans un composant ou une annotation pour régler ses attributs."
     },
