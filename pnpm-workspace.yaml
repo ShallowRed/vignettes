@@ -29,6 +29,7 @@ auditConfig:
     - GHSA-72fp-85cc-g945
     - GHSA-xm6h-2993-3ch9
     - GHSA-9hmx-4f52-v64x
+    - GHSA-9239-v992-p74f
 
 catalogMode: prefer
 
@@ -53,6 +54,8 @@ overrides:
   # Nuxt imports the copy that @nuxt/icon resolves by its path, and Nitro turns
   # that path back into the package name only when the root copy is the same.
   '@iconify/utils@3': ^3.1.4
+  '@intlify/core@11': ^11.4.19
+  '@intlify/shared@11': ^11.4.19
   '@nuxt/devtools': ^3.4.4
   # The schema of the installed nuxt for every module: @nuxt/ui, @nuxt/fonts and
   # @nuxt/icon would otherwise keep 4.6.2, which GHSA-mjrq-cffv-q4qc affects.
@@ -103,6 +106,7 @@ overrides:
   unhead@3: ^3.4.3
   uuid@11: ^11.1.1
   vite@8: ^8.3.3
+  vue-i18n@11: ^11.4.19
   ws@8: ^8.23.0
   yaml@2: ^2.8.3
 
