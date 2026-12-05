@@ -5,8 +5,7 @@ import { useMutation } from '@pinia/colada'
 import { deckApi } from '../api'
 import { useCatalogCache } from '../composables/useCatalog'
 import { useDeckLinks } from '../composables/useDeckLinks'
-import { LIFECYCLE_ICONS } from '../utils/deck-lifecycle-actions'
-import { requestErrorMessage } from '../utils/request-error'
+import { LIFECYCLE_ICONS, lifecycleRefusalMessage } from '../utils/deck-lifecycle-actions'
 
 // Confirmation of a freeze, an archiving or an unfreeze, opened by the deck
 // menu through `useOverlay`. A refusal reads as the sentence of its code.
@@ -34,7 +33,7 @@ const { mutate: confirm, isLoading: pending } = useMutation({
   },
   onError(error: unknown) {
     toast.add({
-      title: requestErrorMessage(error, t('catalog.lifecycle.failed'), reason => t(`catalog.lifecycle.refusals.${reason}`)),
+      title: lifecycleRefusalMessage(error, t('catalog.lifecycle.failed'), t),
       icon: 'i-lucide-triangle-alert',
       color: 'error',
     })

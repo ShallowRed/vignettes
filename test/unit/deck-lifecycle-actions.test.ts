@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lifecycleActions } from '../../layers/studio/src/utils/deck-lifecycle-actions'
+import { lifecycleActions, lifecycleRefusalMessage } from '../../layers/studio/src/utils/deck-lifecycle-actions'
 
 describe('lifecycleActions', () => {
   it('offers the freeze and the archiving of a live deck that has an alias', () => {
@@ -25,5 +25,23 @@ describe('lifecycleActions', () => {
   it('offers nothing to an account that does not manage the catalog', () => {
     for (const lifecycle of ['live', 'frozen', 'archived'] as const)
       expect(lifecycleActions({ lifecycle, alias: 'demo' }, false)).toEqual([])
+  })
+})
+
+describe('lifecycleRefusalMessage', () => {
+  const t = ((key: string) => `sentence of ${key}`) as Parameters<typeof lifecycleRefusalMessage>[2]
+
+  it('reads a lifecycle refusal as the sentence of its code', () => {
+    const error = { statusCode: 409, data: { statusCode: 409, statusMessage: 'demo: no bundle', data: { reason: 'no-bundle' } } }
+    expect(lifecycleRefusalMessage(error, 'Save failed', t)).toBe('sentence of catalog.lifecycle.refusals.no-bundle')
+  })
+
+  it('keeps the server message for a reason outside the lifecycle refusals', () => {
+    const error = { data: { statusMessage: 'Too large', data: { reason: 'too-large' } } }
+    expect(lifecycleRefusalMessage(error, 'Save failed', t)).toBe('Too large')
+  })
+
+  it('falls back when the request got no answer', () => {
+    expect(lifecycleRefusalMessage({ message: 'Failed to fetch' }, 'Save failed', t)).toBe('Save failed')
   })
 })
