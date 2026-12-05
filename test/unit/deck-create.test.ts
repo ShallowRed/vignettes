@@ -60,6 +60,12 @@ describe('creating a deck from a template (POST /api/presentations)', () => {
   it('refuses a template that does not exist (400)', async () => {
     await expect(createDeck(owner({ body: { slug: 'x', title: 'X', template: 'missing' } }))).rejects.toMatchObject({ statusCode: 400 })
   })
+
+  it('refuses a slug that is the alias of another deck (409)', async () => {
+    await useDbContent().writer.save({ slug: 'talk', raw: '---\ntitle: Talk\n---\n\n# Talk\n', actor: 'boss', accessFromText: true })
+    await useDeckMeta().update('talk', { alias: 'bilan' })
+    await expect(createDeck(owner({ body: { slug: 'bilan', title: 'Bilan' } }))).rejects.toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
+  })
 })
 
 describe('importing a file at creation (POST /api/presentations)', () => {

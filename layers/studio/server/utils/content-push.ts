@@ -2,7 +2,7 @@ import type { DirectoryEntryNames } from '#shared/presentations'
 import type { ArchivedDeckAxes, ArchiveWrite, ContentArchive } from '../db/ports'
 import type { PublicationProblem } from './publication'
 import { isAccessPasswordHash } from '#shared/access/password-shape'
-import { bundleNameClash, isFrozen } from '#shared/presentations'
+import { aliasClash, bundleNameClash, isFrozen, slugClash } from '#shared/presentations'
 import { inFolder, prepareDeckWrite, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
 import { lifecycleConflict } from './deck-lifecycle'
 import { publicationRefusal, PublicationRefusedError } from './publication'
@@ -47,8 +47,9 @@ export interface PushResult {
  * from the frontmatter (status defaults to private, fail closed). A deck it
  * knows gets a new published version, and its title and theme follow the file,
  * access axes untouched, as a publish from the editor does. A created deck is
- * live. A registry entry sets the alias, refused (`name-taken`) when the
- * bundle name of the deck is already a name of another deck of the directory.
+ * live. A registry entry sets the alias. `name-taken` refuses an alias that is
+ * the slug, the alias or the bundle name of another deck, a bundle name already
+ * taken in the directory, and a created slug that is the alias of another deck.
  * A trashed deck, and a frozen or archived one, which the unfreeze makes
  * editable, are left out; an identical text changes nothing. A `folder` files
  * a created deck there, and the `project` key of the text takes that folder
@@ -60,6 +61,8 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
   // The names of the directory, trashed decks included, and the aliases this batch gives.
   const directory = new Map<string, DirectoryEntryNames>([...decks.values()].flatMap(deck =>
     deck.alias ? [[deck.slug, { slug: deck.slug, alias: deck.alias, frozenBundle: deck.frozenBundle ?? undefined }] as const] : []))
+  // The slugs of the archive, trashed decks included, and those this batch creates.
+  const slugs = new Set(decks.keys())
   const projects = new Set((await archive.projects()).map(project => project.slug))
   const results: PushResult[] = []
   const republished: Republished[] = []
@@ -88,6 +91,9 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
     results.push({ slug, action, folderMissing: project && !projects.has(project) ? project : null })
     if (action !== 'create' && action !== 'republish')
       continue
+    if (action === 'create' && slugClash([...directory.values()], slug))
+      throw lifecycleConflict('name-taken', slug)
+    slugs.add(slug)
     // The checks of a publish from the editor, its length limit included: the
     // collab room refuses a longer text.
     prepareDeckWrite({ slug, raw })
@@ -102,7 +108,8 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
       : { ...(title !== null && { title }), ...(theme !== null && { theme }) }
     if (registry) {
       const frozenBundle = row?.frozenBundle ?? undefined
-      if (bundleNameClash([...directory.values()], slug, frozenBundle ?? slug))
+      const entries = [...directory.values()]
+      if (aliasClash(entries, slugs, slug, registry.alias) || bundleNameClash(entries, slug, frozenBundle ?? slug))
         throw lifecycleConflict('name-taken', slug)
       directory.set(slug, { slug, alias: registry.alias, frozenBundle })
       axes.alias = registry.alias

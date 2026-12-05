@@ -238,7 +238,7 @@ export function pushActionMessage(action: PushAction, deck: DeckContext, ahead?:
     case 'conflict':
       return `Someone changed the draft of ${deck.slug} since this command read it: run the command again.`
     case 'exists':
-      return `The slug ${deck.slug} is taken on the instance: the deck is in the trash, is not shared with this account, or has an empty draft. Open ${deck.url} in the studio, or ask an owner.`
+      return `The slug ${deck.slug} is taken on the instance: another deck has it as its stable address, or the deck is in the trash, is not shared with this account, or has an empty draft. Open ${deck.url} in the studio, or ask an owner.`
     case 'digest-unchecked':
       return new CliError('digest-unchecked', deck.origin, deck.slug).message
     case 'forbidden':
