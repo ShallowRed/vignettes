@@ -87,6 +87,19 @@ export function createDeckMeta(db: Db): DeckMetaStore {
       return res.changes > 0
     },
 
+    async setLifecycle(slug, state, expected) {
+      const res = db.update(decks)
+        .set(state)
+        .where(and(
+          eq(decks.slug, slug),
+          isNull(decks.deletedAt),
+          eq(decks.lifecycle, expected.lifecycle),
+          expected.publishedVersion === undefined ? undefined : eq(decks.publishedVersionId, expected.publishedVersion),
+        ))
+        .run()
+      return res.changes > 0
+    },
+
     async softDelete(slug) {
       const res = db.update(decks)
         .set({ deletedAt: new Date() })

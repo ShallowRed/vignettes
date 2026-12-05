@@ -44,12 +44,39 @@ describe('the family fields of PATCH /api/admin/decks/:slug', () => {
   })
 })
 
-describe('the alias and the frozen bundle of PATCH /api/admin/decks/:slug', () => {
-  it('accepts only slugs', async () => {
-    for (const frozenBundle of ['..', '../.data', 'a/b', '.', 'talk\\..'])
-      await expect(patch('talk', { frozenBundle })).rejects.toMatchObject({ statusCode: 400 })
+describe('the alias and the lifecycle of PATCH /api/admin/decks/:slug', () => {
+  it('refuses the lifecycle and the frozen bundle, which the freeze and the unfreeze write', async () => {
+    await expect(patch('talk', { lifecycle: 'frozen' })).rejects.toMatchObject({ statusCode: 400 })
+    await expect(patch('talk', { frozenBundle: 'talk-2026' })).rejects.toMatchObject({ statusCode: 400 })
+    expect(await useDeckMeta().get('talk')).toMatchObject({ lifecycle: 'live', frozenBundle: undefined })
+  })
+
+  it('accepts only a slug as alias', async () => {
     await expect(patch('talk', { alias: '../probe' })).rejects.toMatchObject({ statusCode: 400 })
-    await expect(patch('talk', { frozenBundle: 'talk-2026', alias: 'talk_v2' })).resolves.toMatchObject({ frozenBundle: 'talk-2026', alias: 'talk_v2' })
+    await expect(patch('talk', { alias: 'talk_v2' })).resolves.toMatchObject({ alias: 'talk_v2' })
+  })
+
+  it('refuses to change the alias of a frozen or archived deck', async () => {
+    await patch('talk', { alias: 'talk' })
+    for (const lifecycle of ['frozen', 'archived'] as const) {
+      await useDeckMeta().update('talk', { lifecycle })
+      for (const alias of ['talk-v2', null])
+        await expect(patch('talk', { alias })).rejects.toMatchObject({ statusCode: 409, data: { reason: 'frozen' } })
+      await expect(patch('talk', { alias: 'talk', status: 'private' })).resolves.toMatchObject({ alias: 'talk', status: 'private' })
+    }
+  })
+
+  it('refuses an alias that brings into the directory a bundle name another deck answers to, trashed or not', async () => {
+    await patch('other', { alias: 'talk' })
+    await expect(patch('talk', { alias: 'talk-v2' })).rejects.toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
+    await patch('other', { alias: null })
+    await expect(patch('talk', { alias: 'talk-v2' })).resolves.toMatchObject({ alias: 'talk-v2' })
+
+    await useDbContent().writer.save({ slug: 'old', raw: '---\ntitle: Old\n---\n\n# Old\n', actor: 'boss', accessFromText: true })
+    await useDeckMeta().update('old', { alias: 'old', frozenBundle: 'other' })
+    await useDeckMeta().softDelete('old')
+    await expect(patch('other', { alias: 'other-alias' })).rejects.toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
+    expect((await useDeckMeta().get('other'))?.alias).toBeUndefined()
   })
 })
 
@@ -149,7 +176,7 @@ describe('the variants the viewer route offers', () => {
     await useDeckMeta().softDelete('talk')
     await expect(viewer(owner({ params: { slug: 'talk' } }))).resolves.toEqual({ canEdit: false, signedIn: true, publicDeck: false, variants: [] })
     await useDeckMeta().restore('talk')
-    await patch('talk', { lifecycle: 'frozen' })
+    await useDeckMeta().update('talk', { lifecycle: 'frozen' })
     await expect(viewer(owner({ params: { slug: 'talk' } }))).resolves.toMatchObject({ canEdit: false })
   })
 })

@@ -1,6 +1,7 @@
-import { DeckMetaPatchSchema, familyFolder, replacementLoops } from '#shared/presentations'
+import { bundleNameClash, DeckMetaPatchSchema, familyFolder, isFrozen, replacementLoops } from '#shared/presentations'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { assertPrivileged } from '../../../utils/access'
+import { lifecycleConflict, otherDirectoryNames } from '../../../utils/deck-lifecycle'
 import { hashAccessPassword } from '../../../utils/password'
 import { securityLog } from '../../../utils/security-log'
 import { useDeckMeta, useProjectStore } from '../../../utils/sources'
@@ -29,11 +30,23 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: `Invalid patch: ${parsed.error.issues.map(i => i.path.join('.') || i.message).join(', ')}` })
   }
 
+  const deck = await useDeckMeta().get(slug)
+
+  // The alias leads `/p/` to the bundle of a frozen deck, and brings the
+  // bundle name of the deck into the directory, where it must stay unique.
+  const { alias } = parsed.data
+  if (alias !== undefined && alias !== (deck?.alias ?? null)) {
+    if (deck && isFrozen(deck))
+      throw lifecycleConflict('frozen')
+    if (alias && bundleNameClash(await otherDirectoryNames(slug), slug, deck?.frozenBundle ?? slug))
+      throw lifecycleConflict('name-taken')
+  }
+
   // A deck filed under a slug with no folder would show as a folder nobody can
   // manage. A deck already there, published before its folder was created,
   // keeps it: the refusal is for a move.
   if (parsed.data.project && !await useProjectStore().isLive(parsed.data.project)
-    && (await useDeckMeta().get(slug))?.project !== parsed.data.project) {
+    && deck?.project !== parsed.data.project) {
     throw createError({ statusCode: 400, statusMessage: `No folder "${parsed.data.project}"` })
   }
 

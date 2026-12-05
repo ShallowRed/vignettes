@@ -19,6 +19,8 @@ export interface FreezeOptions {
   theme?: string
   /** Built Storybook to embed, when the deck holds story embeds. */
   storybookDir?: string
+  /** Whether `freezeDeck` uploads the bundle; true by default. */
+  upload?: boolean
 }
 
 export interface FreezeStep {
@@ -40,6 +42,8 @@ export interface FreezeDescriptor {
   deckDir: string
   /** Public URL the alias resolves to once frozen. */
   servedUrl: string
+  /** The command that freezes the deck on its instance once the bundle is published. */
+  freezeCommand: string
   embedsStorybook: boolean
   steps: FreezeStep[]
 }
@@ -68,6 +72,7 @@ export function buildFreezeDescriptor(
   }
   const baseUrl = `/frozen/${bundle}/`
   const embedsStorybook = Boolean(options.storybookDir)
+  const freezeCommand = `npx vignettes freeze ${slug} --bundle ${bundle}`
 
   const steps: FreezeStep[] = [
     {
@@ -88,11 +93,11 @@ export function buildFreezeDescriptor(
     {
       id: 'upload-bundle',
       description: `Upload it to the bucket under frozen/${bundle}/`,
-      enabled: true,
+      enabled: options.upload ?? true,
     },
     {
       id: 'flip-lifecycle',
-      description: `Set lifecycle 'frozen' and frozenBundle '${bundle}' on the deck '${slug}'`,
+      description: `Freeze the deck with: ${freezeCommand}`,
       enabled: true,
     },
   ]
@@ -107,6 +112,7 @@ export function buildFreezeDescriptor(
     hostDir: `${DEFAULT_FROZEN_HOST_DIR}/${bundle}`,
     deckDir,
     servedUrl: `${baseUrl}slides/${deckDir}/`,
+    freezeCommand,
     embedsStorybook,
     steps,
   }

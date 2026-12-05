@@ -2,7 +2,7 @@ import type { MediaRefusal } from '@vignettes/core/media'
 import type { Base, DeckState } from '../files.ts'
 import type { AheadContext, DeckContext } from '../messages.ts'
 import type { ExitCode } from '../output.ts'
-import type { DeckOutcome, FailedAnswer, PlannedAction, PushAction, PushProblemCode, RemoteCase, RemoteDraft } from '../push-plan.ts'
+import type { DeckOutcome, PlannedAction, PushAction, PushProblemCode, RemoteCase, RemoteDraft } from '../push-plan.ts'
 import type { DeckAnswer, RemoteCall } from '../remote.ts'
 import type { Storage } from '../storage.ts'
 import type { CommandRun } from '../usage.ts'
@@ -18,7 +18,7 @@ import { baseOf, deckFolder, readState, STATE_FILE, writeBase, writeReplacedCopy
 import { readLocalDeck, withCheckProblems } from '../local-deck.ts'
 import { bodyTooLargeMessage, CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
-import { ACTION_EXIT_CODES, canCreateDeckIn, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, requestBudget, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
+import { ACTION_EXIT_CODES, canCreateDeckIn, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, refusalReason, requestBudget, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
 import { callDeckRoute, callInstance, IMAGE_TIMEOUT_MS } from '../remote.ts'
 import { checkSlugs } from '../slugs.ts'
 import { resolveTarget } from '../target.ts'
@@ -94,12 +94,6 @@ function folderOf(file: string, raw: string, option: string | undefined): string
   if (option && project && option !== project)
     throw new CliError('folder-differs', file, option, project)
   return option || project
-}
-
-/** The `data.reason` of a refused upload, when it is one of `MEDIA_REFUSALS`. */
-function mediaRefusal(failure: FailedAnswer): MediaRefusal | undefined {
-  const reason = failure.kind === 'status' && typeof failure.data === 'object' && failure.data !== null ? (failure.data as { reason?: unknown }).reason : undefined
-  return MEDIA_REFUSALS.find(refusal => refusal === reason)
 }
 
 const writeText = ({ method, path }: { method: string, path: string }) => `${method} ${path}`
@@ -345,7 +339,7 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
     form.append('file', new Blob([image.data as Uint8Array<ArrayBuffer>], { type: image.type }), image.name)
     const uploaded = await callDeckRoute(UPLOAD_MEDIA, call, { query: `deck=${encodeURIComponent(slug)}`, form, timeout: IMAGE_TIMEOUT_MS })
     if (!uploaded.ok)
-      return failure(deckOutcome('image', uploaded.failure), uploaded.detail, image.path, mediaRefusal(uploaded.failure))
+      return failure(deckOutcome('image', uploaded.failure), uploaded.detail, image.path, refusalReason(uploaded.failure, MEDIA_REFUSALS))
     if (uploaded.answer.src !== `/media/${image.name}`) {
       const error = new CliError('media-name-differs')
       return done('stopped', { error: { code: error.code, message: error.message } }, EXIT_CODES.instance, true)

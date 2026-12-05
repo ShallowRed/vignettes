@@ -46,6 +46,8 @@ export const TOKEN_ROUTES: TokenRoute[] = [
   { method: 'POST', path: '/api/presentations', scope: 'write' },
   { method: 'PUT', path: '/api/presentations/:slug', scope: 'write' },
   { method: 'POST', path: '/api/presentations/:slug/publish', scope: 'write' },
+  { method: 'POST', path: '/api/presentations/:slug/freeze', scope: 'write' },
+  { method: 'POST', path: '/api/presentations/:slug/unfreeze', scope: 'write' },
   { method: 'POST', path: '/api/media', scope: 'write' },
   { method: 'POST', path: '/api/content/push', scope: 'write' },
   { method: 'POST', path: '/api/content/theme-rename', scope: 'write' },

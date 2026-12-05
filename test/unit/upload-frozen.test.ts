@@ -1,8 +1,10 @@
+import type { Command } from './helpers/fake-bucket'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { bundleFiles, publicationTarget, uploadBundle } from '../../scripts/upload-frozen.js'
+import { builtText, bundleFiles, bundleInPlace, checkProvenance, makeRoomForBundle, publicationTarget, uploadBundle } from '../../scripts/upload-frozen.js'
+import { fakeBucket as bucket } from './helpers/fake-bucket'
 
 // The files of a frozen bundle, as `scripts/freeze.ts` lays them out.
 async function bundle() {
@@ -24,36 +26,6 @@ async function bundle() {
     writeFileSync(join(dir, path), path)
   }
   return bundleFiles(dir)
-}
-
-interface Command { bucket: string, name: string, key?: string, contentType?: string, cacheControl?: string }
-
-/** An S3 bucket that records each command in a log shared by the buckets of a test. */
-function bucket(name: string, log: Command[], objects: Record<string, string> = {}, { keepOnDelete = false } = {}) {
-  return {
-    objects,
-    send: async (command: { constructor: { name: string }, input: any }) => {
-      const { input } = command
-      const kind = command.constructor.name
-      log.push({ bucket: name, name: kind, key: input.Key ?? input.Prefix, contentType: input.ContentType, cacheControl: input.CacheControl })
-      if (kind === 'GetObjectCommand') {
-        if (!(input.Key in objects))
-          throw Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' })
-        return { Body: { transformToString: async () => objects[input.Key] } }
-      }
-      if (kind === 'PutObjectCommand')
-        objects[input.Key] = typeof input.Body === 'string' ? input.Body : 'file'
-      if (kind === 'ListObjectsV2Command')
-        return { Contents: Object.keys(objects).filter(key => key.startsWith(input.Prefix)).map(Key => ({ Key })) }
-      if (kind === 'DeleteObjectsCommand') {
-        if (keepOnDelete)
-          return { Errors: [{ Key: input.Delete.Objects[0].Key, Code: 'AccessDenied' }] }
-        for (const { Key } of input.Delete.Objects)
-          delete objects[Key]
-      }
-      return {}
-    },
-  }
 }
 
 const S1 = 'a'.repeat(22)
@@ -167,8 +139,19 @@ describe('publicationTarget', () => {
     NUXT_APP_CDN_URL: 'https://instance-static.s3.fr-par.scw.cloud/',
   }
 
-  it('publishes nothing without the publication key', () => {
-    expect(publicationTarget({ NUXT_STATIC_S3_BUCKET: 'instance-static' })).toBeUndefined()
+  it('publishes nothing without the publication key on an instance without a static bucket', () => {
+    expect(publicationTarget({})).toBeUndefined()
+  })
+
+  it('refuses an upload without the publication key to an instance that has a static bucket, and lets a dry run through', () => {
+    const instance = { NUXT_STATIC_S3_BUCKET: 'instance-static', NUXT_APP_CDN_URL: env.NUXT_APP_CDN_URL }
+    expect(() => publicationTarget(instance)).toThrow(/needs the publication key/)
+    expect(publicationTarget(instance, { upload: false })).toBeUndefined()
+  })
+
+  it('refuses a static bucket without its address, and the reverse', () => {
+    expect(() => publicationTarget({ NUXT_STATIC_S3_BUCKET: 'instance-static' }, { upload: false })).toThrow(/go together/)
+    expect(() => publicationTarget({ NUXT_APP_CDN_URL: env.NUXT_APP_CDN_URL }, { upload: false })).toThrow(/go together/)
   })
 
   it('writes to the static bucket of the instance with the publication key', () => {
@@ -178,8 +161,102 @@ describe('publicationTarget', () => {
     })
   })
 
-  it('refuses the publication key without the bucket or the address of the static bucket', () => {
-    expect(() => publicationTarget({ ...env, NUXT_APP_CDN_URL: '' })).toThrow(/NUXT_APP_CDN_URL/)
-    expect(() => publicationTarget({ ...env, NUXT_STATIC_S3_BUCKET: '' })).toThrow(/NUXT_STATIC_S3_BUCKET/)
+  it('refuses the publication key without the static bucket of the instance', () => {
+    expect(() => publicationTarget({ ...env, NUXT_APP_CDN_URL: '', NUXT_STATIC_S3_BUCKET: '' })).toThrow(/NUXT_STATIC_S3_BUCKET/)
+    expect(() => publicationTarget({ ...env, NUXT_APP_CDN_URL: 'http://instance-static.example.org' })).toThrow(/https NUXT_APP_CDN_URL/)
+  })
+})
+
+describe('bundleInPlace', () => {
+  it('tells an empty place, the same text, and the bundle of another text or another deck apart', async () => {
+    const log: Command[] = []
+    expect(await bundleInPlace(bucket('private', log), 'p', 'talk', 'talk', 'text')).toBe('none')
+    expect(await bundleInPlace(bucket('private', log, { 'frozen/talk/source/talk.md': 'text' }), 'p', 'talk', 'talk', 'text')).toBe('same')
+    expect(await bundleInPlace(bucket('private', log, { 'frozen/talk/source/talk.md': 'older text' }), 'p', 'talk', 'talk', 'text')).toBe('other')
+    expect(await bundleInPlace(bucket('private', log, { 'frozen/talk/source/other.md': 'text' }), 'p', 'talk', 'talk', 'text')).toBe('other')
+    expect(await bundleInPlace(bucket('private', log, { 'frozen/talk-2/source/talk.md': 'text' }), 'p', 'talk', 'talk', 'text')).toBe('none')
+  })
+})
+
+describe('checkProvenance', () => {
+  function built(provenance: Record<string, unknown>) {
+    const dir = mkdtempSync(join(tmpdir(), 'upload-frozen-'))
+    mkdirSync(join(dir, 'source'))
+    writeFileSync(join(dir, 'source', 'provenance.json'), JSON.stringify(provenance))
+    return dir
+  }
+
+  it('refuses a bundle read on another instance than VIGNETTES_REMOTE', () => {
+    const dir = built({ instance: 'https://csplab.example.org' })
+    expect(() => checkProvenance(dir, { VIGNETTES_REMOTE: 'https://vignettes.example.org' })).toThrow(/built from https:\/\/csplab.example.org/)
+    expect(() => checkProvenance(dir, {})).toThrow(/no instance/)
+    expect(() => checkProvenance(dir, { VIGNETTES_REMOTE: 'https://csplab.example.org/' })).not.toThrow()
+  })
+
+  it('lets through a bundle built from the local database, which names no instance', () => {
+    expect(() => checkProvenance(built({ gitCommit: 'abc1234' }), { VIGNETTES_REMOTE: 'https://vignettes.example.org' })).not.toThrow()
+  })
+})
+
+describe('makeRoomForBundle', () => {
+  const mark = 'frozen/talk/static-base'
+
+  it('leaves an empty place and the same text as they are', async () => {
+    const log: Command[] = []
+    await expect(makeRoomForBundle(bucket('private', log), 'p', 'talk', 'talk', 'text')).resolves.toBe('none')
+    await expect(makeRoomForBundle(bucket('private', log, { 'frozen/talk/source/talk.md': 'text' }), 'p', 'talk', 'talk', 'text')).resolves.toBe('same')
+    expect(log.filter(command => command.name === 'DeleteObjectsCommand')).toEqual([])
+  })
+
+  it('refuses another bundle in place without replace, and removes it except its mark with replace', async () => {
+    const objects = { 'frozen/talk/source/other.md': 'text', 'frozen/talk/index.html': '<html>', [mark]: '{}' }
+    const priv = bucket('private', [], objects)
+    await expect(makeRoomForBundle(priv, 'p', 'talk', 'talk', 'text')).rejects.toThrow(/--replace/)
+    expect(priv.writes()).toEqual([])
+    await makeRoomForBundle(priv, 'p', 'talk', 'talk', 'text', { replace: true })
+    expect(Object.keys(priv.objects)).toEqual([mark])
+  })
+
+  it('refuses a bundle whose text is unknown', async () => {
+    await expect(makeRoomForBundle(bucket('private', [], { [mark]: '{}', 'frozen/talk/index.html': '<html>' }), 'p', 'talk', 'talk', undefined)).rejects.toThrow(/--replace/)
+  })
+
+  it('compares the bundle in place with the text of the built bundle, read from its provenance', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'upload-frozen-'))
+    mkdirSync(join(dir, 'source'))
+    writeFileSync(join(dir, 'source', 'provenance.json'), JSON.stringify({ slug: 'talk-2026' }))
+    writeFileSync(join(dir, 'source', 'talk-2026.md'), 'text')
+    const { slug, raw } = builtText(dir, 'talk')
+    expect({ slug, raw }).toEqual({ slug: 'talk-2026', raw: 'text' })
+    const priv = bucket('private', [], { 'frozen/talk/source/talk-2026.md': 'text' })
+    await expect(makeRoomForBundle(priv, 'p', 'talk', slug, raw)).resolves.toBe('same')
+  })
+
+  it('lets the same command resume an upload that stopped, without --replace', async () => {
+    const files = await bundle()
+    const objects: Record<string, string> = {}
+    // The fake bucket stores a file as `file`; the first put is the pending mark, the second the text.
+    const text = 'file'
+    for (const failAt of [2, 3]) {
+      let puts = 0
+      const flaky = bucket('private', [], objects)
+      const send = flaky.send
+      flaky.send = async (command) => {
+        if (command.constructor.name === 'PutObjectCommand' && ++puts === failAt)
+          throw new Error('network')
+        return send(command)
+      }
+      await makeRoomForBundle(flaky, 'p', 'talk', 'talk', text)
+      await expect(uploadBundle({ alias: 'talk', files, privateBucket: 'p', privateClient: flaky, publication, staticClient: bucket('static', []), secretPath: S1, log: silent })).rejects.toThrow(/network/)
+      expect(Object.keys(objects)).toEqual(failAt === 2 ? ['frozen/talk/static-base'] : ['frozen/talk/static-base', 'frozen/talk/source/talk.md'])
+      await expect(makeRoomForBundle(bucket('private', [], objects), 'p', 'talk', 'talk', text)).resolves.toBe(failAt === 2 ? 'none' : 'same')
+    }
+    await uploadBundle({ alias: 'talk', files, privateBucket: 'p', privateClient: bucket('private', [], objects), publication, staticClient: bucket('static', []), secretPath: S2, log: silent })
+    expect(objects['frozen/talk/source/talk.md']).toBe('file')
+  })
+
+  it('fails when the private bucket keeps files it was asked to delete', async () => {
+    const priv = bucket('private', [], { 'frozen/talk/source/other.md': 'text' }, { keepOnDelete: true })
+    await expect(makeRoomForBundle(priv, 'p', 'talk', 'talk', 'text', { replace: true })).rejects.toThrow(/private bucket kept 1 files of frozen\/talk\//)
   })
 })

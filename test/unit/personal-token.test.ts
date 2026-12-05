@@ -90,6 +90,12 @@ describe('token rules', () => {
     expect(mintToken().secret).not.toBe(secret)
   })
 
+  it('freezes and unfreezes a deck with a write token, and keeps the metadata patch out of reach', () => {
+    for (const path of ['/api/presentations/:slug/freeze', '/api/presentations/:slug/unfreeze'])
+      expect(TOKEN_ROUTES).toContainEqual({ method: 'POST', path, scope: 'write' })
+    expect(TOKEN_ROUTES.map(route => route.path)).not.toContain('/api/admin/decks/:slug')
+  })
+
   it('lists routes that exist in server/api and server/routes', () => {
     const server = join(process.cwd(), 'layers/studio/server')
     for (const route of TOKEN_ROUTES) {

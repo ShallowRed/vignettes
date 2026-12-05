@@ -4,6 +4,7 @@ import type { ComponentExample } from '@vignettes/core/deck'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
+import { CHART_COMPONENTS } from '@vignettes/charts/components'
 import { BUILT_IN_COMPONENTS, componentAttributeIssues, DECK_ANNOTATIONS, exampleOpening, exampleSource, malformedAttributeMentions, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, RevealConfigSchema, unclosedBlocks } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
@@ -134,7 +135,7 @@ async function anchors(source: string): Promise<string[]> {
 describe('documentation addresses', () => {
   it('point to a heading of a page of the documentation site', async () => {
     const paths = [
-      ...[...BUILT_IN_COMPONENTS, ...SCHEMA_COMPONENTS, ...STORYBOOK_COMPONENTS, ...DECK_ANNOTATIONS].flatMap(entry => entry.docs ?? []),
+      ...[...BUILT_IN_COMPONENTS, ...SCHEMA_COMPONENTS, ...STORYBOOK_COMPONENTS, ...CHART_COMPONENTS, ...DECK_ANNOTATIONS].flatMap(entry => entry.docs ?? []),
       ...Object.values(DOCS_SECTIONS),
     ]
     for (const docs of paths) {
@@ -142,6 +143,21 @@ describe('documentation addresses', () => {
       const source = pageSource(path!)
       if (anchor)
         expect(await anchors(source), docs).toContain(anchor)
+    }
+  })
+
+  it('of the links between the pages of the site point to a page and a heading', async () => {
+    const content = join(import.meta.dirname, '../../site/content')
+    const files = readdirSync(content, { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.md'))
+    // A Markdown link, or the `to` of a card or a button of the pages.
+    const link = /(?:\]\(|\bto[=:]\s*"?)\/docs(\/[^)\s"#]*)?(?:#([^)\s"]+))?/g
+    const links = files.flatMap(file => [...readFileSync(join(content, file), 'utf8').matchAll(link)]
+      .map(([link, path = '', anchor]) => ({ file, link, path, anchor })))
+    expect(links.length).toBeGreaterThan(0)
+    for (const { file, link, path, anchor } of links) {
+      const source = pageSource(path)
+      if (anchor)
+        expect(await anchors(source), `${file}: ${link}`).toContain(anchor)
     }
   })
 })

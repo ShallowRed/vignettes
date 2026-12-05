@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { buildReducedPublic, copyDeckAssets, referencedDeckAssets } from '@vignettes/freeze'
+import { buildReducedPublic, copyDeckAssets, missingDeckAssets, referencedDeckAssets } from '@vignettes/freeze'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 describe('referencedDeckAssets', () => {
@@ -77,6 +77,20 @@ describe('bundle asset copying', () => {
 
   it('reports a missing asset instead of failing the freeze', () => {
     expect(copyDeckAssets(root, '![](/images/gone.png)', out).missing).toEqual(['/images/gone.png'])
+  })
+
+  it('finds before the build the assets the copy would miss, in public/ and in the content space', () => {
+    const markdown = [
+      '::Image{src="/images/atlas/carte.svg"}',
+      '![](/pictograms/digital/coding.svg)',
+      '![](/images/gone.png)',
+      '![](/images/../../.data/slides.db)',
+    ].join('\n')
+    const missing = missingDeckAssets(root, markdown)
+    expect(missing).toEqual(['/images/gone.png', '/images/../../.data/slides.db'])
+    const fresh = mkdtempSync(join(tmpdir(), 'bundle-out-'))
+    buildReducedPublic(root, fresh, 'brand')
+    expect(copyDeckAssets(root, markdown, fresh).missing).toEqual(missing)
   })
 })
 

@@ -97,7 +97,7 @@ The database is the only runtime source of content. Each deck has a draft (a Yjs
 | `mise run theme:rename -- <from> <to> --apply` | Rename the theme the decks of a deployed instance declare, in every published version, draft and snapshot; `--deck <slug>` limits it to named decks |
 | `mise run theme:push -- <name> --apply` | Publish a theme of the content space to the object storage the deployed instances serve it from |
 | `mise run assets:push --apply` | Mirror `presentations/assets/` (images, backgrounds, pictograms referenced by decks) to the same object storage |
-| `mise run freeze -- <alias>` | Build a deck's frozen bundle and upload it; `--storybook <dir>` embeds a built Storybook, `--no-upload` stops after the build |
+| `mise run freeze -- --pull <slug>` | Read the published version of a deck on a deployed instance, build its frozen bundle and publish it; `--storybook <dir>` embeds a built Storybook, `--no-upload` stops after the build |
 
 ## Access model
 

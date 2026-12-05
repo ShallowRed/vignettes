@@ -98,6 +98,20 @@ export const COMMANDS = {
       instance: INSTANCE_OPTION,
     },
   },
+  'freeze': {
+    summary: 'Freeze a deck on its published bundle, which its alias then serves, with an account of a global role and a token of the scope write.',
+    operands: { name: 'slug', required: 1, multiple: false },
+    options: {
+      bundle: { type: 'string', value: 'name', description: 'The bundle to serve; the bundle of the deck, then its alias, then its slug, the first that holds its page, by default.' },
+      archive: { type: 'boolean', description: 'Archive the deck: frozen, and out of the public catalog.' },
+      instance: INSTANCE_OPTION,
+    },
+  },
+  'unfreeze': {
+    summary: 'Unfreeze a frozen or archived deck, which its editors may edit again, with an account of a global role and a token of the scope write.',
+    operands: { name: 'slug', required: 1, multiple: false },
+    options: { instance: INSTANCE_OPTION },
+  },
 } as const satisfies Record<string, CommandUsage>
 
 export type CommandName = keyof typeof COMMANDS

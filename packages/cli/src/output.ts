@@ -58,6 +58,7 @@ const ERROR_EXIT_CODES: Record<CliErrorCode, ExitCode> = {
   'instance-error': EXIT_CODES.instance,
   'instance-answer': EXIT_CODES.instance,
   'invalid-slug': EXIT_CODES.usage,
+  'invalid-deck-name': EXIT_CODES.usage,
   'duplicate-slug': EXIT_CODES.usage,
   'slug-with-files': EXIT_CODES.usage,
   'folder-differs': EXIT_CODES.usage,
@@ -73,6 +74,7 @@ const ERROR_EXIT_CODES: Record<CliErrorCode, ExitCode> = {
   'too-many-invalid-tokens': EXIT_CODES.authentication,
   'digest-unchecked': EXIT_CODES.instance,
   'media-name-differs': EXIT_CODES.instance,
+  'lifecycle-forbidden': EXIT_CODES.permission,
   'internal': EXIT_CODES.internal,
   'interrupted': EXIT_CODES.interrupted,
 }

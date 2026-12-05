@@ -78,6 +78,8 @@ The block follows RFC 4180: a cell holding a comma, a quote or a line break goes
 
 A mark without a color takes the accent of the theme. A color channel on a text column draws categories in the tints of the theme kit (`--palette-<name>-text`), which a theme holds at a contrast of 4.5:1 on its surface. A color written in a mark or in `color.range` takes over: a hexadecimal color, a CSS name or a custom property of the theme, `var(--accent)`.
 
+## Chart
+
 <!-- component: Chart -->
 
 Also written `chart`.

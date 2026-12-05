@@ -1,6 +1,6 @@
 # @vignettes/cli
 
-The command line of Vignettes. `vignettes check` reads deck files and reports the problems the studio reports in its editor, without writing a file. `vignettes login`, `whoami` and `logout` sign in to an instance with a personal token, show the account of the token and revoke it. `vignettes list` lists the decks the account of the token sees on an instance, `vignettes folders`, `create-folder` and `default-folder` list and create its folders and set the folder of the decks `push` creates, `vignettes push` sends decks with their local images to an instance and publishes them, and `vignettes pull` writes the text of decks and their images from an instance.
+The command line of Vignettes. `vignettes check` reads deck files and reports the problems the studio reports in its editor, without writing a file. `vignettes login`, `whoami` and `logout` sign in to an instance with a personal token, show the account of the token and revoke it. `vignettes list` lists the decks the account of the token sees on an instance, `vignettes folders`, `create-folder` and `default-folder` list and create its folders and set the folder of the decks `push` creates, `vignettes push` sends decks with their local images to an instance and publishes them, `vignettes pull` writes the text of decks and their images from an instance, and `vignettes freeze` and `unfreeze` freeze a deck on its published bundle and make it editable again.
 
 ```bash
 npm install --global @vignettes/cli
@@ -32,7 +32,7 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 ```json
 {
   "ok": false,
-  "cli": "0.3.0",
+  "cli": "0.4.0",
   "command": "check",
   "instance": null,
   "results": [
@@ -170,14 +170,37 @@ vignettes pull talk --draft --out decks
 
 The command downloads each image uploaded to the instance that the text cites by `/media/<name>` to `media/<name>`, in the folder of the file, and the file cites it as `media/<name>`; `push` uploads it again under the same name, so a pulled file pushed unchanged to the same instance gives `identical`, and pushed to another instance carries its images. The name of an image is the digest of its bytes: an image already in `media/` with the bytes of its name needs no request, and an image whose bytes do not give its name is not written. An image the instance refuses, cannot find or will not serve keeps its address, with the warning `image-unpulled`; an address with a query or a fragment, or written in another form of the front matter, stays as written. A local image of `media/` with other bytes stops the deck with the code 5, as a local file does, unless `--force`, which first copies it beside itself (`replacedImages`). A file of an earlier `pull`, which cites `/media/<name>`, is written again with the local paths, without `--force`. The command counts its requests before the images of each deck, one per image to download, and stops above 300, the requests of a token an instance accepts in 5 minutes.
 
+## Freezing a deck
+
+```bash
+vignettes freeze talk --bundle talk
+vignettes freeze talk --archive
+vignettes unfreeze talk
+```
+
+A frozen deck is served by its alias, `/p/<alias>`, from a bundle that `mise run freeze` built from its published version and published, and its editors cannot edit it. `freeze <slug>` freezes the deck on the bundle `--bundle` names, or else on the first of the bundle of the deck, its alias and its slug whose bundle holds the page of the deck. `--archive` archives it: an archived deck is frozen and leaves the public catalog. `freeze` moves a frozen deck to archived with `--archive`, and an archived deck to frozen without it. `unfreeze <slug>` makes a frozen or archived deck live and editable again; the deck keeps the name of its bundle for the next freeze. Both commands take an account of a global role, owner or editor, and a token of the scope write. Version 0.4.0 adds `freeze` and `unfreeze`; version 0.3.0 reports both as unknown commands.
+
+A slug or a bundle name that is not a slug stops the command with `invalid-deck-name`, code 2, before any request. An instance that refuses the change answers with one of these codes, which the text output writes before its sentence and the JSON result gives in `reason`, with the code 5:
+
+- `no-alias`: the deck has no alias, so `/p/` cannot lead to its bundle;
+- `no-bundle`: no bundle holds the page of the deck; ask the people who run the instance to build and publish it with `mise run freeze -- --pull <slug>`;
+- `unpublished`: the instance has a static bucket, and the bundle is not published in it; ask the people who run the instance to publish it with `mise run freeze -- --pull <slug>`;
+- `stale`: the text of the bundle differs from the published version of the deck, or the deck has no published version; ask the people who run the instance to build and publish the bundle again with `mise run freeze -- --pull <slug>`;
+- `name-taken`: another deck answers to the name of the bundle, by its bundle, its slug or its alias, a deck in the trash included;
+- `already`: the deck is in the state `freeze` asks for already;
+- `not-frozen`: `unfreeze` of a live deck;
+- `changed`: someone published the deck or changed its state while the instance read it.
+
+A deck that does not exist or is in the trash, an account without a global role and a token of the scope read give `lifecycle-forbidden`, code 4. With `--json`, the result of an accepted change gives `slug`, `lifecycle` (`frozen`, `archived` or `live`), `frozenBundle` and `message`; a refusal gives `slug`, `reason` and `message`.
+
 ## Exit codes
 
 - 0: success; for `check`, no file has an error.
 - 1: a file has an error; for `push`, the instance also refused a deck or an image.
-- 2: a usage error, such as an unknown option or command, an extra argument, a missing file, a file that cannot be read or is not UTF-8, a slug that `push`, `pull` or `create-folder` refuses, a symbolic link where `pull` writes, a folder that differs from the front matter, a deck to create without a folder for an account without a global role, a copy of a replaced draft that holds other bytes, more than 300 requests, a missing instance or token, a registered instance at `login`, a registered instance whose token is missing, a registration that another command dropped during `login`, a keyring that cannot be read or cannot erase the token, or a state file `.vignettes/state.json` that cannot be read.
+- 2: a usage error, such as an unknown option or command, an extra argument, a missing file, a file that cannot be read or is not UTF-8, a slug that `push`, `pull`, `create-folder`, `freeze` or `unfreeze` refuses, a symbolic link where `pull` writes, a folder that differs from the front matter, a deck to create without a folder for an account without a global role, a copy of a replaced draft that holds other bytes, more than 300 requests, a missing instance or token, a registered instance at `login`, a registered instance whose token is missing, a registration that another command dropped during `login`, a keyring that cannot be read or cannot erase the token, or a state file `.vignettes/state.json` that cannot be read.
 - 3: the instance refuses the token, which is unknown, revoked or expired, or refuses every token of this address for 10 minutes after 20 refused ones.
-- 4: the instance refuses the request: the account or the scope of the token lacks the right, the deck is in the trash, or it asks for its password; for `push` and `create-folder`, a token of the scope read; for `push` and `default-folder`, a folder where the account may not create a deck; for any command, a route the instance does not open to a token, on an instance of an earlier version (`route-refused`).
-- 5: for `pull`, a local file that holds another text; for `push`, a published version the file was not pulled or pushed from, a draft on the instance that the command did not send, a deck open in the editor, a draft changed since the command read it or since it created the deck, a slug taken on the instance, or a creation that stopped before its access was set; for `create-folder`, a slug taken by a folder.
+- 4: the instance refuses the request: the account or the scope of the token lacks the right, the deck is in the trash, or it asks for its password; for `push` and `create-folder`, a token of the scope read; for `push` and `default-folder`, a folder where the account may not create a deck; for `freeze` and `unfreeze`, a deck that does not exist or is in the trash, or an account without a global role; for any command, a route the instance does not open to a token, on an instance of an earlier version (`route-refused`).
+- 5: for `pull`, a local file that holds another text; for `push`, a published version the file was not pulled or pushed from, a draft on the instance that the command did not send, a deck open in the editor, a draft changed since the command read it or since it created the deck, a slug taken on the instance, or a creation that stopped before its access was set; for `create-folder`, a slug taken by a folder; for `freeze` and `unfreeze`, a refusal of the instance, whose code the result gives.
 - 6: the instance cannot be reached, redirects, does not know the route, answers with an error, gives an answer the command line does not read, refuses a token over 300 requests in 5 minutes, or does not repeat the digest of the text `push` sent.
 - 70: an internal error of the command line.
 - 130: stopped by Ctrl+C.

@@ -1,4 +1,3 @@
-import { LifecycleSchema } from '#shared/access'
 import { DeckSlugSchema } from '#shared/presentations'
 import { z } from 'zod'
 import { assertContentScript } from '../../utils/access'
@@ -12,7 +11,7 @@ const BodySchema = z.object({
   stubs: z.array(z.object({
     slug: DeckSlugSchema,
     raw: z.string().min(1),
-    registry: z.object({ alias: DeckSlugSchema, lifecycle: LifecycleSchema, frozenBundle: DeckSlugSchema.nullable() }).nullable(),
+    registry: z.object({ alias: DeckSlugSchema }).nullable(),
     unlisted: z.boolean(),
   })).min(1),
   apply: z.boolean(),
@@ -48,6 +47,9 @@ export default defineEventHandler(async (event) => {
   catch (error) {
     if (error instanceof PublicationRefusedError)
       throw createError({ statusCode: 400, statusMessage: error.message, data: { problems: error.problems } })
+    // A refusal of `LIFECYCLE_REFUSALS` keeps its 409 and its `data.reason`.
+    if ((error as { statusCode?: number }).statusCode === 409)
+      throw error
     throw createError({ statusCode: 400, statusMessage: (error as Error).message })
   }
 })
