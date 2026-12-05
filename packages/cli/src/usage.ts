@@ -30,7 +30,7 @@ const INSTANCE_OPTION = {
 
 export const COMMANDS = {
   'check': {
-    summary: 'Check decks for the problems the studio reports, without network and without writing a file.',
+    summary: 'Check decks for the problems the studio reports, without writing a file.',
     operands: { name: 'file', required: 1, multiple: true },
     options: {},
   },
