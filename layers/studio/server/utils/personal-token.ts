@@ -17,7 +17,7 @@ import { decodedPathSegments } from './request-path'
  * keeps its SHA-256: a plain SHA-256 suffices, since the secret holds 256
  * random bits.
  */
-export const TOKEN_PREFIX = 'vgt_'
+const TOKEN_PREFIX = 'vgt_'
 
 /** A secret as `mintToken` writes it: the prefix, then 32 bytes in base64url. */
 const SECRET_PATTERN = new RegExp(`^${TOKEN_PREFIX}[\\w-]{43}$`)

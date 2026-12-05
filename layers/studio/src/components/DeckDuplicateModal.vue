@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { PresentationListItem } from '#shared/presentations'
+import { slugifyDeck } from '#shared/presentations'
 import { useMutation } from '@pinia/colada'
 import { isDeckSlug } from '@vignettes/core/deck'
-import { slugify } from '@vignettes/core/slugify'
 import { deckApi } from '../api'
 import { useCatalogCache } from '../composables/useCatalog'
 import { useDerivedSlug } from '../composables/useDerivedSlug'
@@ -40,7 +40,7 @@ const isVariant = computed(() => props.mode === 'variant')
 const { slug, fill: fillSlug } = useDerivedSlug(
   state,
   () => isVariant.value ? `${state.title} ${state.variantLabel}` : state.title,
-  value => slugify(value, { lower: true, strict: true }),
+  slugifyDeck,
 )
 onReset(fillSlug)
 // The source needs a label too, or the family card would show its slug.

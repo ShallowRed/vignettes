@@ -6,7 +6,7 @@
  */
 import { pairs } from './pairs.ts'
 
-export const LEGEND_MARKS = ['solid', 'dashed', 'planned', 'emphasis', 'flow'] as const
+const LEGEND_MARKS = ['solid', 'dashed', 'planned', 'emphasis', 'flow'] as const
 export type LegendMark = typeof LEGEND_MARKS[number]
 
 export type LegendEntry

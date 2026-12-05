@@ -85,7 +85,7 @@ export async function assertRecette(event: H3Event): Promise<RecettePass> {
 }
 
 /** Slugs of the two seeded folders. */
-export const RECETTE_FOLDERS = {
+const RECETTE_FOLDERS = {
   shared: `${RECETTE_PREFIX}partage`,
   private: `${RECETTE_PREFIX}prive`,
 } as const

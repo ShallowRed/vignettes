@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { Project } from '#shared/projects'
 import type { DeckFileIssue } from '@vignettes/core/deck'
+import { slugifyDeck } from '#shared/presentations'
 import { useMutation, useQuery } from '@pinia/colada'
 import { isDeckSlug, onlyTitleMissing, readDeckFile } from '@vignettes/core/deck'
-import { slugify } from '@vignettes/core/slugify'
 import { getDefaultTheme, knownThemes } from '@vignettes/core/theme'
 import { deckApi } from '../api'
 import { useCatalogCache } from '../composables/useCatalog'
@@ -60,7 +60,7 @@ const fromFile = computed(() => state.start === FILE)
 // A file whose frontmatter lacks the title alone takes the title typed here.
 const fileTitleMissing = computed(() => onlyTitleMissing(fileIssues.value))
 const title = computed(() => (fromFile.value && !fileTitleMissing.value ? fileTitle.value : state.title).trim())
-const { slug, fill: fillSlug } = useDerivedSlug(state, () => title.value, value => slugify(value, { lower: true, strict: true }))
+const { slug, fill: fillSlug } = useDerivedSlug(state, () => title.value, slugifyDeck)
 onReset(fillSlug)
 
 function startLabel(id: string, part: 'label' | 'description') {
