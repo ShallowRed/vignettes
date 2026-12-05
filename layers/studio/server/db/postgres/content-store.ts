@@ -4,6 +4,7 @@ import { prepareDeckWrite, splitFrontmatter } from '@vignettes/core/deck'
 import { and, eq, isNull } from 'drizzle-orm'
 import { publicationAccess, readsPublishedText } from '../../../shared/presentations/publication-access.ts'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
+import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
 import { decks, deckVersions } from './schema.ts'
 
@@ -54,6 +55,8 @@ export function createDbContent(db: PostgresDb): DeckContent {
             managed: decks.managed,
             publishedVersionId: decks.publishedVersionId,
           }).from(decks).where(eq(decks.slug, prepared.slug)).for('update')
+          if (input.expectedPublishedVersion !== undefined && (current?.publishedVersionId ?? null) !== input.expectedPublishedVersion)
+            throw new PublishedVersionChangedError(prepared.slug)
           const [published] = readsPublishedText(current, input)
             ? await tx.select({ raw: deckVersions.raw }).from(deckVersions).where(eq(deckVersions.id, current.publishedVersionId))
             : []

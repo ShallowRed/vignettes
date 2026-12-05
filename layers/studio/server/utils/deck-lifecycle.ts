@@ -46,7 +46,7 @@ const REFUSAL_MESSAGES: Record<LifecycleRefusal, string> = {
   'no-bundle': 'No bundle holds the page of this deck',
   'unpublished': 'The bundle is not published in the static bucket',
   'stale': 'The bundle was built from another text than the published version',
-  'name-taken': 'Another deck answers to the name of this bundle',
+  'name-taken': 'Another deck answers to this name, by its slug, its alias or its bundle',
   'already': 'The deck is already in this state',
   'not-frozen': 'The deck is not frozen',
   'changed': 'The deck changed while it was being frozen or unfrozen',

@@ -1,8 +1,7 @@
 import type { DeckDraftSource } from '#shared/presentations'
-import { yDocUpdateToMarkdown } from '#shared/collab/ydoc'
 import { resolveDeck, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
 import { assertCanReadDraft, gateDeckAccess, gateOptionsOf, isFreezeRead } from '../../utils/access'
-import { useDraftStore } from '../../utils/collab'
+import { currentDraftText, useDraftStore } from '../../utils/collab'
 import { serverConfig } from '../../utils/config'
 import { useDbContent, useDeckMeta } from '../../utils/sources'
 
@@ -23,7 +22,8 @@ export default defineEventHandler(async (event) => {
   if ('draft' in getQuery(event)) {
     await assertCanReadDraft(event, slug)
     const store = useDbContent()
-    const draft = await useDraftStore().load(slug).then(update => update && yDocUpdateToMarkdown(update))
+    // The text of the open room, keystrokes not yet stored included, as `markdown?draft` reads it.
+    const draft = await currentDraftText(slug)
     const published = await store.source.load(slug)
     const content = draft ?? published?.raw
     if (!content) {

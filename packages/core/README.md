@@ -60,4 +60,4 @@ registerDeckComponents([
 
 ## Entry points
 
-`./deck`, `./render`, `./theme`, `./status`, `./slugify`, `./deck-assets`, `./media`, the rules of an uploaded image and its name, `./digest`, the SHA-256 of a text or of some bytes, and `./paths`, the segments of a relative path that stay under the folder it is read in.
+`./deck`, `./render`, `./theme`, `./status`, `./slugify`, `./deck-assets`, `./media`, the rules of an uploaded image and its name, `./digest`, the SHA-256 of a text or of some bytes, `./paths`, the segments of a relative path that stay under the folder it is read in, and `./lifecycle-refusals`, the codes by which the server refuses to change the lifecycle of a deck or to give it a name.

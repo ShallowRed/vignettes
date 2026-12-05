@@ -70,7 +70,8 @@ export const TOO_MANY_INVALID_TOKENS = 'Too many invalid tokens, try again later
 const MINUTE = 60_000
 const FAILURES_PER_CLIENT = 20
 const FAILURE_WINDOW_MS = 10 * MINUTE
-const REQUESTS_PER_TOKEN = 300
+/** The most requests a token may make in its window; `TOKEN_REQUEST_LIMIT` of the command line copies it. */
+export const REQUESTS_PER_TOKEN = 300
 const REQUEST_WINDOW_MS = 5 * MINUTE
 
 /** The database-backed `TokenStore` port. */

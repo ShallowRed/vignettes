@@ -258,7 +258,7 @@ flag "--no-upload"
 run = "sh scripts/with-secrets.sh node scripts/freeze.ts ${usage_alias:+\"$usage_alias\"} ${usage_pull:+--pull \"$usage_pull\"} ${usage_replace:+--replace} ${usage_storybook:+--storybook \"$usage_storybook\"} ${usage_theme:+--theme \"$usage_theme\"} ${usage_dry_run:+--dry-run} ${usage_no_upload:+--no-upload}"
 
 [tasks."freeze:push"]
-description = "Upload an already built bundle of .frozen/<name> to the bucket, and publish its loaded files with the publication key: mise run freeze:push -- <name> [--dry-run] [--revoke] [--replace]"
+description = "Upload an already built bundle of .frozen/<name> to the bucket, and publish its loaded files with the publication key: mise run freeze:push -- <name> [--dry-run] [--revoke] [--replace], --replace only for a bundle built with --pull"
 depends = [ "install" ]
 usage = """
 arg "<name>"

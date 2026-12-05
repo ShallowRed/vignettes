@@ -1,5 +1,5 @@
 import { textDigest } from '@vignettes/core/digest'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCollabServer } from '../../layers/studio/server/utils/collab'
 import { useDbContent } from '../../layers/studio/server/utils/sources'
 import { asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
@@ -82,6 +82,20 @@ describe('the published version a publication expects (expectedPublished)', () =
     await expect(publish({ expectedPublished: null })).rejects.toMatchObject({ statusCode: 409, data: { conflict: true } })
     await expect(publish({ expectedPublished: await textDigest('# Other') })).rejects.toMatchObject({ statusCode: 409 })
     expect(await useDbContent().publishedVersion('deck')).toBe(version)
+  })
+
+  it('refuses (409) a version published between its comparison and its write, and keeps that version', async () => {
+    await publish()
+    const writer = useDbContent().writer
+    const save = writer.save.bind(writer)
+    // Another publication lands after the comparison of this one, before its write.
+    const spy = vi.spyOn(writer, 'save').mockImplementationOnce(async (input) => {
+      await save({ slug: 'deck', raw: '---\ntitle: Deck\n---\n\n# Other\n', actor: 'other', accessFromText: true })
+      return save(input)
+    })
+    await expect(publish({ expectedPublished: await textDigest(RAW) })).rejects.toMatchObject({ statusCode: 409, data: { conflict: true } })
+    expect(await published()).toContain('# Other')
+    spy.mockRestore()
   })
 
   it('refuses a value of another form (400) without publishing', async () => {

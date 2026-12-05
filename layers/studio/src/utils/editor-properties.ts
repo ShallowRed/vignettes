@@ -140,6 +140,32 @@ export function isEditable(component: ComponentAtCursor, attribute: ComponentAtt
   return !attribute.object && (!inHead || Boolean(inHead.valuePlace))
 }
 
+/** The attributes of a component as the properties panel groups them. */
+export interface AttributeGroups {
+  /** The attributes the panel edits, in the order of the component. */
+  editable: ComponentAttribute[]
+  /** Those it shows unfolded: the required ones, the written ones and the `pinned` names. */
+  shown: ComponentAttribute[]
+  /** Those only the text changes. */
+  inText: ComponentAttribute[]
+}
+
+/**
+ * The attributes of the panel for `component`. `pinned` holds the names of
+ * the attributes the panel changed, so that one stays in place while it is
+ * emptied or set back to its default.
+ */
+export function attributeGroups(component: ComponentAtCursor, pinned: ReadonlySet<string> = new Set()): AttributeGroups {
+  const attributes = component.directive.attributes ?? []
+  const editable = attributes.filter(attribute => isEditable(component, attribute))
+  const written = (attribute: ComponentAttribute) => component.written.some(entry => entry.attribute === attribute)
+  return {
+    editable,
+    shown: editable.filter(attribute => attribute.required || written(attribute) || pinned.has(attribute.name)),
+    inText: attributes.filter(attribute => !editable.includes(attribute)),
+  }
+}
+
 /**
  * The change that sets `attribute` of the component under the cursor to
  * `value`: in the head when the head writes it, or when the block has a head
