@@ -36,6 +36,7 @@ describe('buildFreezeDescriptor', () => {
     expect(d.bundle).toBe('talk-v2')
     expect(d.baseUrl).toBe('/frozen/talk-v2/')
     expect(d.hostDir).toBe(`${DEFAULT_FROZEN_HOST_DIR}/talk-v2`)
+    expect(d.steps.find(s => s.id === 'flip-lifecycle')?.description).toBe('Freeze the deck with: vignettes freeze talk --bundle talk-v2')
   })
 
   it('enables the storybook pass only when a built storybook is given', () => {

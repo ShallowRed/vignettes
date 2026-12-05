@@ -8,6 +8,7 @@
     "./deck": "./src/deck/index.ts",
     "./deck-assets": "./src/deck-assets.ts",
     "./digest": "./src/digest.ts",
+    "./lifecycle-refusals": "./src/lifecycle-refusals.ts",
     "./media": "./src/media.ts",
     "./paths": "./src/paths.ts",
     "./render": "./src/render/index.ts",

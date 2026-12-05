@@ -168,7 +168,7 @@ const columns = computed<TableColumn<PresentationListItem>[]>(() => [
 
 function rowActions(item: PresentationListItem) {
   const target = deckTarget(item)
-  const { manage, downloads, family, trash } = deckActions(item, props.admin === true)
+  const { manage, downloads, family, lifecycle, trash } = deckActions(item, props.admin === true)
   return [
     [
       { label: t('catalog.table.open'), icon: 'i-lucide-arrow-up-right', to: target },
@@ -177,6 +177,7 @@ function rowActions(item: PresentationListItem) {
     [{ label: t('catalog.table.copyLink'), icon: 'i-lucide-link', onSelect: () => copyLinks([item]) }, ...downloads],
     manage,
     family,
+    lifecycle,
     trash,
   ].filter(group => group.length > 0)
 }

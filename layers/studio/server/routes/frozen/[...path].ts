@@ -1,19 +1,13 @@
 import { Buffer } from 'node:buffer'
-import { readFile } from 'node:fs/promises'
-import { extname, join } from 'node:path'
-import process from 'node:process'
+import { extname } from 'node:path'
 import { contentTypeOf } from '#shared/storage/content-types'
-import { frozenObjectKey } from '#shared/storage/frozen-s3'
-import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
-import { parsePublicationMark, PUBLICATION_MARK } from '#shared/storage/static-s3'
-import { GetObjectCommand } from '@aws-sdk/client-s3'
+import { PUBLICATION_MARK } from '#shared/storage/static-s3'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { gateDeckAccess, gateOptionsOf } from '../../utils/access'
-import { serverConfig } from '../../utils/config'
+import { readBundleFile, readPublicationBase } from '../../utils/frozen-bundle'
 import { withStaticBase } from '../../utils/frozen-page'
 import { withPreviewImage } from '../../utils/frozen-preview'
-import { fileUnder, requestPathSegments } from '../../utils/request-path'
-import { makeS3Client } from '../../utils/s3-client'
+import { requestPathSegments } from '../../utils/request-path'
 import { deckOfBundleName } from '../../utils/sources'
 
 /**
@@ -36,31 +30,6 @@ function normaliseAssetPath(parts: string[]): string[] {
   if (!extname(parts[parts.length - 1]!))
     return [...parts, 'index.html']
   return parts
-}
-
-/** A file of a bundle, from the private bucket or from `.frozen/`; none when it is missing. */
-async function readBundleFile(bundle: string, parts: string[]): Promise<{ body: Buffer, contentType?: string, source: 's3' | 'local' } | undefined> {
-  const cfg = serverConfig().frozenS3
-  if (isS3BucketConfigured(cfg)) {
-    try {
-      const res = await makeS3Client(cfg).send(
-        new GetObjectCommand({ Bucket: cfg.bucket, Key: frozenObjectKey(bundle, parts.join('/')) }),
-      )
-      return { body: Buffer.from(await res.Body!.transformToByteArray()), contentType: res.ContentType, source: 's3' }
-    }
-    catch (err: unknown) {
-      const status = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode
-      if (status === 404 || (err as { name?: string })?.name === 'NoSuchKey')
-        return undefined
-      throw err
-    }
-  }
-  try {
-    return { body: await readFile(fileUnder(join(process.cwd(), '.frozen', bundle), parts)), source: 'local' }
-  }
-  catch {
-    return undefined
-  }
 }
 
 export default defineEventHandler(async (event) => {
@@ -90,8 +59,7 @@ export default defineEventHandler(async (event) => {
   let { body } = asset
 
   if (assetPath.endsWith('.html') && assetParts[0] !== '_storybook') {
-    const mark = await readBundleFile(bundle, [PUBLICATION_MARK])
-    const base = mark && parsePublicationMark(mark.body.toString())?.base
+    const base = await readPublicationBase(bundle)
     if (base)
       body = Buffer.from(withStaticBase(body.toString(), bundle, assetPath, base))
   }

@@ -1,5 +1,5 @@
 import type { KeyringFailure } from './helpers/keyring'
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -8,10 +8,10 @@ import { textDigest } from '@vignettes/core/digest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ROUTE_NOT_FOR_TOKENS, TOO_MANY_INVALID_TOKENS as SERVER_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS as SERVER_TOKEN_REQUESTS, TOKEN_ROUTES } from '../../layers/studio/server/utils/personal-token'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
-import { useProjectStore } from '../../layers/studio/server/utils/sources'
+import { useDeckMeta, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
-import { CREATE_DECK, CREATE_FOLDER, CURRENT_TOKEN, DECK_DRAFT, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
+import { CREATE_DECK, CREATE_FOLDER, CURRENT_TOKEN, DECK_DRAFT, FREEZE_DECK, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, UNFREEZE_DECK, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
 import { TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
 import { createStorage } from '../../packages/cli/src/storage.ts'
@@ -45,6 +45,8 @@ const { default: uploadMedia } = await import('../../layers/studio/server/api/me
 const { default: deckMarkdown } = await import('../../layers/studio/server/api/presentations/[slug]/markdown.get')
 const { default: listDecks } = await import('../../layers/studio/server/api/presentations.get')
 const { default: createProject } = await import('../../layers/studio/server/api/admin/projects/index.post')
+const { default: freezeDeck } = await import('../../layers/studio/server/api/presentations/[slug]/freeze.post')
+const { default: unfreezeDeck } = await import('../../layers/studio/server/api/presentations/[slug]/unfreeze.post')
 
 const ORIGIN = 'https://studio.example.test'
 const HANDLERS: Record<string, (event: unknown) => Promise<unknown>> = {
@@ -131,6 +133,32 @@ describe('the routes of the command line (packages/cli/src/api.ts)', () => {
     expect(markdown.responseHeaders['content-type']).toMatch(/^text\/markdown\s*;/)
     await useProjectStore().create({ title: 'Command line', slug: 'cli' })
     expect(read(await listProjects(as({})), PROJECTS)).toEqual([{ slug: 'cli', title: 'Command line', canCreateDeck: true }])
+  })
+
+  it('reads the answers of the handlers of freeze and unfreeze', async () => {
+    const raw = '---\ntitle: Talk\n---\n\n# One\n'
+    const as = (over: Record<string, unknown>) => asUser(1, 'ann', { method: 'POST', params: { slug: 'talk' }, runtimeConfig: { app: {}, public: {} }, ...over })
+    await createDeck(as({ params: {}, body: { slug: 'talk', raw } }))
+    await publishDeck(as({ body: {} }))
+    await useDeckMeta().update('talk', { alias: 'talk' })
+    const cwd = process.cwd()
+    const workdir = mkdtempSync(join(tmpdir(), 'vignettes-routes-frozen-'))
+    try {
+      process.chdir(workdir)
+      mkdirSync(join('.frozen', 'talk', 'slides', 'talk--standalone'), { recursive: true })
+      mkdirSync(join('.frozen', 'talk', 'source'))
+      writeFileSync(join('.frozen', 'talk', 'slides', 'talk--standalone', 'index.html'), '<h1>Talk</h1>')
+      writeFileSync(join('.frozen', 'talk', 'source', 'talk.md'), raw)
+      const frozen = await freezeDeck(as({ body: { archive: true } }))
+      expect(FREEZE_DECK.answer.parse(frozen)).toEqual(frozen)
+      expect(FREEZE_DECK.answer.parse({ ...frozen as object, more: 1 })).toEqual({ slug: 'talk', lifecycle: 'archived', frozenBundle: 'talk' })
+      const unfrozen = await unfreezeDeck(as({}))
+      expect(UNFREEZE_DECK.answer.parse(unfrozen)).toEqual({ slug: 'talk', lifecycle: 'live', frozenBundle: 'talk' })
+    }
+    finally {
+      process.chdir(cwd)
+      rmSync(workdir, { recursive: true })
+    }
   })
 
   it('reads the folders and the created folder the handlers give a token', async () => {

@@ -27,6 +27,45 @@
       "downloadFailed": "Le téléchargement a échoué",
       "actionsLabel": "Actions de « {title} »"
     },
+    "lifecycle": {
+      "freeze": {
+        "menu": "Geler…",
+        "title": "Geler la présentation ?",
+        "noticeTitle": "Version figée en ligne",
+        "noticeDescription": "L'adresse {address} affiche la version figée de la présentation. Personne ne peut la modifier tant qu'elle reste gelée.",
+        "confirm": "Geler",
+        "done": "Présentation gelée"
+      },
+      "archive": {
+        "menu": "Archiver…",
+        "title": "Archiver la présentation ?",
+        "noticeTitle": "Retirée du catalogue public",
+        "noticeDescription": "La présentation est gelée et quitte le catalogue public. L'adresse {address} affiche toujours sa version figée.",
+        "confirm": "Archiver",
+        "done": "Présentation archivée"
+      },
+      "unfreeze": {
+        "menu": "Dégeler…",
+        "title": "Dégeler la présentation ?",
+        "noticeTitle": "De nouveau modifiable",
+        "noticeDescription": "La présentation redevient modifiable, et l'adresse {address} affiche de nouveau sa version publiée.",
+        "noticeDescriptionArchived": "La présentation redevient modifiable et revient dans le catalogue public. L'adresse {address} affiche de nouveau sa version publiée.",
+        "confirm": "Dégeler",
+        "done": "Présentation dégelée"
+      },
+      "failed": "Le changement a échoué",
+      "refusals": {
+        "no-alias": "La présentation n'a pas d'adresse stable. Choisissez-en une dans ses réglages avant de la geler.",
+        "no-bundle": "Aucune version figée n'existe pour cette présentation. Demandez à la personne qui exploite l'instance de la construire et de la publier.",
+        "unpublished": "La version figée n'est pas publiée sur le stockage statique de l'instance. Demandez à la personne qui exploite l'instance de la publier.",
+        "stale": "La version figée ne correspond pas à la dernière version publiée. Demandez à la personne qui exploite l'instance de la reconstruire.",
+        "name-taken": "Le nom de la version figée, ou l'adresse stable choisie, est déjà celui d'une autre présentation.",
+        "already": "La présentation est déjà dans cet état.",
+        "not-frozen": "La présentation n'est pas gelée.",
+        "changed": "La présentation a changé entre-temps. Réessayez.",
+        "frozen": "La présentation est gelée. Dégelez-la pour changer son adresse stable."
+      }
+    },
     "folders": {
       "edit": "Modifier…",
       "manageAccess": "Gérer l'accès…",

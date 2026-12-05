@@ -1,0 +1,3 @@
+# The alias of the fixture deck that cli.e2e.ts freezes and unfreezes.
+gel:
+  slug: gel

@@ -13,14 +13,18 @@
  *   node scripts/content-push.ts <slug> --folder=<slug>    # create it in this folder of the instance
  *
  * The instance decides per slug (`server/utils/content-push.ts`): a deck it
- * does not know is created from the frontmatter and from `registry.yml`, a deck
- * it owns gets a new published version with its access axes untouched, a
- * trashed deck is refused, an identical text is a no-op. A folder the instance
- * lacks is reported, not created. With `--folder`, a created deck goes to that
- * folder and its `project` key names it; the instance refuses a folder it lacks
- * and a known deck filed in another folder. The draft of a republished deck
- * follows the new version when it held the replaced one, and keeps changes not
- * published otherwise; each line says which.
+ * does not know is created live from the frontmatter, a deck it owns gets a
+ * new published version with its access axes untouched, a trashed deck is
+ * refused, a frozen or archived deck is left as it is, an identical text is a
+ * no-op. `registry.yml` gives a deck its alias, which the instance refuses when
+ * another deck answers to the bundle name of this one; it neither freezes nor
+ * unfreezes a deck, which `vignettes freeze` and `vignettes unfreeze` do. A
+ * folder the instance lacks is reported, not created. With `--folder`, a
+ * created deck goes to that folder and its `project` key names it; the
+ * instance refuses a folder it lacks and a known deck filed in another folder.
+ * The draft of a republished deck follows the new version when it held the
+ * replaced one, and keeps changes not published otherwise; each line says
+ * which.
  */
 
 import type { DraftFollow, PushedStub, PushResult } from '../layers/studio/server/utils/content-push.ts'
@@ -46,7 +50,7 @@ const instance = instanceFromEnv(STAGING)
 const OVERRIDE = args.find(a => a.startsWith('--content='))?.slice(10)
 const CONTENT_DIR = OVERRIDE ? resolve(OVERRIDE) : contentDir(process.cwd())
 
-interface RegistryEntry { slug?: string, alias?: string, lifecycle?: string, frozenBundle?: string }
+interface RegistryEntry { slug?: string }
 const REGISTRY = existsSync(join(CONTENT_DIR, 'registry.yml'))
   ? (parseYaml(readFileSync(join(CONTENT_DIR, 'registry.yml'), 'utf8')) ?? {}) as Record<string, RegistryEntry>
   : {}
@@ -56,8 +60,7 @@ function registryOf(slug: string): PushedStub['registry'] {
   const found = Object.entries(REGISTRY).find(([alias, entry]) => (entry?.slug ?? alias) === slug)
   if (!found)
     return null
-  const [alias, entry] = found
-  return { alias, lifecycle: entry?.lifecycle ?? 'live', frozenBundle: entry?.frozenBundle ?? null }
+  return { alias: found[0] }
 }
 
 function readStub(slug: string): PushedStub {
@@ -75,6 +78,7 @@ const LABEL: Record<PushResult['action'], string> = {
   republish: 'nouvelle version publiée (accès inchangés)',
   identical: 'identique à la version publiée, rien à faire',
   trashed: 'à la corbeille : refusé, restaurer d\'abord',
+  frozen: 'gelé ou archivé : laissé tel quel, dégeler d\'abord',
 }
 const DRAFT_LABEL: Record<DraftFollow, string | null> = {
   none: null,
