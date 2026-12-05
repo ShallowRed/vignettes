@@ -130,9 +130,14 @@ export function secretPathOf(mark: PublicationMark): string | undefined {
   return mark.base?.replace(/\/$/, '').split('/').pop()
 }
 
+/** The prefix of the loaded files of a publication in the static bucket. */
+export function publishedPrefix(secretPath: string): string {
+  return `frozen/${secretPath}/`
+}
+
 /** The object key of the loaded files of a publication in the static bucket. */
 export function publishedKey(secretPath: string, path: string): string {
-  return `frozen/${secretPath}/${staticObjectKey(path)}`
+  return `${publishedPrefix(secretPath)}${staticObjectKey(path)}`
 }
 
 /** A mark read back, or none when it is not a mark: an https address under `frozen/<secret path>/` or null, and lists of secret paths. */
@@ -154,7 +159,7 @@ export function parsePublicationMark(text: string): PublicationMark | undefined 
     return { base: null, previous: mark.previous, pending }
   const base = staticBase(typeof mark.base === 'string' ? mark.base : undefined)
   const secretPath = base?.split('/').pop() ?? ''
-  if (!base || !base.endsWith(`/frozen/${secretPath}`) || !SECRET_PATH.test(secretPath))
+  if (!base || !`${base}/`.endsWith(`/${publishedPrefix(secretPath)}`) || !SECRET_PATH.test(secretPath))
     return undefined
   return { base: `${base}/`, previous: mark.previous, pending }
 }
