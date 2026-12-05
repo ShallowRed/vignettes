@@ -4,7 +4,7 @@ import type { ComponentAttribute } from '@vignettes/core/deck'
 import { inLanguage } from '@vignettes/core/deck'
 import { useCursorReading } from '../composables/useCursorReading'
 import { directiveEntry } from '../config/editor-reference'
-import { attributeChange, attributeValue, componentAt, isEditable } from '../utils/editor-properties'
+import { attributeChange, attributeGroups, attributeValue, componentAt } from '../utils/editor-properties'
 import { menuWidth } from '../utils/toolbar-buttons'
 
 // The attributes of the component under the cursor. Each choice rewrites its
@@ -26,16 +26,30 @@ const entry = computed(() => {
   return directiveEntry(colons, component.syntax.slice(colons.length), locale.value)
 })
 
+const showOthers = ref(false)
+const pinned = ref<ReadonlySet<string>>(new Set())
+
 function set(attribute: ComponentAttribute, value: string) {
   const view = props.view
   if (!view || view.state.readOnly)
     return
+  pinned.value = new Set([...pinned.value, attribute.name])
   view.dispatch(attributeChange(view.state, attribute, value))
   refresh()
 }
 
 const value = (attribute: ComponentAttribute) => current.value ? attributeValue(current.value, attribute) : ''
-const editable = (attribute: ComponentAttribute) => Boolean(current.value && isEditable(current.value, attribute))
+
+const groups = computed(() => current.value ? attributeGroups(current.value, pinned.value) : undefined)
+const listed = computed(() => groups.value?.editable.filter(attribute => showOthers.value || groups.value!.shown.includes(attribute)) ?? [])
+const folded = computed(() => (groups.value?.editable.length ?? 0) - (groups.value?.shown.length ?? 0))
+
+// An attribute the panel changed stays in place, emptied or set back to its
+// default, until the panel closes or moves to another component.
+watch(() => open.value && current.value ? `${current.value.syntax}:${current.value.line}` : undefined, () => {
+  showOthers.value = false
+  pinned.value = new Set()
+})
 </script>
 
 <template>
@@ -71,7 +85,7 @@ const editable = (attribute: ComponentAttribute) => Boolean(current.value && isE
           </p>
 
           <section
-            v-for="attribute in current.directive.attributes"
+            v-for="attribute in listed"
             :key="attribute.name"
             class="space-y-1.5"
           >
@@ -81,23 +95,17 @@ const editable = (attribute: ComponentAttribute) => Boolean(current.value && isE
                 v-if="attribute.boolean"
                 size="sm"
                 :model-value="value(attribute) === 'true'"
-                :disabled="!editable(attribute)"
                 :aria-label="attribute.name"
                 @update:model-value="set(attribute, $event ? 'true' : 'false')"
               />
             </div>
             <CodeText
               :text="inLanguage(attribute.description, locale)"
-              class="block text-xs text-muted [&_code]:text-default"
+              :title="inLanguage(attribute.description, locale)"
+              class="text-xs text-muted line-clamp-2 [&_code]:text-default"
             />
-            <p
-              v-if="!editable(attribute)"
-              class="text-xs text-muted"
-            >
-              {{ t('editor.properties.inText') }}
-            </p>
             <ChoiceRow
-              v-else-if="attribute.values"
+              v-if="attribute.values"
               :choices="attribute.values.map(choice => ({ value: choice, label: choice, active: value(attribute) === choice }))"
               @choose="set(attribute, value(attribute) === $event && attribute.default === undefined ? '' : $event)"
             />
@@ -110,6 +118,32 @@ const editable = (attribute: ComponentAttribute) => Boolean(current.value && isE
               @update:model-value="set(attribute, String($event ?? ''))"
             />
           </section>
+          <UButton
+            v-if="folded"
+            :label="t(showOthers ? 'editor.properties.fewer' : 'editor.properties.others', { count: folded })"
+            :aria-expanded="showOthers"
+            :icon="showOthers ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+            color="neutral"
+            variant="link"
+            size="xs"
+            class="px-0"
+            @click="() => { showOthers = !showOthers }"
+          />
+          <p
+            v-if="groups?.inText.length"
+            class="text-xs text-muted"
+          >
+            {{ t('editor.properties.inTextList') }}
+            <template
+              v-for="(attribute, index) in groups.inText"
+              :key="attribute.name"
+            >
+              <code
+                class="text-default"
+                :title="inLanguage(attribute.description, locale)"
+              >{{ attribute.name }}</code>{{ index < groups.inText.length - 1 ? ', ' : '.' }}
+            </template>
+          </p>
         </template>
       </div>
     </template>

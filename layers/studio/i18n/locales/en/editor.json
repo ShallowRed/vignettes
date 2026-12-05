@@ -223,7 +223,9 @@
       "layoutUnknownSchemeShort": "Line {line}: unknown address scheme"
     },
     "properties": {
-      "inText": "Edit this attribute in the text.",
+      "others": "Other attributes ({count})",
+      "fewer": "Hide the other attributes",
+      "inTextList": "Edit in the text:",
       "open": "Properties",
       "none": "Place the cursor in a component or an annotation to set its attributes."
     },
