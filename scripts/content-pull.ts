@@ -25,12 +25,12 @@
 
 import type { Followed } from './lib/follow-drafts.ts'
 import process from 'node:process'
-import { isDeckSlug } from '@vignettes/core/deck'
 import { describeDatabase } from '../layers/studio/server/db/config.ts'
 import { openDatabaseFile } from '../layers/studio/server/db/open.ts'
 import { scriptDatabaseConfig } from './lib/database.ts'
 import { followDrafts } from './lib/follow-drafts.ts'
-import { callInstance, instanceFromEnv } from './lib/instance.ts'
+import { instanceFromEnv } from './lib/instance.ts'
+import { hasSafeNames, isPublished, readPulledDecks, writePulledDeck } from './lib/pulled-deck.ts'
 
 const args = process.argv.slice(2)
 const APPLY = args.includes('--apply')
@@ -44,24 +44,11 @@ if (slugs.length === 0) {
 const instance = instanceFromEnv(STAGING)
 const DATABASE = scriptDatabaseConfig(args)
 
-interface Pulled {
-  slug: string
-  title: string
-  status: string
-  lifecycle: string
-  project: string | null
-  theme: string | null
-  alias: string | null
-  frozenBundle: string | null
-  unlisted: boolean
-  raw: string | null
-}
-
 console.log(`source  : ${instance.url}`)
 console.log(`cible   : ${describeDatabase(DATABASE)}`)
 console.log(`mode    : ${APPLY ? 'APPLY' : 'DRY-RUN (aucune écriture)'}\n`)
 
-const pulled = await callInstance<(Pulled | null)[]>(instance, `/api/content/decks?slugs=${slugs.map(encodeURIComponent).join(',')}`)
+const pulled = await readPulledDecks(instance, slugs)
   .catch((error: Error) => {
     console.error(`✖ ${error.message}`)
     process.exit(1)
@@ -84,12 +71,11 @@ const LABEL: Record<string, string> = {
 
 for (const [i, deck] of pulled.entries()) {
   const slug = slugs[i]!
-  if (!deck || deck.raw == null) {
+  if (!isPublished(deck)) {
     console.log(`  · ${slug} : ${LABEL.missing}`)
     continue
   }
-  // The alias and the bundle each name a path segment of `/p/` or `/frozen/`.
-  if (![deck.alias, deck.frozenBundle].every(name => name == null || isDeckSlug(name))) {
+  if (!hasSafeNames(deck)) {
     console.warn(`  ⚠ ${slug} : ${LABEL.unsafe}`)
     continue
   }
@@ -100,23 +86,7 @@ for (const [i, deck] of pulled.entries()) {
   if (!APPLY || action === 'trashed' || action === 'identical')
     continue
 
-  await archive.apply([
-    {
-      kind: 'deck',
-      slug,
-      axes: {
-        title: deck.title,
-        status: deck.status,
-        lifecycle: deck.lifecycle,
-        project: folderMissing ? null : deck.project,
-        theme: deck.theme,
-        alias: deck.alias,
-        frozenBundle: deck.frozenBundle,
-        unlisted: deck.unlisted,
-      },
-    },
-    { kind: 'version', slug, raw: deck.raw },
-  ], { by: 'content-pull', at })
+  await writePulledDeck(archive, deck, { project: folderMissing ? null : deck.project, by: 'content-pull', at })
   if (action === 'republish')
     republished.push({ slug, previous: local!.raw, next: deck.raw })
 }

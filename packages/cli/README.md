@@ -183,9 +183,9 @@ A frozen deck is served by its alias, `/p/<alias>`, from a bundle that `mise run
 A slug or a bundle name that is not a slug stops the command with `invalid-deck-name`, code 2, before any request. An instance that refuses the change answers with one of these codes, which the text output writes before its sentence and the JSON result gives in `reason`, with the code 5:
 
 - `no-alias`: the deck has no alias, so `/p/` cannot lead to its bundle;
-- `no-bundle`: no bundle holds the page of the deck; ask the people who run the instance to build and publish it with `mise run freeze`;
-- `unpublished`: the instance has a static bucket, and the bundle is not published in it; ask the people who run the instance to publish it with `mise run freeze`;
-- `stale`: the text of the bundle differs from the published version of the deck, or the deck has no published version; ask the people who run the instance to build and publish the bundle again with `mise run freeze`;
+- `no-bundle`: no bundle holds the page of the deck; ask the people who run the instance to build and publish it with `mise run freeze -- --pull <slug>`;
+- `unpublished`: the instance has a static bucket, and the bundle is not published in it; ask the people who run the instance to publish it with `mise run freeze -- --pull <slug>`;
+- `stale`: the text of the bundle differs from the published version of the deck, or the deck has no published version; ask the people who run the instance to build and publish the bundle again with `mise run freeze -- --pull <slug>`;
 - `name-taken`: another deck answers to the name of the bundle, by its bundle, its slug or its alias, a deck in the trash included;
 - `already`: the deck is in the state `freeze` asks for already;
 - `not-frozen`: `unfreeze` of a live deck;
