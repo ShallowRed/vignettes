@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import type { ButtonProps } from '@nuxt/ui'
+
 /**
- * The footer of a form modal: cancel, and the submit button. While the form
- * cannot be sent, `blockedReason` says what is missing beside the disabled
- * button, which names it as its description.
+ * The footer of a modal: cancel, and the button that submits or confirms. While
+ * a form cannot be sent, `blockedReason` says what is missing beside the
+ * disabled button, which names it as its description.
  */
 const props = defineProps<{
   label: string
   icon?: string
+  color?: ButtonProps['color']
   loading?: boolean
   /** What the form still needs; the button is disabled while it is set. */
   blockedReason?: string
@@ -38,6 +41,7 @@ const blocked = computed(() => Boolean(props.blockedReason) && !props.loading)
       <UButton
         :label="label"
         :icon="icon"
+        :color="color"
         :loading="loading"
         :disabled="blocked"
         :aria-describedby="blocked ? reasonId : undefined"

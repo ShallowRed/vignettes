@@ -205,21 +205,14 @@ const inviteOpen = ref(false)
           />
         </template>
         <template #footer>
-          <div class="flex justify-end gap-2 w-full">
-            <UButton
-              :label="t('common.actions.cancel')"
-              color="neutral"
-              variant="ghost"
-              @click="revokeTarget = null"
-            />
-            <UButton
-              :label="t('admin.users.revokeTokensConfirmAction')"
-              color="error"
-              icon="i-lucide-key-round"
-              :loading="revoking"
-              @click="revokeTarget && runRevokeTokens(revokeTarget.id)"
-            />
-          </div>
+          <FormModalFooter
+            :label="t('admin.users.revokeTokensConfirmAction')"
+            color="error"
+            icon="i-lucide-key-round"
+            :loading="revoking"
+            @cancel="revokeTarget = null"
+            @submit="revokeTarget && runRevokeTokens(revokeTarget.id)"
+          />
         </template>
       </UModal>
 
@@ -238,21 +231,14 @@ const inviteOpen = ref(false)
           />
         </template>
         <template #footer>
-          <div class="flex justify-end gap-2 w-full">
-            <UButton
-              :label="t('common.actions.cancel')"
-              color="neutral"
-              variant="ghost"
-              @click="removeTarget = null"
-            />
-            <UButton
-              :label="t('admin.users.removeConfirmAction')"
-              color="error"
-              icon="i-lucide-trash-2"
-              :loading="removing"
-              @click="removeTarget && runRemove(removeTarget.id)"
-            />
-          </div>
+          <FormModalFooter
+            :label="t('admin.users.removeConfirmAction')"
+            color="error"
+            icon="i-lucide-trash-2"
+            :loading="removing"
+            @cancel="removeTarget = null"
+            @submit="removeTarget && runRemove(removeTarget.id)"
+          />
         </template>
       </UModal>
     </div>

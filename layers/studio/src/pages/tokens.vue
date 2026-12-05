@@ -206,21 +206,14 @@ const { mutate: remove, isLoading: removing } = useMutation({
           />
         </template>
         <template #footer>
-          <div class="flex justify-end gap-2 w-full">
-            <UButton
-              :label="t('common.actions.cancel')"
-              color="neutral"
-              variant="ghost"
-              @click="revokeTarget = null"
-            />
-            <UButton
-              :label="t('account.tokens.revokeConfirmAction')"
-              color="error"
-              icon="i-lucide-key-round"
-              :loading="removing"
-              @click="revokeTarget && remove(revokeTarget.id)"
-            />
-          </div>
+          <FormModalFooter
+            :label="t('account.tokens.revokeConfirmAction')"
+            color="error"
+            icon="i-lucide-key-round"
+            :loading="removing"
+            @cancel="revokeTarget = null"
+            @submit="revokeTarget && remove(revokeTarget.id)"
+          />
         </template>
       </UModal>
     </div>

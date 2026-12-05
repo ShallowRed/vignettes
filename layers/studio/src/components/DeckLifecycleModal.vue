@@ -57,21 +57,14 @@ const { mutate: confirm, isLoading: pending } = useMutation({
     </template>
 
     <template #footer>
-      <div class="flex justify-end gap-2 w-full">
-        <UButton
-          :label="t('common.actions.cancel')"
-          color="neutral"
-          variant="ghost"
-          @click="emit('close', false)"
-        />
-        <UButton
-          :label="t(`${key}.confirm`)"
-          :icon="LIFECYCLE_ICONS[action]"
-          :color="action === 'unfreeze' ? 'primary' : 'warning'"
-          :loading="pending"
-          @click="() => confirm()"
-        />
-      </div>
+      <FormModalFooter
+        :label="t(`${key}.confirm`)"
+        :icon="LIFECYCLE_ICONS[action]"
+        :color="action === 'unfreeze' ? 'primary' : 'warning'"
+        :loading="pending"
+        @cancel="emit('close', false)"
+        @submit="() => confirm()"
+      />
     </template>
   </UModal>
 </template>

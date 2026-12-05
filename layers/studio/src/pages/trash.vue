@@ -199,21 +199,14 @@ async function confirmPurge() {
           />
         </template>
         <template #footer>
-          <div class="flex justify-end gap-2 w-full">
-            <UButton
-              :label="t('common.actions.cancel')"
-              color="neutral"
-              variant="ghost"
-              @click="purgeTarget = null"
-            />
-            <UButton
-              :label="t('common.actions.deleteForever')"
-              color="error"
-              icon="i-lucide-trash-2"
-              :loading="busy"
-              @click="confirmPurge"
-            />
-          </div>
+          <FormModalFooter
+            :label="t('common.actions.deleteForever')"
+            color="error"
+            icon="i-lucide-trash-2"
+            :loading="busy"
+            @cancel="purgeTarget = null"
+            @submit="confirmPurge"
+          />
         </template>
       </UModal>
     </div>
