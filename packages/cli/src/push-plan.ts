@@ -266,9 +266,10 @@ export const ACTION_EXIT_CODES: Record<PushAction, ExitCode> = {
 /**
  * The routes of a deck, by their step: for `push`, the read, the list of the
  * folders for a deck to create, the creation, the second read after it, an
- * upload, the save and the publication; for `pull`, the read of the stored text.
+ * upload, the save and the publication; for `pull`, the read of the stored text;
+ * for `freeze` and `unfreeze`, the change of the lifecycle.
  */
-export type DeckRoute = 'read' | 'projects' | 'create' | 'reread' | 'image' | 'save' | 'publish' | 'markdown'
+export type DeckRoute = 'read' | 'projects' | 'create' | 'reread' | 'image' | 'save' | 'publish' | 'markdown' | 'lifecycle'
 
 /** An answer of a route of a deck that is not a success. */
 export type FailedAnswer
@@ -277,6 +278,12 @@ export type FailedAnswer
     | { kind: 'unreachable' }
   /** A success whose body has a form the command line does not read, or repeats the token. */
     | { kind: 'unreadable' }
+
+/** The `data.reason` of an answer that is not a success, when it is one of `codes`. */
+export function refusalReason<Code extends string>(failure: FailedAnswer, codes: readonly Code[]): Code | undefined {
+  const reason = failure.kind === 'status' && typeof failure.data === 'object' && failure.data !== null ? (failure.data as { reason?: unknown }).reason : undefined
+  return codes.find(code => code === reason)
+}
 
 /** The errors of the command line that stop the command at a deck. */
 export type StopCode

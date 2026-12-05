@@ -82,6 +82,21 @@ export const PUBLISH_DECK: Route<{ ok: boolean, bytes: number, digest?: string, 
 /** An uploaded image, from `api/media.post.ts`. */
 export const UPLOAD_MEDIA: Route<{ src: string }> = { method: 'POST', path: '/api/media', answer: z.object({ src: z.string() }) }
 
+const LifecycleChangeSchema = z.object({
+  slug: z.string(),
+  lifecycle: z.string(),
+  frozenBundle: z.string().nullable(),
+})
+
+/** The state of a deck after its freeze or its unfreeze, from `utils/deck-lifecycle.ts`. */
+export type LifecycleChange = z.infer<typeof LifecycleChangeSchema>
+
+/** A freeze, from `api/presentations/[slug]/freeze.post.ts`; a refusal answers 409 with a code of `LIFECYCLE_REFUSALS` in `data.reason`. */
+export const FREEZE_DECK: Route<LifecycleChange> = { method: 'POST', path: '/api/presentations/:slug/freeze', answer: LifecycleChangeSchema }
+
+/** An unfreeze, from `api/presentations/[slug]/unfreeze.post.ts`, refused as a freeze is. */
+export const UNFREEZE_DECK: Route<LifecycleChange> = { method: 'POST', path: '/api/presentations/:slug/unfreeze', answer: LifecycleChangeSchema }
+
 /** The stored text of a deck, its published version or with `?draft` its draft, from `api/presentations/[slug]/markdown.get.ts`: a `text/markdown` answer, which `callMarkdown` reads. */
 export const DECK_MARKDOWN = { method: 'GET', path: '/api/presentations/:slug/markdown' } as const satisfies Omit<Route<unknown>, 'answer'>
 
@@ -121,4 +136,4 @@ export const ErrorBodySchema = z.object({
 })
 
 /** Every route the command line calls. */
-export const ROUTES: Omit<Route<unknown>, 'answer'>[] = [CURRENT_TOKEN, REVOKE_TOKEN, PROJECTS, CREATE_FOLDER, LIST_DECKS, DECK_DRAFT, DECK_MARKDOWN, CREATE_DECK, SAVE_DRAFT, PUBLISH_DECK, UPLOAD_MEDIA, MEDIA_FILE]
+export const ROUTES: Omit<Route<unknown>, 'answer'>[] = [CURRENT_TOKEN, REVOKE_TOKEN, PROJECTS, CREATE_FOLDER, LIST_DECKS, DECK_DRAFT, DECK_MARKDOWN, CREATE_DECK, SAVE_DRAFT, PUBLISH_DECK, UPLOAD_MEDIA, MEDIA_FILE, FREEZE_DECK, UNFREEZE_DECK]

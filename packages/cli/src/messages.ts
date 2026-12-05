@@ -1,4 +1,6 @@
 import type { ComponentAttributeIssue, DeckFileIssueReason, DeckProblem, FrontmatterProblem, LayoutMention } from '@vignettes/core/deck'
+import type { LifecycleRefusal } from '@vignettes/core/lifecycle-refusals'
+import type { LifecycleChange } from './api.ts'
 import type { PushAction, PushProblemCode } from './push-plan.ts'
 import { basename, join } from 'node:path'
 import { inLanguage, LEGACY_FORMS, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES } from '@vignettes/core/deck'
@@ -250,6 +252,36 @@ export function pushActionMessage(action: PushAction, deck: DeckContext, ahead?:
   }
 }
 
+/** What the messages of `freeze` and `unfreeze` name: the deck, and the state `freeze` asks for. */
+export interface LifecycleContext {
+  slug: string
+  target: 'frozen' | 'archived' | 'live'
+}
+
+const LIFECYCLE_REFUSAL_MESSAGES: Record<LifecycleRefusal, (deck: LifecycleContext) => string> = {
+  'no-alias': ({ slug }) => `${slug} has no alias, and /p/<alias> is the address that serves its bundle: give it an alias in the studio, then run the command again.`,
+  'no-bundle': ({ slug }) => `No bundle of the instance holds the page of ${slug}: ask the people who run the instance to build and publish it with mise run freeze -- --pull ${slug}, or name the bundle with --bundle <name>.`,
+  'unpublished': ({ slug }) => `The bundle of ${slug} is not published in the static bucket of the instance: ask the people who run the instance to publish it with mise run freeze -- --pull ${slug}, then run the command again.`,
+  'stale': ({ slug }) => `The bundle of ${slug} holds another text than its published version, or the deck has no published version: ask the people who run the instance to build and publish the bundle again with mise run freeze -- --pull ${slug}, then run the command again.`,
+  'name-taken': ({ slug }) => `Another deck than ${slug} answers to the name of this bundle, by its bundle, its slug or its alias, a deck in the trash included: name another bundle with --bundle <name>.`,
+  'already': ({ slug, target }) => `${slug} is ${target} already.`,
+  'not-frozen': ({ slug }) => `${slug} is neither frozen nor archived: there is nothing to unfreeze.`,
+  'changed': ({ slug }) => `Someone published ${slug} or changed its state while the instance read it: run the command again.`,
+  'frozen': ({ slug }) => `${slug} is frozen or archived: run vignettes unfreeze ${slug} first.`,
+}
+
+/** One sentence per code of `LIFECYCLE_REFUSALS`, the refusals of `freeze` and `unfreeze`. */
+export function lifecycleRefusalMessage(code: LifecycleRefusal, deck: LifecycleContext): string {
+  return LIFECYCLE_REFUSAL_MESSAGES[code](deck)
+}
+
+/** The text of a freeze or an unfreeze the instance accepted. */
+export function lifecycleChangeMessage(change: LifecycleChange): string {
+  if (change.lifecycle === 'live')
+    return `Unfroze ${change.slug}: its editors may edit it again${change.frozenBundle ? `, and the next freeze finds the bundle ${change.frozenBundle}` : ''}.`
+  return `${change.lifecycle === 'archived' ? 'Archived' : 'Froze'} ${change.slug}: its alias serves the bundle ${change.frozenBundle}.`
+}
+
 /** The text of `folders` for an account that sees no folder. */
 export function noFolderMessage(origin: string): string {
   return `The account of this token sees no folder on ${origin}.`
@@ -300,6 +332,7 @@ export type CliErrorCode
     | 'instance-error'
     | 'instance-answer'
     | 'invalid-slug'
+    | 'invalid-deck-name'
     | 'duplicate-slug'
     | 'slug-with-files'
     | 'folder-differs'
@@ -315,6 +348,7 @@ export type CliErrorCode
     | 'too-many-invalid-tokens'
     | 'digest-unchecked'
     | 'media-name-differs'
+    | 'lifecycle-forbidden'
     | 'internal'
     | 'interrupted'
 
@@ -358,6 +392,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'instance-error': (origin, status) => `The instance “${origin}” answered with the status ${status}.`,
   'instance-answer': (origin, path) => `The answer of “${origin}” to ${path} has a form the command line does not read: the instance may run another version of Vignettes.`,
   'invalid-slug': (file, slug) => `“${slug}” cannot be the slug of ${file}: a slug holds letters, digits, dashes and underscores, and starts with a letter or a digit. Rename the file, or give --slug <slug> for a single file.`,
+  'invalid-deck-name': name => `“${name}” cannot be the slug of a deck or the name of a bundle: a slug holds letters, digits, dashes and underscores, and starts with a letter or a digit.`,
   'duplicate-slug': slug => `Two files have the slug “${slug}”, letter case aside: push them under different names.`,
   'slug-with-files': () => '--slug names the deck of a single file: give one file with it.',
   'folder-differs': (file, folder, project) => `--folder names “${folder}” and the front matter of ${file} names “${project}”: give one folder.`,
@@ -375,6 +410,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'too-many-invalid-tokens': () => 'This address sent 20 refused tokens in 10 minutes, and the instance refuses every token from it for 10 minutes: check VIGNETTES_TOKEN or run vignettes login, then wait 10 minutes.',
   'digest-unchecked': (origin, slug) => `The instance ${origin} did not confirm the digest of the text this command sent, so it may run a version without this check: update the instance before pushing. The draft of ${slug} may hold the sent text, and its published version may differ from it; run vignettes pull ${slug} to read the published version, and vignettes pull ${slug} --draft to read the draft.`,
   'media-name-differs': () => 'The instance names images differently from this version of the command line; update it.',
+  'lifecycle-forbidden': (origin, slug) => `The instance “${origin}” refuses to change the state of ${slug}: the deck does not exist or is in the trash, or the token has the scope read, or its account has no global role.`,
   'internal': detail => `Internal error of the command line: ${detail}`,
   'interrupted': () => 'Stopped by Ctrl+C.',
 }

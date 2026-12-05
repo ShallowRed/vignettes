@@ -1,6 +1,4 @@
-# Alias, lifecycle and frozen bundle of the example decks, the same mapping the
-# content space of an instance uses.
+# Alias of the example decks, the same mapping the content space of an instance
+# uses. `vignettes freeze` freezes a deck, as examples/README.md describes.
 vignettes-demo:
   slug: vignettes-demo
-  lifecycle: frozen
-  frozenBundle: vignettes-demo

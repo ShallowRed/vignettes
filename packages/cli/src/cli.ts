@@ -8,6 +8,7 @@ import { check } from './commands/check.ts'
 import { createFolder } from './commands/create-folder.ts'
 import { defaultFolder } from './commands/default-folder.ts'
 import { folders } from './commands/folders.ts'
+import { freeze, unfreeze } from './commands/freeze.ts'
 import { list } from './commands/list.ts'
 import { login } from './commands/login.ts'
 import { logout } from './commands/logout.ts'
@@ -18,7 +19,7 @@ import { CliError } from './messages.ts'
 import { createOutput, isInteractive, printText } from './output.ts'
 import { commandHelp, COMMANDS, COMMON_OPTIONS, isCommandName, mainHelp } from './usage.ts'
 
-const RUNS: Record<CommandName, CommandRun> = { check, login, logout, whoami, list, 'folders': folders, 'create-folder': createFolder, 'default-folder': defaultFolder, push, pull }
+const RUNS: Record<CommandName, CommandRun> = { check, login, logout, whoami, list, 'folders': folders, 'create-folder': createFolder, 'default-folder': defaultFolder, push, pull, freeze, unfreeze }
 
 function parseConfig(options: Record<string, OptionUsage>): ParseArgsOptionsConfig {
   return Object.fromEntries(Object.entries(options).map(([name, { type }]) => [name, { type }]))

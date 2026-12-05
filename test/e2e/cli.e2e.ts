@@ -507,6 +507,42 @@ test.describe('vignettes folders', () => {
   })
 })
 
+test.describe('vignettes freeze', () => {
+  test('freezes the deck of an alias on a bundle of .frozen/, which /p/ then serves, and unfreezes it', async () => {
+    const c = await setup('first', 'freeze')
+    const bundle = `cli-gel-${RUN}`
+    const dir = resolve('.frozen', bundle)
+    const anonymous = (path: string) => fetch(`http://127.0.0.1:${SERVERS.first.port}${path}`, { headers: { host: SERVERS.first.host } })
+    try {
+      // A retry finds the deck frozen by the run before it.
+      await c.owner('POST', '/api/presentations/gel/unfreeze')
+      const refused = await c.command(['freeze', 'gel', '--bundle', bundle])
+      expect(refused.status).toBe(5)
+      expect(refused.document.results).toEqual([{ slug: 'gel', reason: 'no-bundle', message: expect.stringContaining('gel') }])
+
+      mkdirSync(join(dir, 'slides', 'gel--standalone'), { recursive: true })
+      mkdirSync(join(dir, 'source'))
+      writeFileSync(join(dir, 'slides', 'gel--standalone', 'index.html'), '<h1>Gel figé</h1>')
+      writeFileSync(join(dir, 'source', 'gel.md'), (await textOf(c, 'gel'))!)
+      const frozen = await c.command(['freeze', 'gel', '--bundle', bundle])
+      expect(frozen.status).toBe(0)
+      expect(frozen.document.results).toEqual([{ slug: 'gel', lifecycle: 'frozen', frozenBundle: bundle, message: expect.stringContaining(bundle) }])
+      const served = await (await anonymous('/api/p/gel')).json()
+      expect(served).toMatchObject({ lifecycle: 'frozen', frozenUrl: `/frozen/${bundle}/slides/gel--standalone/` })
+      expect(await (await anonymous(served.frozenUrl)).text()).toContain('Gel figé')
+
+      const unfrozen = await c.command(['unfreeze', 'gel'])
+      expect(unfrozen.status).toBe(0)
+      expect(unfrozen.document.results).toEqual([{ slug: 'gel', lifecycle: 'live', frozenBundle: bundle, message: expect.any(String) }])
+      expect(await (await anonymous('/api/p/gel')).json()).toMatchObject({ lifecycle: 'live', slug: 'gel' })
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+      await c.close()
+    }
+  })
+})
+
 test.describe('vignettes pull', () => {
   test('writes the published version or the draft of a deck, and names a deck it cannot read', async () => {
     const c = await setup('first', 'pull')

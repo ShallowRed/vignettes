@@ -6,10 +6,12 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { checkDeck, deckChecks, PROBLEM_CODES, problemCode, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
+import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import catalog from '../../layers/studio/i18n/locales/en/catalog.json' with { type: 'json' }
 import editor from '../../layers/studio/i18n/locales/en/editor.json' with { type: 'json' }
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
+import { ROUTE_REFUSED } from '../../packages/cli/src/api.ts'
 import { registerKnownComponents } from '../../packages/cli/src/components.ts'
 import { CliError, problemMessage } from '../../packages/cli/src/messages.ts'
 import { createOutput, EXIT_CODES, exitCodeOf, isInteractive } from '../../packages/cli/src/output.ts'
@@ -57,6 +59,8 @@ describe('the options of the command line (packages/cli/src/usage.ts)', () => {
       'default-folder': ['clear', 'instance'],
       'push': ['slug', 'folder', 'dry-run', 'force', 'instance'],
       'pull': ['draft', 'out', 'force', 'instance'],
+      'freeze': ['bundle', 'archive', 'instance'],
+      'unfreeze': ['instance'],
     })
   })
 
@@ -64,7 +68,7 @@ describe('the options of the command line (packages/cli/src/usage.ts)', () => {
     const options = Object.values(COMMANDS).flatMap(command => Object.entries(command.options) as [string, OptionUsage][])
     expect(options.filter(([name]) => /token|secret|password|key/i.test(name))).toEqual([['token-stdin', expect.objectContaining({ type: 'boolean' })]])
     for (const [name, option] of options)
-      expect(option.type === 'boolean' || ['instance', 'name', 'slug', 'folder', 'out', 'title'].includes(name), name).toBe(true)
+      expect(option.type === 'boolean' || ['instance', 'name', 'slug', 'folder', 'out', 'title', 'bundle'].includes(name), name).toBe(true)
   })
 })
 
@@ -286,6 +290,68 @@ describe('the pull command before its first request (packages/cli/src/commands/p
   ])('stops %j with code 2 before any request', (slugs, named) => {
     const run = vignettes(['pull', ...slugs, '--instance', 'https://studio.example.test'], { VIGNETTES_TOKEN: 'vgt_made-up-secret-of-the-pull-tests' })
     expect(run).toMatchObject({ status: EXIT_CODES.usage, stderr: expect.stringContaining(named) })
+  })
+})
+
+describe('freeze and unfreeze (packages/cli/src/commands/freeze.ts)', () => {
+  const ORIGIN = 'https://studio.example.test'
+  /** An instance that answers each request with `answer`, and records its method, its path and its body. */
+  const instance = (answer: () => Response) => {
+    const calls: { route: string, body: unknown }[] = []
+    const fetch: typeof globalThis.fetch = async (input, init = {}) => {
+      calls.push({ route: `${init.method} ${new URL(String(input)).pathname}`, body: JSON.parse(String(init.body)) })
+      return answer()
+    }
+    return { fetch, calls }
+  }
+  const run = (name: 'freeze' | 'unfreeze', fetch: typeof globalThis.fetch, options: Record<string, string | boolean> = {}, slug = 'talk') =>
+    runCommand(name, { fetch, operands: [slug], options: { instance: ORIGIN, ...options }, environment: { configHome: CONFIG_HOME, token: 'vgt_made-up-secret-of-the-freeze-tests' } })
+  const refusal = (reason: string) => () => Response.json({ statusCode: 409, statusMessage: 'Refused', data: { reason } }, { status: 409 })
+
+  it('sends the bundle and the archive it is given, and writes the state the instance answers', async () => {
+    const { fetch, calls } = instance(() => Response.json({ slug: 'talk', lifecycle: 'archived', frozenBundle: 'talk-v2' }))
+    const archived = await run('freeze', fetch, { bundle: 'talk-v2', archive: true, json: true })
+    expect(archived.code).toBe(EXIT_CODES.success)
+    expect(JSON.parse(archived.stdout)).toMatchObject({ ok: true, command: 'freeze', results: [{ slug: 'talk', lifecycle: 'archived', frozenBundle: 'talk-v2', message: 'Archived talk: its alias serves the bundle talk-v2.' }] })
+    const unfrozen = await run('unfreeze', instance(() => Response.json({ slug: 'talk', lifecycle: 'live', frozenBundle: 'talk-v2' })).fetch)
+    expect(unfrozen).toMatchObject({ code: EXIT_CODES.success, stdout: 'Unfroze talk: its editors may edit it again, and the next freeze finds the bundle talk-v2.\n' })
+    await run('freeze', fetch)
+    expect(calls).toEqual([
+      { route: 'POST /api/presentations/talk/freeze', body: { bundle: 'talk-v2', archive: true } },
+      { route: 'POST /api/presentations/talk/freeze', body: {} },
+    ])
+  })
+
+  it.each(LIFECYCLE_REFUSALS)('gives the refusal %s its code and its sentence, in text and in JSON, with the code 5', async (reason) => {
+    for (const name of ['freeze', 'unfreeze'] as const) {
+      const json = await run(name, instance(refusal(reason)).fetch, { json: true })
+      expect(json.code).toBe(EXIT_CODES.conflict)
+      const document = JSON.parse(json.stdout)
+      expect(document).toMatchObject({ ok: false, command: name, results: [{ slug: 'talk', reason, message: expect.stringContaining('talk') }] })
+      const text = await run(name, instance(refusal(reason)).fetch)
+      expect(text).toMatchObject({ code: EXIT_CODES.conflict, stdout: `${reason}  ${document.results[0].message}\n` })
+    }
+  })
+
+  it('names a deck it may not change, an instance without the routes, and a 409 without a known code', async () => {
+    for (const status of [403, 404]) {
+      const forbidden = await run('freeze', instance(() => Response.json({ statusCode: status }, { status })).fetch, { json: true })
+      expect(forbidden.code).toBe(EXIT_CODES.permission)
+      expect(JSON.parse(forbidden.stdout).error).toMatchObject({ code: 'lifecycle-forbidden', message: expect.stringContaining('talk') })
+    }
+    const earlier = await run('unfreeze', instance(() => Response.json({ statusCode: 403, statusMessage: ROUTE_REFUSED }, { status: 403 })).fetch, { json: true })
+    expect(JSON.parse(earlier.stdout).error).toMatchObject({ code: 'route-refused' })
+    const unknown = await run('freeze', instance(refusal('later')).fetch, { json: true })
+    expect(unknown.code).toBe(EXIT_CODES.instance)
+    expect(JSON.parse(unknown.stdout).error).toMatchObject({ code: 'instance-error', message: expect.stringContaining('409') })
+  })
+
+  it('stops a slug or a bundle that is not a slug before any request, with the code 2', async () => {
+    const { fetch, calls } = instance(() => Response.json({}))
+    expect((await run('freeze', fetch, { bundle: '../other' })).code).toBe(EXIT_CODES.usage)
+    expect((await run('freeze', fetch, { bundle: '' })).stderr).toContain('“” cannot be the slug of a deck')
+    expect((await run('unfreeze', fetch, {}, 'atelier.fr')).stderr).toContain('“atelier.fr” cannot be the slug of a deck')
+    expect(calls).toEqual([])
   })
 })
 

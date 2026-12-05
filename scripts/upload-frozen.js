@@ -10,9 +10,12 @@
  * the bundle tells the frozen route to load them from there. `--revoke` also
  * removes the files of the previous publication, which open tabs still load.
  *
- * Usage: node scripts/upload-frozen.js <alias> [--dir <path>] [--dry-run] [--revoke]
+ * A bundle of the same name that holds another text stops the upload, unless
+ * `--replace`, which removes it first and keeps its publication mark.
+ *
+ * Usage: node scripts/upload-frozen.js <alias> [--dir <path>] [--dry-run] [--revoke] [--replace]
  */
-import { createReadStream, statSync } from 'node:fs'
+import { createReadStream, readFileSync, statSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import process from 'node:process'
@@ -39,13 +42,15 @@ import {
 import { pushAppFiles } from './static-push.ts'
 
 function parseArgs(argv) {
-  const args = { alias: undefined, dir: undefined, dryRun: false, revoke: false }
+  const args = { alias: undefined, dir: undefined, dryRun: false, revoke: false, replace: false }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--dry-run')
       args.dryRun = true
     else if (a === '--revoke')
       args.revoke = true
+    else if (a === '--replace')
+      args.replace = true
     else if (a === '--dir')
       args.dir = argv[++i]
     else if (!a.startsWith('--') && !args.alias)
@@ -75,31 +80,128 @@ export async function bundleFiles(dir) {
 
 /**
  * The static bucket a publication writes to, or none without the publication
- * key. The bucket and its address are those of the instance; the key is the
- * publication key, which the instance never holds.
+ * key. The bucket and its address are those of the instance, which sets both or
+ * neither; the key is the publication key, which the instance never holds. An
+ * upload to an instance that has a static bucket needs that key: without it, the
+ * bundle would stay unpublished.
  */
-export function publicationTarget(env) {
+export function publicationTarget(env, { upload = true } = {}) {
+  const staticBucket = env.NUXT_STATIC_S3_BUCKET?.trim()
+  const cdn = env.NUXT_APP_CDN_URL?.trim()
+  if (Boolean(staticBucket) !== Boolean(cdn))
+    throw new Error('NUXT_STATIC_S3_BUCKET and NUXT_APP_CDN_URL go together: set both for an instance that has a static bucket, neither otherwise')
   const keys = s3BucketConfigFromEnv(env, 'STATIC_PUBLISH_S3')
-  if (!keys.accessKeyId && !keys.secretAccessKey)
+  if (!keys.accessKeyId && !keys.secretAccessKey) {
+    if (staticBucket && upload)
+      throw new Error(`the instance publishes from the static bucket ${staticBucket}: an upload needs the publication key, STATIC_PUBLISH_S3_ACCESS_KEY_ID and STATIC_PUBLISH_S3_SECRET_ACCESS_KEY`)
     return undefined
+  }
   const bucket = { ...s3BucketConfigFromEnv(env, STATIC_S3_ENV_PREFIX), accessKeyId: keys.accessKeyId, secretAccessKey: keys.secretAccessKey }
-  const base = staticBase(env.NUXT_APP_CDN_URL)
+  const base = staticBase(cdn)
   if (!isS3BucketConfigured(bucket) || !base)
     throw new Error('publishing needs STATIC_PUBLISH_S3_ACCESS_KEY_ID, STATIC_PUBLISH_S3_SECRET_ACCESS_KEY, NUXT_STATIC_S3_BUCKET and an https NUXT_APP_CDN_URL')
   return { bucket, base }
 }
 
-async function readMark(client, bucket, alias) {
-  let text
+/**
+ * What the private bucket holds under `frozen/<bundle>/`: `none` when it holds
+ * nothing but a publication mark, `same` when its `source/<slug>.md` is this text, `other` otherwise,
+ * the bundle of another text or of another deck.
+ */
+export async function bundleInPlace(client, bucket, bundle, slug, raw) {
+  const page = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: `${frozenObjectKey(bundle)}/`, MaxKeys: 2 }))
+  const keys = (page.Contents ?? []).map(object => object.Key)
+  // A mark alone is what an upload that stopped before its first file leaves.
+  if (keys.every(key => key === frozenObjectKey(bundle, PUBLICATION_MARK)))
+    return 'none'
+  const source = await readObject(client, bucket, frozenObjectKey(bundle, 'source', `${slug}.md`))
+  return source !== undefined && source === raw ? 'same' : 'other'
+}
+
+/**
+ * Make room for a bundle in the private bucket: `none` and `same` leave it as
+ * it is; `other` is refused, and with `replace` its objects are removed, except
+ * the publication mark that the upload reads to keep the secret paths of the
+ * earlier publications.
+ */
+export async function makeRoomForBundle(client, bucket, bundle, slug, raw, { replace = false } = {}) {
+  const place = await bundleInPlace(client, bucket, bundle, slug, raw)
+  if (place === 'other' && !replace)
+    throw new Error(otherBundle(bundle))
+  if (place === 'other')
+    await deleteUnder(client, bucket, `${frozenObjectKey(bundle)}/`, { keep: [frozenObjectKey(bundle, PUBLICATION_MARK)], label: 'private bucket' })
+  return place
+}
+
+/** Why a bundle in place stops the upload. */
+export function otherBundle(bundle) {
+  return `the private bucket holds another bundle under ${frozenObjectKey(bundle)}/, of another text or another deck, perhaps served by an instance that shares the bucket: run again with --replace to overwrite it`
+}
+
+/** Remove the objects under a prefix, except the keys kept; a key S3 did not delete fails the removal. */
+async function deleteUnder(client, bucket, prefix, { keep = [], label }) {
+  let token
+  do {
+    const page = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: token }))
+    const keys = (page.Contents ?? []).filter(object => !keep.includes(object.Key)).map(object => ({ Key: object.Key }))
+    if (keys.length > 0) {
+      const result = await client.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: keys } }))
+      if (result?.Errors?.length)
+        throw new Error(`the ${label} kept ${result.Errors.length} files of ${prefix} (${result.Errors[0].Code})`)
+    }
+    token = page.NextContinuationToken
+  } while (token)
+}
+
+/**
+ * Refuse a bundle built from the deck of another instance than `VIGNETTES_REMOTE`:
+ * its provenance names the instance it was read on.
+ */
+export function checkProvenance(dir, env) {
+  const provenance = readProvenance(dir)
+  if (!provenance?.instance)
+    return
+  const remote = env.VIGNETTES_REMOTE?.trim().replace(/\/$/, '')
+  if (provenance.instance !== remote)
+    throw new Error(`the bundle was built from ${provenance.instance}, and VIGNETTES_REMOTE names ${remote || 'no instance'}: upload it with the profile of ${provenance.instance}`)
+}
+
+function readProvenance(dir) {
   try {
-    const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: frozenObjectKey(alias, PUBLICATION_MARK) }))
-    text = await res.Body.transformToString()
+    return JSON.parse(readFileSync(join(dir, 'source', 'provenance.json'), 'utf8'))
+  }
+  catch {
+    return undefined
+  }
+}
+
+/** The deck a built bundle holds: the slug its provenance names, the bundle name otherwise, and its markdown. */
+export function builtText(dir, bundle) {
+  const slug = readProvenance(dir)?.slug ?? bundle
+  try {
+    return { slug, raw: readFileSync(join(dir, 'source', `${slug}.md`), 'utf8') }
+  }
+  catch {
+    return { slug, raw: undefined }
+  }
+}
+
+async function readObject(client, bucket, key) {
+  try {
+    const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }))
+    return await res.Body.transformToString()
   }
   catch (error) {
     if (error?.name === 'NoSuchKey' || error?.$metadata?.httpStatusCode === 404)
       return undefined
     throw error
   }
+}
+
+async function readMark(client, bucket, alias) {
+  const text = await readObject(client, bucket, frozenObjectKey(alias, PUBLICATION_MARK))
+  if (text === undefined)
+    return undefined
   const mark = parsePublicationMark(text)
   if (!mark)
     throw new Error(`the publication mark of ${alias} is unreadable: read ${frozenObjectKey(alias, PUBLICATION_MARK)} in the private bucket before publishing again`)
@@ -110,23 +212,13 @@ function writeMark(client, bucket, alias, mark) {
   return client.send(new PutObjectCommand({ Bucket: bucket, Key: frozenObjectKey(alias, PUBLICATION_MARK), Body: `${JSON.stringify(mark)}\n`, ContentType: 'application/json; charset=utf-8' }))
 }
 
-function putFile(client, bucket, key, file) {
-  return client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: createReadStream(file.path), ContentLength: statSync(file.path).size, ContentType: contentTypeOf(file.rel) }))
+/** The markdown of a bundle, `source/<slug>.md`. */
+function isDeckText(file) {
+  return /^source\/[^/]+\.md$/.test(file.rel)
 }
 
-/** Remove the loaded files of a publication; a key S3 did not delete fails the removal. */
-async function removePublication(client, bucket, secretPath) {
-  let token
-  do {
-    const page = await client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: `frozen/${secretPath}/`, ContinuationToken: token }))
-    const keys = (page.Contents ?? []).map(object => ({ Key: object.Key }))
-    if (keys.length > 0) {
-      const result = await client.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: keys } }))
-      if (result?.Errors?.length)
-        throw new Error(`the static bucket kept ${result.Errors.length} files of frozen/${secretPath}/ (${result.Errors[0].Code})`)
-    }
-    token = page.NextContinuationToken
-  } while (token)
+function putFile(client, bucket, key, file) {
+  return client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: createReadStream(file.path), ContentLength: statSync(file.path).size, ContentType: contentTypeOf(file.rel) }))
 }
 
 /**
@@ -152,7 +244,9 @@ export async function uploadBundle({ alias, files, privateBucket, privateClient,
       pending = true
     }
 
-    for (const file of files) {
+    // The text comes first: a run that stops later leaves a bundle in place of the same text, which the next run resumes.
+    const ordered = [...files.filter(isDeckText), ...files.filter(file => !isDeckText(file))]
+    for (const file of ordered) {
       await putFile(privateClient, privateBucket, frozenObjectKey(alias, file.rel), file)
       if (++progress.written % 25 === 0 || progress.written === files.length)
         log(`   private bucket: ${progress.written}/${files.length}`)
@@ -167,7 +261,7 @@ export async function uploadBundle({ alias, files, privateBucket, privateClient,
     // The previous publication stays for the tabs open on it, unless revoked.
     const kept = revoke ? [] : previous.slice(-1)
     for (const path of [...previous, ...unfinished].filter(path => !kept.includes(path)))
-      await removePublication(staticClient, publication.bucket.bucket, path)
+      await deleteUnder(staticClient, publication.bucket.bucket, `frozen/${path}/`, { label: 'static bucket' })
     await writeMark(privateClient, privateBucket, alias, { base: `${publication.base}/frozen/${secretPath}/`, previous: kept, pending: [] })
     return progress
   }
@@ -178,9 +272,9 @@ export async function uploadBundle({ alias, files, privateBucket, privateClient,
 }
 
 async function main() {
-  const { alias, dir: dirArg, dryRun, revoke } = parseArgs(process.argv.slice(2))
+  const { alias, dir: dirArg, dryRun, revoke, replace } = parseArgs(process.argv.slice(2))
   if (!alias) {
-    console.error('Usage: node scripts/upload-frozen.js <alias> [--dir <path>] [--dry-run] [--revoke]')
+    console.error('Usage: node scripts/upload-frozen.js <alias> [--dir <path>] [--dry-run] [--revoke] [--replace]')
     process.exit(2)
   }
   if (!isDeckSlug(alias)) {
@@ -198,7 +292,8 @@ async function main() {
   }
 
   const config = frozenS3ConfigFromEnv(process.env)
-  const publication = publicationTarget(process.env)
+  checkProvenance(dir, process.env)
+  const publication = publicationTarget(process.env, { upload: !dryRun })
   const files = await bundleFiles(dir)
   const totalBytes = files.reduce((n, f) => n + statSync(f.path).size, 0)
   console.log(
@@ -222,11 +317,14 @@ async function main() {
     process.exit(1)
   }
 
+  const privateClient = makeS3Client(config)
+  const { slug, raw } = builtText(dir, alias)
+  await makeRoomForBundle(privateClient, config.bucket, alias, slug, raw, { replace })
   const { written, published } = await uploadBundle({
     alias,
     files,
     privateBucket: config.bucket,
-    privateClient: makeS3Client(config),
+    privateClient,
     publication,
     staticClient: publication && makeS3Client(publication.bucket),
     revoke,

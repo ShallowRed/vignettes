@@ -244,26 +244,29 @@ flag "--apply"
 run = "sh scripts/with-secrets.sh node scripts/assets-push.ts ${usage_apply:+--apply}"
 
 [tasks.freeze]
-description = "Freeze a published deck into a self-contained static bundle and upload it: mise run freeze -- <alias> [--storybook <built-dir>] [--dry-run] [--no-upload]"
+description = "Freeze a published deck into a self-contained static bundle and upload it; with --pull, the deck is read on the instance of VIGNETTES_REMOTE: mise run freeze -- <alias> | --pull <slug> [--replace] [--storybook <built-dir>] [--dry-run] [--no-upload]"
 depends = [ "install" ]
 usage = """
-arg "<alias>"
+arg "[alias]"
+flag "--pull <slug>"
+flag "--replace"
 flag "--storybook <dir>"
 flag "--theme <name>"
 flag "--dry-run"
 flag "--no-upload"
 """
-run = "sh scripts/with-secrets.sh node scripts/freeze.ts \"$usage_alias\" ${usage_storybook:+--storybook \"$usage_storybook\"} ${usage_theme:+--theme \"$usage_theme\"} ${usage_dry_run:+--dry-run} ${usage_no_upload:+--no-upload}"
+run = "sh scripts/with-secrets.sh node scripts/freeze.ts ${usage_alias:+\"$usage_alias\"} ${usage_pull:+--pull \"$usage_pull\"} ${usage_replace:+--replace} ${usage_storybook:+--storybook \"$usage_storybook\"} ${usage_theme:+--theme \"$usage_theme\"} ${usage_dry_run:+--dry-run} ${usage_no_upload:+--no-upload}"
 
 [tasks."freeze:push"]
-description = "Upload an already built bundle of .frozen/<name> to the bucket, and publish its loaded files with the publication key: mise run freeze:push -- <name> [--dry-run] [--revoke]"
+description = "Upload an already built bundle of .frozen/<name> to the bucket, and publish its loaded files with the publication key: mise run freeze:push -- <name> [--dry-run] [--revoke] [--replace]"
 depends = [ "install" ]
 usage = """
 arg "<name>"
 flag "--dry-run"
 flag "--revoke"
+flag "--replace"
 """
-run = "sh scripts/with-secrets.sh node scripts/upload-frozen.js \"$usage_name\" ${usage_dry_run:+--dry-run} ${usage_revoke:+--revoke}"
+run = "sh scripts/with-secrets.sh node scripts/upload-frozen.js \"$usage_name\" ${usage_dry_run:+--dry-run} ${usage_revoke:+--revoke} ${usage_replace:+--replace}"
 
 [tasks."measure:visit"]
 description = "Count the requests a first visit sends to an instance, on one HTTP/2 connection: mise run measure:visit -- <page url>... [--static <url>]"

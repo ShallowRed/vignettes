@@ -1,20 +1,23 @@
+import type { DirectoryEntryNames } from '#shared/presentations'
 import type { ArchivedDeckAxes, ArchiveWrite, ContentArchive } from '../db/ports'
 import type { PublicationProblem } from './publication'
 import { isAccessPasswordHash } from '#shared/access/password-shape'
+import { bundleNameClash, isFrozen } from '#shared/presentations'
 import { inFolder, prepareDeckWrite, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
+import { lifecycleConflict } from './deck-lifecycle'
 import { publicationRefusal, PublicationRefusedError } from './publication'
 
 /** A stub of the content space, sent by `content:push`. */
 export interface PushedStub {
   slug: string
   raw: string
-  /** The `registry.yml` entry naming the deck. */
-  registry: { alias: string, lifecycle: string, frozenBundle: string | null } | null
+  /** The alias the `registry.yml` entry gives the deck. */
+  registry: { alias: string } | null
   /** Create the deck outside the catalog, whatever its frontmatter says. */
   unlisted: boolean
 }
 
-export type PushAction = 'create' | 'republish' | 'identical' | 'trashed'
+export type PushAction = 'create' | 'republish' | 'identical' | 'trashed' | 'frozen'
 
 /**
  * What a republish did to the draft of the deck: it follows the new version
@@ -43,15 +46,20 @@ export interface PushResult {
  * A deck the instance does not know is created managed, its access axes read
  * from the frontmatter (status defaults to private, fail closed). A deck it
  * knows gets a new published version, and its title and theme follow the file,
- * access axes untouched, as a publish from the editor does. A registry entry
- * sets the alias, the lifecycle and the frozen bundle. A trashed deck is
- * refused, and an identical text changes nothing. A `folder` files a created
- * deck there, and the `project` key of the text takes that folder (`inFolder`);
- * a known deck filed elsewhere is refused, since the studio moves a deck with
- * its family. The caller checks that the folder exists.
+ * access axes untouched, as a publish from the editor does. A created deck is
+ * live. A registry entry sets the alias, refused (`name-taken`) when the
+ * bundle name of the deck is already a name of another deck of the directory.
+ * A trashed deck, and a frozen or archived one, which the unfreeze makes
+ * editable, are left out; an identical text changes nothing. A `folder` files
+ * a created deck there, and the `project` key of the text takes that folder
+ * (`inFolder`); a known deck filed elsewhere is refused, since the studio
+ * moves a deck with its family. The caller checks that the folder exists.
  */
 export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { apply, folder }: { apply: boolean, folder?: string }): Promise<{ results: PushResult[], republished: Republished[] }> {
   const decks = new Map((await archive.decks()).map(deck => [deck.slug, deck]))
+  // The names of the directory, trashed decks included, and the aliases this batch gives.
+  const directory = new Map<string, DirectoryEntryNames>([...decks.values()].flatMap(deck =>
+    deck.alias ? [[deck.slug, { slug: deck.slug, alias: deck.alias, frozenBundle: deck.frozenBundle ?? undefined }] as const] : []))
   const projects = new Set((await archive.projects()).map(project => project.slug))
   const results: PushResult[] = []
   const republished: Republished[] = []
@@ -76,9 +84,9 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
     const row = decks.get(slug)
     if (folder && row && !row.trashed && row.project !== folder)
       throw new Error(`${slug}: filed in ${row.project ? `"${row.project}"` : 'no folder'}, move it to "${folder}" from the studio`)
-    const action: PushAction = row ? (row.trashed ? 'trashed' : row.raw === raw ? 'identical' : 'republish') : 'create'
+    const action: PushAction = !row ? 'create' : row.trashed ? 'trashed' : isFrozen(row) ? 'frozen' : row.raw === raw ? 'identical' : 'republish'
     results.push({ slug, action, folderMissing: project && !projects.has(project) ? project : null })
-    if (action === 'trashed' || action === 'identical')
+    if (action !== 'create' && action !== 'republish')
       continue
     // The checks of a publish from the editor, its length limit included: the
     // collab room refuses a longer text.
@@ -92,8 +100,13 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
     const axes: ArchivedDeckAxes = action === 'create'
       ? { title: title ?? slug, status: resolveDeckStatus(raw), lifecycle: 'live', project, theme, accessPasswordHash: accessPassword, unlisted: Boolean(meta.unlisted) || unlisted }
       : { ...(title !== null && { title }), ...(theme !== null && { theme }) }
-    if (registry)
-      Object.assign(axes, registry)
+    if (registry) {
+      const frozenBundle = row?.frozenBundle ?? undefined
+      if (bundleNameClash([...directory.values()], slug, frozenBundle ?? slug))
+        throw lifecycleConflict('name-taken', slug)
+      directory.set(slug, { slug, alias: registry.alias, frozenBundle })
+      axes.alias = registry.alias
+    }
     writes.push({ kind: 'deck', slug, axes }, { kind: 'version', slug, raw })
   }
 
