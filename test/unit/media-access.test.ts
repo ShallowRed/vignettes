@@ -7,6 +7,10 @@ import { useDeckMeta, useMediaIndex } from '../../layers/studio/server/utils/sou
 import { referencedImages } from '../../layers/studio/shared/storage/media-refs'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
+/** Names of uploaded images, as `mediaName` gives them. */
+const UPLOAD = '0123456789abcdef0123456789abcdef.png'
+const OTHER = 'fedcba9876543210fedcba9876543210.webp'
+
 stubH3Globals()
 setupServerDb()
 process.env.NUXT_SESSION_PASSWORD = 'media-test-password-with-32-characters'
@@ -28,14 +32,14 @@ async function deckWithAsset(slug: string, status: 'public' | 'private', key: st
 describe('referencedImages', () => {
   it('collects the images of a document, uploads and content space alike, deduplicated', () => {
     const markdown = [
-      '![](/media/abc123.png)',
-      '::Image{src="/media/def456.webp"}',
-      '![](/media/abc123.png)',
+      `![](/media/${UPLOAD})`,
+      `::Image{src="/media/${OTHER}"}`,
+      `![](/media/${UPLOAD})`,
       '![](/images/atlas/carte.svg)',
       '![](/images/atlas/carte.svg)',
       '![](https://example.com/images/remote.png)',
     ].join('\n')
-    expect(referencedImages(markdown)).toEqual(['abc123.png', 'def456.webp', 'images/atlas/carte.svg'])
+    expect(referencedImages(markdown)).toEqual([UPLOAD, OTHER, 'images/atlas/carte.svg'])
   })
 
   it('indexes a file under the path the route serves, without its query and decoded', () => {
@@ -48,6 +52,10 @@ describe('referencedImages', () => {
     expect(referencedImages(markdown)).toEqual([])
   })
 
+  it('leaves out a name an upload never takes', () => {
+    expect(referencedImages('![](/media/abc123.png)\n![](/media/0123456789abcdef0123456789abcdef.bmp)')).toEqual([])
+  })
+
   it('finds nothing in a document without an image', () => {
     expect(referencedImages('# Title\n\nSome text.')).toEqual([])
   })
@@ -55,43 +63,43 @@ describe('referencedImages', () => {
 
 describe('the media index', () => {
   it('keys an image to the deck whose draft references it', async () => {
-    await deckWithImage('notes', 'private', 'abc123.png')
-    expect(await useMediaIndex().decksFor('abc123.png')).toEqual(['notes'])
+    await deckWithImage('notes', 'private', UPLOAD)
+    expect(await useMediaIndex().decksFor(UPLOAD)).toEqual(['notes'])
   })
 
   it('keeps the key when the image leaves the deck', async () => {
-    await deckWithImage('notes', 'private', 'abc123.png')
+    await deckWithImage('notes', 'private', UPLOAD)
     await writeDraftText('notes', '# notes\n\nNo image any more.')
-    expect(await useMediaIndex().decksFor('abc123.png')).toEqual(['notes'])
+    expect(await useMediaIndex().decksFor(UPLOAD)).toEqual(['notes'])
   })
 })
 
 describe('decideMediaAccess', () => {
   it('serves an image of a public deck to anyone, cacheable', async () => {
-    await deckWithImage('public-deck', 'public', 'abc123.png')
-    expect(await decideMediaAccess(anon(), 'abc123.png')).toEqual({ allowed: true, public: true })
+    await deckWithImage('public-deck', 'public', UPLOAD)
+    expect(await decideMediaAccess(anon(), UPLOAD)).toEqual({ allowed: true, public: true })
   })
 
   it('refuses an image of a private deck to an anonymous visitor', async () => {
-    await deckWithImage('secret', 'private', 'abc123.png')
-    expect(await decideMediaAccess(anon(), 'abc123.png')).toMatchObject({ allowed: false })
+    await deckWithImage('secret', 'private', UPLOAD)
+    expect(await decideMediaAccess(anon(), UPLOAD)).toMatchObject({ allowed: false })
   })
 
   it('refuses an image of a semi-private deck until its password is given', async () => {
-    await deckWithImage('locked', 'semi-private', 'abc123.png', await hashAccessPassword('open-sesame'))
-    expect(await decideMediaAccess(anon(), 'abc123.png')).toMatchObject({ allowed: false })
+    await deckWithImage('locked', 'semi-private', UPLOAD, await hashAccessPassword('open-sesame'))
+    expect(await decideMediaAccess(anon(), UPLOAD)).toMatchObject({ allowed: false })
   })
 
   it('serves it to an owner, privately', async () => {
     await seedAccount(1, 'boss', 'owner')
-    await deckWithImage('secret', 'private', 'abc123.png')
-    expect(await decideMediaAccess(asUser(1, 'boss'), 'abc123.png')).toEqual({ allowed: true, public: false })
+    await deckWithImage('secret', 'private', UPLOAD)
+    expect(await decideMediaAccess(asUser(1, 'boss'), UPLOAD)).toEqual({ allowed: true, public: false })
   })
 
   it('serves an image a public deck also carries, without letting a shared cache keep it', async () => {
-    await deckWithImage('secret', 'private', 'abc123.png')
-    await deckWithImage('public-deck', 'public', 'abc123.png')
-    expect(await decideMediaAccess(anon(), 'abc123.png')).toEqual({ allowed: true, public: false })
+    await deckWithImage('secret', 'private', UPLOAD)
+    await deckWithImage('public-deck', 'public', UPLOAD)
+    expect(await decideMediaAccess(anon(), UPLOAD)).toEqual({ allowed: true, public: false })
   })
 
   it('refuses an image no deck references', async () => {
@@ -115,20 +123,20 @@ describe('decideMediaAccess', () => {
   })
 
   it('refuses an image once its only deck is trashed', async () => {
-    await deckWithImage('secret', 'public', 'abc123.png')
+    await deckWithImage('secret', 'public', UPLOAD)
     await useDeckMeta().softDelete('secret')
-    expect(await decideMediaAccess(anon(), 'abc123.png')).toMatchObject({ allowed: false })
+    expect(await decideMediaAccess(anon(), UPLOAD)).toMatchObject({ allowed: false })
   })
 })
 
 describe('the /media/** route', () => {
   it('answers 404 rather than naming the deck it belongs to', async () => {
-    await deckWithImage('secret', 'private', 'abc123.png')
-    await expect(serveMedia(anon({ params: { path: 'abc123.png' } }))).rejects.toMatchObject({ statusCode: 404 })
+    await deckWithImage('secret', 'private', UPLOAD)
+    await expect(serveMedia(anon({ params: { path: UPLOAD } }))).rejects.toMatchObject({ statusCode: 404 })
   })
 
   it('answers 404 on an image no deck references', async () => {
-    await expect(serveMedia(anon({ params: { path: 'abc123.png' } }))).rejects.toMatchObject({ statusCode: 404 })
+    await expect(serveMedia(anon({ params: { path: UPLOAD } }))).rejects.toMatchObject({ statusCode: 404 })
   })
 
   it('answers 404 on a path that climbs out of the directory', async () => {

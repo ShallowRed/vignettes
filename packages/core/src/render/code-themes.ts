@@ -179,7 +179,7 @@ export const ROLES_THEME = {
 const ROLE_BY_COLOR = new Map(Object.entries(ROLE_COLORS).map(([role, color]) => [color, role as CodeRole]))
 
 /** The role a ROLES_THEME color stands for. */
-export function roleOfColor(color: string | undefined): CodeRole | undefined {
+function roleOfColor(color: string | undefined): CodeRole | undefined {
   return color ? ROLE_BY_COLOR.get(color.toLowerCase()) : undefined
 }
 

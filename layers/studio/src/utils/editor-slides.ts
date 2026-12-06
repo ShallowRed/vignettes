@@ -21,10 +21,10 @@ export interface SlideBlock {
 interface DeckStructure {
   /** Last line of the frontmatter, 0 without one. */
   frontmatterEnd: number
-  blocks: SlideBlock[]
+  /** `opened`: the first line of the block is the separator that opens the slide. */
+  blocks: (SlideBlock & { opened: boolean })[]
 }
 
-const SEPARATOR_RE = /^\s*-{3,4}\s*$/
 export const HEADING_RE = /^(#{1,6})\s/
 
 function readStructure(state: EditorState): DeckStructure {
@@ -33,10 +33,9 @@ function readStructure(state: EditorState): DeckStructure {
   const doc = state.doc
   const frontmatterEnd = frontmatterLineCount(text)
   // A slide opened by a separator shows it as its first line.
-  const starts = ranges.map(({ startLine }) =>
-    startLine - 1 > frontmatterEnd && startLine - 1 >= 1 && SEPARATOR_RE.test(doc.line(startLine - 1).text) ? startLine - 1 : startLine)
+  const starts = ranges.map(({ startLine, separatorLine }) => separatorLine ?? startLine)
   const blocks = starts
-    .map((from, index) => ({ from, to: (starts[index + 1] ?? doc.lines + 1) - 1 }))
+    .map((from, index) => ({ from, to: (starts[index + 1] ?? doc.lines + 1) - 1, opened: ranges[index]?.separatorLine !== undefined }))
     .filter(block => block.from <= doc.lines && block.to >= block.from)
   return { frontmatterEnd, blocks }
 }
@@ -46,8 +45,8 @@ const structureField = StateField.define<DeckStructure>({
   update: (value, tr) => tr.docChanged ? readStructure(tr.state) : value,
 })
 
-function blockAt(blocks: SlideBlock[], line: number): SlideBlock | undefined {
-  let found: SlideBlock | undefined
+function blockAt<Block extends SlideBlock>(blocks: Block[], line: number): Block | undefined {
+  let found: Block | undefined
   for (const block of blocks) {
     if (block.from > line)
       break
@@ -69,8 +68,7 @@ export function slideContentAt(state: EditorState, line: number): SlideBlock | u
   const block = blockAt(blocks, Math.max(line, frontmatterEnd + 1))
   if (!block)
     return undefined
-  const opened = block.from > frontmatterEnd && SEPARATOR_RE.test(state.doc.line(block.from).text)
-  return { from: opened ? block.from + 1 : block.from, to: block.to }
+  return { from: block.opened ? block.from + 1 : block.from, to: block.to }
 }
 
 // ── Current slide ────────────────────────────────────────────────────────────
@@ -168,13 +166,14 @@ interface FoldSummary {
 }
 
 /** What a folded range stands for: its slide title, or `frontmatterLabel`. */
-function summarize(state: EditorState, range: { from: number, to: number }, frontmatterLabel: string): FoldSummary {
+export function foldSummary(state: EditorState, range: { from: number, to: number }, frontmatterLabel: string): FoldSummary {
   const first = state.doc.lineAt(range.from)
   const last = state.doc.lineAt(range.to)
   const lines = last.number - first.number
   if (first.number === 1)
     return { label: frontmatterLabel, lines }
-  if (!SEPARATOR_RE.test(first.text) || first.number === last.number)
+  const block = blockAt(state.field(structureField).blocks, first.number)
+  if (block?.from !== first.number || !block.opened || first.number === last.number)
     return { label: '', lines }
   return { label: slideTitle(state.sliceDoc(state.doc.line(first.number + 1).from, last.to))?.text ?? '', lines }
 }
@@ -184,7 +183,7 @@ function folding(t: Translate): Extension {
   const unfoldLabel = t('editor.folds.unfold')
   return [
     codeFolding({
-      preparePlaceholder: (state, range) => summarize(state, range, frontmatterLabel),
+      preparePlaceholder: (state, range) => foldSummary(state, range, frontmatterLabel),
       placeholderDOM: (_view, onclick, prepared: FoldSummary) => {
         const element = document.createElement('span')
         element.className = 'cm-slide-fold'

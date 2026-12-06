@@ -7,6 +7,7 @@ import { inferMediaType, LEGACY_COMPONENTS, legacyComponentName, modernLayoutAtt
 import { valueMentions, valuePlace } from './mentions.ts'
 import { parserIdFor } from './parser.ts'
 import { ATX_RE, BLOCK_CLOSE_RE, COMPONENT_LINE_RE, LINK_DEFINITION_RE, linkDefinitionLines, proseLines, walk } from './scan.ts'
+import { FRONTMATTER_IMAGE_PATHS } from './schema.ts'
 import { splitSlides } from './split.ts'
 import { isDeckUrl, parsedForm, SITE_PATH_PREFIXES } from './urls.ts'
 
@@ -148,20 +149,15 @@ function groupedValues(raw: string): ValueMention[][] {
   return [...groups.values()]
 }
 
-/** The values of the front matter that take the address of an image: `brand.operator` and the values of `backgrounds`. */
+/** The values of the front matter that take the address of an image, at the places `FRONTMATTER_IMAGE_PATHS` names. */
 function frontmatterImages(data: Record<string, unknown>): Array<{ path: string[], value: string }> {
-  const images: Array<{ path: string[], value: string }> = []
-  const brand = data.brand
-  if (brand && typeof brand === 'object' && typeof (brand as Record<string, unknown>).operator === 'string')
-    images.push({ path: ['brand', 'operator'], value: (brand as Record<string, string>).operator! })
-  const backgrounds = data.backgrounds
-  if (backgrounds && typeof backgrounds === 'object') {
-    for (const [name, value] of Object.entries(backgrounds)) {
-      if (typeof value === 'string')
-        images.push({ path: ['backgrounds', name], value })
-    }
-  }
-  return images
+  return FRONTMATTER_IMAGE_PATHS.flatMap(([key, name]) => {
+    const object = data[key]
+    if (!object || typeof object !== 'object')
+      return []
+    const entries = name === '*' ? Object.entries(object) : [[name, (object as Record<string, unknown>)[name]] as const]
+    return entries.flatMap(([entry, value]) => typeof value === 'string' ? [{ path: [key, entry], value }] : [])
+  })
 }
 
 /**
