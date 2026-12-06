@@ -130,7 +130,7 @@ export const STRIPPED_ANNOTATION_TAGS: readonly string[] = ANNOTATION_TAGS.filte
 )
 
 /** The groups of components in an editor's menus, in the order they appear. */
-export const DECK_COMPONENT_GROUPS = ['text', 'media', 'diagram', 'storybook', 'slide'] as const
+export const DECK_COMPONENT_GROUPS = ['text', 'media', 'diagram', 'screen', 'slide'] as const
 export type DeckComponentGroup = typeof DECK_COMPONENT_GROUPS[number]
 
 /** An attribute of a component, as the props of its Vue file declare it, or of an annotation. */

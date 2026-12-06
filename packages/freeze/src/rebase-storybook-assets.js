@@ -13,7 +13,7 @@ import { existsSync } from 'node:fs'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import process from 'node:process'
-import { detectAssetRoots } from '@vignettes/core/render'
+import { detectAssetRoots } from './storybook-runtime.js'
 
 const [storybookDir, ...flags] = process.argv.slice(2)
 const DRY = flags.includes('--dry')

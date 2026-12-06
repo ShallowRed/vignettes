@@ -1,7 +1,6 @@
 export * from './brand.ts'
 export * from './code-themes.ts'
 export * from './deck-messages.ts'
-export * from './embed-storybook.ts'
 export * from './frame-focus.ts'
 export * from './print.ts'
 export * from './reveal.ts'

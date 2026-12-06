@@ -1,7 +1,7 @@
 import type { DeckMeta } from './schema.ts'
 import { isKnownTheme } from '../theme/tokens.ts'
 import { splitFrontmatter, stringifyDocument } from './frontmatter.ts'
-import { parseDeckMeta } from './schema.ts'
+import { isCoreFrontmatterKey, parseDeckMeta } from './schema.ts'
 
 /**
  * The single deck resolver. Pure: takes already-fetched raw markdown (I/O lives
@@ -10,17 +10,17 @@ import { parseDeckMeta } from './schema.ts'
  * frontmatter for the config, the rest for the body.
  */
 export interface ResolveDeckInput {
-  /** Raw stub markdown; frontmatter authoritative for theme/access/storybook. */
+  /** Raw stub markdown; its frontmatter is the config of the deck. */
   stub?: string
   /** Throw on invalid frontmatter instead of warning (tests/tooling). */
   strict?: boolean
   label?: string
   /**
-   * Rewrite the deck's `storybook:` base. A frozen bundle embeds its own copy of
-   * the Storybook, so its embeds must point inside the bundle instead of at the
-   * design system's server. Decks without story embeds are unaffected.
+   * Values that replace keys of extensions in the frontmatter the deck writes;
+   * a key the deck leaves out stays out, and a key of the core is refused. A
+   * frozen bundle points the address key of an extension at the copy it carries.
    */
-  storybookBase?: string
+  headerValues?: Readonly<Record<string, string>>
 }
 
 export interface DeckProvenance {
@@ -41,7 +41,7 @@ export interface ResolvedDeck {
 }
 
 export function resolveDeck(input: ResolveDeckInput): ResolvedDeck {
-  const { stub, strict, label, storybookBase } = input
+  const { stub, strict, label, headerValues = {} } = input
 
   const stubDoc = stub != null
     ? splitFrontmatter(stub)
@@ -54,8 +54,12 @@ export function resolveDeck(input: ResolveDeckInput): ResolvedDeck {
   // Validate once, derive types, coerce numerics.
   const { meta } = parseDeckMeta({ ...stubDoc.data }, { strict, label })
 
-  if (storybookBase && meta.storybook)
-    meta.storybook = storybookBase
+  for (const [key, value] of Object.entries(headerValues)) {
+    if (isCoreFrontmatterKey(key))
+      throw new Error(`the frontmatter key "${key}" is a key of the core`)
+    if (meta[key] !== undefined)
+      meta[key] = value
+  }
 
   // Unknown themes are recorded, not rejected, so a CSS-only theme or a typo
   // surfaces in provenance without taking a production deck dark.

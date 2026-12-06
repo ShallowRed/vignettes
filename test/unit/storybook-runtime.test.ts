@@ -1,11 +1,5 @@
-import { existsSync } from 'node:fs'
-import {
-  detectAssetRoots,
-  isStorybookRuntime,
-  STORYBOOK_FREEZE_STEPS,
-  STORYBOOK_RUNTIME,
-} from '@vignettes/core/render'
 import { describe, expect, it } from 'vitest'
+import { detectAssetRoots, isStorybookRuntime, STORYBOOK_RUNTIME } from '../../packages/freeze/src/storybook-runtime.js'
 
 describe('isStorybookRuntime', () => {
   it('flags the named runtime shell, manifests and bundle dirs', () => {
@@ -28,7 +22,7 @@ describe('isStorybookRuntime', () => {
 describe('detectAssetRoots', () => {
   it('keeps only the re-baseable static-asset roots', () => {
     const entries = [
-      // runtime — dropped
+      // runtime, dropped
       'index.html',
       'iframe.html',
       'assets',
@@ -36,9 +30,9 @@ describe('detectAssetRoots', () => {
       'runtime~main.js',
       'stories.json',
       '.well-known',
-      // hidden dotfile — dropped
+      // hidden dotfile, dropped
       '.nojekyll',
-      // static-asset roots — kept
+      // static-asset roots, kept
       'vitrine',
       'fonts',
       'images',
@@ -59,22 +53,5 @@ describe('detectAssetRoots', () => {
 
   it('accepts any iterable (Set)', () => {
     expect(detectAssetRoots(new Set(['vitrine', 'index.html']))).toEqual(['vitrine'])
-  })
-})
-
-describe('storybook freeze steps', () => {
-  it('declares the embed passes in the order the freeze runs them', () => {
-    expect(STORYBOOK_FREEZE_STEPS.map(s => s.id)).toEqual([
-      'prune',
-      'rebase',
-      'link',
-    ])
-  })
-
-  it('points each step at its implementing script', () => {
-    for (const step of STORYBOOK_FREEZE_STEPS) {
-      expect(existsSync(step.script), step.script).toBe(true)
-      expect(step.description.length).toBeGreaterThan(0)
-    }
   })
 })

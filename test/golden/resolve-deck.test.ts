@@ -47,17 +47,21 @@ describe('resolveDeck — wire content is parseable back to the same meta', () =
   })
 })
 
-describe('resolveDeck — storybook base override (frozen bundles)', () => {
+describe('resolveDeck: header values of a frozen bundle', () => {
   it('rewrites the storybook base so a bundle embeds its own copy', () => {
     const stub = '---\nstorybook: https://design.example\n---\n\n# x'
-    const deck = resolveDeck({ stub, storybookBase: '/frozen/talk/_storybook' })
+    const deck = resolveDeck({ stub, headerValues: { storybook: '/frozen/talk/_storybook' } })
     expect(deck.meta.storybook).toBe('/frozen/talk/_storybook')
     expect(splitFrontmatter(deck.content).data.storybook).toBe('/frozen/talk/_storybook')
   })
 
   it('leaves a deck without story embeds alone', () => {
-    const deck = resolveDeck({ stub: '---\ntheme: dsfr\n---\n\n# x', storybookBase: '/frozen/talk/_storybook' })
+    const deck = resolveDeck({ stub: '---\ntheme: dsfr\n---\n\n# x', headerValues: { storybook: '/frozen/talk/_storybook' } })
     expect(deck.meta.storybook).toBeUndefined()
+  })
+
+  it('refuses a key of the core', () => {
+    expect(() => resolveDeck({ stub: '---\ntheme: dsfr\n---\n\n# x', headerValues: { theme: 'other' } })).toThrow('a key of the core')
   })
 
   it('keeps the deck own base when no override is given', () => {
