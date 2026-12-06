@@ -60,16 +60,16 @@ describe.each(ADAPTERS)('data migrations ($name)', (adapter) => {
   it('keys the images of published versions, snapshots and drafts to their decks', async () => {
     await seedDeck(db.rows, 'published')
     await seedDeck(db.rows, 'drafted')
-    await db.rows.insert('deckVersions', { deckSlug: 'published', raw: '# P\n\n![](/media/aaa.png)', publishedBy: 'alice', publishedAt: NOW })
-    await db.rows.insert('deckDraftSnapshots', { deckSlug: 'published', raw: '# P\n\n![](/media/bbb.webp)', authors: ['alice'], createdAt: NOW })
-    await db.rows.insert('deckDrafts', { deckSlug: 'drafted', ydoc: Buffer.from(markdownToYDocUpdate('# D\n\n![](/media/ccc.jpg)')), updatedAt: NOW })
+    await db.rows.insert('deckVersions', { deckSlug: 'published', raw: '# P\n\n![](/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png)', publishedBy: 'alice', publishedAt: NOW })
+    await db.rows.insert('deckDraftSnapshots', { deckSlug: 'published', raw: '# P\n\n![](/media/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.webp)', authors: ['alice'], createdAt: NOW })
+    await db.rows.insert('deckDrafts', { deckSlug: 'drafted', ydoc: Buffer.from(markdownToYDocUpdate('# D\n\n![](/media/cccccccccccccccccccccccccccccccc.jpg)')), updatedAt: NOW })
 
     await db.migrateData()
 
     expect((await db.rows.select('deckMedia')).map(row => ({ name: row.mediaName, slug: row.deckSlug }))).toEqual([
-      { name: 'aaa.png', slug: 'published' },
-      { name: 'bbb.webp', slug: 'published' },
-      { name: 'ccc.jpg', slug: 'drafted' },
+      { name: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png', slug: 'published' },
+      { name: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.webp', slug: 'published' },
+      { name: 'cccccccccccccccccccccccccccccccc.jpg', slug: 'drafted' },
     ])
   })
 })

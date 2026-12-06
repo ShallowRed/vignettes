@@ -1,3 +1,5 @@
+import { isMediaName } from '@vignettes/core/media'
+
 // Upload names are `<hash>.<ext>` (see `mediaName` of `@vignettes/core/media`).
 const UPLOAD_REFERENCE = /\/media\/([a-z0-9]+\.[a-z0-9]+)/gi
 // Files of the content space, by their served path. The lookbehind leaves out
@@ -26,11 +28,11 @@ function servedPath(reference: string): string {
 
 /**
  * The images a markdown document references, deduplicated: an upload by its
- * name, a file of the content space by its {@link assetKey}. Both are indexed
- * and gated under that key.
+ * name when `isMediaName` accepts it, a file of the content space by its
+ * {@link assetKey}. Both are indexed and gated under that key.
  */
 export function referencedImages(markdown: string): string[] {
-  const uploads = [...markdown.matchAll(UPLOAD_REFERENCE)].map(match => match[1]!)
+  const uploads = [...markdown.matchAll(UPLOAD_REFERENCE)].map(match => match[1]!).filter(isMediaName)
   const assets = [...markdown.matchAll(ASSET_REFERENCE)].map(match => assetKey(match[1]!, servedPath(match[2]!)))
   return [...new Set([...uploads, ...assets])]
 }

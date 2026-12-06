@@ -45,7 +45,7 @@ function namesOf(raw: string): Map<string, string> {
   const names = new Map<string, string>()
   for (const { source } of deckImageSources(raw)) {
     if (source.kind === 'local')
-      names.set(source.path, `${source.path.replace(/\W/g, '').padEnd(32, '0').slice(0, 32)}.png`)
+      names.set(source.path, `${String(names.size).padStart(32, '0')}.png`)
   }
   return names
 }
