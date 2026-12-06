@@ -19,7 +19,6 @@ describe('buildFreezeDescriptor', () => {
         { id: 'build-bundle', description: expect.any(String), enabled: true },
         { id: 'embed-storybook', description: expect.any(String), enabled: false },
         { id: 'host-bundle', description: expect.any(String), enabled: true },
-        { id: 'upload-bundle', description: expect.any(String), enabled: true },
         { id: 'flip-lifecycle', description: expect.any(String), enabled: true },
       ],
     })
@@ -38,11 +37,6 @@ describe('buildFreezeDescriptor', () => {
     expect(d.baseUrl).toBe('/frozen/talk-v2/')
     expect(d.hostDir).toBe(`${DEFAULT_FROZEN_HOST_DIR}/talk-v2`)
     expect(d.steps.find(s => s.id === 'flip-lifecycle')?.description).toBe('Freeze the deck with: npx vignettes freeze talk --bundle talk-v2')
-  })
-
-  it('leaves the upload to the caller that asks for it', () => {
-    expect(buildFreezeDescriptor({ alias: 'deck' }).steps.find(s => s.id === 'upload-bundle')?.enabled).toBe(true)
-    expect(buildFreezeDescriptor({ alias: 'deck' }, { upload: false }).steps.find(s => s.id === 'upload-bundle')?.enabled).toBe(false)
   })
 
   it('enables the storybook pass only when a built storybook is given', () => {

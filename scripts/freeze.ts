@@ -305,8 +305,7 @@ function prepareFreeze(
   const missing = missingDeckAssets(root, deck.raw, env.NUXT_CONTENT_DIR)
   if (missing.length)
     throw new Error(`the bundle would miss ${missing.join(', ')}: add them to ${env.NUXT_CONTENT_DIR || 'presentations'}/assets, or set NUXT_CONTENT_DIR to the content space that holds them`)
-  // The task uploads the bundle itself, once built.
-  const descriptor = describeFreeze(root, entry, { theme: resolveThemeName(named), storybookDir, storybook: frontmatter.storybook, upload: false }, log)
+  const descriptor = describeFreeze(root, entry, { theme: resolveThemeName(named), storybookDir, storybook: frontmatter.storybook }, log)
   return { descriptor, frontmatter }
 }
 
@@ -426,9 +425,12 @@ function printPlan(d: FreezeDescriptor, { dryRun, upload, storybookDir, storyboo
   log(`  bundle     ${d.hostDir} → frozen/${d.bundle}/`)
   log(`  served at  ${d.servedUrl}`)
   log(`  storybook  ${storybookDir ?? (storybook ? 'MISSING (--storybook)' : 'none')}`)
-  for (const s of d.steps)
+  for (const s of d.steps) {
     // The task uploads the bundle itself, after the build.
-    log(`    [${(s.id === 'upload-bundle' ? upload : s.enabled) ? 'x' : ' '}] ${s.id}`)
+    if (s.id === 'flip-lifecycle')
+      log(`    [${upload ? 'x' : ' '}] upload-bundle`)
+    log(`    [${s.enabled ? 'x' : ' '}] ${s.id}`)
+  }
 }
 
 function fail(message: string): never {

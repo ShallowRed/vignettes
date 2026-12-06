@@ -25,8 +25,6 @@ export interface FreezeRun {
   build?: { command: string, args: string[] }
   /** Where the generated site puts the deck page, `slides/<slug>` by default. */
   deckPath?: (slug: string) => string
-  /** Publishes the built bundle. Without it the bundle stays on disk. */
-  upload?: (bundle: string, dir: string) => void
   /** Recorded in the bundle beside the markdown. */
   provenance?: Record<string, unknown>
   log?: (line: string) => void
@@ -58,7 +56,7 @@ export function bundleBuildEnv(descriptor: FreezeDescriptor, publicDir: string, 
  * Every path inside the bundle is relative, so it renders wherever it is served.
  */
 export function freezeDeck(run: FreezeRun): string {
-  const { root, descriptor, raw, storybookDir, contentDir, env = {}, baseEnv = process.env, upload, provenance, log = console.log } = run
+  const { root, descriptor, raw, storybookDir, contentDir, env = {}, baseEnv = process.env, provenance, log = console.log } = run
   const build = run.build ?? { command: 'pnpm', args: ['generate'] }
   const deckPath = run.deckPath ?? ((slug: string) => join('slides', slug))
   const here = import.meta.dirname
@@ -127,14 +125,6 @@ export function freezeDeck(run: FreezeRun): string {
         ...provenance,
       }, null, 2)}\n`)
       log(`   ${outDir} (${listFiles(outDir).length} files)`)
-    })
-
-    step('upload-bundle', () => {
-      if (!upload) {
-        log(`   skipped (no uploader); the bundle stays in ${descriptor.hostDir}`)
-        return
-      }
-      upload(descriptor.bundle, outDir)
     })
 
     return outDir

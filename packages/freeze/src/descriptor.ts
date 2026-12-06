@@ -19,12 +19,10 @@ export interface FreezeOptions {
   theme?: string
   /** Built Storybook to embed, when the deck holds story embeds. */
   storybookDir?: string
-  /** Whether `freezeDeck` uploads the bundle; true by default. */
-  upload?: boolean
 }
 
 export interface FreezeStep {
-  id: 'build-bundle' | 'embed-storybook' | 'host-bundle' | 'upload-bundle' | 'flip-lifecycle'
+  id: 'build-bundle' | 'embed-storybook' | 'host-bundle' | 'flip-lifecycle'
   description: string
   enabled: boolean
 }
@@ -89,11 +87,6 @@ export function buildFreezeDescriptor(
       id: 'host-bundle',
       description: `Write the bundle to ${DEFAULT_FROZEN_HOST_DIR}/${bundle}/ with its provenance`,
       enabled: true,
-    },
-    {
-      id: 'upload-bundle',
-      description: `Upload it to the bucket under frozen/${bundle}/`,
-      enabled: options.upload ?? true,
     },
     {
       id: 'flip-lifecycle',

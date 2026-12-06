@@ -313,6 +313,16 @@ describe('freezeFromDatabase', () => {
     expect(Object.keys(runs[0]!.baseEnv!).filter(name => /S3|SECRET|TOKEN|PASSWORD/.test(name))).toEqual([])
     expect(Object.keys(priv.objects)).toContain('frozen/bilan-2026/source/bilan.md')
     expect(Object.keys(pub.objects).some(key => key.endsWith('/reveal/reveal.js'))).toBe(true)
+    expect(lines).toContain('    [x] upload-bundle')
+  })
+
+  it('shows the upload unchecked in the plan of a build without upload', async () => {
+    await freezeFromDatabase(root, { ...flags, alias: 'bilan-2026', dbFile: await localDatabase(), noUpload: true }, env, {
+      build: run => fakeBuild(run),
+      s3Client: () => fakeBucket('private'),
+      log: line => lines.push(line),
+    })
+    expect(lines).toContain('    [ ] upload-bundle')
   })
 
   it('refuses a theme the checkout lacks, and a bundle of another text in place, before the build', async () => {
