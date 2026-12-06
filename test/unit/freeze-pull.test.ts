@@ -1,11 +1,11 @@
 import type { FreezeRun } from '@vignettes/freeze'
-import type { DatabaseDeps, PullDeps, PullOptions } from '../../scripts/freeze'
+import type { PullDeps, PullOptions } from '../../scripts/freeze'
 import type { PulledDeck } from '../../scripts/lib/pulled-deck'
 import type { FakeBucket } from './helpers/fake-bucket'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openDatabase, openDatabaseFile } from '../../layers/studio/server/db/open'
 import { freezeFromDatabase, freezeFromInstance, readFreezeArgs } from '../../scripts/freeze'
 import { writePulledDeck } from '../../scripts/lib/pulled-deck'
@@ -50,20 +50,14 @@ const env = {
 let root: string
 let runs: FreezeRun[]
 let lines: string[]
-// The upload opens each file of a bundle as a stream, which the fake buckets
-// never read: the roots stay until every stream has opened.
-const roots: string[] = []
-
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'freeze-pull-'))
-  roots.push(root)
   runs = []
   lines = []
 })
 
-afterAll(() => {
-  for (const dir of roots)
-    rmSync(dir, { recursive: true, force: true })
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true })
 })
 
 function options(extra: Partial<PullOptions> = {}): PullOptions {
@@ -297,25 +291,40 @@ describe('freezeFromDatabase', () => {
   const flags = { dryRun: false, noUpload: false, replace: false }
 
   it('refuses a static bucket without its address, before opening the database', async () => {
-    const node: string[][] = []
     await expect(freezeFromDatabase(root, { ...flags, alias: 'bilan-2026', dbFile: join(root, 'absent.db') }, { NUXT_STATIC_S3_BUCKET: 'instance-static' }, {
       build: run => fakeBuild(run),
-      node: args => node.push(args),
+      s3Client: () => fakeBucket('private'),
+      log: line => lines.push(line),
     })).rejects.toThrow(/NUXT_APP_CDN_URL/)
     expect(existsSync(join(root, 'absent.db'))).toBe(false)
   })
 
-  it('uploads the built bundle with upload-frozen.js', async () => {
-    const node: string[][] = []
-    const deps: DatabaseDeps = {
-      build: async (run) => {
-        const outDir = await fakeBuild(run)
-        run.upload!(run.descriptor.bundle, outDir)
-        return outDir
+  it('uploads the built bundle to the private bucket, as the path of --pull does', async () => {
+    const priv = fakeBucket('private')
+    const pub = fakeBucket('static')
+    await freezeFromDatabase(root, { ...flags, alias: 'bilan-2026', dbFile: await localDatabase() }, env, {
+      build: (run) => {
+        runs.push(run)
+        return fakeBuild(run)
       },
-      node: args => node.push(args),
-    }
-    await freezeFromDatabase(root, { ...flags, alias: 'bilan-2026', dbFile: await localDatabase() }, { PATH: '/usr/bin' }, deps)
-    expect(node).toEqual([['scripts/upload-frozen.js', 'bilan-2026', '--dir', expect.any(String)]])
+      s3Client: config => ((config as { bucket?: string }).bucket === 'instance-static' ? pub : priv),
+      log: line => lines.push(line),
+    })
+    expect(Object.keys(runs[0]!.baseEnv!).filter(name => /S3|SECRET|TOKEN|PASSWORD/.test(name))).toEqual([])
+    expect(Object.keys(priv.objects)).toContain('frozen/bilan-2026/source/bilan.md')
+    expect(Object.keys(pub.objects).some(key => key.endsWith('/reveal/reveal.js'))).toBe(true)
+  })
+
+  it('refuses a theme the checkout lacks, and a bundle of another text in place, before the build', async () => {
+    const build = vi.fn(fakeBuild)
+    const dbFile = await localDatabase()
+    await expect(freezeFromDatabase(root, { ...flags, alias: 'bilan-2026', dbFile, themeOverride: 'absent-theme' }, env, { build, s3Client: () => fakeBucket('private'), log: () => {} }))
+      .rejects
+      .toThrow(/unknown to this checkout/)
+    const priv = fakeBucket('private', [], { 'frozen/bilan-2026/source/bilan.md': 'un autre texte' })
+    await expect(freezeFromDatabase(root, { ...flags, alias: 'bilan-2026', dbFile }, env, { build, s3Client: () => priv, log: () => {} }))
+      .rejects
+      .toThrow(/another bundle/)
+    expect(build).not.toHaveBeenCalled()
   })
 })
