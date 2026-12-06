@@ -16,8 +16,10 @@ describe('publicationRefusal', () => {
     expect(studioEventData('publication-refused', refusal!.event)).toEqual({ unclosed: true, frontmatter: true })
   })
 
-  it('leaves out a code outside the blocking codes', () => {
-    expect(publicationRefusal(answered(400, { problems: [{ code: 'secret-slug', line: 1, column: 0 }] }))).toEqual({ count: 1, event: {} })
+  it('sends the code of a check of an extension as `extension`', () => {
+    const refusal = publicationRefusal(answered(400, { problems: [{ code: 'chart-data', line: 1, column: 0 }] }))
+    expect(refusal).toEqual({ count: 1, event: { extension: true } })
+    expect(studioEventData('publication-refused', refusal!.event)).toEqual({ extension: true })
   })
 
   it('reads any other failure as no refusal', () => {

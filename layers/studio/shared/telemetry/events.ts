@@ -23,8 +23,8 @@ export type SlideTemplateKey = typeof SLIDE_TEMPLATE_KEYS[number]
 export const EDITOR_PANELS = ['help', 'symbols', 'history', 'outline', 'meta'] as const
 export type EditorPanel = typeof EDITOR_PANELS[number]
 
-/** A component registered at runtime, by an extension package or a tenant, is sent under this name. */
-const EXTENSION_COMPONENT = 'extension'
+/** A component registered at runtime, by an extension package or a tenant, and the code of a check of an extension are sent under this name. */
+const EXTENSION = 'extension'
 
 const COMPONENT_NAMES = [
   ...BUILT_IN_COMPONENTS.map(component => component.name),
@@ -33,10 +33,15 @@ const COMPONENT_NAMES = [
 
 /** The name an inserted component or annotation is sent under. */
 export function componentEventName(name: string): string {
-  return COMPONENT_NAMES.includes(name) ? name : EXTENSION_COMPONENT
+  return COMPONENT_NAMES.includes(name) ? name : EXTENSION
 }
 
-const ComponentNameSchema = z.enum([EXTENSION_COMPONENT, ...COMPONENT_NAMES])
+/** The name the code of an error that refused a publication is sent under. */
+export function refusalEventName(code: string): string {
+  return BLOCKING_CODES.includes(code) ? code : EXTENSION
+}
+
+const ComponentNameSchema = z.enum([EXTENSION, ...COMPONENT_NAMES])
 
 const InsertedSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -67,7 +72,7 @@ export const STUDIO_EVENTS = {
   'project-created': NoData,
   'deck-published': NoData,
   // The codes of the errors that refused it, without the deck.
-  'publication-refused': z.object(Object.fromEntries(BLOCKING_CODES.map(code => [code, z.literal(true).optional()]))).strict(),
+  'publication-refused': z.object(Object.fromEntries([...BLOCKING_CODES, EXTENSION].map(code => [code, z.literal(true).optional()]))).strict(),
   'access-granted': z.object({
     scope: z.enum(['deck', 'project']),
     role: DeckGrantSchema,
