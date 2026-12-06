@@ -46,7 +46,7 @@ const GROUP_ICONS: Record<DeckComponentGroup | 'other', string> = {
   text: 'i-lucide-type',
   media: 'i-lucide-image',
   diagram: 'i-lucide-network',
-  storybook: 'i-lucide-app-window',
+  screen: 'i-lucide-app-window',
   slide: 'i-lucide-presentation',
   other: 'i-lucide-shapes',
 }
