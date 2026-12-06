@@ -39,7 +39,10 @@ function readNumber(cell: string): { value: number, mark?: string } | undefined 
 
 export function readChartData(text: string): { data: ChartData } | { error: ChartDataError } {
   // A row ends at a line break; spaces at the end of the last row belong to its last cell.
-  const parsed = csvParseRows(text.replace(/[\r\n]+$/, ''))
+  let end = text.length
+  while (text[end - 1] === '\n' || text[end - 1] === '\r')
+    end--
+  const parsed = csvParseRows(text.slice(0, end))
   const [header, ...body] = parsed
   if (!header || !body.length)
     return { error: { code: 'no-data' } }
@@ -53,7 +56,8 @@ export function readChartData(text: string): { data: ChartData } | { error: Char
   const fields = header.map(field => field.trim())
   if (fields.some(field => !field))
     return { error: { code: 'empty-field', line: 1 } }
-  const duplicate = fields.find((field, index) => fields.indexOf(field) !== index)
+  const named = new Set<string>()
+  const duplicate = fields.find(field => named.size === named.add(field).size)
   if (duplicate)
     return { error: { code: 'duplicate-field', line: 1, field: duplicate } }
   const written = body

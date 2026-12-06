@@ -18,7 +18,7 @@ Which part of the deck format does the core define, and which part does an exten
 
 ## Decision
 
-This decision amends 0001 and 0021: the core defines the format and the mechanism by which an extension package completes it, and an extension package declares to the core its media schemes, one key of the frontmatter and its checks, beside its components.
+This decision amends 0001 and 0021: the core defines the format and the mechanism by which an extension package completes it, and an extension package declares to the core its media schemes, one key of the frontmatter and its checks, beside its components. [0028](0028-extensions-check-the-content-of-their-blocks.md) adds the checks of the content of its blocks.
 
 A package declares them with `registerDeckExtension` of `packages/core/src/deck/extensions.ts`:
 
@@ -34,7 +34,7 @@ The story of a Storybook is an extension: Lucas decided « Story dans l'extensio
 
 - The core reads the media references, the key and the checks of every extension through the same functions, and names no tool outside two places that `test/unit/core-story-free.test.ts` lists: the helpers of the freeze, which [issue 40](https://github.com/ShallowRed/vignettes/issues/40) rewrites, and the reading of the earlier form `:layout{story=…}`. In return, each process fills the register of the extensions when it starts: the Nuxt plugin and the Nitro plugin of each package, `registerKnownComponents` of the command line, and the scripts that read decks. A reader that runs before the register is filled sees the warning `layout-unknown-scheme`.
 - A deck that cites a story renders on an instance without `@vignettes/storybook`, with the warning, and its slide shows no story.
-- The checks of an extension run in `vignettes check` and `vignettes push`. The editor and the publication by the server read no external address.
+- The checks that read an address run in `vignettes check` and `vignettes push`. The editor and the publication by the server read no external address.
 - Before 2027-12-04, a data migration converts `:layout{story=…}` in the drafts and the published versions of each instance, through `ContentRewrites`, as 0019 requires for a form of wide reach.
 - When we add an extension, we choose the severity of each code of its checks, which decides whether it blocks a publication by `vignettes push`.
 

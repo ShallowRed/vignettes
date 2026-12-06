@@ -8,8 +8,9 @@ import type { OpenBlock } from './scan.ts'
 import type { DeckFileIssue } from './schema.ts'
 import { MAX_MEDIA_BYTES } from '../media.ts'
 import { isKnownTheme } from '../theme/tokens.ts'
+import { checkedBlocks } from './checked-blocks.ts'
 import { deckComponentNamed } from './components.ts'
-import { deckChecks } from './extensions.ts'
+import { blockChecks, deckChecks } from './extensions.ts'
 import { frontmatterKeyLines, splitFrontmatter, unclosedFrontmatterLine } from './frontmatter.ts'
 import { deckImageSources, leftImagePaths, unreadImagePaths } from './images.ts'
 import { layoutMentions, mediaReferences } from './layout.ts'
@@ -136,7 +137,7 @@ export function problemCode(problem: DeckProblem): string {
   return problem.check === 'layout' ? PROBLEM_CODES.layout[problem.kind] : PROBLEM_CODES[problem.check]
 }
 
-/** The codes of the problems of `checkDeck` that block a publication: those of severity `error`. */
+/** The codes of the core that block a publication: those of the problems of `checkDeck` of severity `error`. A block check of an extension adds its own. */
 export const BLOCKING_CODES: readonly string[] = [
   ...Object.entries(TEXT_SEVERITIES).filter(([, severity]) => severity === 'error').map(([check]) => PROBLEM_CODES[check as TextCheck]),
   ...Object.entries(LAYOUT_SEVERITIES).filter(([, severity]) => severity === 'error').map(([kind]) => PROBLEM_CODES.layout[kind as LayoutMention['kind']]),
@@ -176,8 +177,24 @@ function unknownThemes(raw: string): UnknownTheme[] {
   return typeof theme === 'string' && place && !isKnownTheme(theme) ? [{ theme, ...place }] : []
 }
 
+/** A problem of a check of an extension, with the severity the check gives its code. A code it does not declare throws. */
+function extensionProblem(check: Pick<DeckCheck, 'codes'>, reads: string, finding: CheckFinding): DeckProblem {
+  const severity = Object.hasOwn(check.codes, finding.code) ? check.codes[finding.code] : undefined
+  if (!severity)
+    throw new Error(`The check of ${reads} gives the undeclared code “${finding.code}”.`)
+  return { ...finding, check: 'extension', severity }
+}
+
+function blockProblems(raw: string): DeckProblem[] {
+  const checks = blockChecks()
+  return checkedBlocks(raw, new Set(checks.map(check => check.component))).flatMap(block => checks
+    .filter(check => check.component === block.component)
+    .flatMap(check => check.problems(block).map(finding => extensionProblem(check, `the component “${check.component}”`, finding))))
+}
+
 /**
- * The problems found in the text of a deck alone, in the order of the text.
+ * The problems found in the text of a deck alone, those of the block checks of
+ * the extensions included, in the order of the text.
  */
 export function checkDeck(raw: string): DeckProblem[] {
   const unknown = writtenComponentNames(raw).filter(name => !deckComponentNamed(name))
@@ -191,6 +208,7 @@ export function checkDeck(raw: string): DeckProblem[] {
     ...layoutMentions(raw).map(mention => ({ ...mention, check: 'layout' as const, severity: LAYOUT_SEVERITIES[mention.kind] })),
     ...legacyMentions(raw).map(mention => ({ ...mention, check: 'legacy' as const, severity: TEXT_SEVERITIES.legacy })),
     ...componentMentions(raw, unknown).map(mention => ({ ...mention, check: 'unknown-component' as const, severity: TEXT_SEVERITIES['unknown-component'] })),
+    ...blockProblems(raw),
   ]
   return problems.sort((a, b) => a.line - b.line || a.column - b.column)
 }
@@ -219,12 +237,8 @@ export function deckCheckRequests(raw: string): DeckCheckRequest[] {
  * the text. A code its check does not declare throws.
  */
 export function deckCheckProblems(requests: readonly DeckCheckRequest[], reads: ReadonlyMap<string, AddressRead>): DeckProblem[] {
-  const problems = requests.flatMap(({ check, references, meta }) => check.problems(references, reads, meta).map((finding) => {
-    const severity = Object.hasOwn(check.codes, finding.code) ? check.codes[finding.code] : undefined
-    if (!severity)
-      throw new Error(`The check of the media scheme “${check.scheme}” gives the undeclared code “${finding.code}”.`)
-    return { ...finding, check: 'extension' as const, severity }
-  }))
+  const problems = requests.flatMap(({ check, references, meta }) => check.problems(references, reads, meta)
+    .map(finding => extensionProblem(check, `the media scheme “${check.scheme}”`, finding)))
   return problems.sort((a, b) => a.line - b.line || a.column - b.column)
 }
 

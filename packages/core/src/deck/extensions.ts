@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import type { DeckProblemSeverity } from './check.ts'
 import type { DeckComponent, LocalizedText } from './components.ts'
+import type { TextPlace } from './images.ts'
 import { PROBLEM_CODES } from './check.ts'
 import { registerDeckComponents, resetDeckComponents } from './components.ts'
 import { isCoreFrontmatterKey } from './schema.ts'
@@ -75,12 +76,44 @@ export interface DeckCheck {
   problems: (references: readonly PlacedMediaReference[], reads: ReadonlyMap<string, AddressRead>, meta: DeckMetadata) => readonly CheckFinding[]
 }
 
+/** A fenced code block: its language, its text, and the 1-based line of the deck where the text starts. */
+export interface BlockCode {
+  language: string
+  text: string
+  line: number
+}
+
+/**
+ * A block that a block check reads, placed on its `::Name`. `attributes` holds
+ * those the component declares, by their declared name, with the value the
+ * component receives. `code` is absent when the block holds something else
+ * than fenced code, or code that the render may read otherwise.
+ */
+export interface CheckedBlock extends TextPlace {
+  component: string
+  attributes: ReadonlyMap<string, TextPlace & { value: unknown }>
+  code?: readonly BlockCode[]
+}
+
+/**
+ * A check of the content of the blocks of one component, from the text of the
+ * deck alone: the severity of each of its codes, and the problems it finds in
+ * a block. `checkDeck` runs it, in the editor, the command line and at each
+ * publication.
+ */
+export interface BlockCheck {
+  component: string
+  codes: Readonly<Record<string, DeckProblemSeverity>>
+  problems: (block: CheckedBlock) => readonly CheckFinding[]
+}
+
 export interface DeckExtension {
   name: string
   components?: readonly DeckComponent[]
   mediaSchemes?: readonly MediaScheme[]
   headerKey?: HeaderKey
   checks?: readonly DeckCheck[]
+  blockChecks?: readonly BlockCheck[]
 }
 
 const SCHEME_NAME_RE = /^[a-z][a-z\d-]*$/
@@ -95,6 +128,11 @@ function coreCodes(): string[] {
   return Object.values(PROBLEM_CODES).flatMap(code => typeof code === 'string' ? [code] : Object.values(code))
 }
 
+/** The checks of an extension, of its references and of its blocks: they share one set of codes. */
+function allChecks(extension: DeckExtension): readonly (DeckCheck | BlockCheck)[] {
+  return [...extension.checks ?? [], ...extension.blockChecks ?? []]
+}
+
 function refusal(extension: DeckExtension, others: readonly DeckExtension[]): string | undefined {
   const schemes = (extension.mediaSchemes ?? []).map(scheme => scheme.name)
   const otherSchemes = new Set(others.flatMap(other => (other.mediaSchemes ?? []).map(scheme => scheme.name)))
@@ -106,9 +144,11 @@ function refusal(extension: DeckExtension, others: readonly DeckExtension[]): st
   }
   if (extension.headerKey && isCoreFrontmatterKey(extension.name))
     return `the frontmatter key “${extension.name}” is a key of the core`
-  const taken = new Set([...coreCodes(), ...others.flatMap(other => (other.checks ?? []).flatMap(check => Object.keys(check.codes)))])
-  for (const check of extension.checks ?? []) {
-    if (!schemes.includes(check.scheme))
+  const taken = new Set([...coreCodes(), ...others.flatMap(other => allChecks(other).flatMap(check => Object.keys(check.codes)))])
+  for (const check of allChecks(extension)) {
+    if ('component' in check && !extension.components?.some(component => component.name === check.component))
+      return `a check reads the component “${check.component}”, which the extension does not declare`
+    if ('scheme' in check && !schemes.includes(check.scheme))
       return `a check reads the media scheme “${check.scheme}”, which the extension does not declare`
     for (const code of Object.keys(check.codes)) {
       if (taken.has(code))
@@ -125,7 +165,8 @@ function refusal(extension: DeckExtension, others: readonly DeckExtension[]): st
  * read; registering a name again replaces its entry. Throws for a scheme name
  * outside the form or that names an address scheme, a scheme another extension
  * declares, a key of the core, a problem code of the core or of another
- * extension, and a check of a scheme the extension does not declare.
+ * extension, and a check of a scheme or a component the extension does not
+ * declare.
  */
 export function registerDeckExtension(extension: DeckExtension): void {
   const others = extensions.filter(other => other.name !== extension.name)
@@ -154,6 +195,10 @@ export function headerKeys(): ReadonlyMap<string, HeaderKey> {
 
 export function deckChecks(): readonly DeckCheck[] {
   return extensions.flatMap(extension => extension.checks ?? [])
+}
+
+export function blockChecks(): readonly BlockCheck[] {
+  return extensions.flatMap(extension => extension.blockChecks ?? [])
 }
 
 /** A `src` of `:layout` read as a media reference: its scheme, its id, and whether an extension declares the scheme. */

@@ -37,7 +37,7 @@ Astro,305
 ::
 ````
 
-The marks are `barX`, `barY`, `dot`, `line`, `lineX`, `lineY`, `areaY`, `text`, `ruleX`, `ruleY`, `tickX`, `tickY` and `cell`. A mark takes its channels, the style options `dx`, `dy`, `textAnchor`, `lineAnchor`, `fontSize`, `fontWeight`, `fillOpacity`, `strokeOpacity`, `strokeWidth`, `inset` and its sides, `curve`, and `sort`, as in Plot. An option that takes a function in Plot, or a link, cannot be written in a deck, and the slide reports an option outside these lists.
+The marks are `barX`, `barY`, `dot`, `line`, `lineX`, `lineY`, `areaY`, `text`, `ruleX`, `ruleY`, `tickX`, `tickY` and `cell`. A mark takes its channels, the style options `dx`, `dy`, `textAnchor`, `lineAnchor`, `fontSize`, `fontWeight`, `fillOpacity`, `strokeOpacity`, `strokeWidth`, `inset` and its sides, `curve`, and `sort`, as in Plot. An option that takes a function in Plot, or a link, cannot be written in a deck. An option outside these lists, a column that the data lacks or a CSV that cannot be read is an error: the editor and `vignettes check` mark it, and the studio refuses to publish the deck.
 
 ## Panels
 
