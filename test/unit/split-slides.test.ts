@@ -1,3 +1,5 @@
+import type { MDCNode } from '@nuxtjs/mdc'
+import { parseMarkdown } from '@nuxtjs/mdc/runtime'
 import { attributeMentions, blockEndAround, bodyMedia, componentAttributeIssues, componentMentions, containerPrefix, directiveMentions, escapeBlockStart, escapeHeadingClose, headingTextRange, isSectionSlide, listItemTextStart, malformedAttributeMentions, opensBlock, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, slideSourceAt, slideTitle, splitSlides, unclosedBlocks } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
@@ -15,6 +17,45 @@ describe('splitSlides, heading decks', () => {
 
   it('opens a slide on a thematic break outside the title slide, spaced ones included', () => {
     expect(positions('## A\n\na\n\n* * *\n\nb\n\n___\n\nc', 'heading')).toEqual(['1:0.0', '5:1.0', '9:2.0'])
+  })
+
+  it('reads no fence in a line that opens with inline code between three backticks', () => {
+    expect(splitSlides('## A\n\n```a``` text\n\n## B\n\n~~~a`b\n## C\n~~~\n', 'heading')).toHaveLength(2)
+  })
+
+  it.each([0, 2, 4, 8].flatMap(column => [0, 1, 3].map(fence => [column, fence])))('reads the fenced code of a block at column %i, %i spaces further, as MDC does', async (column, fence) => {
+    const pad = (spaces: number, lines: string[]) => lines.map(line => ' '.repeat(spaces) + line)
+    const raw = ['::::Outer', ...pad(column, [':::Inner', ...pad(fence, ['```md', '::Sample', ':::', '```']), '', '::Read', '::', ':::']), '::::'].join('\n')
+    const components = (nodes: readonly MDCNode[]): string[] => nodes.flatMap(node => node.type === 'element' ? [...(/^(?:outer|inner|sample|read)$/.test(node.tag) ? [node.tag] : []), ...components(node.children)] : [])
+    expect(directiveMentions(raw).map(mention => mention.name.toLowerCase())).toEqual(components((await parseMarkdown(raw)).body.children as MDCNode[]))
+    expect(unclosedBlocks(raw)).toEqual([])
+  })
+
+  it('reads fenced code as content at every indent, in a list, a slot or a block', () => {
+    const pad = (spaces: number, lines: string[]) => lines.map(line => line && ' '.repeat(spaces) + line)
+    const missed: string[] = []
+    for (const lead of [[], ['1. item', ''], ['- a', '  - b', ''], ['1. item'], ['text', ''], ['#left']]) {
+      for (const block of [undefined, 0, 2, 4]) {
+        for (const indent of [0, 2, 3, 4, 6, 8]) {
+          for (const fence of ['```', '~~~']) {
+            const code = [...lead, ...pad(indent, [`${fence}md`, '::Sample', '', '## Not a slide', fence])]
+            const raw = ['## A', '', ...(block === undefined ? code : pad(block, [':::Outer', ...code, ':::'])), '', '## B', ''].join('\n')
+            if (splitSlides(raw, 'heading').length !== 2 || unclosedBlocks(raw).length || directiveMentions(raw).some(mention => mention.name === 'Sample'))
+              missed.push(raw)
+          }
+        }
+      }
+    }
+    expect(missed).toEqual([])
+  })
+
+  it('closes the code of a list item on a fence less indented than its opening', () => {
+    expect(splitSlides('## A\n\n1. a\n\n     ```md\n     ::Sample\n    ```\n\n## B\n', 'heading')).toHaveLength(2)
+  })
+
+  it('reads no fence in an indented line that no closing fence follows', () => {
+    expect(splitSlides('## A\n\n- a\n\n\t```js\n\n## B\n\n\t```js\n\t```\n', 'heading')).toHaveLength(2)
+    expect(splitSlides('## A\n\n    ```js\n\n## B\n\n```\n## Not a slide\n```\n', 'heading')).toHaveLength(2)
   })
 
   it('reads fenced code and MDC blocks as content', () => {

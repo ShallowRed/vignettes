@@ -72,6 +72,7 @@ const READ: Record<string, (csv: string[]) => string[]> = {
   'another language first': csv => chart('```js', 'z', '```', ...csv),
   'a block in another': csv => [':::Columns', ...chart(...csv), ':::'],
   'an indented block in another': csv => [':::Columns', ...indent(2, chart(...csv)), ':::'],
+  'a block indented by four spaces in two others': csv => ['::::Columns', ...indent(2, [':::Column', ...indent(2, chart(...csv)), ':::']), '::::'],
   'spaces after the name': csv => ['::Chart  ', ...HEAD, ...csv, '::'],
   'attributes in braces': csv => ['::Chart{height="300"}', ...HEAD, ...csv, '::'],
 }
@@ -85,7 +86,6 @@ describe('the blocks a check reads', () => {
   })
 
   it.each([
-    ['code indented by four spaces in nested blocks', ['::::Columns', ...indent(2, [':::Column', ...indent(2, chart(...CSV)), ':::']), '::::']],
     ['code in a quote', chart(...CSV.map(line => `> ${line}`))],
     ['code in a list', chart('- item', '', ...indent(2, CSV))],
     ['an earlier block in a comment', chart('<!--', ...BROKEN_CSV, '-->', '', ...CSV)],

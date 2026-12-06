@@ -6,7 +6,8 @@ import { frontmatterLineCount } from './frontmatter.ts'
  * line, `proseLines` blanks the inline code, `blockAttributes` reads a `{…}` block.
  */
 
-export const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/
+// A backtick after the backticks makes the line inline code.
+export const FENCE_RE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/
 export const BLOCK_OPEN_RE = /^(\s*)(:{2,})([a-z][\w-]*)/i
 export const BLOCK_CLOSE_RE = /^\s*(:{2,})\s*$/
 // The line that opens or closes the YAML head of a block, as remark-mdc reads it:
@@ -45,6 +46,13 @@ export interface ScannedLine {
 function isFenceClose(line: string, fence: string): boolean {
   const match = FENCE_RE.exec(line)
   return Boolean(match && match[1]![0] === fence[0] && match[1]!.length >= fence.length && !line.slice(match[0].length).trim())
+}
+
+const indentOf = (text: string) => text.length - text.trimStart().length
+
+/** The line without its indent, up to `column`: MDC reads the content of a block from the column where the block opens. */
+export function fromColumn(text: string, column: number): string {
+  return column ? text.slice(Math.min(column, indentOf(text))) : text
 }
 
 /** A block that a `::Name` line opens, placed by that line. */
@@ -86,10 +94,35 @@ export function isYamlHeadEdge(text: string, indent: number): boolean {
   return Boolean(match && match[1]!.length === indent)
 }
 
+/**
+ * Where the fenced code ends that the line `index` opens further than the
+ * three spaces of `FENCE_RE`, as in a list item: at a closing fence, before a
+ * line that leaves the item. Without one, `closed`
+ * is false and `end` is the line where the search stops.
+ */
+function indentedFence(lines: readonly string[], index: number): { ticks: string, column: number, end: number, closed: boolean } | undefined {
+  const column = indentOf(lines[index]!)
+  const ticks = FENCE_RE.exec(lines[index]!.slice(column))?.[1]
+  if (!ticks)
+    return undefined
+  let end = index + 1
+  for (; end < lines.length; end++) {
+    const text = lines[end]!
+    if (text.trim() && indentOf(text) < Math.max(1, column - 3))
+      break
+    if (isFenceClose(fromColumn(text, column), ticks))
+      return { ticks, column, end, closed: true }
+  }
+  return { ticks, column, end, closed: false }
+}
+
 /** Reads the lines from `from` on, following fenced code and the MDC blocks. */
 export function* walk(lines: string[], from: number): Generator<WalkedLine> {
   const open: OpenBlock[] = []
   let fence: string | undefined
+  // The column the lines of the fenced code are read from, and the line before which an indented fence has no end.
+  let fenceColumn = 0
+  let searched = 0
   // The indent of the block opened on the line before, whose head may start here.
   let opened: number | undefined
   // The indent of the block whose head is being read. A head left open runs to
@@ -107,18 +140,30 @@ export function* walk(lines: string[], from: number): Generator<WalkedLine> {
       continue
     }
     opened = undefined
-    const fenceOpen = fence ? undefined : FENCE_RE.exec(text)
+    const column = open.at(-1)?.column ?? 0
+    const content = fromColumn(text, fence ? fenceColumn : column)
+    let fenceOpen = fence ? undefined : FENCE_RE.exec(content)?.[1]
+    if (fenceOpen)
+      fenceColumn = column
+    const indented = fence || fenceOpen || index < searched ? undefined : indentedFence(lines, index)
+    if (indented?.closed) {
+      fenceOpen = indented.ticks
+      fenceColumn = indented.column
+    }
+    else if (indented) {
+      searched = indented.end
+    }
     const close = fence || fenceOpen ? undefined : BLOCK_CLOSE_RE.exec(text)
     const name = fence || fenceOpen || close ? undefined : BLOCK_OPEN_RE.exec(text)
     const code = Boolean(fence || fenceOpen)
     const nested = code || Boolean(name) || open.length > 0
     let edge: WalkedLine['fence']
-    if (fence && isFenceClose(text, fence)) {
+    if (fence && isFenceClose(content, fence)) {
       fence = undefined
       edge = 'close'
     }
     else if (fenceOpen) {
-      fence = fenceOpen[1]
+      fence = fenceOpen
       edge = 'open'
     }
     else if (close && open.length) {
