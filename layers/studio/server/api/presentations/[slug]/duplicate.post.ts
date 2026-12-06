@@ -1,10 +1,10 @@
 import { isPrivileged } from '#shared/access'
 import { markdownToYDocUpdate } from '#shared/collab/ydoc'
-import { copyAccess, DuplicateDeckSchema, slugClash } from '#shared/presentations'
+import { copyAccess, DuplicateDeckSchema } from '#shared/presentations'
 import { splitFrontmatter, stringifyDocument } from '@vignettes/core/deck'
 import { assertCanCreateInProject, assertCanEditDeck } from '../../../utils/access'
 import { currentDraftText, useDraftStore } from '../../../utils/collab'
-import { lifecycleConflict, otherDirectoryNames } from '../../../utils/deck-lifecycle'
+import { assertFreeSlug } from '../../../utils/deck-lifecycle'
 import { useDbContent, useDeckMeta } from '../../../utils/sources'
 
 /**
@@ -40,12 +40,7 @@ export default defineEventHandler(async (event) => {
   if (!drafts.isWritable()) {
     throw createError({ statusCode: 503, statusMessage: 'Draft storage is unavailable on this deployment' })
   }
-  if (await meta.existsIncludingTrashed(body.slug)) {
-    throw createError({ statusCode: 409, statusMessage: `A deck "${body.slug}" already exists (it may be in the trash)` })
-  }
-  // `/slides/<alias>` leads to the deck of that alias.
-  if (slugClash(await otherDirectoryNames(body.slug), body.slug))
-    throw lifecycleConflict('name-taken', body.slug)
+  await assertFreeSlug(body.slug)
 
   const raw = (await useDbContent().source.load(slug))?.raw ?? await currentDraftText(slug)
   if (!raw) {

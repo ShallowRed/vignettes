@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3'
-import { readTitleSlide, titleSlidePreview } from '#shared/presentations'
+import { deckPath, readTitleSlide, titleSlidePreview } from '#shared/presentations'
 import { splitFrontmatter } from '@vignettes/core/deck'
 import { deckThemeName, resolveThemeName } from '@vignettes/core/theme'
 import { publishedSource } from './sources'
@@ -17,7 +17,7 @@ export async function withPreviewImage(event: H3Event, page: string, deck: { slu
   const theme = resolveThemeName(deckThemeName(data))
   const { background: _, ...preview } = titleSlidePreview(readTitleSlide(raw), theme)
   const title = preview.title ?? (typeof data.title === 'string' ? data.title : deck.slug)
-  const url = getOgImageUrl(event, deck.alias ? `/p/${deck.alias}` : `/slides/${deck.slug}`, { component: 'Deck', props: { ...preview, title } })
+  const url = getOgImageUrl(event, deckPath({ slug: deck.slug, alias: deck.alias ?? undefined }), { component: 'Deck', props: { ...preview, title } })
   return page.replace('</head>', `${previewImageTags(url)}</head>`)
 }
 

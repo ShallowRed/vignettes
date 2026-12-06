@@ -12,8 +12,8 @@ import { Decoration, EditorView, WidgetType } from '@codemirror/view'
  */
 
 /** Lines of context kept around a change, and the shortest passage worth folding. */
-export const MARGIN = 3
-export const MIN_LINES = 4
+const MARGIN = 3
+const MIN_LINES = 4
 
 /**
  * How far the diff searches before it gives a coarse answer: the merge view's
