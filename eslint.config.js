@@ -79,17 +79,17 @@ function extensionPackage(own) {
 
 // The files of an extension package that the command line imports, through
 // its entry `./extension`: they run in Node, without Vue or Nuxt.
-function extensionPure(pkg, files) {
+function extensionPure(pkg, files, libraries = []) {
   return {
     files: files.map(name => `packages/${pkg}/src/${name}.ts`),
     rule: {
-      name: ['**', ...['@vignettes/core/**', ...files.map(name => repo(`./packages/${pkg}/src/${name}.ts`))].map(name => `!${name}`)],
-      message: `The files of @vignettes/${pkg} that the command line imports (${files.map(name => `${name}.ts`).join(', ')}) import @vignettes/core and one another.`,
+      name: ['**', ...['@vignettes/core/**', ...libraries, ...files.map(name => repo(`./packages/${pkg}/src/${name}.ts`))].map(name => `!${name}`)],
+      message: `The files of @vignettes/${pkg} that the command line imports (${files.map(name => `${name}.ts`).join(', ')}) import ${['@vignettes/core', ...libraries].join(', ')} and one another.`,
     },
   }
 }
 const STORYBOOK_PURE = extensionPure('storybook', ['extension', 'story-url', 'story-check', 'components', 'component-attributes'])
-const CHARTS_PURE = extensionPure('charts', ['extension', 'components', 'component-attributes'])
+const CHARTS_PURE = extensionPure('charts', ['extension', 'chart-check', 'components', 'component-attributes', 'runtime/data', 'runtime/messages', 'runtime/spec'], ['d3-dsv', 'zod'])
 
 const RENDER_MODULE = {
   name: [...withSubpaths(['@vignettes/charts', '@vignettes/schemas', '@vignettes/storybook']), ...EXTENSION_PACKAGES.map(dir => repo(`./packages/${dir}/**`))],

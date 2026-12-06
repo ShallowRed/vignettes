@@ -65,6 +65,8 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 - `story-unknown`, warning: a story the deck cites, `src="story:<id>"` or the `story` of `::StoryFrame`, that the index of its Storybook does not list as a story.
 - `story-storybook-missing`, warning: the deck cites a story and has no `storybook` key, so the slide shows no story.
 - `story-unchecked`, info: the command line could not read the index of the Storybook, and gives the reason: an address that is not a full `https:` address, an `http:` address of another host than `localhost` and `127.0.0.1`, the network, an error or a redirection, an answer that is not JSON or is over 5 MB, an index without `entries`.
+- `chart-description`, error: a `::Chart` whose description cannot be drawn: an unknown mark, key or value, or a field that its data lacks.
+- `chart-data`, error: a `::Chart` whose CSV is absent or cannot be read: an empty or repeated column name, a row with more or fewer cells than the header, or a column with two decimal marks.
 - `unknown-component`, warning: a component absent from the components built into the command line; the studio shows its content without formatting.
 - `unknown-theme`, info: a theme absent from the themes built into the command line, which an instance may publish.
 - `image-missing`, error: no file at the path of a local image, read from the folder of the deck.

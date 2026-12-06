@@ -614,8 +614,9 @@ test.describe('the stories of a pushed deck', () => {
 
 test.describe('the publication route', () => {
   // The server registers the components of the extension packages: an image
-  // attribute of `::JsonTour` reads as an image there, as in the editor.
-  test('refuses a draft whose extension component holds a refused image address', async () => {
+  // attribute of `::JsonTour` reads as an image there, as in the editor, and
+  // the block check of `::Chart` reads its data.
+  test('refuses a draft whose extension components hold a refused image address and unreadable data', async () => {
     const slug = `refused-${RUN}`
     const call = (method: string, path: string, body?: unknown) => fetch(`http://127.0.0.1:${SERVERS.first.port}${path}`, {
       method,
@@ -624,11 +625,11 @@ test.describe('the publication route', () => {
     })
     const created = await call('POST', '/api/content/push', { stubs: [{ slug, raw: deck('Refused', 'Text'), registry: null, unlisted: false }], apply: true })
     expect(created.status).toBe(200)
-    const draft = deck('Refused', '::JsonTour{image="javascript:alert(1)"}\n```json\n{}\n```\n::')
+    const draft = deck('Refused', '::JsonTour{image="javascript:alert(1)"}\n```json\n{}\n```\n::\n\n::Chart\n---\nalt: A\nmarks: [{ mark: barX, x: b, y: a }]\n---\n```csv\na,b\nx\n```\n::')
     expect((await call('PUT', `/api/presentations/${slug}`, { raw: draft })).status).toBe(200)
     const refused = await call('POST', `/api/presentations/${slug}/publish`)
     expect(refused.status).toBe(400)
-    expect((await refused.json()).data.problems).toEqual([expect.objectContaining({ code: 'refused' })])
+    expect((await refused.json()).data.problems).toEqual([expect.objectContaining({ code: 'refused' }), expect.objectContaining({ code: 'chart-data' })])
   })
 
   // The server registers the extension of `@vignettes/storybook`: a story

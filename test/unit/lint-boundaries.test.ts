@@ -61,6 +61,8 @@ const CASES: Array<[string, string, string | null]> = [
   ['packages/nuxt/src/zz.ts', 'import * as schemas from \'@vignettes/schemas\'\n\nexport const y = schemas\n', RENDER],
   ['packages/charts/src/zz.ts', 'import { CHART_COMPONENTS } from \'@vignettes/schemas/components\'\n\nexport const y = CHART_COMPONENTS\n', EXTENSION],
   ['packages/charts/src/extension.ts', 'import { computed } from \'vue\'\n\nexport const y = computed\n', CHARTS_PURE],
+  ['packages/charts/src/runtime/spec.ts', 'export const load = () => import(\'@observablehq/plot\')\n', CHARTS_PURE],
+  ['packages/charts/src/runtime/data.ts', 'import { csvParseRows } from \'d3-dsv\'\n\nexport const y = csvParseRows\n', null],
   ['packages/charts/src/component-attributes.ts', 'import { DECK_METADATA } from \'@vignettes/nuxt/injection-keys\'\n\nexport const y = DECK_METADATA\n', CHARTS_PURE],
   ['packages/charts/src/components.ts', 'import { withAttributes } from \'@vignettes/core/deck\'\nimport { CHART_ATTRIBUTES } from \'./component-attributes.ts\'\n\nexport const y = [withAttributes, CHART_ATTRIBUTES]\n', null],
   ['packages/nuxt/src/zz.ts', 'export const load = () => import(\'@vignettes/charts/extension\')\n', RENDER],
