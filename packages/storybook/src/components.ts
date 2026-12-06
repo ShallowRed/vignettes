@@ -10,7 +10,7 @@ export const STORYBOOK_COMPONENTS: readonly DeckComponent[] = withAttributes([
     name: 'StoryFrame',
     icon: 'i-lucide-app-window',
     label: { fr: 'Écran Storybook', en: 'Storybook screen' },
-    group: 'storybook',
+    group: 'screen',
     example: { attributes: { story: { fr: '${id-de-la-story}', en: '${story-id}' }, ratio: '${16/9}', viewport: '760', label: { fr: '${Libellé}', en: '${Label}' }, lightbox: true } },
     description: {
       fr: 'Écran d\'une story Storybook, à partir de son identifiant',
@@ -23,7 +23,7 @@ export const STORYBOOK_COMPONENTS: readonly DeckComponent[] = withAttributes([
     name: 'Screens',
     icon: 'i-lucide-layout-grid',
     label: { fr: 'Galerie d\'écrans', en: 'Screen gallery' },
-    group: 'storybook',
+    group: 'screen',
     example: {
       attributes: { cols: '2' },
       content: [

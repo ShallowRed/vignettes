@@ -12,7 +12,7 @@ const PARTS_RE = /^ppt\/(?:slides|slideLayouts|slideMasters|notesSlides|notesMas
  * writes properties before each run of a paragraph, and the schema takes one
  * set, first.
  */
-export function oneParagraphProperties(xml: string): string {
+function oneParagraphProperties(xml: string): string {
   return xml.replace(PARAGRAPH_RE, (_, inner: string) => {
     let first = true
     const kept = inner.replace(PARAGRAPH_PROPERTIES_RE, (properties: string, offset: number) => {
@@ -25,7 +25,7 @@ export function oneParagraphProperties(xml: string): string {
 }
 
 /** The list of notes masters comes before the list of slides, as the schema orders them. */
-export function notesMastersFirst(xml: string): string {
+function notesMastersFirst(xml: string): string {
   const notes = /<p:notesMasterIdLst>[\s\S]*?<\/p:notesMasterIdLst>/.exec(xml)?.[0]
   const slides = xml.indexOf('<p:sldIdLst>')
   if (!notes || slides === -1 || xml.indexOf(notes) < slides)

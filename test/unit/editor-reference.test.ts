@@ -57,7 +57,7 @@ describe('groupedEntries', () => {
       ['text', ['Citation', 'Icône', 'Colonnes', 'Message clé', 'Points un par un']],
       ['media', ['Page web', 'Image']],
       ['diagram', ['Schéma Mermaid']],
-      ['storybook', ['Écran Storybook', 'Galerie d\'écrans']],
+      ['screen', ['Écran Storybook', 'Galerie d\'écrans']],
       ['slide', ['Notes de l\'orateur', 'Image de fond', 'Surtitre', 'Sous-titre', 'Mise en page', 'Lien en bas']],
       ['other', ['Couverture']],
     ])

@@ -181,8 +181,8 @@ export const LAYOUT_ATTRIBUTES: readonly ComponentAttribute[] = [
     name: 'screen',
     boolean: true,
     description: {
-      fr: 'Le corps est un écran ou une galerie d\'écrans (`::StoryFrame`, `::Screens`) : le titre tient sur une ligne et les écrans prennent toute la place qu\'il laisse. Un écran sans `ratio` remplit sa place, un écran avec `ratio` y prend la plus grande taille à ces proportions',
-      en: 'The body is a screen or a gallery of screens (`::StoryFrame`, `::Screens`): the heading keeps to one line and the screens take all the room it leaves. A screen without `ratio` fills its room, a screen with `ratio` takes the largest size at those proportions in it',
+      fr: 'Le corps est un écran ou une galerie d\'écrans : le titre tient sur une ligne et les écrans prennent toute la place qu\'il laisse. Un écran sans `ratio` remplit sa place, un écran avec `ratio` y prend la plus grande taille à ces proportions',
+      en: 'The body is a screen or a gallery of screens: the heading keeps to one line and the screens take all the room it leaves. A screen without `ratio` fills its room, a screen with `ratio` takes the largest size at those proportions in it',
     },
   },
   {
@@ -663,7 +663,7 @@ export interface BodyMedia {
   movable: boolean
 }
 
-const MEDIA_GROUPS = new Set(['media', 'storybook'])
+const MEDIA_GROUPS = new Set(['media', 'screen'])
 
 /**
  * A media as the walk finds it: how `:layout` shows it, whether its block holds

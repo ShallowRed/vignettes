@@ -112,7 +112,7 @@ export function paragraphSpace(size: number): number {
 }
 
 /** The height a block takes in a box of this width, or none for an image or a frame, which share the height left. */
-export function blockHeight(block: Block, width: number, master: PptxMaster, base = master.sizes.body): number | undefined {
+function blockHeight(block: Block, width: number, master: PptxMaster, base = master.sizes.body): number | undefined {
   switch (block.kind) {
     case 'text':
       return textHeight(block.paragraphs, width, master, base)

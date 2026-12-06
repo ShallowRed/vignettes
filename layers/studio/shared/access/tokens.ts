@@ -11,7 +11,7 @@ export type TokenScope = z.infer<typeof TokenScopeSchema>
 
 /** A token lasts 90 days unless its holder chooses another duration, and a year at most: no token is permanent. */
 export const DEFAULT_TOKEN_DAYS = 90
-export const MAX_TOKEN_DAYS = 365
+const MAX_TOKEN_DAYS = 365
 
 /** The durations the studio offers when it creates a token, in days. */
 export const TOKEN_DURATIONS = [30, DEFAULT_TOKEN_DAYS, MAX_TOKEN_DAYS]

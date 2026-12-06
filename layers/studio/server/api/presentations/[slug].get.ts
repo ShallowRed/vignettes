@@ -60,6 +60,6 @@ export default defineEventHandler(async (event) => {
     await gateDeckAccess(event, gate)
 
   // A frozen bundle carries its own Storybook copy: point the deck's embeds at it.
-  const content = resolveDeck({ stub, storybookBase: bundle.enabled ? bundle.storybookUrl : undefined }).content
+  const content = resolveDeck({ stub, headerValues: bundle.enabled && bundle.storybookUrl ? { storybook: bundle.storybookUrl } : undefined }).content
   return { content, status: gate.status, writable: useDraftStore().isWritable() }
 })

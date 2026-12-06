@@ -106,7 +106,7 @@ export function discoverThemes(root: string, content?: string): DiscoveredTheme[
 export const PREVIEW_FONTS_FILE = 'preview-fonts.css'
 
 /** Public URL of a theme-relative path (`assets/x.png` under `themes/brand/` serves at `/themes/brand/assets/x.png`). */
-export function themeAssetUrl(name: string, path: string): string {
+function themeAssetUrl(name: string, path: string): string {
   if (/^(?:[a-z]+:)?\/\//i.test(path) || path.startsWith('/'))
     return path
   return `/themes/${name}/${path.replace(/^\.\//, '')}`
