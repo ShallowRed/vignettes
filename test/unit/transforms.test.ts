@@ -1,13 +1,9 @@
-import type { Slide } from '@vignettes/core/deck'
 import { inferMediaType, readLayout, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import {
   behindMedia,
-  buildDeckModel,
-  collectAssets,
   mediaSchemeComponent,
   resolveSlideBackground,
   resolveSlideMedia,
-  runTransforms,
 } from '@vignettes/core/render'
 import { setThemeRegistry } from '@vignettes/core/theme'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
@@ -118,46 +114,5 @@ describe('resolveSlideBackground (precedence preserved)', () => {
 
   it('returns undefined for a theme with no backgrounds', () => {
     expect(resolveSlideBackground({ headingLevel: 'h1' }, 'minimal')).toBeUndefined()
-  })
-})
-
-describe('collectAssets + pipeline', () => {
-  const slides: Slide[] = [
-    // Written out: the extension registers after this list is built.
-    { body: {}, headingLevel: 'h1', layout: { media: { placement: 'right', size: '1/2', src: 'story:c--p', fit: 'cover', position: 'center', alt: '', lightbox: false, viewport: 1440 } } },
-    {
-      body: {},
-      headingLevel: 'h2',
-      verticalSlides: [
-        { body: {}, layout: readLayout({ media: 'left', src: '/images/z.png', type: 'image' }).layout },
-      ],
-    },
-  ]
-
-  it('collects frame, image, and background assets (deduped)', () => {
-    const assets = collectAssets(slides, { storybook: 'https://sb', theme: 'brand' })
-    const kinds = assets.map(a => a.kind)
-    expect(assets).toContainEqual({ kind: 'iframe', url: 'https://sb/iframe.html?id=c--p&viewMode=story', origin: 'slide[0]' })
-    expect(kinds).toContain('image')
-    expect(assets.some(a => a.url === '/themes/brand/assets/slide-contrast.png')).toBe(true)
-  })
-
-  it('collects the logo of the bloc marque\'s operator', () => {
-    const assets = collectAssets([], { theme: 'brand', brand: { operator: '/images/operateur.svg' } })
-    expect(assets).toContainEqual({ kind: 'image', url: '/images/operateur.svg', origin: 'brand/operator' })
-  })
-
-  it('buildDeckModel runs the default pipeline and fills assets', () => {
-    const model = buildDeckModel({ theme: 'brand', storybook: 'https://sb' }, slides, { parser: 'separator', source: 'codimd' })
-    expect(model.assets.length).toBeGreaterThan(0)
-    expect(model.provenance).toEqual({ parser: 'separator', source: 'codimd' })
-  })
-
-  it('runTransforms applies named steps in order', () => {
-    const tagged = runTransforms(
-      { meta: {}, slides: [], assets: [] },
-      [{ name: 'mark', apply: m => ({ ...m, meta: { ...m.meta, title: 'done' } }) }],
-    )
-    expect(tagged.meta.title).toBe('done')
   })
 })

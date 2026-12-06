@@ -1,17 +1,16 @@
 import type { DeckMetadata } from '../deck/extensions.ts'
 import type { MediaLayout, MediaPosition, MediaType } from '../deck/layout.ts'
-import type { AssetRef, DeckModel, Slide } from '../deck/model.ts'
-import type { DeckMeta, ThemeBackgrounds } from '../deck/schema.ts'
+import type { Slide } from '../deck/model.ts'
+import type { ThemeBackgrounds } from '../deck/schema.ts'
 import { deckComponents } from '../deck/components.ts'
 import { mediaSchemes, parseMediaReference } from '../deck/extensions.ts'
 import { inferMediaType } from '../deck/layout.ts'
 import { surfaceLevel } from '../deck/model.ts'
 import { isDeckUrl, isRefusedEmbedUrl } from '../deck/urls.ts'
 import { getThemeTokens } from '../theme/tokens.ts'
-import { deckBrand } from './brand.ts'
 
-// Named, pure, composable transform steps over the deck model: media resolution,
-// background resolution, asset collection, and the pipeline runner.
+// Pure steps over a slide that the renderers share: media resolution and
+// background resolution.
 
 export interface SlideMedia {
   src: string
@@ -110,63 +109,4 @@ export function resolveSlideBackground(
   // string by construction.
   const named = level ? backgrounds[level] : undefined
   return typeof named === 'string' ? named : backgrounds.default
-}
-
-// Collect the external assets a deck's slides reference (the frames and images
-// of the media panes, backgrounds, the operator's logo) so a renderer can
-// rebase them all in one place.
-export function collectAssets(slides: Slide[], meta: Pick<DeckMeta, 'theme' | 'backgrounds' | 'brand'> & DeckMetadata): AssetRef[] {
-  const assets: AssetRef[] = []
-  const seen = new Set<string>()
-  const push = (kind: AssetRef['kind'], url: string | undefined, origin: string) => {
-    if (!url || seen.has(`${kind}:${url}`))
-      return
-    seen.add(`${kind}:${url}`)
-    assets.push({ kind, url, origin })
-  }
-
-  const visit = (slide: Slide, origin: string) => {
-    const media = resolveSlideMedia(slide.layout?.media, meta)
-    if (media) {
-      push(media.type, media.src, origin)
-    }
-    push('image', resolveSlideBackground(slide, meta.theme, meta.backgrounds), `${origin}/background`)
-    slide.verticalSlides?.forEach((vs, i) => visit(vs, `${origin}/v${i}`))
-  }
-
-  slides.forEach((slide, i) => visit(slide, `slide[${i}]`))
-  push('image', deckBrand(meta)?.operator?.src, 'brand/operator')
-  return assets
-}
-
-export interface DeckTransform {
-  readonly name: string
-  apply: (model: DeckModel) => DeckModel
-}
-
-export function runTransforms(model: DeckModel, transforms: readonly DeckTransform[]): DeckModel {
-  return transforms.reduce((acc, t) => t.apply(acc), model)
-}
-
-export const collectAssetsTransform: DeckTransform = {
-  name: 'collect-assets',
-  apply: model => ({ ...model, assets: collectAssets(model.slides, model.meta) }),
-}
-
-export const DEFAULT_TRANSFORMS: readonly DeckTransform[] = [collectAssetsTransform]
-
-// Build a normalized DeckModel (IR) from resolved meta + parsed slides, running
-// the named transform pipeline.
-export function buildDeckModel(
-  meta: DeckMeta,
-  slides: Slide[],
-  options: { parser?: string, source?: string, transforms?: readonly DeckTransform[] } = {},
-): DeckModel {
-  const base: DeckModel = {
-    meta,
-    slides,
-    assets: [],
-    provenance: { parser: options.parser ?? 'separator', source: options.source },
-  }
-  return runTransforms(base, options.transforms ?? DEFAULT_TRANSFORMS)
 }

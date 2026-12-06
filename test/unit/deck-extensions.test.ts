@@ -20,7 +20,7 @@ import {
   resetDeckExtensions,
   unreadImagePaths,
 } from '@vignettes/core/deck'
-import { collectAssets, resolveSlideMedia } from '@vignettes/core/render'
+import { resolveSlideMedia } from '@vignettes/core/render'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
@@ -107,14 +107,13 @@ describe('a media reference in the src of :layout', () => {
     registerDeckExtension(DEMO)
     expect(inferMediaType('demo:x.png', 'image')).toBe('iframe')
     expect(resolveSlideMedia(media({ src: 'demo:x' }), { demo: 'https://own.example' })).toMatchObject({ src: 'https://own.example/frame/x', type: 'iframe' })
-    expect(collectAssets([{ body: { type: 'root', children: [] }, layout: { media: media({ src: 'demo:x' }) } } as never], {})).toEqual([{ kind: 'iframe', url: 'https://demo.example/frame/x', origin: 'slide[0]' }])
+    expect(resolveSlideMedia(media({ src: 'demo:x' }), {})).toMatchObject({ src: 'https://demo.example/frame/x', type: 'iframe' })
   })
 
   it('gives a frame for an address that ends as an image, with or without type="image"', () => {
     registerDeckExtension({ ...DEMO, mediaSchemes: [frameScheme(id => `https://demo.example/${id}.png`)] })
     for (const attributes of [{ src: 'demo:x' }, { src: 'demo:x', type: 'image' }]) {
       expect(resolveSlideMedia(media(attributes))).toMatchObject({ src: 'https://demo.example/x.png', type: 'iframe' })
-      expect(collectAssets([{ body: { type: 'root', children: [] }, layout: { media: media(attributes) } } as never], {})).toEqual([{ kind: 'iframe', url: 'https://demo.example/x.png', origin: 'slide[0]' }])
     }
   })
 

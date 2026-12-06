@@ -17,13 +17,13 @@ import {
   withImageSources,
   withPulledImages,
 } from '@vignettes/core/deck'
-import { collectAssets } from '@vignettes/core/render'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { referencedImages } from '../../layers/studio/shared/storage/media-refs'
 import { referencedDeckAssets } from '../../packages/freeze/src/assets.ts'
 import { PARSERS } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
+import { loadedImages } from './helpers/loaded-images.ts'
 
 // The components the command line registers (packages/cli/src/components.ts).
 beforeAll(() => {
@@ -484,12 +484,12 @@ describe('the other readers of the images of a text', () => {
     }
   })
 
-  it.each(DECKS)('finds among the sources of %s each image collectAssets gives a renderer', async (file) => {
+  it.each(DECKS)('finds among the sources of %s each image the renderers load', async (file) => {
     const raw = readFileSync(file, 'utf8')
     const meta = splitFrontmatter(raw).data as Record<string, unknown>
     const slides = await PARSERS[parserIdFor(meta)].parse(raw, meta)
     const values = deckImageSources(raw).map(source => source.value.trim())
-    const images = collectAssets(slides, { backgrounds: meta.backgrounds as never, brand: meta.brand }).filter(asset => asset.kind === 'image').map(asset => asset.url)
+    const images = loadedImages(slides, { backgrounds: meta.backgrounds as never, brand: meta.brand })
     expect(images.filter(url => !values.includes(url))).toEqual([])
   })
 })

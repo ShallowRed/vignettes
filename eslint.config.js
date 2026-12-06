@@ -134,7 +134,7 @@ const PROCESS_ENV = {
 
 // The PowerPoint writer runs in the browser and in Node, and reaches no resource itself.
 const PPTX_BROWSER_GLOBALS = ['fetch', 'XMLHttpRequest', 'document', 'window', 'Image', 'navigator']
-const PPTX_WRITER_MESSAGE = '@vignettes/pptx writes a PPTX from a deck model: it imports @vignettes/core, pptxgenjs, jszip and pptx-embed-fonts. Image and font loading, the DOM and the download belong to packages/nuxt/src/runtime/utils/pptx-export.ts.'
+const PPTX_WRITER_MESSAGE = '@vignettes/pptx writes a PPTX from the slides of a deck: it imports @vignettes/core, pptxgenjs, jszip and pptx-embed-fonts. Image and font loading, the DOM and the download belong to packages/nuxt/src/runtime/utils/pptx-export.ts.'
 
 // The command line: each resource has one module of packages/cli/src, and a
 // block per module lifts the rule of its own resource.

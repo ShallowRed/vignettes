@@ -1,4 +1,3 @@
-import type { DeckModel } from '../deck/model.ts'
 import type { RevealConfig } from '../deck/schema.ts'
 import { DEFAULT_SLIDE_HEIGHT, DEFAULT_SLIDE_WIDTH, mergeRevealConfig } from './reveal.ts'
 
@@ -6,19 +5,6 @@ import { DEFAULT_SLIDE_HEIGHT, DEFAULT_SLIDE_WIDTH, mergeRevealConfig } from './
  * Print writer: what a caller needs to render a deck through reveal.js's own
  * `?print-pdf` mode. Serializable, so client, server and a CLI share it.
  */
-
-/** What a renderer produces from a deck model, kept generic over its output. */
-export interface RenderOutput<T = unknown> {
-  /** Stable id of the renderer that produced this (`reveal-live`, `print`, …). */
-  renderer: string
-  output: T
-}
-
-/** The output port: a writer consumes the deck model and produces a `RenderOutput`. */
-export interface DeckRenderer<T = unknown> {
-  readonly id: string
-  render: (model: DeckModel) => RenderOutput<T>
-}
 
 /** Reveal.js print-pdf query flag — the native entry into its print stylesheet. */
 export const PRINT_PDF_QUERY = 'print-pdf'
@@ -60,13 +46,12 @@ export interface PrintView {
 }
 
 /**
- * Build the print view for a deck model: the `?print-pdf` URL plus the reveal
+ * Build the print view for a deck: the `?print-pdf` URL plus the reveal
  * config the print pass needs, merged over the deck's own `reveal:` frontmatter
  * (one merge rule — {@link mergeRevealConfig}). Print mode forces `embedded:false`
  * and `controls:false` so the layout fills the page with no live-only chrome.
  */
-export function buildPrintView(model: DeckModel, options: PrintOptions): PrintView {
-  const deckReveal = model.meta.reveal
+export function buildPrintView(deckReveal: RevealConfig | undefined, options: PrintOptions): PrintView {
   const printOverrides: Partial<RevealConfig> = {
     embedded: false,
     controls: false,
@@ -91,21 +76,5 @@ export function buildPrintView(model: DeckModel, options: PrintOptions): PrintVi
   return {
     url: buildPrintPdfUrl(options.deckUrl),
     reveal: mergeRevealConfig({ ...deckReveal, ...printOverrides }),
-  }
-}
-
-/**
- * The print/PDF renderer (a `DeckRenderer`): given the IR, produces the print
- * view. The `deckUrl` is supplied per call since it depends on where the deck is
- * served (live vs frozen), which the IR deliberately does not encode.
- */
-export function createPrintRenderer(
-  options: Omit<PrintOptions, 'deckUrl'> & { deckUrl: string },
-): DeckRenderer<PrintView> {
-  return {
-    id: 'print',
-    render(model: DeckModel): RenderOutput<PrintView> {
-      return { renderer: 'print', output: buildPrintView(model, options) }
-    },
   }
 }

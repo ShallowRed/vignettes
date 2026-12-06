@@ -17,7 +17,7 @@ const props = defineProps<{
 
 const frameAttributes = useFrameAttributes()
 
-// The deck model carries the parsed trees as `unknown`, so it stays free of the
+// The `Slide` of the core carries the parsed trees as `unknown`, so it stays free of the
 // renderer's types. This component is the renderer side, and names them once.
 const known = computed(() => Object.keys(props.mdcComponents))
 const label = inject(UNKNOWN_COMPONENT_LABEL, undefined)
