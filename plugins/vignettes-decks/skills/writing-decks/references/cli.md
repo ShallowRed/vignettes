@@ -27,14 +27,14 @@ talk.md:31:1  warning  unknown-component  Unknown component “Callout”: the s
 
 Each line gives the file, the line and the column from 1, the severity, the code of the problem and its message. An error breaks or drops content, a warning changes what the author probably meant, an info asks for a cleanup without effect on the slide.
 
-A check that an extension adds may read addresses that a deck names, such as the address of an index file. `check` and `push` read them after the files and, for `push`, before the first request to the instance: each address once per command, four at a time, with a `GET` without a token or a cookie, over `https:`, or over `http:` to `localhost` and `127.0.0.1`. They follow no redirection, stop after 10 seconds and read at most 5 MB of JSON. `check` and `push` read the index of the Storybook a deck declares under its `storybook` key, at `<storybook>/index.json`, to find the stories the deck cites. Version 0.2.0 reads a story written `src="story:<id>"` on `:layout`; version 0.1.0 refuses it. Version 0.3.0 reads the `Chart` component of `@vignettes/charts` and the attributes written in the YAML head of a block; version 0.2.0 reports `Chart` as an unknown component.
+A check that an extension adds may read addresses that a deck names, such as the address of an index file. `check` and `push` read them after the files and, for `push`, before the first request to the instance: each address once per command, four at a time, with a `GET` without a token or a cookie, over `https:`, or over `http:` to `localhost` and `127.0.0.1`. They follow no redirection, stop after 10 seconds and read at most 5 MB of JSON. `check` and `push` read the index of the Storybook a deck declares under its `storybook` key, at `<storybook>/index.json`, to find the stories the deck cites. Version 0.2.0 reads a story written `src="story:<id>"` on `:layout`; version 0.1.0 refuses it. Version 0.3.0 reads the `Chart` component of `@vignettes/charts` and the attributes written in the YAML head of a block; version 0.2.0 reports `Chart` as an unknown component. Version 0.5.0 reports a `::Chart` that cannot be drawn as an error; version 0.4.0 accepts it.
 
 With `--json`, the standard output holds one JSON document, and the columns count from 0:
 
 ```json
 {
   "ok": false,
-  "cli": "0.4.0",
+  "cli": "0.5.0",
   "command": "check",
   "instance": null,
   "results": [
