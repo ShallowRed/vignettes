@@ -2,7 +2,7 @@
 import type { SlideTemplateKey } from '#shared/telemetry/events'
 import type { ComponentExample, DeckComponent, DeckComponentGroup, LocalizedText, SymbolKind } from '@vignettes/core/deck'
 import { PUBLICATION_STATUSES } from '#shared/access'
-import { annotationSource, attributedDirective, DECK_ANNOTATIONS, DECK_COMPONENT_GROUPS, DeckBrandSchema, deckComponentNamed, deckComponents, exampleOpening, exampleSource, headerKeys, inLanguage, ParserIdSchema, PLACEHOLDER_IMAGE } from '@vignettes/core/deck'
+import { annotationSource, attributedDirective, componentGroups, DECK_ANNOTATIONS, DECK_COMPONENT_GROUPS, DeckBrandSchema, deckComponentNamed, deckComponents, exampleOpening, exampleSource, headerKeys, inLanguage, ParserIdSchema, PLACEHOLDER_IMAGE } from '@vignettes/core/deck'
 import { CODE_THEMES, DEFAULT_BRAND_ON_DARK, DEFAULT_BRAND_SLIDES, DEFAULT_SLIDE_HEIGHT, DEFAULT_SLIDE_WIDTH } from '@vignettes/core/render'
 import { knownThemes } from '@vignettes/core/theme'
 
@@ -32,7 +32,7 @@ export interface DirectiveEntry {
   /** Its name in the interface. */
   label: string
   description: string
-  group?: DeckComponentGroup
+  group?: string
   /** Its icon, or the icon of its group. */
   icon: string
   /** Its section on the documentation site, read by `docsAddress`. */
@@ -41,12 +41,11 @@ export interface DirectiveEntry {
   attributes?: readonly string[]
 }
 
-/** The icon of an entry that declares none. */
+/** The icon of an entry that declares none, in a group of the core. */
 const GROUP_ICONS: Record<DeckComponentGroup | 'other', string> = {
   text: 'i-lucide-type',
   media: 'i-lucide-image',
   diagram: 'i-lucide-network',
-  screen: 'i-lucide-app-window',
   slide: 'i-lucide-presentation',
   other: 'i-lucide-shapes',
 }
@@ -194,6 +193,11 @@ export function frontmatterKeyDescription(field: FrontmatterKey, t: Translate, l
   return field.description ? inLanguage(field.description, lang) : t(field.descriptionKey ?? '')
 }
 
+/** The icon of a component that declares none. */
+function groupIcon(group?: string): string {
+  return componentGroups().find(declared => declared.name === group)?.icon ?? GROUP_ICONS[DECK_COMPONENT_GROUPS.find(name => name === group) ?? 'other']
+}
+
 /** A component with its texts in the interface language, written with `syntax`; its name stands for a missing label. */
 function componentEntry(component: DeckComponent, syntax: string, lang: string): DirectiveEntry {
   return {
@@ -202,7 +206,7 @@ function componentEntry(component: DeckComponent, syntax: string, lang: string):
     label: inLanguage(component.label, lang) || component.name,
     description: inLanguage(component.description, lang),
     group: component.group,
-    icon: component.icon ?? GROUP_ICONS[component.group ?? 'other'],
+    icon: component.icon ?? groupIcon(component.group),
     docs: component.docs,
     attributes: component.attributes?.map(attribute => attribute.name),
   }
@@ -261,12 +265,18 @@ export function annotationEntries(lang: string): ReferenceEntry[] {
   }))
 }
 
-/** The groups of an editor's menus, the components outside every group last. */
-export function groupedEntries(lang: string): { group: DeckComponentGroup | 'other', entries: ReferenceEntry[] }[] {
+/** The groups of an editor's menus: those of the core, each followed by those the extensions place after it, then the components outside every group. */
+export function groupedEntries(t: Translate, lang: string): { group: string, label: string, entries: ReferenceEntry[] }[] {
+  const groups = DECK_COMPONENT_GROUPS.flatMap(group => [
+    { group: group as string, label: t(`reference.groups.${group}`) },
+    ...componentGroups().filter(({ after }) => after === group).map(({ name, label }) => ({ group: name, label: inLanguage(label, lang) })),
+  ])
+  const names = new Set(groups.map(({ group }) => group))
   const entries = [...componentEntries(lang), ...annotationEntries(lang)]
-  return [...DECK_COMPONENT_GROUPS, 'other' as const]
-    .map(group => ({ group, entries: entries.filter(entry => (entry.group ?? 'other') === group) }))
-    .filter(({ entries }) => entries.length)
+  return [
+    ...groups.map(group => ({ ...group, entries: entries.filter(entry => entry.group === group.group) })),
+    { group: 'other', label: t('reference.groups.other'), entries: entries.filter(entry => !entry.group || !names.has(entry.group)) },
+  ].filter(({ entries }) => entries.length)
 }
 
 /**
