@@ -28,6 +28,8 @@ function isChartColor(value: string): boolean {
   return /^#[0-9a-f]{3,8}$/.test(color) || /^var\(--[\w-]+\)$/.test(color) || NAMED_COLORS.has(color)
 }
 
+// YAML reads `title: 2024` as a number.
+const text = z.union([z.string(), z.number().transform(String)])
 const channel = z.union([z.string().min(1), z.number()])
 const SORT_REDUCERS = ['first', 'last', 'count', 'distinct', 'sum', 'min', 'max', 'mean', 'median', 'mode'] as const
 const sortValue = z.union([
@@ -57,7 +59,7 @@ const markSchema = z.strictObject({
 })
 
 const positionScale = z.strictObject({
-  label: z.union([z.string(), z.null()]).optional(),
+  label: text.nullable().optional(),
   domain: z.array(z.union([z.string(), z.number()])).optional(),
   grid: z.boolean().optional(),
   axis: z.union([z.null(), z.enum(['top', 'bottom', 'left', 'right'])]).optional(),
@@ -68,7 +70,7 @@ const positionScale = z.strictObject({
 })
 
 const colorScale = z.strictObject({
-  label: z.union([z.string(), z.null()]).optional(),
+  label: text.nullable().optional(),
   reverse: z.boolean().optional(),
   domain: z.array(z.union([z.string(), z.number()])).optional(),
   range: z.array(z.string().refine(isChartColor)).optional(),
@@ -78,12 +80,12 @@ const colorScale = z.strictObject({
 })
 
 export const chartSpecSchema = z.strictObject({
-  alt: z.string().trim().min(1),
-  title: z.string().optional(),
-  subtitle: z.string().optional(),
-  caption: z.string().optional(),
+  alt: text.pipe(z.string().trim().min(1)),
+  title: text.optional(),
+  subtitle: text.optional(),
+  caption: text.optional(),
   marks: z.array(markSchema).min(1),
-  panels: z.array(z.strictObject({ field: z.string().min(1), title: z.string().optional(), subtitle: z.string().optional() })).min(1).optional(),
+  panels: z.array(z.strictObject({ field: text.pipe(z.string().min(1)), title: text.optional(), subtitle: text.optional() })).min(1).optional(),
   x: positionScale.optional(),
   y: positionScale.optional(),
   fx: positionScale.optional(),
@@ -136,10 +138,10 @@ const FILLED = new Set<MarkName>(['barX', 'barY', 'areaY', 'cell', 'dot'])
 const STROKED = new Set<MarkName>(['line', 'lineX', 'lineY', 'ruleX', 'ruleY', 'tickX', 'tickY'])
 const SCALE_CHANNELS = { x: ['x', 'x1', 'x2'], y: ['y', 'y1', 'y2'] } as const
 
-/** The field an option of a planned mark names: a text, or the `value` of `{ value }`; with `data`, only a field of the data. */
-function fieldOf(option: unknown, data?: ChartData): string | undefined {
+/** The field an option of a planned mark names: a text, or the `value` of `{ value }`; with `fields`, only one of them. */
+function fieldOf(option: unknown, fields?: ReadonlySet<string>): string | undefined {
   const field = typeof option === 'string' ? option : (option as { value?: unknown } | undefined)?.value
-  return typeof field === 'string' && (!data || data.fields.includes(field)) ? field : undefined
+  return typeof field === 'string' && (!fields || fields.has(field)) ? field : undefined
 }
 
 /** Reads the props of `::Chart` as a description, or says what is wrong with them. */
@@ -169,6 +171,7 @@ export function chartPlan(spec: ChartSpec, data: ChartData): { panels: PlannedPa
   // Each panel would sort its categories by its own field, and their rows would not line up.
   if ((spec.panels?.length ?? 0) > 1 && spec.marks.some(mark => mark.sort))
     return { error: { code: 'panel-sort' } }
+  const fields = new Set(data.fields)
   const panels = spec.panels ?? [{ field: undefined, title: undefined, subtitle: undefined }]
   const planned: PlannedPanel[] = []
   for (const [index, panel] of panels.entries()) {
@@ -188,7 +191,7 @@ export function chartPlan(spec: ChartSpec, data: ChartData): { panels: PlannedPa
         // the form `{ value }`, which its marks read as a field (plot.js 4487).
         if (typeof value === 'number')
           options[name] = value
-        else if (data.fields.includes(value))
+        else if (fields.has(value))
           options[name] = COLOR_CHANNELS.has(name) && isChartColor(value) ? { value } : value
         else if (COLOR_CHANNELS.has(name) && isChartColor(value))
           options[name] = value
@@ -210,7 +213,7 @@ export function chartPlan(spec: ChartSpec, data: ChartData): { panels: PlannedPa
     const categoryScale = (['y', 'x'] as const).find(scale => !numericScales.includes(scale) && marks.some(mark => SCALE_CHANNELS[scale].some(name => mark.options[name] !== undefined)))
     // A color channel on a text field draws categories; on a numeric one, Plot interpolates and takes its own scheme.
     const coloredByField = marks.some(mark => [...COLOR_CHANNELS].some((name) => {
-      const field = fieldOf(mark.options[name], data)
+      const field = fieldOf(mark.options[name], fields)
       return field !== undefined && !data.numeric.has(field)
     }))
 
@@ -230,7 +233,7 @@ export function chartPlan(spec: ChartSpec, data: ChartData): { panels: PlannedPa
       options.marginLeft = index > 0 ? 0 : spec.marginLeft ?? 40
     if (spec.color || coloredByField)
       options.color = { ...(coloredByField && !spec.color?.range && !spec.color?.scheme && { range: CATEGORY_COLORS }), ...spec.color }
-    const categoryField = categoryScale && marks.map(mark => fieldOf(mark.options[categoryScale], data)).find(Boolean)
+    const categoryField = categoryScale && marks.map(mark => fieldOf(mark.options[categoryScale], fields)).find(Boolean)
     const categories = categoryScale && categoryField ? { scale: categoryScale, count: new Set(data.rows.map(row => row[categoryField])).size } : undefined
     planned.push({ ...(panel.title && { title: panel.title }), ...(panel.subtitle && { subtitle: panel.subtitle }), options, marks, numericScales, ...(categories && { categories }) })
   }
