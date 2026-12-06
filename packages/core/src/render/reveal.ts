@@ -77,7 +77,7 @@ export const EMBED_FOCUS_POLICY = 'focus-without-user-activation \'none\'' as co
 
 // Directories whose root-absolute URLs a self-contained bundle rebases to a
 // location-relative prefix.
-export const REBASEABLE_ASSET_DIRS = [
+const REBASEABLE_ASSET_DIRS = [
   '_storybook',
   'vitrine',
   'fonts',

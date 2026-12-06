@@ -533,7 +533,7 @@ export function layoutForPlacement(attributes: Attributes, placement: MediaPlace
 }
 
 /** How `:layout` shows a markdown image written alone in a slide body. */
-export const MARKDOWN_IMAGE_LAYOUT: BodyMediaLayoutSpec = { attributes: { src: 'src', alt: 'alt' }, type: 'image' }
+const MARKDOWN_IMAGE_LAYOUT: BodyMediaLayoutSpec = { attributes: { src: 'src', alt: 'alt' }, type: 'image' }
 
 /**
  * The `:layout` attributes that show a media of the body as its component

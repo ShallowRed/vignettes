@@ -47,6 +47,15 @@ describe('slideRanges — heading parser', () => {
     expect(at(deck, 'heading', 12)).toEqual({ h: 3, v: 0 })
   })
 
+  it('gives the line of the horizontal rule that opens a slide', () => {
+    expect(slideRanges(deck, 'heading').map(range => range.separatorLine)).toEqual([undefined, undefined, undefined, undefined, undefined, 11])
+  })
+
+  it('reads a rule between two slides as a slide of its own, as the parser of the deck does', () => {
+    const ranges = slideRanges(['## A', 'text', '', '---', '', '## B'].join('\n'), 'heading')
+    expect(ranges.map(({ startLine, separatorLine }) => [startLine, separatorLine])).toEqual([[1, undefined], [4, 4], [6, undefined]])
+  })
+
   it('ignores headings inside fenced code', () => {
     const fenced = ['# Title', '```', '## not a slide', '```', '## Real'].join('\n')
     expect(at(fenced, 'heading', 3)).toEqual({ h: 0, v: 0 })
@@ -77,6 +86,10 @@ describe('slideRanges — separator parser', () => {
 
   it('stacks ---- as vertical slides within a horizontal chunk', () => {
     expect(at(deck, 'separator', 9)).toEqual({ h: 1, v: 1 })
+  })
+
+  it('gives the line of the --- or ---- before each slide but the first', () => {
+    expect(slideRanges(deck, 'separator').map(range => range.separatorLine)).toEqual([undefined, 6, 8, 10])
   })
 })
 
