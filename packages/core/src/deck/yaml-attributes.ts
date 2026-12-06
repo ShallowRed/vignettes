@@ -8,10 +8,10 @@
  * `[object Object]`, which the render then refuses as a binding.
  */
 
-import type { Node, Pair } from 'yaml'
+import type { Alias, Document, Node, Pair } from 'yaml'
 import type { OpenBlock } from './scan.ts'
 import { unflatten } from 'flat'
-import { isMap, isScalar, parseDocument, Scalar } from 'yaml'
+import { isAlias, isMap, isNode, isScalar, parseDocument, Scalar, visit } from 'yaml'
 import { frontmatterLineCount } from './frontmatter.ts'
 import { isYamlHeadEdge, walk } from './scan.ts'
 
@@ -90,6 +90,31 @@ export function yamlHeads(raw: string): YamlHead[] {
     : { block, open, close, ...readHead(lines, open + 1, indent) })
 }
 
+/**
+ * The alias that keeps a document from being read, on which MDC throws too: the
+ * first one without its anchor or inside its own anchor, else the first one,
+ * when the aliases repeat too many values.
+ */
+function faultyAlias(document: Document): Alias | undefined {
+  const anchors = new Set<string>()
+  let found: Alias | undefined
+  visit(document, {
+    Node: (_, node, path) => {
+      if (!isAlias(node)) {
+        if (node.anchor)
+          anchors.add(node.anchor)
+        return
+      }
+      if (!anchors.has(node.source) || path.some(parent => isNode(parent) && !isAlias(parent) && parent.anchor === node.source)) {
+        found = node
+        return visit.BREAK
+      }
+      found ??= node
+    },
+  })
+  return found
+}
+
 function readHead(lines: string[], firstLine: number, indent: number): Pick<YamlHead, 'attributes' | 'error'> {
   const text = lines.join('\n')
   const starts = [0]
@@ -114,28 +139,43 @@ function readHead(lines: string[], firstLine: number, indent: number): Pick<Yaml
   if (!isMap(contents))
     return { attributes: [], error: { ...placeOf(0, lines[0]?.length ?? 0), message: 'The head holds no map of attributes.' } }
 
+  let data: Record<string, unknown>
+  try {
+    data = unflatten<Record<string, unknown>, Record<string, unknown>>(document.toJSON() ?? {}, {})
+  }
+  catch (error) {
+    const [from, to] = faultyAlias(document)?.range ?? [0, 1]
+    return { attributes: [], error: { ...placeOf(from, to), message: (error as Error).message } }
+  }
+
   // The pair that places each attribute: the first whose key gives its name.
   const places = new Map<string, { pair: Pair<Node, Node | null>, dotted: boolean }>()
   for (const pair of contents.items as Pair<Node, Node | null>[]) {
     const key = isScalar(pair.key) ? String(pair.key.value) : ''
-    const root = key.startsWith(':') ? key : key.split('.')[0]!
+    const root = key.split('.')[0]!
     if (!places.has(root))
       places.set(root, { pair, dotted: root !== key })
   }
 
-  const data = unflatten<Record<string, unknown>, Record<string, unknown>>(document.toJSON() ?? {}, {})
   const attributes: YamlAttribute[] = []
   for (const [key, value] of Object.entries(data)) {
     const bound = key.startsWith(':')
-    const text = bound ? propertyText(value) : typeof value === 'string' ? value : JSON.stringify(value)
-    if (text === undefined)
-      continue
     const name = bound || typeof value === 'string' ? key : `:${key}`
     const placed = places.get(key)
     const keyRange = placed?.pair.key?.range ?? [0, 0, 0]
     const valueNode = placed?.pair.value
     const end = valueNode?.range ? valueNode.range[1] : keyRange[1]
     const place = placeOf(keyRange[0], onOneLine(keyRange[0], end) ? end : keyRange[1])
+    let text: string | undefined
+    try {
+      text = bound ? propertyText(value) : typeof value === 'string' ? value : JSON.stringify(value)
+    }
+    catch (error) {
+      // A value without a text, such as an object that writes its own `toString`: MDC throws too.
+      return { attributes: [], error: { ...place, message: (error as Error).message } }
+    }
+    if (text === undefined)
+      continue
     const scalar = isScalar(valueNode) ? valueNode : undefined
     const form = !placed?.dotted && scalar?.range && onOneLine(scalar.range[0], scalar.range[1]) ? FORMS[scalar.type ?? ''] ?? 'block' : 'block'
     attributes.push({
