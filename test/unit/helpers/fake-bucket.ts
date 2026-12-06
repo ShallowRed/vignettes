@@ -20,8 +20,12 @@ export function fakeBucket(name: string, log: Command[] = [], objects: Record<st
           throw Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' })
         return { Body: { transformToString: async () => objects[input.Key] } }
       }
-      if (kind === 'PutObjectCommand')
+      if (kind === 'PutObjectCommand') {
         objects[input.Key] = typeof input.Body === 'string' ? input.Body : 'file'
+        // A file body is read to its end, as S3 reads it, before the test removes the file.
+        if (typeof input.Body?.resume === 'function')
+          await new Promise(done => input.Body.on('end', done).on('error', done).resume())
+      }
       if (kind === 'ListObjectsV2Command')
         return { Contents: Object.keys(objects).filter(key => key.startsWith(input.Prefix)).map(Key => ({ Key })) }
       if (kind === 'DeleteObjectsCommand') {
