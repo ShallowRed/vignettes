@@ -1,10 +1,10 @@
 import type { z } from 'zod'
 import { markdownToYDocUpdate } from '#shared/collab/ydoc'
-import { CreateDeckSchema, slugClash } from '#shared/presentations'
+import { CreateDeckSchema } from '#shared/presentations'
 import { creationDraft, isDeckSlug, onlyTitleMissing, readDeckFile } from '@vignettes/core/deck'
 import { assertCanCreateInProject } from '../utils/access'
 import { useDraftStore } from '../utils/collab'
-import { lifecycleConflict, otherDirectoryNames } from '../utils/deck-lifecycle'
+import { assertFreeSlug } from '../utils/deck-lifecycle'
 import { useDeckMeta, useProjectStore } from '../utils/sources'
 import { deckFromTemplate, DEFAULT_TEMPLATE, loadTemplate } from '../utils/templates'
 
@@ -60,12 +60,7 @@ export default defineEventHandler(async (event) => {
 
   const deck = await startingDeck(parsed.data)
 
-  if (await useDeckMeta().existsIncludingTrashed(slug)) {
-    throw createError({ statusCode: 409, statusMessage: `A deck "${slug}" already exists (it may be in the trash)` })
-  }
-  // `/slides/<alias>` leads to the deck of that alias.
-  if (slugClash(await otherDirectoryNames(slug), slug))
-    throw lifecycleConflict('name-taken', slug)
+  await assertFreeSlug(slug)
 
   if (!await drafts.create(slug, markdownToYDocUpdate(deck.raw)))
     throw createError({ statusCode: 409, statusMessage: `A deck "${slug}" already exists` })

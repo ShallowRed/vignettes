@@ -4,7 +4,7 @@ import type { LifecycleRefusal } from '@vignettes/core/lifecycle-refusals'
 import type { H3Event } from 'h3'
 import type { DeckMetaRecord } from '../db/ports'
 import type { Actor } from './actor'
-import { freezeRefusal, unfreezeRefusal } from '#shared/presentations'
+import { freezeRefusal, slugClash, unfreezeRefusal } from '#shared/presentations'
 import { staticBase } from '#shared/storage/static-s3'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { actorLabel } from './actor'
@@ -17,7 +17,8 @@ import { deckDirectory, useDbContent, useDeckMeta, useVersionHistory } from './s
  * `lifecycle` and the `frozenBundle` of an existing deck for a request. A
  * freeze serves the deck from a bundle already published, built from its
  * published version; an unfreeze makes it editable again and keeps its bundle
- * for the next freeze.
+ * for the next freeze. It also checks the names a deck takes in the alias
+ * directory.
  */
 
 /** What both routes answer. */
@@ -39,6 +40,14 @@ export async function otherDirectoryNames(slug: string): Promise<DirectoryEntryN
   const [listed, trashed] = await Promise.all([deckDirectory.list(), useDeckMeta().listTrashed()])
   return [...listed, ...trashed.flatMap(deck => deck.alias ? [{ slug: deck.slug, alias: deck.alias, frozenBundle: deck.frozenBundle }] : [])]
     .filter(entry => entry.slug !== slug)
+}
+
+/** Refuses a new slug that a deck holds, in the trash included, or that another deck answers to: `/slides/<alias>` leads to the deck of that alias. */
+export async function assertFreeSlug(slug: string): Promise<void> {
+  if (await useDeckMeta().existsIncludingTrashed(slug))
+    throw createError({ statusCode: 409, statusMessage: `A deck "${slug}" already exists (it may be in the trash)` })
+  if (slugClash(await otherDirectoryNames(slug), slug))
+    throw lifecycleConflict('name-taken', slug)
 }
 
 const REFUSAL_MESSAGES: Record<LifecycleRefusal, string> = {

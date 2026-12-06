@@ -2,20 +2,20 @@
 // U+202F thin no-break space before ; : ! ? and inside « »; U+00A0 no-break space
 // for numbers/units and abbreviations.
 
-export const ESPACE_FINE_INSECABLE = '\u202F'
+const ESPACE_FINE_INSECABLE = '\u202F'
 
-export const ESPACE_INSECABLE = '\u00A0'
+const ESPACE_INSECABLE = '\u00A0'
 
-export const APOSTROPHE_TYPOGRAPHIQUE = '\u2019'
+const APOSTROPHE_TYPOGRAPHIQUE = '\u2019'
 
-export const TIRET_CADRATIN = '—'
+const TIRET_CADRATIN = '\u2014'
 
-export const TIRET_DEMI_CADRATIN = '–'
+const TIRET_DEMI_CADRATIN = '\u2013'
 
-export const POINTS_DE_SUSPENSION = '…'
+const POINTS_DE_SUSPENSION = '…'
 
-export const GUILLEMET_OUVRANT = '«'
-export const GUILLEMET_FERMANT = '»'
+const GUILLEMET_OUVRANT = '«'
+const GUILLEMET_FERMANT = '»'
 
 // Chars that must not get a thin space before punctuation (URLs, query params).
 const CARACTERES_EXCLUS_AVANT_PONCTUATION = [
