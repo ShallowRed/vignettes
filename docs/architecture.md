@@ -26,6 +26,7 @@ Inside the layer, files import each other by relative path, since `~` resolves t
 packages/
   core/          the dialect: schema, model, deck resolution, transforms, theme tokens, component contract
   nuxt/          the render module: Reveal layer, generic components, parsers, theme pipeline
+  charts/        the charts extension: charts drawn with Observable Plot, the check of their description and data
   schemas/       pictogram steps, drawn diagrams, guided file reading
   storybook/     the Storybook extension: story embeds, their scaling, the check of the stories
   typographie/   the French orthotypography directive
