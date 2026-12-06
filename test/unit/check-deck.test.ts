@@ -1,4 +1,4 @@
-import type { DeckProblem } from '@vignettes/core/deck'
+import type { CheckedBlock, DeckProblem } from '@vignettes/core/deck'
 import { readdirSync, readFileSync } from 'node:fs'
 import { BLOCKING_CODES, blockingProblems, checkDeck, checkDeckFiles, checkDeckWrite, componentMentions, deckCheckProblems, deckCheckRequests, DeckWriteError, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, parserIdFor, prepareDeckWrite, PROBLEM_CODES, problemCode, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, splitFrontmatter, writtenComponentNames } from '@vignettes/core/deck'
 import { MAX_MEDIA_BYTES } from '@vignettes/core/media'
@@ -267,6 +267,27 @@ describe('the problems that block a publication', () => {
     expect(errors.length).toBeGreaterThan(0)
     for (const problem of errors)
       expect(BLOCKING_CODES).toContain(problemCode(problem))
+  })
+})
+
+describe('the block checks of an extension', () => {
+  const extension = (codes: Record<string, 'error' | 'warning'>) => ({
+    name: 'demo',
+    components: [{ name: 'DemoBlock', group: 'media' as const }],
+    blockChecks: [{ component: 'DemoBlock', codes, problems: ({ line, column, length }: CheckedBlock) => [{ code: 'demo-content', message: { fr: 'Contenu', en: 'Content' }, line, column, length }] }],
+  })
+  const raw = '---\ntitle: A\n---\n\n## Un\n\n::DemoBlock\n::\n'
+
+  afterEach(() => resetDeckExtensions())
+
+  it('join the problems of checkDeck, with the severity of their code', () => {
+    registerDeckExtension(extension({ 'demo-content': 'error' }))
+    expect(checkDeck(raw)).toEqual([{ check: 'extension', severity: 'error', code: 'demo-content', message: { fr: 'Contenu', en: 'Content' }, line: 7, column: 0, length: 11 }])
+  })
+
+  it('throw for a code they do not declare', () => {
+    registerDeckExtension(extension({ 'demo-other': 'error' }))
+    expect(() => checkDeck(raw)).toThrow(/DemoBlock.*demo-content/)
   })
 })
 

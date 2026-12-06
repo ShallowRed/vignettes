@@ -71,6 +71,8 @@ describe('registerDeckExtension', () => {
     ['a key of the core', { name: 'theme', headerKey: DEMO.headerKey }, /key of the core/],
     ['a code of the core', { name: 'other', mediaSchemes: [{ ...frameScheme(), name: 'other' }], checks: [{ ...DEMO.checks![0]!, scheme: 'other', codes: { 'layout-unused': 'info' } }] }, /problem code/],
     ['a code of another extension', { name: 'other', mediaSchemes: [{ ...frameScheme(), name: 'other' }], checks: [{ ...DEMO.checks![0]!, scheme: 'other' }] }, /problem code/],
+    ['a block check with a code of another extension', { name: 'other', components: [{ name: 'Other', group: 'media' }], blockChecks: [{ component: 'Other', codes: { 'demo-unknown': 'error' }, problems: () => [] }] }, /problem code/],
+    ['a block check of a component it does not declare', { name: 'other', blockChecks: [{ component: 'DemoFrame', codes: {}, problems: () => [] }] }, /does not declare/],
     ['a check of a scheme it does not declare', { name: 'other', checks: [{ ...DEMO.checks![0]!, scheme: 'demo', codes: {} }] }, /does not declare/],
   ] as [string, DeckExtension, RegExp][])('refuses %s', (_, extension, message) => {
     registerDeckExtension(DEMO)

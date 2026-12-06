@@ -206,7 +206,7 @@ function yamlHeadsByBlock(raw: string): Map<string, ReturnType<typeof yamlHeads>
  * gives the head's value when both write the same name, and one of the two
  * when one of them binds it.
  */
-function* writtenDirectives(raw: string): Generator<{ mention: DirectiveMention, written: WrittenAttribute[], overridden: WrittenAttribute[], malformed: boolean }> {
+export function* writtenDirectives(raw: string): Generator<{ mention: DirectiveMention, written: WrittenAttribute[], overridden: WrittenAttribute[], malformed: boolean }> {
   const heads = yamlHeadsByBlock(raw)
   for (const { line, prose } of proseLines(raw)) {
     for (const match of prose.matchAll(DIRECTIVE_RE)) {
