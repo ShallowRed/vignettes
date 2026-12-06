@@ -11,31 +11,31 @@ describe.each(ADAPTERS)('media index ($name)', (adapter) => {
   })
 
   it('answers the deck an image was uploaded to, whoever cites it after', async () => {
-    await index().record('uploaded', ['pic.png'])
-    await index().recordFromMarkdown('citing', '# C\n\n![](/media/pic.png)')
-    expect(await index().decksFor('pic.png')).toEqual(['uploaded'])
-    expect((await db.rows.select('deckMedia', { mediaName: 'pic.png' })).map(row => [row.deckSlug, row.origin]).sort())
+    await index().record('uploaded', ['11111111111111111111111111111111.png'])
+    await index().recordFromMarkdown('citing', '# C\n\n![](/media/11111111111111111111111111111111.png)')
+    expect(await index().decksFor('11111111111111111111111111111111.png')).toEqual(['uploaded'])
+    expect((await db.rows.select('deckMedia', { mediaName: '11111111111111111111111111111111.png' })).map(row => [row.deckSlug, row.origin]).sort())
       .toEqual([['citing', false], ['uploaded', true]])
   })
 
   it('makes a deck that cited the image first its origin once the upload is recorded', async () => {
-    await index().recordFromMarkdown('uploaded', '![](/media/pic.png)')
-    await index().record('uploaded', ['pic.png'])
-    expect(await db.rows.select('deckMedia', { mediaName: 'pic.png' })).toMatchObject([{ deckSlug: 'uploaded', origin: true }])
+    await index().recordFromMarkdown('uploaded', '![](/media/11111111111111111111111111111111.png)')
+    await index().record('uploaded', ['11111111111111111111111111111111.png'])
+    expect(await db.rows.select('deckMedia', { mediaName: '11111111111111111111111111111111.png' })).toMatchObject([{ deckSlug: 'uploaded', origin: true }])
   })
 
   it('records every image the markdown references, once each', async () => {
-    await index().recordFromMarkdown('citing', '![](/media/a.png)\n\n![](/media/b.webp)\n\n![](/media/a.png)')
-    await index().recordFromMarkdown('citing', '![](/media/a.png)')
-    expect((await db.rows.select('deckMedia', { deckSlug: 'citing' })).map(row => row.mediaName).sort()).toEqual(['a.png', 'b.webp'])
+    await index().recordFromMarkdown('citing', '![](/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png)\n\n![](/media/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.webp)\n\n![](/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png)')
+    await index().recordFromMarkdown('citing', '![](/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png)')
+    expect((await db.rows.select('deckMedia', { deckSlug: 'citing' })).map(row => row.mediaName).sort()).toEqual(['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.webp'])
     await index().recordFromMarkdown('other', '# No image')
     expect(await db.rows.select('deckMedia', { deckSlug: 'other' })).toEqual([])
   })
 
   it('falls back on every citing deck when no upload was recorded', async () => {
-    await index().recordFromMarkdown('citing', '![](/media/old.png)')
-    await index().recordFromMarkdown('other', '![](/media/old.png)')
-    expect((await index().decksFor('old.png')).sort()).toEqual(['citing', 'other'])
-    expect(await index().decksFor('unknown.png')).toEqual([])
+    await index().recordFromMarkdown('citing', '![](/media/22222222222222222222222222222222.png)')
+    await index().recordFromMarkdown('other', '![](/media/22222222222222222222222222222222.png)')
+    expect((await index().decksFor('22222222222222222222222222222222.png')).sort()).toEqual(['citing', 'other'])
+    expect(await index().decksFor('33333333333333333333333333333333.png')).toEqual([])
   })
 })

@@ -27,6 +27,11 @@ export interface SlideSource {
   v: number
   /** 1-based line of the slide's first source line in the whole document. */
   startLine: number
+  /**
+   * 1-based line of the separator that opens the slide: the thematic break
+   * that is its first line, or the `---` or `----` line before it in `separator`.
+   */
+  separatorLine?: number
   /** The slide's markdown. */
   text: string
 }
@@ -80,13 +85,15 @@ function headingSections(scanned: ScannedLine[]): Section[] {
 
 function headingSlides(lines: string[], scanned: ScannedLine[]): SlideSource[] {
   const sections = headingSections(scanned)
+  const breaks = new Set(scanned.filter(line => line.kind === 'break').map(line => line.index))
   const slides: SlideSource[] = []
   sections.forEach((section, h) => {
     const end = sections[h + 1]?.start ?? lines.length
     const starts = [section.start, ...section.verticals]
     starts.forEach((start, v) => {
       const stop = starts[v + 1] ?? end
-      slides.push({ h, v, startLine: start + 1, text: lines.slice(start, stop).join('\n') })
+      const separatorLine = breaks.has(start) ? { separatorLine: start + 1 } : {}
+      slides.push({ h, v, startLine: start + 1, ...separatorLine, text: lines.slice(start, stop).join('\n') })
     })
   })
   return slides
@@ -118,7 +125,9 @@ function separatorSlides(lines: string[], scanned: ScannedLine[], from: number):
     // A single vertical part keeps its whole section, as the MDC parser received it.
     const parts = verticals.length > 1 ? verticals : [horizontal]
     parts.forEach((part, v) => {
-      slides.push({ h, v, startLine: part.start + 1, text: lines.slice(part.start, part.end).join('\n') })
+      // A part after the frontmatter starts on the line after its separator.
+      const separatorLine = part.start > from ? { separatorLine: part.start } : {}
+      slides.push({ h, v, startLine: part.start + 1, ...separatorLine, text: lines.slice(part.start, part.end).join('\n') })
     })
     h += 1
   }
@@ -142,16 +151,17 @@ export function splitSlides(raw: string, parser: ParserId): readonly SlideSource
   return slides
 }
 
-/** A slide's position and first source line, for the editor and the catalog. */
+/** A slide's position, first source line and separator line, for the editor and the catalog. */
 export interface SlideRange {
   startLine: number
+  separatorLine?: number
   h: number
   v: number
 }
 
 /** The slide positions of a deck; an empty deck keeps one slide, after its frontmatter. */
 export function slideRanges(raw: string, parser: ParserId): SlideRange[] {
-  const ranges = splitSlides(raw, parser).map(({ startLine, h, v }) => ({ startLine, h, v }))
+  const ranges = splitSlides(raw, parser).map(({ startLine, separatorLine, h, v }) => ({ startLine, ...(separatorLine ? { separatorLine } : {}), h, v }))
   return ranges.length ? ranges : [{ startLine: frontmatterLineCount(raw) + 1, h: 0, v: 0 }]
 }
 

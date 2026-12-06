@@ -131,8 +131,11 @@ const DeckMetaSchema = z
   })
   .catchall(z.unknown())
 
-/** The keys of the frontmatter of the core whose addresses the page loads as an image: the background images and the operator's logo. */
-const FRONTMATTER_EMBED_KEYS: readonly string[] = ['backgrounds', 'brand']
+/** The places of the frontmatter of the core that take the address of an image: the operator's logo and each background, `*` naming every key of its object. */
+export const FRONTMATTER_IMAGE_PATHS: readonly (readonly [string, string])[] = [['brand', 'operator'], ['backgrounds', '*']]
+
+/** The keys of the frontmatter of the core whose addresses the page loads as an image. */
+const FRONTMATTER_EMBED_KEYS: readonly string[] = [...new Set(FRONTMATTER_IMAGE_PATHS.map(([key]) => key))]
 
 /** Whether the core declares `key` at the root of the frontmatter. */
 export function isCoreFrontmatterKey(key: string): boolean {

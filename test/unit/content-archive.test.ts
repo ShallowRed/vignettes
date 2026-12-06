@@ -57,10 +57,10 @@ describe.each(ADAPTERS)('content archive ($name)', (adapter) => {
   it('records the images a version cites in the media index', async () => {
     await archive().apply([
       { kind: 'deck', slug: 'd', axes: {} },
-      { kind: 'version', slug: 'd', raw: '![](/images/team/a.png)\n\n![](/media/abc123.png)' },
+      { kind: 'version', slug: 'd', raw: '![](/images/team/a.png)\n\n![](/media/0123456789abcdef0123456789abcdef.png)' },
     ], { by: 'content-import', at: AT })
     expect(await db.stores.mediaIndex.decksFor('images/team/a.png')).toEqual(['d'])
-    expect(await db.stores.mediaIndex.decksFor('abc123.png')).toEqual(['d'])
+    expect(await db.stores.mediaIndex.decksFor('0123456789abcdef0123456789abcdef.png')).toEqual(['d'])
   })
 
   it('updates only the given columns of a deck, titled by its slug when created without one', async () => {

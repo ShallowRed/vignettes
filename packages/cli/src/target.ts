@@ -1,9 +1,14 @@
 import type { KeyringLoader, Storage, StoredInstance } from './storage.ts'
 import type { CliEnvironment } from './usage.ts'
+import { LOCAL_HTTP_HOSTS } from '@vignettes/core/deck'
 import { CliError } from './messages.ts'
 
-/** The hosts an instance may serve over http, on the machine itself. */
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+/**
+ * The hosts an instance may serve over http, on the machine itself: those a
+ * deck may load over http, and `[::1]`, since a Content-Security-Policy
+ * cannot name an IPv6 host.
+ */
+const LOCAL_HOSTS = new Set([...LOCAL_HTTP_HOSTS, '[::1]'])
 
 export interface TargetInput {
   /** The value of `--instance`: an origin when it holds `://`, else the name of a registered instance. */
