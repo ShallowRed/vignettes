@@ -8,7 +8,7 @@
 import type { ThemeRegistry, ThemeTokens } from '@vignettes/core/theme'
 
 /** `themes/<...>` in the bucket is `.themes/<...>` on the disk of a deployment without bucket credentials. */
-export const THEMES_LOCAL_DIR = '.themes'
+const THEMES_LOCAL_DIR = '.themes'
 
 function segments(parts: string[]): string[] {
   return parts.flatMap(p => p.split('/').filter(Boolean))
