@@ -1,18 +1,12 @@
-import type { DeckModel } from '@vignettes/core/deck'
 import {
   buildPrintPdfUrl,
   buildPrintView,
-  createPrintRenderer,
   DEFAULT_REVEAL_CONFIG,
   DEFAULT_SLIDE_HEIGHT,
   DEFAULT_SLIDE_WIDTH,
   PRINT_PDF_QUERY,
 } from '@vignettes/core/render'
 import { describe, expect, it } from 'vitest'
-
-function model(reveal?: DeckModel['meta']['reveal']): DeckModel {
-  return { meta: { reveal }, slides: [], assets: [] }
-}
 
 describe('buildPrintPdfUrl', () => {
   it('appends ?print-pdf to a bare URL', () => {
@@ -35,7 +29,7 @@ describe('buildPrintPdfUrl', () => {
 
 describe('buildPrintView', () => {
   it('builds the print URL and forces print-only reveal overrides over the defaults', () => {
-    const view = buildPrintView(model(), { deckUrl: '/slides/x/' })
+    const view = buildPrintView(undefined, { deckUrl: '/slides/x/' })
     expect(view.url).toBe('/slides/x/?print-pdf')
     expect(view.reveal.embedded).toBe(false)
     expect(view.reveal.controls).toBe(false)
@@ -51,13 +45,13 @@ describe('buildPrintView', () => {
   })
 
   it('keeps the deck\'s own page size when it declares one', () => {
-    const view = buildPrintView(model({ width: 1280, height: 720 }), { deckUrl: '/d/' })
+    const view = buildPrintView({ width: 1280, height: 720 }, { deckUrl: '/d/' })
     expect(view.reveal.width).toBe(1280)
     expect(view.reveal.height).toBe(720)
   })
 
   it('merges the deck reveal: frontmatter under the print overrides', () => {
-    const view = buildPrintView(model({ transition: 'fade', controls: true }), {
+    const view = buildPrintView({ transition: 'fade', controls: true }, {
       deckUrl: '/d/',
     })
     // Deck's own option survives…
@@ -67,7 +61,7 @@ describe('buildPrintView', () => {
   })
 
   it('passes through pdf paging options when provided', () => {
-    const view = buildPrintView(model(), {
+    const view = buildPrintView(undefined, {
       deckUrl: '/d/',
       maxPagesPerSlide: 3,
       separateFragments: true,
@@ -79,18 +73,8 @@ describe('buildPrintView', () => {
   })
 
   it('defaults to one page per slide and omits separateFragments when not given', () => {
-    const view = buildPrintView(model(), { deckUrl: '/d/' })
+    const view = buildPrintView(undefined, { deckUrl: '/d/' })
     expect(view.reveal.pdfMaxPagesPerSlide).toBe(1)
     expect(view.reveal.pdfSeparateFragments).toBeUndefined()
-  })
-})
-
-describe('createPrintRenderer', () => {
-  it('is a DeckRenderer that renders the model to a print view', () => {
-    const renderer = createPrintRenderer({ deckUrl: '/slides/x/' })
-    expect(renderer.id).toBe('print')
-    const out = renderer.render(model())
-    expect(out.renderer).toBe('print')
-    expect(out.output.url).toBe('/slides/x/?print-pdf')
   })
 })

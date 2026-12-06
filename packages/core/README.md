@@ -26,7 +26,6 @@ The core declares the contracts and leaves the implementations to whoever has th
 | `ContentWriter` | where an edit is persisted |
 | `DraftStore` | the collaborative state of a deck being written |
 | `DeckParser` | how markdown becomes slides, by headings or by separators |
-| `DeckRenderer` | what a writer produces from the slide model |
 
 ## The component contract
 

@@ -79,7 +79,7 @@ const isPrintMode = new RegExp(PRINT_PDF_QUERY, 'i').test(requestUrl.search)
 const speakerViewFrame = inSpeakerViewFrame(requestUrl.search)
 
 const effectiveConfig = isPrintMode
-  ? buildPrintView({ meta: { reveal: props.config }, slides: [], assets: [] }, {
+  ? buildPrintView(props.config, {
     deckUrl: requestUrl.href,
   }).reveal
   : (props.config || {})
