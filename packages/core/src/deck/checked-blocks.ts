@@ -5,7 +5,7 @@ import { isValueless, readAttribute } from './attributes.ts'
 import { attributeNamed, deckComponentNamed } from './components.ts'
 import { frontmatterLineCount } from './frontmatter.ts'
 import { writtenDirectives } from './mentions.ts'
-import { FENCE_RE, walk } from './scan.ts'
+import { FENCE_RE, fromColumn, walk } from './scan.ts'
 import { yamlHeads } from './yaml-attributes.ts'
 
 /**
@@ -90,15 +90,16 @@ function readBlocks(raw: string, components: ReadonlySet<string>): ReadBlock[] {
     if (current?.code && !yaml) {
       const fenced = current.code.at(-1)
       if (fence === 'open') {
-        const [marker, ticks] = FENCE_RE.exec(text)!
-        const info = text.slice(marker.length)
-        current.code.push({ language: /^[^\s{|[]*/.exec(info.trim())![0], text: '', line: index + 2, indent: marker.length - ticks!.length })
-        // Markdown reads a line with a backtick there as inline code, and ends a line at a carriage return.
-        if (ENCODED_RE.test(info) || /[`\r]/.test(info))
+        const content = fromColumn(text, current.column)
+        const [marker, ticks] = FENCE_RE.exec(content) ?? []
+        const info = content.slice(marker?.length)
+        current.code.push({ language: /^[^\s{|[]*/.exec(info.trim())![0], text: '', line: index + 2, indent: current.column + (marker?.length ?? 0) - (ticks?.length ?? 0) })
+        // Further than the fence of a block, MDC may read the code otherwise. Markdown ends a line at a carriage return.
+        if (!marker || ENCODED_RE.test(info) || info.includes('\r'))
           current.code = undefined
       }
       else if (code && !fence) {
-        fenced!.text += `${text.slice(Math.min(fenced!.indent, text.length - text.trimStart().length))}\n`
+        fenced!.text += `${fromColumn(text, fenced!.indent)}\n`
         // MDC turns the tabs of a code block into spaces, and a carriage return may end a line there.
         if (/[\t\r]/.test(text))
           current.code = undefined
