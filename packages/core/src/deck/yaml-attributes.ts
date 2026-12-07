@@ -13,7 +13,7 @@ import type { OpenBlock } from './scan.ts'
 import { unflatten } from 'flat'
 import { isMap, isScalar, LineCounter, parseDocument, Scalar, visit } from 'yaml'
 import { frontmatterLineCount } from './frontmatter.ts'
-import { isYamlHeadEdge, walk } from './scan.ts'
+import { fromColumn, isYamlHeadEdge, walk } from './scan.ts'
 
 /** A value of a key written `:name`, as the HTML tree of MDC writes it; undefined when it leaves the property out. */
 function propertyText(value: unknown): string | undefined {
@@ -90,7 +90,7 @@ function readHeads(raw: string): YamlHead[] {
       current = undefined
     }
     else {
-      current.lines.push(text.slice(Math.min(current.indent, text.length - text.trimStart().length)))
+      current.lines.push(fromColumn(text, current.indent))
     }
   }
   // MDC gives a head left open no attribute.

@@ -49,9 +49,9 @@ const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLo
 const query = ref('')
 const groups = computed(() => {
   const needle = fold(query.value.trim())
-  return groupedEntries(locale.value)
-    .map(({ group, entries }) => ({
-      group,
+  return groupedEntries(t, locale.value)
+    .map(({ entries, ...group }) => ({
+      ...group,
       entries: needle ? entries.filter(entry => fold(`${entry.label} ${entry.syntax} ${entry.description}`).includes(needle)) : entries,
     }))
     .filter(({ entries }) => entries.length)
@@ -113,12 +113,12 @@ const shortcuts = computed(() => EDITOR_SHORTCUTS.map(entry => ({
             {{ t('reference.help.noMatch', { query }) }}
           </p>
           <section
-            v-for="{ group, entries } in groups"
+            v-for="{ group, label, entries } in groups"
             :key="group"
             class="mt-5"
           >
             <h3 class="text-xs font-medium text-muted">
-              {{ t(`reference.groups.${group}`) }}
+              {{ label }}
             </h3>
             <ul class="divide-y divide-default">
               <li

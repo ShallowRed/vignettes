@@ -106,9 +106,9 @@ const insertGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
   const docs = docsUrl(DOCS_SECTIONS.components)
   return [
     { id: 'upload', items: [{ label: t('editor.toolbar.uploadImage'), icon: 'i-lucide-image-up', onSelect: () => chooseImages() }] },
-    ...groupedEntries(locale.value).map(({ group, entries }) => ({
+    ...groupedEntries(t, locale.value).map(({ group, label, entries }) => ({
       id: group,
-      label: t(`reference.groups.${group}`),
+      label,
       items: entries.map(entry => ({
         label: entry.label,
         description: entry.description,

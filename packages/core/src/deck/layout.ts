@@ -1,4 +1,4 @@
-import type { BodyMediaLayoutSpec, ComponentAttribute } from './components.ts'
+import type { BodyMediaLayoutSpec, ComponentAttribute, DeckComponent } from './components.ts'
 import type { PlacedMediaReference } from './extensions.ts'
 import type { ValueMention } from './mentions.ts'
 import type { OpenBlock } from './scan.ts'
@@ -6,7 +6,7 @@ import type { TextChange } from './text-edits.ts'
 import { z } from 'zod'
 import { attributeKey, attributeSource } from './attributes.ts'
 import { componentKey, deckComponentNamed, deckComponents } from './components.ts'
-import { parseMediaReference } from './extensions.ts'
+import { componentGroups, parseMediaReference } from './extensions.ts'
 import { valueMentions, valuePlace } from './mentions.ts'
 import { ATX_RE, BLOCK_CLOSE_RE, blockAttributes, COMPONENT_LINE_RE, MARKDOWN_IMAGE_LINE_RE, proseLines, walk } from './scan.ts'
 
@@ -663,7 +663,10 @@ export interface BodyMedia {
   movable: boolean
 }
 
-const MEDIA_GROUPS = new Set(['media', 'screen'])
+/** Whether an editor lists the component among the media, or in a group of media of an extension. */
+function isMediaComponent({ group }: DeckComponent): boolean {
+  return group === 'media' || componentGroups().some(declared => declared.media && declared.name === group)
+}
 
 /**
  * A media as the walk finds it: how `:layout` shows it, whether its block holds
@@ -716,7 +719,7 @@ export function bodyMedia(text: string): BodyMedia[] {
     }
     const written = COMPONENT_LINE_RE.exec(line)
     const component = written && deckComponentNamed(written[2]!)
-    if (!written || !component || !MEDIA_GROUPS.has(component.group ?? '') || (written[1]!.length === 1 && !apart))
+    if (!written || !component || !isMediaComponent(component) || (written[1]!.length === 1 && !apart))
       continue
     const media: FoundMedia = { component: component.name, attributes: writtenAttributes(written[4]), from: index + 1, to: index + 1, spec: component.layout, content: false, captioned: Boolean(written[3]) }
     if (written[1]!.length > 1 && open.length === 1)

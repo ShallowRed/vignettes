@@ -6,6 +6,7 @@
  */
 
 import { DEFAULT_REVEAL_CONFIG, frameFocus, rebaseAssetUrls, scrollViewFrames, scrollViewLinks } from '@vignettes/core/render'
+import { BUNDLE_STORYBOOK_DIR } from '@vignettes/freeze/descriptor'
 import { serverConfig } from '../utils/config'
 
 // Iframe scaler, inlined after Reveal.initialize (a separate <script src> gets
@@ -70,6 +71,6 @@ export default defineNitroPlugin((nitroApp) => {
       + `.then(function(){return document.fonts.ready;}).then(liftVeil);\n${INLINE_SCALER}</script>`,
     )
     // Rebase the deck's own root-absolute asset URLs under the bundle prefix.
-    html.body = html.body.map(chunk => rebaseAssetUrls(chunk, prefix))
+    html.body = html.body.map(chunk => rebaseAssetUrls(chunk, prefix, [BUNDLE_STORYBOOK_DIR]))
   })
 })

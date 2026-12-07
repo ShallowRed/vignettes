@@ -26,6 +26,7 @@ Inside the layer, files import each other by relative path, since `~` resolves t
 packages/
   core/          the dialect: schema, model, deck resolution, transforms, theme tokens, component contract
   nuxt/          the render module: Reveal layer, generic components, parsers, theme pipeline
+  charts/        the charts extension: charts drawn with Observable Plot, the check of their description and data
   schemas/       pictogram steps, drawn diagrams, guided file reading
   storybook/     the Storybook extension: story embeds, their scaling, the check of the stories
   typographie/   the French orthotypography directive
@@ -182,7 +183,7 @@ A **theme** is a directory with a manifest and an SCSS entry, in the application
 
 A **component** is a Vue file plus an entry declared with `registerDeckComponents`, which a Nuxt module or the application does in a plugin. `@vignettes/charts`, `@vignettes/schemas` and `@vignettes/storybook` are three such modules.
 
-An **extension** is what a package declares with `registerDeckExtension` of `@vignettes/core/deck`: its components, its media schemes (a `src` of `:layout` written `<scheme>:<id>`, resolved to the address of a frame), one key of the frontmatter under its name, its checks, which `vignettes check` and `vignettes push` run on the addresses the command line reads ([0026](decisions/0026-extensions-add-media-schemes-a-key-and-checks.md)), and its block checks, which `checkDeck` runs on the content of its components ([0028](decisions/0028-extensions-check-the-content-of-their-blocks.md)). `@vignettes/storybook` registers `STORYBOOK_EXTENSION` in its Nuxt plugin and its Nitro plugin, the command line in `registerKnownComponents`.
+An **extension** is what a package declares with `registerDeckExtension` of `@vignettes/core/deck`: its components and their group in the menus of the editor, its media schemes (a `src` of `:layout` written `<scheme>:<id>`, resolved to the address of a frame), one key of the frontmatter under its name, its checks, which `vignettes check` and `vignettes push` run on the addresses the command line reads ([0026](decisions/0026-extensions-add-media-schemes-a-key-and-checks.md)), and its block checks, which `checkDeck` runs on the content of its components ([0028](decisions/0028-extensions-check-the-content-of-their-blocks.md)). `@vignettes/storybook` registers `STORYBOOK_EXTENSION` in its Nuxt plugin and its Nitro plugin, the command line in `registerKnownComponents`.
 
 A **parser** implements the `DeckParser` port of `@vignettes/core/deck` and joins the `PARSERS` registry of the render module.
 

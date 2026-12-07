@@ -17,6 +17,9 @@ export default defineConfig({
     // nuxt-auth-utils imports `#imports`: inlined, it goes through Vite, where a
     // test can mock `#imports`.
     server: { deps: { inline: ['nuxt-auth-utils'] } },
+    // A test that starts several processes takes up to 6 s on a runner of the CI,
+    // past the default of 5 s.
+    testTimeout: 20_000,
     // A contract suite opens a PGlite instance, close to 1 GB per worker: the
     // workers take half the memory at most.
     maxWorkers: Math.max(1, Math.min(availableParallelism(), Math.floor(totalmem() / 2 / 2 ** 30))),

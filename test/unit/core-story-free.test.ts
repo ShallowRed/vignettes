@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const CORE = join(root, 'packages/core/src')
-const STORY_RE = /\bstor(?:y|ies|ybook)\b/i
+const STORY_RE = /storybook|\bstor(?:y|ies)\b/i
 /** The components of `@vignettes/storybook`, as a deck writes them. */
 const COMPONENT_RE = new RegExp(`::(?:${STORYBOOK_COMPONENTS.map(component => component.name).join('|')})\\b`)
 

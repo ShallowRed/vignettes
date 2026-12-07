@@ -3,6 +3,7 @@ import { extname } from 'node:path'
 import { contentTypeOf } from '#shared/storage/content-types'
 import { PUBLICATION_MARK } from '#shared/storage/static-s3'
 import { isDeckSlug } from '@vignettes/core/deck'
+import { BUNDLE_STORYBOOK_DIR } from '@vignettes/freeze/descriptor'
 import { gateDeckAccess, gateOptionsOf } from '../../utils/access'
 import { readBundleFile, readPublicationBase } from '../../utils/frozen-bundle'
 import { withStaticBase } from '../../utils/frozen-page'
@@ -58,7 +59,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Asset not found' })
   let { body } = asset
 
-  if (assetPath.endsWith('.html') && assetParts[0] !== '_storybook') {
+  if (assetPath.endsWith('.html') && assetParts[0] !== BUNDLE_STORYBOOK_DIR) {
     const base = await readPublicationBase(bundle)
     if (base)
       body = Buffer.from(withStaticBase(body.toString(), bundle, assetPath, base))

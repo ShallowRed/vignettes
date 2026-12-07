@@ -13,6 +13,13 @@ import { buildStoryUrl, deckStorybook } from './story-url.ts'
 export const STORYBOOK_EXTENSION: DeckExtension = {
   name: 'storybook',
   components: STORYBOOK_COMPONENTS,
+  componentGroup: {
+    name: 'storybook',
+    label: { fr: 'Storybook', en: 'Storybook' },
+    icon: 'i-lucide-app-window',
+    after: 'diagram',
+    media: true,
+  },
   mediaSchemes: [{
     name: STORY_SCHEME,
     label: { fr: 'Story du Storybook', en: 'Storybook story' },
