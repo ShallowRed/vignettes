@@ -1,6 +1,7 @@
 import type { MDCElement, MDCNode, MDCRoot } from '@nuxtjs/mdc'
 import { isDeckUrl, urlKindOf } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
+import { parseSettled } from '../../packages/nuxt/src/runtime/utils/settled-parse.ts'
 import { headingParser } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
 import { keepKnownComponents, knownComponentNames } from '../../packages/nuxt/src/runtime/utils/slide-rendering.ts'
 
@@ -119,5 +120,13 @@ describe('a legitimate deck', () => {
     expect(found.find(element => element.tag === 'deck-image')?.props).toEqual({ src: 'data:image/png;base64,iVBORw0KGgo=', preview: true })
     expect(found.find(element => element.tag === 'a')?.props?.href).toBe('https://example.com')
     expect(found.find(element => element.tag === 'img')?.props?.src).toBe('/a.png')
+  })
+})
+
+describe('a text that the compiler of MDC cannot read', () => {
+  it('ends its parse with the error, after an asynchronous plugin such as the syntax highlighting', async () => {
+    // An element without children, on which the compiler throws as on a text nested too deep.
+    const broken = { instance: () => async () => ({ type: 'root', children: [{ type: 'element', tagName: 'a', properties: {} }] }) }
+    await expect(parseSettled('a', { rehype: { plugins: { broken } } })).rejects.toThrow(TypeError)
   })
 })

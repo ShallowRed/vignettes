@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { buildReducedPublic, copyDeckAssets, rebaseCssUrls } from './assets.ts'
 import { bundleStorybookUrl } from './bundle.ts'
+import { BUNDLE_STORYBOOK_DIR } from './descriptor.ts'
 
 export interface FreezeRun {
   /** Project root: the Nuxt application that builds the bundle. */
@@ -107,7 +108,7 @@ export function freezeDeck(run: FreezeRun): string {
 
     step('embed-storybook', () => {
       const source = existsSync(storybookDir!) ? storybookDir! : join(root, storybookDir!)
-      const target = join(outDir, '_storybook')
+      const target = join(outDir, BUNDLE_STORYBOOK_DIR)
       cpSync(source, target, { recursive: true })
       exec('node', [join(here, 'prune-storybook-assets.js'), target])
       exec('node', [join(here, 'rebase-storybook-assets.js'), target])

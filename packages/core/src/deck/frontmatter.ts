@@ -5,6 +5,9 @@ import { dump, load } from 'js-yaml'
  * serialize once, never by hand. Nested blocks (e.g. `reveal.margin`) are preserved.
  */
 
+/** A few aliases (`*name`) inside one another repeat a value without limit, so a deck writes none. */
+export const YAML_OPTIONS = { maxAliases: 0 } as const
+
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/
 
 export interface SplitDocument {
@@ -113,7 +116,7 @@ export function splitFrontmatter(markdown: string): SplitDocument {
   let data: Record<string, unknown> = {}
   const body = markdown.slice(match[0].length)
   try {
-    const parsed = load(yaml)
+    const parsed = load(yaml, YAML_OPTIONS)
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
       data = parsed as Record<string, unknown>
   }

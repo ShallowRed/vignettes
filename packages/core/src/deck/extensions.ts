@@ -1,14 +1,14 @@
 import type { z } from 'zod'
 import type { DeckProblemSeverity } from './check.ts'
-import type { DeckComponent, LocalizedText } from './components.ts'
+import type { DeckComponent, DeckComponentGroup, LocalizedText } from './components.ts'
 import type { TextPlace } from './images.ts'
 import { PROBLEM_CODES } from './check.ts'
-import { registerDeckComponents, resetDeckComponents } from './components.ts'
+import { DECK_COMPONENT_GROUPS, registerDeckComponents, resetDeckComponents } from './components.ts'
 import { isCoreFrontmatterKey } from './schema.ts'
 
 /**
- * The extensions of a deck. A package adds to the format its components, its
- * media schemes, its key of the frontmatter and its checks. `attributes.ts`,
+ * The extensions of a deck. A package adds to the format its components and
+ * their group in the menus, its media schemes, its key of the frontmatter and its checks. `attributes.ts`,
  * `layout.ts` and `schema.ts` import this module, which imports `check.ts` and
  * `schema.ts`: each module reads the others when its functions run, never when
  * it loads.
@@ -107,9 +107,24 @@ export interface BlockCheck {
   problems: (block: CheckedBlock) => readonly CheckFinding[]
 }
 
+/**
+ * The group of the components of an extension in an editor's menus, which each
+ * component names in `group`: its label, the icon of a component without one,
+ * and the group of the core it follows. With `media`, its components are media
+ * of the slide, as those of the group `media`.
+ */
+export interface ComponentGroup {
+  name: string
+  label: LocalizedText
+  icon: string
+  after: DeckComponentGroup
+  media?: boolean
+}
+
 export interface DeckExtension {
   name: string
   components?: readonly DeckComponent[]
+  componentGroup?: ComponentGroup
   mediaSchemes?: readonly MediaScheme[]
   headerKey?: HeaderKey
   checks?: readonly DeckCheck[]
@@ -142,6 +157,9 @@ function refusal(extension: DeckExtension, others: readonly DeckExtension[]): st
     if (otherSchemes.has(name) || schemes.indexOf(name) !== index)
       return `the media scheme “${name}” is declared twice`
   }
+  const group = extension.componentGroup?.name
+  if (group && [...DECK_COMPONENT_GROUPS, ...others.map(other => other.componentGroup?.name)].includes(group))
+    return `the component group “${group}” is already a group of the core or of an extension`
   if (extension.headerKey && isCoreFrontmatterKey(extension.name))
     return `the frontmatter key “${extension.name}” is a key of the core`
   const taken = new Set([...coreCodes(), ...others.flatMap(other => allChecks(other).flatMap(check => Object.keys(check.codes)))])
@@ -160,13 +178,13 @@ function refusal(extension: DeckExtension, others: readonly DeckExtension[]): st
 }
 
 /**
- * Add an extension to the format: its components, its media schemes, its key
+ * Add an extension to the format: its components, their group, its media schemes, its key
  * of the frontmatter and its checks. A package calls it before a deck is
  * read; registering a name again replaces its entry. Throws for a scheme name
  * outside the form or that names an address scheme, a scheme another extension
  * declares, a key of the core, a problem code of the core or of another
- * extension, and a check of a scheme or a component the extension does not
- * declare.
+ * extension, a group of components of the core or of another extension, and a
+ * check of a scheme or a component the extension does not declare.
  */
 export function registerDeckExtension(extension: DeckExtension): void {
   const others = extensions.filter(other => other.name !== extension.name)
@@ -182,6 +200,11 @@ export function registerDeckExtension(extension: DeckExtension): void {
 export function resetDeckExtensions(): void {
   extensions = []
   resetDeckComponents()
+}
+
+/** The groups the extensions declare for their components. */
+export function componentGroups(): readonly ComponentGroup[] {
+  return extensions.flatMap(extension => extension.componentGroup ?? [])
 }
 
 export function mediaSchemes(): readonly MediaScheme[] {

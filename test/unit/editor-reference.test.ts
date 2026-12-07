@@ -49,18 +49,21 @@ describe('componentEntries', () => {
 })
 
 describe('groupedEntries', () => {
-  it('lists the groups in their order, the annotations under the slide and the components outside every group last', () => {
-    registerDeckComponents(STORYBOOK_COMPONENTS)
-    registerDeckComponents([{ name: 'Cover', label: { fr: 'Couverture' }, example: {} }])
-    const groups = groupedEntries('fr').map(({ group, entries }) => [group, entries.map(entry => entry.label)])
+  afterEach(() => resetDeckExtensions())
+
+  it('lists the groups in their order, that of an extension at its place, the annotations under the slide and the components outside every group last', () => {
+    registerDeckExtension(STORYBOOK_EXTENSION)
+    registerDeckComponents([{ name: 'Cover', label: { fr: 'Couverture' }, group: 'undeclared', example: {} }, { name: 'Story', group: 'storybook', example: {} }, { name: 'Plain', label: { fr: 'Simple' }, example: {} }])
+    const groups = groupedEntries(key => key.replace('reference.groups.', ''), 'fr').map(({ label, entries }) => [label, entries.map(entry => entry.label)])
     expect(groups).toEqual([
       ['text', ['Citation', 'Icône', 'Colonnes', 'Message clé', 'Points un par un']],
       ['media', ['Page web', 'Image']],
       ['diagram', ['Schéma Mermaid']],
-      ['screen', ['Écran Storybook', 'Galerie d\'écrans']],
+      ['Storybook', ['Écran Storybook', 'Galerie d\'écrans', 'Story']],
       ['slide', ['Notes de l\'orateur', 'Image de fond', 'Surtitre', 'Sous-titre', 'Mise en page', 'Lien en bas']],
-      ['other', ['Couverture']],
+      ['other', ['Couverture', 'Simple']],
     ])
+    expect(directiveEntry('::', 'Story', 'fr')?.icon).toBe('i-lucide-app-window')
   })
 })
 

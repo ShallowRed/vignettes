@@ -1,4 +1,5 @@
 import process from 'node:process'
+import { BUNDLE_STORYBOOK_DIR } from './descriptor.ts'
 
 // Single typed reader for the frozen-bundle env toggles. Pure and Nuxt-free, so
 // a host reads it from its Nuxt configuration, its server and its tests alike.
@@ -15,8 +16,8 @@ export interface BundleConfig {
   baseUrl: string
 }
 
-/** Where `scripts/freeze.ts` copies the built Storybook inside the bundle. */
-export const BUNDLE_STORYBOOK_URL = '/_storybook'
+/** The address of the Storybook copied inside the bundle. */
+export const BUNDLE_STORYBOOK_URL = `/${BUNDLE_STORYBOOK_DIR}`
 
 export function readBundleConfig(env: NodeJS.ProcessEnv = process.env): BundleConfig {
   const onlySlug = env.BUNDLE_ONLY_SLUG || undefined

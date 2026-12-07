@@ -57,11 +57,11 @@ describe('frontmatterProblems', () => {
     expect(problems.map(({ from, to, short }) => [state.sliceDoc(from, to), short])).toEqual([['dsfr', 'editor.frontmatter.themeVersionGapShort']])
   })
 
-  it('asks to quote a value that holds a colon', () => {
-    const state = EditorState.create({ doc: '---\ntitle: Revue de sprint : bilan\n---\n# T' })
+  it.each(['Revue de sprint : bilan', '*Ventes*'])('asks to quote the value %s', (value) => {
+    const state = EditorState.create({ doc: `---\ntitle: ${value}\n---\n# T` })
     const problems = frontmatterProblems(state, (key: string, params?: unknown) => params ? `${key} ${JSON.stringify(params)}` : key)
     expect(problems.map(({ message, short }) => [message, short])).toEqual([
-      ['editor.frontmatter.quoteValue {"line":"title: \\"Revue de sprint : bilan\\""}', 'editor.frontmatter.quoteValueShort {"line":2}'],
+      [`editor.frontmatter.quoteValue {"line":"title: \\"${value}\\""}`, 'editor.frontmatter.quoteValueShort {"line":2}'],
     ])
   })
 

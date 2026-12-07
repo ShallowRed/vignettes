@@ -172,7 +172,7 @@ catalogs:
       specifier: ^1.2.1
       version: 1.2.1
     js-yaml:
-      specifier: ^5.4.3
+      specifier: ^5.5.0
       version: 5.5.0
     jszip:
       specifier: ^3.10.1
@@ -295,6 +295,14 @@ overrides:
   vue-i18n@11: ^11.4.19
   ws@8: ^8.23.0
   yaml@2: ^2.8.3
+
+patchedDependencies:
+  flat@6.0.1:
+    hash: 0bad806444ecfbd71fb1d4cc3f9bbfb765357790d91d93a59cec19a972e99443
+    path: patches/flat@6.0.1.patch
+  remark-mdc@3.11.1:
+    hash: f55120cd4821f2b6b70696b76a11577d3c3dc495f03e0b188e5853a834fae425
+    path: patches/remark-mdc@3.11.1.patch
 
 importers:
 
@@ -609,7 +617,7 @@ importers:
     dependencies:
       flat:
         specifier: 'catalog:'
-        version: 6.0.1
+        version: 6.0.1(patch_hash=0bad806444ecfbd71fb1d4cc3f9bbfb765357790d91d93a59cec19a972e99443)
       js-yaml:
         specifier: 'catalog:'
         version: 5.5.0
@@ -13049,7 +13057,7 @@ snapshots:
       ohash: 2.0.12
       pathe: 2.0.3
       pkg-types: 2.3.3
-      remark-mdc: 3.11.1
+      remark-mdc: 3.11.1(patch_hash=f55120cd4821f2b6b70696b76a11577d3c3dc495f03e0b188e5853a834fae425)
       scule: 1.3.0
       shiki: 4.5.0
       slugify: 1.6.9
@@ -13127,7 +13135,7 @@ snapshots:
       ohash: 2.0.12
       pathe: 2.0.3
       pkg-types: 2.3.3
-      remark-mdc: 3.11.1
+      remark-mdc: 3.11.1(patch_hash=f55120cd4821f2b6b70696b76a11577d3c3dc495f03e0b188e5853a834fae425)
       scule: 1.3.0
       shiki: 4.5.0
       slugify: 1.6.9
@@ -15152,7 +15160,7 @@ snapshots:
       rehype-sort-attributes: 5.0.1
       remark-emoji: 5.0.2
       remark-gfm: 4.0.1
-      remark-mdc: 3.11.1
+      remark-mdc: 3.11.1(patch_hash=f55120cd4821f2b6b70696b76a11577d3c3dc495f03e0b188e5853a834fae425)
       remark-parse: 11.0.0
       remark-rehype: 11.1.2
       remark-stringify: 11.0.0
@@ -15211,7 +15219,7 @@ snapshots:
       rehype-sort-attributes: 5.0.1
       remark-emoji: 5.0.2
       remark-gfm: 4.0.1
-      remark-mdc: 3.11.1
+      remark-mdc: 3.11.1(patch_hash=f55120cd4821f2b6b70696b76a11577d3c3dc495f03e0b188e5853a834fae425)
       remark-parse: 11.0.0
       remark-rehype: 11.1.2
       remark-stringify: 11.0.0
@@ -15270,7 +15278,7 @@ snapshots:
       rehype-sort-attributes: 5.0.1
       remark-emoji: 5.0.2
       remark-gfm: 4.0.1
-      remark-mdc: 3.11.1
+      remark-mdc: 3.11.1(patch_hash=f55120cd4821f2b6b70696b76a11577d3c3dc495f03e0b188e5853a834fae425)
       remark-parse: 11.0.0
       remark-rehype: 11.1.2
       remark-stringify: 11.0.0
@@ -15329,7 +15337,7 @@ snapshots:
       rehype-sort-attributes: 5.0.1
       remark-emoji: 5.0.2
       remark-gfm: 4.0.1
-      remark-mdc: 3.11.1
+      remark-mdc: 3.11.1(patch_hash=f55120cd4821f2b6b70696b76a11577d3c3dc495f03e0b188e5853a834fae425)
       remark-parse: 11.0.0
       remark-rehype: 11.1.2
       remark-stringify: 11.0.0
@@ -19621,7 +19629,7 @@ snapshots:
       flatted: 3.4.4
       keyv: 4.5.4
 
-  flat@6.0.1: {}
+  flat@6.0.1(patch_hash=0bad806444ecfbd71fb1d4cc3f9bbfb765357790d91d93a59cec19a972e99443): {}
 
   flatted@3.4.4: {}
 
@@ -23080,11 +23088,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  remark-mdc@3.11.1:
+  remark-mdc@3.11.1(patch_hash=f55120cd4821f2b6b70696b76a11577d3c3dc495f03e0b188e5853a834fae425):
     dependencies:
       '@types/mdast': 4.0.4
       '@types/unist': 3.0.3
-      flat: 6.0.1
+      flat: 6.0.1(patch_hash=0bad806444ecfbd71fb1d4cc3f9bbfb765357790d91d93a59cec19a972e99443)
       mdast-util-from-markdown: 2.1.0
       mdast-util-to-markdown: 2.1.2
       micromark: 4.0.3
