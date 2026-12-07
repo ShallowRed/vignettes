@@ -1,0 +1,17 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 8140df709a39adc2861d9dcf11de22eef08be554..cbd538d4155d999df754481a6460d7989e2a252d 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -53,8 +53,10 @@ function parseFrontMatter(content, options) {
+       const hasCarriageReturn = content[idx - 1] === CR;
+       const frontmatter = content.slice(4, idx - (hasCarriageReturn ? 1 : 0));
+       if (frontmatter) {
+-        const document = parseDocument(frontmatter, options);
+-        data = document.toJSON();
++        // Patched for Vignettes. `uniqueKeys` compares each key with all those before it, and its result is not read here.
++        // A few aliases inside one another repeat a value without limit: an alias throws.
++        const document = parseDocument(frontmatter, { uniqueKeys: false, ...options });
++        data = document.toJS({ json: true, maxAliasCount: 0 });
+         if (options?.preserveOrder) {
+           data.__order__ = extractOrdered(document.contents);
+         }

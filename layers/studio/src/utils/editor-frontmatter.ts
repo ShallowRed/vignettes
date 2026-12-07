@@ -6,7 +6,7 @@ import type { LineProblem, Problem } from './editor-problems'
 import { snippetCompletion } from '@codemirror/autocomplete'
 import { EditorState } from '@codemirror/state'
 import { Decoration, hoverTooltip, ViewPlugin } from '@codemirror/view'
-import { DECK_FILE_EXPECTED_TYPES, DECK_URL_MESSAGE, deckMetaSchema, frontmatterEmbedKeys, frontmatterKeyLines, frontmatterLineCount, headerKeys, inLanguage, isFrontmatterUnclosed, isRefusedEmbedUrl, LEGACY_FRONTMATTER_KEYS, RevealConfigSchema, splitFrontmatter, unclosedFrontmatterLine } from '@vignettes/core/deck'
+import { DECK_FILE_EXPECTED_TYPES, DECK_URL_MESSAGE, deckMetaSchema, frontmatterEmbedKeys, frontmatterKeyLines, frontmatterLineCount, headerKeys, inLanguage, isFrontmatterUnclosed, isRefusedEmbedUrl, LEGACY_FRONTMATTER_KEYS, RevealConfigSchema, splitFrontmatter, unclosedFrontmatterLine, YAML_OPTIONS } from '@vignettes/core/deck'
 import { isKnownTheme, knownThemes, resolveThemeName } from '@vignettes/core/theme'
 import { load, YAMLException } from 'js-yaml'
 import { DOCS_SECTIONS, frontmatterKeyDescription, frontmatterKeys } from '../config/editor-reference'
@@ -167,13 +167,13 @@ export function frontmatterProblems(state: EditorState, t: Translate, staleTheme
   const yaml = state.sliceDoc(state.doc.line(2).from, state.doc.line(end).from)
   let data: unknown
   try {
-    data = load(yaml)
+    data = load(yaml, YAML_OPTIONS)
   }
   catch (error) {
     if (error instanceof YAMLException) {
       const line = state.doc.line(splitFrontmatter(state.doc.toString()).yamlErrorLine ?? 2)
-      // A value with a colon in it, such as a title, is the most frequent case.
-      const colon = /^(\s*[\w-]+):\s+([^"'\s].*:\s.*)$/.exec(line.text)
+      // A value with a colon in it, such as a title, is the most frequent case; a value in italics starts with `*`, a YAML alias.
+      const colon = /^(\s*[\w-]+):\s+(\*.*|[^"'\s].*:\s.*)$/.exec(line.text)
       problems.push({
         from: line.from,
         to: Math.max(line.to, line.from + 1),

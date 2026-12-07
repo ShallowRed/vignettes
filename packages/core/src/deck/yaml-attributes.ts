@@ -11,7 +11,7 @@
 import type { Alias, Document, Node, Pair } from 'yaml'
 import type { OpenBlock } from './scan.ts'
 import { unflatten } from 'flat'
-import { isAlias, isMap, isNode, isScalar, parseDocument, Scalar, visit } from 'yaml'
+import { isMap, isScalar, LineCounter, parseDocument, Scalar, visit } from 'yaml'
 import { frontmatterLineCount } from './frontmatter.ts'
 import { fromColumn, isYamlHeadEdge, walk } from './scan.ts'
 
@@ -62,8 +62,17 @@ const FORMS: Partial<Record<string, YamlValueForm>> = {
   [Scalar.QUOTE_DOUBLE]: 'double',
 }
 
+// `checkDeck` and the editor read the heads of one text several times.
+let lastRead: { raw: string, heads: readonly YamlHead[] } | undefined
+
 /** The YAML heads of the blocks of a deck, outside the frontmatter and fenced code. */
-export function yamlHeads(raw: string): YamlHead[] {
+export function yamlHeads(raw: string): readonly YamlHead[] {
+  if (lastRead?.raw !== raw)
+    lastRead = { raw, heads: readHeads(raw) }
+  return lastRead.heads
+}
+
+function readHeads(raw: string): YamlHead[] {
   const heads: { block: OpenBlock, indent: number, open: number, close?: number, lines: string[] }[] = []
   let current: (typeof heads)[number] | undefined
   for (const { index, text, yaml, open } of walk(raw.split('\n'), frontmatterLineCount(raw))) {
@@ -90,26 +99,30 @@ export function yamlHeads(raw: string): YamlHead[] {
     : { block, open, close, ...readHead(lines, open + 1, indent) })
 }
 
-/**
- * The alias that keeps a document from being read, on which MDC throws too: the
- * first one without its anchor or inside its own anchor, else the first one,
- * when the aliases repeat too many values.
- */
-function faultyAlias(document: Document): Alias | undefined {
-  const anchors = new Set<string>()
+/** The first key that its map already writes. The same check of `yaml` (`uniqueKeys`) compares each key with all those before it. */
+function repeatedKey(document: Document): Node | undefined {
+  let repeated: Node | undefined
+  visit(document, {
+    Map: (_, map) => {
+      const keys = new Set<unknown>()
+      for (const { key } of map.items) {
+        if (isScalar(key) && keys.size === keys.add(key.value).size) {
+          repeated = key
+          return visit.BREAK
+        }
+      }
+    },
+  })
+  return repeated
+}
+
+/** The first alias (`*name`) of a document. */
+function firstAlias(document: Document): Alias | undefined {
   let found: Alias | undefined
   visit(document, {
-    Node: (_, node, path) => {
-      if (!isAlias(node)) {
-        if (node.anchor)
-          anchors.add(node.anchor)
-        return
-      }
-      if (!anchors.has(node.source) || path.some(parent => isNode(parent) && !isAlias(parent) && parent.anchor === node.source)) {
-        found = node
-        return visit.BREAK
-      }
-      found ??= node
+    Alias: (_, alias) => {
+      found = alias
+      return visit.BREAK
     },
   })
   return found
@@ -117,24 +130,27 @@ function faultyAlias(document: Document): Alias | undefined {
 
 function readHead(lines: string[], firstLine: number, indent: number): Pick<YamlHead, 'attributes' | 'error'> {
   const text = lines.join('\n')
-  const starts = [0]
-  for (const line of lines)
-    starts.push(starts.at(-1)! + line.length + 1)
+  const lineCounter = new LineCounter()
   const placeOf = (from: number, to: number): Place => {
-    let row = 0
-    while (row + 1 < starts.length - 1 && starts[row + 1]! <= from)
-      row++
-    return { line: firstLine + row, column: indent + from - starts[row]!, length: Math.max(0, to - from) }
+    const { line, col } = lineCounter.linePos(from)
+    return { line: firstLine + line - 1, column: indent + col - 1, length: Math.max(0, to - from) }
   }
   const onOneLine = (from: number, to: number) => !text.slice(from, to).includes('\n')
   if (!text.trim())
     return { attributes: [] }
-  const document = parseDocument(text)
+  const document = parseDocument(text, { lineCounter, uniqueKeys: false })
   const fault = document.errors[0]
   if (fault) {
     const [from, to] = fault.pos
     return { attributes: [], error: { ...placeOf(from, Math.max(from + 1, onOneLine(from, to) ? to : from + 1)), message: fault.message } }
   }
+  const repeated = repeatedKey(document)
+  if (repeated?.range)
+    return { attributes: [], error: { ...placeOf(repeated.range[0], repeated.range[1]), message: 'The head writes a key twice.' } }
+  // A few aliases inside one another repeat a value without limit, so a deck writes none.
+  const alias = firstAlias(document)
+  if (alias?.range)
+    return { attributes: [], error: { ...placeOf(alias.range[0], alias.range[1]), message: 'A deck writes no YAML alias.' } }
   const contents = document.contents
   if (!isMap(contents))
     return { attributes: [], error: { ...placeOf(0, lines[0]?.length ?? 0), message: 'The head holds no map of attributes.' } }
@@ -144,8 +160,7 @@ function readHead(lines: string[], firstLine: number, indent: number): Pick<Yaml
     data = unflatten<Record<string, unknown>, Record<string, unknown>>(document.toJSON() ?? {}, {})
   }
   catch (error) {
-    const [from, to] = faultyAlias(document)?.range ?? [0, 1]
-    return { attributes: [], error: { ...placeOf(from, to), message: (error as Error).message } }
+    return { attributes: [], error: { ...placeOf(0, 1), message: (error as Error).message } }
   }
 
   // The pair that places each attribute: the first whose key gives its name.

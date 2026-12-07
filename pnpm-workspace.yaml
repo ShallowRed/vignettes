@@ -112,9 +112,12 @@ overrides:
 
 # flat turns the dotted keys of a YAML head into objects, in the core and in
 # remark-mdc: without its patch, `a.999999999: 1` builds a list of a billion
-# cells, whose reading blocks the server.
+# cells, whose reading blocks the server. The patch of remark-mdc reads a YAML
+# of many keys in a time that grows with their number, and refuses an alias,
+# which a few characters repeat without limit.
 patchedDependencies:
   flat@6.0.1: patches/flat@6.0.1.patch
+  remark-mdc@3.11.1: patches/remark-mdc@3.11.1.patch
 
 catalog:
   '@antfu/eslint-config': ^6.4.2
@@ -175,7 +178,7 @@ catalog:
   eslint: ^9.39.1
   flat: ^6.0.1
   iron-webcrypto: ^1.2.1
-  js-yaml: ^5.4.3
+  js-yaml: ^5.5.0
   jszip: ^3.10.1
   mermaid: ^11.17.2
   nuxt: ~4.6.4
