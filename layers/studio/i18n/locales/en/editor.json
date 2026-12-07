@@ -145,7 +145,7 @@
       "defaultValue": "default",
       "block": "block",
       "invalidYaml": "Unreadable front matter line: write one key per line, as key: value.",
-      "quoteValue": "Put a value that holds “:” between quotes: {line}",
+      "quoteValue": "Put a value that holds “:” or starts with “*” between quotes: {line}",
       "quoteValueShort": "Line {line}: value to put between quotes",
       "unclosed": "Open front matter: add a --- line above this heading to close it.",
       "unclosedShort": "Line {line}: front matter to close with ---",

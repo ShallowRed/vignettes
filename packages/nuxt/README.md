@@ -107,7 +107,7 @@ The engine might compose elaborate pieces of music.
 ::
 ```
 
-The check reads the attributes of the YAML head as those between braces, on their line. An attribute written in both places is reported, and a component receives one of the two values. An attribute whose type is a list or an object is written in the YAML head.
+The check reads the attributes of the YAML head as those between braces, on their line. An attribute written in both places is reported, and a component receives one of the two values. An attribute whose type is a list or an object is written in the YAML head. A deck writes no YAML alias (`*name`), in a head or in its front matter: a text that starts with `*` goes between quotes.
 
 The module ships the components below. Three more modules extend the set: `@vignettes/schemas` for the explanation kit, `@vignettes/storybook` for live story embeds, `@vignettes/charts` for charts. A tenant declares its own components the same way, with `registerDeckComponents` from `@vignettes/core/deck`, in a plugin of the application and in a server plugin, as `packages/schemas/src/runtime/server/register.ts` does: the server checks a deck before it publishes it.
 

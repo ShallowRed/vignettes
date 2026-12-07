@@ -145,7 +145,7 @@
       "defaultValue": "par défaut",
       "block": "bloc",
       "invalidYaml": "Ligne de l'en-tête illisible : écrivez une clé par ligne, sous la forme clé: valeur.",
-      "quoteValue": "Mettez entre guillemets une valeur qui contient « : » : {line}",
+      "quoteValue": "Mettez entre guillemets une valeur qui contient « : » ou commence par « * » : {line}",
       "quoteValueShort": "Ligne {line} : valeur à mettre entre guillemets",
       "unclosed": "En-tête ouvert : ajoutez une ligne --- au-dessus de ce titre pour le fermer.",
       "unclosedShort": "Ligne {line} : en-tête à fermer par ---",
