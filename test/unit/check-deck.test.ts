@@ -290,13 +290,20 @@ describe('the time of the checks', () => {
     ['::a\n', '', ':::\n'.repeat(75_000)],
     ['\n---\na', '', ''],
     ['![a][b]\n\n[b]: c.png\n\n---\n\n', '', ''],
-  ])('stays under four seconds for a text that repeats %j', (form, before, after) => {
-    const raw = `---\ntitle: A\n---\n\n${before}${form.repeat(300_000 / form.length)}${after}\n`
-    const start = performance.now()
-    checkDeck(raw)
-    deckImageSources(raw)
-    checkDeckFiles(raw, new Map())
-    expect(performance.now() - start).toBeLessThan(4000)
+  ])('grows as the length of a text that repeats %j', (form, before, after) => {
+    const time = (length: number) => {
+      const end = after.length > 1 ? after.slice(0, length) : after
+      const raw = `---\ntitle: A\n---\n\n${before}${form.repeat(length / form.length)}${end}\n`
+      const start = performance.now()
+      checkDeck(raw)
+      deckImageSources(raw)
+      checkDeckFiles(raw, new Map())
+      return performance.now() - start
+    }
+    time(5000)
+    const short = time(50_000)
+    // Six times the length: 36 times as long for a square. A duration under a second says nothing on a busy runner.
+    expect(time(300_000)).toBeLessThan(Math.max(1000, 18 * short))
   })
 })
 
