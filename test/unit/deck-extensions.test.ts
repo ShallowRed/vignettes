@@ -1,4 +1,4 @@
-import type { DeckExtension, MediaScheme } from '@vignettes/core/deck'
+import type { ComponentGroup, DeckExtension, MediaScheme } from '@vignettes/core/deck'
 import {
   bodyMedia,
   bodyMediaLayout,
@@ -29,9 +29,12 @@ import { DEMO_TEXT, demoScheme } from './helpers/demo-check.ts'
 
 const frameScheme = (resolve: MediaScheme['resolve'] = (id, meta) => `${String(meta.demo ?? 'https://demo.example')}/frame/${id}`) => demoScheme(resolve)
 
+const DEMO_GROUP: ComponentGroup = { name: 'demo', label: DEMO_TEXT, icon: 'i-lucide-box', after: 'text', media: true }
+
 const DEMO: DeckExtension = {
   name: 'demo',
-  components: [{ name: 'DemoFrame', group: 'media', layout: { attributes: { src: 'src', title: 'alt' }, references: { item: 'demo' } } }],
+  componentGroup: DEMO_GROUP,
+  components: [{ name: 'DemoFrame', group: 'demo', layout: { attributes: { src: 'src', title: 'alt' }, references: { item: 'demo' } } }],
   mediaSchemes: [frameScheme()],
   headerKey: { schema: z.string().refine(value => value.startsWith('https://'), { message: 'Expected an https:// address' }), embed: true, description: DEMO_TEXT },
   checks: [{ scheme: 'demo', codes: { 'demo-unknown': 'warning' }, addresses: () => [], problems: () => [] }],
@@ -71,6 +74,8 @@ describe('registerDeckExtension', () => {
     ['a key of the core', { name: 'theme', headerKey: DEMO.headerKey }, /key of the core/],
     ['a code of the core', { name: 'other', mediaSchemes: [{ ...frameScheme(), name: 'other' }], checks: [{ ...DEMO.checks![0]!, scheme: 'other', codes: { 'layout-unused': 'info' } }] }, /problem code/],
     ['a code of another extension', { name: 'other', mediaSchemes: [{ ...frameScheme(), name: 'other' }], checks: [{ ...DEMO.checks![0]!, scheme: 'other' }] }, /problem code/],
+    ['a component group of the core', { name: 'other', componentGroup: { name: 'media', label: DEMO_TEXT, icon: 'i-lucide-box', after: 'text' } }, /component group/],
+    ['a component group of another extension', { name: 'other', componentGroup: DEMO_GROUP }, /component group/],
     ['a block check with a code of another extension', { name: 'other', components: [{ name: 'Other', group: 'media' }], blockChecks: [{ component: 'Other', codes: { 'demo-unknown': 'error' }, problems: () => [] }] }, /problem code/],
     ['a block check of a component it does not declare', { name: 'other', blockChecks: [{ component: 'DemoFrame', codes: {}, problems: () => [] }] }, /does not declare/],
     ['a check of a scheme it does not declare', { name: 'other', checks: [{ ...DEMO.checks![0]!, scheme: 'demo', codes: {} }] }, /does not declare/],

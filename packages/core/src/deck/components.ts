@@ -129,8 +129,8 @@ export const STRIPPED_ANNOTATION_TAGS: readonly string[] = ANNOTATION_TAGS.filte
   t => t !== BACKGROUND_ANNOTATION_TAG,
 )
 
-/** The groups of components in an editor's menus, in the order they appear. */
-export const DECK_COMPONENT_GROUPS = ['text', 'media', 'diagram', 'screen', 'slide'] as const
+/** The groups of the core in an editor's menus, in the order they appear; an extension adds its own (`ComponentGroup`). */
+export const DECK_COMPONENT_GROUPS = ['text', 'media', 'diagram', 'slide'] as const
 export type DeckComponentGroup = typeof DECK_COMPONENT_GROUPS[number]
 
 /** An attribute of a component, as the props of its Vue file declare it, or of an annotation. */
@@ -160,8 +160,8 @@ export interface DeckComponent {
   name: string
   /** The name an editor shows for it. */
   label?: LocalizedText
-  /** The group an editor lists it under. */
-  group?: DeckComponentGroup
+  /** The group an editor lists it under: one of the core, or the one its extension declares. */
+  group?: DeckComponentGroup | (string & {})
   /** The icon an editor shows beside its name, as an Iconify name (`i-lucide-quote`). */
   icon?: string
   /** Its section on the documentation site, as a path (`/reference/nuxt#quote`) or a full address. */

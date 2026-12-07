@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-04
+date: 2026-12-06
 decision-makers: Lucas Poulain
 ---
 
@@ -18,11 +18,12 @@ Which part of the deck format does the core define, and which part does an exten
 
 ## Decision
 
-This decision amends 0001 and 0021: the core defines the format and the mechanism by which an extension package completes it, and an extension package declares to the core its media schemes, one key of the frontmatter and its checks, beside its components. [0028](0028-extensions-check-the-content-of-their-blocks.md) adds the checks of the content of its blocks.
+This decision amends 0001 and 0021: the core defines the format and the mechanism by which an extension package completes it, and an extension package declares to the core its media schemes, one key of the frontmatter and its checks, beside its components and their group in the menus of an editor. [0028](0028-extensions-check-the-content-of-their-blocks.md) adds the checks of the content of its blocks.
 
 A package declares them with `registerDeckExtension` of `packages/core/src/deck/extensions.ts`:
 
 - a media scheme gives the `src` of `:layout` the form `<scheme>:<id>`; the extension resolves the id to the address of a frame, and the core keeps that address when `isDeckUrl` takes it as a page and `isRefusedEmbedUrl` lets the page load it;
+- the group of its components in the menus of an editor has a name, a label, an icon and the group of the core it follows (Lucas chose the group declared by the extension on 2026-12-06); the components of a group declared with `media: true` count as media of the slide;
 - the key of the frontmatter sits at the root, under the name of the extension ([0006](0006-adapter-keys-under-their-adapter.md));
 - a check receives the references of its scheme and names the addresses to read; the command line reads them, and the check turns what was read into problems, with the severity it gives each of its codes. `vignettes check` and `vignettes push` run the checks, and `push` runs them before its first request to the instance.
 
