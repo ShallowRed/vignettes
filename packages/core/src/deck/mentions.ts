@@ -29,6 +29,7 @@ export interface ComponentMention {
 }
 
 const DIRECTIVE_RE = /(^|[\s([])(:+)([a-z][\w-]*)/gi
+const DIRECTIVE_ATTRIBUTES_RE = /(^|[\s([])(:+)([a-z][\w-]*)\{/gi
 const ATTRIBUTE_BLOCK_RE = /\{([^{}]*)\}/g
 
 /**
@@ -174,17 +175,55 @@ export interface DirectiveMention extends ComponentMention {
   attributes?: { from: number, to: number }
 }
 
+/** What closes the attributes opened at a column of a line, and where their text stops. */
+interface AttributesEnd {
+  /** The closing brace, outside the quoted values; else what is missing. */
+  close: number | 'brace' | 'quote'
+  /** The closing brace, the next directive that opens a block outside the quoted values, or the end of the line. */
+  stop: number
+}
+
+/**
+ * The end of the attributes opened at each column of a line, read in one pass
+ * from its end at the first call: a line may open thousands of blocks.
+ */
+function attributesEnds(prose: string): (open: number) => AttributesEnd {
+  const size = prose.length + 2
+  let tables: { close: Int32Array, stop: Int32Array } | undefined
+  const read = () => {
+    const directives = new Set([...prose.matchAll(DIRECTIVE_ATTRIBUTES_RE)].map(match => match.index + match[1]!.length))
+    // -1 stands for a missing brace, -2 for a missing quote.
+    const outside = { close: new Int32Array(size).fill(-1), stop: new Int32Array(size).fill(prose.length) }
+    const quoted = { close: new Int32Array(size).fill(-2), stop: new Int32Array(size).fill(prose.length) }
+    for (let index = prose.length - 1; index >= 0; index--) {
+      const char = prose[index]
+      const next = char === '\\' ? index + 2 : index + 1
+      const [fromOutside, fromQuoted] = char === '"' ? [quoted, outside] : [outside, quoted]
+      outside.close[index] = char === '}' ? index : fromOutside.close[next]!
+      outside.stop[index] = char === '}' || directives.has(index) ? index : fromOutside.stop[next]!
+      quoted.close[index] = fromQuoted.close[next]!
+      quoted.stop[index] = fromQuoted.stop[next]!
+    }
+    return outside
+  }
+  return (open) => {
+    tables ??= read()
+    const close = tables.close[open]!
+    return { close: close === -1 ? 'brace' : close === -2 ? 'quote' : close, stop: tables.stop[open]! }
+  }
+}
+
 /**
  * The `{…}` block written at the 0-based column `from` of a line, when one opens there: its columns,
  * the closing brace included, or to the end of the line when the block stays open; its attributes;
- * and whether a closing brace or quote is missing.
+ * and whether a closing brace or quote is missing. Its attributes stop at the next directive
+ * that opens a block outside the quoted values.
  */
-function attributeBlockAt(text: string, from: number): { attributes?: { from: number, to: number }, written: WrittenAttribute[], malformed: boolean } {
+function attributeBlockAt(text: string, from: number, ends = attributesEnds(text)): { attributes?: { from: number, to: number }, written: WrittenAttribute[], malformed: boolean } {
   if (text[from] !== '{')
     return { written: [], malformed: false }
-  const close = attributesEnd(text, from + 1)
-  const end = typeof close === 'number' ? close : text.length
-  return { attributes: { from, to: typeof close === 'number' ? close + 1 : text.length }, written: [...blockAttributes(text.slice(from + 1, end), from + 1)], malformed: typeof close === 'string' }
+  const { close, stop } = ends(from + 1)
+  return { attributes: { from, to: typeof close === 'number' ? close + 1 : text.length }, written: [...blockAttributes(text.slice(from + 1, stop), from + 1)], malformed: typeof close === 'string' }
 }
 
 /** The attribute without the colon that binds it: MDC gives `alt` and `:alt` to the same prop. */
@@ -209,11 +248,12 @@ function yamlHeadsByBlock(raw: string): Map<string, ReturnType<typeof yamlHeads>
 export function* writtenDirectives(raw: string): Generator<{ mention: DirectiveMention, written: WrittenAttribute[], overridden: WrittenAttribute[], malformed: boolean }> {
   const heads = yamlHeadsByBlock(raw)
   for (const { line, prose } of proseLines(raw)) {
+    const ends = attributesEnds(prose)
     for (const match of prose.matchAll(DIRECTIVE_RE)) {
       const [, before, colons, name] = match
       const column = match.index + before!.length
       const length = colons!.length + name!.length
-      const { attributes, written, malformed } = attributeBlockAt(prose, column + length)
+      const { attributes, written, malformed } = attributeBlockAt(prose, column + length, ends)
       const head = heads.get(`${line}:${column}`)?.attributes ?? []
       const fromHead = new Set(head.map(attribute => unbound(attribute.name)))
       yield {
@@ -277,8 +317,20 @@ export function writtenComponentNames(raw: string): string[] {
       blocks.get(line)?.push(attributes)
   }
   const topLevel = topLevelLines(raw)
+  for (const line of blocks.values())
+    line.sort((a, b) => b.from - a.from)
+  // The mentions of a line come in their order: the blocks opened before one stay read for the next.
+  const reached = new Map<number, number>()
+  const inBlock = ({ line, column }: DirectiveMention) => {
+    const opened = blocks.get(line) ?? []
+    let to = reached.get(line) ?? 0
+    while (opened.length && opened.at(-1)!.from < column)
+      to = Math.max(to, opened.pop()!.to)
+    reached.set(line, to)
+    return column < to
+  }
   const names = mentions
-    .filter(mention => !blocks.get(mention.line)?.some(({ from, to }) => from < mention.column && mention.column < to))
+    .filter(mention => !inBlock(mention))
     .filter(({ name }) => !(ONE_WORD_RE.test(name) && HTML_TAGS.has(name.toLowerCase())) && !legacyComponentLayout(name, {}))
     .filter(mention => !isLiftedAnnotation(mention, topLevel.get(mention.line)))
     .map(({ name }) => name)
@@ -331,10 +383,23 @@ export interface AttributeMention {
   length: number
 }
 
-const BLOCK_TAG_RE = /:+([a-z][\w-]*)(?:\[[^\]]*\])?$/i
+const BLOCK_TAG_RE = /:+([a-z][\w-]*)$/i
+// The longest directive name read before a `{…}` block, its colons included.
+const MAX_TAG_LENGTH = 100
+
+/** The directive that ends where the `{…}` block at `end` opens, with or without a label; `label` is the last `[` of the line before the block. */
+function blockDirective(prose: string, end: number, label: number): { name: string, column: number } | undefined {
+  // Another `]` closes that bracket in `[text :a[b] text]{…}`, whose attributes go to the span.
+  const to = prose[end - 1] !== ']' ? end : label !== -1 && prose.indexOf(']', label) === end - 1 ? label : -1
+  const from = Math.max(0, to - MAX_TAG_LENGTH)
+  const match = to === -1 ? undefined : BLOCK_TAG_RE.exec(prose.slice(from, to))
+  return match ? { name: match[1]!, column: from + match.index } : undefined
+}
+
 // The destination of a markdown link: between angle brackets, spaces included,
-// or up to its first space, with one level of balanced parentheses.
-const MARKDOWN_LINK_RE = /(!?)\[[^\]]*\]\(\s*(?:<([^<>\n]+)>|<?((?:[^\s()<>]|\([^\s()]*\))+))/g
+// or up to its first space, with one level of balanced parentheses. An escaped
+// character is read apart, so that no link starts at an escaped bracket.
+const MARKDOWN_LINK_RE = /\\.|(!?)\[(?:[^[\]\\]|\\.)*\]\(\s*(?:<([^<>\n]+)>|<?((?:[^\s()<>]|\([^\s()]*\))+))/g
 
 /** A value written in the source: an attribute's, or the address of a markdown link or image. */
 export interface ValueMention {
@@ -389,14 +454,20 @@ export function valueMentions(raw: string): ValueMention[] {
   const ranks = new Map<string, number>()
   let rank = 0
   for (const { line, prose } of proseLines(raw)) {
+    let read = 0
+    let label = -1
     for (const block of prose.matchAll(ATTRIBUTE_BLOCK_RE)) {
-      const before = prose.slice(0, block.index)
-      const directive = BLOCK_TAG_RE.exec(before)
-      const tag = directive?.[1] ?? (before.endsWith(')') ? 'a' : 'span')
-      const head = directive ? heads.get(`${line}:${before.length - directive[0].length}`) : undefined
+      for (const bracket of prose.slice(read, block.index).matchAll(/\\.|\[/g)) {
+        if (bracket[0] === '[')
+          label = read + bracket.index
+      }
+      read = block.index
+      const directive = blockDirective(prose, block.index, label)
+      const tag = directive?.name ?? (prose[block.index - 1] === ')' ? 'a' : 'span')
+      const head = directive ? heads.get(`${line}:${directive.column}`) : undefined
       const fromHead = new Set(head?.attributes.map(attribute => unbound(attribute.name)))
       if (directive)
-        ranks.set(`${line}:${before.length - directive[0].length}`, rank)
+        ranks.set(`${line}:${directive.column}`, rank)
       for (const { name, value, column, length } of blockAttributes(block[1]!, block.index + 1)) {
         if (value !== undefined && !fromHead.has(unbound(name)))
           mentions.push({ tag, name, value, line, column, length, block: rank })
@@ -405,6 +476,8 @@ export function valueMentions(raw: string): ValueMention[] {
     }
     for (const link of prose.matchAll(MARKDOWN_LINK_RE)) {
       const [text, bang, bracketed, bare] = link
+      if (text.startsWith('\\'))
+        continue
       const url = bracketed ?? bare!
       const image = bang === '!'
       const end = link.index + text.length - (bracketed === undefined ? 0 : 1)
@@ -450,34 +523,21 @@ export interface MalformedAttributes {
   length: number
 }
 
-const DIRECTIVE_ATTRIBUTES_RE = /(^|[\s([])(:+)([a-z][\w-]*)\{/gi
 const TYPOGRAPHIC_QUOTE_RE = /[«»“”„]/
-const QUOTED_VALUE_RE = /"(?:[^"\\]|\\.)*"/g
-
-/** The index of the brace that closes the attributes opened at `open`, outside the quoted values; else what is missing. */
-function attributesEnd(prose: string, open: number): number | 'brace' | 'quote' {
-  let quoted = false
-  for (let index = open; index < prose.length; index++) {
-    if (prose[index] === '\\')
-      index++
-    else if (prose[index] === '"')
-      quoted = !quoted
-    else if (prose[index] === '}' && !quoted)
-      return index
-  }
-  return quoted ? 'quote' : 'brace'
-}
+// An escaped character is read apart, so that no value starts at an escaped quote.
+const QUOTED_VALUE_RE = /\\.|"(?:[^"\\]|\\.)*"/g
 
 /** The directives whose attributes MDC cannot read, outside frontmatter and code. */
 export function malformedAttributeMentions(raw: string): MalformedAttributes[] {
   const mentions: MalformedAttributes[] = []
   for (const { line, prose } of proseLines(raw)) {
+    const ends = attributesEnds(prose)
     for (const match of prose.matchAll(DIRECTIVE_ATTRIBUTES_RE)) {
       const column = match.index + match[1]!.length
       const open = match.index + match[0].length
-      const end = attributesEnd(prose, open)
+      const { close: end, stop } = ends(open)
       const reason = typeof end === 'number'
-        ? TYPOGRAPHIC_QUOTE_RE.test(prose.slice(open, end).replace(QUOTED_VALUE_RE, '')) ? 'typographic' : undefined
+        ? TYPOGRAPHIC_QUOTE_RE.test(prose.slice(open, stop).replace(QUOTED_VALUE_RE, text => text.startsWith('\\') ? text : '')) ? 'typographic' : undefined
         : end
       if (reason)
         mentions.push({ name: match[3]!, reason, line, column, length: (typeof end === 'number' ? end + 1 : prose.length) - column })

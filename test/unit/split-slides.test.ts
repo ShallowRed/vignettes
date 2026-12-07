@@ -1,4 +1,4 @@
-import { attributeMentions, blockEndAround, bodyMedia, componentAttributeIssues, componentMentions, containerPrefix, directiveMentions, escapeBlockStart, escapeHeadingClose, headingTextRange, isSectionSlide, listItemTextStart, malformedAttributeMentions, opensBlock, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, slideSourceAt, slideTitle, splitSlides, unclosedBlocks } from '@vignettes/core/deck'
+import { attributeMentions, blockEndAround, bodyMedia, componentAttributeIssues, componentAttributeMentions, componentMentions, containerPrefix, directiveMentions, escapeBlockStart, escapeHeadingClose, headingTextRange, isSectionSlide, listItemTextStart, malformedAttributeMentions, opensBlock, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, slideSourceAt, slideTitle, splitSlides, unclosedBlocks, valueMentions } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -7,6 +7,35 @@ import { PARSERS } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
 function positions(raw: string, parser: 'heading' | 'separator') {
   return splitSlides(raw, parser).map(({ startLine, h, v }) => `${startLine}:${h}.${v}`)
 }
+
+describe('the text a deck writes around inline code and labels', () => {
+  const names = (text: string) => directiveMentions(text).map(mention => mention.name)
+
+  it('closes inline code at the next run of as many backticks, as Markdown does', () => {
+    expect(names('`a``b` :read{c="d"} `e`')).toEqual(['read'])
+    expect(names('`` ` :code `` :read')).toEqual(['read'])
+    expect(names('``a` :read')).toEqual(['read'])
+  })
+
+  it('gives the attributes after a label to its directive, and those after a text that holds one to the text', () => {
+    const tags = (text: string) => valueMentions(text).map(({ tag, value }) => [tag, value])
+    expect(tags(':a[label]{b="c"}')).toEqual([['a', 'c']])
+    expect(tags(':a[a \\[label]{b="c"}')).toEqual([['a', 'c']])
+    expect(tags('[text :a[label] text]{b="c"}')).toEqual([['span', 'c']])
+  })
+
+  it('reads a brace inside a value, and stops the attributes of an open block at the next directive', () => {
+    const attributes = (text: string) => componentAttributeMentions(text).map(({ tag, name, value }) => [tag, name, value])
+    expect(attributes('::box{title=\'a { b\' items="c"}')).toEqual([['box', 'title', 'a { b'], ['box', 'items', 'c']])
+    expect(attributes(':a{b="c" :d{e="f"}')).toEqual([['a', 'b', 'c'], ['d', 'e', 'f']])
+  })
+
+  it('reads the image of a link, and an escaped bracket in its text', () => {
+    const images = (text: string) => valueMentions(text).filter(({ tag }) => tag === 'img').map(({ value }) => value)
+    expect(images('[![a](b.png)](https://c.example)')).toEqual(['b.png'])
+    expect(images('![a \\[b](c.png)')).toEqual(['c.png'])
+  })
+})
 
 describe('splitSlides, heading decks', () => {
   it('keeps a thematic break inside the title slide', () => {

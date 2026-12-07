@@ -8,7 +8,7 @@ import { valueMentions, valuePlace } from './mentions.ts'
 import { parserIdFor } from './parser.ts'
 import { ATX_RE, BLOCK_CLOSE_RE, COMPONENT_LINE_RE, LINK_DEFINITION_RE, linkDefinitionLines, proseLines, walk } from './scan.ts'
 import { FRONTMATTER_IMAGE_PATHS } from './schema.ts'
-import { splitSlides } from './split.ts'
+import { slideIndexAt, splitSlides } from './split.ts'
 import { isDeckUrl, parsedForm, SITE_PATH_PREFIXES } from './urls.ts'
 
 /**
@@ -144,7 +144,11 @@ function groupedValues(raw: string): ValueMention[][] {
     if (/^(?::|v-bind:)/.test(mention.name))
       continue
     const group = mention.block ?? mention
-    groups.set(group, [...(groups.get(group) ?? []), mention])
+    const values = groups.get(group)
+    if (values)
+      values.push(mention)
+    else
+      groups.set(group, [mention])
   }
   return [...groups.values()]
 }
@@ -210,9 +214,14 @@ const CHARACTER_REFERENCE_RE = /&[#\w]+;/
 function htmlImageSources(raw: string): ImageSource[] {
   const sources: ImageSource[] = []
   for (const { line, prose } of proseLines(raw)) {
+    // Where the attributes read so far end: a `<img` before it is an attribute of the tag around it.
+    let end = 0
     for (const start of prose.matchAll(IMG_START_RE)) {
+      if (start.index < end)
+        continue
       HTML_ATTRIBUTE_RE.lastIndex = start.index + start[0].length
       for (let attribute = HTML_ATTRIBUTE_RE.exec(prose); attribute; attribute = HTML_ATTRIBUTE_RE.exec(prose)) {
+        end = HTML_ATTRIBUTE_RE.lastIndex
         if (attribute[1]!.toLowerCase() !== 'src')
           continue
         const value = attribute[2] ?? attribute[3]
@@ -229,7 +238,7 @@ function htmlImageSources(raw: string): ImageSource[] {
 
 // An image written by reference: `![text][label]`, `![label][]`, or `![label]`
 // that no `(` or `[` follows.
-const IMAGE_REFERENCE_RE = /!\[([^\]]*)\](?:\[([^\]]*)\]|(?![([]))/g
+const IMAGE_REFERENCE_RE = /\\.|!\[((?:[^[\]\\]|\\.)*)\](?:\[((?:[^[\]\\]|\\.)*)\]|(?![([]))/g
 const DEFINITION_DESTINATION_RE = /^( {0,3}\[([^\]]+)\]:[ \t]*)(?:<([^<>]+)>|(\S+))/
 
 /** The label of a reference definition, and its destination with its column, between angle brackets or not. */
@@ -259,11 +268,14 @@ function imageDefinitionSources(raw: string): ImageSource[] {
   const lines = raw.split('\n')
   const parser = parserIdFor(splitFrontmatter(raw).data)
   const slides = parser === 'separator' ? splitSlides(raw, parser) : []
-  const slideOf = (line: number) => slides.findLastIndex(slide => slide.startLine <= line)
+  const slideOf = (line: number) => slideIndexAt(slides, line)
   const labels = new Set<string>()
   for (const { line, prose } of proseLines(raw)) {
-    for (const match of prose.matchAll(IMAGE_REFERENCE_RE))
-      labels.add(`${slideOf(line)} ${referenceLabel(match[2] || match[1]!)}`)
+    for (const match of prose.matchAll(IMAGE_REFERENCE_RE)) {
+      // An escaped character is read apart, so that no image starts at an escaped bracket.
+      if (match[1] !== undefined)
+        labels.add(`${slideOf(line)} ${referenceLabel(match[2] || match[1])}`)
+    }
   }
   const frontmatter = frontmatterLineCount(raw)
   const walked = [...walk(lines, frontmatter)]
@@ -329,7 +341,36 @@ export function deckImageSources(raw: string): ImageSource[] {
   return [...frontmatterSources(raw), ...sources, ...htmlImageSources(raw), ...imageDefinitionSources(raw)].sort((a, b) => a.line - b.line || a.column - b.column)
 }
 
-const HTML_SRC_RE = /<[a-z][\w-]*\s[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi
+const HTML_TAG_RE = /<[a-z][\w-]*\s/gi
+const SRC_VALUE_RE = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi
+
+/** The first `src="…"` that each HTML tag of a line writes before its `>`, with the column of its value, in one pass over the line. */
+function htmlSources(prose: string): { value: string, column: number }[] {
+  const sources: { value: string, column: number }[] = []
+  const values = prose.matchAll(SRC_VALUE_RE)
+  let src = values.next()
+  let read = 0
+  let close = -1
+  for (const tag of prose.matchAll(HTML_TAG_RE)) {
+    const from = tag.index + tag[0].length
+    if (tag.index < read)
+      continue
+    while (!src.done && src.value.index < from)
+      src = values.next()
+    if (src.done)
+      break
+    if (close < from)
+      close = prose.indexOf('>', from)
+    if (close === -1)
+      close = prose.length
+    if (src.value.index > close)
+      continue
+    read = src.value.index + src.value[0].length
+    const value = src.value[1] ?? src.value[2]!
+    sources.push({ value, column: read - 1 - value.length })
+  }
+  return sources
+}
 
 /**
  * The relative paths of images that `deckImageSources` does not read, which
@@ -343,9 +384,7 @@ export function unreadImagePaths(raw: string): ImagePath[] {
   const local = (value: string) => classifyImageSource(value).kind === 'local'
   const read = new Set([...htmlImageSources(raw), ...imageDefinitionSources(raw)].map(source => `${source.line}:${source.column}`))
   for (const { line, prose } of proseLines(raw)) {
-    for (const match of prose.matchAll(HTML_SRC_RE)) {
-      const value = match[1] ?? match[2]!
-      const column = match.index + match[0].length - 1 - value.length
+    for (const { value, column } of htmlSources(prose)) {
       if (local(value) && !read.has(`${line}:${column}`))
         paths.push({ value, line, column, length: value.length })
     }
@@ -353,10 +392,11 @@ export function unreadImagePaths(raw: string): ImagePath[] {
     if (definition && local(definition.value) && !read.has(`${line}:${definition.column}`))
       paths.push({ value: definition.value, line, column: definition.column, length: definition.value.length })
   }
+  const lines = raw.split('\n')
   for (const group of groupedValues(raw)) {
     const media = blockMedia(group[0]!.tag, group)
     if (media?.type === 'iframe' && local(media.src.value)) {
-      const place = writtenPlace(raw.split('\n'), media.src) ?? media.src
+      const place = writtenPlace(lines, media.src) ?? media.src
       paths.push({ value: media.src.value, line: place.line, column: place.column, length: place.length })
     }
   }
