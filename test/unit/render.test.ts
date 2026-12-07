@@ -34,20 +34,21 @@ describe('embed sandbox', () => {
 describe('rebaseAssetUrls', () => {
   it('rebases root-absolute asset URLs to the bundle-relative prefix', () => {
     const html = '<img src="/images/x.png"><a href="/backgrounds/y.png"><img src="/pictograms/institutions/police.svg">'
-    expect(rebaseAssetUrls(html, '../..')).toBe(
+    expect(rebaseAssetUrls(html, '../..', [])).toBe(
       '<img src="../../images/x.png"><a href="../../backgrounds/y.png"><img src="../../pictograms/institutions/police.svg">',
     )
   })
 
-  it('covers data-preview-link (lightbox) and _storybook assets', () => {
+  it('covers data-preview-link (lightbox) and the directories of the bundle', () => {
     const html = '<a data-preview-link="/_storybook/iframe.html">'
-    expect(rebaseAssetUrls(html, '../..')).toBe(
+    expect(rebaseAssetUrls(html, '../..', [])).toBe(html)
+    expect(rebaseAssetUrls(html, '../..', ['_storybook'])).toBe(
       '<a data-preview-link="../../_storybook/iframe.html">',
     )
   })
 
   it('leaves non-asset and remote URLs untouched', () => {
     const html = '<a href="/slides/foo"><img src="https://cdn/x/images/z.png">'
-    expect(rebaseAssetUrls(html, '../..')).toBe(html)
+    expect(rebaseAssetUrls(html, '../..', [])).toBe(html)
   })
 })

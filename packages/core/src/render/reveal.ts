@@ -78,7 +78,6 @@ export const EMBED_FOCUS_POLICY = 'focus-without-user-activation \'none\'' as co
 // Directories whose root-absolute URLs a self-contained bundle rebases to a
 // location-relative prefix.
 const REBASEABLE_ASSET_DIRS = [
-  '_storybook',
   'vitrine',
   'fonts',
   ...DECK_ASSET_PREFIXES,
@@ -91,9 +90,9 @@ const REBASEABLE_ASSET_DIRS = [
 
 // Rebase root-absolute asset URLs (`="/images/x.png"` → `="<prefix>/images/x.png"`),
 // keyed on the path target not the attribute name, so src/href/data-preview-link
-// are all covered.
-export function rebaseAssetUrls(html: string, prefix: string): string {
-  const dirs = REBASEABLE_ASSET_DIRS.join('|')
+// are all covered. `bundleDirs` names the directories the bundle adds.
+export function rebaseAssetUrls(html: string, prefix: string, bundleDirs: readonly string[]): string {
+  const dirs = [...REBASEABLE_ASSET_DIRS, ...bundleDirs].join('|')
   const re = new RegExp(`(=")/((?:${dirs})/[^"]*)`, 'g')
   return html.replace(re, `$1${prefix}/$2`)
 }

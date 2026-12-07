@@ -33,7 +33,7 @@ The story of a Storybook is an extension: Lucas decided « Story dans l'extensio
 
 ## Consequences
 
-- The core reads the media references, the key and the checks of every extension through the same functions, and names no tool outside two places that `test/unit/core-story-free.test.ts` lists: the helpers of the freeze, which [issue 40](https://github.com/ShallowRed/vignettes/issues/40) rewrites, and the reading of the earlier form `:layout{story=…}`. In return, each process fills the register of the extensions when it starts: the Nuxt plugin and the Nitro plugin of each package, `registerKnownComponents` of the command line, and the scripts that read decks. A reader that runs before the register is filled sees the warning `layout-unknown-scheme`.
+- The core reads the media references, the key and the checks of every extension through the same functions, and names no tool outside the reading of the earlier form `:layout{story=…}`, which `test/unit/core-story-free.test.ts` lists. In return, each process fills the register of the extensions when it starts: the Nuxt plugin and the Nitro plugin of each package, `registerKnownComponents` of the command line, and the scripts that read decks. A reader that runs before the register is filled sees the warning `layout-unknown-scheme`.
 - A deck that cites a story renders on an instance without `@vignettes/storybook`, with the warning, and its slide shows no story.
 - The checks that read an address run in `vignettes check` and `vignettes push`. The editor and the publication by the server read no external address.
 - Before 2027-12-04, a data migration converts `:layout{story=…}` in the drafts and the published versions of each instance, through `ContentRewrites`, as 0019 requires for a form of wide reach.

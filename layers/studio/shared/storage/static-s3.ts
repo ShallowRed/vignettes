@@ -3,6 +3,7 @@
 // published frozen bundle loads. Its directories, the address of its objects
 // and their headers.
 import { DECK_ASSET_PREFIXES } from '@vignettes/core/deck-assets'
+import { BUNDLE_STORYBOOK_DIR } from '@vignettes/freeze/descriptor'
 
 /** The directory of `.output/public` that holds the build, and that of the fonts of @nuxt/fonts. */
 export const BUILD_DIR = '_nuxt'
@@ -86,7 +87,7 @@ export function unservedReferences(css: string): string[] {
 }
 
 /** The directories of a frozen bundle whose files its page loads, beside its `_nuxt/*.css`. */
-const LOADED_BUNDLE_DIRS = [FONTS_DIR, 'reveal', 'themes', '_storybook', ...DECK_ASSET_PREFIXES]
+const LOADED_BUNDLE_DIRS = [FONTS_DIR, 'reveal', 'themes', BUNDLE_STORYBOOK_DIR, ...DECK_ASSET_PREFIXES]
 
 /**
  * Whether a file of a frozen bundle goes to the static bucket when the bundle

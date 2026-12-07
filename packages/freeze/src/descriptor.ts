@@ -5,6 +5,9 @@
 
 import { isDeckSlug } from '@vignettes/core/deck'
 
+/** The directory of a bundle that holds its built Storybook. */
+export const BUNDLE_STORYBOOK_DIR = '_storybook'
+
 /** Minimal deck-entry shape a freeze needs (mirrors the server's directory entry). */
 export interface FreezeRegistryEntry {
   alias: string
