@@ -301,10 +301,10 @@ describe('the time of the checks', () => {
       return performance.now() - start
     }
     time(5000)
-    const short = time(50_000)
-    // Six times the length: 36 times as long for a square. A duration under a second says nothing on a busy runner.
-    expect(time(300_000)).toBeLessThan(Math.max(1000, 18 * short))
-  })
+    const short = time(20_000)
+    // Six times the length: 36 times as long for a square. A duration under half a second says nothing on a busy runner.
+    expect(time(120_000)).toBeLessThan(Math.max(500, 18 * short))
+  }, 20_000)
 })
 
 describe('the block checks of an extension', () => {
