@@ -30,6 +30,7 @@ const HEADS: Record<string, string[]> = {
   'an object and a list in flow style': ['sort: { y: x }', 'marks: [{ mark: barX, x: scripts }, { mark: text }]'],
   'an object and a list in block style': ['scale:', '  label: Score', '  grid: true', 'marks:', '  - mark: barX', '    x: scripts'],
   'a key written bound': ['":height": 300', '":size": { a: 1 }', '":list": [1, 2]', '":flag": true', '":none": null'],
+  'a number as a key, large or small': ['a.999999999: 1', 'b: { 2024: x }', 'c: { 0: x, 999999999: y }', '":d.999999999": 1', 'e: [1, [2, 3], { f: [], g.h: 1 }]', 'g.0.h: x', 'i.0: x', 'i.length: 999999999', 'j: [x]', 'j.length: 999999999'],
   'a nested prototype key': ['data: { "__proto__": { polluted: true }, ok: 1 }'],
   'a block scalar holding a block line and a fence': ['caption: |', '  ::Note', '  ```', '  ::'],
 }
@@ -38,6 +39,17 @@ describe('the YAML head of a block', () => {
   it.each(Object.entries(HEADS))('gives the props MDC gives: %s', async (_, head) => {
     const raw = deck('::Chart', '---', ...head, '---', 'Text', '::')
     expect(coreProps(raw)).toEqual(await mdcProps(raw))
+  })
+
+  // Without the patch of flat, `a`, `c` and `d` give a list of a billion cells.
+  it('reads a number as the key of an object, and keeps a list when a dotted key writes inside it', () => {
+    const head = ['a.999999999: 1', 'b: { 0: x, 50: y }', 'c.0: x', 'c.length: 999999999', 'd: [x, [y]]', 'd.length: 999999999']
+    expect(coreProps(deck('::Chart', '---', ...head, '---', 'Text', '::'))).toEqual({
+      ':a': '{"999999999":1}',
+      ':b': '{"0":"x","50":"y"}',
+      ':c': '{"0":"x","length":999999999}',
+      ':d': '["x",["y"]]',
+    })
   })
 
   it('keeps for the checks an event attribute that MDC leaves out', async () => {
