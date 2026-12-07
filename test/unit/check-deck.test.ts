@@ -1,6 +1,6 @@
 import type { CheckedBlock, DeckProblem } from '@vignettes/core/deck'
 import { readdirSync, readFileSync } from 'node:fs'
-import { BLOCKING_CODES, blockingProblems, checkDeck, checkDeckFiles, checkDeckWrite, componentMentions, deckCheckProblems, deckCheckRequests, DeckWriteError, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, parserIdFor, prepareDeckWrite, PROBLEM_CODES, problemCode, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, splitFrontmatter, writtenComponentNames } from '@vignettes/core/deck'
+import { BLOCKING_CODES, blockingProblems, checkDeck, checkDeckFiles, checkDeckWrite, componentMentions, deckCheckProblems, deckCheckRequests, deckImageSources, DeckWriteError, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, parserIdFor, prepareDeckWrite, PROBLEM_CODES, problemCode, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, splitFrontmatter, writtenComponentNames } from '@vignettes/core/deck'
 import { MAX_MEDIA_BYTES } from '@vignettes/core/media'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
@@ -268,6 +268,43 @@ describe('the problems that block a publication', () => {
     for (const problem of errors)
       expect(BLOCKING_CODES).toContain(problemCode(problem))
   })
+})
+
+describe('the time of the checks', () => {
+  // Forms that a backtracking reader reads again at every repetition, with the text before and after them.
+  it.each([
+    ['![', '', ''],
+    ['[', '', ''],
+    ['\\[', '', ''],
+    ['`', 'a ', ''],
+    [' :a[', '', ''],
+    ['{a}', '', ''],
+    [' :a{', '', ''],
+    [' :a{', '', '}'],
+    [' :a{b="c"}', '', ''],
+    ['\\"', ':a{', '}'],
+    ['<img ', '', ''],
+    ['<a ', '', ''],
+    ['::FullScreenImage{src="a.png"}\n::\n\n---\n\n', '', ''],
+    [':layout{story="a"}\n', '', ''],
+    ['::a\n', '', ':::\n'.repeat(75_000)],
+    ['\n---\na', '', ''],
+    ['![a][b]\n\n[b]: c.png\n\n---\n\n', '', ''],
+  ])('grows as the length of a text that repeats %j', (form, before, after) => {
+    const time = (length: number) => {
+      const end = after.length > 1 ? after.slice(0, length) : after
+      const raw = `---\ntitle: A\n---\n\n${before}${form.repeat(length / form.length)}${end}\n`
+      const start = performance.now()
+      checkDeck(raw)
+      deckImageSources(raw)
+      checkDeckFiles(raw, new Map())
+      return performance.now() - start
+    }
+    time(5000)
+    const short = time(20_000)
+    // Six times the length: 36 times as long for a square. A duration under half a second says nothing on a busy runner.
+    expect(time(120_000)).toBeLessThan(Math.max(500, 18 * short))
+  }, 20_000)
 })
 
 describe('the block checks of an extension', () => {

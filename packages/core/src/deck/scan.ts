@@ -119,6 +119,8 @@ function indentedFence(lines: readonly string[], index: number): { ticks: string
 /** Reads the lines from `from` on, following fenced code and the MDC blocks. */
 export function* walk(lines: string[], from: number): Generator<WalkedLine> {
   const open: OpenBlock[] = []
+  // The open blocks, by their number of colons.
+  const openByColons = new Map<number, number>()
   let fence: string | undefined
   // The column the lines of the fenced code are read from, and the line before which an indented fence has no end.
   let fenceColumn = 0
@@ -167,13 +169,19 @@ export function* walk(lines: string[], from: number): Generator<WalkedLine> {
       edge = 'open'
     }
     else if (close && open.length) {
-      const at = open.map(block => block.colons.length).lastIndexOf(close[1]!.length)
-      if (at !== -1)
-        open.length = at
+      const colons = close[1]!.length
+      // The count spares a search among thousands of open blocks for a line that closes none.
+      while (openByColons.get(colons)) {
+        const { length } = open.pop()!.colons
+        openByColons.set(length, openByColons.get(length)! - 1)
+        if (length === colons)
+          break
+      }
     }
     else if (name) {
       open.push({ name: name[3]!, colons: name[2]!, line: index + 1, column: name[1]!.length, length: name[2]!.length + name[3]!.length })
       opened = name[1]!.length
+      openByColons.set(name[2]!.length, (openByColons.get(name[2]!.length) ?? 0) + 1)
     }
     yield { index, text, code, ...(edge && { fence: edge }), nested, open }
   }
@@ -224,7 +232,32 @@ export function scan(lines: string[], from: number): ScannedLine[] {
   return scanned
 }
 
-const INLINE_CODE_RE = /(`+)[^`]+\1/g
+/**
+ * The line with its inline code blanked, so the columns stay those of the
+ * source. As in Markdown, a run of backticks opens code that the next run of
+ * the same length closes.
+ */
+function withoutInlineCode(text: string): string {
+  const runs = [...text.matchAll(/`+/g)].map(run => ({ from: run.index, to: run.index + run[0].length, length: run[0].length }))
+  const nextRun = new Map<number, number>()
+  const closing = runs.map(() => -1)
+  for (let index = runs.length - 1; index >= 0; index--) {
+    closing[index] = nextRun.get(runs[index]!.length) ?? -1
+    nextRun.set(runs[index]!.length, index)
+  }
+  const parts: string[] = []
+  let read = 0
+  for (let index = 0; index < runs.length; index++) {
+    if (closing[index] === -1)
+      continue
+    const { from } = runs[index]!
+    index = closing[index]!
+    const { to } = runs[index]!
+    parts.push(text.slice(read, from), ' '.repeat(to - from))
+    read = to
+  }
+  return parts.length ? parts.join('') + text.slice(read) : text
+}
 
 /**
  * The lines of a deck outside the frontmatter, fenced code and the YAML heads of the blocks, with inline code
@@ -233,7 +266,7 @@ const INLINE_CODE_RE = /(`+)[^`]+\1/g
 export function* proseLines(raw: string): Generator<{ line: number, prose: string }> {
   for (const { index, text, code, yaml } of walk(raw.split('\n'), frontmatterLineCount(raw))) {
     if (!code && !yaml)
-      yield { line: index + 1, prose: text.replace(INLINE_CODE_RE, inline => ' '.repeat(inline.length)) }
+      yield { line: index + 1, prose: withoutInlineCode(text) }
   }
 }
 

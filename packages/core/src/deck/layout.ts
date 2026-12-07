@@ -9,6 +9,7 @@ import { componentKey, deckComponentNamed, deckComponents } from './components.t
 import { componentGroups, parseMediaReference } from './extensions.ts'
 import { valueMentions, valuePlace } from './mentions.ts'
 import { ATX_RE, BLOCK_CLOSE_RE, blockAttributes, COMPONENT_LINE_RE, MARKDOWN_IMAGE_LINE_RE, proseLines, walk } from './scan.ts'
+import { lineStarts } from './text-edits.ts'
 
 /**
  * The settings of `:layout`, as data: the attributes an author writes, the
@@ -605,17 +606,17 @@ export function layoutAnnotationValues(annotation: LayoutAnnotation): Record<str
 /**
  * The change that writes `source` in place of an annotation of `raw`. An empty
  * `source` removes the annotation, and the annotation alone on its line goes
- * with its line and the blank line after it.
+ * with its line and the blank line after it. `starts` are the `lineStarts` of `raw`.
  */
-export function layoutAnnotationChange(raw: string, annotation: LayoutAnnotation, source: string): TextChange {
-  const lines = raw.split('\n')
-  const lineFrom = lines.slice(0, annotation.line - 1).reduce((offset, line) => offset + line.length + 1, 0)
-  const text = lines[annotation.line - 1]!
+export function layoutAnnotationChange(raw: string, annotation: LayoutAnnotation, source: string, starts = lineStarts(raw)): TextChange {
+  const lineAt = (line: number) => starts[line - 1] === undefined ? undefined : raw.slice(starts[line - 1], starts[line] === undefined ? raw.length : starts[line] - 1)
+  const lineFrom = starts[annotation.line - 1]!
+  const text = lineAt(annotation.line)!
   const from = lineFrom + annotation.column
   const to = from + annotation.length
   if (source || text.trim() !== raw.slice(from, to))
     return { from, to, insert: source }
-  const next = lines[annotation.line]
+  const next = lineAt(annotation.line + 1)
   const end = lineFrom + text.length + (next !== undefined && !next.trim() ? next.length + 1 : 0)
   return { from: lineFrom, to: Math.min(end + 1, raw.length), insert: '' }
 }

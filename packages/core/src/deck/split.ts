@@ -104,9 +104,8 @@ interface Range { start: number, end: number }
 function splitAt(scanned: ScannedLine[], range: Range, separator: string): Range[] {
   const parts: Range[] = []
   let start = range.start
-  for (const line of scanned) {
-    if (line.index < range.start || line.index >= range.end)
-      continue
+  const first = scanned[0]?.index ?? 0
+  for (const line of scanned.slice(range.start - first, range.end - first)) {
     if (line.kind !== 'nested' && line.text === separator) {
       parts.push({ start, end: line.index })
       start = line.index + 1
@@ -149,6 +148,20 @@ export function splitSlides(raw: string, parser: ParserId): readonly SlideSource
     : headingSlides(lines, scanned)
   lastCut = { raw, parser, slides }
   return slides
+}
+
+/** The rank of the slide that holds the 1-based `line`, -1 before the first one. */
+export function slideIndexAt(slides: readonly SlideSource[], line: number): number {
+  let from = 0
+  let to = slides.length
+  while (from < to) {
+    const middle = (from + to) >> 1
+    if (slides[middle]!.startLine <= line)
+      from = middle + 1
+    else
+      to = middle
+  }
+  return from - 1
 }
 
 /** A slide's position, first source line and separator line, for the editor and the catalog. */

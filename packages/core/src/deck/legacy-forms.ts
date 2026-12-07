@@ -5,7 +5,7 @@ import { frontmatterLineCount, splitFrontmatter } from './frontmatter.ts'
 import { layoutAnnotationChange, layoutAnnotations, layoutAnnotationValues, layoutSource, LEGACY_REFERENCE_ATTRIBUTES, legacyComponentLayout, legacyComponentName, readLayout, writtenAttributes } from './layout.ts'
 import { parserIdFor } from './parser.ts'
 import { COMPONENT_LINE_RE, walk } from './scan.ts'
-import { splitSlides } from './split.ts'
+import { slideIndexAt, splitSlides } from './split.ts'
 import { applyTextChanges, lineStarts } from './text-edits.ts'
 
 /**
@@ -231,12 +231,13 @@ function frontmatterMentions(raw: string): LegacyMention[] {
  * annotation.
  */
 function layoutFormMentions(raw: string): LegacyMention[] {
+  const starts = lineStarts(raw)
   return layoutAnnotations(raw).flatMap((annotation) => {
     const values = layoutAnnotationValues(annotation)
     const legacy = readLayout(values).issues.filter(issue => issue.kind === 'legacy').map(issue => issue.attribute)
     if (!legacy.length)
       return []
-    const changes = [layoutAnnotationChange(raw, annotation, layoutSource(values))]
+    const changes = [layoutAnnotationChange(raw, annotation, layoutSource(values), starts)]
     const mentions: LegacyMention[] = []
     if (legacy.some(attribute => !Object.hasOwn(LEGACY_REFERENCE_ATTRIBUTES, attribute)))
       mentions.push({ form: 'layout', line: annotation.line, column: annotation.column, length: annotation.length, changes })
@@ -282,7 +283,7 @@ function componentFormMentions(raw: string): LegacyMention[] {
   const starts = lineStarts(raw)
   const parser = parserIdFor(splitFrontmatter(raw).data)
   const slides = splitSlides(raw, parser)
-  const slideOf = (line: number) => slides.findLastIndex(slide => slide.startLine <= line)
+  const slideOf = (line: number) => slideIndexAt(slides, line)
   const annotated = new Set(layoutAnnotations(raw).map(annotation => slideOf(annotation.line)))
   const laidOut = new Set<number>()
   const blocks: { form: ComponentFormId, opening: number, closing?: number, column: number, length: number }[] = []
@@ -295,6 +296,16 @@ function componentFormMentions(raw: string): LegacyMention[] {
     if (form)
       blocks.push({ form, opening: index, column: opened!.column, length: opened!.length })
   }
+  // Reads the changed slide with the next one, whose first line may join its
+  // last, after a title slide and a section as in the deck.
+  const keepsCut = (slide: number, changes: readonly TextChange[]) => {
+    const from = starts[slides[slide]!.startLine - 1]!
+    const to = starts[(slides[slide + 2]?.startLine ?? Infinity) - 1] ?? raw.length
+    const before = slide > 0 && parser === 'heading' ? '# A\n\n## B\n\nText\n\n' : ''
+    const text = raw.slice(from, to)
+    const changed = applyTextChanges(text, changes.map(change => ({ ...change, from: change.from - from, to: change.to - from })))
+    return splitSlides(before + changed, parser).length === splitSlides(before + text, parser).length
+  }
   return blocks.map(({ form, opening, closing, column, length }) => {
     const mention = { form, line: opening + 1, column, length }
     const slide = slideOf(opening + 1)
@@ -303,7 +314,6 @@ function componentFormMentions(raw: string): LegacyMention[] {
     if (closing === undefined || !first || annotated.has(slide))
       return { ...mention, changes: [] }
     const changes = componentFormChanges(lines, starts, opening, closing)
-    const cut = changes.length && splitSlides(applyTextChanges(raw, changes), parser).length === slides.length
-    return { ...mention, changes: cut ? changes : [] }
+    return { ...mention, changes: changes.length && keepsCut(slide, changes) ? changes : [] }
   })
 }
