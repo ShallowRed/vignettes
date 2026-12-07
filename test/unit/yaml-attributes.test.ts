@@ -123,6 +123,18 @@ describe('the check of a YAML head', () => {
     expect(problems(deck('::Quote{author="Ada"}', '---', 'author: Grace', '---', 'Text', '::'))).toEqual([['component-attribute', 'warning', 7, 'duplicate']])
   })
 
+  it.each([
+    ['an alias without its anchor', ['role: A', 'author: *a'], 10, 8],
+    ['an alias inside its own anchor, after another alias', ['x: &x 1', 'y: *x', 'author: &a [*a]'], 11, 12],
+    ['a value without a text', ['role: A', '":author": { toString: 1 }'], 10, 0],
+    ['a value without a text under a dotted key', ['role: A', '":author.toString": 1'], 10, 0],
+    ['an alias that repeats too many values', ['a: &a [x, x, x, x, x, x, x, x, x, x]', 'b: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a, *a]', 'c: [*b, *b, *b, *b, *b, *b, *b, *b, *b, *b, *b]'], 10, 7],
+  ])('reports %s, on which MDC throws', async (_, head, line, column) => {
+    const raw = deck('::Quote', '---', ...head, '---', 'Text', '::')
+    await expect(parseMarkdown(raw)).rejects.toThrow()
+    expect(checkDeck(raw).filter(problem => problem.severity === 'error')).toEqual([expect.objectContaining({ check: 'malformed', reason: 'yaml', line, column })])
+  })
+
   it('reports a head that YAML cannot read, and one left open', () => {
     expect(problems(deck('::Quote', '---', 'author: [Ada', '---', 'Text', '::'))).toContainEqual(['malformed', 'error', 9, 'yaml'])
     // The head takes in the rest of the text, the closing line of the block included.
