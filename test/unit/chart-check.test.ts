@@ -61,5 +61,5 @@ describe('the check of the charts', () => {
     for (let count = 0; count < 400; count++)
       check(Array.from({ length: 50 }).fill({ ...mark, x: '$panel' }), Array.from({ length: 100 }).fill({ field: 'b' }), `a,b\n${'x,1\n'.repeat(50)}`)
     expect(performance.now() - start).toBeLessThan(8000)
-  }, 20_000)
+  })
 })
