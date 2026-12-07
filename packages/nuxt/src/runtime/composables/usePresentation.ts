@@ -1,10 +1,10 @@
 import type { ParseOptions } from '@vignettes/core/deck'
 import type { PresentationData } from '../types/presentation.ts'
 import { useAsyncData, useRequestFetch } from '#imports'
-import { parseMarkdown } from '@nuxtjs/mdc/runtime'
 import { frontmatterSource, parserIdFor, splitFrontmatter } from '@vignettes/core/deck'
 import { themedReveal } from '@vignettes/core/theme'
 import { defaultMetadata } from '../config/presentation.ts'
+import { parseSettled } from '../utils/settled-parse.ts'
 import { PARSERS } from '../utils/slide-ast.ts'
 
 /**
@@ -19,7 +19,7 @@ export async function buildPresentationData(
 ): Promise<PresentationData> {
   // MDC reads the metadata from the frontmatter alone, and takes the title from
   // the first heading of the body when the frontmatter names none.
-  const ast = await parseMarkdown(splitFrontmatter(raw).data.title ? frontmatterSource(raw) : raw)
+  const ast = await parseSettled(splitFrontmatter(raw).data.title ? frontmatterSource(raw) : raw)
   const metadata = {
     ...defaultMetadata(),
     ...(ast.data || {}),

@@ -2,7 +2,6 @@
 
 import type { MDCParserResult } from '@nuxtjs/mdc'
 import type { DeckParser, ParseOptions, Slide, SlideSource } from '@vignettes/core/deck'
-import { parseMarkdown } from '@nuxtjs/mdc/runtime'
 import {
   BACKGROUND_ANNOTATION_TAG,
   fullSlideComponentNames,
@@ -14,6 +13,7 @@ import {
   splitSlides,
   STRIPPED_ANNOTATION_TAGS,
 } from '@vignettes/core/deck'
+import { parseSettled } from './settled-parse.ts'
 import { safeNodes } from './slide-rendering.ts'
 import { writeSourcePositions } from './source-positions.ts'
 
@@ -36,7 +36,7 @@ function remarkRewrittenComponentTags() {
 }
 
 function parseDeckMarkdown(md: string, keepPosition = false): Promise<MDCParserResult> {
-  return parseMarkdown(md, {
+  return parseSettled(md, {
     remark: { plugins: { 'rewritten-component-tags': { instance: remarkRewrittenComponentTags } } },
     keepPosition,
   })
