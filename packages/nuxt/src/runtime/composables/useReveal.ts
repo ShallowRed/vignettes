@@ -130,9 +130,21 @@ export function useReveal(
   }
 
   // Call after dynamically adding/removing slides or content.
+  //
+  // Reveal gives each slide its state (`past`, `present`, `future`) when it
+  // opens a slide, and its `sync()` keeps the states it finds. A slide whose
+  // text changes is rendered as a new section, without state: it shows over the
+  // slide on screen, or in its place while Reveal holds the section that left
+  // the document. Reveal opens the slide at the same indices, which gives every
+  // section its state and makes the section at these indices the current slide.
   function sync() {
-    if (revealInstance) {
-      revealInstance.sync()
+    if (!revealInstance)
+      return
+    revealInstance.sync()
+    const unplaced = revealInstance.getSlidesElement().querySelector(':scope > section:not(.past, .present, .future)')
+    if (unplaced || revealInstance.getCurrentSlide()?.isConnected === false) {
+      const { h, v } = revealInstance.getIndices()
+      revealInstance.slide(h, v)
     }
   }
 
