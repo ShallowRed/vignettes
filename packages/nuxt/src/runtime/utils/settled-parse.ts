@@ -1,5 +1,6 @@
 import type { MDCParserResult } from '@nuxtjs/mdc'
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
+import { PARAGRAPH_BRACKET_LIMIT, slowParagraph } from '@vignettes/core/deck'
 
 type ParseOptions = Omit<NonNullable<Parameters<typeof parseMarkdown>[1]>, 'configs'>
 
@@ -26,8 +27,16 @@ function keepCompilerError(this: any) {
   }
 }
 
-/** `parseMarkdown` of MDC, whose promise always ends: an error of the compiler rejects it. */
+/**
+ * `parseMarkdown` of MDC, whose promise always ends: an error of the compiler
+ * rejects it. So does a text that holds, between two empty lines, more closing
+ * brackets than `PARAGRAPH_BRACKET_LIMIT`: the parser would read it for
+ * seconds or minutes, and the text is refused before the parse.
+ */
 export async function parseSettled(markdown: string, options: ParseOptions = {}): Promise<MDCParserResult> {
+  const slow = slowParagraph(markdown)
+  if (slow)
+    throw new Error(`The lines from line ${slow.line} to the next empty line hold more than ${PARAGRAPH_BRACKET_LIMIT} closing brackets: they cannot be read.`)
   const parsed = await parseMarkdown(markdown, { ...options, configs: [{ unified: { post: processor => processor.use(keepCompilerError) } }] })
   const { failure } = parsed.body as Compiled['body']
   if (failure)
