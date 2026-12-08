@@ -1,6 +1,7 @@
 import type { MDCRoot } from '@nuxtjs/mdc'
 import type { SlideRange } from '@vignettes/core/deck'
 import type { PresentationData, Slide } from '../types/presentation.ts'
+import { slideIndexAt } from '@vignettes/core/deck'
 import { knownComponentNames, unknownComponents } from './slide-rendering.ts'
 
 /**
@@ -24,13 +25,7 @@ export function unknownDeckComponents(data: PresentationData): string[] {
 
 /** Reveal indices for the slide containing `line` (1-based), clamped to range. */
 export function slideAtLine(ranges: SlideRange[], line: number): { h: number, v: number } {
-  let found = ranges[0] ?? { h: 0, v: 0 }
-  for (const r of ranges) {
-    if (r.startLine <= line)
-      found = r
-    else
-      break
-  }
+  const found = ranges[Math.max(slideIndexAt(ranges, line), 0)] ?? { h: 0, v: 0 }
   return { h: found.h, v: found.v }
 }
 

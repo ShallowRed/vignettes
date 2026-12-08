@@ -100,6 +100,19 @@ describe('slideRanges — degenerate input', () => {
   })
 })
 
+describe('slideAtLine, first and last slide', () => {
+  const ranges = [{ startLine: 4, h: 0, v: 0 }, { startLine: 6, h: 1, v: 0 }, { startLine: 9, h: 1, v: 1 }]
+
+  it('gives the first slide for a line before it', () => {
+    expect(slideAtLine(ranges, 1)).toEqual({ h: 0, v: 0 })
+    expect(slideAtLine(ranges, 3)).toEqual({ h: 0, v: 0 })
+  })
+
+  it('gives the last slide for a line after the last one starts', () => {
+    expect(slideAtLine(ranges, 99)).toEqual({ h: 1, v: 1 })
+  })
+})
+
 describe('slidePlace', () => {
   it('finds a slide among the sections and their vertical slides, by identity', () => {
     const [first, second, third] = [{ body: 1 }, { body: 2 }, { body: 3 }]
@@ -163,6 +176,10 @@ describe('fragmentAtLine', () => {
   ].join('\n')
   const ranges = slideRanges(deck, 'separator')
   const at = (line: number) => fragmentAtLine(deck, ranges, line)
+
+  it('is -1 on a line of the frontmatter, before the first slide', () => {
+    expect(at(2)).toBe(-1)
+  })
 
   it('is -1 before the first fragment and on the container line', () => {
     expect(at(4)).toBe(-1)

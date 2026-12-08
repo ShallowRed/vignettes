@@ -151,7 +151,7 @@ export function splitSlides(raw: string, parser: ParserId): readonly SlideSource
 }
 
 /** The rank of the slide that holds the 1-based `line`, -1 before the first one. */
-export function slideIndexAt(slides: readonly SlideSource[], line: number): number {
+export function slideIndexAt(slides: readonly Pick<SlideSource, 'startLine'>[], line: number): number {
   let from = 0
   let to = slides.length
   while (from < to) {
