@@ -49,3 +49,30 @@ test('a slide drawn again keeps its place while the preview stays on its slide',
   await expect(page.locator('.reveal .slides section', { hasText: `Quatre ${mark}` })).toBeHidden()
   await expect(slide.locator('h2')).toContainText('Page intégrée')
 })
+
+test('the list of problems places on its line an alias of a YAML head, which the render refuses', async ({ page }) => {
+  await signInAsEditor(page)
+  await page.goto(`${STUDIO}/edit/cadres`)
+  const end = page.locator('.cm-line', { hasText: '## Fin' })
+  await end.click()
+  await page.keyboard.press('End')
+  for (const line of ['', '::Columns', '---', 'first: &a Ventes', 'other: *a', '---', 'Texte', '::']) {
+    await page.keyboard.press('Enter')
+    await page.keyboard.type(line)
+    // Closes the list of suggestions, which would take the Enter key.
+    await page.keyboard.press('Escape')
+  }
+
+  const lines = await page.locator('.cm-line').allTextContents()
+  const alias = lines.indexOf('other: *a') + 1
+  const issues = page.getByRole('list', { name: 'Problems in the text' })
+  await expect(issues).toContainText('The preview shows the last readable version')
+  await expect(issues.getByRole('button', { name: `Line ${alias}: attributes of “Columns” to fix` })).toBeVisible()
+
+  // The deck the other cases open stays readable.
+  for (let row = 0; row < 8; row++)
+    await page.keyboard.press('Shift+ArrowUp')
+  await page.keyboard.press('Shift+End')
+  await page.keyboard.press('Backspace')
+  await expect(page.getByText('The preview shows the last readable version')).toBeHidden()
+})
