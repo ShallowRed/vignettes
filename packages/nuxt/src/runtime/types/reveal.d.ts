@@ -17,6 +17,7 @@ declare module 'reveal.js' {
     slide: (h: number, v?: number, f?: number) => void
     getIndices: () => { h: number, v: number, f?: number }
     getCurrentSlide: () => HTMLElement | undefined
+    startEmbeddedContent: () => void
     getConfig: () => Record<string, unknown>
     getComputedSlideSize: () => { width: number, height: number }
     getRevealElement: () => HTMLElement

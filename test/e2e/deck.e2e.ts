@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
 
 const DECK = '/slides/composants'
 const SCREENS_DECK = '/slides/ecrans'
@@ -168,17 +169,7 @@ test('the enlarge button opens a Mermaid diagram on a click and on Enter', async
   await expect(page).toHaveURL(/#\/mermaid$/)
 })
 
-// The page framed on the sixth slide of the fixture deck.
 const FRAMES_DECK = '/slides/cadres'
-const FRAMED_PAGE = 'http://127.0.0.1:3210/page-integree.html'
-async function serveFramedPage(page: Page) {
-  const served = { count: 0 }
-  await page.route(FRAMED_PAGE, (route) => {
-    served.count++
-    return route.fulfill({ contentType: 'text/html', body: '<p>Page intégrée</p>' })
-  })
-  return served
-}
 
 test('a frame loads when its slide is shown', async ({ page }) => {
   await serveFramedPage(page)

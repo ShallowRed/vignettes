@@ -23,7 +23,7 @@ export function useReveal(
 ) {
   let revealInstance: RevealApi | null = null
   let overlayObserver: MutationObserver | null = null
-  let fragmentObserver: MutationObserver | null = null
+  let lateContentObserver: MutationObserver | null = null
   // One listener per deck, so the teardown of one deck leaves the others theirs.
   const refuseMessage = (event: MessageEvent) => refuseForeignMessage(event)
 
@@ -70,12 +70,29 @@ export function useReveal(
       .forEach((element: Element) => element.classList.add('visible'))
   }
 
-  function observeFragments() {
+  // Reveal loads the frames of a slide from their `data-src` when it opens the
+  // slide. The body of a slide mounts after its section (`MDCRenderer` has an
+  // async setup), so a frame of a slide rendered again on screen appears after
+  // the host has synced Reveal: Reveal starts the content of the slide again.
+  function startLateFrames(records: MutationRecord[]) {
+    const slide = revealInstance?.getCurrentSlide()
+    if (!slide)
+      return
+    const isLateFrame = (node: Node) => node instanceof Element && slide.contains(node)
+      && (node.matches('iframe[data-src]') || node.querySelector('iframe[data-src]') !== null)
+    if (records.some(record => [...record.addedNodes].some(isLateFrame)))
+      revealInstance?.startEmbeddedContent()
+  }
+
+  function observeLateContent() {
     const slides = revealInstance?.getSlidesElement()
     if (!slides)
       return
-    fragmentObserver = new MutationObserver(showLateFragments)
-    fragmentObserver.observe(slides, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
+    lateContentObserver = new MutationObserver((records) => {
+      showLateFragments()
+      startLateFrames(records)
+    })
+    lateContentObserver.observe(slides, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
     showLateFragments()
   }
 
@@ -107,7 +124,7 @@ export function useReveal(
     revealInstance.sync()
 
     observeOverlays()
-    observeFragments()
+    observeLateContent()
 
     return revealInstance
   }
@@ -130,9 +147,9 @@ export function useReveal(
       overlayObserver.disconnect()
       overlayObserver = null
     }
-    if (fragmentObserver) {
-      fragmentObserver.disconnect()
-      fragmentObserver = null
+    if (lateContentObserver) {
+      lateContentObserver.disconnect()
+      lateContentObserver = null
     }
     if (revealInstance) {
       revealInstance.destroy()
