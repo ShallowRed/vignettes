@@ -1,7 +1,7 @@
-import type { Page } from '@playwright/test'
 import type { AddressInfo } from 'node:net'
-import type { CliCase, SeededToken } from './fixtures/cli-cases.ts'
+import type { CliCase } from './fixtures/cli-cases.ts'
 import type { Relay } from './fixtures/cli-relay.ts'
+import type { Server } from './fixtures/servers.ts'
 import { Buffer } from 'node:buffer'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -13,30 +13,20 @@ import process from 'node:process'
 import { expect, test } from '@playwright/test'
 import { mediaName } from '@vignettes/core/media'
 import { applyRemoteRepublish, planRemoteRepublish } from '../../scripts/lib/remote-republish.ts'
-import { CLI_FOLDER, tokensFile } from './fixtures/cli-cases.ts'
+import { CLI_FOLDER } from './fixtures/cli-cases.ts'
 import { startRelay, writes } from './fixtures/cli-relay.ts'
+import { SERVERS, signInAsEditor, STUDIO, token } from './fixtures/servers.ts'
 
 // The command line against the servers of playwright.config.ts, through a
 // relay that counts the requests of each token and can cut an answer. Each case
 // has its own token, drawn at random by fixtures/cli-seed.ts at each run.
 
 const CLI = resolve('packages/cli/src/cli.ts')
-const SERVERS = {
-  first: { port: 3210, host: 'localhost:3210', database: '.data/e2e-pglite' },
-  origins: { port: 3211, host: 'app.localhost:3211', database: '.data/e2e-origins-pglite' },
-} as const
-type Server = keyof typeof SERVERS
-const STUDIO = 'http://app.localhost:3211'
 const CONTENT_TOKEN = 'e2e-content-token-not-a-secret-0000'
 const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'))
 // A server kept between two runs, or a retry, holds the decks of the earlier run.
 const RUN = randomBytes(3).toString('hex')
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>\n'
-
-function token(server: Server, name: CliCase): string {
-  const seeded = JSON.parse(readFileSync(tokensFile(SERVERS[server].database), 'utf8')) as Record<string, SeededToken>
-  return seeded[name]!.secret
-}
 
 interface Run {
   status: number | null
@@ -119,19 +109,6 @@ const deck = (title: string, body: string, front = '') => `---\ntitle: ${title}\
 
 /** The writes the relay passed on, as `METHOD path`. */
 const writesOf = (relay: Relay, from = 0) => relay.requests.slice(from).filter(request => request.method !== 'GET').map(request => `${request.method} ${request.path}`)
-
-/** Opens the studio of the second server as the persona `editor`, of a global role, through the owner token. */
-async function signInAsEditor(page: Page, owner: string) {
-  await page.goto(`${STUDIO}/login`)
-  const answered = await page.evaluate(token => fetch('/auth/recette', {
-    method: 'POST',
-    headers: { 'authorization': `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ as: 'editor' }),
-    // The redirection after the sign-in would carry the token to a page.
-    redirect: 'manual',
-  }).then(response => response.type), owner)
-  expect(answered).toBe('opaqueredirect')
-}
 
 async function textOf(c: Case, slug: string, draft = false) {
   const response = await c.owner('GET', `/api/presentations/${slug}/markdown${draft ? '?draft' : ''}`)
@@ -250,7 +227,7 @@ test.describe('vignettes push', () => {
       const published = (await textOf(c, `cli-upload-${RUN}`))!
       const names = [...published.matchAll(/\/media\/[0-9a-f]{32}\.png/g)].map(match => match[0])
       expect(names).toHaveLength(1)
-      await signInAsEditor(page, token('origins', 'owner'))
+      await signInAsEditor(page)
       for (const name of names) {
         const response = await page.goto(`${STUDIO}${name}`)
         expect(response!.status()).toBe(200)
@@ -436,7 +413,7 @@ test.describe('vignettes push', () => {
     try {
       c.write(`cli-live-${RUN}.md`, deck('Live', 'One.'))
       expect((await c.push([`cli-live-${RUN}.md`])).document.results[0]!.action).toBe('created')
-      await signInAsEditor(page, token('origins', 'owner'))
+      await signInAsEditor(page)
       const socket = page.waitForEvent('websocket')
       await page.goto(`${STUDIO}/edit/cli-live-${RUN}`)
       await (await socket).waitForEvent('framereceived')
