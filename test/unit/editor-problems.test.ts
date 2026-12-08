@@ -65,6 +65,20 @@ describe('frontmatterProblems', () => {
     ])
   })
 
+  it('marks the line where the YAML stops', () => {
+    const state = EditorState.create({ doc: '---\ntitle: T\nlist: [a, b\nlang: fr\n---\n# T' })
+    const problems = frontmatterProblems(state, (key: string, params?: unknown) => params ? `${key} ${JSON.stringify(params)}` : key)
+    expect(problems.map(({ from, to, message, short }) => [state.sliceDoc(from, to), message, short])).toEqual([
+      ['lang: fr', 'editor.frontmatter.invalidYaml', 'editor.frontmatter.invalidYamlShort {"line":4}'],
+    ])
+  })
+
+  it('asks to quote an alias, which the deck refuses', () => {
+    const state = EditorState.create({ doc: '---\nlogo: &l a.png\nicon: *l\n---\n# T' })
+    const problems = frontmatterProblems(state, (key: string, params?: unknown) => params ? `${key} ${JSON.stringify(params)}` : key)
+    expect(problems.map(({ from, to, short }) => [state.sliceDoc(from, to), short])).toEqual([['icon: *l', 'editor.frontmatter.quoteValueShort {"line":3}']])
+  })
+
   it('marks a heading inside a header whose closing line is missing', () => {
     for (const doc of ['---\ntitle: T\ntheme: dsfr\n\n# Titre\n\n---\n## Section', '---\ntitle: T\n\n# Titre\n\nObjectif : réduire les délais\n\n---\n## Section']) {
       const state = EditorState.create({ doc })

@@ -6,9 +6,8 @@ import type { LineProblem, Problem } from './editor-problems'
 import { snippetCompletion } from '@codemirror/autocomplete'
 import { EditorState } from '@codemirror/state'
 import { Decoration, hoverTooltip, ViewPlugin } from '@codemirror/view'
-import { DECK_FILE_EXPECTED_TYPES, DECK_URL_MESSAGE, deckMetaSchema, frontmatterEmbedKeys, frontmatterKeyLines, frontmatterLineCount, headerKeys, inLanguage, isFrontmatterUnclosed, isRefusedEmbedUrl, LEGACY_FRONTMATTER_KEYS, RevealConfigSchema, splitFrontmatter, unclosedFrontmatterLine, YAML_OPTIONS } from '@vignettes/core/deck'
+import { DECK_FILE_EXPECTED_TYPES, DECK_URL_MESSAGE, deckMetaSchema, frontmatterEmbedKeys, frontmatterKeyLines, frontmatterLineCount, headerKeys, inLanguage, isFrontmatterUnclosed, isRefusedEmbedUrl, LEGACY_FRONTMATTER_KEYS, RevealConfigSchema, splitFrontmatter, unclosedFrontmatterLine } from '@vignettes/core/deck'
 import { isKnownTheme, knownThemes, resolveThemeName } from '@vignettes/core/theme'
-import { load, YAMLException } from 'js-yaml'
 import { DOCS_SECTIONS, frontmatterKeyDescription, frontmatterKeys } from '../config/editor-reference'
 import { problemMarks, problemMessage } from './editor-problems'
 import { docsLink, referenceCard } from './editor-tooltip'
@@ -164,27 +163,21 @@ export function frontmatterProblems(state: EditorState, t: Translate, staleTheme
   if (!end)
     return []
   const problems: Problem[] = []
-  const yaml = state.sliceDoc(state.doc.line(2).from, state.doc.line(end).from)
-  let data: unknown
-  try {
-    data = load(yaml, YAML_OPTIONS)
-  }
-  catch (error) {
-    if (error instanceof YAMLException) {
-      const line = state.doc.line(splitFrontmatter(state.doc.toString()).yamlErrorLine ?? 2)
-      // A value with a colon in it, such as a title, is the most frequent case; a value in italics starts with `*`, a YAML alias.
-      const colon = /^(\s*[\w-]+):\s+(\*.*|[^"'\s].*:\s.*)$/.exec(line.text)
-      problems.push({
-        from: line.from,
-        to: Math.max(line.to, line.from + 1),
-        severity: 'error',
-        message: colon
-          ? t('editor.frontmatter.quoteValue', { line: `${colon[1]}: "${colon[2]!.trim()}"` })
-          : t('editor.frontmatter.invalidYaml'),
-        short: t(colon ? 'editor.frontmatter.quoteValueShort' : 'editor.frontmatter.invalidYamlShort', { line: line.number }),
-      })
-      return problems
-    }
+  const { data, yamlErrorLine } = splitFrontmatter(state.doc.toString())
+  if (yamlErrorLine) {
+    const line = state.doc.line(yamlErrorLine)
+    // A value with a colon in it, such as a title, is the most frequent case; a value in italics starts with `*`, a YAML alias.
+    const colon = /^(\s*[\w-]+):\s+(\*.*|[^"'\s].*:\s.*)$/.exec(line.text)
+    problems.push({
+      from: line.from,
+      to: Math.max(line.to, line.from + 1),
+      severity: 'error',
+      message: colon
+        ? t('editor.frontmatter.quoteValue', { line: `${colon[1]}: "${colon[2]!.trim()}"` })
+        : t('editor.frontmatter.invalidYaml'),
+      short: t(colon ? 'editor.frontmatter.quoteValueShort' : 'editor.frontmatter.invalidYamlShort', { line: line.number }),
+    })
+    return problems
   }
   const unclosed = unclosedFrontmatterLine(state.doc.toString())
   if (unclosed) {
@@ -198,7 +191,7 @@ export function frontmatterProblems(state: EditorState, t: Translate, staleTheme
     })
     return problems
   }
-  const parsed = deckMetaSchema().safeParse(data ?? {})
+  const parsed = deckMetaSchema().safeParse(data)
   const embedKeys = frontmatterEmbedKeys()
   const schemaIssues = new Map(parsed.success ? [] : parsed.error.issues.map(issue => [issue.path.join('.'), issue]))
 
