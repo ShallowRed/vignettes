@@ -90,7 +90,7 @@ async function setup(server: Server, name: CliCase) {
     command,
     write: (file: string, text: string | Uint8Array) => writeFileSync(join(folder, file), text),
     /** A request of the owner straight to the server, as someone else in the studio. */
-    owner: (method: string, path: string, body?: unknown) => fetch(`http://127.0.0.1:${SERVERS[server].port}${path}`, {
+    owner: (method: string, path: string, body?: unknown) => fetch(`${SERVERS[server].loopback}${path}`, {
       method,
       headers: { authorization: `Bearer ${owner}`, host: SERVERS[server].host, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -489,7 +489,7 @@ test.describe('vignettes freeze', () => {
     const c = await setup('first', 'freeze')
     const bundle = `cli-gel-${RUN}`
     const dir = resolve('.frozen', bundle)
-    const anonymous = (path: string) => fetch(`http://127.0.0.1:${SERVERS.first.port}${path}`, { headers: { host: SERVERS.first.host } })
+    const anonymous = (path: string) => fetch(`${SERVERS.first.loopback}${path}`, { headers: { host: SERVERS.first.host } })
     try {
       // A retry finds the deck frozen by the run before it.
       await c.owner('POST', '/api/presentations/gel/unfreeze')
@@ -595,7 +595,7 @@ test.describe('the publication route', () => {
   // the block check of `::Chart` reads its data.
   test('refuses a draft whose extension components hold a refused image address and unreadable data', async () => {
     const slug = `refused-${RUN}`
-    const call = (method: string, path: string, body?: unknown) => fetch(`http://127.0.0.1:${SERVERS.first.port}${path}`, {
+    const call = (method: string, path: string, body?: unknown) => fetch(`${SERVERS.first.loopback}${path}`, {
       method,
       headers: { 'authorization': `Bearer ${CONTENT_TOKEN}`, 'host': SERVERS.first.host, 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -614,7 +614,7 @@ test.describe('the publication route', () => {
   // only warn.
   test('reads a story reference with the media scheme of the extension', async () => {
     const slug = `story-behind-${RUN}`
-    const call = (method: string, path: string, body?: unknown) => fetch(`http://127.0.0.1:${SERVERS.first.port}${path}`, {
+    const call = (method: string, path: string, body?: unknown) => fetch(`${SERVERS.first.loopback}${path}`, {
       method,
       headers: { 'authorization': `Bearer ${CONTENT_TOKEN}`, 'host': SERVERS.first.host, 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),

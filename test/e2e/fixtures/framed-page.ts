@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test'
+import { SERVERS } from './servers.ts'
 
 /** The page framed on the sixth slide of the fixture deck `cadres`. */
-export const FRAMED_PAGE = 'http://127.0.0.1:3210/page-integree.html'
+export const FRAMED_PAGE = `${SERVERS.first.loopback}/page-integree.html`
 
 /** Answers the address of the framed page, and counts its loads. */
 export async function serveFramedPage(page: Page) {
