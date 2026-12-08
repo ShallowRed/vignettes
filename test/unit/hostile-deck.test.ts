@@ -1,5 +1,5 @@
 import type { MDCElement, MDCNode, MDCRoot } from '@nuxtjs/mdc'
-import { isDeckUrl, urlKindOf } from '@vignettes/core/deck'
+import { isDeckUrl, PARAGRAPH_BRACKET_LIMIT, slowParagraph, urlKindOf } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
 import { parseSettled } from '../../packages/nuxt/src/runtime/utils/settled-parse.ts'
 import { headingParser } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
@@ -128,5 +128,54 @@ describe('a text that the compiler of MDC cannot read', () => {
     // An element without children, on which the compiler throws as on a text nested too deep.
     const broken = { instance: () => async () => ({ type: 'root', children: [{ type: 'element', tagName: 'a', properties: {} }] }) }
     await expect(parseSettled('a', { rehype: { plugins: { broken } } })).rejects.toThrow(TypeError)
+  })
+})
+
+describe('a paragraph that the parser of MDC reads in a time that grows as the square of its closing brackets', () => {
+  const timed = async (run: () => Promise<unknown>) => {
+    const started = performance.now()
+    await run()
+    return performance.now() - started
+  }
+
+  it('is refused before the parse, on one line or on lines that follow each other', async () => {
+    const oneLine = `# Titre\n\n${']'.repeat(128_000)}`
+    const manyLines = `[${'a'.repeat(5000)}\n${']{}\n'.repeat(40_000)}`
+    for (const text of [oneLine, manyLines])
+      expect(await timed(() => expect(parseSettled(text)).rejects.toThrow(/closing brackets/))).toBeLessThan(1000)
+  })
+
+  it('is refused when a line of no-break spaces joins its halves', () => {
+    const half = ']'.repeat(PARAGRAPH_BRACKET_LIMIT / 2 + 1)
+    expect(slowParagraph(`${half}\n\u00A0\n${half}`)).toEqual({ line: 1 })
+    expect(slowParagraph(`${half}\n \t\n${half}`)).toBeUndefined()
+    expect(slowParagraph(`${half}\r\n\r\n${half}`)).toBeUndefined()
+  })
+
+  it('names the line the paragraph starts on', () => {
+    expect(slowParagraph(`# Titre\n\nUn texte\n${']'.repeat(PARAGRAPH_BRACKET_LIMIT + 1)}\n\nFin`)).toEqual({ line: 3 })
+  })
+
+  it('is read at the limit, in a time a visitor does not notice', async () => {
+    expect(slowParagraph(']'.repeat(PARAGRAPH_BRACKET_LIMIT))).toBeUndefined()
+    expect(await timed(() => parseSettled(']'.repeat(PARAGRAPH_BRACKET_LIMIT)))).toBeLessThan(1000)
+  })
+
+  it('is refused when its brackets are written in a fence that the parser closes early', async () => {
+    // A fence opened at four spaces is a line of indented code for the parser: the lines after it are a paragraph.
+    const indented = `para\n\n    \`\`\`\n${' ]\n'.repeat(16_000)}    \`\`\`\n`
+    // The parser reads no fence inside a block of HTML, which ends at the empty line.
+    const html = `<div>\n\`\`\`\n\n${']'.repeat(16_000)}\n\`\`\`\n`
+    for (const text of [indented, html])
+      expect(await timed(() => expect(parseSettled(text)).rejects.toThrow(/closing brackets/))).toBeLessThan(1000)
+  })
+
+  it('counts the brackets of each run of lines apart, and those of fenced code with the others', async () => {
+    const paragraphs = Array.from({ length: 20 }, () => ']'.repeat(PARAGRAPH_BRACKET_LIMIT)).join('\n\n')
+    const data = (rows: number) => `\`\`\`json\n${'[1, 2],\n'.repeat(rows)}\`\`\``
+    expect(slowParagraph(paragraphs)).toBeUndefined()
+    expect(slowParagraph(data(PARAGRAPH_BRACKET_LIMIT))).toBeUndefined()
+    expect(slowParagraph(data(PARAGRAPH_BRACKET_LIMIT + 1))).toEqual({ line: 1 })
+    await expect(parseSettled(data(PARAGRAPH_BRACKET_LIMIT))).resolves.toBeDefined()
   })
 })
