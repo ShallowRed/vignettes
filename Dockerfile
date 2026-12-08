@@ -13,7 +13,7 @@
 #
 # L'image ne contient aucun deck : le contenu est dans la base et le bucket.
 
-FROM node:22-slim@sha256:a6385bc33f0f9d6a08482c87f52baee537a9184e2b47dea1ed97caac62f8960c AS base
+FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH=/pnpm:$PATH
 RUN corepack enable
@@ -56,7 +56,7 @@ ADD --checksum=sha256:998acfc8724b0de5a23e9dde7fe16276adba5ad2a7acd44a8e2901861d
 FROM packages-${TARGETARCH} AS packages
 
 # ---- runtime : minimal + CLI Infisical pour l'injection des secrets ----
-FROM node:22-slim@sha256:a6385bc33f0f9d6a08482c87f52baee537a9184e2b47dea1ed97caac62f8960c AS runtime
+FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
