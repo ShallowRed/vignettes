@@ -46,7 +46,7 @@ echo "Se connecter sans OAuth : http://localhost:3000/auth/dev-login?role=owner"
 """
 
 [tasks.dev]
-description = "Nuxt behind portless; the browser opens the catalog, signed in as owner, once the app answers, and the address of the branch recette is printed. Host: vignettes-studio.localhost, or <branch>.vignettes-studio.localhost in a worktree"
+description = "Nuxt behind portless; once the app answers, the addresses of the catalog and of the branch recette are printed, each signed in as owner. Host: vignettes-studio.localhost, or <branch>.vignettes-studio.localhost in a worktree"
 depends = [ "install" ]
 run = "portless run mise run dev:serve"
 
@@ -54,11 +54,12 @@ run = "portless run mise run dev:serve"
 hide = true
 run = """
 url="${PORTLESS_URL:-http://localhost:${PORT:-3000}}"
-recette="/auth/dev-login?role=owner&redirect=/recette/branche"
+login="/auth/dev-login?role=owner&redirect="
 {
-  mise run open "$url/auth/dev-login?role=owner&redirect=/" || exit
-  echo "Recette : $url$recette"
-  [ -z "$PORTLESS_TAILSCALE_URL" ] || echo "Recette sur le tailnet : $PORTLESS_TAILSCALE_URL$recette"
+  for _ in $(seq 1 240); do curl -sfk -o /dev/null "$url$login/" && break; sleep 0.5; done
+  echo "Catalogue : $url$login/"
+  echo "Recette : $url$login/recette/branche"
+  [ -z "$PORTLESS_TAILSCALE_URL" ] || echo "Recette sur le tailnet : $PORTLESS_TAILSCALE_URL$login/recette/branche"
 } &
 pnpm dev
 """
@@ -78,25 +79,6 @@ run = "portless run pnpm dev"
 description = "Generate the documentation site as static files in site/.output/public, for the public address NUXT_SITE_URL"
 depends = [ "install" ]
 run = "NUXT_SITE_URL=\"${NUXT_SITE_URL:?set NUXT_SITE_URL to the public address of the site: the sitemap and llms.txt list absolute links}\" pnpm --filter vignettes-site generate"
-
-[tasks.open]
-description = "Wait until the URL answers, then open it"
-run = """
-bash -c '
-u="$1"
-browse() {
-  if command -v open >/dev/null 2>&1; then open "$1"
-  elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$1"
-  else echo "Ouvrir : $1"
-  fi
-}
-for _ in $(seq 1 240); do
-  curl -sfk -o /dev/null "$u" && { browse "$u"; exit 0; }
-  sleep 0.5
-done
-echo "open: $u ne répond pas" >&2
-' _
-"""
 
 [tasks.worktree]
 description = "Create a worktree for a branch in ../vignettes.wt/<branch> with deps, database and content, ready for `mise run dev`"
