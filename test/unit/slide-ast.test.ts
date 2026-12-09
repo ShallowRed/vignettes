@@ -1,4 +1,5 @@
 import type { Slide } from '../../packages/nuxt/src/runtime/types/presentation.ts'
+import { checkDeck, PARAGRAPH_BRACKET_LIMIT, problemCode } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
 import { headingParser } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
 import { getSlideClasses, slideKeys } from '../../packages/nuxt/src/runtime/utils/slide-rendering.ts'
@@ -32,6 +33,14 @@ describe('link reference definitions', () => {
     const raw = '## One\n\n![A][logo]\n\n## Two\n\n```\n[logo]: /b.png\n```\n\n[logo]: /a.png'
     const [slide] = await headingParser.parse(raw)
     expect(slide!.body.children[0].children[0]).toMatchObject({ tag: 'img', props: { src: '/a.png' } })
+  })
+
+  it('reads a deck whose definitions, between empty lines, hold more closing brackets than one paragraph may', async () => {
+    const definitions = Array.from({ length: PARAGRAPH_BRACKET_LIMIT + 1 }, (_, n) => `[l${n}]: /a${n}.png`).join('\n\n')
+    const raw = `## One\n\n![A][l0]\n\n${definitions}`
+    expect(checkDeck(raw).map(problemCode)).not.toContain('too-many-brackets')
+    const [slide] = await headingParser.parse(raw)
+    expect(slide!.body.children[0].children[0]).toMatchObject({ tag: 'img', props: { src: '/a0.png' } })
   })
 })
 

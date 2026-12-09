@@ -28,7 +28,7 @@ We revise this decision if authors find the refusals irritating, or if refusals 
 ## Consequences
 
 - A reader sees every deck that `parseSettled` reads, and a version holds no problem that `checkDeck` classed as an error when it was published.
-- A text nested too deep passes `checkDeck`: the studio publishes the text, and its readers see an error. Lines over the limit of closing brackets are an error of `checkDeck`, and the studio refuses to publish them. `checkDeck` counts the brackets over the whole text, and the render over each slide: lines that run from one slide into the next are refused at publication although the render reads them.
+- A text nested too deep passes `checkDeck`: the studio publishes the text, and its readers see an error. Lines over the limit of closing brackets are an error of `checkDeck`, and the studio refuses to publish them. `checkDeck` counts the brackets over the whole text, and the render over each slide, and over the whole text too when the frontmatter gives no title: lines that run from one slide into the next are refused at publication although the render of a deck with a title reads them.
 - An author fixes each error before publishing; the draft keeps saving while it holds errors. Versions published before the refusal render as they are.
 - The severity we give a check of `checkDeck` decides whether it blocks a publication, so we choose it when we add the check.
 
