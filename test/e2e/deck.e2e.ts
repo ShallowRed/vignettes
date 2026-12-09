@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
+import { SERVERS } from './fixtures/servers.ts'
 
 const DECK = '/slides/composants'
 const SCREENS_DECK = '/slides/ecrans'
@@ -182,7 +183,7 @@ test('a frame loads when its slide is shown', async ({ page }) => {
   await expect(frame).toHaveAttribute('src', FRAMED_PAGE)
 })
 
-const FOCUSING_PAGE = 'http://127.0.0.1:3210/page-focus.html'
+const FOCUSING_PAGE = `${SERVERS.first.loopback}/page-focus.html`
 
 // A page that focuses its own field once loaded, as a story's `play` function does.
 function serveFocusingPage(page: Page) {

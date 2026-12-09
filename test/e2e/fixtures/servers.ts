@@ -4,17 +4,23 @@ import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { tokensFile } from './cli-cases.ts'
 
-// The servers of playwright.config.ts as a test reaches them, the tokens the
-// seed wrote beside their database, and the session of a persona.
+// The ports and the addresses of the servers that playwright.config.ts starts,
+// the tokens the seed wrote beside their database, and the session of a persona.
+// The fixture deck `cadres` frames pages from the loopback address of the first server too.
+
+const FIRST_PORT = 3210
+const ORIGINS_PORT = 3211
 
 export const SERVERS = {
-  first: { port: 3210, host: 'localhost:3210', database: '.data/e2e-pglite' },
-  origins: { port: 3211, host: 'app.localhost:3211', database: '.data/e2e-origins-pglite' },
+  first: { port: FIRST_PORT, host: `localhost:${FIRST_PORT}`, loopback: `http://127.0.0.1:${FIRST_PORT}`, database: '.data/e2e-pglite' },
+  origins: { port: ORIGINS_PORT, host: `app.localhost:${ORIGINS_PORT}`, loopback: `http://127.0.0.1:${ORIGINS_PORT}`, decksHost: `decks.localhost:${ORIGINS_PORT}`, database: '.data/e2e-origins-pglite' },
 } as const
 export type Server = keyof typeof SERVERS
 
 /** The studio of the second server, which serves the decks on another origin. */
 export const STUDIO = `http://${SERVERS.origins.host}`
+
+export const DECKS = `http://${SERVERS.origins.decksHost}`
 
 /** The token that fixtures/cli-seed.ts drew for a case, at the start of a server. */
 export function token(server: Server, name: CliCase): string {

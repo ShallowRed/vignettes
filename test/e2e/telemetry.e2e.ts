@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { DECKS, STUDIO } from './fixtures/servers.ts'
 
-// The server of `playwright.config.ts` whose telemetry services are these hosts.
-const STUDIO = 'http://app.localhost:3211'
-const DECKS = 'http://decks.localhost:3211'
+// The Umami host of the second server of `playwright.config.ts`.
 const UMAMI = 'https://stats.test'
 const DECK_TITLE = 'Composants'
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' }

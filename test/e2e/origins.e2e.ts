@@ -2,16 +2,14 @@ import type { APIRequestContext } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import JSZip from 'jszip'
+import { DECKS, SERVERS, STUDIO } from './fixtures/servers.ts'
 
-// The server of `playwright.config.ts` that serves the decks apart from the studio.
-const STUDIO = 'http://app.localhost:3211'
-const DECKS = 'http://decks.localhost:3211'
 const DECK = '/slides/composants'
 
 // A request from Node reaches the loopback by its address and names the host in
 // a header: the resolver of the system may not know `*.localhost`.
 function send(request: APIRequestContext, method: 'GET' | 'POST', host: string, path: string) {
-  return request.fetch(`http://127.0.0.1:3211${path}`, { method, headers: { host: `${host}:3211` }, maxRedirects: 0 })
+  return request.fetch(`${SERVERS.origins.loopback}${path}`, { method, headers: { host }, maxRedirects: 0 })
 }
 
 test('a deck page opened on the studio loads on the deck origin', async ({ page }) => {
@@ -46,17 +44,17 @@ test('a link of the studio to a deck page leaves for the deck origin', async ({ 
 })
 
 test('the deck origin sends a read of the studio to the studio and refuses a write', async ({ request }) => {
-  const read = await send(request, 'GET', 'decks.localhost', '/')
+  const read = await send(request, 'GET', SERVERS.origins.decksHost, '/')
   expect(read.status()).toBe(302)
   expect(read.headers().location).toBe(`${STUDIO}/`)
-  expect((await send(request, 'POST', 'decks.localhost', '/api/presentations')).status()).toBe(404)
+  expect((await send(request, 'POST', SERVERS.origins.decksHost, '/api/presentations')).status()).toBe(404)
 })
 
 test('another address sends a read to the studio for good and refuses a write', async ({ request }) => {
-  const read = await send(request, 'GET', 'other.localhost', DECK)
+  const read = await send(request, 'GET', `other.localhost:${SERVERS.origins.port}`, DECK)
   expect(read.status()).toBe(301)
   expect(read.headers().location).toBe(`${STUDIO}${DECK}`)
-  expect((await send(request, 'POST', 'other.localhost', '/api/presentations')).status()).toBe(404)
+  expect((await send(request, 'POST', `other.localhost:${SERVERS.origins.port}`, '/api/presentations')).status()).toBe(404)
 })
 
 test('the deck origin sets no session cookie of the studio', async ({ page }) => {
