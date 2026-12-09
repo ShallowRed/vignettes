@@ -35,6 +35,11 @@ describe('component reference', () => {
     const file = component('defineProps<{ a?: string }>()')
     expect(() => componentBlock({ name: 'Sample' }, readComponent(file), file)).toThrow(/JSDoc comment on a/)
   })
+
+  it('asks for the French description of each slot in the reference of the site', () => {
+    const file = component('defineSlots<{\n/** The caption. */\ndefault?: () => unknown }>()')
+    expect(() => componentBlock({ name: 'Sample' }, readComponent(file), file, 'fr')).toThrow(/French description of default after @fr/)
+  })
 })
 
 describe('the kind of an attribute, read from the type of its prop', () => {

@@ -105,7 +105,10 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 defineSlots<{
-  /** The `::Node`, `::Edge` and `::Area` blocks. */
+  /**
+   * The `::Node`, `::Edge` and `::Area` blocks.
+   * @fr Les blocs `::Node`, `::Edge` et `::Area`.
+   */
   default?: () => unknown
 }>()
 

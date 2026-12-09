@@ -45,7 +45,10 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 defineSlots<{
-  /** The `::Actor` blocks, then the `::Message`, `::State` and `::Remark` rows in reading order. */
+  /**
+   * The `::Actor` blocks, then the `::Message`, `::State` and `::Remark` rows in reading order.
+   * @fr Les blocs `::Actor`, puis les lignes `::Message`, `::State` et `::Remark` dans l'ordre de lecture.
+   */
   default?: () => unknown
 }>()
 

@@ -15,7 +15,10 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 defineSlots<{
-  /** `::Column` blocks, or markdown that splits in two at its first horizontal rule, or else before each `###` or `####` heading. */
+  /**
+   * `::Column` blocks, or markdown that splits in two at its first horizontal rule, or else before each `###` or `####` heading.
+   * @fr Des blocs `::Column`, ou du markdown coupé en deux à son premier séparateur `---`, sinon avant chaque titre `###` ou `####`.
+   */
   default?: () => unknown
 }>()
 

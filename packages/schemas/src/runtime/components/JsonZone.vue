@@ -62,7 +62,10 @@ interface Props {
 const props = defineProps<Props>()
 
 defineSlots<{
-  /** What these lines hold, in markdown. */
+  /**
+   * What these lines hold, in markdown.
+   * @fr Ce que contiennent ces lignes, en markdown.
+   */
   default?: () => unknown
 }>()
 

@@ -19,7 +19,10 @@ const props = defineProps<{
 }>()
 
 defineSlots<{
-  /** A fenced code block in `mermaid`. */
+  /**
+   * A fenced code block in `mermaid`.
+   * @fr Un bloc de code `mermaid`.
+   */
   default?: () => unknown
 }>()
 

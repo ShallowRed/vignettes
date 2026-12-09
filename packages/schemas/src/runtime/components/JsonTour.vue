@@ -68,7 +68,10 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 defineSlots<{
-  /** The `::Zone` blocks, then a fenced code block: the file shown in the panel. */
+  /**
+   * The `::Zone` blocks, then a fenced code block: the file shown in the panel.
+   * @fr Les blocs `::Zone`, puis un bloc de code : le fichier affiché dans le panneau.
+   */
   default?: () => unknown
 }>()
 

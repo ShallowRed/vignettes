@@ -94,7 +94,10 @@ const props = defineProps<{
 }>()
 
 defineSlots<{
-  /** A fenced code block in `csv`: the data, its first row naming the fields. */
+  /**
+   * A fenced code block in `csv`: the data, its first row naming the fields.
+   * @fr Un bloc de code `csv` : les données, dont la première ligne nomme les champs.
+   */
   default?: () => unknown
 }>()
 </script>

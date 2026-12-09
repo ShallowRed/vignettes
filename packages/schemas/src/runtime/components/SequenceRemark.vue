@@ -30,7 +30,10 @@ interface Props {
 const props = defineProps<Props>()
 
 defineSlots<{
-  /** The text of the remark. */
+  /**
+   * The text of the remark.
+   * @fr Le texte de la remarque.
+   */
   default?: () => unknown
 }>()
 
