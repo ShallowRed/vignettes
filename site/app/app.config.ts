@@ -7,6 +7,12 @@ export default defineAppConfig({
   },
   header: {
     title: 'Vignettes',
+    logo: {
+      light: '/logo/vignettes-logo-couleur.svg',
+      dark: '/logo/vignettes-logo-negatif.svg',
+      alt: 'Vignettes',
+      class: 'h-6',
+    },
   },
   github: false,
   ui: {

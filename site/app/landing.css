@@ -1,0 +1,247 @@
+/*
+ * The landing page: its colors, its unit and what its gestures share.
+ */
+:root {
+  --landing-ink: #0b1f4d;
+  --landing-accent: #1d4ed8;
+  --landing-dim: #5a6a92;
+  --landing-hair: #c9d4f3;
+  --landing-code-component: #7c3aed;
+  --landing-code-value: #15803d;
+  --landing-code-literal: #c2410c;
+  /* The height of a control on a narrow screen, as a finger needs. */
+  --landing-target: 2.75rem;
+}
+
+.dark {
+  --landing-ink: #fff;
+  --landing-accent: #60a5fa;
+  --landing-dim: #a3b1d6;
+  --landing-hair: rgb(147 180 245 / 28%);
+  --landing-code-component: #c4a7ff;
+  --landing-code-value: #9ad29a;
+  --landing-code-literal: #f0b37e;
+}
+
+/* The panels of the Vignettes mark, in parts of its width: the wipe of a
+   theme follows them. */
+:root {
+  --landing-part-1: 14;
+  --landing-part-2: 8;
+  --landing-part-3: 6;
+}
+
+@media (min-width: 1024px) {
+  /* The unit of the page: ten pixels of its 1440 by 900 drawing. The page
+     scales with the screen, and a pinned row always fits under the header.
+     The margin holds the mark of a section, and the gutter stands on each side. */
+  :root {
+    --landing-u: min(100vw / 144, (100dvh - var(--ui-header-height)) / 84, 12.5px);
+    --landing-margin: calc(var(--landing-u) * 19);
+    --landing-gutter: calc(var(--landing-u) * 4);
+  }
+}
+
+/* The number of a section, as a slide number. */
+.landing-number {
+  font-family: var(--font-mono);
+  font-size: max(0.75rem, calc(var(--landing-u) * 1.3));
+  color: var(--landing-accent);
+}
+
+/* What a gesture types: the source of a deck, as the editor of the studio
+   shows it. A bar marks its lines, and its view keeps the height of
+   `--source-rows` lines whatever is typed. */
+.gesture-source {
+  --source-leading: 1.7;
+  --source-gutter: 2.6em;
+  position: relative;
+  border-left: 2px solid var(--landing-accent);
+  font-family: var(--font-mono);
+  font-size: var(--gesture-text, 0.86em);
+  line-height: var(--source-leading);
+  color: var(--landing-ink);
+}
+
+.gesture-source__view {
+  height: calc(var(--source-rows) * var(--source-leading) * 1em);
+  overflow: hidden;
+}
+
+.gesture-source__line {
+  display: grid;
+  grid-template-columns: var(--source-gutter) minmax(0, 1fr);
+  min-height: calc(var(--source-leading) * 1em);
+}
+
+.gesture-source__number {
+  padding-right: 1em;
+  text-align: right;
+  color: var(--landing-dim);
+  user-select: none;
+}
+
+/* A line too long for the view goes on under itself, set back from its start. */
+.gesture-source__text {
+  padding-left: var(--source-hang, 2ch);
+  text-indent: calc(-1 * var(--source-hang, 2ch));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gesture-source__over {
+  position: absolute;
+  inset: 0 0 0 var(--source-gutter);
+}
+
+/* The colors of the editor of the studio (`layers/studio/src/utils/editor-theme.ts`). */
+.gesture-token--mark {
+  color: var(--landing-dim);
+}
+
+.gesture-token--heading {
+  font-weight: 700;
+}
+
+.gesture-token--component {
+  color: var(--landing-code-component);
+}
+
+.gesture-token--key {
+  color: var(--landing-accent);
+}
+
+.gesture-token--value {
+  color: var(--landing-code-value);
+}
+
+.gesture-token--literal {
+  color: var(--landing-code-literal);
+}
+
+.gesture-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.15em;
+  margin: 0 -1px;
+  vertical-align: -0.2em;
+  background: var(--caret, var(--landing-ink));
+  text-indent: 0;
+  animation: gesture-blink 1s steps(1) infinite;
+}
+
+.gesture-source--typing .gesture-caret {
+  animation: none;
+}
+
+@keyframes gesture-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* A gesture in two parts: what the visitor would do, then what comes of it.
+   On a narrow screen the result follows the gesture; `--gesture-text` is the
+   size of the text a gesture types. */
+.gesture-pair {
+  --gesture-text: 0.86em;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1em;
+}
+
+.gesture-pair > .gesture-choices {
+  margin-top: -0.2em;
+}
+
+/* On a wide screen the result stands on the right, and a source is as tall as
+   its slide and shows the lines that fit. */
+@media (min-width: 1024px) {
+  .gesture-pair {
+    --gesture-text: max(0.75rem, 0.55em);
+    grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+    column-gap: 0.9em;
+  }
+
+  .gesture-pair > .gesture-source {
+    contain: size;
+  }
+
+  .gesture-pair > .gesture-source .gesture-source__view {
+    height: 100%;
+  }
+
+  .gesture-pair > .gesture-choices {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The place of a result that is not there yet: a frame of the shape of a slide. */
+.gesture-result {
+  aspect-ratio: 16 / 9;
+  box-shadow: inset 0 0 0 1px var(--landing-hair);
+}
+
+/* The choices of a gesture: a row of buttons, the pressed one underlined. */
+.gesture-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin-top: 0.9em;
+}
+
+.gesture-choices button {
+  padding: 0.3em 0.8em;
+  border: 1px solid var(--landing-dim);
+  font-family: var(--font-mono);
+  font-size: 0.7em;
+  color: var(--landing-dim);
+  cursor: pointer;
+}
+
+.gesture-choices button[aria-pressed='true'] {
+  border-color: var(--landing-accent);
+  box-shadow: inset 0 -2px 0 var(--landing-accent);
+  color: var(--landing-ink);
+}
+
+/* The focus of a control of the page; a control set in large type sets the
+   outline further off with `--landing-focus-offset`. */
+.landing-focus:focus-visible,
+.gesture-choices button:focus-visible,
+.gesture-key:focus-visible {
+  outline: 2px solid var(--landing-accent);
+  outline-offset: var(--landing-focus-offset, 3px);
+}
+
+/* A slide of the page: a capture, or the live deck. */
+.gesture-slide {
+  display: block;
+  width: 100%;
+  height: auto;
+  outline: 1px solid var(--landing-ink);
+}
+
+.gesture-deck {
+  outline: 1px solid var(--landing-ink);
+}
+
+/* On a narrow screen the choices of a gesture are as tall as a finger needs. */
+@media (max-width: 1023px) {
+  .gesture-choices button {
+    min-height: var(--landing-target);
+    padding-inline: 1rem;
+    font-size: 0.8125rem;
+  }
+}
+
+/* The page stops what moves when the visitor pauses it or asks the system for less motion. */
+[data-landing-motion='off'] .gesture-caret {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gesture-caret {
+    animation: none;
+  }
+}

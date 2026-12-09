@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" role="img" aria-label="Un bureau prêt pour une arrivée">
+  <rect width="800" height="900" fill="#e3e9fb"/>
+  <rect y="640" width="800" height="260" fill="#c9d4f3"/>
+  <rect x="96" y="150" width="250" height="180" fill="#fff"/>
+  <rect x="124" y="184" width="150" height="16" fill="#0b1f4d"/>
+  <rect x="124" y="222" width="194" height="10" fill="#93b4f5"/>
+  <rect x="124" y="248" width="170" height="10" fill="#93b4f5"/>
+  <rect x="124" y="274" width="120" height="10" fill="#93b4f5"/>
+  <circle cx="610" cy="210" r="64" fill="#fff"/>
+  <path d="M610 166v46l30 18" fill="none" stroke="#0b1f4d" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="250" y="400" width="330" height="210" rx="10" fill="#0b1f4d"/>
+  <rect x="266" y="416" width="298" height="178" fill="#fff"/>
+  <rect x="290" y="444" width="130" height="16" fill="#1d4ed8"/>
+  <rect x="290" y="482" width="230" height="10" fill="#c9d4f3"/>
+  <rect x="290" y="508" width="200" height="10" fill="#c9d4f3"/>
+  <rect x="290" y="534" width="160" height="10" fill="#c9d4f3"/>
+  <path d="M210 610h410l34 34H176z" fill="#5f8aec"/>
+  <rect x="60" y="640" width="680" height="28" fill="#0b1f4d"/>
+  <rect x="96" y="668" width="24" height="232" fill="#0b1f4d"/>
+  <rect x="680" y="668" width="24" height="232" fill="#0b1f4d"/>
+  <rect x="640" y="560" width="64" height="80" rx="6" fill="#1d4ed8"/>
+  <path d="M672 560c-4-60-44-84-70-78 6 40 34 70 70 78zm0 0c2-70 40-104 74-104-4 52-36 92-74 104z" fill="#2f9e6e"/>
+  <rect x="112" y="576" width="56" height="64" rx="6" fill="#0b1f4d"/>
+  <path d="M168 592h14a14 14 0 0 1 0 28h-14" fill="none" stroke="#0b1f4d" stroke-width="8"/>
+</svg>
