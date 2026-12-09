@@ -197,6 +197,8 @@
       "malformedAttributesShort": "Line {line}: attributes of “{name}” to fix",
       "unclosedBlock": "Component {colons}{name} open to the end of the text: add a {colons} line after its content. Without it, the slides that follow go into this component.",
       "unclosedBlockShort": "Line {line}: component {colons}{name} to close",
+      "tooManyBrackets": "The lines from this one to the next empty line hold more than {limit} closing brackets ]: the preview and the presentation cannot read them. Cut them with an empty line or remove brackets.",
+      "tooManyBracketsShort": "Line {line}: too many closing brackets ]",
       "attributeUnknown": "Unknown attribute of {component}: “{name}”. Hover the name of the component to see its attributes.",
       "attributeUnknownShort": "Line {line}: unknown attribute “{name}”",
       "attributeFalseText": "{name}=\"false\" is read as a text, so as true: write :{name}=\"false\".",

@@ -1,6 +1,6 @@
 import type { PreviewFindings } from '../../layers/studio/src/utils/editor-issues'
 import { EditorState } from '@codemirror/state'
-import { blockingProblems, checkDeck } from '@vignettes/core/deck'
+import { blockingProblems, checkDeck, PARAGRAPH_BRACKET_LIMIT } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
 import { listedFrontmatterProblems } from '../../layers/studio/src/utils/editor-frontmatter'
 import { editorIssues } from '../../layers/studio/src/utils/editor-issues'
@@ -79,6 +79,17 @@ describe('editorIssues', () => {
     const messages = (raw: string) => editorIssues(raw, { ...none, frontmatter: listedFrontmatterProblems(raw, t), deck: checkDeck(raw) }, t, 'fr', () => undefined).map(issue => issue.message)
     expect(messages('---\ntitle: A\nreveal: { width: large }\n---\n')).toEqual(['editor.frontmatter.expected.number'])
     expect(messages('---\ntitle: A\nsyntax: { split: foo }\n---\n')).toEqual([expect.stringMatching(/^editor\.frontmatter\.invalidValue \{"keys":".+"\}$/)])
+  })
+
+  it('lists lines over the limit of closing brackets as an error on the line they start on, with the limit in the interface language', () => {
+    const raw = `---\ntitle: A\n---\n\n## Un\n\nTexte\n${']'.repeat(PARAGRAPH_BRACKET_LIMIT + 1)}\n`
+    const withParams = ((key: string, params?: Record<string, unknown>) => params ? `${key} ${JSON.stringify(params)}` : key) as Parameters<typeof editorIssues>[2]
+    expect(editorIssues(raw, { ...none, deck: checkDeck(raw) }, withParams, 'fr', () => undefined)).toEqual([expect.objectContaining({
+      line: 7,
+      severity: 'error',
+      short: 'editor.diagnostics.tooManyBracketsShort {"line":7}',
+      message: `editor.diagnostics.tooManyBrackets {"limit":"2\u202F000"}`,
+    })])
   })
 
   it('lists a media reference of a scheme no extension declares as a warning on its src', () => {

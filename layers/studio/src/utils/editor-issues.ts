@@ -2,7 +2,7 @@ import type { AttributeMention, ComponentAttributeIssue, ComponentMention, DeckP
 import type { Translate } from '../config/editor-reference'
 import type { LineProblem, ProblemFix, Severity } from './editor-problems'
 import type { RenderFailureMention } from './render-failures'
-import { DECK_FILE_CHECKS, deckComponentNamed, inLanguage, LEGACY_FORMS, legacyMentions, splitFrontmatter } from '@vignettes/core/deck'
+import { DECK_FILE_CHECKS, deckComponentNamed, inLanguage, LEGACY_FORMS, legacyMentions, PARAGRAPH_BRACKET_LIMIT, splitFrontmatter } from '@vignettes/core/deck'
 import { DOCS_SECTIONS } from '../config/editor-reference'
 import { refusedValueMessage } from './editor-frontmatter'
 
@@ -120,6 +120,12 @@ function deckIssue(problem: ListedDeckProblem, t: Translate, lang: string, docsU
         ...place,
         short: t('editor.diagnostics.unclosedBlockShort', { line: problem.line, name: problem.name, colons: problem.colons }),
         message: t('editor.diagnostics.unclosedBlock', { name: problem.name, colons: problem.colons }),
+      }
+    case 'too-many-brackets':
+      return {
+        ...place,
+        short: t('editor.diagnostics.tooManyBracketsShort', { line: problem.line }),
+        message: t('editor.diagnostics.tooManyBrackets', { limit: PARAGRAPH_BRACKET_LIMIT.toLocaleString(lang) }),
       }
     case 'refused':
       return {

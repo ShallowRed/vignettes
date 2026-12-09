@@ -16,6 +16,7 @@ import { deckImageSources, leftImagePaths, unreadImagePaths } from './images.ts'
 import { layoutMentions, mediaReferences } from './layout.ts'
 import { legacyMentions } from './legacy-forms.ts'
 import { attributeMentions, componentAttributeIssues, componentMentions, malformedAttributeMentions, unclosedBlocks, writtenComponentNames } from './mentions.ts'
+import { slowParagraph } from './reading-cost.ts'
 import { readDeckFile } from './schema.ts'
 import { DeckWriteError, isDeckSlug, MAX_JSON_BODY_BYTES, prepareDeckWrite } from './source.ts'
 
@@ -55,6 +56,7 @@ export type DeckProblem
     | (FrontmatterProblem & { check: 'frontmatter', severity: DeckProblemSeverity })
     | (ComponentMention & { check: 'unknown-component', severity: DeckProblemSeverity })
     | (UnknownTheme & { check: 'unknown-theme', severity: DeckProblemSeverity })
+    | (Place & { check: 'too-many-brackets', severity: DeckProblemSeverity })
     | (ImagePath & { check: 'image-missing', severity: DeckProblemSeverity })
     | (ImagePath & { check: 'image-outside-deck', severity: DeckProblemSeverity })
     | (ImagePath & { check: 'image-unreadable', severity: DeckProblemSeverity })
@@ -97,6 +99,7 @@ const TEXT_SEVERITIES: Record<TextCheck, DeckProblemSeverity> = {
   'refused': 'error',
   'legacy': 'info',
   'unknown-component': 'warning',
+  'too-many-brackets': 'error',
 }
 
 /** The public name of each problem, by its check, and by its case for a layout; a check of an extension names its own codes. */
@@ -117,6 +120,7 @@ export const PROBLEM_CODES: Record<Exclude<DeckProblem['check'], 'layout' | 'ext
   'frontmatter': 'frontmatter',
   'unknown-component': 'unknown-component',
   'unknown-theme': 'unknown-theme',
+  'too-many-brackets': 'too-many-brackets',
   'image-missing': 'image-missing',
   'image-outside-deck': 'image-outside-deck',
   'image-unreadable': 'image-unreadable',
@@ -171,6 +175,11 @@ function frontmatterProblems(raw: string): FrontmatterProblem[] {
   return reading.issues.map(issue => ({ ...issue, ...(keyPlace(raw, issue.key) ?? blockPlace) }))
 }
 
+function slowParagraphs(raw: string): Place[] {
+  const slow = slowParagraph(raw)
+  return slow ? [{ line: slow.line, column: 0, length: raw.split('\n')[slow.line - 1]!.replace(/\r$/, '').length }] : []
+}
+
 function unknownThemes(raw: string): UnknownTheme[] {
   const { theme } = splitFrontmatter(raw).data
   const place = keyPlace(raw, 'theme')
@@ -208,6 +217,7 @@ export function checkDeck(raw: string): DeckProblem[] {
     ...layoutMentions(raw).map(mention => ({ ...mention, check: 'layout' as const, severity: LAYOUT_SEVERITIES[mention.kind] })),
     ...legacyMentions(raw).map(mention => ({ ...mention, check: 'legacy' as const, severity: TEXT_SEVERITIES.legacy })),
     ...componentMentions(raw, unknown).map(mention => ({ ...mention, check: 'unknown-component' as const, severity: TEXT_SEVERITIES['unknown-component'] })),
+    ...slowParagraphs(raw).map(place => ({ ...place, check: 'too-many-brackets' as const, severity: TEXT_SEVERITIES['too-many-brackets'] })),
     ...blockProblems(raw),
   ]
   return problems.sort((a, b) => a.line - b.line || a.column - b.column)
