@@ -1,0 +1,28 @@
+diff --git a/app/components/IconMenuToggle.vue b/app/components/IconMenuToggle.vue
+index bd5d1ff1d33f95df51f0b635bdd4204ef6e0b5d7..e04e0ff79bf0d7ec24bf58214fc7caa356d3be5e 100644
+--- a/app/components/IconMenuToggle.vue
++++ b/app/components/IconMenuToggle.vue
+@@ -1,6 +1,7 @@
+ <script setup lang="ts">
+ import { motion } from 'motion-v'
+ import type { VariantType } from 'motion-v'
++import { useLocale } from '@nuxt/ui/composables/useLocale'
+ 
+ const props = defineProps<{
+   open: boolean
+@@ -28,6 +29,7 @@ const variants: { [k: string]: VariantType | ((custom: unknown) => VariantType)
+ }
+ 
+ const state = computed(() => props.open ? 'close' : 'normal')
++const { t } = useLocale()
+ </script>
+ 
+ <template>
+@@ -37,6 +39,7 @@ const state = computed(() => props.open ? 'close' : 'normal')
+     color="neutral"
+     class="-me-1.5"
+     square
++    :aria-label="props.open ? t('header.close') : t('header.open')"
+   >
+     <svg
+       xmlns="http://www.w3.org/2000/svg"
