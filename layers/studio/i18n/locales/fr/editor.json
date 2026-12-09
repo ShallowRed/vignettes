@@ -199,6 +199,8 @@
       "unclosedBlockShort": "Ligne {line} : composant {colons}{name} à fermer",
       "tooManyBrackets": "Les lignes d'ici à la prochaine ligne vide contiennent plus de {limit} crochets fermants ] : l'aperçu et la présentation ne peuvent pas les lire. Coupez-les par une ligne vide ou retirez des crochets.",
       "tooManyBracketsShort": "Ligne {line} : trop de crochets fermants ]",
+      "tooManyTableCells": "Les tableaux du deck comptent plus de {limit} cellules en tout jusqu'à celui-ci, en-têtes compris : au-delà, le serveur fait attendre les autres lecteurs pendant qu'il prépare la page. Retirez des lignes ou des colonnes, ou donnez les données dans un fichier vers lequel le deck renvoie.",
+      "tooManyTableCellsShort": "Ligne {line} : trop de cellules de tableau",
       "attributeUnknown": "Attribut inconnu de {component} : « {name} ». Survolez le nom du composant pour voir ses attributs.",
       "attributeUnknownShort": "Ligne {line} : attribut « {name} » inconnu",
       "attributeFalseText": "{name}=\"false\" est lu comme un texte, donc comme vrai : écrivez :{name}=\"false\".",
