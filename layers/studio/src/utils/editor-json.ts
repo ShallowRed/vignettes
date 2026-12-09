@@ -1,5 +1,6 @@
 import type { EditorView } from '@codemirror/view'
 import type { Translate } from '../config/editor-reference'
+import { BLOCK_CLOSE_RE } from '@vignettes/core/deck'
 
 /** A fenced code block whose info string is `json`, located by the offsets of its content. */
 export interface JsonBlock {
@@ -15,7 +16,6 @@ export interface JsonBlock {
 
 const OPEN_RE = /^(\s*)(`{3,}|~{3,})\s*json(?:\s|\{|$)/i
 const TOUR_OPEN_RE = /^\s*(:{2,})JsonTour\b/i
-const BLOCK_CLOSE_RE = /^\s*(:{2,})\s*$/
 
 /** The `json` code blocks of a markdown text, in document order. A block with no closing fence is ignored. */
 export function jsonBlocks(text: string): JsonBlock[] {
