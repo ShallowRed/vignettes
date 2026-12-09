@@ -1,0 +1,17 @@
+title: Coudes arrondis des flèches à angles droits
+decks:
+  - slug: recette-coudes-arrondis
+    file: test/recette/decks/recette-coudes-arrondis.md
+questions:
+  - id: par-les-cotes
+    account: owner
+    page: /slides/recette-coudes-arrondis#/0
+    question: Voit-on que la flèche vers « Pages » part de « Modèle de contenus » et rejoint celle de « Design system » ?
+  - id: par-le-haut-et-le-bas
+    account: owner
+    page: /slides/recette-coudes-arrondis#/0/1
+    question: Le rayon des coudes convient-il aux flèches qui descendent d'une carte vers trois autres ?
+  - id: par-un-cote-et-le-haut
+    account: owner
+    page: /slides/recette-coudes-arrondis#/0/2
+    question: Le coude unique d'une flèche qui tourne une fois a-t-il la bonne courbure ?
