@@ -22,7 +22,7 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0017](0017-features-on-trial-per-environment.md) A feature on trial opens where the acceptance kit opens and on the instances that name it.
 - [0018](0018-plugins-published-from-the-repository.md) The plugins for agents are published from this repository, with references written from their sources.
 - [0019](0019-graded-deprecation-of-earlier-forms.md) We deprecate an earlier form for an announced period, with precautions graded by its reach.
-- [0020](0020-tolerant-reading-strict-publication.md) The renderer always shows a deck, and the studio refuses to publish a deck with an error.
+- [0020](0020-tolerant-reading-strict-publication.md) The renderer shows every deck within its reading limits, and the studio refuses to publish a deck with an error.
 - [0021](0021-common-components-and-three-kinds-of-extension.md) A set of common components holds on every instance, and we extend the language by theme, by composition and by component in code.
 - [0022](0022-digest-of-a-publication-and-a-save.md) A publication and a save check the digest of the text they expect.
 - [0023](0023-publication-by-an-account-without-a-global-role.md) A publication by an account without a global role sets no access from its text.
