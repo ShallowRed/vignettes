@@ -6,7 +6,7 @@ import { dump, load } from 'js-yaml'
  */
 
 /** A few aliases (`*name`) inside one another repeat a value without limit, so a deck writes none. */
-export const YAML_OPTIONS = { maxAliases: 0 } as const
+const YAML_OPTIONS = { maxAliases: 0 } as const
 
 const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/
 

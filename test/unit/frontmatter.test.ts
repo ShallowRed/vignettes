@@ -22,6 +22,17 @@ describe('splitFrontmatter', () => {
     expect(body).toBe('# Just a title')
   })
 
+  it.each([
+    ['---\ntitle: T\nlist: [a, b\nlang: fr\n---\nbody', 4],
+    ['---\nlogo: &l a.png\nicon: *l\n---\nbody', 3],
+    ['---\ntitle: T\n  bad: indent\n---\nbody', 3],
+    ['---\ntitle: "T\n---\nbody', 2],
+    ['---\r\ntitle: T\r\nlist: [a\r\n---\r\nbody', 3],
+  ])('gives the error and its line in the block for %j, with empty data', (md, line) => {
+    const { data, yamlError, yamlErrorLine } = splitFrontmatter(md)
+    expect([data, typeof yamlError, yamlErrorLine]).toEqual([{}, 'string', line])
+  })
+
   it('parses arrays', () => {
     const md = '---\naliases:\n  - /old\n  - /older\n---\nbody'
     expect(splitFrontmatter(md).data).toEqual({ aliases: ['/old', '/older'] })
