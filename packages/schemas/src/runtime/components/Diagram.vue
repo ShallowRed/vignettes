@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import type { Point } from '../diagram-route.ts'
 import type { DiagramEdgeRegistration, DiagramNodeRegistration, DiagramSide } from '../injection-keys.ts'
 import { REVEAL_SYNC } from '@vignettes/nuxt/injection-keys'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 import { rankedLayout } from '../diagram-layout.ts'
+import { roundedPath } from '../diagram-route.ts'
 import { DIAGRAM } from '../injection-keys.ts'
 
 // Pictogram cards (`::Node`) linked by drawn arrows (`::Edge`). `layout="grid"`
@@ -169,7 +171,8 @@ function layoutAuto() {
   frame.value!.style.height = `${height * scale.value}px`
 }
 
-type Point = [number, number]
+// A rounded elbow shows which way a line turns where it leaves or joins another one.
+const ELBOW_RADIUS = 14
 
 function anchor(b: Box, side: DiagramSide): Point {
   const cx = b.left + b.width / 2
@@ -208,20 +211,20 @@ function draw() {
     if (route === 'orthogonal') {
       if (fromHorizontal && toHorizontal) {
         const mx = (s[0] + t[0]) / 2
-        d = `M ${s[0]} ${s[1]} H ${mx} V ${t[1]} H ${t[0]}`
+        d = roundedPath([s, [mx, s[1]], [mx, t[1]], t], ELBOW_RADIUS)
         mid = [mx, (s[1] + t[1]) / 2]
       }
       else if (!fromHorizontal && !toHorizontal) {
         const my = (s[1] + t[1]) / 2
-        d = `M ${s[0]} ${s[1]} V ${my} H ${t[0]} V ${t[1]}`
+        d = roundedPath([s, [s[0], my], [t[0], my], t], ELBOW_RADIUS)
         mid = [(s[0] + t[0]) / 2, my]
       }
       else if (fromHorizontal) {
-        d = `M ${s[0]} ${s[1]} H ${t[0]} V ${t[1]}`
+        d = roundedPath([s, [t[0], s[1]], t], ELBOW_RADIUS)
         mid = [(s[0] + t[0]) / 2, s[1]]
       }
       else {
-        d = `M ${s[0]} ${s[1]} V ${t[1]} H ${t[0]}`
+        d = roundedPath([s, [s[0], t[1]], t], ELBOW_RADIUS)
         mid = [s[0], (s[1] + t[1]) / 2]
       }
     }
