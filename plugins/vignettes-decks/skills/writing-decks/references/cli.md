@@ -53,7 +53,7 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 ## Codes of the problems
 
 - `frontmatter`, error: the front matter has no closing line, its YAML cannot be read, it gives no title, or one of its values is refused.
-- `malformed`, error: the attributes of a component cannot be read, for a missing brace or quote or for typographic quotes.
+- `malformed`, error: the attributes of a component cannot be read, for a missing brace or quote or for typographic quotes, or its YAML head cannot be read, for a YAML error, a key written twice or a YAML alias (`*name`), or for a missing closing `---` line.
 - `component-attribute`, warning: an attribute the component does not know, a value it reads otherwise than written, or an attribute it requires.
 - `unclosed`, error: a component block open to the end of the text.
 - `refused`, error: an address or an attribute binding the deck refuses, or an `http://` address the browser blocks in the studio.
