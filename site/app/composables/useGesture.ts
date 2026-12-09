@@ -5,8 +5,6 @@ export interface GestureTools {
   wait: (ms: number) => Promise<void>
   /** Appends `text` to `target` one character at a time, about one every `speed` ms, at the pace of a person. */
   type: (target: Ref<string>, text: string, speed?: number) => Promise<void>
-  /** Appends `text` to `target` at once, as a paste or a completion does. */
-  paste: (target: Ref<string>, text: string) => Promise<void>
 }
 
 /** The pause after a typed character: uneven inside a word, longer after a word and at the end of a line. */
@@ -40,14 +38,10 @@ export function useGesture(active: MaybeRefOrGetter<boolean>, script: { run: (to
         await wait(pauseAfter(character, speed))
       }
     }
-    const paste = async (target: Ref<string>, text: string) => {
-      target.value += text
-      await wait(450)
-    }
     void (async () => {
       try {
         for (;;)
-          await script.run({ wait, type, paste })
+          await script.run({ wait, type })
       }
       catch (error) {
         if (error !== STOPPED)

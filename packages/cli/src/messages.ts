@@ -3,7 +3,7 @@ import type { LifecycleRefusal } from '@vignettes/core/lifecycle-refusals'
 import type { LifecycleChange } from './api.ts'
 import type { PushAction, PushProblemCode } from './push-plan.ts'
 import { basename, join } from 'node:path'
-import { inLanguage, LEGACY_FORMS, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES } from '@vignettes/core/deck'
+import { inLanguage, LEGACY_FORMS, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, PARAGRAPH_BRACKET_LIMIT } from '@vignettes/core/deck'
 import { IMAGE_FORMAT_NAMES, MAX_MEDIA_MEGABYTES } from '@vignettes/core/media'
 
 type Problem<Check extends DeckProblem['check']> = Extract<DeckProblem, { check: Check }>
@@ -78,6 +78,8 @@ export function problemMessage(problem: DeckProblem): string {
       return `Unknown component “${problem.name}”: the studio shows its content without formatting.`
     case 'unknown-theme':
       return `The theme “${problem.theme}” is not among the themes built into the command line: an instance may publish it.`
+    case 'too-many-brackets':
+      return `The lines from this one to the next empty line hold more than ${PARAGRAPH_BRACKET_LIMIT.toLocaleString('en')} closing brackets ]: the preview and the presentation cannot read them. Cut them with an empty line or remove brackets.`
     case 'image-missing':
       return `No image file at “${problem.value}”, read from the folder of the deck.`
     case 'image-outside-deck':

@@ -1,6 +1,6 @@
 import type { CheckedBlock, DeckProblem } from '@vignettes/core/deck'
 import { readdirSync, readFileSync } from 'node:fs'
-import { BLOCKING_CODES, blockingProblems, checkDeck, checkDeckFiles, checkDeckWrite, componentMentions, deckCheckProblems, deckCheckRequests, deckImageSources, DeckWriteError, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, parserIdFor, prepareDeckWrite, PROBLEM_CODES, problemCode, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, splitFrontmatter, writtenComponentNames } from '@vignettes/core/deck'
+import { BLOCKING_CODES, blockingProblems, checkDeck, checkDeckFiles, checkDeckWrite, componentMentions, deckCheckProblems, deckCheckRequests, deckImageSources, DeckWriteError, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, PARAGRAPH_BRACKET_LIMIT, parserIdFor, prepareDeckWrite, PROBLEM_CODES, problemCode, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, splitFrontmatter, writtenComponentNames } from '@vignettes/core/deck'
 import { MAX_MEDIA_BYTES } from '@vignettes/core/media'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
@@ -94,6 +94,11 @@ describe('checkDeck', () => {
     ])
   })
 
+  it('reports lines over the limit of closing brackets as an error, on the line they start on', () => {
+    const deck = `---\ntitle: A\n---\n\n## Un\n\nTexte\n${']'.repeat(PARAGRAPH_BRACKET_LIMIT + 1)}\n\nFin\n`
+    expect(checkDeck(deck).map(problem => [problemCode(problem), problem.severity, problem.line])).toEqual([['too-many-brackets', 'error', 7]])
+  })
+
   it('names one public code for each problem', () => {
     expect(Object.values(PROBLEM_CODES).flatMap(code => typeof code === 'string' ? [code] : Object.values(code))).toEqual([
       'malformed',
@@ -110,6 +115,7 @@ describe('checkDeck', () => {
       'frontmatter',
       'unknown-component',
       'unknown-theme',
+      'too-many-brackets',
       'image-missing',
       'image-outside-deck',
       'image-unreadable',
@@ -251,7 +257,7 @@ describe('checkDeck and the checks of the editor and the render', () => {
 
 describe('the problems that block a publication', () => {
   it('names the codes of severity error', () => {
-    expect([...BLOCKING_CODES].sort()).toEqual(['frontmatter', 'layout-behind-needs-image', 'layout-missing-source', 'malformed', 'refused', 'unclosed'])
+    expect([...BLOCKING_CODES].sort()).toEqual(['frontmatter', 'layout-behind-needs-image', 'layout-missing-source', 'malformed', 'refused', 'too-many-brackets', 'unclosed'])
   })
 
   it('keeps the errors alone', () => {
