@@ -9,6 +9,7 @@ import { frontmatterLineCount } from './frontmatter.ts'
 import { HTML_TAGS } from './html-tags.ts'
 import { LAYOUT_ATTRIBUTES, legacyComponentLayout } from './layout.ts'
 import { blockAttributes, LIST_MARKER, proseLines, walk } from './scan.ts'
+import { slideIndexAt } from './split.ts'
 import { yamlHeads } from './yaml-attributes.ts'
 
 /**
@@ -106,12 +107,7 @@ interface FragmentCounter {
  * A container with `:fragments="false"` counts nothing.
  */
 export function fragmentAtLine(raw: string, ranges: SlideRange[], line: number): number {
-  let start = ranges[0]?.startLine ?? 1
-  for (const range of ranges) {
-    if (range.startLine > line)
-      break
-    start = range.startLine
-  }
+  const start = ranges[Math.max(slideIndexAt(ranges, line), 0)]?.startLine ?? 1
   const containers = new Set([FRAGMENTS_BLOCK, ...deckComponents().filter(component => component.fragment).map(component => component.parent)])
   const counters = new Map<OpenBlock, FragmentCounter>()
   let index = -1
