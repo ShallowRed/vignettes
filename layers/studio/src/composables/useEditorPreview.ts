@@ -236,10 +236,10 @@ export function useEditorPreview(options: EditorPreviewOptions) {
   // ── Reparse ────────────────────────────────────────────────────────────────
   // The same parse path as the live routes guarantees fidelity.
 
-  // What the last parse found: the problems of the frontmatter, the components
-  // no registered component answers to, which the deck draws as plain content,
-  // the attributes the deck refuses or whose address the page does not load, or
-  // a failure after which the preview keeps the last good render.
+  // The problems of the deck and of the frontmatter follow the current text.
+  // The unknown components, which the deck draws as plain content, the
+  // overflows and the other lists come from the last rendered text. A refused
+  // render sets `parseFailed`, and the preview keeps the last good render.
   const frontmatterIssues = ref<Array<LineProblem & { short: string }>>([])
   const unknownMentions = ref<ComponentMention[]>([])
   const deckProblems = ref<DeckProblem[]>([])
@@ -305,12 +305,13 @@ export function useEditorPreview(options: EditorPreviewOptions) {
     parseRun.value++
     parseFailed.value = !data
     try {
+      // The problems the text alone shows are listed even when the render refuses the text.
+      deckProblems.value = checkDeck(text)
+      frontmatterIssues.value = listedFrontmatterProblems(text, tWithKeys, staleThemes.value)
       if (data) {
         preview.value = data
         renderedText.value = source
         unknownMentions.value = componentMentions(text, unknownDeckComponents(data))
-        deckProblems.value = checkDeck(text)
-        frontmatterIssues.value = listedFrontmatterProblems(text, tWithKeys, staleThemes.value)
         parsedText.value = text
         // Let Reveal register added/removed slides, then re-align to the caret so a
         // freshly-typed slide is reachable by the follow-cursor sync.
