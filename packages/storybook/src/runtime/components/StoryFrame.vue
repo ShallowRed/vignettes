@@ -86,7 +86,10 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 defineSlots<{
-  /** The caption under the frame, in markdown. */
+  /**
+   * The caption under the frame, in markdown.
+   * @fr La légende sous le cadre, en markdown.
+   */
   default?: () => unknown
 }>()
 

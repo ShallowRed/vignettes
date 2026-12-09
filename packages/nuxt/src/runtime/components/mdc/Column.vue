@@ -17,7 +17,10 @@ interface Props {
 const props = defineProps<Props>()
 
 defineSlots<{
-  /** The text of the column, in markdown. */
+  /**
+   * The text of the column, in markdown.
+   * @fr Le texte de la colonne, en markdown.
+   */
   default?: () => unknown
 }>()
 

@@ -20,7 +20,10 @@ interface Props {
 const props = defineProps<Props>()
 
 defineSlots<{
-  /** The quote, in markdown. */
+  /**
+   * The quote, in markdown.
+   * @fr La citation, en markdown.
+   */
   default?: () => unknown
 }>()
 </script>

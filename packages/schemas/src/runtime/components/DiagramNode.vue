@@ -78,7 +78,10 @@ interface Props {
 const props = defineProps<Props>()
 
 defineSlots<{
-  /** The caption, in markdown; with `variant="entity"`, a list of attributes, one per item. */
+  /**
+   * The caption, in markdown; with `variant="entity"`, a list of attributes, one per item.
+   * @fr La légende, en markdown ; avec `variant="entity"`, une liste d'attributs, un par élément.
+   */
   default?: () => unknown
 }>()
 

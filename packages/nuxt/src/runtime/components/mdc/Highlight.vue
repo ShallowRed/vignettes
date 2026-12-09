@@ -10,7 +10,10 @@ interface Props {
 defineProps<Props>()
 
 defineSlots<{
-  /** The message, in markdown. */
+  /**
+   * The message, in markdown.
+   * @fr Le message, en markdown.
+   */
   default?: () => unknown
 }>()
 </script>

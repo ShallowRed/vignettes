@@ -24,7 +24,10 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 defineSlots<{
-  /** The `::StoryFrame` blocks. */
+  /**
+   * The `::StoryFrame` blocks.
+   * @fr Les blocs `::StoryFrame`.
+   */
   default?: () => unknown
 }>()
 

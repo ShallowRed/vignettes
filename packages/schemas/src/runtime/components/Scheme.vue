@@ -41,7 +41,10 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 defineSlots<{
-  /** The `::Step` blocks of the row. */
+  /**
+   * The `::Step` blocks of the row.
+   * @fr Les blocs `::Step` de la rangée.
+   */
   default?: () => unknown
 }>()
 

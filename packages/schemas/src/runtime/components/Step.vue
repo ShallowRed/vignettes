@@ -31,7 +31,10 @@ interface Props {
 defineProps<Props>()
 
 defineSlots<{
-  /** The caption, in markdown. */
+  /**
+   * The caption, in markdown.
+   * @fr La légende, en markdown.
+   */
   default?: () => unknown
 }>()
 

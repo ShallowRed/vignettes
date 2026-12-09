@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { UI_FONT_FAMILIES } from '../layers/studio/src/utils/ui-themes'
+import { COMPONENT_BLOCK, COMPONENT_REFERENCE_FR } from './component-reference'
 import { redirects } from './redirects'
 import { referenceFolder, references } from './references'
 
@@ -67,6 +68,17 @@ export default defineNuxtConfig({
   },
 
   hooks: {
+    // The README of a package of components gives the reference of each one in
+    // English between `<!-- component: Name -->` and `<!-- /component -->`:
+    // the site publishes the French reference of `component-reference.ts` there.
+    'content:file:beforeParse': ({ file }) => {
+      file.body = file.body.replace(COMPONENT_BLOCK, (_, name: string) => {
+        const french = COMPONENT_REFERENCE_FR[name]
+        if (!french)
+          throw new Error(`${file.id}: ${name} has no French reference; run \`node scripts/component-reference.ts\``)
+        return french
+      })
+    },
     // A reference is published at its path, without the file name segment
     // its source adds, and sorted by its rank in `references.ts`. It has no
     // frontmatter: Nuxt Content takes its title and description from its first

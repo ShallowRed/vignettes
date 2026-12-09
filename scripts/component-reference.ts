@@ -8,7 +8,9 @@
  * file and their JSDoc. It writes the attributes as data too, in the
  * `component-attributes.ts` of the package, which the editor reads with the
  * French description that a prop's JSDoc gives after `@fr` and the kind of
- * symbol it names after `@symbol`.
+ * symbol it names after `@symbol`. It writes the same reference in French, with
+ * the descriptions after `@fr`, into `site/component-reference.ts`, which the
+ * documentation site puts in place of the blocks of the READMEs it publishes.
  * `test/unit/component-reference.test.ts` fails when a README or a data file
  * drifts from its components.
  */
@@ -135,13 +137,25 @@ export function readComponent(file: string): ComponentApi {
   }
 }
 
-function attributeLine(prop: ComponentApi['props'][number]): string {
+type Lang = 'en' | 'fr'
+
+const LABELS = {
+  en: { aliases: 'Also written', attributes: 'Attributes:', required: 'required', default: 'default', content: 'Content:', slot: 'Slot', colon: ':' },
+  fr: { aliases: 'S\'écrit aussi', attributes: 'Attributs :', required: 'obligatoire', default: 'par défaut', content: 'Contenu :', slot: 'Emplacement', colon: ' :' },
+} as const
+
+function described(entry: Entry, lang: Lang): string | undefined {
+  return lang === 'fr' ? entry.fr : entry.description
+}
+
+function attributeLine(prop: ComponentApi['props'][number], lang: Lang): string {
+  const labels = LABELS[lang]
   const details = [`\`${prop.type}\``]
   if (!prop.optional)
-    details.push('required')
+    details.push(labels.required)
   if (prop.default !== undefined)
-    details.push(`default \`${prop.default}\``)
-  return `- \`${prop.name}\` (${details.join(', ')}): ${prop.description}`
+    details.push(`${labels.default} \`${prop.default}\``)
+  return `- \`${prop.name}\` (${details.join(', ')})${labels.colon} ${described(prop, lang)}`
 }
 
 function example(snippet: string): string[] {
@@ -150,20 +164,24 @@ function example(snippet: string): string[] {
   return [`${fence}markdown`, code, fence]
 }
 
-/** The reference of a component as the README shows it between its markers. */
-export function componentBlock(component: DeckComponent, api: ComponentApi, file: string): string {
-  const undocumented = [...api.props, ...api.slots].filter(entry => !entry.description).map(entry => entry.name)
-  if (undocumented.length)
-    throw new Error(`${file}: write a JSDoc comment on ${undocumented.join(', ')}`)
+/**
+ * The reference of a component between its markers: in English for its README,
+ * in French for the documentation site, with the descriptions after `@fr`.
+ */
+export function componentBlock(component: DeckComponent, api: ComponentApi, file: string, lang: Lang = 'en'): string {
+  const undocumented = [...api.props, ...api.slots].filter(entry => !described(entry, lang)).map(entry => entry.name).join(', ')
+  if (undocumented)
+    throw new Error(lang === 'fr' ? `${file}: write the French description of ${undocumented} after @fr in its JSDoc` : `${file}: write a JSDoc comment on ${undocumented}`)
+  const labels = LABELS[lang]
   const lines: string[] = []
   if (component.aliases?.length)
-    lines.push(`Also written ${component.aliases.map(alias => `\`${alias}\``).join(', ')}.`, '')
+    lines.push(`${labels.aliases} ${component.aliases.map(alias => `\`${alias}\``).join(', ')}.`, '')
   if (component.example)
-    lines.push(...example(exampleSource(component.name, component.example, 'en')), '')
+    lines.push(...example(exampleSource(component.name, component.example, lang)), '')
   if (api.props.length)
-    lines.push('Attributes:', '', ...api.props.map(attributeLine), '')
+    lines.push(labels.attributes, '', ...api.props.map(prop => attributeLine(prop, lang)), '')
   for (const slot of api.slots)
-    lines.push(slot.name === 'default' ? `Content: ${slot.description}` : `Slot \`${slot.name}\`: ${slot.description}`, '')
+    lines.push(slot.name === 'default' ? `${labels.content} ${described(slot, lang)}` : `${labels.slot} \`${slot.name}\`${labels.colon} ${described(slot, lang)}`, '')
   return [`<!-- component: ${component.name} -->`, '', ...lines, '<!-- /component -->'].join('\n')
 }
 
@@ -193,7 +211,7 @@ export function componentAttribute(prop: ComponentApi['props'][number], file: st
   }
 }
 
-const quoted = (text: string) => `'${text.replaceAll('\\', '\\\\').replaceAll('\'', '\\\'')}'`
+const quoted = (text: string) => `'${text.replaceAll('\\', '\\\\').replaceAll('\'', '\\\'').replaceAll('\n', '\\n')}'`
 
 function attributeSource(attribute: ComponentAttribute): string {
   const fields = [`name: ${quoted(attribute.name)}`]
@@ -231,9 +249,27 @@ export function attributesSource(name: string, types: string, attributes: Record
   ].join('\n')
 }
 
-/** The READMEs with the reference of their components, and the data files of their attributes, by path from the repository root. */
+/** The file the documentation site reads to publish each README with the French reference of its components. */
+const SITE_REFERENCE = 'site/component-reference.ts'
+
+/** The source of `SITE_REFERENCE`: the pattern of a block in a README, and the French block of each component, by component name. */
+function siteReferenceSource(blocks: Record<string, string>): string {
+  return [
+    '// Written by `node scripts/component-reference.ts` from the props and the slots of the components.',
+    '',
+    `export const COMPONENT_BLOCK = ${BLOCK}`,
+    '',
+    'export const COMPONENT_REFERENCE_FR: Readonly<Record<string, string>> = {',
+    ...Object.entries(blocks).map(([component, block]) => `  ${component}: ${quoted(block)},`),
+    '}',
+    '',
+  ].join('\n')
+}
+
+/** The READMEs with the reference of their components, the data files of their attributes and the French reference of the site, by path from the repository root. */
 export function componentReferenceFiles(root: string): Record<string, string> {
   const files: Record<string, string> = {}
+  const french: Record<string, string> = {}
   for (const { readme, dir, components, data } of PACKAGES) {
     const content = readFileSync(join(root, readme), 'utf8')
     const marked = [...content.matchAll(BLOCK)].map(match => match[1])
@@ -248,10 +284,12 @@ export function componentReferenceFiles(root: string): Record<string, string> {
       const file = join(dir, `${component.component ?? component.name}.vue`)
       const api = readComponent(join(root, file))
       attributes[component.name] = api.props.map(prop => componentAttribute(prop, file))
+      french[component.name] = componentBlock(component, api, file, 'fr')
       return componentBlock(component, api, file)
     })
     files[data.file] = attributesSource(data.name, data.types, attributes)
   }
+  files[SITE_REFERENCE] = siteReferenceSource(french)
   return files
 }
 
@@ -260,5 +298,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const files = componentReferenceFiles(root)
   for (const [path, content] of Object.entries(files))
     writeFileSync(join(root, path), content)
-  console.log(`✓ ${Object.keys(files).length} README(s) and attribute files written; run \`node scripts/deck-plugin.ts\` to copy them into the deck plugin`)
+  console.log(`✓ ${Object.keys(files).length} README(s), attribute files and site reference written; run \`node scripts/deck-plugin.ts\` to copy them into the deck plugin`)
 }

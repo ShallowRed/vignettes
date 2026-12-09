@@ -30,7 +30,10 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 defineSlots<{
-  /** A markdown list, whose items appear one at a time; each other block is one step. */
+  /**
+   * A markdown list, whose items appear one at a time; each other block is one step.
+   * @fr Une liste markdown, dont les éléments apparaissent un à un ; chaque autre bloc est une étape.
+   */
   default?: () => unknown
 }>()
 
