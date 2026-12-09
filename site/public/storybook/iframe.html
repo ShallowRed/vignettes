@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Suivi des demandes</title>
+<!--
+  The demonstration screen of the landing page of the Vignettes site, served at
+  the address a Storybook gives a story: `iframe.html?id=suivi--liste`. A
+  fictional service follows its requests: a list to scroll, filters, a file
+  that opens on a click. The screen plays its own demonstration until someone
+  uses it, and the page that embeds it pauses it by a message.
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  :root { --ink: #111827; --dim: #5b6472; --line: #e3e6ea; --accent: #1d4ed8; --soft: #eef3fe; --paper: #fff; }
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--ink); background: #f5f6f8; overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  header { display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 24px; background: var(--paper); border-bottom: 1px solid var(--line); flex: none; }
+  header strong { font-size: 15px; }
+  header span { color: var(--dim); }
+  header .who { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  header .who i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--soft); color: var(--accent); font: 600 11px/1 system-ui; font-style: normal; }
+  .tools { display: flex; align-items: center; gap: 8px; padding: 14px 24px; flex: none; }
+  .tools h1 { margin-right: 12px; font-size: 20px; }
+  .pill { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--dim); }
+  .pill b { margin-left: 6px; font-weight: 600; color: var(--ink); }
+  .pill[aria-pressed='true'] { border-color: var(--accent); background: var(--soft); color: var(--accent); }
+  .pill[aria-pressed='true'] b { color: var(--accent); }
+  .tools input { margin-left: auto; width: 230px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: var(--paper); }
+  main { position: relative; flex: 1; min-height: 0; margin: 0 24px 20px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .list { height: 100%; overflow-y: auto; scroll-behavior: smooth; }
+  table { width: 100%; border-collapse: collapse; }
+  th { position: sticky; top: 0; z-index: 1; padding: 10px 16px; background: #fafbfc; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; text-align: left; color: var(--dim); }
+  td { padding: 0 16px; height: 44px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover, tbody tr.open { background: var(--soft); }
+  td button { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .s0 { background: #fff1d6; color: #7a4a00; }
+  .s1 { background: var(--soft); color: var(--accent); }
+  .s2 { background: #e2f5e9; color: #14633a; }
+  aside { position: absolute; z-index: 2; top: 0; right: 0; bottom: 0; width: 380px; padding: 20px 22px; background: var(--paper); border-left: 1px solid var(--line); box-shadow: -12px 0 24px rgb(17 24 39 / 8%); transform: translateX(105%); transition: transform 0.28s cubic-bezier(0.3, 0, 0.2, 1); visibility: hidden; }
+  aside.open { transform: none; visibility: visible; }
+  aside h2 { font-size: 18px; }
+  aside .sub { margin-top: 2px; color: var(--dim); }
+  aside dl { display: grid; grid-template-columns: 96px 1fr; gap: 8px 12px; margin-top: 18px; }
+  aside dt { color: var(--dim); }
+  .steps { margin-top: 20px; padding: 0; list-style: none; }
+  .steps li { position: relative; padding: 0 0 16px 28px; color: var(--dim); }
+  .steps li::before { content: ''; position: absolute; left: 4px; top: 3px; width: 12px; height: 12px; border: 2px solid var(--line); border-radius: 50%; background: var(--paper); }
+  .steps li:not(:last-child)::after { content: ''; position: absolute; left: 10px; top: 19px; bottom: 0; width: 2px; background: var(--line); }
+  .steps li.done { color: var(--ink); }
+  .steps li.done::before { border-color: var(--accent); background: var(--accent); }
+  .steps li.now { color: var(--ink); font-weight: 600; }
+  .steps li.now::before { border-color: var(--accent); }
+  .act { margin-top: 6px; padding: 9px 16px; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; }
+  .act[disabled] { background: var(--line); color: var(--dim); cursor: default; }
+  .close { position: absolute; top: 16px; right: 16px; padding: 4px 8px; color: var(--dim); }
+  /* The pointer of the demonstration: it shows where the screen clicks by itself. */
+  #pointer { position: fixed; z-index: 9; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: rgb(29 78 216 / 28%); border: 2px solid var(--accent); pointer-events: none; opacity: 0; transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s; }
+  #pointer.on { opacity: 1; }
+  #pointer.press { animation: press 0.35s; }
+  @keyframes press { 50% { box-shadow: 0 0 0 10px rgb(29 78 216 / 18%); } }
+  /* A narrow screen, as in a slide: the list keeps its four main columns. */
+  @media (max-width: 800px) {
+    header span, th:nth-child(4), td:nth-child(4) { display: none; }
+    header, .tools { padding-inline: 16px; }
+    .tools { gap: 6px; }
+    .tools h1 { margin-right: 6px; font-size: 16px; white-space: nowrap; }
+    .pill { padding: 4px 9px; font-size: 13px; white-space: nowrap; }
+    .tools input { flex: 1; min-width: 0; width: auto; }
+    main { margin: 0 16px 14px; }
+    th, td { padding-inline: 12px; }
+    aside { width: 320px; }
+  }
+  @media (prefers-reduced-motion: reduce) { aside, #pointer { transition: none; } .list { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header>
+  <strong>Démarches en ligne</strong><span>Service des demandes</span>
+  <div class="who"><i>CM</i>Camille Martin</div>
+</header>
+<div class="tools">
+  <h1>Suivi des demandes</h1>
+  <button class="pill" data-filter="all" aria-pressed="true">Toutes<b></b></button>
+  <button class="pill" data-filter="0" aria-pressed="false">À instruire<b></b></button>
+  <button class="pill" data-filter="1" aria-pressed="false">En cours<b></b></button>
+  <button class="pill" data-filter="2" aria-pressed="false">Clôturées<b></b></button>
+  <input type="search" placeholder="Rechercher un dossier" aria-label="Rechercher un dossier">
+</div>
+<main>
+  <div class="list" tabindex="0" aria-label="Liste des demandes">
+    <table>
+      <thead><tr><th>Dossier</th><th>Demandeur</th><th>Objet</th><th>Canal</th><th>Déposée le</th><th>Statut</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <aside aria-label="Dossier ouvert">
+    <button class="close" aria-label="Fermer le dossier">✕</button>
+    <h2></h2><p class="sub"></p>
+    <dl><dt>Objet</dt><dd data-f="what"></dd><dt>Canal</dt><dd data-f="how"></dd><dt>Déposée le</dt><dd data-f="when"></dd><dt>Statut</dt><dd data-f="status"></dd></dl>
+    <ol class="steps"><li>Dépôt</li><li>Instruction</li><li>Réponse</li></ol>
+    <button class="act"></button>
+  </aside>
+</main>
+<div id="pointer"></div>
+<script>
+  const STATUS = ['À instruire', 'En cours', 'Clôturée']
+  const NEXT = ['Passer en instruction', 'Clôturer le dossier', 'Dossier clôturé']
+  const NAMES = ['Inès Laurent', 'Hugo Besnard', 'Maëlle Perrin', 'Tom Garnier', 'Léa Fontaine', 'Noé Marchand', 'Jade Rolland', 'Élio Devaux', 'Zoé Lambert', 'Sacha Morel', 'Lina Aubert', 'Paul Chevalier']
+  const WHATS = ['Carte de stationnement', 'Aide au logement', 'Inscription scolaire', 'Occupation du domaine public', 'Subvention associative', 'Acte de naissance']
+  const HOWS = ['En ligne', 'En ligne', 'Guichet', 'En ligne', 'Courrier']
+  const rows = Array.from({ length: 26 }, (_, i) => ({
+    id: `2026-${String(560 - i).padStart(4, '0')}`,
+    who: NAMES[(i * 5 + 3) % NAMES.length],
+    what: WHATS[(i * 7 + 1) % WHATS.length],
+    how: HOWS[(i * 3) % HOWS.length],
+    when: `${String(Math.max(1, 8 - Math.floor(i / 4))).padStart(2, '0')} déc. 2026`,
+    status: i < 5 ? 0 : i < 14 ? 1 : 2,
+  }))
+  const body = document.querySelector('tbody'); const list = document.querySelector('.list'); const panel = document.querySelector('aside')
+  const pills = [...document.querySelectorAll('.pill')]; const search = document.querySelector('input')
+  let filter = 'all'; let open = null
+
+  function draw() {
+    const text = search.value.trim().toLowerCase()
+    const shown = rows.filter(r => (filter === 'all' || r.status === Number(filter)) && (!text || `${r.id} ${r.who} ${r.what}`.toLowerCase().includes(text)))
+    body.innerHTML = shown.map(r => `<tr data-id="${r.id}" class="${r === open ? 'open' : ''}"><td><button aria-label="Ouvrir le dossier ${r.id}">${r.id}</button></td><td>${r.who}</td><td>${r.what}</td><td>${r.how}</td><td>${r.when}</td><td><span class="badge s${r.status}">${STATUS[r.status]}</span></td></tr>`).join('')
+    pills.forEach((pill) => {
+      const key = pill.dataset.filter
+      pill.setAttribute('aria-pressed', String(key === filter))
+      pill.querySelector('b').textContent = key === 'all' ? rows.length : rows.filter(r => r.status === Number(key)).length
+    })
+  }
+  function show(row) {
+    open = row
+    panel.classList.toggle('open', Boolean(row))
+    if (row) {
+      panel.querySelector('h2').textContent = `Dossier ${row.id}`
+      panel.querySelector('.sub').textContent = row.who
+      for (const [key, value] of Object.entries({ what: row.what, how: row.how, when: row.when, status: STATUS[row.status] }))
+        panel.querySelector(`[data-f="${key}"]`).textContent = value
+      panel.querySelectorAll('.steps li').forEach((step, i) => (step.className = i === 0 || row.status === 2 ? 'done' : i === row.status ? 'now' : ''))
+      const act = panel.querySelector('.act'); act.textContent = NEXT[row.status]; act.disabled = row.status === 2
+    }
+    draw()
+  }
+  body.addEventListener('click', event => show(rows.find(r => r.id === event.target.closest('tr')?.dataset.id) ?? null))
+  panel.querySelector('.close').addEventListener('click', () => show(null))
+  panel.querySelector('.act').addEventListener('click', () => { if (open && open.status < 2) { open.status++; show(open) } })
+  pills.forEach(pill => pill.addEventListener('click', () => { filter = pill.dataset.filter; draw() }))
+  search.addEventListener('input', draw)
+  draw()
+
+  // The demonstration: the screen scrolls, opens a file and moves it on, then
+  // starts again. It stops for good at the first use of the screen, waits while
+  // the page that embeds it says `pause`, and never starts for a visitor who
+  // asked the system for less motion.
+  const pointer = document.getElementById('pointer')
+  let turn = 0; let used = false; let paused = false
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const wait = (ms, mine) => new Promise((resolve, reject) => setTimeout(() => (mine === turn ? resolve() : reject(new Error('stopped'))), ms))
+  async function press(target, mine) {
+    const box = target.getBoundingClientRect()
+    pointer.classList.add('on')
+    pointer.style.transform = `translate(${box.left + Math.min(box.width / 2, 60)}px, ${box.top + box.height / 2}px)`
+    await wait(850, mine)
+    pointer.classList.remove('press'); void pointer.offsetWidth; pointer.classList.add('press')
+    target.click()
+    await wait(700, mine)
+  }
+  async function demo(mine) {
+    for (;;) {
+      await wait(900, mine)
+      list.scrollTo({ top: 260 }); await wait(1400, mine)
+      list.scrollTo({ top: 0 }); await wait(900, mine)
+      await press(body.querySelectorAll('tr')[2].querySelector('button'), mine)
+      await wait(600, mine)
+      await press(panel.querySelector('.act'), mine)
+      await wait(900, mine)
+      await press(panel.querySelector('.close'), mine)
+      await press(pills[1], mine)
+      await wait(1300, mine)
+      await press(pills[0], mine)
+      rows.forEach((r, i) => (r.status = i < 5 ? 0 : i < 14 ? 1 : 2)); draw()
+    }
+  }
+  function start() {
+    const mine = ++turn
+    if (used || paused || calm) { pointer.classList.remove('on'); return }
+    demo(mine).catch(() => {})
+  }
+  for (const type of ['pointerdown', 'wheel', 'keydown', 'touchstart'])
+    addEventListener(type, (event) => { if (event.isTrusted) { used = true; start() } }, { passive: true, capture: true })
+  addEventListener('message', (event) => {
+    if (event.origin !== location.origin || !['pause', 'play'].includes(event.data?.vignettesDemo)) return
+    paused = event.data.vignettesDemo === 'pause'
+    start()
+  })
+  start()
+</script>
+</body>
+</html>

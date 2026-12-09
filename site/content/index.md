@@ -4,322 +4,120 @@ seo:
   description: Écrivez vos présentations en Markdown, publiez-les dans le studio de votre équipe et présentez-les depuis le navigateur.
 ---
 
-::u-page-hero{:ui='{"container":"pb-10 sm:pb-12 lg:pb-16"}'}
-
-#title
-
-Vos présentations en Markdown
-
-#description
-
-Vous écrivez le texte, Vignettes le met en page aux couleurs de votre équipe.
-
-#links
-
-:::u-button{size="xl" to="/docs/demarrer/premiere-presentation" trailing-icon="i-lucide-arrow-right"}
-
-Écrire une première présentation
-
-:::
-
-:::u-button{size="xl" to="/docs" color="neutral" variant="outline"}
-
-Lire la documentation
-
-:::
-
-::
-
-::u-container
-
-[Modifiez le texte : la diapositive suit votre curseur.]{.block .mb-3 .text-sm .text-muted}
-
-:::deck-playground
-```mdc
+::landing-hero
 ---
-title: Bilan du trimestre
-theme: dsfr
----
-
-### Le parcours en trois étapes
-
-:::Scheme{:fragments="false"}
-::Step{n="1" picto="document/document-add" title="Dépôt"}
-L'usager remplit le formulaire.
-::
-::Step{n="2" picto="digital/in-progress" title="Instruction"}
-Un agent vérifie les pièces.
-::
-::Step{n="3" picto="digital/mail-send" title="Réponse"}
-L'usager reçoit un message.
-::
-:::
-
----
-
-### La suite
-
-:::Columns
-::Column
-#### Ce mois-ci
-Les tests avec cinq usagers.
-::
-
-::Column
-#### Le mois prochain
-L'affichage sur téléphone.
-::
-:::
-
-::Notes
-Donner le nombre de demandes reçues.
-::
-```
-:::
-
-::
-
-::u-page-section{orientation="horizontal" :ui='{"container":"py-12 sm:py-16 lg:py-20"}' headline="Écrire"}
-
-#title
-
-Le Markdown que vous connaissez
-
-#description
-
-Une ligne `---` sépare deux diapositives. Pour des colonnes, une citation, des étapes ou un diagramme, vous ajoutez un composant par son nom.
-
-#features
-
-:::u-page-feature
----
-icon: i-lucide-list-checks
-title: Point par point
-description: Dans le composant Fragments, les éléments d'une liste apparaissent un à un, à chaque appui sur la flèche.
----
-:::
-
-:::u-page-feature
----
-icon: i-lucide-workflow
-title: Des schémas écrits en texte
-description: Vous écrivez des étapes illustrées, des cartes reliées par des flèches ou un diagramme Mermaid.
----
-:::
-
-:::u-page-feature
----
-icon: i-lucide-monitor-smartphone
-title: Stories Storybook
-description: Une diapositive affiche un composant de votre Storybook, rendu en direct.
----
-:::
-
-#links
-
-:::u-button{to="/docs/ecrire/composants" color="neutral" variant="subtle" trailing-icon="i-lucide-arrow-right"}
-
-Les composants
-
-:::
-
-#default
-
-:::deck-example{hide-source}
-```mdc
----
-theme: dsfr
----
-
-### Le circuit d'une demande
-
-:::Diagram{layout="grid" cols="3" rows="2" :fragments="false"}
-::Area{at="2,1" span="2,1" title="Le service" color="purple"}
-::
-::Node{id="depot" at="1,1" picto="document/contract" title="Dépôt" color="green"}
-::
-::Node{id="instruction" at="2,1" picto="digital/data-visualization" title="Instruction" :emphasis="true"}
-Une étape par agent
-::
-::Node{id="reponse" at="3,1" picto="digital/application" title="Réponse" :planned="true"}
-::
-::Node{id="pieces" at="1,2" title="Pièces" variant="flow"}
-::
-::Edge{from="depot" to="instruction" label="transmet"}
-::
-::Edge{from="instruction" to="reponse" :dashed="true"}
-::
-:::
-```
-:::
-
-::
-
-::u-page-section{:ui='{"container":"py-12 sm:py-16 lg:py-20"}' headline="Présenter"}
-
-#title
-
-Présentez depuis votre navigateur
-
-#description
-
-Un lien ouvre la présentation, sur un ordinateur comme sur un téléphone. Vous présentez avec vos notes, puis vous envoyez le PDF ou le texte.
-
-#features
-
-:::u-page-feature
----
-icon: i-lucide-presentation
-title: Vue conférencier
-description: Une seconde fenêtre vous montre la diapositive suivante, un chronomètre et vos notes.
-to: /docs/ecrire/presenter#la-vue-conférencier
----
-:::
-
-:::u-page-feature
----
-icon: i-lucide-file-down
-title: Export PDF
-description: Vous exportez la présentation en PDF, une diapositive par page, pour la joindre à un courriel.
-to: /docs/ecrire/presenter#exporter-en-pdf
----
-:::
-
-:::u-page-feature
----
-icon: i-lucide-file-text
-title: Le Markdown à télécharger
-description: Vous téléchargez le Markdown du brouillon ou de la version publiée, pour le garder ou le faire modifier par un agent.
-to: /docs/ecrire/presenter#télécharger-le-texte
----
-:::
-
-::
-
-::u-page-section{orientation="horizontal" reverse :ui='{"container":"py-12 sm:py-16 lg:py-20","wrapper":"order-first lg:order-last"}' headline="Thèmes"}
-
-#title
-
-Aux couleurs de votre équipe
-
-#description
-
-Le thème du Système de design de l'État est fourni. Pour votre équipe, vous écrivez un thème avec ses couleurs et sa police, la personne qui exploite votre studio le publie, puis vous le choisissez par une ligne de l'en-tête de la présentation.
-
-#links
-
-:::u-button{to="/docs/themes/theme-de-votre-equipe" color="neutral" variant="subtle" trailing-icon="i-lucide-arrow-right"}
-
-Écrire votre thème
-
-:::
-
-#default
-
-:::deck-example{hide-source}
-```mdc
----
-theme: dsfr
-syntax:
-  split: heading
----
-
-## Les résultats du trimestre
-
-Trois indicateurs suivis chaque mois par l'équipe.
-```
-:::
-
-::
-
-::u-page-section{:ui='{"container":"py-12 sm:py-16 lg:py-20"}' headline="Studio"}
-
-#title
-
-À plusieurs, de l'écriture à la présentation
-
-#description
-
-Le studio range les présentations par dossier. Vous y écrivez avec vos collègues, vous publiez une version, vous choisissez qui peut la lire, puis vous présentez.
-
-#features
-
-:::u-page-feature
----
-icon: i-lucide-users
-title: Un brouillon partagé
-description: Plusieurs personnes modifient la même présentation en même temps.
-to: /docs/studio/versions-et-brouillon
----
-:::
-
-:::u-page-feature
----
-icon: i-lucide-history
-title: Des versions publiées
-description: Les visiteurs voient la dernière version publiée, et l'historique garde les précédentes.
-to: /docs/studio/versions-et-brouillon
----
-:::
-
-:::u-page-feature
----
-icon: i-lucide-lock-keyhole
-title: Un accès par présentation
-description: Vous rendez une présentation publique, privée ou protégée par un mot de passe, et vous la partagez avec un compte GitHub ou Google.
-to: /docs/studio/roles-et-partage
----
-:::
-
-::
-
-::u-page-section{orientation="horizontal" :ui='{"container":"py-12 sm:py-16 lg:py-20"}' headline="Agents"}
-
-#title
-
-Demandez la présentation à votre agent de code
-
-#description
-
-Une skill donne à votre agent les règles du format. Depuis le dépôt de votre produit, il lit le code et la documentation, écrit le fichier et le vérifie avec `vignettes check`, puis, avec votre accord, l'envoie au studio.
-
-#links
-
-:::u-button{to="/docs/ecrire/ecrire-avec-un-agent" color="neutral" variant="subtle" trailing-icon="i-lucide-arrow-right"}
-
-Installer la skill
-
-:::
-
-#default
-
-```text
-/plugin marketplace add ShallowRed/vignettes
-/plugin install vignettes-decks@vignettes
-
-Écris une présentation Vignettes de six diapositives
-pour la revue de sprint, dans
-docs/presentations/revue-de-sprint.md.
-```
-
-::
-
-::u-page-section{:ui='{"container":"pt-0 sm:pt-0 lg:pt-0 pb-24"}'}
-
-:::u-page-c-t-a
----
-title: Votre première présentation
-description: Dans le tutoriel, vous écrivez une présentation de trois diapositives, vous envoyez son lien à un collègue, puis vous la présentez avec vos notes.
-variant: subtle
+title: Vos présentations en Markdown
+lede: Vous écrivez le texte, Vignettes le met en page aux couleurs de votre équipe.
 links:
-  - label: Commencer le tutoriel
+  - label: Écrire une première présentation
     to: /docs/demarrer/premiere-presentation
-    trailingIcon: i-lucide-arrow-right
-  - label: Écrire avec un agent
-    to: /docs/ecrire/ecrire-avec-un-agent
-    color: neutral
-    variant: outline
+  - label: Lire la documentation
+    to: /docs
 ---
-:::
+::
 
+::landing-row
+---
+title: Écrire
+number: 1
+lines:
+  - text: Écrivez votre présentation,
+    gesture: write
+    description: Un titre, une liste, et la diapositive se remplit pendant que vous tapez. Le texte est à vous, modifiez-le.
+  - text: passez-la à vos couleurs.
+    gesture: theme
+    description: Une ligne de l'en-tête change les couleurs et la police de toute la présentation.
+---
+::
+
+::landing-row
+---
+title: Travailler ensemble
+number: 2
+lines:
+  - text: Collaborez en temps réel,
+    gesture: shared
+    description: Une collègue rejoint le brouillon, et vous le retouchez en même temps, chacune avec son curseur à son nom. La diapositive suit.
+  - text: confiez-la à votre agent,
+    gesture: agent
+    description: L'agent écrit la diapositive demandée, la vérifie avec la ligne de commande, puis publie la présentation.
+  - text: publiez-la d'un clic.
+    gesture: publish
+    description: Chaque publication ajoute une version. Les visiteurs voient la dernière, et l'historique garde les précédentes.
+---
+::
+
+::landing-row
+---
+title: Présenter
+number: 3
+lines:
+  - text: Captivez votre auditoire,
+    gesture: present
+    description: Vous présentez dans le navigateur. Une diapositive glisse vers la suivante, les points d'une liste arrivent un à un, et un schéma se construit étape par étape.
+  - text: laissez-lui le PDF.
+    gesture: pdf
+    description: Vous l'exportez en PDF, une diapositive par page.
+---
+::
+
+::landing-row
+---
+title: Aller plus loin
+number: 4
+lines:
+  - text: Montrez votre produit en vrai,
+    gesture: screen
+    description: Un écran de votre Storybook s'affiche dans la diapositive, et il fonctionne, avec ses filtres, sa recherche et le détail d'une demande. Un nombre change la largeur à laquelle il s'affiche.
+  - text: expliquez par un schéma,
+    gesture: diagram
+    description: Dans un schéma déjà écrit, vous déplacez une étape, nommez une flèche et ajoutez un pictogramme, en quelques caractères chaque fois.
+  - text: prouvez par un graphique.
+    gesture: chart
+    description: Dans un graphique déjà écrit, vous changez un nombre des données et sa barre suit, puis un mot donne une couleur à chaque barre.
+---
+::
+
+::landing-links
+---
+title: Dans la documentation
+number: 5
+groups:
+  - title: Écrire
+    links:
+      - label: La syntaxe
+        to: /docs/ecrire/syntaxe
+      - label: Les composants
+        to: /docs/ecrire/composants
+      - label: Votre Storybook
+        to: /docs/ecrire/story-storybook
+      - label: Un thème pour votre équipe
+        to: /docs/themes/theme-de-votre-equipe
+  - title: Travailler ensemble
+    links:
+      - label: Un brouillon partagé
+        to: /docs/studio/versions-et-brouillon
+      - label: Une skill pour votre agent
+        to: /docs/ecrire/ecrire-avec-un-agent
+      - label: Des jetons d'accès
+        to: /docs/studio/jetons-d-acces
+      - label: Un accès par présentation
+        to: /docs/studio/roles-et-partage
+  - title: Présenter
+    links:
+      - label: La vue conférencier
+        to: /docs/ecrire/presenter#la-vue-conférencier
+      - label: L'export PDF
+        to: /docs/ecrire/presenter#exporter-en-pdf
+      - label: Le Markdown à télécharger
+        to: /docs/ecrire/presenter#télécharger-le-texte
+---
+::
+
+::landing-call
+---
+label: Écrire une première présentation
+to: /docs/demarrer/premiere-presentation
+number: 6
+---
 ::

@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import type { PresentationData } from '@vignettes/nuxt/types'
-import { parserIdFor, slideRanges, splitFrontmatter } from '@vignettes/core/deck'
 import { buildPresentationData } from '@vignettes/nuxt/presentation-data'
-import { slideAtLine } from '@vignettes/nuxt/slide-map'
 
 const props = defineProps<{
   source: string
-  /** A line of the source (1-based): the deck shows the slide that contains it. */
-  line?: number
+  /** The slide the deck shows, counted from 0. */
+  slide?: number
+  /** Drawn as a part of a figure: square, without a border and without the button that enlarges it. */
+  plain?: boolean
+  /** The step the deck stands at, counted from 0, for a deck that is presented: a step shows the next point, or the next slide. */
+  step?: number
+  /** Kept out of what a screen reader reads: for a deck that moves on its own, beside a text that describes it. */
+  silent?: boolean
+}>()
+
+const emit = defineEmits<{
+  /** The slide the deck shows, counted from 0, the number of its slides and the number of its steps. */
+  place: [slide: number, slides: number, steps: number]
 }>()
 
 // Several decks share a page: none of them writes the URL hash, each one reads
@@ -20,17 +29,31 @@ const EMBED_CONFIG = {
 }
 
 const presentation = useTemplateRef<{
-  getInstance: () => { layout: () => void } | null | undefined
+  getInstance: () => { layout: () => void, next: () => void, prev: () => void, getIndices: () => { h: number }, getSlides: () => HTMLElement[] } | null | undefined
   slide: (h: number, v?: number) => void
   sync: () => void
 }>('presentation')
 
-function showLine() {
-  if (props.line == null)
+function showSlide() {
+  if (props.slide != null)
+    presentation.value?.slide(props.slide)
+}
+
+// A presented deck moves as its speaker does, one step forward or back: reveal.js plays the transition of each step.
+let stepped = 0
+function showStep() {
+  const deck = presentation.value?.getInstance()
+  if (props.step == null || !deck)
     return
-  const ranges = slideRanges(props.source, parserIdFor(splitFrontmatter(props.source).data))
-  const { h, v } = slideAtLine(ranges, props.line)
-  presentation.value?.slide(h, v)
+  if (props.step === 0)
+    presentation.value?.slide(0)
+  for (stepped = props.step === 0 ? 0 : stepped; stepped < props.step; stepped++)
+    deck.next()
+  for (; stepped > props.step; stepped--)
+    deck.prev()
+  const slides = deck.getSlides()
+  const steps = slides.reduce((count, slide) => count + 1 + new Set([...slide.querySelectorAll<HTMLElement>('.fragment')].map(fragment => fragment.dataset.fragmentIndex)).size, 0)
+  emit('place', deck.getIndices().h, slides.length, steps)
 }
 
 // Parsed in the browser, which highlights the code blocks of the deck itself.
@@ -43,13 +66,16 @@ onMounted(() => watch(() => props.source, async (source) => {
   catch {
     return
   }
-  // reveal.js registers the added and removed slides, then opens the slide of the line.
+  // reveal.js registers the added and removed slides, then opens the slide to show.
   await nextTick()
   presentation.value?.sync()
-  showLine()
+  showSlide()
+  stepped = 0
+  showStep()
 }, { immediate: true }))
 
-watch(() => props.line, showLine)
+watch(() => props.slide, showSlide)
+watch(() => props.step, showStep)
 
 const config = computed(() => ({ ...data.value?.metadata.reveal, ...EMBED_CONFIG }))
 const ratio = computed(() => `${config.value.width ?? 1280} / ${config.value.height ?? 720}`)
@@ -81,7 +107,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="deck-live">
+  <div
+    class="deck-live"
+    :class="{ 'deck-live--plain': plain }"
+    :aria-hidden="silent || undefined"
+  >
     <div
       class="deck-live__frame"
       :class="{ 'deck-live__frame--expanded': expanded }"
@@ -95,6 +125,7 @@ onBeforeUnmount(() => {
         :lang="data.metadata.lang"
         :code="data.metadata.code"
         :controls="false"
+        @ready="showStep"
       >
         <RevealSlides :presentation-data="data" />
       </RevealPresentation>
@@ -110,7 +141,7 @@ onBeforeUnmount(() => {
       />
     </div>
     <UButton
-      v-if="data?.slides.length"
+      v-if="data?.slides.length && !plain"
       ref="expandButton"
       class="deck-live__expand"
       icon="i-lucide-maximize-2"
@@ -138,6 +169,11 @@ onBeforeUnmount(() => {
   overflow: hidden;
   border-radius: var(--ui-radius);
   border: 1px solid var(--ui-border);
+}
+
+.deck-live--plain .deck-live__frame {
+  border: 0;
+  border-radius: 0;
 }
 
 .deck-live__frame--expanded {

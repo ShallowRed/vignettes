@@ -5,6 +5,7 @@
 @import "../../layers/studio/src/assets/css/themes/vignettes.css";
 @import "../../layers/studio/src/assets/css/themes/dsfr.css";
 @import "../../layers/studio/src/assets/css/themes/lasuite.css";
+@import "./landing.css";
 
 :root {
   --font-sans: var(--app-font-family);

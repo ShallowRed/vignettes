@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { checkDeck, resetDeckExtensions } from '@vignettes/core/deck'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { registerKnownComponents } from '../../packages/cli/src/components.ts'
+import { LANDING_DECKS } from '../../site/app/utils/landing-deck.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -81,6 +82,11 @@ describe('the deck examples of the documentation', () => {
       const { raw, shift } = asDeck(text)
       return checkDeck(raw).filter(shown).map(problem => `${file}:${line + shift(problem.line) - 1} ${problem.check}`)
     })
+    expect(problems).toEqual([])
+  })
+
+  it('write the decks the landing page renders live in the current format', () => {
+    const problems = LANDING_DECKS.flatMap((deck, index) => checkDeck(deck).filter(shown).map(problem => `LANDING_DECKS[${index}]:${problem.line} ${problem.check}`))
     expect(problems).toEqual([])
   })
 })
