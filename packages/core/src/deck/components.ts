@@ -55,7 +55,7 @@ export interface DeckAnnotation {
   icon?: string
   example: AnnotationExample
   description: LocalizedText
-  /** Its section on the documentation site, as a path (`/ecrire/syntaxe#les-annotations`) or a full address. */
+  /** Its section on the documentation site, as a path (`/writing/syntax#les-annotations`) or a full address. */
   docs?: string
   /** The attributes that take the address of an image, which may be a `data:image` URL (see `isDeckUrl`). */
   images?: readonly string[]
@@ -77,7 +77,7 @@ export const DECK_ANNOTATIONS: readonly DeckAnnotation[] = [
     attributes: [{ name: 'image', description: { fr: 'Adresse de l\'image de fond.', en: 'Address of the background image.' } }],
     example: { attributes: { image: `\${${PLACEHOLDER_IMAGE}}` } },
     description: { fr: 'Image en fond de cette diapositive', en: 'Background image of this slide' },
-    docs: '/ecrire/syntaxe#les-annotations',
+    docs: '/writing/syntax#les-annotations',
   },
   {
     tag: 'pretitle',
@@ -86,7 +86,7 @@ export const DECK_ANNOTATIONS: readonly DeckAnnotation[] = [
     attributes: [TEXT_ATTRIBUTE('Texte affiché au-dessus du titre.', 'Text shown above the title.')],
     example: { attributes: { text: { fr: '${Contexte}', en: '${Context}' } } },
     description: { fr: 'Texte au-dessus du titre', en: 'Text above the title' },
-    docs: '/ecrire/syntaxe#les-annotations',
+    docs: '/writing/syntax#les-annotations',
   },
   {
     tag: 'subtitle',
@@ -95,7 +95,7 @@ export const DECK_ANNOTATIONS: readonly DeckAnnotation[] = [
     attributes: [TEXT_ATTRIBUTE('Texte affiché sous le titre.', 'Text shown below the title.')],
     example: { attributes: { text: { fr: '${Sous-titre}', en: '${Subtitle}' } } },
     description: { fr: 'Texte sous le titre', en: 'Text below the title' },
-    docs: '/ecrire/syntaxe#les-annotations',
+    docs: '/writing/syntax#les-annotations',
   },
   {
     tag: 'layout',
@@ -103,7 +103,7 @@ export const DECK_ANNOTATIONS: readonly DeckAnnotation[] = [
     label: { fr: 'Mise en page', en: 'Layout' },
     example: { attributes: { media: '${right}', src: `\${${PLACEHOLDER_IMAGE}}`, alt: '${Description}' } },
     description: { fr: 'Image ou page web à côté, au-dessus, au-dessous ou derrière le texte', en: 'Image or web page beside, above, below or behind the text' },
-    docs: '/ecrire/syntaxe#les-mises-en-page',
+    docs: '/writing/syntax#les-mises-en-page',
   },
   {
     tag: 'quicklink',
@@ -115,7 +115,7 @@ export const DECK_ANNOTATIONS: readonly DeckAnnotation[] = [
     ],
     example: { attributes: { text: { fr: '${Voir la démo}', en: '${See the demo}' }, href: { fr: '${https://exemple.fr}', en: '${https://example.com}' } } },
     description: { fr: 'Lien affiché en bas de la diapositive', en: 'Link shown at the bottom of the slide' },
-    docs: '/ecrire/syntaxe#les-annotations',
+    docs: '/writing/syntax#les-annotations',
   },
 ] as const
 

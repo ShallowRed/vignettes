@@ -1,21 +1,38 @@
 import { fileURLToPath } from 'node:url'
 import { UI_FONT_FAMILIES } from '../layers/studio/src/utils/ui-themes'
 import { COMPONENT_BLOCK, COMPONENT_REFERENCE_FR } from './component-reference'
+import { defaultLocale, locales } from './locales'
 import { redirects } from './redirects'
 import { referenceFolder, references } from './references'
 
 // The documentation site: a Docus application that installs the render module
-// and its three extension modules, so the pages show live decks.
+// and its three extension modules, so the pages show live decks, in the
+// languages of `locales.ts`.
 //
 // `themes` links to the themes of the repository: the render module compiles
 // the themes of `<rootDir>/themes` and has no option for another directory.
 export default defineNuxtConfig({
   extends: ['docus'],
 
-  modules: ['@nuxt/fonts', '@vignettes/nuxt', '@vignettes/charts', '@vignettes/schemas', '@vignettes/storybook'],
+  modules: ['@nuxt/fonts', '@nuxtjs/i18n', '@vignettes/nuxt', '@vignettes/charts', '@vignettes/schemas', '@vignettes/storybook'],
 
   site: {
     name: 'Vignettes',
+  },
+
+  // Docus publishes each language under its prefix. A visitor who opens `/`
+  // reads the language of the browser, or the default one; the cookie keeps
+  // the language chosen in the menu of the header for the next visit to `/`.
+  // The messages of `i18n/locales` add the texts of the site to those of Docus.
+  i18n: {
+    defaultLocale,
+    locales: locales.map(locale => ({ ...locale, file: `${locale.code}.json` })),
+    detectBrowserLanguage: {
+      useCookie: true,
+      cookieKey: 'i18n_redirected',
+      redirectOn: 'root',
+      fallbackLocale: defaultLocale,
+    },
   },
 
   fonts: {
@@ -70,8 +87,10 @@ export default defineNuxtConfig({
   hooks: {
     // The README of a package of components gives the reference of each one in
     // English between `<!-- component: Name -->` and `<!-- /component -->`:
-    // the site publishes the French reference of `component-reference.ts` there.
-    'content:file:beforeParse': ({ file }) => {
+    // the French site publishes the French reference of `component-reference.ts` there.
+    'content:file:beforeParse': ({ file, collection }) => {
+      if (collection.name !== 'docs_fr')
+        return
       file.body = file.body.replace(COMPONENT_BLOCK, (_, name: string) => {
         const french = COMPONENT_REFERENCE_FR[name]
         if (!french)
@@ -83,15 +102,18 @@ export default defineNuxtConfig({
     // its source adds, and sorted by its rank in `references.ts`. It has no
     // frontmatter: Nuxt Content takes its title and description from its first
     // heading and paragraph, which Docus shows above the body, so the hook
-    // removes them from the body and gives the page its French title.
-    'content:file:afterParse': ({ content }) => {
-      const reference = references.find(({ path }) => String(content.path).startsWith(`${path}/`))
-      if (!reference)
+    // removes them from the body and gives the page its title in the language
+    // of its collection.
+    'content:file:afterParse': ({ content, collection }) => {
+      const locale = locales.find(({ code }) => collection.name === `docs_${code}`)?.code
+      const reference = locale && references.find(({ path }) => String(content.path).startsWith(`/${locale}${path}/`))
+      if (!locale || !reference)
         return
-      const { path, title } = reference
+      const { path } = reference
+      const title = reference.title[locale]
       const rank = references.indexOf(reference) + 1
-      content.path = path
-      content.stem = `${referenceFolder}/${rank}.${path.split('/').pop()}`
+      content.path = `/${locale}${path}`
+      content.stem = `${locale}/${referenceFolder}/${rank}.${path.split('/').pop()}`
       content.title = title
       content.seo = { ...content.seo as object, title }
       content.navigation = { title }

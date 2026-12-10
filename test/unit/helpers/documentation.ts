@@ -16,15 +16,15 @@ export function documentationFiles(): string[] {
 }
 
 /**
- * The source of a page of the documentation site, by its path under `/docs`: a
- * reference kept beside the code, or a file of site/content/docs whose folders
- * and name carry an order prefix.
+ * The source of a page of the documentation site in `locale`, by its path
+ * under `/<locale>/docs`: a reference kept beside the code, or a file of
+ * site/content/<locale>/docs whose folders and name carry an order prefix.
  */
-export function pageSource(path: string): string {
+export function pageSource(path: string, locale: string): string {
   const reference = references.find(entry => entry.path === `/docs${path}`)
   if (reference)
     return readFileSync(join(ROOT, reference.file), 'utf8')
-  let dir = join(CONTENT, 'docs')
+  let dir = join(CONTENT, locale, 'docs')
   const segments = path.split('/').filter(Boolean)
   if (!segments.length)
     return readFileSync(join(dir, 'index.md'), 'utf8')
@@ -32,7 +32,7 @@ export function pageSource(path: string): string {
     const last = index === segments.length - 1
     const name = readdirSync(dir).find(entry => entry.replace(/^\d+\./, '') === (last ? `${segment}.md` : segment))
     if (!name)
-      throw new Error(`no page ${path}`)
+      throw new Error(`no page /${locale}/docs${path}`)
     dir = join(dir, name)
   }
   return readFileSync(dir, 'utf8')

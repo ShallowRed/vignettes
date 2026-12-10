@@ -1,0 +1,25 @@
+{
+  "site": {
+    "documentation": "Documentation",
+    "uiTheme": "Thème d'interface",
+    "license": "licence MIT",
+    "privacy": "Confidentialité",
+    "landing": {
+      "pause": "Mettre les animations en pause",
+      "play": "Relancer les animations",
+      "slideText": "Texte de la diapositive, à modifier",
+      "deckTheme": "Thème de la présentation",
+      "themeSlide": "La diapositive de titre dans le thème {theme}",
+      "themes": {
+        "dsfr": "du Système de design de l'État",
+        "equipe": "d'une équipe",
+        "minimal": "minimal"
+      },
+      "publishedVersions": "Versions publiées",
+      "online": "En ligne, version {version}. {slide}",
+      "stepBack": "Reculer d'un pas",
+      "stepForward": "Avancer d'un pas",
+      "slideOf": "Diapositive {slide} sur {slides}"
+    }
+  }
+}

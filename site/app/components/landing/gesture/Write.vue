@@ -3,8 +3,9 @@
 // enters the field takes the text over.
 const props = defineProps<{ active: boolean }>()
 
-const FULL = LANDING_TEXTS.draft
-const text = ref(FULL)
+const copy = useLandingCopy()
+const { t } = useI18n()
+const text = ref(copy.value.texts.draft)
 const taken = ref(false)
 const top = ref(0)
 // A heading alone makes a section slide, in other colors: while the gesture
@@ -15,17 +16,17 @@ function take() {
   if (taken.value)
     return
   taken.value = true
-  text.value = FULL
+  text.value = copy.value.texts.draft
 }
 
 useGesture(() => props.active, {
   async run({ wait, type }) {
     text.value = ''
     await wait(500)
-    await type(text, FULL, 46)
+    await type(text, copy.value.texts.draft, 46)
     await wait(2600)
   },
-  still: () => (text.value = FULL),
+  still: () => (text.value = copy.value.texts.draft),
 }, taken)
 </script>
 
@@ -41,7 +42,7 @@ useGesture(() => props.active, {
       <textarea
         v-model="text"
         class="write__text landing-focus"
-        aria-label="Texte de la diapositive, à modifier"
+        :aria-label="t('site.landing.slideText')"
         spellcheck="false"
         @focus="take"
         @scroll="top = ($event.target as HTMLTextAreaElement).scrollTop"

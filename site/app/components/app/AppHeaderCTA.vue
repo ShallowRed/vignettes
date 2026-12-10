@@ -5,14 +5,16 @@ import { uiThemeMenuItems } from '../../../../layers/studio/src/utils/ui-themes'
 // The menu of the interface themes on trial, in the build made from staging
 // only.
 const uiTheme = useUiTheme()
+const { t } = useI18n()
+const localePath = useLocalePath()
 
 const trialItems = computed<DropdownMenuItem[]>(() => uiThemeMenuItems(uiTheme.theme.value, uiTheme.setTheme))
 </script>
 
 <template>
   <UButton
-    to="/docs"
-    label="Documentation"
+    :to="localePath('/docs')"
+    :label="t('site.documentation')"
     color="neutral"
     variant="ghost"
     class="hidden sm:inline-flex"
@@ -23,7 +25,7 @@ const trialItems = computed<DropdownMenuItem[]>(() => uiThemeMenuItems(uiTheme.t
         icon="i-lucide-palette"
         color="neutral"
         variant="ghost"
-        aria-label="Thème d'interface"
+        :aria-label="t('site.uiTheme')"
       />
     </UDropdownMenu>
   </ClientOnly>

@@ -4,13 +4,13 @@
 // people. The live slide follows both.
 const props = defineProps<{ active: boolean }>()
 
-const { start: START, first: FIRST, second: SECOND } = LANDING_SHARED
-const first = ref(FIRST)
-const second = ref(SECOND)
+const copy = useLandingCopy()
+const first = ref(copy.value.shared.first)
+const second = ref(copy.value.shared.second)
 const joined = ref(true)
-const text = computed(() => landingShared(first.value, second.value))
+const text = computed(() => copy.value.sharedText(first.value, second.value))
 const carets = computed(() => [
-  { at: START.length + first.value.length, name: 'Camille', color: STUDIO_PEER_COLORS[0], ink: STUDIO_PEER_INKS[0] },
+  { at: copy.value.shared.start.length + first.value.length, name: 'Camille', color: STUDIO_PEER_COLORS[0], ink: STUDIO_PEER_INKS[0] },
   ...(joined.value ? [{ at: text.value.length, name: 'Sacha', color: STUDIO_PEER_COLORS[1], ink: STUDIO_PEER_INKS[1] }] : []),
 ])
 const source = useLandingSlide(() => text.value)
@@ -23,12 +23,12 @@ useGesture(() => props.active, {
     await wait(1400)
     joined.value = true
     await wait(900)
-    await Promise.all([type(first, FIRST, 110), type(second, SECOND, 75)])
+    await Promise.all([type(first, copy.value.shared.first, 110), type(second, copy.value.shared.second, 75)])
     await wait(2600)
   },
   still() {
-    first.value = FIRST
-    second.value = SECOND
+    first.value = copy.value.shared.first
+    second.value = copy.value.shared.second
     joined.value = true
   },
 })

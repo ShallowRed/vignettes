@@ -19,4 +19,4 @@ For Codex, GitHub Copilot, Cursor, Gemini CLI and the other agents that read the
 gh skill install ShallowRed/vignettes writing-decks --agent codex --scope user
 ```
 
-The [Vignettes documentation](https://vignettes.io/docs/ecrire/ecrire-avec-un-agent) explains, in French, how to have an agent write a deck and how to import it.
+The [Vignettes documentation](https://vignettes.io/en/docs/writing/writing-with-an-agent) explains how to have an agent write a deck and how to import it.

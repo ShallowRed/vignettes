@@ -8,6 +8,7 @@
     "preview": "nuxt preview"
   },
   "dependencies": {
+    "@nuxtjs/i18n": "catalog:",
     "@vignettes/core": "workspace:*",
     "@vignettes/nuxt": "workspace:*",
     "@vignettes/schemas": "workspace:*",

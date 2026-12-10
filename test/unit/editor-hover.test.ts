@@ -30,7 +30,7 @@ describe('referenceAt', () => {
 
   it('describes an annotation and an attribute of :layout with its values', () => {
     expect(at('layout')?.card).toMatchObject({ syntax: ':layout', label: 'Mise en page' })
-    expect(at('media')?.card).toMatchObject({ syntax: 'media', values: ['right', 'left', 'top', 'bottom', 'behind'], docs: 'https://docs.example.com/ecrire/syntaxe#les-mises-en-page' })
+    expect(at('media')?.card).toMatchObject({ syntax: 'media', values: ['right', 'left', 'top', 'bottom', 'behind'], docs: 'https://docs.example.com/writing/syntax#les-mises-en-page' })
   })
 
   it('describes an attribute of a component in the interface language', () => {

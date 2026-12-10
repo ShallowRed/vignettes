@@ -10,8 +10,9 @@ const props = defineProps<{
   kind: 'diagram' | 'chart' | 'screen'
 }>()
 
-const example = { diagram: LANDING_DIAGRAM, chart: LANDING_CHART, screen: LANDING_SCREEN }[props.kind]
-const states = editedBy(example)
+const copy = useLandingCopy()
+const example = computed(() => copy.value[props.kind])
+const states = computed(() => editedBy(example.value))
 /** The lines of source the view shows on a narrow screen, above the slide. */
 const LINES = 7
 
@@ -26,14 +27,14 @@ onMounted(() => {
 /** What the author of the screen writes above the slide, to name the Storybook. */
 const header = computed(() => props.kind === 'screen' ? landingStorybookHeader(storybook.value) : '')
 
-const body = ref(states.at(-1)!)
-const shown = ref(states.at(-1)!)
+const body = ref(states.value.at(-1)!)
+const shown = ref(states.value.at(-1)!)
 /** Where the caret stands in the body while the gesture edits it. */
 const caret = ref<number>()
-const source = computed(() => props.kind === 'screen' ? landingScreenDeck(storybook.value, shown.value) : landingDeck(shown.value))
+const source = computed(() => props.kind === 'screen' ? copy.value.screenDeck(storybook.value, shown.value) : copy.value.deck(shown.value))
 
 function show() {
-  body.value = shown.value = states.at(-1)!
+  body.value = shown.value = states.value.at(-1)!
   caret.value = undefined
 }
 
@@ -48,10 +49,10 @@ watch([() => props.active, paused], tellScreen)
 
 useGesture(() => props.active, {
   async run({ wait }) {
-    body.value = shown.value = states[0]!
+    body.value = shown.value = states.value[0]!
     caret.value = undefined
     await wait(props.kind === 'screen' ? 6000 : 2200)
-    for (const [index, edit] of example.edits.entries()) {
+    for (const [index, edit] of example.value.edits.entries()) {
       caret.value = editPlace(body.value, edit) + edit.erase.length
       await wait(900)
       for (let erased = 0; erased < edit.erase.length; erased++) {
@@ -65,7 +66,7 @@ useGesture(() => props.active, {
         await wait(45 + Math.random() * 60)
       }
       await wait(450)
-      shown.value = states[index + 1]!
+      shown.value = states.value[index + 1]!
       await wait(props.kind === 'screen' ? 6000 : 2600)
     }
     await wait(2500)

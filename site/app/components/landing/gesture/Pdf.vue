@@ -5,9 +5,10 @@ import { deckMessages } from '@vignettes/core/render'
 // of pages, and the file of the PDF appears. The visitor presses it again.
 const props = defineProps<{ active: boolean }>()
 
-const PAGES = [LANDING_SLIDES.title, LANDING_SLIDES.list, LANDING_SLIDES.welcome, LANDING_SLIDES.form]
+const copy = useLandingCopy()
+const pages = computed(() => [copy.value.slides.title, copy.value.slides.list, copy.value.slides.welcome, copy.value.slides.form])
 const TURNS = [-7, 4, -2, 0]
-const messages = deckMessages('fr')
+const messages = computed(() => deckMessages(copy.value.locale))
 const piled = ref(true)
 const pressed = ref(false)
 const taken = ref(false)
@@ -50,7 +51,7 @@ useGesture(() => props.active, {
         class="pdf__file"
         :class="{ 'pdf__file--shown': piled }"
       >
-        <UIcon name="i-lucide-file-text" />point-du-lundi.pdf <em>{{ PAGES.length }} pages</em>
+        <UIcon name="i-lucide-file-text" />{{ copy.file }}.pdf <em>{{ pages.length }} pages</em>
       </p>
     </div>
     <div
@@ -59,7 +60,7 @@ useGesture(() => props.active, {
       aria-hidden="true"
     >
       <img
-        v-for="(page, index) in PAGES"
+        v-for="(page, index) in pages"
         :key="page.src"
         :src="page.src"
         :style="{ '--x': index % 2, '--y': Math.floor(index / 2), '--turn': `${TURNS[index]}deg` }"

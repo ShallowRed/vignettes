@@ -23,7 +23,8 @@ const STOPPED = Symbol('stopped')
  * active and the page may move. `still` draws its last image, for a gesture
  * that is not on screen and for a visitor who asked for less motion. A paused
  * gesture keeps the image it stopped on, and one the visitor took over, named
- * by `taken`, keeps what the visitor made of it.
+ * by `taken`, keeps what the visitor made of it until the language of the page
+ * changes: every gesture then draws its last image in the new language.
  */
 export function useGesture(active: MaybeRefOrGetter<boolean>, script: { run: (tools: GestureTools) => Promise<void>, still: () => void }, taken?: MaybeRefOrGetter<boolean>) {
   const { paused, reduced } = useLandingMotion()
@@ -51,14 +52,21 @@ export function useGesture(active: MaybeRefOrGetter<boolean>, script: { run: (to
   }
 
   const state = computed(() => toValue(taken) ? 'taken' : reduced.value || !toValue(active) ? 'still' : paused.value ? 'paused' : 'playing')
+  function follow(now: typeof state.value) {
+    turn++
+    if (now === 'playing')
+      play()
+    else if (now === 'still')
+      script.still()
+  }
+  // A change of language draws the last image again in the new language, then the gesture goes on.
+  const { locale } = useI18n()
   onMounted(() => {
-    watch(state, (now) => {
-      turn++
-      if (now === 'playing')
-        play()
-      else if (now === 'still')
-        script.still()
-    }, { immediate: true })
+    watch(state, follow, { immediate: true })
+    watch(locale, () => {
+      script.still()
+      follow(state.value)
+    }, { flush: 'post' })
   })
   onBeforeUnmount(() => turn++)
 }
