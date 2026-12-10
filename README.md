@@ -1,6 +1,15 @@
-# Vignettes
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="site/public/logo/vignettes-logo-negatif.svg">
+    <img alt="Vignettes" src="site/public/logo/vignettes-logo-couleur.svg" width="280">
+  </picture>
+</h1>
 
 A self-hosted catalog and editor for Markdown slide decks. Decks are written in MDC (Markdown with Vue components), rendered with reveal.js, edited collaboratively in the browser, and published as immutable versions with per-deck access rules.
+
+[Website](https://vignettes.io) · [Documentation](https://vignettes.io/en/docs) · [Command line on npm](https://www.npmjs.com/package/@vignettes/cli)
+
+[![npm version of @vignettes/cli](https://img.shields.io/npm/v/%40vignettes%2Fcli?label=%40vignettes%2Fcli)](https://www.npmjs.com/package/@vignettes/cli) [![MIT license](https://img.shields.io/github/license/ShallowRed/vignettes)](LICENSE) [![Build of main](https://img.shields.io/github/actions/workflow/status/ShallowRed/vignettes/docker-publish.yml?branch=main&event=push&label=build)](https://github.com/ShallowRed/vignettes/actions/workflows/docker-publish.yml?query=branch%3Amain)
 
 The interface is available in French and English. The code, the packages and this documentation are in English.
 
