@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PresentationData } from '@vignettes/nuxt/types'
+import { deckMessages } from '@vignettes/core/render'
 import { buildPresentationData } from '@vignettes/nuxt/presentation-data'
 
 const props = defineProps<{
@@ -59,6 +60,12 @@ function showStep() {
 // Parsed in the browser, which highlights the code blocks of the deck itself.
 // A source that fails to parse keeps the last render on screen.
 const data = shallowRef<PresentationData>()
+
+// A deck without a language reads that of the page, for its typography and the labels of its buttons.
+const { locale } = useI18n()
+const lang = computed(() => data.value?.metadata.lang ?? locale.value)
+const messages = computed(() => deckMessages(lang.value))
+
 onMounted(() => watch(() => props.source, async (source) => {
   try {
     data.value = await buildPresentationData(source)
@@ -122,7 +129,7 @@ onBeforeUnmount(() => {
         ref="presentation"
         :theme="data.metadata.theme"
         :config="config"
-        :lang="data.metadata.lang"
+        :lang="lang"
         :code="data.metadata.code"
         :controls="false"
         @ready="showStep"
@@ -136,7 +143,7 @@ onBeforeUnmount(() => {
         icon="i-lucide-x"
         color="neutral"
         variant="solid"
-        aria-label="Fermer"
+        :aria-label="messages.close"
         @click="expanded = false"
       />
     </div>
@@ -145,7 +152,7 @@ onBeforeUnmount(() => {
       ref="expandButton"
       class="deck-live__expand"
       icon="i-lucide-maximize-2"
-      label="Agrandir"
+      :label="messages.enlarge"
       color="neutral"
       variant="outline"
       size="sm"

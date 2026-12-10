@@ -294,11 +294,11 @@ export function directiveEntry(colons: string, name: string, lang: string): Dire
 /** Sections of the documentation site the editor points to, read by `docsAddress`. */
 export const DOCS_SECTIONS = {
   home: '/',
-  frontmatter: '/ecrire/syntaxe#len-tête',
-  layout: '/ecrire/syntaxe#les-mises-en-page',
-  components: '/ecrire/composants',
-  unknownComponent: '/studio/problemes-frequents#un-composant-inconnu-est-souligné',
-  refusedAttribute: '/studio/problemes-frequents#adresse-refusée-adresse-en-http-bloquée-ou-attribut-refusé',
+  frontmatter: '/writing/syntax#len-tête',
+  layout: '/writing/syntax#les-mises-en-page',
+  components: '/writing/components',
+  unknownComponent: '/studio/troubleshooting#un-composant-inconnu-est-souligné',
+  refusedAttribute: '/studio/troubleshooting#adresse-refusée-adresse-en-http-bloquée-ou-attribut-refusé',
 } as const
 
 /**

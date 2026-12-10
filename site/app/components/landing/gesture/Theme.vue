@@ -3,25 +3,23 @@
 // come panel by panel, cut as the Vignettes mark is.
 const props = defineProps<{ active: boolean }>()
 
-const THEMES = [
-  { name: 'dsfr', label: 'du Système de design de l\'État' },
-  { name: 'equipe', label: 'd\'une équipe' },
-  { name: 'minimal', label: 'minimal' },
-] as const
+const THEMES = ['dsfr', 'equipe', 'minimal'] as const
+const copy = useLandingCopy()
+const { t } = useI18n()
 
 const shown = ref(0)
 const coming = ref<number | null>(null)
-const typed = ref<string>(THEMES[0].name)
+const typed = ref<string>(THEMES[0])
 const chosen = ref(false)
 const { reduced } = useLandingMotion()
 
 /** The header of the deck, where the name of the theme is typed. */
-const HEAD = '---\ntitle: Le point du lundi\ntheme: '
-const text = computed(() => `${HEAD}${typed.value}\n---`)
+const head = computed(() => `---\ntitle: ${copy.value.title}\ntheme: `)
+const text = computed(() => `${head.value}${typed.value}\n---`)
 
 function choose(index: number) {
   chosen.value = true
-  typed.value = THEMES[index]!.name
+  typed.value = THEMES[index]!
   if (reduced.value || index === shown.value) {
     shown.value = index
     return
@@ -43,14 +41,14 @@ useGesture(() => props.active, {
       typed.value = typed.value.slice(0, -1)
       await wait(28)
     }
-    await type(typed, THEMES[next]!.name, 55)
+    await type(typed, THEMES[next]!, 55)
     coming.value = next
     await wait(1000)
     arrived()
   },
   still() {
     arrived()
-    typed.value = THEMES[shown.value]!.name
+    typed.value = THEMES[shown.value]!
   },
 }, chosen)
 </script>
@@ -60,21 +58,21 @@ useGesture(() => props.active, {
     <LandingSource
       :text="text"
       :rows="4"
-      :carets="[{ at: HEAD.length + typed.length }]"
+      :carets="[{ at: head.length + typed.length }]"
       aria-hidden="true"
     />
     <div class="theme__slides">
       <img
         class="gesture-slide"
-        :src="`/accueil/titre-${THEMES[shown]!.name}.webp`"
-        :alt="`La diapositive de titre dans le thème ${THEMES[shown]!.label}`"
+        :src="`${copy.captures}/titre-${THEMES[shown]!}.webp`"
+        :alt="t('site.landing.themeSlide', { theme: t(`site.landing.themes.${THEMES[shown]!}`) })"
         width="1920"
         height="1080"
       >
       <img
         v-if="coming != null"
         class="gesture-slide theme__coming"
-        :src="`/accueil/titre-${THEMES[coming]!.name}.webp`"
+        :src="`${copy.captures}/titre-${THEMES[coming]!}.webp`"
         alt=""
         width="1920"
         height="1080"
@@ -84,16 +82,16 @@ useGesture(() => props.active, {
     <div
       class="gesture-choices"
       role="group"
-      aria-label="Thème de la présentation"
+      :aria-label="t('site.landing.deckTheme')"
     >
       <button
         v-for="(theme, index) in THEMES"
-        :key="theme.name"
+        :key="theme"
         type="button"
         :aria-pressed="(coming ?? shown) === index"
         @click="choose(index)"
       >
-        {{ theme.name }}
+        {{ theme }}
       </button>
     </div>
   </div>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vignettes</title>
+<link rel="alternate" hreflang="en" href="/en">
+<link rel="alternate" hreflang="fr" href="/fr">
+<link rel="alternate" hreflang="x-default" href="/en">
+<!--
+  `/` is the one address of the site without a language. The site is static,
+  and @nuxtjs/i18n leaves `/` out of the generated pages: this page sends the
+  visitor to the language chosen in the menu of the header (the cookie of
+  `detectBrowserLanguage`), or else to the language of the browser, or else to
+  English. `test/unit/site-pages.test.ts` compares its languages with
+  `site/locales.ts`.
+-->
+<script>
+  (function () {
+    var locales = ['en', 'fr']
+    var fallback = 'en'
+    var chosen = (document.cookie.match(/(?:^|; )i18n_redirected=([^;]*)/) || [])[1]
+    var browser = (navigator.languages || [navigator.language])
+      .map(function (tag) { return String(tag).slice(0, 2).toLowerCase() })
+      .filter(function (code) { return locales.indexOf(code) !== -1 })[0]
+    var locale = locales.indexOf(chosen) !== -1 ? chosen : browser || fallback
+    location.replace('/' + locale + location.search + location.hash)
+  })()
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=/en"></noscript>
+</head>
+<body>
+<p><a href="/en">English</a> · <a href="/fr">Français</a></p>
+</body>
+</html>

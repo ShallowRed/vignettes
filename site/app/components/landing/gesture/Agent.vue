@@ -3,15 +3,12 @@
 // print, then, beside them, the slide the agent wrote.
 const props = defineProps<{ active: boolean }>()
 
-const REQUEST = '« Ajoute une diapositive sur le formulaire, puis publie. »'
-const STEPS = [
-  { command: 'npx vignettes check point-du-lundi.md', output: '1 file checked: 0 errors, 0 warnings, 0 info.' },
-  { command: 'npx vignettes push point-du-lundi.md', output: 'Published point-du-lundi: https://app.vignettes.io/edit/point-du-lundi' },
-]
+const copy = useLandingCopy()
+const steps = computed(() => copy.value.commands)
 
-const request = ref(REQUEST)
-const commands = STEPS.map(step => ref(step.command))
-const printed = ref(STEPS.length)
+const request = ref(copy.value.request)
+const commands = steps.value.map(step => ref(step.command))
+const printed = ref(steps.value.length)
 
 useGesture(() => props.active, {
   async run({ wait, type }) {
@@ -19,9 +16,9 @@ useGesture(() => props.active, {
     commands.forEach(command => (command.value = ''))
     printed.value = 0
     await wait(400)
-    await type(request, REQUEST, 32)
+    await type(request, copy.value.request, 32)
     await wait(500)
-    for (const [index, step] of STEPS.entries()) {
+    for (const [index, step] of steps.value.entries()) {
       await type(commands[index]!, step.command, 18)
       await wait(450)
       printed.value = index + 1
@@ -30,9 +27,9 @@ useGesture(() => props.active, {
     await wait(2600)
   },
   still() {
-    request.value = REQUEST
-    commands.forEach((command, index) => (command.value = STEPS[index]!.command))
-    printed.value = STEPS.length
+    request.value = copy.value.request
+    commands.forEach((command, index) => (command.value = steps.value[index]!.command))
+    printed.value = steps.value.length
   },
 })
 </script>
@@ -48,7 +45,7 @@ useGesture(() => props.active, {
       </p>
       <div class="agent__terminal">
         <template
-          v-for="(step, index) in STEPS"
+          v-for="(step, index) in steps"
           :key="step.command"
         >
           <p v-if="commands[index]!.value || printed >= index">
@@ -66,8 +63,8 @@ useGesture(() => props.active, {
     <div class="gesture-result">
       <img
         class="gesture-slide agent__slide"
-        :class="{ 'agent__slide--shown': printed === STEPS.length }"
-        :src="LANDING_SLIDES.form.src"
+        :class="{ 'agent__slide--shown': printed === steps.length }"
+        :src="copy.slides.form.src"
         alt=""
         width="1920"
         height="1080"

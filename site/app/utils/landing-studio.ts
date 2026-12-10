@@ -9,11 +9,18 @@ export const STUDIO_PEER_COLORS = ['#e6194b', '#3cb44b'] as const
 /** The ink of a name written on each of these colors: white on the dark one, the ink of the page on the light one. */
 export const STUDIO_PEER_INKS = ['#fff', '#0b1f4d'] as const
 
-/** The labels of a published version in the history (`deck.history` of `layers/studio/i18n/locales/fr/deck.json`). */
+/** The labels of a published version in the history, in each language (`deck.history` of `layers/studio/i18n/locales/<code>/deck.json`). */
 export const STUDIO_LABELS = {
-  versionOnline: 'Version {version} · en ligne',
-  detailVersion: 'Publiée le {when} par {author}',
-  version: 'Version {version}',
+  en: {
+    versionOnline: 'Version {version} · live',
+    detailVersion: 'Published on {when} by {author}',
+    version: 'Version {version}',
+  },
+  fr: {
+    versionOnline: 'Version {version} · en ligne',
+    detailVersion: 'Publiée le {when} par {author}',
+    version: 'Version {version}',
+  },
 } as const
 
 /** `label` with each `{name}` replaced by its value. */

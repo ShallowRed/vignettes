@@ -3,23 +3,30 @@
 // of the studio, and the page the visitors open shows it.
 const props = defineProps<{ active: boolean }>()
 
+const copy = useLandingCopy()
+const { t } = useI18n()
+
 interface Version { number: number, when: string, author: string }
-const START: Version[] = [
-  { number: 3, when: '8 déc. 2026, 09:12', author: 'camille' },
-  { number: 2, when: '1 déc. 2026, 09:05', author: 'sacha' },
-  { number: 1, when: '24 nov. 2026, 09:20', author: 'camille' },
-]
-const versions = ref<Version[]>(START)
+/** The history before the gesture publishes. */
+function start(): Version[] {
+  const [third, second, first] = copy.value.versions
+  return [
+    { number: 3, when: third, author: 'camille' },
+    { number: 2, when: second, author: 'sacha' },
+    { number: 1, when: first, author: 'camille' },
+  ]
+}
+const versions = ref<Version[]>(start())
 /** What the visitors see: each version brought a slide to the deck. */
-const PUBLISHED = [LANDING_SLIDES.title, LANDING_SLIDES.list, LANDING_SLIDES.form]
-const online = computed(() => PUBLISHED[versions.value[0]!.number % PUBLISHED.length]!)
+const published = computed(() => [copy.value.slides.title, copy.value.slides.list, copy.value.slides.form])
+const online = computed(() => published.value[versions.value[0]!.number % published.value.length]!)
 const pressed = ref(false)
 const taken = ref(false)
 
 function publish() {
   const number = versions.value[0]!.number + 1
   // Version 3 is at 09:12 and each next one a minute later, written as the studio writes a date.
-  const when = new Date(2026, 11, 8, 9, 9 + number).toLocaleString('fr', { dateStyle: 'medium', timeStyle: 'short' })
+  const when = new Date(2026, 11, 8, 9, 9 + number).toLocaleString(copy.value.locale, { dateStyle: 'medium', timeStyle: 'short' })
   versions.value = [{ number, when, author: number % 2 ? 'sacha' : 'camille' }, ...versions.value].slice(0, 4)
 }
 
@@ -30,7 +37,7 @@ function take() {
 
 useGesture(() => props.active, {
   async run({ wait }) {
-    versions.value = START
+    versions.value = start()
     for (let count = 0; count < 2; count++) {
       await wait(1500)
       pressed.value = true
@@ -40,7 +47,7 @@ useGesture(() => props.active, {
     }
     await wait(2400)
   },
-  still: () => (versions.value = START),
+  still: () => (versions.value = start()),
 }, taken)
 </script>
 
@@ -53,20 +60,20 @@ useGesture(() => props.active, {
         type="button"
         @click="take"
       >
-        Publier
+        {{ copy.publish }}
       </button>
       <TransitionGroup
         tag="ul"
         name="publish"
         class="publish__versions"
-        aria-label="Versions publiées"
+        :aria-label="t('site.landing.publishedVersions')"
       >
         <li
           v-for="(version, index) in versions"
           :key="version.number"
         >
-          <strong>{{ fillLabel(index === 0 ? STUDIO_LABELS.versionOnline : STUDIO_LABELS.version, { version: version.number }) }}</strong>
-          {{ fillLabel(STUDIO_LABELS.detailVersion, { when: version.when, author: version.author }) }}
+          <strong>{{ fillLabel(index === 0 ? copy.labels.versionOnline : copy.labels.version, { version: version.number }) }}</strong>
+          {{ fillLabel(copy.labels.detailVersion, { when: version.when, author: version.author }) }}
         </li>
       </TransitionGroup>
     </div>
@@ -76,12 +83,12 @@ useGesture(() => props.active, {
           :key="online.src"
           class="gesture-slide"
           :src="online.src"
-          :alt="`En ligne, version ${versions[0]!.number}. ${online.alt}`"
+          :alt="t('site.landing.online', { version: versions[0]!.number, slide: online.alt })"
           width="1920"
           height="1080"
         >
       </Transition>
-      <figcaption>vignettes.page/slides/point-du-lundi</figcaption>
+      <figcaption>vignettes.page/slides/{{ copy.file }}</figcaption>
     </figure>
   </div>
 </template>

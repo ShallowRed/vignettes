@@ -1,0 +1,25 @@
+{
+  "site": {
+    "documentation": "Documentation",
+    "uiTheme": "Interface theme",
+    "license": "MIT license",
+    "privacy": "Privacy",
+    "landing": {
+      "pause": "Pause the animations",
+      "play": "Play the animations",
+      "slideText": "Text of the slide, to edit",
+      "deckTheme": "Theme of the presentation",
+      "themeSlide": "The title slide in the {theme} theme",
+      "themes": {
+        "dsfr": "French State design system",
+        "equipe": "team",
+        "minimal": "minimal"
+      },
+      "publishedVersions": "Published versions",
+      "online": "Online, version {version}. {slide}",
+      "stepBack": "Step back",
+      "stepForward": "Step forward",
+      "slideOf": "Slide {slide} of {slides}"
+    }
+  }
+}

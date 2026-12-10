@@ -98,27 +98,27 @@ describe('docsAddress', () => {
 })
 
 describe('documentation addresses', () => {
-  it('point to a heading of a page of the documentation site', async () => {
+  it('point to a heading of a page of the French documentation site', async () => {
     const paths = [
       ...[...BUILT_IN_COMPONENTS, ...SCHEMA_COMPONENTS, ...STORYBOOK_COMPONENTS, ...CHART_COMPONENTS, ...DECK_ANNOTATIONS].flatMap(entry => entry.docs ?? []),
       ...Object.values(DOCS_SECTIONS),
     ]
     for (const docs of paths) {
       const [path, anchor] = docs.split('#')
-      const source = pageSource(path!)
+      const source = pageSource(path!, 'fr')
       if (anchor)
         expect(await anchors(source), docs).toContain(anchor)
     }
   })
 
   it('of the links of the pages and of the published references point to a page and a heading', async () => {
-    // A Markdown link, or the `to` of a card or a button of the pages.
-    const link = /(?:\]\(|\bto[=:]\s*"?)\/docs(\/[^)\s"#]*)?(?:#([^)\s"]+))?/g
+    // A Markdown link, or the `to` of a card or a button of the pages, in one of the languages of the site.
+    const link = /(?:\]\(|\bto[=:]\s*"?)\/(\w+)\/docs(\/[^)\s"#]*)?(?:#([^)\s"]+))?/g
     const sameFile = /\]\(#([^)\s]+)\)/g
     const links = documentationFiles().flatMap((file) => {
       const source = readFileSync(file, 'utf8')
       return [
-        ...[...source.matchAll(link)].map(([link, path = '', anchor]) => ({ file, link, source: pageSource(path), anchor })),
+        ...[...source.matchAll(link)].map(([link, locale = '', path = '', anchor]) => ({ file, link, source: pageSource(path, locale), anchor })),
         ...[...source.matchAll(sameFile)].map(([link, anchor]) => ({ file, link, source, anchor })),
       ]
     })

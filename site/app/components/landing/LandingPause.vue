@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The button that pauses what moves on the landing page and starts it again.
 const { paused } = useLandingMotion()
-const label = computed(() => paused.value ? 'Relancer les animations' : 'Mettre les animations en pause')
+const { t } = useI18n()
+const label = computed(() => t(paused.value ? 'site.landing.play' : 'site.landing.pause'))
 </script>
 
 <template>

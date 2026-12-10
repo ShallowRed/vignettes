@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import studioMessages from '../../layers/studio/i18n/locales/fr/deck.json'
+import englishStudio from '../../layers/studio/i18n/locales/en/deck.json'
+import frenchStudio from '../../layers/studio/i18n/locales/fr/deck.json'
 import { report } from '../../packages/cli/src/commands/check.ts'
 import { pushActionMessage } from '../../packages/cli/src/messages.ts'
-import { LANDING_DECKS } from '../../site/app/utils/landing-deck.ts'
+import { LANDING_DECKS, landingCopy } from '../../site/app/utils/landing-deck.ts'
 import { highlightDeck } from '../../site/app/utils/landing-highlight.ts'
 import { STUDIO_LABELS, STUDIO_PEER_COLORS } from '../../site/app/utils/landing-studio.ts'
+import { locales } from '../../site/locales.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (file: string) => readFileSync(join(root, file), 'utf8')
@@ -17,9 +19,11 @@ describe('the lines of the landing page', () => {
   it('name in `gesture` a gesture of `LANDING_GESTURES`', () => {
     const registry = read('site/app/utils/landing-gestures.ts')
     const keys = [...registry.slice(registry.indexOf('LANDING_GESTURES')).matchAll(/^ {2}(\w+): \{ is:/gm)].map(match => match[1])
-    const named = [...read('site/content/index.md').matchAll(/^\s+gesture: (\S+)$/gm)].map(match => match[1])
-    expect(named.length).toBeGreaterThan(0)
-    expect(named.filter(name => !keys.includes(name))).toEqual([])
+    for (const { code } of locales) {
+      const named = [...read(`site/content/${code}/index.md`).matchAll(/^\s+gesture: (\S+)$/gm)].map(match => match[1])
+      expect(named.length).toBeGreaterThan(0)
+      expect(named.filter(name => !keys.includes(name))).toEqual([])
+    }
   })
 })
 
@@ -58,9 +62,11 @@ describe('the colors of a deck source', () => {
 })
 
 describe('what the landing page copies from the studio', () => {
-  it('writes the labels of the history as the studio does', () => {
-    const { versionOnline, detailVersion, version } = studioMessages.deck.history
-    expect(STUDIO_LABELS).toEqual({ versionOnline, detailVersion, version })
+  it('writes the labels of the history as the studio does, in each language', () => {
+    for (const [code, messages] of [['en', englishStudio], ['fr', frenchStudio]] as const) {
+      const { versionOnline, detailVersion, version } = messages.deck.history
+      expect(STUDIO_LABELS[code]).toEqual({ versionOnline, detailVersion, version })
+    }
   })
 
   it('gives its two carets the first two colors of the editor', () => {
@@ -79,14 +85,18 @@ describe('what the landing page copies from the studio', () => {
 })
 
 describe('what the landing page copies from the command line and from the mark', () => {
-  it('prints what `vignettes check` prints for a deck without problems', () => {
-    expect(read('site/app/components/landing/gesture/Agent.vue')).toContain(`output: '${report([{ file: 'point-du-lundi.md', problems: [] }])}'`)
+  it('prints what `vignettes check` prints for a deck without problems, in each language', () => {
+    for (const { code } of locales) {
+      const { file, commands } = landingCopy(code)
+      expect(commands[0]!.output).toBe(report([{ file: `${file}.md`, problems: [] }]))
+    }
   })
 
-  it('prints what `vignettes push` prints for a published deck', () => {
-    const slug = 'point-du-lundi'
-    const printed = pushActionMessage('published', { slug, url: `https://app.vignettes.io/edit/${slug}`, origin: 'https://app.vignettes.io', cli: 'vignettes' })
-    expect(read('site/app/components/landing/gesture/Agent.vue')).toContain(`output: '${printed}'`)
+  it('prints what `vignettes push` prints for a published deck, in each language', () => {
+    for (const { code } of locales) {
+      const { file: slug, commands } = landingCopy(code)
+      expect(commands[1]!.output).toBe(pushActionMessage('published', { slug, url: `https://app.vignettes.io/edit/${slug}`, origin: 'https://app.vignettes.io', cli: 'vignettes' }))
+    }
   })
 
   it('cuts its width in the parts of the mark', () => {

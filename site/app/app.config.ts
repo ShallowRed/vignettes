@@ -1,7 +1,4 @@
 export default defineAppConfig({
-  docus: {
-    locale: 'fr',
-  },
   seo: {
     title: 'Vignettes',
   },

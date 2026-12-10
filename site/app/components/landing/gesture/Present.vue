@@ -4,7 +4,9 @@
 // slide, with the transitions of reveal.js. The visitor takes the arrows over.
 const props = defineProps<{ active: boolean }>()
 
-const ADDRESS = 'vignettes.page/slides/point-du-lundi'
+const copy = useLandingCopy()
+const { t } = useI18n()
+const address = computed(() => `vignettes.page/slides/${copy.value.file}`)
 
 const at = ref(0)
 const hit = ref(0)
@@ -45,7 +47,7 @@ useGesture(() => props.active, {
         <button
           class="gesture-key"
           type="button"
-          aria-label="Reculer d'un pas"
+          :aria-label="t('site.landing.stepBack')"
           :disabled="at === 0"
           @click="take(-1)"
         >
@@ -55,7 +57,7 @@ useGesture(() => props.active, {
           class="gesture-key"
           :class="{ 'gesture-key--hit': hit === 1 }"
           type="button"
-          aria-label="Avancer d'un pas"
+          :aria-label="t('site.landing.stepForward')"
           :disabled="at >= place.steps - 1"
           @click="take(1)"
         >
@@ -65,7 +67,7 @@ useGesture(() => props.active, {
           v-if="place.slides"
           class="present__count"
           :aria-live="taken ? 'polite' : 'off'"
-        ><span aria-hidden="true">{{ place.slide + 1 }} / {{ place.slides }}</span><span class="sr-only">Diapositive {{ place.slide + 1 }} sur {{ place.slides }}</span></span>
+        ><span aria-hidden="true">{{ place.slide + 1 }} / {{ place.slides }}</span><span class="sr-only">{{ t('site.landing.slideOf', { slide: place.slide + 1, slides: place.slides }) }}</span></span>
       </div>
     </div>
     <div class="present__window">
@@ -73,11 +75,11 @@ useGesture(() => props.active, {
         class="present__bar"
         aria-hidden="true"
       >
-        <UIcon name="i-lucide-lock" />{{ ADDRESS }}
+        <UIcon name="i-lucide-lock" />{{ address }}
       </p>
       <DeckLive
         class="gesture-deck"
-        :source="LANDING_SHOW"
+        :source="copy.show"
         :step="at"
         plain
         silent

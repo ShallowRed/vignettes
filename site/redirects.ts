@@ -1,20 +1,39 @@
-import { readdirSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { references } from './references'
 
-// The earlier addresses of the documentation pages, at the root of the site
-// and, for the references, in the Écrire and Thèmes sections, each with the
-// page under `/docs` it redirects to. The site is static: the prerenderer
-// writes each redirect as a page, so `nuxt.config.ts` lists them for it.
-const contentDir = fileURLToPath(new URL('./content/docs', import.meta.url))
+// The addresses of the French site before it had a language prefix, each with
+// the French page it redirects to: the pages under `/docs`, the same pages at
+// the root of the site where they were first published, and the references at
+// the root and in the Écrire and Thèmes sections. A studio whose help address
+// is `/docs` adds to it the path of a page in both languages, which leads to
+// the French page too. The site is static: the prerenderer writes each
+// redirect as a page, so `nuxt.config.ts` lists them for it.
 
-function pagePaths(): string[] {
-  return readdirSync(contentDir, { recursive: true, encoding: 'utf8' })
-    .filter(file => file.endsWith('.md') && file !== 'index.md')
-    .map(file => `/${file.replace(/\.md$/, '').split('/').map(segment => segment.replace(/^\d+\./, '')).join('/')}`)
+/** The French addresses of the documentation pages, each with its path in both languages. */
+const frenchPaths: Record<string, string> = {
+  '/demarrer/premiere-presentation': '/getting-started/first-presentation',
+  '/demarrer/le-markdown': '/getting-started/markdown',
+  '/ecrire/syntaxe': '/writing/syntax',
+  '/ecrire/composants': '/writing/components',
+  '/ecrire/story-storybook': '/writing/storybook-stories',
+  '/ecrire/image-a-cote-du-texte': '/writing/image-beside-text',
+  '/ecrire/presenter': '/writing/presenting',
+  '/ecrire/ecrire-avec-un-agent': '/writing/writing-with-an-agent',
+  '/studio/roles-et-partage': '/studio/roles-and-sharing',
+  '/studio/versions-et-brouillon': '/studio/versions-and-draft',
+  '/studio/organiser-le-catalogue': '/studio/organizing-the-catalog',
+  '/studio/jetons-d-acces': '/studio/access-tokens',
+  '/studio/problemes-frequents': '/studio/troubleshooting',
+  '/themes/theme-dsfr': '/themes/dsfr-theme',
+  '/themes/theme-de-votre-equipe': '/themes/your-team-theme',
+  '/confidentialite': '/privacy',
 }
 
 export const redirects: Record<string, string> = Object.fromEntries([
-  ...pagePaths().map(path => [path, `/docs${path}`]),
-  ...references.flatMap(({ path, previous }) => [[path.replace(/^\/docs/, ''), path], ...(previous ? [[previous, path]] : [])]),
+  ['/docs', '/fr/docs'],
+  ...Object.entries(frenchPaths).flatMap(([from, to]) => [[`/docs${from}`, `/fr/docs${to}`], [from, `/fr/docs${to}`], [`/docs${to}`, `/fr/docs${to}`]]),
+  ...references.flatMap(({ path, previous }) => [
+    [path, `/fr${path}`],
+    [path.replace(/^\/docs/, ''), `/fr${path}`],
+    ...(previous ? [[previous, `/fr${path}`]] : []),
+  ]),
 ])
