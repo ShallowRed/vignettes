@@ -299,7 +299,7 @@ overrides:
 
 patchedDependencies:
   docus@5.14.0:
-    hash: 359a6fc1993737031021eb4979399fb5ef3c9601bd27bbd1249e712fbba1f872
+    hash: c6c1130996af4017eb4a5060a63b0188888532fb3d3310ef657271db7e152e95
     path: patches/docus@5.14.0.patch
   flat@6.0.1:
     hash: 0bad806444ecfbd71fb1d4cc3f9bbfb765357790d91d93a59cec19a972e99443
@@ -767,7 +767,7 @@ importers:
         version: 12.11.1
       docus:
         specifier: 'catalog:'
-        version: 5.14.0(patch_hash=359a6fc1993737031021eb4979399fb5ef3c9601bd27bbd1249e712fbba1f872)(eba660d669b5607b60193a3a19a51e98)
+        version: 5.14.0(patch_hash=c6c1130996af4017eb4a5060a63b0188888532fb3d3310ef657271db7e152e95)(eba660d669b5607b60193a3a19a51e98)
       mermaid:
         specifier: 'catalog:'
         version: 11.17.2
@@ -18581,7 +18581,7 @@ snapshots:
 
   diff@9.0.0: {}
 
-  docus@5.14.0(patch_hash=359a6fc1993737031021eb4979399fb5ef3c9601bd27bbd1249e712fbba1f872)(eba660d669b5607b60193a3a19a51e98):
+  docus@5.14.0(patch_hash=c6c1130996af4017eb4a5060a63b0188888532fb3d3310ef657271db7e152e95)(eba660d669b5607b60193a3a19a51e98):
     dependencies:
       '@ai-sdk/gateway': 4.0.119(zod@4.6.7)
       '@ai-sdk/mcp': 2.0.80(zod@4.6.7)

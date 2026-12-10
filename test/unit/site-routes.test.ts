@@ -1,0 +1,45 @@
+import type { NuxtPage } from 'nuxt/schema'
+import { fileURLToPath } from 'node:url'
+import { buildNuxt, loadNuxt } from 'nuxt/kit'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { locales } from '../../site/locales.ts'
+
+const SITE = fileURLToPath(new URL('../../site', import.meta.url))
+
+/** The pages of the site once its modules and @nuxtjs/i18n have declared them, as `nuxt prepare` resolves them. */
+async function sitePages(): Promise<NuxtPage[]> {
+  const nuxt = await loadNuxt({ cwd: SITE, dev: false, overrides: { _prepare: true } })
+  let pages: NuxtPage[] = []
+  nuxt.hook('pages:resolved', (resolved) => {
+    pages = resolved
+  })
+  try {
+    await buildNuxt(nuxt)
+  }
+  finally {
+    await nuxt.close()
+  }
+  return pages
+}
+
+describe('the routes of the documentation site', () => {
+  let resolve: (path: string) => string | undefined
+
+  beforeAll(async () => {
+    const pages = await sitePages()
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: pages.map(({ name, path }) => ({ name, path, component: {} })),
+    })
+    resolve = path => String(router.resolve(path).name)
+  }, 120_000)
+
+  it('give each language its landing page and the index of its documentation', () => {
+    for (const { code } of locales) {
+      expect(resolve(`/${code}`), code).toMatch(/^lang-index___/)
+      expect(resolve(`/${code}/docs`), code).toMatch(/^lang-slug___/)
+      expect(resolve(`/${code}/docs/writing/syntax`), code).toMatch(/^lang-slug___/)
+    }
+  })
+})
