@@ -144,7 +144,6 @@ describe('checkDeck', () => {
       'image-unplaced',
       'deck-empty',
       'deck-too-long',
-      'deck-body-too-large',
     ])
     expect(checkDeck('---\ntitle: A\n---\n\n:layout{media="right"}\n').map(problemCode)).toEqual(['layout-missing-source'])
   })
@@ -232,14 +231,11 @@ describe('checkDeckWrite', () => {
     expect(checkDeckWrite('', { slug: 'atelier.fr' }).map(coded)).toEqual([['deck-empty', 'error', 1]])
   })
 
-  it('refuses a text whose request would weigh more than MAX_JSON_BODY_BYTES', () => {
-    // Each € weighs three bytes in UTF-8 for one character; the body of a save adds its stamp, its version and its digest.
-    const free = MAX_JSON_BODY_BYTES - JSON.stringify({ raw: '', stamp: Number.MAX_SAFE_INTEGER, publishedVersion: Number.MAX_SAFE_INTEGER, draftDigest: '0'.repeat(64) }).length
-    const largest = '€'.repeat(Math.floor(free / 3)) + 'e'.repeat(free % 3)
-    expect(checkDeckWrite(largest, { slug: 'deck' })).toEqual([])
-    const problems = checkDeckWrite(`${largest}e`, { slug: 'deck' })
-    expect(problems.map(coded)).toEqual([['deck-body-too-large', 'error', 1]])
-    expect(problems[0]).toMatchObject({ bytes: MAX_JSON_BODY_BYTES + 1 })
+  it('lets no text that MAX_DECK_LENGTH admits weigh more than MAX_JSON_BODY_BYTES in a request', () => {
+    // JSON writes a control character as \u0000, the heaviest form of a UTF-16 code unit: six bytes. The creation sends the folder of the front matter besides the text, and a file name holds at most 255 bytes.
+    const heaviest = '\u0000'.repeat(MAX_DECK_LENGTH)
+    const creation = JSON.stringify({ slug: 'd'.repeat(255), raw: heaviest, project: heaviest })
+    expect(new TextEncoder().encode(creation).length).toBeLessThan(MAX_JSON_BODY_BYTES)
   })
 })
 

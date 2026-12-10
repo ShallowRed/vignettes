@@ -18,7 +18,7 @@ import { legacyMentions } from './legacy-forms.ts'
 import { attributeMentions, componentAttributeIssues, componentMentions, malformedAttributeMentions, unclosedBlocks, writtenComponentNames } from './mentions.ts'
 import { longTable, slowParagraph } from './reading-cost.ts'
 import { readDeckFile } from './schema.ts'
-import { DeckWriteError, isDeckSlug, MAX_JSON_BODY_BYTES, prepareDeckWrite } from './source.ts'
+import { DeckWriteError, isDeckSlug, prepareDeckWrite } from './source.ts'
 
 /**
  * An error breaks or drops content, a warning changes what the author probably
@@ -69,14 +69,13 @@ export type DeckProblem
     | (ImagePath & { check: 'image-unplaced', severity: DeckProblemSeverity })
     | (Place & { check: 'deck-empty', severity: DeckProblemSeverity })
     | (Place & { check: 'deck-too-long', severity: DeckProblemSeverity })
-    | (Place & { check: 'deck-body-too-large', severity: DeckProblemSeverity, bytes: number })
     | (CheckFinding & { check: 'extension', severity: DeckProblemSeverity })
 
 /**
  * The checks of `checkDeckFiles` and `checkDeckWrite`, on the files of a deck
  * and on the text the command line sends to an instance; the editor finds none.
  */
-export const DECK_FILE_CHECKS = ['image-missing', 'image-outside-deck', 'image-unreadable', 'image-type', 'image-too-large', 'image-source-other', 'image-unread', 'image-not-replaced', 'image-unplaced', 'deck-empty', 'deck-too-long', 'deck-body-too-large'] as const satisfies readonly DeckProblem['check'][]
+export const DECK_FILE_CHECKS = ['image-missing', 'image-outside-deck', 'image-unreadable', 'image-type', 'image-too-large', 'image-source-other', 'image-unread', 'image-not-replaced', 'image-unplaced', 'deck-empty', 'deck-too-long'] as const satisfies readonly DeckProblem['check'][]
 
 const LAYOUT_SEVERITIES: Record<LayoutMention['kind'], DeckProblemSeverity> = {
   'unknown-attribute': 'warning',
@@ -135,7 +134,6 @@ export const PROBLEM_CODES: Record<Exclude<DeckProblem['check'], 'layout' | 'ext
   'image-unplaced': 'image-unplaced',
   'deck-empty': 'deck-empty',
   'deck-too-long': 'deck-too-long',
-  'deck-body-too-large': 'deck-body-too-large',
 }
 
 export function problemCode(problem: DeckProblem): string {
@@ -309,19 +307,14 @@ export function checkDeckFiles(raw: string, facts: ReadonlyMap<string, LocalImag
   return problems.sort((a, b) => a.line - b.line || a.column - b.column)
 }
 
-// The largest values a save of the command line adds to the text: a stamp and
-// a version as long as a safe integer, and a digest.
-const LARGEST_SAVE = { stamp: Number.MAX_SAFE_INTEGER, publishedVersion: Number.MAX_SAFE_INTEGER, draftDigest: '0'.repeat(64) }
-
 /**
  * The problems of the text the command line sends to an instance: the
  * relative paths of images it keeps, outside those `image-unread` reports on
  * the same line and the places `withImageSources` gives in `left`, whose
- * sources `checkDeckFiles` reports; the refusals of `prepareDeckWrite` but
- * that of the slug, which `push` checks itself; and a JSON body of the
- * creation or of the save larger than `MAX_JSON_BODY_BYTES`.
+ * sources `checkDeckFiles` reports; and the refusals of `prepareDeckWrite`
+ * but that of the slug, which `push` checks itself.
  */
-export function checkDeckWrite(sent: string, { slug, project, left = [] }: { slug: string, project?: string, left?: readonly TextPlace[] }): DeckProblem[] {
+export function checkDeckWrite(sent: string, { slug, left = [] }: { slug: string, left?: readonly TextPlace[] }): DeckProblem[] {
   const firstLine = { line: 1, column: 0, length: sent.split('\n')[0]!.replace(/\r$/, '').length }
   const problems: DeckProblem[] = []
   const reported = [...unreadImagePaths(sent), ...left]
@@ -340,9 +333,5 @@ export function checkDeckWrite(sent: string, { slug, project, left = [] }: { slu
     if (error.reason === 'too-long')
       problems.push({ ...firstLine, check: 'deck-too-long', severity: 'error' })
   }
-  const bodies = [{ slug, raw: sent, ...(project === undefined ? {} : { project }) }, { raw: sent, ...LARGEST_SAVE }]
-  const bytes = Math.max(...bodies.map(body => new TextEncoder().encode(JSON.stringify(body)).length))
-  if (bytes > MAX_JSON_BODY_BYTES)
-    problems.push({ ...firstLine, check: 'deck-body-too-large', severity: 'error', bytes })
   return problems.sort((a, b) => a.line - b.line || a.column - b.column)
 }

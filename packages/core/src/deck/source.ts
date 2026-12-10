@@ -93,8 +93,14 @@ export interface PreparedDeckWrite {
   raw: string
 }
 
-/** The longest text of a deck, in UTF-16 code units: twenty decks of 50 KB. */
-export const MAX_DECK_LENGTH = 1_000_000
+/**
+ * The longest text of a deck, in UTF-16 code units. On 0.5 CPU and 512 MB, the
+ * container of the production server, a list stops the process for lack of
+ * memory between 425 and 500 KB, short paragraphs between 500 and 750 KB, and a
+ * line of unclosed footnote calls (`[^a`) or of e-mail addresses at 425 KB; the
+ * largest deck of the content repository holds 57 592.
+ */
+export const MAX_DECK_LENGTH = 100_000
 
 /**
  * The largest JSON body a route of the studio reads, in bytes: thirty times a

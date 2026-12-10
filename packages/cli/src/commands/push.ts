@@ -16,7 +16,7 @@ import { CREATE_DECK, CURRENT_TOKEN, DECK_DRAFT, PROJECTS, PUBLISH_DECK, SAVE_DR
 import { registerKnownComponents } from '../components.ts'
 import { baseOf, deckFolder, readState, STATE_FILE, writeBase, writeReplacedCopy } from '../files.ts'
 import { readLocalDeck, withCheckProblems } from '../local-deck.ts'
-import { bodyTooLargeMessage, CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
+import { CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
 import { ACTION_EXIT_CODES, canCreateDeckIn, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, refusalReason, requestBudget, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
 import { callDeckRoute, callInstance, IMAGE_TIMEOUT_MS } from '../remote.ts'
@@ -25,7 +25,7 @@ import { resolveTarget } from '../target.ts'
 import { checked, problemLine } from './check.ts'
 
 /** A problem of a result of `push`: one of the deck, or one the instance or the options give. */
-type PushProblem = CheckedProblem | { severity: 'error' | 'warning', code: PushProblemCode | 'deck-body-too-large', message: string }
+type PushProblem = CheckedProblem | { severity: 'error' | 'warning', code: PushProblemCode, message: string }
 
 /** A deck in the `--json` document of `push`. */
 export interface PushResult {
@@ -244,9 +244,7 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
       return done(outcome.code === 'digest-unchecked' ? 'digest-unchecked' : 'stopped', { error: { code: error.code, message: error.message } }, exit, stops)
     }
     if (outcome.action === 'refused') {
-      const message = outcome.problem === 'image-refused'
-        ? pushProblemMessage('image-refused', `${path}: ${detail}${reason ? ` (reason ${reason})` : ''}`, context)
-        : outcome.problem === 'instance-refused' ? pushProblemMessage('instance-refused', detail, context) : bodyTooLargeMessage(context, detail)
+      const message = pushProblemMessage(outcome.problem, outcome.problem === 'image-refused' ? `${path}: ${detail}${reason ? ` (reason ${reason})` : ''}` : detail, context)
       result.problems.push({ severity: 'error', code: outcome.problem, message })
       return done('refused', {}, exit)
     }

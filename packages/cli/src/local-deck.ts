@@ -1,7 +1,7 @@
 import type { DeckCheckRequest, DeckProblem, LocalImageFact } from '@vignettes/core/deck'
 import type { ImageType } from '@vignettes/core/media'
 import { basename } from 'node:path'
-import { checkDeck, checkDeckFiles, checkDeckWrite, deckCheckProblems, deckCheckRequests, deckImageSources, splitFrontmatter, withImageSources } from '@vignettes/core/deck'
+import { checkDeck, checkDeckFiles, checkDeckWrite, deckCheckProblems, deckCheckRequests, deckImageSources, withImageSources } from '@vignettes/core/deck'
 import { mediaName } from '@vignettes/core/media'
 import { deckFolder, readDeck, readImage } from './files.ts'
 import { readCheckAddresses } from './remote.ts'
@@ -53,8 +53,7 @@ export async function readLocalDeck(file: string): Promise<LocalDeck> {
     if (!problems.some(problem => problem.check === 'image-unplaced' && problem.line === line && problem.column === column))
       problems.push({ value, line, column, length, check: 'image-unplaced', severity: 'error' })
   }
-  const { project } = splitFrontmatter(raw).data
-  problems.push(...checkDeckWrite(sent, { slug: basename(file).replace(/\.md$/, ''), left, ...(typeof project === 'string' && { project }) }))
+  problems.push(...checkDeckWrite(sent, { slug: basename(file).replace(/\.md$/, ''), left }))
   return { file, raw, sent, images, problems: problems.sort((a, b) => a.line - b.line || a.column - b.column), requests: deckCheckRequests(raw) }
 }
 
