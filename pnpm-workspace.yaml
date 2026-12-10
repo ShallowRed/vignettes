@@ -121,7 +121,10 @@ overrides:
 # cells, whose reading blocks the server. The patch of remark-mdc reads a YAML
 # of many keys in a time that grows with their number, and refuses an alias,
 # which a few characters repeat without limit.
+# The patch of docus names the menu button of its header for a screen reader,
+# with the words of Nuxt UI in the language of the site.
 patchedDependencies:
+  docus@5.14.0: patches/docus@5.14.0.patch
   flat@6.0.1: patches/flat@6.0.1.patch
   remark-mdc@3.11.1: patches/remark-mdc@3.11.1.patch
 
