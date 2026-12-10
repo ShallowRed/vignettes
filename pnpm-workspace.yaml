@@ -84,6 +84,10 @@ overrides:
   js-yaml@4: ^4.3.2
   launch-editor: ^2.14.2
   lodash-es: ^4.18.0
+  # mermaid 11 asks for katex 0.16, which GHSA-238p-pmpm-9mq7 affects. mermaid
+  # calls only `katex.renderToString`, with `throwOnError`, `displayMode` and
+  # `output`, and katex 0.18 keeps these options.
+  mermaid>katex: ^0.18.2
   minimatch@3: ^3.1.4
   minimatch@9: ^9.0.7
   nanoid@3: ^3.3.18
@@ -117,7 +121,10 @@ overrides:
 # cells, whose reading blocks the server. The patch of remark-mdc reads a YAML
 # of many keys in a time that grows with their number, and refuses an alias,
 # which a few characters repeat without limit.
+# The patch of docus names the menu button of its header for a screen reader,
+# with the words of Nuxt UI in the language of the site.
 patchedDependencies:
+  docus@5.14.0: patches/docus@5.14.0.patch
   flat@6.0.1: patches/flat@6.0.1.patch
   remark-mdc@3.11.1: patches/remark-mdc@3.11.1.patch
 

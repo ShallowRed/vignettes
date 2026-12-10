@@ -1,6 +1,6 @@
 import type { CheckedBlock, DeckProblem } from '@vignettes/core/deck'
 import { readdirSync, readFileSync } from 'node:fs'
-import { BLOCKING_CODES, blockingProblems, checkDeck, checkDeckFiles, checkDeckWrite, componentMentions, deckCheckProblems, deckCheckRequests, deckImageSources, DeckWriteError, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, PARAGRAPH_BRACKET_LIMIT, parserIdFor, prepareDeckWrite, PROBLEM_CODES, problemCode, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, splitFrontmatter, writtenComponentNames } from '@vignettes/core/deck'
+import { BLOCKING_CODES, blockingProblems, checkDeck, checkDeckFiles, checkDeckWrite, componentMentions, deckCheckProblems, deckCheckRequests, deckImageSources, DeckWriteError, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, PARAGRAPH_BRACKET_LIMIT, parserIdFor, prepareDeckWrite, PROBLEM_CODES, problemCode, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, splitFrontmatter, TABLE_CELL_LIMIT, writtenComponentNames } from '@vignettes/core/deck'
 import { MAX_MEDIA_BYTES } from '@vignettes/core/media'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
@@ -99,6 +99,22 @@ describe('checkDeck', () => {
     expect(checkDeck(deck).map(problem => [problemCode(problem), problem.severity, problem.line])).toEqual([['too-many-brackets', 'error', 7]])
   })
 
+  it('reports tables over the limit of cells in all as an error, on the header of the table that passes it', () => {
+    const table = (rows: number) => `| n | texte |\n|---|---|\n${Array.from({ length: rows }, (_, i) => `| ${i} | ligne |`).join('\n')}\n`
+    const half = TABLE_CELL_LIMIT / 4 - 1
+    const within = `---\ntitle: A\n---\n\n## Un\n\n${table(half)}\n## Deux\n\n${table(half)}`
+    expect(checkDeck(within)).toEqual([])
+    const over = `${within}\n## Trois\n\n${table(1)}`
+    expect(checkDeck(over).map(problem => [problemCode(problem), problem.severity, problem.line])).toEqual([['too-many-table-cells', 'error', over.split('\n').indexOf('## Trois') + 3]])
+  })
+
+  it('counts the cells of a table written in a quote or in a list item', () => {
+    const rows = Array.from({ length: TABLE_CELL_LIMIT / 2 }, (_, i) => `> | ${i} | ligne |`).join('\n')
+    const deck = `---\ntitle: A\n---\n\n## Un\n\n> | n | texte |\n> |---|---|\n${rows}\n`
+    expect(checkDeck(deck).map(problemCode)).toContain('too-many-table-cells')
+    expect(checkDeck(deck.replaceAll('> |', '  |').replace('  | n |', '- | n |')).map(problemCode)).toContain('too-many-table-cells')
+  })
+
   it('names one public code for each problem', () => {
     expect(Object.values(PROBLEM_CODES).flatMap(code => typeof code === 'string' ? [code] : Object.values(code))).toEqual([
       'malformed',
@@ -116,6 +132,7 @@ describe('checkDeck', () => {
       'unknown-component',
       'unknown-theme',
       'too-many-brackets',
+      'too-many-table-cells',
       'image-missing',
       'image-outside-deck',
       'image-unreadable',
@@ -257,7 +274,7 @@ describe('checkDeck and the checks of the editor and the render', () => {
 
 describe('the problems that block a publication', () => {
   it('names the codes of severity error', () => {
-    expect([...BLOCKING_CODES].sort()).toEqual(['frontmatter', 'layout-behind-needs-image', 'layout-missing-source', 'malformed', 'refused', 'too-many-brackets', 'unclosed'])
+    expect([...BLOCKING_CODES].sort()).toEqual(['frontmatter', 'layout-behind-needs-image', 'layout-missing-source', 'malformed', 'refused', 'too-many-brackets', 'too-many-table-cells', 'unclosed'])
   })
 
   it('keeps the errors alone', () => {
