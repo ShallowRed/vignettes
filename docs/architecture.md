@@ -69,7 +69,7 @@ application and ships its TypeScript sources (`build.transpile` for Vite,
 - **`shared/access`**: "may this actor view/list/admin this deck?". Pure `Role`, `PublicationStatus`, `decideAccess`/`canList` capability matrix, env login→role resolution.
 - **`shared/collab`**: markdown ↔ Y.Doc conversion for the collaborative draft.
 - **`shared/presentations`**: catalog wire contract + status display config, shared by `GET /api/presentations` and the home/admin pages; the history contract and its order (`history.ts`); the family rules (`family.ts`: a replacement never loops, a family stays inside one folder).
-- **`shared/projects`**: project-registry schema (YAML I/O in `server/utils/projects.ts`).
+- **`shared/projects`**: project-registry schema (YAML I/O in `server/utils/projects.ts`); the folder paths (`folders.ts`): folders have two levels, and a path names a top-level folder, `folder`, or a subfolder, `folder/subfolder`.
 
 ## Data Flow
 ```
