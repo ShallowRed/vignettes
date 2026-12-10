@@ -1,7 +1,7 @@
 {
   "name": "vignettes",
   "type": "module",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Command line of Vignettes, under the name that `npx vignettes` runs: it installs and runs @vignettes/cli.",
   "author": "Lucas Poulain",
   "license": "MIT",
