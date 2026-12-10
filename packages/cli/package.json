@@ -1,7 +1,7 @@
 {
   "name": "@vignettes/cli",
   "type": "module",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Command line of Vignettes: checks decks, signs in to a studio instance with a personal token, and pushes and pulls decks.",
   "author": "Lucas Poulain",
   "license": "MIT",
