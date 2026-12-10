@@ -26,3 +26,33 @@ index bd5d1ff1d33f95df51f0b635bdd4204ef6e0b5d7..e04e0ff79bf0d7ec24bf58214fc7caa3
    >
      <svg
        xmlns="http://www.w3.org/2000/svg"
+diff --git a/modules/routing.ts b/modules/routing.ts
+index 5b05bf13aab88f9c820552f7a197802e0bccbd26..a779f3f18f6c48b60ed2483bc322fa6d2d75932a 100644
+--- a/modules/routing.ts
++++ b/modules/routing.ts
+@@ -23,6 +23,16 @@ export default defineNuxtModule({
+       })
+     })
+ 
++    // @nuxtjs/i18n adds the language prefix to each page: under i18n the docs
++    // page and the landing page leave out their own `lang` segment, which would
++    // follow the prefix, so that `/en` is the landing page and `/en/docs` a docs page.
++    if (isI18nEnabled) {
++      extendPages((pages) => {
++        const docsPage = pages.find(page => page.name === 'lang-slug')
++        if (docsPage) docsPage.path = '/:slug(.*)*'
++      })
++    }
++
+     // Only add landing if index.vue is not already defined
+     if (!landingPageExists(nuxt.options.rootDir)) {
+       extendPages((pages) => {
+@@ -31,7 +41,7 @@ export default defineNuxtModule({
+         if (isI18nEnabled) {
+           pages.push({
+             name: 'lang-index',
+-            path: '/:lang?',
++            path: '/',
+             file: landingTemplate,
+           })
+         }
