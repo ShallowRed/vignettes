@@ -84,6 +84,10 @@ overrides:
   js-yaml@4: ^4.3.2
   launch-editor: ^2.14.2
   lodash-es: ^4.18.0
+  # mermaid 11 asks for katex 0.16, which GHSA-238p-pmpm-9mq7 affects. mermaid
+  # calls only `katex.renderToString`, with `throwOnError`, `displayMode` and
+  # `output`, and katex 0.18 keeps these options.
+  mermaid>katex: ^0.18.2
   minimatch@3: ^3.1.4
   minimatch@9: ^9.0.7
   nanoid@3: ^3.3.18
