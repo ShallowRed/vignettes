@@ -1,6 +1,6 @@
 import type { PreviewFindings } from '../../layers/studio/src/utils/editor-issues'
 import { EditorState } from '@codemirror/state'
-import { blockingProblems, checkDeck, PARAGRAPH_BRACKET_LIMIT } from '@vignettes/core/deck'
+import { blockingProblems, checkDeck, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
 import { listedFrontmatterProblems } from '../../layers/studio/src/utils/editor-frontmatter'
 import { editorIssues } from '../../layers/studio/src/utils/editor-issues'
@@ -89,6 +89,17 @@ describe('editorIssues', () => {
       severity: 'error',
       short: 'editor.diagnostics.tooManyBracketsShort {"line":7}',
       message: `editor.diagnostics.tooManyBrackets {"limit":"2\u202F000"}`,
+    })])
+  })
+
+  it('lists tables over the limit of cells as an error on the header of the table, with the limit in the interface language', () => {
+    const raw = `---\ntitle: A\n---\n\n## Un\n\n| n |\n|---|\n${'| 1 |\n'.repeat(TABLE_CELL_LIMIT + 1)}`
+    const withParams = ((key: string, params?: Record<string, unknown>) => params ? `${key} ${JSON.stringify(params)}` : key) as Parameters<typeof editorIssues>[2]
+    expect(editorIssues(raw, { ...none, deck: checkDeck(raw) }, withParams, 'fr', () => undefined)).toEqual([expect.objectContaining({
+      line: 7,
+      severity: 'error',
+      short: 'editor.diagnostics.tooManyTableCellsShort {"line":7}',
+      message: `editor.diagnostics.tooManyTableCells {"limit":"${TABLE_CELL_LIMIT.toLocaleString('fr')}"}`,
     })])
   })
 
