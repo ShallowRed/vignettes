@@ -7,8 +7,9 @@ import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, describe, expect, it } from 'vitest'
-import { annotationEntries, componentEntries, directiveEntry, DOCS_SECTIONS, docsAddress, frontmatterKeyDescription, frontmatterKeys, groupedEntries, SKETCH_FRAME, SLIDE_TEMPLATES } from '../../layers/studio/src/config/editor-reference'
+import { annotationEntries, componentEntries, directiveEntry, DOCS_SECTIONS, docsAddress, frontmatterKeyDescription, frontmatterKeys, groupedEntries, helpAddress, SKETCH_FRAME, SLIDE_TEMPLATES } from '../../layers/studio/src/config/editor-reference'
 import { slideTemplateFor } from '../../layers/studio/src/utils/editor-commands'
+import { locales } from '../../site/locales.ts'
 import { anchors, documentationFiles, pageSource } from './helpers/documentation.ts'
 
 afterEach(() => resetDeckComponents())
@@ -85,29 +86,38 @@ describe('directiveEntry', () => {
 
 describe('docsAddress', () => {
   it('reads a path under the help address of the instance, with or without its trailing slash', () => {
-    expect(docsAddress('/reference/nuxt#quote', 'https://docs.example.com')).toBe('https://docs.example.com/reference/nuxt#quote')
-    expect(docsAddress('/reference/nuxt#quote', 'https://example.com/docs/')).toBe('https://example.com/docs/reference/nuxt#quote')
-    expect(docsAddress('/reference/nuxt#quote', 'https://example.com/docs')).toBe('https://example.com/docs/reference/nuxt#quote')
+    expect(docsAddress('/reference/nuxt#quote', 'https://docs.example.com', 'fr')).toBe('https://docs.example.com/reference/nuxt#quote')
+    expect(docsAddress('/reference/nuxt#quote', 'https://example.com/docs/', 'en')).toBe('https://example.com/docs/reference/nuxt#quote')
+    expect(docsAddress('/reference/nuxt#quote', 'https://example.com/docs', 'fr')).toBe('https://example.com/docs/reference/nuxt#quote')
+  })
+
+  it('writes the language of the interface in place of `{lang}` in the help address', () => {
+    expect(docsAddress('/reference/nuxt#quote', 'https://vignettes.io/{lang}/docs', 'en')).toBe('https://vignettes.io/en/docs/reference/nuxt#quote')
+    expect(docsAddress('/', 'https://vignettes.io/{lang}/docs', 'fr')).toBe('https://vignettes.io/fr/docs/')
+    expect(helpAddress('https://vignettes.io/{lang}/docs', 'en')).toBe('https://vignettes.io/en/docs')
+    expect(helpAddress('https://vignettes.io/docs', 'en')).toBe('https://vignettes.io/docs')
   })
 
   it('keeps a full address, and gives none for a path when the instance has no help address', () => {
-    expect(docsAddress('https://tenant.example.com/cover', '')).toBe('https://tenant.example.com/cover')
-    expect(docsAddress('/reference/nuxt#quote', '')).toBeUndefined()
-    expect(docsAddress(undefined, 'https://docs.example.com')).toBeUndefined()
+    expect(docsAddress('https://tenant.example.com/cover', '', 'fr')).toBe('https://tenant.example.com/cover')
+    expect(docsAddress('/reference/nuxt#quote', '', 'fr')).toBeUndefined()
+    expect(docsAddress(undefined, 'https://docs.example.com', 'fr')).toBeUndefined()
   })
 })
 
 describe('documentation addresses', () => {
-  it('point to a heading of a page of the French documentation site', async () => {
+  it('point to a heading of a page in each language of the documentation site', async () => {
     const paths = [
       ...[...BUILT_IN_COMPONENTS, ...SCHEMA_COMPONENTS, ...STORYBOOK_COMPONENTS, ...CHART_COMPONENTS, ...DECK_ANNOTATIONS].flatMap(entry => entry.docs ?? []),
       ...Object.values(DOCS_SECTIONS),
     ]
-    for (const docs of paths) {
-      const [path, anchor] = docs.split('#')
-      const source = pageSource(path!, 'fr')
-      if (anchor)
-        expect(await anchors(source), docs).toContain(anchor)
+    for (const { code } of locales) {
+      for (const docs of paths) {
+        const [path, anchor] = docs.split('#')
+        const source = pageSource(path!, code)
+        if (anchor)
+          expect(await anchors(source), `${code}: ${docs}`).toContain(anchor)
+      }
     }
   })
 

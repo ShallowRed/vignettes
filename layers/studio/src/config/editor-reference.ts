@@ -294,26 +294,35 @@ export function directiveEntry(colons: string, name: string, lang: string): Dire
 /** Sections of the documentation site the editor points to, read by `docsAddress`. */
 export const DOCS_SECTIONS = {
   home: '/',
-  frontmatter: '/writing/syntax#len-tête',
-  layout: '/writing/syntax#les-mises-en-page',
+  frontmatter: '/writing/syntax#frontmatter',
+  layout: '/writing/syntax#layouts',
   components: '/writing/components',
-  unknownComponent: '/studio/troubleshooting#un-composant-inconnu-est-souligné',
-  refusedAttribute: '/studio/troubleshooting#adresse-refusée-adresse-en-http-bloquée-ou-attribut-refusé',
+  unknownComponent: '/studio/troubleshooting#unknown-component',
+  refusedAttribute: '/studio/troubleshooting#refused-address',
 } as const
+
+/**
+ * The help address of the instance for an interface in `lang`: `{lang}` in
+ * `helpUrl` stands for the language of the interface.
+ */
+export function helpAddress(helpUrl: string, lang: string): string {
+  return helpUrl.replaceAll('{lang}', lang)
+}
 
 /**
  * The address of a documentation section: a path of the documentation site
  * under `helpUrl`, the help address of the instance, or a full address. An
  * instance without a help address shows no link to a path.
  */
-export function docsAddress(docs: string | undefined, helpUrl: string): string | undefined {
+export function docsAddress(docs: string | undefined, helpUrl: string, lang: string): string | undefined {
   if (!docs)
     return undefined
   if (/^https?:\/\//.test(docs))
     return docs
   if (!helpUrl)
     return undefined
-  return new URL(docs.replace(/^\//, ''), helpUrl.endsWith('/') ? helpUrl : `${helpUrl}/`).href
+  const base = helpAddress(helpUrl, lang)
+  return new URL(docs.replace(/^\//, ''), base.endsWith('/') ? base : `${base}/`).href
 }
 
 export const title = (x: number, y: number, width: number, height = 5): SketchShape => ({ x, y, width, height, kind: 'title' })

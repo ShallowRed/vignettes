@@ -32,7 +32,7 @@ const { t, locale } = useI18n()
 const completionKeys = useCompletionKeys()
 
 const docsUrl = useDocsAddress()
-const docsHome = docsUrl(DOCS_SECTIONS.home)
+const docsHome = computed(() => docsUrl(DOCS_SECTIONS.home))
 
 type Tab = 'components' | 'slides' | 'frontmatter' | 'shortcuts'
 const tab = ref<Tab>('components')

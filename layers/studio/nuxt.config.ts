@@ -63,8 +63,9 @@ export default defineNuxtConfig({
       // Links of an instance, in the header and the status bar of the editor,
       // hidden while empty; `NUXT_PUBLIC_HELP_URL` and `NUXT_PUBLIC_FEEDBACK_URL`
       // set them. The documentation of the project is the default help; the
-      // editor adds the paths of the pages of the documentation site to it.
-      helpUrl: 'https://vignettes.io/fr/docs',
+      // studio replaces `{lang}` with the language of its interface, and the
+      // editor adds the paths of the pages of the documentation site.
+      helpUrl: 'https://vignettes.io/{lang}/docs',
       feedbackUrl: '',
       // The sentence of the home page for a visitor without an account;
       // `NUXT_PUBLIC_WELCOME` sets it, and the studio messages give one while empty.
