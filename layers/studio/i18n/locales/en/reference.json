@@ -75,7 +75,7 @@
         "title": "Title of the presentation",
         "theme": "Visual theme",
         "lang": "Language of the document; French typography applies in fr",
-        "project": "Catalog folder; for a presentation created in the studio, choose it in Settings",
+        "project": "Catalog folder, or folder/subfolder; for a presentation created in the studio, choose it in Settings",
         "status": "Visibility; for a presentation created in the studio, set it in Settings",
         "unlisted": "Reachable by link but absent from the catalog; for a presentation created in the studio, set it in Settings",
         "backgrounds": "Background images per slide role",

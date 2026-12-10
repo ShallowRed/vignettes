@@ -9,7 +9,7 @@ function segment(kind: TrashTarget['kind']): string {
 export const trashApi = {
   list: (fetch: Fetcher) => fetch<TrashListing>('/api/admin/trash'),
   restore: (fetch: Fetcher, target: TrashTarget) =>
-    fetch(`/api/admin/trash/${segment(target.kind)}/${target.slug}/restore`, { method: 'POST' }),
+    fetch(`/api/admin/trash/${segment(target.kind)}/${encodeURIComponent(target.slug)}/restore`, { method: 'POST' }),
   purge: (fetch: Fetcher, target: TrashTarget) =>
-    fetch(`/api/admin/trash/${segment(target.kind)}/${target.slug}`, { method: 'DELETE' }),
+    fetch(`/api/admin/trash/${segment(target.kind)}/${encodeURIComponent(target.slug)}`, { method: 'DELETE' }),
 }

@@ -1,6 +1,7 @@
 import { folderSegments, joinFolderPath, parentOf, rootFolderOf } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
-import { grantFolderOf, isFolderPath, isInSubtree } from '../../layers/studio/shared/projects/folders'
+import { folderChoices, grantFolderOf, isFolderPath, isInSubtree } from '../../layers/studio/shared/projects/folders'
+import { project } from './helpers/fixtures'
 
 describe('folderSegments', () => {
   it.each([
@@ -73,3 +74,32 @@ describe('grantFolderOf', () => {
   })
 })
 
+describe('folderChoices', () => {
+  it('places each subfolder under its parent, in the projects input order', () => {
+    const choices = folderChoices([
+      project('a', { title: 'A' }),
+      project('b/y', { title: 'Y', parent: 'b' }),
+      project('b', { title: 'B' }),
+      project('a/x', { title: 'X', parent: 'a' }),
+      project('b/z', { title: 'Z', parent: 'b' }),
+    ])
+    expect(choices).toEqual([
+      { value: 'a', label: 'A' },
+      { value: 'a/x', label: 'A / X' },
+      { value: 'b', label: 'B' },
+      { value: 'b/y', label: 'B / Y' },
+      { value: 'b/z', label: 'B / Z' },
+    ])
+  })
+
+  it('lists last, by its path, a subfolder whose parent is absent', () => {
+    const choices = folderChoices([
+      project('gone/x', { title: 'X', parent: 'gone' }),
+      project('a', { title: 'A' }),
+    ])
+    expect(choices).toEqual([
+      { value: 'a', label: 'A' },
+      { value: 'gone/x', label: 'gone/x' },
+    ])
+  })
+})

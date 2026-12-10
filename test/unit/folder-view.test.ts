@@ -1,7 +1,7 @@
 import type { PresentationListItem } from '../../layers/studio/shared/presentations/list-item'
 import type { Project } from '../../layers/studio/shared/projects/schema'
 import { describe, expect, it } from 'vitest'
-import { buildCatalogFolders, buildFolderContents, UNGROUPED_FOLDER_SLUG } from '../../layers/studio/shared/presentations/folder-view'
+import { buildCatalogFolders, buildFolderContents, buildSubfolders, UNGROUPED_FOLDER_SLUG } from '../../layers/studio/shared/presentations/folder-view'
 import { listItem as item, project } from './helpers/fixtures'
 
 const decks: PresentationListItem[] = [
@@ -61,6 +61,42 @@ describe('buildCatalogFolders', () => {
 
   it('returns an empty list when there is nothing to show', () => {
     expect(buildCatalogFolders([], [])).toEqual([])
+  })
+})
+
+describe('the folders of a tree', () => {
+  const tree: Project[] = [
+    project('a', { title: 'A', order: 0 }),
+    project('a/late', { title: 'Late', parent: 'a' }),
+    project('a/zed', { title: 'Zed', parent: 'a', order: 1 }),
+    project('a/alpha', { title: 'Alpha', parent: 'a' }),
+    project('b', { title: 'B', order: 1 }),
+  ]
+  const treeDecks = [
+    item({ slug: 'top', project: 'a' }),
+    item({ slug: 'in-zed', project: 'a/zed' }),
+    item({ slug: 'in-alpha', project: 'a/alpha' }),
+    item({ slug: 'in-unknown', project: 'a/gone' }),
+    item({ slug: 'neighbour', project: 'ab' }),
+  ]
+
+  it('shows the top-level folders on the home page, each counting the decks of its subtree', () => {
+    const folders = buildCatalogFolders(treeDecks, tree)
+    expect(folders.map(f => [f.routeSlug, f.count])).toEqual([['a', 4], ['b', 0], ['ab', 1]])
+  })
+
+  it('gives the subfolders of a folder in the projects input order, then the orphan ones', () => {
+    const subfolders = buildSubfolders('a', treeDecks, tree)
+    expect(subfolders.map(f => [f.routeSlug, f.title, f.count])).toEqual([
+      ['a/late', 'Late', 0],
+      ['a/zed', 'Zed', 1],
+      ['a/alpha', 'Alpha', 1],
+      ['a/gone', 'gone', 1],
+    ])
+  })
+
+  it('gives no subfolder to a subfolder', () => {
+    expect(buildSubfolders('a/zed', treeDecks, tree)).toEqual([])
   })
 })
 

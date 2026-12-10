@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import type { Project } from '#shared/projects'
-import { PROJECT_ICONS, slugifyProject } from '#shared/projects'
+import { lastFolderSegment, PROJECT_ICONS, slugifyProject } from '#shared/projects'
 import { useMutation } from '@pinia/colada'
-import { isDeckSlug } from '@vignettes/core/deck'
+import { isDeckSlug, joinFolderPath, parentOf } from '@vignettes/core/deck'
 import { projectApi } from '../api'
 import { useCatalogCache } from '../composables/useCatalog'
 import { useFormModal } from '../composables/useFormModal'
 import { requestErrorMessage } from '../utils/request-error'
 
 // Edit a project's metadata (name, color, slug). Changing the slug cascades to
-// the folder's decks and grants; old /projects/<slug> links stop resolving.
+// the folder's subtree and grants; old /projects/<slug> links stop resolving.
+// The slug field edits the last segment of the path; a subfolder keeps its parent.
 const props = defineProps<{ project: { slug: string, title: string, color?: string | null, icon?: string | null } }>()
 const emit = defineEmits<{ saved: [Project] }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -17,22 +18,24 @@ const { t } = useI18n()
 const toast = useToast()
 const { invalidateAll } = useCatalogCache()
 
+const parent = computed(() => parentOf(props.project.slug))
 const { state, errorMessage, runIfValid } = useFormModal(open, () => ({
   title: props.project.title,
-  slug: props.project.slug,
+  slug: lastFolderSegment(props.project.slug),
   color: props.project.color ?? null,
   icon: PROJECT_ICONS.find(icon => icon === props.project.icon) ?? null,
 }))
 
 const slugValid = computed(() => isDeckSlug(state.slug))
-const slugChanged = computed(() => state.slug !== props.project.slug)
+const path = computed(() => joinFolderPath(parent.value, state.slug || '…'))
+const slugChanged = computed(() => path.value !== props.project.slug)
 
 const { mutate: runSave, isLoading: pending } = useMutation({
   mutation: () => projectApi.update($fetch, props.project.slug, {
     title: state.title.trim(),
     color: state.color,
     icon: state.icon,
-    ...(slugChanged.value ? { slug: state.slug } : {}),
+    ...(slugChanged.value ? { slug: path.value } : {}),
   }),
   async onSuccess(project) {
     // Title/color/slug all change the folders query; a slug change also cascades
@@ -44,7 +47,7 @@ const { mutate: runSave, isLoading: pending } = useMutation({
   },
   onError(e: any) {
     errorMessage.value = e?.statusCode === 409
-      ? t('catalog.form.addressTaken', { slug: state.slug })
+      ? t('catalog.form.addressTaken', { slug: path.value })
       : requestErrorMessage(e, t('catalog.projectEdit.saveFailed'))
   },
 })
@@ -81,7 +84,7 @@ function close() {
           v-model:slug="state.slug"
           v-model:icon="state.icon"
           v-model:color="state.color"
-          :address-help="t('catalog.projectEdit.addressHelp', { slug: state.slug || '…' })"
+          :address-help="t('catalog.projectEdit.addressHelp', { slug: path })"
           :regenerate-label="t('catalog.projectEdit.regenerateFromName')"
           :slug-valid="slugValid"
           @regenerate="state.slug = slugifyProject(state.title)"

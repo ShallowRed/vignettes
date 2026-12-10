@@ -48,6 +48,7 @@
       "folders": "Folders",
       "decks": "Presentations",
       "deckCount": "{n} presentations | {n} presentation | {n} presentations",
+      "subfolders": "Subfolders: {names} | Subfolder: {names} | Subfolders: {names}",
       "purgeConfirmTitle": "Delete permanently?",
       "purgeIrreversible": "This action cannot be undone",
       "purgeFolderDescription": "The folder and all its presentations (drafts, versions, shares) will be erased for good.",

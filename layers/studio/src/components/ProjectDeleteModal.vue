@@ -4,15 +4,24 @@ import { projectApi } from '../api'
 import { useCatalogCache } from '../composables/useCatalog'
 import { requestErrorMessage } from '../utils/request-error'
 
-// Delete a project: it and all its decks move to the trash together (reversible).
+// Delete a project: it, its subfolders and all their decks move to the trash
+// together (reversible).
 // Optimistic — the folder and its decks vanish from the catalog immediately,
 // rolling back if the request fails.
-const props = defineProps<{ project: { slug: string, title: string }, deckCount: number }>()
+const props = defineProps<{ project: { slug: string, title: string }, deckCount: number, subfolderCount?: number }>()
 const emit = defineEmits<{ deleted: [] }>()
 
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
+
+const notice = computed(() => {
+  if (props.subfolderCount)
+    return t('catalog.projectDelete.noticeWithSubfolders', { subfolders: t('catalog.projectDelete.subfolders', props.subfolderCount), n: props.deckCount }, props.deckCount)
+  return props.deckCount > 0
+    ? t('catalog.projectDelete.noticeWithDecks', props.deckCount)
+    : t('catalog.projectDelete.noticeEmpty')
+})
 const toast = useToast()
 const { removeProjectOptimistic, restoreSnapshot, invalidateAll } = useCatalogCache()
 
@@ -53,9 +62,7 @@ const { mutate: confirm, isLoading: pending } = useMutation({
       <ActionNotice
         icon="i-lucide-trash-2"
         :title="t('catalog.projectDelete.noticeTitle')"
-        :description="deckCount > 0
-          ? t('catalog.projectDelete.noticeWithDecks', deckCount)
-          : t('catalog.projectDelete.noticeEmpty')"
+        :description="notice"
       />
     </template>
 

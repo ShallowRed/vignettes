@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test'
 import type { CliCase, SeededToken } from './cli-cases.ts'
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
-import { tokensFile } from './cli-cases.ts'
+import { sealSession } from 'h3'
+import { CLI_ACCOUNTS, tokensFile } from './cli-cases.ts'
 
 // The ports and the addresses of the servers that playwright.config.ts starts,
 // the tokens the seed wrote beside their database, and the session of a persona.
@@ -16,6 +18,9 @@ export const SERVERS = {
   origins: { port: ORIGINS_PORT, host: `app.localhost:${ORIGINS_PORT}`, loopback: `http://127.0.0.1:${ORIGINS_PORT}`, decksHost: `decks.localhost:${ORIGINS_PORT}`, database: '.data/e2e-origins-pglite' },
 } as const
 export type Server = keyof typeof SERVERS
+
+/** The session secret of both servers, which `signInAsOwner` seals a session with. */
+export const SESSION_PASSWORD = 'e2e-session-password-not-a-secret-0000'
 
 /** The studio of the second server, which serves the decks on another origin. */
 export const STUDIO = `http://${SERVERS.origins.host}`
@@ -39,4 +44,17 @@ export async function signInAsEditor(page: Page) {
     redirect: 'manual',
   }).then(response => response.type), token('origins', 'owner'))
   expect(answered).toBe('opaqueredirect')
+}
+
+/**
+ * Opens the studio of the first server as the owner of the seed. The production
+ * build has no route that signs an owner in, and a token opens no owner session:
+ * the test seals the session cookie a sign-in of that account would set.
+ */
+export async function signInAsOwner(page: Page) {
+  const { id, login } = CLI_ACCOUNTS.owner
+  const session = { id: randomUUID(), createdAt: Date.now(), data: { user: { id, login }, activeAt: Date.now() } }
+  const event = { context: { sessions: { 'nuxt-session': session } } } as unknown as Parameters<typeof sealSession>[0]
+  const sealed = await sealSession(event, { name: 'nuxt-session', password: SESSION_PASSWORD })
+  await page.context().addCookies([{ name: 'nuxt-session', value: encodeURIComponent(sealed), url: `http://${SERVERS.first.host}` }])
 }

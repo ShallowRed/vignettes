@@ -34,3 +34,30 @@ export function folderFromRow(row: { slug: string, title: string, order: number,
   const parent = parentOf(row.slug)
   return { slug: row.slug, ...(parent && { parent }), title: row.title, order: row.order, color: row.color ?? undefined, icon: row.icon ?? undefined }
 }
+
+/** The last segment of a folder path: the subfolder of `folder/subfolder`, or the path itself when it is not a folder path. */
+export function lastFolderSegment(path: string): string {
+  return folderSegments(path)?.at(-1) ?? path
+}
+
+/** The name of a folder for a reader: `Folder / Subfolder` for a subfolder, its title for a top-level folder. */
+export function folderLabel(parentTitle: string | null, title: string): string {
+  return parentTitle ? `${parentTitle} / ${title}` : title
+}
+
+/**
+ * The folders of a folder picker, in the order of `projects`: each top-level
+ * folder followed by its subfolders, labelled `Folder / Subfolder`. A subfolder
+ * whose parent is absent comes last, labelled by its path.
+ */
+export function folderChoices(projects: Project[]): { value: string, label: string }[] {
+  const titleOf = (p: Project) => p.title ?? p.slug
+  const tops = projects.filter(p => !p.parent)
+  const placed = new Set(tops.map(p => p.slug))
+  const choices = tops.flatMap(top => [
+    { value: top.slug, label: titleOf(top) },
+    ...projects.filter(p => p.parent === top.slug).map(sub => ({ value: sub.slug, label: folderLabel(titleOf(top), titleOf(sub)) })),
+  ])
+  const strays = projects.filter(p => p.parent && !placed.has(p.parent)).map(p => ({ value: p.slug, label: p.slug }))
+  return [...choices, ...strays]
+}

@@ -48,6 +48,7 @@
       "folders": "Dossiers",
       "decks": "Présentations",
       "deckCount": "{n} présentation | {n} présentation | {n} présentations",
+      "subfolders": "Sous-dossier : {names} | Sous-dossier : {names} | Sous-dossiers : {names}",
       "purgeConfirmTitle": "Supprimer définitivement ?",
       "purgeIrreversible": "Action irréversible",
       "purgeFolderDescription": "Le dossier et toutes ses présentations (brouillons, versions, partages) seront effacés pour de bon.",

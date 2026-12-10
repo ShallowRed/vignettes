@@ -88,6 +88,18 @@ describe('applyCatalogQuery — project filter', () => {
       .toEqual(['orphan'])
   })
 
+  it('retains the subtree of a folder: its subfolders, and no folder whose path merely starts with it', () => {
+    const tree: PresentationListItem[] = [
+      item({ slug: 'top', project: 'a' }),
+      item({ slug: 'sub', project: 'a/b' }),
+      item({ slug: 'other-sub', project: 'a/c' }),
+      item({ slug: 'prefix', project: 'ab/c' }),
+      item({ slug: 'none' }),
+    ]
+    expect(applyCatalogQuery(tree, { projects: ['a'] }).map(p => p.slug).sort()).toEqual(['other-sub', 'sub', 'top'])
+    expect(applyCatalogQuery(tree, { projects: ['a/b'] }).map(p => p.slug)).toEqual(['sub'])
+  })
+
   it('combines project + status filters', () => {
     const mixed: PresentationListItem[] = [
       item({ slug: 'a', project: 'p', status: 'public' }),

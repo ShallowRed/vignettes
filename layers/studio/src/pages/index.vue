@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
+import { subtreeDeckCount } from '#shared/presentations'
 import { useAppSession } from '../composables/useAppSession'
 import { useCatalog } from '../composables/useCatalog'
 import { useCatalogFilters } from '../composables/useCatalogFilters'
@@ -69,9 +70,9 @@ function openProjectDelete(project: Project) {
 }
 
 const projectDeckCount = computed(() =>
-  projectTarget.value
-    ? presentations.value.filter(d => d.project === projectTarget.value!.slug).length
-    : 0)
+  projectTarget.value ? subtreeDeckCount(presentations.value, projectTarget.value.slug) : 0)
+const projectSubfolderCount = computed(() =>
+  projects.value.filter(p => p.parent && p.parent === projectTarget.value?.slug).length)
 </script>
 
 <template>
@@ -262,6 +263,7 @@ const projectDeckCount = computed(() =>
       v-model:open="deleteProjectOpen"
       :project="projectTarget"
       :deck-count="projectDeckCount"
+      :subfolder-count="projectSubfolderCount"
     />
   </div>
 </template>

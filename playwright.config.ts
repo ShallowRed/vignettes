@@ -1,6 +1,6 @@
 import process from 'node:process'
 import { defineConfig, devices } from '@playwright/test'
-import { DECKS, SERVERS, STUDIO } from './test/e2e/fixtures/servers.ts'
+import { DECKS, SERVERS, SESSION_PASSWORD, STUDIO } from './test/e2e/fixtures/servers.ts'
 
 // Runs against the production build (`pnpm build` first), on a fresh database
 // holding only the fixture decks. A second server serves the decks apart from
@@ -25,7 +25,7 @@ function server({ port, loopback, database }: { port: number, loopback: string, 
     env: {
       PORT: String(port),
       NUXT_PGLITE_DIR: database,
-      NUXT_SESSION_PASSWORD: 'e2e-session-password-not-a-secret-0000',
+      NUXT_SESSION_PASSWORD: SESSION_PASSWORD,
       ...env,
     },
   }

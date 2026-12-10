@@ -325,15 +325,17 @@ function uploadChosenImages(files: File[]) {
     uploadImages(editorView.value, files, 'toolbar')
 }
 
-// Project slugs feed the frontmatter completion. Shares the catalog's `projects`
+// Folder paths feed the frontmatter completion. Shares the catalog's `projects`
 // query cache (same key) so navigating from the catalog needs no extra fetch.
 const { data: projectsData } = useQuery(projectsQuery(requestFetch))
 const projects = computed<Project[]>(() => projectsData.value ?? [])
 
 const breadcrumb = computed(() => {
   const project = projects.value.find(p => p.slug === viewer.value.project)
+  const parent = project?.parent ? projects.value.find(p => p.slug === project.parent) : undefined
   return [
     { label: t('common.home'), to: '/' },
+    ...(parent ? [{ label: parent.title, to: `/projects/${parent.slug}` }] : []),
     ...(project ? [{ label: project.title, to: `/projects/${project.slug}` }] : []),
     { label: deckTitle.value || slug },
   ]

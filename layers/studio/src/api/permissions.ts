@@ -3,7 +3,7 @@ import type { Fetcher } from './http'
 
 /** The admin permissions endpoint for a scope (a deck or a project). */
 function scopePath(scope: PermissionScope): string {
-  return `/api/admin/${scope.kind === 'deck' ? 'decks' : 'projects'}/${scope.slug}/permissions`
+  return `/api/admin/${scope.kind === 'deck' ? 'decks' : 'projects'}/${encodeURIComponent(scope.slug)}/permissions`
 }
 
 /**

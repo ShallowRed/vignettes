@@ -1,0 +1,83 @@
+import { randomBytes } from 'node:crypto'
+import { expect, test } from '@playwright/test'
+import { signInAsOwner } from './fixtures/servers.ts'
+
+// A subfolder created on the page of its folder holds a deck, opens at its own
+// address, and goes to the trash and comes back with its folder.
+
+test('a subfolder holds a deck, opens at its address and comes back from the trash with its folder', async ({ page }) => {
+  // A server kept between two runs, or a retry, holds the folders of the earlier run.
+  const mark = randomBytes(3).toString('hex')
+  const folder = { slug: `e2e-folder-${mark}`, title: `Folder ${mark}` }
+  const subfolderTitle = `Subfolder ${mark}`
+  const deckTitle = `Deck ${mark}`
+
+  await signInAsOwner(page)
+  await page.goto('/')
+  const created = await page.evaluate(body => fetch('/api/admin/projects', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then(response => response.status), folder)
+  expect(created).toBe(201)
+
+  // The subfolder, created on the page of its folder.
+  await page.goto(`/projects/${folder.slug}`)
+  await page.getByRole('button', { name: 'New subfolder' }).click()
+  const createSubfolder = page.getByRole('dialog', { name: 'New subfolder' })
+  await createSubfolder.getByPlaceholder('Name of the subfolder').fill(subfolderTitle)
+  await createSubfolder.getByRole('button', { name: 'Create the subfolder' }).click()
+  await expect(createSubfolder).toBeHidden()
+  // The link of the card spans the card through an empty child.
+  await page.getByRole('link', { name: subfolderTitle, exact: true }).locator('span').click()
+  await expect(page).toHaveURL(new RegExp(`/projects/${folder.slug}/[\\w-]+$`))
+  const subfolderPath = new URL(page.url()).pathname
+
+  // A deck created on the page of the subfolder is filed in it.
+  await page.getByRole('button', { name: 'New presentation' }).first().click()
+  const createDeck = page.getByRole('dialog', { name: 'New presentation' })
+  await createDeck.getByPlaceholder('Title of the presentation').fill(deckTitle)
+  await createDeck.getByRole('button', { name: 'Create and edit' }).click()
+  await expect(page).toHaveURL(/\/edit\/[\w-]+$/)
+
+  // The sharing panel of the deck reads the grants of the deck and of its top-level folder.
+  const grants: number[] = []
+  page.on('response', (response) => {
+    if (new URL(response.url()).pathname.endsWith('/permissions'))
+      grants.push(response.status())
+  })
+  await page.goto(subfolderPath)
+  await expect(page.getByRole('heading', { name: subfolderTitle, level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: `Actions for “${deckTitle}”` }).click()
+  await page.getByRole('menuitem', { name: 'Share…' }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await expect(settings.getByRole('tab', { name: 'Sharing' })).toHaveAttribute('aria-selected', 'true')
+  await expect.poll(() => grants.length).toBeGreaterThan(0)
+  await expect(settings.getByText('could not be loaded')).toBeHidden()
+  expect(grants.every(status => status === 200)).toBe(true)
+  await page.keyboard.press('Escape')
+
+  // The folder goes to the trash with its subfolder and its deck.
+  await page.goto(`/projects/${folder.slug}`)
+  await page.getByRole('button', { name: `Actions for the folder “${folder.title}”` }).click()
+  await page.getByRole('menuitem', { name: 'Move to trash…' }).click()
+  const trash = page.getByRole('dialog', { name: 'Move the folder to the trash?' })
+  // The server refuses the folder while the room the editor opened on the deck
+  // stays open, until its last save once the editor is gone.
+  await expect(async () => {
+    await trash.getByRole('button', { name: 'Move to trash' }).click()
+    await expect(page.getByText('Folder moved to the trash')).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 30_000 })
+
+  await page.goto('/trash')
+  const trashed = page.getByRole('listitem').filter({ hasText: folder.title })
+  await expect(trashed).toContainText(`Subfolder: ${subfolderTitle}`)
+  await trashed.getByRole('button', { name: 'Restore' }).click()
+  await expect(trashed).toBeHidden()
+
+  // The subfolder and its deck are back.
+  await page.goto(`/projects/${folder.slug}`)
+  await expect(page.getByRole('heading', { name: subfolderTitle, level: 2 })).toBeVisible()
+  await page.goto(subfolderPath)
+  await expect(page.getByRole('heading', { name: deckTitle })).toBeVisible()
+})

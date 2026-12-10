@@ -8,7 +8,7 @@ import { deckViewCounts, PAGE_VIEW_PAGES, pageViewEvent, startsPageView, trackSt
 const PAGES_DIR = fileURLToPath(new URL('../../layers/studio/src/pages', import.meta.url))
 
 function templateOfFile(file: string): string {
-  const path = file.replace(/\.vue$/, '').replace(/(^|\/)index$/, '').replace(/\[(\w+)\]/g, ':$1')
+  const path = file.replace(/\.vue$/, '').replace(/(^|\/)index$/, '').replace(/\[\[(\w+)\]\]/g, ':$1?').replace(/\[(\w+)\]/g, ':$1')
   return `/${path}`
 }
 
@@ -78,6 +78,12 @@ describe('trackStudioPage', () => {
   }
 
   afterEach(() => vi.unstubAllGlobals())
+
+  it('sends one template for a folder and a subfolder, the path without the mark of its optional segment', () => {
+    const send = stubBrowser()
+    trackStudioPage(config, '/projects/:slug()/:sub?')
+    expect(JSON.parse(send.mock.calls[0]![1].body).payload).toMatchObject({ url: '/projects/:slug/:sub', title: '/projects/:slug/:sub?' })
+  })
 
   it('sends the template of a page that counts, whatever the page holds', () => {
     const send = stubBrowser()

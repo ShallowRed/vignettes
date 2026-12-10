@@ -1,5 +1,6 @@
 import type { PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
+import { isInSubtree } from '#shared/projects'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { catalogKeys, presentationsQuery, projectsQuery } from '../queries'
 import { useAppSession } from './useAppSession'
@@ -96,16 +97,16 @@ export function useCatalogCache() {
   }
 
   /**
-   * Optimistically drop a project and its decks from the caches before the
+   * Optimistically drop a project, its subfolders and their decks from the caches before the
    * delete resolves. Returns the previous snapshot for rollback on error.
    */
   function removeProjectOptimistic(slug: string) {
     const previousProjects = queryCache.getQueryData<Project[]>(catalogKeys.projects)
     const previousPresentations = queryCache.getQueryData<PresentationListItem[]>(catalogKeys.presentations)
     if (previousProjects)
-      queryCache.setQueryData(catalogKeys.projects, previousProjects.filter(p => p.slug !== slug))
+      queryCache.setQueryData(catalogKeys.projects, previousProjects.filter(p => !isInSubtree(p.slug, slug)))
     if (previousPresentations)
-      queryCache.setQueryData(catalogKeys.presentations, previousPresentations.filter(d => d.project !== slug))
+      queryCache.setQueryData(catalogKeys.presentations, previousPresentations.filter(d => !d.project || !isInSubtree(d.project, slug)))
     return { previousProjects, previousPresentations }
   }
 

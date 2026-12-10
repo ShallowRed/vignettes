@@ -2,6 +2,7 @@
 import type { Project } from '#shared/projects'
 import type { DeckFileIssue } from '@vignettes/core/deck'
 import { slugifyDeck } from '#shared/presentations'
+import { folderChoices } from '#shared/projects'
 import { useMutation, useQuery } from '@pinia/colada'
 import { isDeckSlug, onlyTitleMissing, readDeckFile } from '@vignettes/core/deck'
 import { getDefaultTheme, knownThemes } from '@vignettes/core/theme'
@@ -113,7 +114,7 @@ const slugError = computed(() => {
 
 const projectItems = computed(() => [
   { label: t('catalog.project.none'), value: NONE },
-  ...(props.projects ?? []).map(p => ({ label: p.title ?? p.slug, value: p.slug })),
+  ...folderChoices(props.projects ?? []),
 ])
 
 const themeItems = knownThemes().map(name => ({ label: name, value: name }))
