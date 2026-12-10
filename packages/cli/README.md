@@ -55,6 +55,7 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 - `component-attribute`, warning: an attribute the component does not know, a value it reads otherwise than written, or an attribute it requires.
 - `unclosed`, error: a component block open to the end of the text.
 - `too-many-brackets`, error: lines that hold, between two empty lines, more than 2,000 closing brackets `]`, which the preview and the published deck cannot read; the problem is placed on the first of these lines.
+- `too-many-table-cells`, error: tables that hold together more than 1,000 cells in a deck, headers included, which the server takes more than half a second to display on a small machine while the other readers wait; the problem is placed on the header of the table at which the count passes the limit.
 - `refused`, error: an address or an attribute binding the deck refuses, or an `http://` address the browser blocks in the studio.
 - `layout-unknown-attribute` and `layout-invalid-value`, warnings: an attribute of `:layout` that it does not know, or a value outside its set.
 - `layout-missing-source` and `layout-behind-needs-image`, errors: a media without an address, or a media behind the text that is not an image.

@@ -100,7 +100,7 @@ export function opensBlock(line: string): boolean {
 
 // The delimiter row of a table turns the line above it into the table's header;
 // a row of one column needs no pipe once it aligns its cell (`-:`).
-function isTableDelimiter(line: string): boolean {
+export function isTableDelimiter(line: string): boolean {
   const row = line.trim()
   if (/^ {4}/.test(line))
     return false

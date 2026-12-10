@@ -1,7 +1,7 @@
 import type { ParseOptions } from '@vignettes/core/deck'
 import type { PresentationData } from '../types/presentation.ts'
-import { useAsyncData, useRequestFetch } from '#imports'
-import { frontmatterSource, parserIdFor, splitFrontmatter } from '@vignettes/core/deck'
+import { createError, useAsyncData, useRequestFetch } from '#imports'
+import { frontmatterSource, longTable, parserIdFor, splitFrontmatter } from '@vignettes/core/deck'
 import { themedReveal } from '@vignettes/core/theme'
 import { defaultMetadata } from '../config/presentation.ts'
 import { parseSettled } from '../utils/settled-parse.ts'
@@ -33,6 +33,14 @@ export async function buildPresentationData(
   return { slides, metadata }
 }
 
+/**
+ * The `data.reason` of the error by which the server render refuses a draft
+ * whose tables hold more cells than `TABLE_CELL_LIMIT`, which keep the server
+ * busy or stop its process. The browser reads such a draft. `parseSettled`
+ * rejects the lines over `PARAGRAPH_BRACKET_LIMIT` before parsing them.
+ */
+export const COSTLY_DRAFT = 'costly-draft'
+
 export function usePresentation(slug: string, apiUrl?: string, options: { draft?: boolean } = {}) {
   // `draft`: the working draft instead of the published version (editors only;
   // the API refuses it otherwise).
@@ -48,6 +56,9 @@ export function usePresentation(slug: string, apiUrl?: string, options: { draft?
       const response = apiUrl
         ? await (apiUrl.startsWith('/') && !apiUrl.startsWith('//') ? requestFetch : $fetch)<{ content: string }>(apiUrl)
         : await requestFetch<{ content: string }>(`/api/presentations/${slug}`, draft ? { query: { draft: '' } } : {})
+
+      if (import.meta.server && draft && longTable(response.content))
+        throw createError({ statusCode: 422, statusMessage: 'The server does not render a draft this costly to read', data: { reason: COSTLY_DRAFT } })
 
       return buildPresentationData(response.content)
     },
