@@ -31,8 +31,8 @@ export function problemLine(file: string, { line, column, severity, code, messag
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
-/** The problems of each file, a line per problem. */
-function report(results: CheckResult[]): string {
+/** The problems of each file, a line per problem, then a line that counts them. */
+export function report(results: CheckResult[]): string {
   const problems = results.flatMap(({ file, problems }) => problems.map(problem => ({ file, ...problem })))
   const count = (severity: DeckProblemSeverity) => problems.filter(problem => problem.severity === severity).length
   return [

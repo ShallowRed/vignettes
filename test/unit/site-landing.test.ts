@@ -3,9 +3,10 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import studioMessages from '../../layers/studio/i18n/locales/fr/deck.json'
-import { BLOCK_CLOSE_RE, FENCE_RE } from '../../packages/core/src/deck/scan.ts'
+import { report } from '../../packages/cli/src/commands/check.ts'
+import { pushActionMessage } from '../../packages/cli/src/messages.ts'
 import { LANDING_DECKS } from '../../site/app/utils/landing-deck.ts'
-import { BLOCK_CLOSE, FENCE, highlightDeck } from '../../site/app/utils/landing-highlight.ts'
+import { highlightDeck } from '../../site/app/utils/landing-highlight.ts'
 import { STUDIO_LABELS, STUDIO_PEER_COLORS } from '../../site/app/utils/landing-studio.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -77,12 +78,15 @@ describe('what the landing page copies from the studio', () => {
   })
 })
 
-describe('what the landing page copies from the core and from the mark', () => {
-  it('reads fenced code and the close of a block as the core does, on each line of its decks', () => {
-    for (const line of LANDING_DECKS.flatMap(deck => deck.split('\n'))) {
-      expect([line, FENCE.test(line)]).toEqual([line, FENCE_RE.test(line)])
-      expect([line, BLOCK_CLOSE.test(line)]).toEqual([line, BLOCK_CLOSE_RE.test(line)])
-    }
+describe('what the landing page copies from the command line and from the mark', () => {
+  it('prints what `vignettes check` prints for a deck without problems', () => {
+    expect(read('site/app/components/landing/gesture/Agent.vue')).toContain(`output: '${report([{ file: 'point-du-lundi.md', problems: [] }])}'`)
+  })
+
+  it('prints what `vignettes push` prints for a published deck', () => {
+    const slug = 'point-du-lundi'
+    const printed = pushActionMessage('published', { slug, url: `https://app.vignettes.io/edit/${slug}`, origin: 'https://app.vignettes.io', cli: 'vignettes' })
+    expect(read('site/app/components/landing/gesture/Agent.vue')).toContain(`output: '${printed}'`)
   })
 
   it('cuts its width in the parts of the mark', () => {

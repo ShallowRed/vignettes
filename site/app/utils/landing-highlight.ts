@@ -1,3 +1,5 @@
+import { BLOCK_CLOSE_RE, FENCE_RE } from '@vignettes/core/deck'
+
 // The kinds of text in the source of a deck, as the editor of the studio colors
 // them: the marks of Markdown recede, a heading is bold, a component, a key of
 // YAML, a string and a literal each have their color.
@@ -8,10 +10,6 @@ export interface SourceToken {
   kind: SourceKind
 }
 
-// The line that opens or closes fenced code, and the one that closes a block:
-// a test compares them, on the decks of the page, with those of the core.
-export const FENCE = /^\s*(?:`{3,}|~{3,})/
-export const BLOCK_CLOSE = /^\s*:{2,}\s*$/
 const COMPONENT = /^(\s*)(:+[a-z][\w-]*)((?:[^\w-].*)?)$/i
 const HEADING = /^(#{1,6})(\s.*)?$/
 const ITEM = /^(\s*)([-*+]|\d+[.)])(\s.*)?$/
@@ -40,7 +38,7 @@ export function highlightDeck(source: string): SourceToken[][] {
     const mayOpen = opens
     opens = false
     if (inCode) {
-      inCode = !FENCE.test(line)
+      inCode = !FENCE_RE.test(line)
       return tokens([line, inCode ? 'text' : 'mark'])
     }
     if (line.trim() === '---') {
@@ -49,11 +47,11 @@ export function highlightDeck(source: string): SourceToken[][] {
     }
     if (inYaml)
       return yaml(line)
-    if (FENCE.test(line)) {
+    if (FENCE_RE.test(line)) {
       inCode = true
       return tokens([line, 'mark'])
     }
-    if (BLOCK_CLOSE.test(line))
+    if (BLOCK_CLOSE_RE.test(line))
       return tokens([line, 'component'])
     const component = COMPONENT.exec(line)
     if (component) {
