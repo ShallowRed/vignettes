@@ -3,7 +3,7 @@ import type { LifecycleRefusal } from '@vignettes/core/lifecycle-refusals'
 import type { LifecycleChange } from './api.ts'
 import type { PushAction, PushProblemCode } from './push-plan.ts'
 import { basename, join } from 'node:path'
-import { inLanguage, LEGACY_FORMS, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
+import { inLanguage, LEGACY_FORMS, MAX_DECK_LENGTH, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
 import { IMAGE_FORMAT_NAMES, MAX_MEDIA_MEGABYTES } from '@vignettes/core/media'
 
 type Problem<Check extends DeckProblem['check']> = Extract<DeckProblem, { check: Check }>
@@ -104,8 +104,6 @@ export function problemMessage(problem: DeckProblem): string {
       return 'The file is empty: an instance refuses an empty deck.'
     case 'deck-too-long':
       return `The deck holds more than ${MAX_DECK_LENGTH} characters, the longest deck an instance accepts.`
-    case 'deck-body-too-large':
-      return `The request that sends this deck weighs ${problem.bytes} bytes, more than the ${MAX_JSON_BODY_BYTES} bytes an instance reads.`
     case 'extension':
       return inLanguage(problem.message, 'en')
   }
@@ -126,6 +124,8 @@ export function pushProblemMessage(code: PushProblemCode, value: string, deck: D
       return `The instance refused the image ${value}. Command line ${deck.cli}.`
     case 'instance-refused':
       return `The instance refused ${deck.slug}: ${value}. Command line ${deck.cli}: update it before you report this refusal in an issue of https://github.com/ShallowRed/vignettes/issues.`
+    case 'deck-body-too-large':
+      return `The request that sends ${deck.slug} weighs more than the instance reads: ${value}.`
     case 'uploaded-image-unknown':
       return `${value} is an image uploaded to an instance, and no text of ${deck.slug} on ${deck.origin} cites it: it may come from another instance, which this one does not serve.`
     case 'folder-ignored':
@@ -139,11 +139,6 @@ export function pushProblemMessage(code: PushProblemCode, value: string, deck: D
     case 'state-unwritten':
       return `The command line cannot write ${value}, which records the version of ${deck.slug} this file comes from: the next push of the file stops on its published version until a pull or a push records it.`
   }
-}
-
-/** The refusal 413 of the request of a deck, with the message of the instance. */
-export function bodyTooLargeMessage(deck: DeckContext, detail: string): string {
-  return `The request that sends ${deck.slug} weighs more than the instance reads: ${detail}.`
 }
 
 /** The refusal of a deck that asks for its password. */

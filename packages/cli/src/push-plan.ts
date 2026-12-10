@@ -188,6 +188,7 @@ export function requestBudget(images: readonly number[]): number {
 export const PUSH_PROBLEM_CODES = {
   'image-refused': 'error',
   'instance-refused': 'error',
+  'deck-body-too-large': 'error',
   'uploaded-image-unknown': 'warning',
   'folder-ignored': 'warning',
   'draft-online': 'warning',

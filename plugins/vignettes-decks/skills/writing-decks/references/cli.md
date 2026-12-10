@@ -80,13 +80,13 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 - `image-source-other`, warning: an image address that is neither a path relative to the deck, nor a path of the site, nor an `http://`, `https://` or `data:image` address.
 - `image-unread`, warning: a relative path of an image written in the `src` of an HTML element other than `<img>` or in an attribute such as `data-src`, in a markdown reference definition that no image uses, or as the address of a page, which the command line leaves as written. In a deck split at separators, the command line reads a definition written in the slide of its image, after a blank line, a heading or another definition, and outside a component.
 - `image-not-replaced`, warning: a relative path of an image that stays in the text sent to an instance, in a form the command line does not read.
-- `deck-empty` and `deck-too-long`, errors: an empty deck, or a deck of more than 1,000,000 characters, which an instance refuses.
-- `deck-body-too-large`, error: a deck whose request to an instance would weigh more than 2 MiB.
+- `deck-empty` and `deck-too-long`, errors: an empty deck, or a deck of more than 100,000 characters, which an instance refuses.
 
 `push` gives these codes too, which come from the instance or from its options:
 
 - `image-refused`, error: the instance refused a local image, with its message and its reason.
 - `instance-refused`, error: the instance refused the request of a deck, with its message and the version of the command line.
+- `deck-body-too-large`, error: the instance refused the request of a deck as too large (413), with its message.
 - `uploaded-image-unknown`, warning: the file cites an image uploaded to an instance, `/media/<name>`, that no text of the deck on this instance cites: the image may come from another instance.
 - `folder-ignored`, warning: `--folder` on a deck that exists, whose folder the command leaves as it is.
 - `draft-online`, warning: the published version is the text sent, and the draft on the instance differs from it.
