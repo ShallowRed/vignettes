@@ -167,6 +167,8 @@ describe('the routes of the command line (packages/cli/src/api.ts)', () => {
     const created = await createProject(event('POST', '/api/admin/projects', { title: 'Vrac', slug: 'vrac' }))
     expect(CREATE_FOLDER.answer.parse(created)).toEqual({ slug: 'vrac', title: 'Vrac' })
     expect(PROJECTS.answer.parse(await listProjects(event('GET', '/api/projects')))).toEqual([{ slug: 'vrac', title: 'Vrac', canCreateDeck: true }])
+    expect(CREATE_FOLDER.answer.parse(await createProject(event('POST', '/api/admin/projects', { title: 'Drafts', parent: 'vrac', slug: 'drafts' })))).toEqual({ slug: 'vrac/drafts', title: 'Drafts' })
+    expect(PROJECTS.answer.parse(await listProjects(event('GET', '/api/projects')))).toContainEqual({ slug: 'vrac/drafts', parent: 'vrac', title: 'Drafts', canCreateDeck: true })
   })
 
   it('copies the request limit, the two 429 messages and the refusal of a route of personal-token.ts', () => {
@@ -419,17 +421,19 @@ describe('folders, create-folder and default-folder against an instance (package
     await createStorage({ configHome: home }).setDefaultFolder(ORIGIN, 'cli')
     const { fetch, calls } = routes({ 'GET /api/projects': () => Response.json([
       { slug: 'cli', title: 'Command line', myGrant: 'editor', canCreateDeck: true },
+      { slug: 'cli/drafts', parent: 'cli', title: 'Drafts', myGrant: 'editor', canCreateDeck: true },
       { slug: 'notes', myGrant: 'viewer', canCreateDeck: false },
       { slug: 'old' },
     ]) })
     const listed = await run('folders', fetch)
     expect(listed.code).toBe(EXIT_CODES.success)
     expect(JSON.parse(listed.stdout).results).toEqual([
-      { slug: 'cli', title: 'Command line', grant: 'editor', canCreateDeck: true, default: true },
-      { slug: 'notes', title: 'notes', grant: 'viewer', canCreateDeck: false, default: false },
-      { slug: 'old', title: 'old', grant: null, canCreateDeck: null, default: false },
+      { slug: 'cli', parent: null, title: 'Command line', grant: 'editor', canCreateDeck: true, default: true },
+      { slug: 'cli/drafts', parent: 'cli', title: 'Drafts', grant: 'editor', canCreateDeck: true, default: false },
+      { slug: 'notes', parent: null, title: 'notes', grant: 'viewer', canCreateDeck: false, default: false },
+      { slug: 'old', parent: null, title: 'old', grant: null, canCreateDeck: null, default: false },
     ])
-    expect((await run('folders', fetch, { options: { json: false } })).stdout).toBe('cli  create  Command line  (default)\nnotes  read  notes\nold  -  old\n')
+    expect((await run('folders', fetch, { options: { json: false } })).stdout).toBe('cli  create  Command line  (default)\ncli/drafts  create  Drafts\nnotes  read  notes\nold  -  old\n')
     expect(calls).toEqual(['GET /api/projects', 'GET /api/projects'])
     const empty = await run('folders', routes({ 'GET /api/projects': () => Response.json([]) }).fetch, { options: { json: false } })
     expect(empty).toMatchObject({ code: EXIT_CODES.success, stdout: expect.stringContaining('sees no folder') })
@@ -448,11 +452,46 @@ describe('folders, create-folder and default-folder against an instance (package
     expectNoSecret(taken, secret)
   })
 
+  it('creates a subfolder by its path, sending its parent and its last segment, and names the refusal of its parent', async () => {
+    const secret = await createdSecret('write')
+    const bodies: unknown[] = []
+    const recording: typeof fetch = async (input, init) => {
+      if (init?.method === 'POST')
+        bodies.push(JSON.parse(String(init.body)))
+      return studio(input, init)
+    }
+    await run('create-folder', recording, { operands: ['vrac'], token: secret })
+    const created = await run('create-folder', recording, { operands: ['vrac/drafts'], token: secret })
+    expect(created.code).toBe(EXIT_CODES.success)
+    expect(JSON.parse(created.stdout).results).toEqual([{ slug: 'vrac/drafts', title: 'drafts' }])
+    expect(bodies).toEqual([{ title: 'vrac', slug: 'vrac' }, { title: 'drafts', parent: 'vrac', slug: 'drafts' }])
+    const orphan = await run('create-folder', recording, { operands: ['absent/drafts'], token: secret })
+    expect(orphan.code).toBe(EXIT_CODES.permission)
+    expect(JSON.parse(orphan.stdout)).toMatchObject({ error: { code: 'folder-parent-refused' } })
+  })
+
+  it('names the refusal of a subfolder by an instance without subfolders, and leaves the 400 of a top-level folder to instance-error', async () => {
+    // The body schema of an instance before subfolders is strict and refuses `parent`.
+    const earlier = routes({
+      'GET /api/tokens/current': () => Response.json(account('write')),
+      'POST /api/admin/projects': () => Response.json({ statusCode: 400, statusMessage: 'Body must be { title, color?, icon? , slug? }' }, { status: 400 }),
+    }).fetch
+    const sub = await run('create-folder', earlier, { operands: ['vrac/drafts'] })
+    expect(sub.code).toBe(EXIT_CODES.permission)
+    expect(JSON.parse(sub.stdout)).toMatchObject({ error: { code: 'folder-parent-refused', message: expect.stringContaining('update the instance') } })
+    const top = await run('create-folder', earlier, { operands: ['vrac'] })
+    expect(JSON.parse(top.stdout)).toMatchObject({ error: { code: 'instance-error' } })
+  })
+
   it('refuses an invalid slug before any request, and a read token after the read of the token alone', async () => {
     const silent = routes({})
-    const invalid = await run('create-folder', silent.fetch, { operands: ['two words'] })
-    expect(invalid.code).toBe(EXIT_CODES.usage)
-    expect(JSON.parse(invalid.stdout)).toMatchObject({ error: { code: 'invalid-folder-slug' } })
+    for (const command of ['create-folder', 'default-folder'] as const) {
+      for (const path of ['two words', 'a/', '/a', 'a//b', 'a/-b']) {
+        const invalid = await run(command, silent.fetch, { operands: [path] })
+        expect(invalid.code).toBe(EXIT_CODES.usage)
+        expect(JSON.parse(invalid.stdout)).toMatchObject({ error: { code: 'invalid-folder-slug', message: expect.stringContaining('folder/subfolder') } })
+      }
+    }
     expect(silent.calls).toEqual([])
     const { fetch, calls: sent } = routes({ 'GET /api/tokens/current': () => Response.json(account('read')) })
     const read = await run('create-folder', fetch, { operands: ['vrac'] })
@@ -479,8 +518,11 @@ describe('folders, create-folder and default-folder against an instance (package
     await createStorage({ configHome: home }).setDefaultFolder('https://other.example.test', 'notes')
     const { fetch, calls: sent } = routes({
       'GET /api/tokens/current': () => Response.json(account('read', 'viewer')),
-      'GET /api/projects': () => Response.json([{ slug: 'cli', myGrant: 'editor' }, { slug: 'notes', myGrant: 'viewer' }, { slug: 'shut', myGrant: 'editor', canCreateDeck: false }]),
+      'GET /api/projects': () => Response.json([{ slug: 'cli', myGrant: 'editor' }, { slug: 'cli/drafts', parent: 'cli', canCreateDeck: true }, { slug: 'notes', myGrant: 'viewer' }, { slug: 'shut', myGrant: 'editor', canCreateDeck: false }]),
     })
+    const sub = await run('default-folder', fetch, { operands: ['cli/drafts'] })
+    expect(JSON.parse(sub.stdout).results).toEqual([{ folder: 'cli/drafts' }])
+    sent.length = 0
     const set = await run('default-folder', fetch, { operands: ['cli'] })
     expect(set.code).toBe(EXIT_CODES.success)
     expect(JSON.parse(set.stdout).results).toEqual([{ folder: 'cli' }])

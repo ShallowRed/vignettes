@@ -455,7 +455,7 @@ test.describe('vignettes folders', () => {
     try {
       const listed = await c.command(['folders'])
       expect(listed.status).toBe(0)
-      expect(listed.document.results).toContainEqual({ slug: CLI_FOLDER, title: 'Command line', grant: 'editor', canCreateDeck: true, default: false })
+      expect(listed.document.results).toContainEqual({ slug: CLI_FOLDER, parent: null, title: 'Command line', grant: 'editor', canCreateDeck: true, default: false })
       const refused = await c.command(['create-folder', `cli-folder-${RUN}`])
       expect(refused.status).toBe(4)
       expect(refused.document.error).toMatchObject({ code: 'token-forbidden' })
@@ -465,7 +465,7 @@ test.describe('vignettes folders', () => {
     }
   })
 
-  test('creates a folder, sets it as the default folder and pushes a deck into it', async () => {
+  test('creates a folder and its subfolder, sets the subfolder as the default folder and pushes a deck into each', async () => {
     const c = await setup('first', 'create-folder')
     const slug = `cli-folder-${RUN}`
     try {
@@ -473,10 +473,16 @@ test.describe('vignettes folders', () => {
       const taken = await c.command(['create-folder', slug])
       expect(taken.status).toBe(5)
       expect(taken.document.error).toMatchObject({ code: 'folder-taken' })
-      expect((await c.command(['default-folder', slug])).document.results).toEqual([{ folder: slug }])
-      expect((await c.command(['folders'])).document.results).toContainEqual({ slug, title: slug, grant: null, canCreateDeck: true, default: true })
-      c.write(`${slug}-deck.md`, '---\ntitle: In the folder\n---\n\n# In the folder\n')
-      expect((await c.push([`${slug}-deck.md`])).document.results[0]).toMatchObject({ action: 'created', folder: slug })
+      const sub = `${slug}/drafts`
+      expect((await c.command(['create-folder', sub, '--title', 'Drafts'])).document.results).toEqual([{ slug: sub, title: 'Drafts' }])
+      expect((await c.command(['default-folder', sub])).document.results).toEqual([{ folder: sub }])
+      const listed = (await c.command(['folders'])).document.results
+      expect(listed).toContainEqual({ slug, parent: null, title: slug, grant: null, canCreateDeck: true, default: false })
+      expect(listed).toContainEqual({ slug: sub, parent: slug, title: 'Drafts', grant: null, canCreateDeck: true, default: true })
+      c.write(`${slug}-deck.md`, '---\ntitle: In the subfolder\n---\n\n# In the subfolder\n')
+      expect((await c.push([`${slug}-deck.md`])).document.results[0]).toMatchObject({ action: 'created', folder: sub })
+      c.write(`${slug}-top.md`, '---\ntitle: In the folder\n---\n\n# In the folder\n')
+      expect((await c.push([`${slug}-top.md`, '--folder', slug])).document.results[0]).toMatchObject({ action: 'created', folder: slug })
     }
     finally {
       await c.close()

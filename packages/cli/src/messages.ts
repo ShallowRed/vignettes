@@ -288,7 +288,7 @@ export function noFolderMessage(origin: string): string {
 
 /** The text of `default-folder` for an instance without a default folder on this machine. */
 export function noDefaultFolderMessage(origin: string): string {
-  return `This machine has no default folder for ${origin}: set one with vignettes default-folder <slug>.`
+  return `This machine has no default folder for ${origin}: set one with vignettes default-folder <path>.`
 }
 
 export type CliErrorCode
@@ -342,6 +342,7 @@ export type CliErrorCode
     | 'invalid-folder-slug'
     | 'folder-read-scope'
     | 'folder-taken'
+    | 'folder-parent-refused'
     | 'replaced-copy-differs'
     | 'too-many-token-requests'
     | 'too-many-invalid-tokens'
@@ -397,13 +398,14 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'folder-differs': (file, folder, project) => `--folder names “${folder}” and the front matter of ${file} names “${project}”: give one folder.`,
   'too-many-requests-planned': (count, limit) => `This command would send up to ${count} requests, and an instance accepts ${limit} requests of a token in 5 minutes: run it on fewer decks at a time.`,
   'read-scope': origin => `The token sent to “${origin}” has the scope read, which publishes nothing: create a token of the scope write in the studio, or run the command with --dry-run.`,
-  'folder-required': slug => `${slug} does not exist on the instance, and an account without a global role creates a deck in a folder: give --folder <folder> or the project key of the front matter, or set a default folder with vignettes default-folder <slug>.`,
+  'folder-required': slug => `${slug} does not exist on the instance, and an account without a global role creates a deck in a folder: give --folder <folder> or the project key of the front matter, or set a default folder with vignettes default-folder <path>.`,
   'folder-refused': (origin, folder, from) => `The instance “${origin}” has no folder “${folder}” in which this account may create a deck.${from === 'default'
-    ? ' It is the default folder of this machine for the instance: set another one with vignettes default-folder <slug>, or give --folder <folder>.'
+    ? ' It is the default folder of this machine for the instance: set another one with vignettes default-folder <path>, or give --folder <folder>.'
     : ''}`,
-  'invalid-folder-slug': slug => `“${slug}” cannot be the slug of a folder: a slug holds letters, digits, dashes and underscores, and starts with a letter or a digit.`,
+  'invalid-folder-slug': path => `“${path}” cannot name a folder: write folder or folder/subfolder, where each part holds letters, digits, dashes and underscores, and starts with a letter or a digit.`,
   'folder-read-scope': origin => `The token sent to “${origin}” has the scope read, which creates no folder: create a token of the scope write in the studio.`,
-  'folder-taken': origin => `The instance “${origin}” refuses this slug: a folder holds it, one in the trash included, or the instance reserves it. Choose another slug.`,
+  'folder-parent-refused': origin => `The instance “${origin}” refuses the parent of this folder: it has no top-level folder of that slug outside the trash, or it runs a version of Vignettes without subfolders. Run vignettes folders to read its folders, or update the instance.`,
+  'folder-taken': origin => `The instance “${origin}” refuses this path: a folder holds it, one in the trash included, or the instance reserves it. Choose another path.`,
   'replaced-copy-differs': file => `${file} exists and holds another text than the draft this command would replace: move it, then run the command again.`,
   'too-many-token-requests': () => 'This token sent more than 300 requests in 5 minutes: wait 5 minutes, then run the same command again; it resumes where it stopped.',
   'too-many-invalid-tokens': () => 'This address sent 20 refused tokens in 10 minutes, and the instance refuses every token from it for 10 minutes: check VIGNETTES_TOKEN or run vignettes login, then wait 10 minutes.',

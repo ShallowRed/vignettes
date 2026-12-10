@@ -250,6 +250,7 @@ describe('the push command before its first request (packages/cli/src/commands/p
     ['two files of the same slug', () => [write('a.md'), join(folder, 'sub', 'a.md')], 'Two files have the slug “a”'],
     ['two slugs that differ by case', () => [write('a.md'), join(folder, 'sub', 'A.md')], 'Two files have the slug “A”'],
     ['a folder that differs from the project key', () => [write('a.md', '---\ntitle: A\nproject: one\n---\n\n# B\n'), '--folder', 'two'], '--folder names “two” and the front matter'],
+    ['a --folder that is not a folder path', () => [write('a.md'), '--folder', 'one//two'], '“one//two” cannot name a folder: write folder or folder/subfolder'],
   ])('stops %s with code 2 before any request', (_, args, named) => {
     folder = mkdtempSync(join(tmpdir(), 'vignettes-push-'))
     try {

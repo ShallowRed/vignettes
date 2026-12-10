@@ -63,15 +63,15 @@ export const COMMANDS = {
   },
   'create-folder': {
     summary: 'Create a folder on the instance, with an account of a global role and a token of the scope write.',
-    operands: { name: 'slug', required: 1, multiple: false },
+    operands: { name: 'path', required: 1, multiple: false },
     options: {
-      title: { type: 'string', value: 'title', description: 'The title of the folder; its slug by default.' },
+      title: { type: 'string', value: 'title', description: 'The title of the folder; the last segment of its path by default.' },
       instance: INSTANCE_OPTION,
     },
   },
   'default-folder': {
     summary: 'Show, set or remove the default folder of the instance on this machine, where push creates a deck that names no folder.',
-    operands: { name: 'slug', required: 0, multiple: false },
+    operands: { name: 'path', required: 0, multiple: false },
     options: {
       clear: { type: 'boolean', description: 'Remove the default folder of the instance on this machine.' },
       instance: INSTANCE_OPTION,

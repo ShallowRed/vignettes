@@ -1,4 +1,5 @@
 import type { CommandRun } from '../usage.ts'
+import { folderSegments } from '@vignettes/core/deck'
 import { CURRENT_TOKEN, PROJECTS } from '../api.ts'
 import { CliError, noDefaultFolderMessage } from '../messages.ts'
 import { canCreateDeckIn } from '../push-plan.ts'
@@ -7,8 +8,8 @@ import { openStorage, resolveInstance, resolveTarget } from '../target.ts'
 
 /**
  * Shows, sets or removes the default folder of the instance on this machine,
- * in `folders.json`. Without a slug, and with `--clear`, it sends no request
- * and reads no secret; with a slug, it keeps a folder the instance lists and
+ * in `folders.json`. Without a folder path, and with `--clear`, it sends no request
+ * and reads no secret; with a path, it keeps a folder the instance lists and
  * where the account may create a deck.
  */
 export const defaultFolder: CommandRun = async ({ operands, options, environment, output, keyring, fetch }) => {
@@ -28,6 +29,8 @@ export const defaultFolder: CommandRun = async ({ operands, options, environment
     return output.finish([{ folder: folder ?? null }])
   }
 
+  if (!folderSegments(slug))
+    throw new CliError('invalid-folder-slug', slug)
   const { origin, token, storage } = await resolveTarget(target)
   output.setInstance(origin)
   if (!token)

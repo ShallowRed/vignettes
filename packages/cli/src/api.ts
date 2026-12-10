@@ -30,14 +30,14 @@ export const CURRENT_TOKEN: Route<CurrentToken> = { method: 'GET', path: '/api/t
 export const REVOKE_TOKEN: Route<{ action: 'revoked' }> = { method: 'DELETE', path: '/api/tokens/current', answer: z.object({ action: z.literal('revoked') }) }
 
 /**
- * The folders the account sees, from `api/projects.get.ts`: the title, the grant
- * of the account on each, and whether it may create a deck there, on an instance
- * that says so.
+ * The folders the account sees, from `api/projects.get.ts`: the path, the
+ * top-level folder of a subfolder, the title, the grant of the account on each,
+ * and whether it may create a deck there, on an instance that says so.
  */
-export const PROJECTS: Route<{ slug: string, title?: string, myGrant?: string, canCreateDeck?: boolean }[]> = {
+export const PROJECTS: Route<{ slug: string, parent?: string, title?: string, myGrant?: string, canCreateDeck?: boolean }[]> = {
   method: 'GET',
   path: '/api/projects',
-  answer: z.array(z.object({ slug: z.string(), title: z.string().optional(), myGrant: z.string().optional(), canCreateDeck: z.boolean().optional() })),
+  answer: z.array(z.object({ slug: z.string(), parent: z.string().optional(), title: z.string().optional(), myGrant: z.string().optional(), canCreateDeck: z.boolean().optional() })),
 }
 
 /** The row of a created folder, from `api/admin/projects/index.post.ts`. */
