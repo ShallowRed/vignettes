@@ -1,0 +1,36 @@
+import { folderSegments, joinFolderPath, parentOf, rootFolderOf } from '@vignettes/core/deck'
+import { describe, expect, it } from 'vitest'
+
+describe('folderSegments', () => {
+  it.each([
+    ['a', ['a']],
+    ['a/b', ['a', 'b']],
+    ['a/b/c', ['a', 'b', 'c']],
+    ['equipe_1/sous-dossier', ['equipe_1', 'sous-dossier']],
+  ])('reads %j as its segments', (value, segments) => {
+    expect(folderSegments(value)).toEqual(segments)
+  })
+
+  it.each(['', 'a/', '/a', 'a//b', '/', 'a/-b', 'a/b c', 'a/..', 'a/é'])('refuses %j', (value) => {
+    expect(folderSegments(value)).toBeNull()
+  })
+})
+
+describe('the parts of a folder path', () => {
+  it('gives the first segment', () => {
+    expect(rootFolderOf('a')).toBe('a')
+    expect(rootFolderOf('a/b')).toBe('a')
+  })
+
+  it('gives the parent, null at the top level', () => {
+    expect(parentOf('a')).toBeNull()
+    expect(parentOf('a/b')).toBe('a')
+    expect(parentOf('a/b/c')).toBe('a/b')
+  })
+
+  it('joins a parent and a segment', () => {
+    expect(joinFolderPath('a', 'b')).toBe('a/b')
+    expect(joinFolderPath(null, 'b')).toBe('b')
+    expect(joinFolderPath(undefined, 'b')).toBe('b')
+  })
+})
