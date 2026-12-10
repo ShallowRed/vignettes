@@ -2,6 +2,7 @@ import type { MDCNode } from '@nuxtjs/mdc'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
+import headingId from '../../../site/heading-id'
 import { references } from '../../../site/references'
 
 const ROOT = join(import.meta.dirname, '../../..')
@@ -40,7 +41,7 @@ export function pageSource(path: string, locale: string): string {
 
 const parsed = new Map<string, Promise<string[]>>()
 
-/** The ids MDC gives the headings of a page, which the documentation site renders. */
+/** The ids MDC gives the headings of a page, with the plugins of the documentation site. */
 export function anchors(source: string): Promise<string[]> {
   let ids = parsed.get(source)
   if (!ids) {
@@ -59,6 +60,6 @@ async function headingIds(source: string): Promise<string[]> {
       node.children.forEach(visit)
     }
   }
-  ;(await parseMarkdown(source)).body.children.forEach(visit)
+  ;(await parseMarkdown(source, { remark: { plugins: { 'heading-id': { instance: headingId } } } })).body.children.forEach(visit)
   return ids
 }

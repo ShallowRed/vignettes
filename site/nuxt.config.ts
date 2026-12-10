@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { UI_FONT_FAMILIES } from '../layers/studio/src/utils/ui-themes'
 import { COMPONENT_BLOCK, COMPONENT_REFERENCE_FR } from './component-reference'
+import headingId from './heading-id'
 import { defaultLocale, locales } from './locales'
 import { redirects } from './redirects'
 import { referenceFolder, references } from './references'
@@ -61,6 +62,19 @@ export default defineNuxtConfig({
   },
   mcp: {
     enabled: false,
+  },
+
+  // A heading ends with `{#id}` to have the same id in each language.
+  // Nuxt Content runs `instance` on the pages, and MDC imports `src` for
+  // the Markdown it parses in the browser.
+  content: {
+    build: {
+      markdown: {
+        remarkPlugins: {
+          'heading-id': { instance: headingId, src: fileURLToPath(new URL('./heading-id.ts', import.meta.url)), options: {} },
+        },
+      },
+    },
   },
 
   // The decks are parsed in the browser, which highlights their code blocks
