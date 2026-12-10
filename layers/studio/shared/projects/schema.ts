@@ -56,7 +56,10 @@ export const ProjectPatchSchema = z.object({
 export type ProjectPatch = z.input<typeof ProjectPatchSchema>
 
 export interface Project extends ProjectMeta {
+  /** The folder path: `folder` or `folder/subfolder`. */
   slug: string
+  /** The folder path of a subfolder's parent, read from `slug`. */
+  parent?: string
   /** Privileged only: number of project grants (folder master keys). */
   sharedCount?: number
   /** The requesting actor's own grant on this folder, when they hold one. */

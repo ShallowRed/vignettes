@@ -32,6 +32,14 @@ export class PublishedVersionChangedError extends Error {
   }
 }
 
+/** The parent of a folder is trashed or gone: no subfolder is created or restored under it. */
+export class ParentFolderNotLiveError extends Error {
+  constructor(parent: string) {
+    super(`The folder ${parent} is not live`)
+    this.name = 'ParentFolderNotLiveError'
+  }
+}
+
 /** The published versions of the decks: the content ports, plus the date of the served version. */
 export interface DeckContent {
   source: ContentSource
@@ -140,7 +148,9 @@ export interface ProjectInput {
   title: string
   color?: string | null
   icon?: string | null
-  /** Validated by the caller (shape and uniqueness); derived from the title when absent. */
+  /** A live top-level folder, checked by the caller; the folder is created under it. */
+  parent?: string | null
+  /** One segment, validated by the caller (shape and uniqueness under `parent`); derived from the title when absent. */
   slug?: string
 }
 
@@ -154,33 +164,42 @@ export interface ProjectPatch {
 /**
  * Project lifecycle writes (create / rename / trash / restore / purge). The read
  * side is the {@link ProjectDirectory}, which leaves trashed rows out. A project
- * owns its decks: trash, restore and purge cascade to them in the same
- * transaction, so a folder and its decks are never split across states.
+ * owns its subfolders and its decks: trash, restore and purge cascade to its
+ * subtree (the folder, its subfolders, trashed ones included, and the decks of
+ * each) in the same transaction, so a folder and its subtree are never split
+ * across states. The slug of a project is its folder path.
  */
 export interface ProjectStore {
-  /** Creates the project last in the order, its slug derived from the title when none is given. */
-  create: (input: ProjectInput) => Promise<Project>
-  /** True if any project row (trashed included) already owns this slug. */
-  slugExists: (slug: string) => Promise<boolean>
-  /** True if a live (not trashed) project owns this slug: a deck may be filed there. */
-  isLive: (slug: string) => Promise<boolean>
   /**
-   * Change a project's slug, cascading to its decks and grants, in one
-   * transaction. Assumes `newSlug` is validated and free. Old
+   * Creates the project last in the order, under `parent` when given, its
+   * segment derived from the title when none is given. Throws
+   * `ParentFolderNotLiveError` when `parent` is not live.
+   */
+  create: (input: ProjectInput) => Promise<Project>
+  /** True if any project row (trashed included) already owns this path. */
+  slugExists: (slug: string) => Promise<boolean>
+  /** True if a live (not trashed) project owns this path: a deck may be filed there. */
+  isLive: (slug: string) => Promise<boolean>
+  /** The paths of the subfolders of this folder, trashed ones included. */
+  children: (slug: string) => Promise<string[]>
+  /**
+   * Change a project's path, cascading to its subfolders, its decks and its
+   * grants, in one transaction. Assumes `newSlug` has the same parent, is
+   * validated, and that it and every renamed subfolder path are free. Old
    * `/projects/<oldSlug>` links stop resolving. Null when the project is unknown.
    */
   rename: (oldSlug: string, newSlug: string) => Promise<Project | null>
   update: (slug: string, patch: ProjectPatch) => Promise<Project | null>
-  /** Live deck slugs in this project, for guards (e.g. open collab sessions). */
+  /** Live deck slugs in this project's subtree, for guards (e.g. open collab sessions). */
   liveDeckSlugs: (slug: string) => Promise<string[]>
-  /** Every deck slug filed in this project, trashed ones included. */
+  /** Every deck slug filed in this project's subtree, trashed ones included. */
   deckSlugs: (slug: string) => Promise<string[]>
-  /** Trash the project and every live deck it holds. */
+  /** Trash the project, its live subfolders and every live deck of its subtree. */
   softDelete: (slug: string) => Promise<boolean>
-  /** Restore the project and every deck currently trashed under it. */
+  /** Restore the project and its whole subtree. Throws `ParentFolderNotLiveError` when the parent of a subfolder is not live. */
   restore: (slug: string) => Promise<boolean>
   listTrashed: () => Promise<TrashedProject[]>
-  /** Permanent: hard-delete the project, its grants, and all its decks. */
+  /** Permanent: hard-delete the project, its subfolders, its grants, and every deck of its subtree. */
   purge: (slug: string) => Promise<boolean>
 }
 

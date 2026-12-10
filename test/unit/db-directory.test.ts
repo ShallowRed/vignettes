@@ -36,4 +36,16 @@ describe.each(ADAPTERS)('db directory ($name)', (adapter) => {
     expect(await projects().resolve('alpha')).toMatchObject({ title: 'Alpha', color: '#2563eb' })
     expect(await projects().resolve('ghost')).toBeNull()
   })
+
+  it('lists subfolders by order then title, each with the parent its path names', async () => {
+    await db.rows.insert('projects', [
+      { slug: 'a', title: 'A', order: 0, createdAt: NOW, updatedAt: NOW },
+      { slug: 'a/zeta', title: 'Zeta', order: 2, createdAt: NOW, updatedAt: NOW },
+      { slug: 'a/beta', title: 'Beta', order: 2, createdAt: NOW, updatedAt: NOW },
+      { slug: 'a/first', title: 'Yankee', order: 1, createdAt: NOW, updatedAt: NOW },
+    ])
+    const listed = await projects().list()
+    expect(listed.map(p => p.slug)).toEqual(['a', 'a/first', 'a/beta', 'a/zeta'])
+    expect(listed.map(p => p.parent)).toEqual([undefined, 'a', 'a', 'a'])
+  })
 })

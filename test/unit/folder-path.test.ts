@@ -1,5 +1,6 @@
 import { folderSegments, joinFolderPath, parentOf, rootFolderOf } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
+import { isFolderPath, isInSubtree } from '../../layers/studio/shared/projects/folders'
 
 describe('folderSegments', () => {
   it.each([
@@ -32,5 +33,29 @@ describe('the parts of a folder path', () => {
     expect(joinFolderPath('a', 'b')).toBe('a/b')
     expect(joinFolderPath(null, 'b')).toBe('b')
     expect(joinFolderPath(undefined, 'b')).toBe('b')
+  })
+})
+
+describe('isFolderPath', () => {
+  it.each(['a', 'a/b', 'equipe_1/sous-dossier'])('accepts %j', (value) => {
+    expect(isFolderPath(value)).toBe(true)
+  })
+
+  it.each(['', 'a/', '/a', 'a//b', 'a/b/c', 'a/é'])('refuses %j', (value) => {
+    expect(isFolderPath(value)).toBe(false)
+  })
+})
+
+describe('isInSubtree', () => {
+  it.each([
+    ['a', 'a', true],
+    ['a/b', 'a', true],
+    ['a/b', 'a/b', true],
+    ['a/c', 'a/b', false],
+    ['ab/c', 'a', false],
+    ['a', 'a/b', false],
+    ['a_b/c', 'a', false],
+  ])('%j in the subtree of %j: %s', (path, folder, expected) => {
+    expect(isInSubtree(path, folder)).toBe(expected)
   })
 })

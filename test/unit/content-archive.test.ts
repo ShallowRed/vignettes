@@ -80,4 +80,20 @@ describe.each(ADAPTERS)('content archive ($name)', (adapter) => {
     ], { by: 'content-import', at: AT })).rejects.toThrow()
     expect(await db.rows.select('decks', { slug: 'd' })).toEqual([])
   })
+
+  it('reads back the subfolders and the folder of each deck it applies', async () => {
+    await archive().apply([
+      { kind: 'project', project: { slug: 'a', title: 'A', order: 0, color: null } },
+      { kind: 'project', project: { slug: 'a/b', title: 'B', order: 1, color: null } },
+      { kind: 'deck', slug: 'in-a', axes: { project: 'a' } },
+      { kind: 'deck', slug: 'in-b', axes: { project: 'a/b' } },
+    ], { by: 'content-import', at: AT })
+
+    expect(await archive().projects()).toEqual([
+      { slug: 'a', title: 'A', order: 0, color: null },
+      { slug: 'a/b', title: 'B', order: 1, color: null },
+    ])
+    expect((await archive().decks()).map(d => [d.slug, d.project])).toEqual([['in-a', 'a'], ['in-b', 'a/b']])
+    expect(await db.stores.projectDirectory.resolve('a/b')).toMatchObject({ slug: 'a/b', parent: 'a' })
+  })
 })
