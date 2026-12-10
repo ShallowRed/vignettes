@@ -364,9 +364,12 @@ export function useEditorPreview(options: EditorPreviewOptions) {
     }, 300)
   }
 
+  // Vue runs an immediate watcher in the server render too: the browser alone
+  // parses the text, which may cost the server more than a publication allows.
   watch([raw, staleThemes], () => {
     previewPending.value = true
-    scheduleReparse()
+    if (import.meta.client)
+      scheduleReparse()
   }, { immediate: true })
 
   /**
