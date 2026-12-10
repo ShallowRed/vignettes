@@ -207,11 +207,13 @@ async function parseChunk(text: string, definitions = '', options: ParseOptions 
 
 /**
  * The link reference definitions of the whole deck, appended to each slide of a
- * heading deck so a `[text][ref]` resolves wherever its definition sits.
+ * heading deck so a `[text][ref]` resolves wherever its definition sits. Each
+ * one stands alone between empty lines, as `checkDeck` counts the brackets of
+ * the lines between two empty lines.
  */
 function linkDefinitions(raw: string): string {
   const found = linkDefinitionLines(raw).map(({ text }) => text.trim())
-  return found.length ? `\n\n${found.join('\n')}` : ''
+  return found.length ? `\n\n${found.join('\n\n')}` : ''
 }
 
 /** The slides of one horizontal position, as `splitSlides` cut them. */
