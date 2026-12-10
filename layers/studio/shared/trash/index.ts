@@ -2,19 +2,23 @@ import type { PublicationStatus } from '../access/status'
 
 /**
  * Trash (corbeille) wire contracts, shared by `GET /api/admin/trash` and the
- * client. Decks trashed *with* a project are represented by their project entry
- * (restored/purged together), so `decks` here lists only standalone trashed decks.
+ * client. A trashed folder carries its subtree: the decks and subfolders trashed
+ * with it are restored and purged with it, so `decks` here lists only the trashed
+ * decks whose folder is live, and `projects` only the folders whose parent is.
  */
 
-/** A trashed project (folder) plus how many decks were trashed with it. */
+/** A trashed folder whose parent, if any, is live, with what it restores and purges. */
 export interface TrashedProjectSummary {
   slug: string
   title: string
   color?: string | null
+  /** The trashed decks of its subtree. */
   deckCount: number
+  /** The trashed subfolders of a top-level folder, each with its own trashed decks. */
+  subfolders?: { slug: string, title: string, deckCount: number }[]
 }
 
-/** A standalone trashed deck (not part of a trashed folder). */
+/** A trashed deck whose folder is live, or that has no folder. */
 export interface TrashedDeckSummary {
   slug: string
   title: string

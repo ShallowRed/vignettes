@@ -9,7 +9,7 @@ Every route resolves the actor from the session cookie, and the routes listed un
 | Route | Access | Effect |
 |-------|--------|--------|
 | `GET /api/presentations` | any | Decks the actor may list, with status, project, theme, grants summary, and the unpublished-changes flag |
-| `GET /api/projects` | any | Project folders the actor may see; privileged actors see every folder; `canCreateDeck` says whether the actor may create a deck in each one |
+| `GET /api/projects` | any | Project folders the actor may see, subfolders included with their `parent`; privileged actors see every folder; `canCreateDeck` says whether the actor may create a deck in each one |
 | `GET /api/presentations/:slug` | gate | The published version of a deck; `?draft` returns the draft to actors who may edit it, the live text of an open collab room included, with its `stamp` and the id of the published version in `publishedVersion`, which a solo save sends back |
 | `GET /api/presentations/:slug/markdown` | gate | The Markdown of the published version as a `<slug>.md` attachment; `?draft` returns the draft, the live text of an open collab room included, to actors who may edit the deck |
 | `GET /api/templates` | any | The ids of the templates a new deck starts from, the default one first |
@@ -22,7 +22,7 @@ Every route resolves the actor from the session cookie, and the routes listed un
 
 | Route | Access | Effect |
 |-------|--------|--------|
-| `POST /api/presentations` | privileged, creation right on the project | Create a deck from a template (`template`, `title`, `theme`) or from a Markdown file (`raw`), whose frontmatter gives the title and the theme; a refused frontmatter answers 400 with the key in `data.issues`. The route writes the chosen folder in the draft's frontmatter and removes `status`, which the row holds. A `409` with `name-taken` refuses a slug that is the alias of another deck |
+| `POST /api/presentations` | privileged, creation right on the project | Create a deck from a template (`template`, `title`, `theme`) or from a Markdown file (`raw`), whose frontmatter gives the title and the theme; a refused frontmatter answers 400 with the key in `data.issues`. The route writes the chosen folder in the draft's frontmatter and removes `status`, which the row holds. A `400` refuses a folder path, top-level or subfolder, that names no live folder. A `409` with `name-taken` refuses a slug that is the alias of another deck |
 | `POST /api/presentations/:slug/duplicate` | may edit, creation right on the folder | Copy the deck as a new draft: a variant of its family, or the edition replacing it. The copy keeps the access of the source for a privileged account, and is private without a password for another (`copyAccess`). A `409` with `name-taken` refuses a slug that is the alias of another deck |
 | `PUT /api/presentations/:slug` | may edit | Save the markdown as the draft, and keep it as a snapshot; the body `{ raw, stamp?, publishedVersion?, draftDigest? }` names the draft or the version the save loaded, and a `409` refuses a save over a newer draft or while a collab room is open. `draftDigest` is the SHA-256 of the draft the save loaded, in lowercase hexadecimal, or `null` without a draft: a `409` refuses the save when the stored draft has another digest, and the answer repeats `draftDigest` |
 | `POST /api/presentations/:slug/publish` | may edit | Persist the draft as a new immutable version and point readers to it; the optional body `{ digest }`, the SHA-256 of the text to publish in lowercase hexadecimal, makes a `409` refuse the publication when the draft, an open collab room included, holds another text, and the answer repeats `digest`; `{ expectedPublished }`, the SHA-256 of the published text the client read or `null` when there was none, makes a `409` refuse the publication when the published version is another one, a version published while this publication runs included, and the answer repeats it; a `400` refuses a draft that holds an error of `checkDeck`, and lists each one in `data.problems` by its `code`, `line` and `column` |
@@ -33,7 +33,7 @@ Every route resolves the actor from the session cookie, and the routes listed un
 | `GET /api/presentations/:slug/snapshots/:id` | may edit | One draft snapshot with its markdown |
 | `POST /api/presentations/:slug/snapshots/:id/restore` | may edit | Copy a snapshot into the draft; the replaced draft stays as a snapshot |
 | `DELETE /api/presentations/:slug` | owner | Move the deck to the trash; refused while a collaboration session is open |
-| `PATCH /api/admin/decks/:slug` | privileged | Edit catalog and access metadata (status, project, password, alias, unlisted, family, variant, replacement); the title and the theme come from the frontmatter at each publication; a family stays inside one folder and a replacement never loops. The body is strict: a `400` refuses `lifecycle`, `frozenBundle` and any other key, and the freeze routes below write the lifecycle. A `409` refuses a change of the alias of a frozen or archived deck (`frozen`) and, with `name-taken`, an alias that is the slug, the alias or the bundle name of another deck, or that would give the alias directory a second entry with the bundle name of this deck |
+| `PATCH /api/admin/decks/:slug` | privileged | Edit catalog and access metadata (status, project, password, alias, unlisted, family, variant, replacement); the title and the theme come from the frontmatter at each publication; a family stays inside one folder and a replacement never loops; a `400` refuses a move to a folder path that names no live folder. The body is strict: a `400` refuses `lifecycle`, `frozenBundle` and any other key, and the freeze routes below write the lifecycle. A `409` refuses a change of the alias of a frozen or archived deck (`frozen`) and, with `name-taken`, an alias that is the slug, the alias or the bundle name of another deck, or that would give the alias directory a second entry with the bundle name of this deck |
 | `POST /api/presentations/:slug/freeze` | privileged, a `write` token included | Freeze the deck on a bundle already built and published: `/p/<alias>` then serves the bundle, and its editors cannot edit it. The optional body `{ bundle?, archive? }` names the bundle, by default the first of the bundle of the deck, its alias and its slug whose bundle holds the page of the deck, and `archive: true` archives the deck, which also leaves the public catalog. The freeze moves a frozen deck to archived with `archive: true`, and an archived deck to frozen without it. The answer is `{ slug, lifecycle, frozenBundle }` |
 | `POST /api/presentations/:slug/unfreeze` | privileged, a `write` token included | Make a frozen or archived deck live and editable; the deck keeps `frozenBundle` for the next freeze. The answer is `{ slug, lifecycle, frozenBundle }` |
 | `POST /api/media?deck=:slug` | may edit | Upload an image; the response gives its `/media/<hash>.<ext>` URL, and the deck is keyed to the image so the serving route knows who may see it; a refusal answers 415 for a format outside PNG, JPG, WEBP, GIF, SVG and AVIF, 413 above 10 MB and 503 when the storage fails, with the cause in its message and in `data.reason` |
@@ -54,21 +54,23 @@ Each accepted freeze and unfreeze writes a `[security] deck-lifecycle-change` li
 
 ## Projects
 
+A folder is named by its path, `folder` or `folder/subfolder`. In a route, `:slug` is that path with its `/` encoded as `%2F`.
+
 | Route | Access | Effect |
 |-------|--------|--------|
-| `POST /api/admin/projects` | privileged, a `write` token included | Create a folder under the slug of the request, else under a slug derived from the title; a `[catalog]` line names the folder and the account |
-| `PATCH /api/admin/projects/:slug` | privileged | Rename, recolor, reorder, or change the slug (cascades to decks and grants) |
-| `DELETE /api/admin/projects/:slug` | owner | Move the folder and its decks to the trash |
+| `POST /api/admin/projects` | privileged, a `write` token included | Create a folder from `{ title, parent?, slug? }`, as a subfolder of `parent`, a live top-level folder, when given; its segment is `slug`, else one derived from the title; a `400` refuses a parent that is unknown, trashed or a subfolder, a `409` a path already taken, trashed folders included; a `[catalog]` line names the folder and the account |
+| `PATCH /api/admin/projects/:slug` | privileged | Rename, recolor, reorder, or change the path, given whole in `slug`; a path change cascades to the subfolders, the decks and the grants; a `400` refuses a new path under another parent, a `409` a new path or a renamed subfolder path already taken |
+| `DELETE /api/admin/projects/:slug` | owner | Move the folder, its subfolders and their decks to the trash; refused while a collaboration session is open on one of those decks |
 
 ## Trash
 
 | Route | Access | Effect |
 |-------|--------|--------|
-| `GET /api/admin/trash` | privileged | Trashed projects with their deck count, and standalone trashed decks |
+| `GET /api/admin/trash` | privileged | Trashed folders whose parent is live, each with its trashed subfolders and the deck count of its subtree, and the trashed decks whose folder is live |
 | `POST /api/admin/trash/decks/:slug/restore` | privileged | Restore a deck |
-| `POST /api/admin/trash/projects/:slug/restore` | privileged | Restore a folder and the decks trashed with it |
+| `POST /api/admin/trash/projects/:slug/restore` | privileged | Restore a folder and its subtree, the subfolders and decks trashed before it included; a `409` refuses a subfolder whose folder is in the trash |
 | `DELETE /api/admin/trash/decks/:slug` | owner | Erase a deck permanently: grants, aliases, draft, versions |
-| `DELETE /api/admin/trash/projects/:slug` | owner | Erase a folder and every deck it holds |
+| `DELETE /api/admin/trash/projects/:slug` | owner | Erase a folder, its subfolders and every deck they hold |
 
 ## Sharing
 
@@ -78,11 +80,11 @@ Each accepted freeze and unfreeze writes a `[security] deck-lifecycle-change` li
 | `POST /api/admin/decks/:slug/permissions` | sharer | Grant `editor` or `viewer` on a deck to an account named by its provider handle, invited when it never logged in; 30 per sharer every 10 minutes |
 | `PUT /api/admin/decks/:slug/permissions/:userId` | sharer | Grant `editor` or `viewer` on a deck, with an optional expiry; a sharer other than the owner changes a listed grant, never their own, within the bounds of [access-matrix.md](access-matrix.md#grants-targeted-escalation) |
 | `DELETE /api/admin/decks/:slug/permissions/:userId` | sharer | Revoke a deck grant, their own included |
-| `GET /api/admin/projects/:slug/permissions` | owner, or a sharer of `?deck=<slug>` in that project | Grants on a project |
-| `PUT /api/admin/projects/:slug/permissions/:userId` | owner | Grant `editor` or `viewer` on every deck of a project |
-| `DELETE /api/admin/projects/:slug/permissions/:userId` | owner | Revoke a project grant |
+| `GET /api/admin/projects/:slug/permissions` | owner, or a sharer of `?deck=<slug>` whose decks these grants open | Grants on a top-level folder |
+| `PUT /api/admin/projects/:slug/permissions/:userId` | owner | Grant `editor` or `viewer` on every deck of a top-level folder and of its subfolders |
+| `DELETE /api/admin/projects/:slug/permissions/:userId` | owner | Revoke a folder grant |
 
-A grant never lowers what the global role already allows; `strongerGrant` in `shared/access` folds deck and project grants into the actor's effective right.
+A grant never lowers what the global role already allows; `strongerGrant` in `shared/access` folds deck and project grants into the actor's effective right. Folder grants are set on a top-level folder: the three folder routes answer `400` for a subfolder path.
 
 ## Accounts
 

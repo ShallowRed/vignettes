@@ -104,7 +104,11 @@ export function stubH3Globals() {
       throw Object.assign(new Error('Method Not Allowed'), { statusCode: 405 })
   })
   vi.stubGlobal('useRuntimeConfig', (e: any) => e?.runtimeConfig ?? { public: {} })
-  vi.stubGlobal('getRouterParam', (e: any, name: string) => e.params?.[name])
+  // `params` holds the raw path segments, as h3's router gives them; `decode` decodes them as h3 does.
+  vi.stubGlobal('getRouterParam', (e: any, name: string, opts: { decode?: boolean } = {}) => {
+    const value = e.params?.[name]
+    return opts.decode && typeof value === 'string' ? decodeURIComponent(value) : value
+  })
   vi.stubGlobal('readBody', async (e: any) => e.body)
   vi.stubGlobal('readMultipartFormData', async (e: any) => e.parts)
   vi.stubGlobal('getRequestIP', (e: any) => e.ip ?? '127.0.0.1')

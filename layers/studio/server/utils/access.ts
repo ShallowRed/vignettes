@@ -2,7 +2,8 @@ import type { AccessDecision, DeckGrant, GrantTerm, Lifecycle, PublicationStatus
 import type { H3Event } from 'h3'
 import type { Actor } from './actor'
 import { canShare, decideAccess, isPrivileged, mayEdit, sharingLimit } from '#shared/access'
-import { resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
+import { isFolderPath } from '#shared/projects'
+import { isDeckSlug, parentOf, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
 import { accessCookieName, mintAccessPass, verifyAccessPass } from './access-pass'
 import { getActor, getDeckActor } from './actor'
 import { clientAddress } from './client-address'
@@ -11,7 +12,7 @@ import { contentTokenActor } from './content-token'
 import { hashAccessPassword, needsRehash, verifyAccessPassword } from './password'
 import { hitRateLimit } from './rate-limit'
 import { securityLog } from './security-log'
-import { publishedSource, useDeckMeta, useGrants, useMediaIndex, usePermissionStore, useProjectPermissionStore } from './sources'
+import { folderGrantScope, publishedSource, useDeckMeta, useGrants, useMediaIndex, usePermissionStore, useProjectPermissionStore } from './sources'
 
 // Semi-private decks are guarded by a shared password, so throttle guesses per
 // client and deck to keep the scrypt check from becoming a brute-force oracle.
@@ -197,15 +198,16 @@ export async function assertCanShareDeck(event: H3Event, slug: string): Promise<
 
 /**
  * The date until which this actor may give access to this deck (`sharingLimit`),
- * from the editor grants they hold on the deck and on its folder.
+ * from the editor grants they hold on the deck and on the folder whose grants
+ * open it (`folderGrantScope`).
  */
 export async function sharingLimitOn(actor: Actor, slug: string): Promise<Date | null> {
   if (isPrivileged(actor.role) || !actor.id)
     return sharingLimit(actor.role, [])
-  const project = await useDeckMeta().projectOf(slug)
+  const folder = await folderGrantScope(await useDeckMeta().projectOf(slug))
   const [onDeck, onFolder] = await Promise.all([
     usePermissionStore().listForDeck(slug),
-    project ? useProjectPermissionStore().listForProject(project) : Promise.resolve([]),
+    folder ? useProjectPermissionStore().listForProject(folder) : Promise.resolve([]),
   ])
   const own = <T extends GrantTerm & { userId: number }>(grants: T[]) => grants.find(grant => grant.userId === actor.id)
   return sharingLimit(actor.role, [own(onDeck), own(onFolder)])
@@ -237,13 +239,14 @@ async function assertNotTrashed(slug: string): Promise<void> {
 
 /**
  * 403/401 unless the actor may create a deck in `project`: a privileged role
- * anywhere, or an `editor` grant on that folder (the master key already lets
- * them edit every deck in it).
+ * anywhere, or an `editor` grant on the folder whose grants open its decks
+ * (`folderGrantScope`; the master key already lets them edit every deck in it).
  */
 export async function assertCanCreateInProject(event: H3Event, project?: string): Promise<Actor> {
   const actor = await getActor(event)
-  const folderGrant = project && actor.id
-    ? await useProjectPermissionStore().get(project, actor.id).catch(() => undefined) ?? undefined
+  const folder = actor.id ? await folderGrantScope(project).catch(() => null) : null
+  const folderGrant = folder && actor.id
+    ? await useProjectPermissionStore().get(folder, actor.id).catch(() => undefined) ?? undefined
     : undefined
   if (!mayEdit(actor.role, folderGrant)) {
     throw createError({
@@ -252,6 +255,19 @@ export async function assertCanCreateInProject(event: H3Event, project?: string)
     })
   }
   return actor
+}
+
+/**
+ * The folder the `:slug` of a folder grant route names, decoded: 400 for a
+ * subfolder, whose decks take the grants of its top-level folder.
+ */
+export function folderGrantSlug(event: H3Event): string {
+  const slug = getRouterParam(event, 'slug', { decode: true })
+  if (slug && isFolderPath(slug) && parentOf(slug) !== null)
+    throw createError({ statusCode: 400, statusMessage: 'Grants are set on a top-level folder' })
+  if (!slug || !isDeckSlug(slug))
+    throw createError({ statusCode: 400, statusMessage: 'Invalid folder slug' })
+  return slug
 }
 
 /** 401 unless a signed-in account makes the request. */

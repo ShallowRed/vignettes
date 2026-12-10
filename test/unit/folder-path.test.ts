@@ -1,6 +1,6 @@
 import { folderSegments, joinFolderPath, parentOf, rootFolderOf } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
-import { isFolderPath, isInSubtree } from '../../layers/studio/shared/projects/folders'
+import { grantFolderOf, isFolderPath, isInSubtree } from '../../layers/studio/shared/projects/folders'
 
 describe('folderSegments', () => {
   it.each([
@@ -59,3 +59,17 @@ describe('isInSubtree', () => {
     expect(isInSubtree(path, folder)).toBe(expected)
   })
 })
+
+describe('grantFolderOf', () => {
+  const live = new Set(['a', 'a/b'])
+  it.each([
+    [null, null],
+    ['a', 'a'],
+    ['a/b', 'a'],
+    ['a/trashed', null],
+    ['a/b/c', null],
+  ])('reads the grants of %j on %j', (project, folder) => {
+    expect(grantFolderOf(project, path => live.has(path))).toBe(folder)
+  })
+})
+

@@ -1,18 +1,18 @@
-import { isDeckSlug } from '@vignettes/core/deck'
+import { isFolderPath } from '#shared/projects'
 import { assertOwner } from '../../../utils/access'
 import { hasRoom } from '../../../utils/collab'
 import { useProjectStore } from '../../../utils/sources'
 
 /**
- * DELETE /api/admin/projects/:slug — move the project AND its decks to the trash
- * (soft cascade, reversible). Owner only, and refused while any deck in the
- * project has an open collab session.
+ * DELETE /api/admin/projects/:slug: move the folder, its subfolders and their
+ * decks to the trash (soft cascade, reversible). Owner only, and refused while
+ * any deck of the subtree has an open collab session.
  */
 export default defineEventHandler(async (event) => {
   await assertOwner(event)
 
-  const slug = getRouterParam(event, 'slug')
-  if (!slug || !isDeckSlug(slug)) {
+  const slug = getRouterParam(event, 'slug', { decode: true })
+  if (!slug || !isFolderPath(slug)) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid slug' })
   }
 

@@ -1,5 +1,5 @@
 import type { Project } from './schema'
-import { folderSegments, parentOf } from '@vignettes/core/deck'
+import { folderSegments, parentOf, rootFolderOf } from '@vignettes/core/deck'
 
 /** A folder holds subfolders, which hold decks: a folder path has one or two segments. */
 export const MAX_FOLDER_DEPTH = 2
@@ -13,6 +13,20 @@ export function isFolderPath(value: string): boolean {
 /** `path` is `folder` itself or, when `folder` is a top-level folder, one of its subfolders. */
 export function isInSubtree(path: string, folder: string): boolean {
   return path === folder || (parentOf(folder) === null && parentOf(path) === folder)
+}
+
+/**
+ * The folder whose grants open a deck filed in `project`: a top-level folder
+ * itself; a live subfolder its top-level folder; any other path none, so a
+ * subfolder that is trashed or unknown passes on no folder grant. `isLive` is
+ * asked of a subfolder only.
+ */
+export function grantFolderOf(project: string | null | undefined, isLive: (subfolder: string) => boolean): string | null {
+  if (!project)
+    return null
+  if (parentOf(project) === null)
+    return project
+  return isFolderPath(project) && isLive(project) ? rootFolderOf(project) : null
 }
 
 /** A folder as the studio reads it from its row: its parent comes from its path, and is never stored. */

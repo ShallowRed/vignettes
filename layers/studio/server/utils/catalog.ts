@@ -6,7 +6,8 @@ import { createHash } from 'node:crypto'
 import { canList, canShare, isPrivileged, mayEdit } from '#shared/access'
 import { yDocUpdateToMarkdown } from '#shared/collab/ydoc'
 import { readTitleSlide, titleSlidePreview, UNGROUPED_PROJECT } from '#shared/presentations'
-import { parserIdFor, slideRanges, splitFrontmatter } from '@vignettes/core/deck'
+import { grantFolderOf } from '#shared/projects'
+import { parentOf, parserIdFor, slideRanges, splitFrontmatter } from '@vignettes/core/deck'
 import { deckThemeName, resolveThemeName } from '@vignettes/core/theme'
 import { getActor } from './actor'
 import { useDraftStore } from './collab'
@@ -198,11 +199,13 @@ export async function listVisiblePresentations(event: H3Event): Promise<Presenta
 /**
  * The project folders one actor may see. Folders are a grouping view over the
  * access-filtered catalog, so they follow the same discoverability rule as
- * decks: an unprivileged actor only sees a folder once it holds at least one
- * deck they can list. Privileged actors see every folder, including empty ones
- * (e.g. a project just created, before it has any deck). The ungrouped bucket
- * has no project row and is never returned here. Each folder says whether the
- * actor may create a deck in it, by the rule of `assertCanCreateInProject`.
+ * decks: an unprivileged actor sees a folder once it holds a deck they can list,
+ * a top-level folder also once one of its subfolders does, and every folder
+ * whose grants they hold (`grantFolderOf`). Privileged actors see every
+ * folder, including empty ones (e.g. a project just created, before it has any
+ * deck). The ungrouped bucket has no project row and is never returned here.
+ * Each folder says whether the actor may create a deck in it, by the rule of
+ * `assertCanCreateInProject`.
  */
 export async function listVisibleProjects(event: H3Event): Promise<Project[]> {
   const [actor, projects, visible] = await Promise.all([
@@ -212,19 +215,28 @@ export async function listVisibleProjects(event: H3Event): Promise<Project[]> {
   ])
   if (isPrivileged(actor.role)) {
     const shared = await useStores().catalog.projectGrantCounts()
-    return projects.map(p => ({ ...p, sharedCount: shared.get(p.slug) ?? 0, canCreateDeck: mayEdit(actor.role) }))
+    return projects.map(p => ({ ...p, ...(!p.parent && { sharedCount: shared.get(p.slug) ?? 0 }), canCreateDeck: mayEdit(actor.role) }))
   }
 
-  // A folder grant applies to the whole folder (creating a deck inside it
-  // included); the UI shows the create button from it.
+  // A folder grant applies to the whole folder and its subfolders (creating a
+  // deck inside them included); the UI shows the create button from it.
   const mine = actor.id ? await useProjectPermissionStore().listForUser(actor.id) : new Map()
-  const populated = new Set(
-    visible.map(p => p.project).filter((slug): slug is string => !!slug && slug !== UNGROUPED_PROJECT),
-  )
-  return projects
-    .filter(p => populated.has(p.slug) || mine.has(p.slug))
-    .map((p) => {
-      const grant = mine.get(p.slug)
-      return { ...p, ...(grant && { myGrant: grant }), canCreateDeck: mayEdit(actor.role, grant) }
-    })
+  const live = new Set(projects.map(p => p.slug))
+  const populated = new Set<string>()
+  for (const p of visible) {
+    if (!p.project || p.project === UNGROUPED_PROJECT || !live.has(p.project))
+      continue
+    populated.add(p.project)
+    const parent = parentOf(p.project)
+    if (parent)
+      populated.add(parent)
+  }
+  const listed = await Promise.all(projects.map(async (p) => {
+    const folder = grantFolderOf(p.slug, path => live.has(path))
+    const grant = folder ? mine.get(folder) : undefined
+    if (!populated.has(p.slug) && !grant)
+      return null
+    return { ...p, ...(grant && { myGrant: grant }), canCreateDeck: mayEdit(actor.role, grant) }
+  }))
+  return listed.filter(p => p !== null)
 }
