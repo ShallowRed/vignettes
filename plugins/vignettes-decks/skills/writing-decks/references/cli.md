@@ -34,7 +34,7 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 ```json
 {
   "ok": false,
-  "cli": "0.8.0",
+  "cli": "0.8.1",
   "command": "check",
   "instance": null,
   "results": [
