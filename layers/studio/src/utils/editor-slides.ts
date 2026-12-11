@@ -4,7 +4,7 @@ import type { Translate } from '../config/editor-reference'
 import { codeFolding, foldEffect, foldGutter, foldKeymap, foldService, unfoldAll } from '@codemirror/language'
 import { Prec, RangeSet, StateField } from '@codemirror/state'
 import { Decoration, EditorView, gutterLineClass, GutterMarker, keymap, lineNumbers, MatchDecorator, ViewPlugin } from '@codemirror/view'
-import { frontmatterLineCount, parserIdFor, slideRanges, slideTitle, splitFrontmatter } from '@vignettes/core/deck'
+import { frontmatterLineCount, parserIdFor, slideRanges, slideTitle, splitFrontmatter, yamlHeads } from '@vignettes/core/deck'
 
 /**
  * The deck structure in the markdown pane: line numbers, the lines of the slide
@@ -21,6 +21,8 @@ export interface SlideBlock {
 interface DeckStructure {
   /** Last line of the frontmatter, 0 without one. */
   frontmatterEnd: number
+  /** The lines inside the YAML heads of the blocks, between their `---` lines. */
+  headLines: ReadonlySet<number>
   /** `opened`: the first line of the block is the separator that opens the slide. */
   blocks: (SlideBlock & { opened: boolean })[]
 }
@@ -32,12 +34,17 @@ function readStructure(state: EditorState): DeckStructure {
   const ranges = slideRanges(text, parserIdFor(splitFrontmatter(text).data))
   const doc = state.doc
   const frontmatterEnd = frontmatterLineCount(text)
+  const headLines = new Set<number>()
+  for (const { open, close } of yamlHeads(text)) {
+    for (let line = open + 1; line < (close ?? doc.lines + 1); line++)
+      headLines.add(line)
+  }
   // A slide opened by a separator shows it as its first line.
   const starts = ranges.map(({ startLine, separatorLine }) => separatorLine ?? startLine)
   const blocks = starts
     .map((from, index) => ({ from, to: (starts[index + 1] ?? doc.lines + 1) - 1, opened: ranges[index]?.separatorLine !== undefined }))
     .filter(block => block.from <= doc.lines && block.to >= block.from)
-  return { frontmatterEnd, blocks }
+  return { frontmatterEnd, headLines, blocks }
 }
 
 const structureField = StateField.define<DeckStructure>({
@@ -244,9 +251,9 @@ const attributeName = Decoration.mark({ class: 'cm-mdc-attribute' })
 const attributeValue = Decoration.mark({ class: 'cm-mdc-value' })
 const blockClose = Decoration.mark({ class: 'cm-mdc-close' })
 
-// `:name`, `::name` and `:::name` at the start of a line or after a space, with
-// their `{…}` attributes; a line of colons closes a block component.
-const COMPONENT_RE = /(^|\s)(:{1,3}[A-Z][\w-]*)(\{[^}\n]*\})?|^\s*:{2,}\s*$/gi
+// `:name` and a block `::name` of any number of colons, at the start of a line
+// or after a space, with their `{…}` attributes; a line of colons closes a block.
+const COMPONENT_RE = /(^|\s)(:+[A-Z][\w-]*)(\{[^}\n]*\})?|^\s*:{2,}\s*$/gi
 const ATTRIBUTE_RE = /(:?[\w-]+)(?:=("[^"]*"|'[^']*'|[^\s}]+))?/g
 
 const components = new MatchDecorator({
@@ -284,10 +291,11 @@ const componentHighlight = ViewPlugin.fromClass(class {
   }
 }, { decorations: plugin => plugin.decorations })
 
-// ── Frontmatter ─────────────────────────────────────────────────────────────
+// ── YAML lines ──────────────────────────────────────────────────────────────
 
-// Markdown reads a frontmatter line followed by the closing `---` as a heading;
-// the line mark cancels that styling.
+// The lines of the frontmatter and of the YAML head of a block. Markdown reads a
+// frontmatter line followed by the closing `---` as a heading; the line mark
+// cancels that styling.
 const yamlLine = Decoration.mark({ class: 'cm-yaml-line' })
 const yamlKey = Decoration.mark({ class: 'cm-yaml-key' })
 const yamlString = Decoration.mark({ class: 'cm-yaml-string' })
@@ -299,12 +307,12 @@ const YAML_LINE_RE = /^(\s*)(?:(- )|([\w.-]+)(:))(.*)$/g
 const YAML_LITERAL_RE = /^(?:true|false|null|~|-?\d+(?:\.\d+)?)$/
 const YAML_STRING_RE = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')$/
 
-const frontmatter = new MatchDecorator({
+const yamlLineMarks = new MatchDecorator({
   regexp: YAML_LINE_RE,
   decorate: (add, from, to, match, view) => {
-    const { frontmatterEnd } = view.state.field(structureField)
+    const { frontmatterEnd, headLines } = view.state.field(structureField)
     const line = view.state.doc.lineAt(from).number
-    if (line <= 1 || line >= frontmatterEnd)
+    if ((line <= 1 || line >= frontmatterEnd) && !headLines.has(line))
       return
     if (to > from)
       add(from, to, yamlLine)
@@ -330,21 +338,23 @@ const frontmatter = new MatchDecorator({
   },
 })
 
-const frontmatterHighlight = ViewPlugin.fromClass(class {
+const yamlLinesKey = ({ frontmatterEnd, headLines }: DeckStructure) => `${frontmatterEnd}:${[...headLines].join(',')}`
+
+const yamlHighlight = ViewPlugin.fromClass(class {
   decorations: DecorationSet
-  frontmatterEnd: number
+  yamlLines: string
   constructor(view: EditorView) {
-    this.decorations = frontmatter.createDeco(view)
-    this.frontmatterEnd = view.state.field(structureField).frontmatterEnd
+    this.decorations = yamlLineMarks.createDeco(view)
+    this.yamlLines = yamlLinesKey(view.state.field(structureField))
   }
 
   update(update: ViewUpdate) {
-    const end = update.state.field(structureField).frontmatterEnd
-    // A moved closing fence changes which lines are frontmatter.
-    this.decorations = end === this.frontmatterEnd
-      ? frontmatter.updateDeco(update, this.decorations)
-      : frontmatter.createDeco(update.view)
-    this.frontmatterEnd = end
+    const yamlLines = yamlLinesKey(update.state.field(structureField))
+    // A moved `---` changes which lines are YAML.
+    this.decorations = yamlLines === this.yamlLines
+      ? yamlLineMarks.updateDeco(update, this.decorations)
+      : yamlLineMarks.createDeco(update.view)
+    this.yamlLines = yamlLines
   }
 }, { decorations: plugin => plugin.decorations })
 
@@ -357,6 +367,6 @@ export function deckStructure(t: Translate): Extension[] {
     slideFolding,
     currentSlideField,
     componentHighlight,
-    frontmatterHighlight,
+    yamlHighlight,
   ]
 }

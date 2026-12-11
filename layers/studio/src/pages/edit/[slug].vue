@@ -25,7 +25,6 @@ import type { Severity } from '../../utils/editor-problems'
 import { loginHref } from '#shared/access'
 import { componentEventName } from '#shared/telemetry/events'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
-import { markdown } from '@codemirror/lang-markdown'
 import { EditorView, highlightActiveLine, keymap } from '@codemirror/view'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { SLIDE_RENDER_FAILURES, UNKNOWN_COMPONENT_LABEL } from '@vignettes/nuxt/injection-keys'
@@ -44,13 +43,13 @@ import { useSlideTarget } from '../../composables/useSlideTarget'
 import { useSnapshotCapture } from '../../composables/useSnapshotCapture'
 import { useStudioEvent } from '../../composables/useStudioEvent'
 import { presentationsQuery, projectsQuery } from '../../queries'
-import { CODE_LANGUAGES } from '../../utils/editor-code-languages'
 import { insertSnippet, wrapSelection } from '../../utils/editor-commands'
 import { deckCompletions } from '../../utils/editor-completions'
 import { deckHover } from '../../utils/editor-hover'
 import { formatJson, jsonFormatNotice } from '../../utils/editor-json'
 import { editorKeymap } from '../../utils/editor-keymap'
 import { EDITOR_TEXT } from '../../utils/editor-layout'
+import { deckLanguage } from '../../utils/editor-markdown'
 import { previewProblemMarks } from '../../utils/editor-problems'
 import { deckStructure } from '../../utils/editor-slides'
 import { offersSymbols } from '../../utils/editor-symbols'
@@ -353,7 +352,7 @@ function toggleWrap() {
 }
 
 const extensions = computed<Extension[]>(() => [
-  markdown({ codeLanguages: CODE_LANGUAGES }),
+  deckLanguage(),
   ...(wrapLines.value ? [wrappedLines()] : []),
   highlightActiveLine(),
   ...deckStructure(t),
