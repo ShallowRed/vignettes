@@ -7,7 +7,6 @@ import { projectApi } from '../api'
 import { useCatalogCache } from '../composables/useCatalog'
 import { useDerivedSlug } from '../composables/useDerivedSlug'
 import { useFormModal } from '../composables/useFormModal'
-import { projectColorStyle } from '../utils/project-colors'
 import { requestErrorMessage } from '../utils/request-error'
 
 // Create-project modal: a first-class catalog folder, or a subfolder of `parent`,
@@ -86,14 +85,7 @@ function submit() {
           v-if="parent"
           :label="t('catalog.projectCreate.parent')"
         >
-          <div class="flex items-center gap-2 text-sm text-highlighted">
-            <UIcon
-              :name="`i-lucide-${parent.icon || 'folder'}`"
-              class="size-4 shrink-0 project-tint"
-              :style="projectColorStyle(parent.color)"
-            />
-            {{ parent.title ?? parent.slug }}
-          </div>
+          <FolderName :folder="parent" />
         </UFormField>
 
         <ProjectFormFields

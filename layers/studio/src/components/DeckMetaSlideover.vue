@@ -204,6 +204,7 @@ const projectGrantsQ = useQuery({
   ...grantsQuery(requestFetch, () => ({ kind: 'project', slug: grantFolder.value! }), () => props.item.slug),
   enabled: () => open.value && canShare.value && !!grantFolder.value,
 })
+const grantFolderProject = computed(() => visibleFolders.value.find(p => p.slug === grantFolder.value) ?? { slug: grantFolder.value! })
 const projectGrants = computed<GrantSummary[]>(() =>
   grantFolder.value ? (projectGrantsQ.data.value ?? []) : [])
 
@@ -434,8 +435,9 @@ const audience = computed(() => {
                   v-if="projectGrants.length"
                   class="flex flex-col gap-2"
                 >
-                  <p class="text-sm font-medium text-default">
+                  <p class="flex flex-wrap items-center gap-x-2 text-sm font-medium text-default">
                     {{ t('deck.meta.folderGrants') }}
+                    <FolderName :folder="grantFolderProject" />
                   </p>
                   <GrantList
                     :grants="projectGrants"
