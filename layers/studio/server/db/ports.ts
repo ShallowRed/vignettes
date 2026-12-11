@@ -141,7 +141,6 @@ export interface DeckMetaStore {
 /** A trashed project plus how many of its decks were trashed with it. */
 export interface TrashedProject extends Project {
   deletedAt: Date
-  deckCount: number
 }
 
 export interface ProjectInput {
@@ -164,10 +163,11 @@ export interface ProjectPatch {
 /**
  * Project lifecycle writes (create / rename / trash / restore / purge). The read
  * side is the {@link ProjectDirectory}, which leaves trashed rows out. A project
- * owns its subfolders and its decks: trash, restore and purge cascade to its
- * subtree (the folder, its subfolders, trashed ones included, and the decks of
- * each) in the same transaction, so a folder and its subtree are never split
- * across states. The slug of a project is its folder path.
+ * owns its subfolders and its decks: rename, trash, restore and purge cascade to
+ * its subtree (the folder, its subfolders, trashed ones included, and the decks
+ * filed under the path of each, a subfolder path without a row included, as
+ * `isInSubtree` reads it) in the same transaction, so a folder and its subtree
+ * are never split across states. The slug of a project is its folder path.
  */
 export interface ProjectStore {
   /**

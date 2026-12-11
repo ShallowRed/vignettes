@@ -3,7 +3,8 @@ import type { BreadcrumbItem } from '@nuxt/ui'
 
 // The brand mark, which leads to the home page, then the path to the page on
 // screen; the name of the studio and of its instance on the home page. Below
-// the `lg` width the breadcrumb shows its last item only.
+// the `lg` width the breadcrumb shows its last two items, the home page apart:
+// the brand mark leads there.
 defineProps<{ items?: BreadcrumbItem[] }>()
 
 const { t } = useI18n()
@@ -25,7 +26,7 @@ const { instanceName } = useRuntimeConfig().public
       v-if="items?.length"
       :items="items"
       class="min-w-0"
-      :ui="{ list: 'min-w-0', item: 'min-w-0 not-last:shrink-0 max-lg:not-last:hidden', separator: 'max-lg:hidden', link: 'min-w-0', linkLabel: 'truncate' }"
+      :ui="{ list: 'min-w-0', item: 'min-w-0 lg:not-last:shrink-0 max-lg:last:not-nth-3:shrink-0 max-lg:last:not-nth-3:max-w-[60%] max-lg:first:hidden max-lg:not-nth-last-[-n+3]:hidden', separator: 'max-lg:nth-2:hidden max-lg:not-nth-last-2:hidden', link: 'min-w-0', linkLabel: 'truncate' }"
     />
     <span
       v-else

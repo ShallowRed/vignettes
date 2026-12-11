@@ -1,8 +1,8 @@
 import type { ProjectStore } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { joinFolderPath, parentOf } from '@vignettes/core/deck'
-import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
-import { folderFromRow, renamedSubfolderPath } from '../../../shared/projects/folders.ts'
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { folderFromRow, isInSubtree, renamedSubfolderPath } from '../../../shared/projects/folders.ts'
 import { ParentFolderNotLiveError } from '../ports.ts'
 import { freeProjectSlug } from '../slugs.ts'
 import { purgeDeckRows } from './deck-meta.ts'
@@ -17,6 +17,12 @@ async function childrenOf(db: PostgresDb, path: string): Promise<string[]> {
 
 async function subtreeOf(db: PostgresDb, path: string): Promise<string[]> {
   return [path, ...await childrenOf(db, path)]
+}
+
+/** The paths that file the decks of a folder: its subtree, and the subfolder paths that decks name without a folder row. */
+async function deckPathsOf(db: PostgresDb, path: string): Promise<string[]> {
+  const named = (await db.selectDistinct({ project: decks.project }).from(decks)).map(row => row.project).filter((p): p is string => !!p)
+  return [...new Set([...await subtreeOf(db, path), ...named])].filter(p => isInSubtree(p, path))
 }
 
 /** `create`, `softDelete` and `restore` take this lock: a subfolder is never created or restored under a folder trashed meanwhile. */
@@ -76,12 +82,12 @@ export function createProjectStore(db: PostgresDb): ProjectStore {
         // FK-safe order: insert the new row, rewrite the subfolders in place (no
         // key references them), repoint the decks and grants, drop the old row.
         const now = new Date()
+        const deckPaths = (await deckPathsOf(tx, oldSlug)).filter(p => p !== oldSlug)
         const [row] = await tx.insert(projects).values({ ...current, slug: newSlug, updatedAt: now }).returning()
-        for (const child of await childrenOf(tx, oldSlug)) {
-          const renamed = renamedSubfolderPath(child, newSlug)
-          await tx.update(projects).set({ slug: renamed, updatedAt: now }).where(eq(projects.slug, child))
-          await tx.update(decks).set({ project: renamed }).where(eq(decks.project, child))
-        }
+        for (const child of await childrenOf(tx, oldSlug))
+          await tx.update(projects).set({ slug: renamedSubfolderPath(child, newSlug), updatedAt: now }).where(eq(projects.slug, child))
+        for (const path of deckPaths)
+          await tx.update(decks).set({ project: renamedSubfolderPath(path, newSlug) }).where(eq(decks.project, path))
         await tx.update(projectPermissions).set({ projectSlug: newSlug }).where(eq(projectPermissions.projectSlug, oldSlug))
         await tx.update(decks).set({ project: newSlug }).where(eq(decks.project, oldSlug))
         await tx.delete(projects).where(eq(projects.slug, oldSlug))
@@ -104,11 +110,11 @@ export function createProjectStore(db: PostgresDb): ProjectStore {
     },
 
     async liveDeckSlugs(slug) {
-      return (await db.select({ slug: decks.slug }).from(decks).where(and(inArray(decks.project, await subtreeOf(db, slug)), isNull(decks.deletedAt))).orderBy(asc(decks.slug))).map(r => r.slug)
+      return (await db.select({ slug: decks.slug }).from(decks).where(and(inArray(decks.project, await deckPathsOf(db, slug)), isNull(decks.deletedAt))).orderBy(asc(decks.slug))).map(r => r.slug)
     },
 
     async deckSlugs(slug) {
-      return (await db.select({ slug: decks.slug }).from(decks).where(inArray(decks.project, await subtreeOf(db, slug))).orderBy(asc(decks.slug))).map(r => r.slug)
+      return (await db.select({ slug: decks.slug }).from(decks).where(inArray(decks.project, await deckPathsOf(db, slug))).orderBy(asc(decks.slug))).map(r => r.slug)
     },
 
     async softDelete(slug) {
@@ -118,9 +124,8 @@ export function createProjectStore(db: PostgresDb): ProjectStore {
         const [live] = await tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, slug), isNull(projects.deletedAt)))
         if (!live)
           return false
-        const subtree = await subtreeOf(tx, slug)
-        await tx.update(projects).set({ deletedAt: now }).where(and(inArray(projects.slug, subtree), isNull(projects.deletedAt)))
-        await tx.update(decks).set({ deletedAt: now }).where(and(inArray(decks.project, subtree), isNull(decks.deletedAt)))
+        await tx.update(projects).set({ deletedAt: now }).where(and(inArray(projects.slug, await subtreeOf(tx, slug)), isNull(projects.deletedAt)))
+        await tx.update(decks).set({ deletedAt: now }).where(and(inArray(decks.project, await deckPathsOf(tx, slug)), isNull(decks.deletedAt)))
         return true
       })
     },
@@ -132,19 +137,15 @@ export function createProjectStore(db: PostgresDb): ProjectStore {
         if (!trashed)
           return false
         await assertParentLive(tx, parentOf(slug))
-        const subtree = await subtreeOf(tx, slug)
-        await tx.update(projects).set({ deletedAt: null }).where(and(inArray(projects.slug, subtree), isNotNull(projects.deletedAt)))
-        await tx.update(decks).set({ deletedAt: null }).where(and(inArray(decks.project, subtree), isNotNull(decks.deletedAt)))
+        await tx.update(projects).set({ deletedAt: null }).where(and(inArray(projects.slug, await subtreeOf(tx, slug)), isNotNull(projects.deletedAt)))
+        await tx.update(decks).set({ deletedAt: null }).where(and(inArray(decks.project, await deckPathsOf(tx, slug)), isNotNull(decks.deletedAt)))
         return true
       })
     },
 
     async listTrashed() {
       const rows = await db.select().from(projects).where(isNotNull(projects.deletedAt)).orderBy(asc(projects.order), asc(projects.title))
-      return Promise.all(rows.map(async (row) => {
-        const [trashed] = await db.select({ c: count() }).from(decks).where(and(eq(decks.project, row.slug), isNotNull(decks.deletedAt)))
-        return { ...folderFromRow(row), deletedAt: row.deletedAt!, deckCount: trashed?.c ?? 0 }
-      }))
+      return rows.map(row => ({ ...folderFromRow(row), deletedAt: row.deletedAt! }))
     },
 
     async purge(slug) {
@@ -155,8 +156,9 @@ export function createProjectStore(db: PostgresDb): ProjectStore {
         const subtree = await subtreeOf(tx, slug)
         const parent = parentOf(slug)
         const [liveParent] = parent ? await tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, parent), isNull(projects.deletedAt))) : []
-        await tx.update(decks).set({ project: liveParent ? parent : null }).where(and(inArray(decks.project, subtree), isNull(decks.deletedAt)))
-        for (const deck of await tx.select({ slug: decks.slug }).from(decks).where(inArray(decks.project, subtree)))
+        const deckPaths = await deckPathsOf(tx, slug)
+        await tx.update(decks).set({ project: liveParent ? parent : null }).where(and(inArray(decks.project, deckPaths), isNull(decks.deletedAt)))
+        for (const deck of await tx.select({ slug: decks.slug }).from(decks).where(inArray(decks.project, deckPaths)))
           await purgeDeckRows(tx, deck.slug)
         await tx.delete(projectPermissions).where(inArray(projectPermissions.projectSlug, subtree))
         await tx.delete(projects).where(inArray(projects.slug, subtree))

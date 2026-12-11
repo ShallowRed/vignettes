@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
-import { subtreeDeckCount } from '#shared/presentations'
+import { buildSubfolders, subtreeDeckCount } from '#shared/presentations'
 import { useAppSession } from '../composables/useAppSession'
 import { useCatalog } from '../composables/useCatalog'
 import { useCatalogFilters } from '../composables/useCatalogFilters'
@@ -72,7 +72,7 @@ function openProjectDelete(project: Project) {
 const projectDeckCount = computed(() =>
   projectTarget.value ? subtreeDeckCount(presentations.value, projectTarget.value.slug) : 0)
 const projectSubfolderCount = computed(() =>
-  projects.value.filter(p => p.parent && p.parent === projectTarget.value?.slug).length)
+  projectTarget.value ? buildSubfolders(projectTarget.value.slug, presentations.value, projects.value).length : 0)
 </script>
 
 <template>

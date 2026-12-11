@@ -142,16 +142,6 @@ const { target, metaOpen, metaFocus, deleteOpen, duplicateOpen, duplicateMode, o
     :breadcrumb="breadcrumb"
   >
     <div class="flex flex-col gap-6">
-      <!-- Below lg the breadcrumb shows the page alone: the parent folder stays one tap away. -->
-      <UButton
-        v-if="routeSub"
-        :to="`/projects/${routeSlug}`"
-        :label="parentTitle"
-        icon="i-lucide-arrow-left"
-        color="neutral"
-        variant="link"
-        class="lg:hidden -mb-4 -ms-2.5 self-start"
-      />
       <div class="flex flex-wrap items-center gap-3">
         <div class="flex items-center gap-3 min-w-0">
           <UIcon

@@ -65,7 +65,7 @@ describe.each(ADAPTERS)('project store, lifecycle and trash ($name)', (adapter) 
     expect(await directory().decks.resolveAlias('deck-a')).toBeNull()
 
     // They surface in the trash instead.
-    expect((await store().listTrashed()).find(t => t.slug === p.slug)?.deckCount).toBe(2)
+    expect((await store().listTrashed()).map(t => t.slug)).toEqual([p.slug])
     expect((await meta().listTrashed()).map(d => d.slug).sort()).toEqual(['deck-a', 'deck-b'])
   })
 
@@ -262,6 +262,25 @@ describe.each(ADAPTERS)('project store, lifecycle and trash ($name)', (adapter) 
       expect(await store().children(a)).toEqual(['a/d'])
       expect((await db.rows.select('decks', { slug: 'in-b' }))[0]?.project).toBe('a/d')
       expect((await db.rows.select('decks', { slug: 'in-a' }))[0]?.project).toBe('a')
+    })
+
+    it('takes a deck filed under a subfolder path without a row along with its folder', async () => {
+      const { a } = await tree()
+      await addDeck('in-stray', `${a}/x`)
+      expect(await store().liveDeckSlugs(a)).toEqual(['in-a', 'in-b', 'in-stray'])
+
+      await store().softDelete(a)
+      expect((await db.rows.select('decks', { slug: 'in-stray' }))[0]?.deletedAt).not.toBeNull()
+      await store().restore(a)
+      expect((await db.rows.select('decks', { slug: 'in-stray' }))[0]?.deletedAt).toBeNull()
+
+      await store().rename(a, 'c')
+      expect((await db.rows.select('decks', { slug: 'in-stray' }))[0]?.project).toBe('c/x')
+      expect(await db.rows.select('decks', { project: `${a}/x` })).toEqual([])
+
+      await store().softDelete('c')
+      expect(await store().purge('c')).toBe(true)
+      expect(await db.rows.select('decks', { slug: 'in-stray' })).toEqual([])
     })
 
     it('leaves a deck filed by a top-level slug in its folder', async () => {

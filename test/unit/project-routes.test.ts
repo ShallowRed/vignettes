@@ -87,6 +87,21 @@ describe('subfolders', () => {
     expect(await useDeckMeta().existsIncludingTrashed('in-sub')).toBe(false)
   })
 
+  it('refuses to purge a folder while a collab session is open on a trashed deck it erases (409), a deck restored on its own apart', async () => {
+    const documents = useCollabServer().documents
+    await trashProject(owner({ params: { slug: 'a' } }))
+    documents.set('in-sub', {} as any)
+    try {
+      await expect(purgeProject(owner({ params: { slug: 'a' } }))).rejects.toMatchObject({ statusCode: 409 })
+      await useDeckMeta().restore('in-sub')
+      expect(await purgeProject(owner({ params: { slug: 'a' } }))).toEqual({ ok: true })
+    }
+    finally {
+      documents.delete('in-sub')
+    }
+    expect(await useDeckMeta().isTrashed('in-sub')).toBe(false)
+  })
+
   it('refuses to restore a subfolder whose folder is in the trash (409), and changes nothing', async () => {
     await trashProject(owner({ params: { slug: 'a' } }))
     await expect(restoreProject(owner({ params: SUB }))).rejects.toMatchObject({ statusCode: 409 })
@@ -98,6 +113,15 @@ describe('subfolders', () => {
 
   it('lists a trashed subfolder and its decks under its trashed folder', async () => {
     await useDeckMeta().update('in-a', { title: 'Deck A', status: 'private', project: 'a' })
+    await trashProject(owner({ params: { slug: 'a' } }))
+    expect(await listTrash(owner())).toEqual({
+      projects: [{ slug: 'a', title: 'A', color: null, deckCount: 2, subfolders: [{ slug: 'a/b', title: 'B', deckCount: 1 }] }],
+      decks: [],
+    })
+  })
+
+  it('lists a deck filed under a subfolder path without a row under its trashed folder', async () => {
+    await useDeckMeta().update('in-a', { title: 'Deck A', status: 'private', project: 'a/x' })
     await trashProject(owner({ params: { slug: 'a' } }))
     expect(await listTrash(owner())).toEqual({
       projects: [{ slug: 'a', title: 'A', color: null, deckCount: 2, subfolders: [{ slug: 'a/b', title: 'B', deckCount: 1 }] }],

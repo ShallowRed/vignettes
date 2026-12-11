@@ -2,7 +2,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { ProjectStore } from '../ports.ts'
 import { joinFolderPath, parentOf } from '@vignettes/core/deck'
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
-import { folderFromRow, renamedSubfolderPath } from '../../../shared/projects/folders.ts'
+import { folderFromRow, isInSubtree, renamedSubfolderPath } from '../../../shared/projects/folders.ts'
 import { ParentFolderNotLiveError } from '../ports.ts'
 import { freeProjectSlug } from '../slugs.ts'
 import { purgeDeckRows } from './deck-meta.ts'
@@ -19,6 +19,12 @@ function childrenOf(db: Db | Tx, path: string): string[] {
 
 function subtreeOf(db: Db | Tx, path: string): string[] {
   return [path, ...childrenOf(db, path)]
+}
+
+/** The paths that file the decks of a folder: its subtree, and the subfolder paths that decks name without a folder row. */
+function deckPathsOf(db: Db | Tx, path: string): string[] {
+  const named = db.selectDistinct({ project: decks.project }).from(decks).all().map(row => row.project).filter((p): p is string => !!p)
+  return [...new Set([...subtreeOf(db, path), ...named])].filter(p => isInSubtree(p, path))
 }
 
 /** Checked in the transaction that writes under the parent, so a trash of the parent cannot come in between. */
@@ -80,12 +86,12 @@ export function createProjectStore(db: Db): ProjectStore {
       // key references them), repoint the decks and grants, drop the old row.
       db.transaction((tx) => {
         const now = new Date()
+        const deckPaths = deckPathsOf(tx, oldSlug).filter(p => p !== oldSlug)
         tx.insert(projects).values({ ...current, slug: newSlug, updatedAt: now }).run()
-        for (const child of childrenOf(tx, oldSlug)) {
-          const renamed = renamedSubfolderPath(child, newSlug)
-          tx.update(projects).set({ slug: renamed, updatedAt: now }).where(eq(projects.slug, child)).run()
-          tx.update(decks).set({ project: renamed }).where(eq(decks.project, child)).run()
-        }
+        for (const child of childrenOf(tx, oldSlug))
+          tx.update(projects).set({ slug: renamedSubfolderPath(child, newSlug), updatedAt: now }).where(eq(projects.slug, child)).run()
+        for (const path of deckPaths)
+          tx.update(decks).set({ project: renamedSubfolderPath(path, newSlug) }).where(eq(decks.project, path)).run()
         tx.update(projectPermissions).set({ projectSlug: newSlug }).where(eq(projectPermissions.projectSlug, oldSlug)).run()
         tx.update(decks).set({ project: newSlug }).where(eq(decks.project, oldSlug)).run()
         tx.delete(projects).where(eq(projects.slug, oldSlug)).run()
@@ -109,11 +115,11 @@ export function createProjectStore(db: Db): ProjectStore {
     },
 
     async liveDeckSlugs(slug) {
-      return db.select({ slug: decks.slug }).from(decks).where(and(inArray(decks.project, subtreeOf(db, slug)), isNull(decks.deletedAt))).orderBy(asc(decks.slug)).all().map(r => r.slug)
+      return db.select({ slug: decks.slug }).from(decks).where(and(inArray(decks.project, deckPathsOf(db, slug)), isNull(decks.deletedAt))).orderBy(asc(decks.slug)).all().map(r => r.slug)
     },
 
     async deckSlugs(slug) {
-      return db.select({ slug: decks.slug }).from(decks).where(inArray(decks.project, subtreeOf(db, slug))).orderBy(asc(decks.slug)).all().map(r => r.slug)
+      return db.select({ slug: decks.slug }).from(decks).where(inArray(decks.project, deckPathsOf(db, slug))).orderBy(asc(decks.slug)).all().map(r => r.slug)
     },
 
     async softDelete(slug) {
@@ -121,9 +127,8 @@ export function createProjectStore(db: Db): ProjectStore {
       return db.transaction((tx) => {
         if (!tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, slug), isNull(projects.deletedAt))).get())
           return false
-        const subtree = subtreeOf(tx, slug)
-        tx.update(projects).set({ deletedAt: now }).where(and(inArray(projects.slug, subtree), isNull(projects.deletedAt))).run()
-        tx.update(decks).set({ deletedAt: now }).where(and(inArray(decks.project, subtree), isNull(decks.deletedAt))).run()
+        tx.update(projects).set({ deletedAt: now }).where(and(inArray(projects.slug, subtreeOf(tx, slug)), isNull(projects.deletedAt))).run()
+        tx.update(decks).set({ deletedAt: now }).where(and(inArray(decks.project, deckPathsOf(tx, slug)), isNull(decks.deletedAt))).run()
         return true
       })
     },
@@ -133,18 +138,14 @@ export function createProjectStore(db: Db): ProjectStore {
         if (!tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, slug), isNotNull(projects.deletedAt))).get())
           return false
         assertParentLive(tx, parentOf(slug))
-        const subtree = subtreeOf(tx, slug)
-        tx.update(projects).set({ deletedAt: null }).where(and(inArray(projects.slug, subtree), isNotNull(projects.deletedAt))).run()
-        tx.update(decks).set({ deletedAt: null }).where(and(inArray(decks.project, subtree), isNotNull(decks.deletedAt))).run()
+        tx.update(projects).set({ deletedAt: null }).where(and(inArray(projects.slug, subtreeOf(tx, slug)), isNotNull(projects.deletedAt))).run()
+        tx.update(decks).set({ deletedAt: null }).where(and(inArray(decks.project, deckPathsOf(tx, slug)), isNotNull(decks.deletedAt))).run()
         return true
       })
     },
 
     async listTrashed() {
-      return db.select().from(projects).where(isNotNull(projects.deletedAt)).orderBy(asc(projects.order), asc(projects.title)).all().map((row) => {
-        const deckCount = db.select({ c: sql<number>`count(*)` }).from(decks).where(and(eq(decks.project, row.slug), isNotNull(decks.deletedAt))).get()?.c ?? 0
-        return { ...folderFromRow(row), deletedAt: row.deletedAt!, deckCount }
-      })
+      return db.select().from(projects).where(isNotNull(projects.deletedAt)).orderBy(asc(projects.order), asc(projects.title)).all().map(row => ({ ...folderFromRow(row), deletedAt: row.deletedAt! }))
     },
 
     async purge(slug) {
@@ -154,8 +155,9 @@ export function createProjectStore(db: Db): ProjectStore {
         const subtree = subtreeOf(tx, slug)
         const parent = parentOf(slug)
         const shelter = parent && tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, parent), isNull(projects.deletedAt))).get() ? parent : null
-        tx.update(decks).set({ project: shelter }).where(and(inArray(decks.project, subtree), isNull(decks.deletedAt))).run()
-        for (const deck of tx.select({ slug: decks.slug }).from(decks).where(inArray(decks.project, subtree)).all())
+        const deckPaths = deckPathsOf(tx, slug)
+        tx.update(decks).set({ project: shelter }).where(and(inArray(decks.project, deckPaths), isNull(decks.deletedAt))).run()
+        for (const deck of tx.select({ slug: decks.slug }).from(decks).where(inArray(decks.project, deckPaths)).all())
           purgeDeckRows(tx, deck.slug)
         tx.delete(projectPermissions).where(inArray(projectPermissions.projectSlug, subtree)).run()
         tx.delete(projects).where(inArray(projects.slug, subtree)).run()

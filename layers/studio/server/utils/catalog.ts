@@ -231,12 +231,11 @@ export async function listVisibleProjects(event: H3Event): Promise<Project[]> {
     if (parent)
       populated.add(parent)
   }
-  const listed = await Promise.all(projects.map(async (p) => {
+  return projects.flatMap((p) => {
     const folder = grantFolderOf(p.slug, path => live.has(path))
     const grant = folder ? mine.get(folder) : undefined
     if (!populated.has(p.slug) && !grant)
-      return null
-    return { ...p, ...(grant && { myGrant: grant }), canCreateDeck: mayEdit(actor.role, grant) }
-  }))
-  return listed.filter(p => p !== null)
+      return []
+    return [{ ...p, ...(grant && { myGrant: grant }), canCreateDeck: mayEdit(actor.role, grant) }]
+  })
 }

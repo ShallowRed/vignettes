@@ -7,7 +7,7 @@ import { useProjectStore } from '../../../../utils/sources'
  * DELETE /api/admin/trash/projects/:slug: permanently erase a trashed folder,
  * its subfolders and their trashed decks; a live deck they hold moves to the
  * parent folder (`ProjectStore.purge`). Owner only, irreversible. Refused while
- * a live deck of the folder has an open collab session.
+ * a trashed deck it erases has an open collab session.
  */
 export default defineEventHandler(async (event) => {
   await assertOwner(event)
@@ -18,7 +18,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const store = useProjectStore()
-  const openDeck = (await store.liveDeckSlugs(slug)).find(hasRoom)
+  const live = new Set(await store.liveDeckSlugs(slug))
+  const openDeck = (await store.deckSlugs(slug)).find(deck => !live.has(deck) && hasRoom(deck))
   if (openDeck) {
     throw createError({ statusCode: 409, statusMessage: `A collab session is open on "${openDeck}"; close it first` })
   }
