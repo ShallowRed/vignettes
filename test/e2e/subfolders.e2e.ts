@@ -1,6 +1,16 @@
+import type { Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { signInAsOwner } from './fixtures/servers.ts'
+
+async function createFolder(page: Page, folder: { slug: string, title: string }) {
+  const created = await page.evaluate(body => fetch('/api/admin/projects', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then(response => response.status), folder)
+  expect(created).toBe(201)
+}
 
 // A subfolder created on the page of its folder holds a deck, opens at its own
 // address, and goes to the trash and comes back with its folder.
@@ -14,12 +24,7 @@ test('a subfolder holds a deck, opens at its address and comes back from the tra
 
   await signInAsOwner(page)
   await page.goto('/')
-  const created = await page.evaluate(body => fetch('/api/admin/projects', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  }).then(response => response.status), folder)
-  expect(created).toBe(201)
+  await createFolder(page, folder)
 
   // The subfolder, created on the page of its folder.
   await page.goto(`/projects/${folder.slug}`)
@@ -68,6 +73,8 @@ test('a subfolder holds a deck, opens at its address and comes back from the tra
     await trash.getByRole('button', { name: 'Move to trash' }).click()
     await expect(page.getByText('Folder moved to the trash', { exact: true })).toBeVisible({ timeout: 2_000 })
   }).toPass({ timeout: 30_000 })
+  // Once the folder is in the trash, the studio opens the home page.
+  await expect(page).toHaveURL(/\/$/)
 
   await page.goto('/trash')
   const trashed = page.getByRole('listitem').filter({ hasText: folder.title })
@@ -80,4 +87,21 @@ test('a subfolder holds a deck, opens at its address and comes back from the tra
   await expect(page.getByRole('heading', { name: subfolderTitle, level: 2 })).toBeVisible()
   await page.goto(subfolderPath)
   await expect(page.getByRole('heading', { name: deckTitle })).toBeVisible()
+})
+
+test('the page of a folder follows the folder to its new address', async ({ page }) => {
+  const mark = randomBytes(3).toString('hex')
+  const folder = { slug: `e2e-address-${mark}`, title: `Address ${mark}` }
+  await signInAsOwner(page)
+  await page.goto('/')
+  await createFolder(page, folder)
+
+  await page.goto(`/projects/${folder.slug}`)
+  await page.getByRole('button', { name: `Actions for the folder “${folder.title}”` }).click()
+  await page.getByRole('menuitem', { name: 'Edit…' }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit the folder' })
+  await edit.getByPlaceholder('my-folder').fill(`${folder.slug}-moved`)
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await expect(page).toHaveURL(new RegExp(`/projects/${folder.slug}-moved$`))
+  await expect(page.getByRole('heading', { name: folder.title, level: 1 })).toBeVisible()
 })
