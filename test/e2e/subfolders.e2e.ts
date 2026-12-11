@@ -66,7 +66,7 @@ test('a subfolder holds a deck, opens at its address and comes back from the tra
   // stays open, until its last save once the editor is gone.
   await expect(async () => {
     await trash.getByRole('button', { name: 'Move to trash' }).click()
-    await expect(page.getByText('Folder moved to the trash')).toBeVisible({ timeout: 2_000 })
+    await expect(page.getByText('Folder moved to the trash', { exact: true })).toBeVisible({ timeout: 2_000 })
   }).toPass({ timeout: 30_000 })
 
   await page.goto('/trash')
