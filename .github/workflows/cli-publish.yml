@@ -57,8 +57,18 @@ jobs:
           cd "$RUNNER_TEMP"
           npm_config_omit=optional npx --yes ./vignettes-cli-*.tgz check deck.md
 
+      # `npm publish` fails on a version the registry holds, with no option to
+      # skip it: https://docs.npmjs.com/cli/v11/commands/npm-publish
       - name: Publish
         working-directory: ${{ runner.temp }}
         run: |
-          npm publish ./vignettes-cli-*.tgz --access public
-          npm publish ./vignettes-[0-9]*.tgz --access public
+          version="${GITHUB_REF_NAME#cli-v}"
+          publish() {
+            if npm view "$1@$version" version > /dev/null 2>&1; then
+              echo "$1@$version is on npm already"
+            else
+              npm publish "$2" --access public
+            fi
+          }
+          publish @vignettes/cli ./vignettes-cli-*.tgz
+          publish vignettes ./vignettes-[0-9]*.tgz
