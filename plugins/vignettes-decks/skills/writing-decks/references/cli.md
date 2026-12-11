@@ -34,7 +34,7 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 ```json
 {
   "ok": false,
-  "cli": "0.7.0",
+  "cli": "0.8.0",
   "command": "check",
   "instance": null,
   "results": [
@@ -130,7 +130,7 @@ vignettes create-folder vrac/drafts --title "Drafts"
 vignettes default-folder vrac/drafts
 ```
 
-A folder holds decks and subfolders, and a command names a subfolder by its path, `folder/subfolder`.
+A folder holds decks and subfolders, and a command names a subfolder by its path, `folder/subfolder`. Version 0.8.0 creates a subfolder with `create-folder folder/subfolder` and gives the `parent` of a subfolder in `folders --json`; version 0.7.0 refuses the path with `invalid-folder-slug` and gives no `parent`.
 
 `folders` writes a line per folder the account of the token sees on the instance, in its order: the path, `create` when the account may create a deck in it, `read` when it may not, `-` on an instance of an earlier version that does not say, the title, and `(default)` for the default folder of the instance on this machine. With `--json`, each result gives `slug`, the path, `parent`, the top-level folder of a subfolder or null, `title`, the title or else the last segment of the path, `grant`, the grant of the account on the folder (`editor`, `viewer`, or null when the account holds no grant on the folder, as an account of a global role), `canCreateDeck`, true, false or null, and `default`. An account of a global role sees every folder; another account sees the folders where it has a grant or a deck it lists.
 
