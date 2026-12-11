@@ -5,8 +5,9 @@ import { useProjectStore } from '../../../../utils/sources'
 
 /**
  * DELETE /api/admin/trash/projects/:slug: permanently erase a trashed folder,
- * its subfolders and every deck they hold. Owner only, irreversible. Refused
- * while any of those decks has an open collab session.
+ * its subfolders and their trashed decks; a live deck they hold moves to the
+ * parent folder (`ProjectStore.purge`). Owner only, irreversible. Refused while
+ * a live deck of the folder has an open collab session.
  */
 export default defineEventHandler(async (event) => {
   await assertOwner(event)
@@ -24,7 +25,7 @@ export default defineEventHandler(async (event) => {
 
   const purged = await store.purge(slug)
   if (!purged) {
-    throw createError({ statusCode: 404, statusMessage: `No folder "${slug}"` })
+    throw createError({ statusCode: 404, statusMessage: `No trashed folder "${slug}"` })
   }
   return { ok: true }
 })

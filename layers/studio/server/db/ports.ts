@@ -199,7 +199,12 @@ export interface ProjectStore {
   /** Restore the project and its whole subtree. Throws `ParentFolderNotLiveError` when the parent of a subfolder is not live. */
   restore: (slug: string) => Promise<boolean>
   listTrashed: () => Promise<TrashedProject[]>
-  /** Permanent: hard-delete the project, its subfolders, its grants, and every deck of its subtree. */
+  /**
+   * Permanent: hard-delete a trashed project, its subfolders, its grants and the
+   * trashed decks of its subtree. A live deck of the subtree, restored on its own,
+   * moves to the parent folder when it is live, out of any folder otherwise.
+   * False when no trashed project owns this path.
+   */
   purge: (slug: string) => Promise<boolean>
 }
 

@@ -149,9 +149,12 @@ export function createProjectStore(db: Db): ProjectStore {
 
     async purge(slug) {
       return db.transaction((tx) => {
-        if (!tx.select({ slug: projects.slug }).from(projects).where(eq(projects.slug, slug)).get())
+        if (!tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, slug), isNotNull(projects.deletedAt))).get())
           return false
         const subtree = subtreeOf(tx, slug)
+        const parent = parentOf(slug)
+        const shelter = parent && tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, parent), isNull(projects.deletedAt))).get() ? parent : null
+        tx.update(decks).set({ project: shelter }).where(and(inArray(decks.project, subtree), isNull(decks.deletedAt))).run()
         for (const deck of tx.select({ slug: decks.slug }).from(decks).where(inArray(decks.project, subtree)).all())
           purgeDeckRows(tx, deck.slug)
         tx.delete(projectPermissions).where(inArray(projectPermissions.projectSlug, subtree)).run()

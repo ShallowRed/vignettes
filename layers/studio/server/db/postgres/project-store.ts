@@ -149,10 +149,13 @@ export function createProjectStore(db: PostgresDb): ProjectStore {
 
     async purge(slug) {
       return db.transaction(async (tx) => {
-        const [row] = await tx.select({ slug: projects.slug }).from(projects).where(eq(projects.slug, slug))
+        const [row] = await tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, slug), isNotNull(projects.deletedAt)))
         if (!row)
           return false
         const subtree = await subtreeOf(tx, slug)
+        const parent = parentOf(slug)
+        const [liveParent] = parent ? await tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, parent), isNull(projects.deletedAt))) : []
+        await tx.update(decks).set({ project: liveParent ? parent : null }).where(and(inArray(decks.project, subtree), isNull(decks.deletedAt)))
         for (const deck of await tx.select({ slug: decks.slug }).from(decks).where(inArray(decks.project, subtree)))
           await purgeDeckRows(tx, deck.slug)
         await tx.delete(projectPermissions).where(inArray(projectPermissions.projectSlug, subtree))

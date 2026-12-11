@@ -209,6 +209,30 @@ describe.each(ADAPTERS)('project store, lifecycle and trash ($name)', (adapter) 
       expect(await db.rows.select('decks', { slug: 'a-x' })).toHaveLength(1)
     })
 
+    it('purge refuses a live folder, and moves a live deck of a purged subfolder to its folder', async () => {
+      const { a, b } = await tree()
+      expect(await store().purge(b)).toBe(false)
+      expect(await store().purge(a)).toBe(false)
+      expect(await store().isLive(b)).toBe(true)
+
+      await store().softDelete(b)
+      await meta().restore('in-b')
+      expect(await store().purge(b)).toBe(true)
+
+      expect(await db.rows.select('projects', { slug: b })).toEqual([])
+      expect((await db.rows.select('decks', { slug: 'in-b' }))[0]).toMatchObject({ project: a, deletedAt: null })
+    })
+
+    it('purge of a folder moves a deck restored on its own out of any folder', async () => {
+      const { a } = await tree()
+      await store().softDelete(a)
+      await meta().restore('in-b')
+      expect(await store().purge(a)).toBe(true)
+
+      expect((await db.rows.select('decks', { slug: 'in-b' }))[0]).toMatchObject({ project: null, deletedAt: null })
+      expect(await db.rows.select('decks', { slug: 'in-a' })).toEqual([])
+    })
+
     it('rename of a folder rewrites its subfolders, a trashed one included, their decks and its grants', async () => {
       const { a, b } = await tree()
       const trashed = await store().create({ title: 'Vieux', parent: a })

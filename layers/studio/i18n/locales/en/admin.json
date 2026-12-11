@@ -51,7 +51,7 @@
       "subfolders": "Subfolders: {names} | Subfolder: {names} | Subfolders: {names}",
       "purgeConfirmTitle": "Delete permanently?",
       "purgeIrreversible": "This action cannot be undone",
-      "purgeFolderDescription": "The folder and all its presentations (drafts, versions, shares) will be erased for good.",
+      "purgeFolderDescription": "The folder and its trashed presentations (drafts, versions, shares) will be erased for good. A presentation restored in the meantime moves out of this folder.",
       "purgeDeckDescription": "The draft, published versions, settings and shares will be erased for good.",
       "folderRestored": "Folder restored",
       "deckRestored": "Presentation restored",

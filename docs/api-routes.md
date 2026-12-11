@@ -70,7 +70,7 @@ A folder is named by its path, `folder` or `folder/subfolder`. In a route, `:slu
 | `POST /api/admin/trash/decks/:slug/restore` | privileged | Restore a deck |
 | `POST /api/admin/trash/projects/:slug/restore` | privileged | Restore a folder and its subtree, the subfolders and decks trashed before it included; a `409` refuses a subfolder whose folder is in the trash |
 | `DELETE /api/admin/trash/decks/:slug` | owner | Erase a deck permanently: grants, aliases, draft, versions |
-| `DELETE /api/admin/trash/projects/:slug` | owner | Erase a folder, its subfolders and every deck they hold |
+| `DELETE /api/admin/trash/projects/:slug` | owner | Erase a trashed folder, its subfolders and their trashed decks; a deck restored on its own moves to the parent folder, or out of any folder |
 
 ## Sharing
 
