@@ -79,6 +79,11 @@ const FRONTMATTER_FORMS = {
     reach: 'narrow',
     announced: '2026-12-03',
   },
+  unlisted: {
+    description: { fr: 'Sans effet : une présentation publique figure dans le catalogue ; pour la cacher, passez-la en privée ou mettez-lui un mot de passe.', en: 'No effect: a public deck is in the catalog; to hide it, make it private or give it a password.' },
+    reach: 'narrow',
+    announced: '2026-12-11',
+  },
 } satisfies Record<string, KeyForm>
 
 type FrontmatterFormId = keyof typeof FRONTMATTER_FORMS
