@@ -39,7 +39,6 @@ const CLOSED_TEXT = `---
 title: Fermé
 status: private
 project: autre
-unlisted: false
 ---
 
 # Contenu
@@ -47,7 +46,7 @@ unlisted: false
 
 async function axes() {
   const [row] = await testRows().select('decks', { slug: 'deck' })
-  return { status: row!.status, unlisted: row!.unlisted, accessPasswordHash: row!.accessPasswordHash, project: row!.project, managed: row!.managed }
+  return { status: row!.status, accessPasswordHash: row!.accessPasswordHash, project: row!.project, managed: row!.managed }
 }
 const listedTo = async (event: Parameters<typeof listVisiblePresentations>[0]) => (await listVisiblePresentations(event)).some(deck => deck.slug === 'deck')
 
@@ -76,17 +75,17 @@ describe('the first publication of a row that is not managed and has no publishe
   it('by a collaborator with an editor grant on the deck, keeps the deck private and its folder', async () => {
     await usePermissionStore().set('deck', 10, 'editor', 'boss')
     await publishDeck(collab(slug))
-    expect(await axes()).toEqual({ status: 'private', unlisted: false, accessPasswordHash: null, project: null, managed: true })
+    expect(await axes()).toEqual({ status: 'private', accessPasswordHash: null, project: null, managed: true })
   })
 
   it('by an account with the editor role, takes the access axes of the text', async () => {
     await publishDeck(editor(slug))
-    expect(await axes()).toEqual({ status: 'public', unlisted: false, accessPasswordHash: null, project: 'autre', managed: true })
+    expect(await axes()).toEqual({ status: 'public', accessPasswordHash: null, project: 'autre', managed: true })
   })
 
   it('by the content token, takes the access axes of the text', async () => {
     await publishDeck(contentToken(slug))
-    expect(await axes()).toEqual({ status: 'public', unlisted: false, accessPasswordHash: null, project: 'autre', managed: true })
+    expect(await axes()).toEqual({ status: 'public', accessPasswordHash: null, project: 'autre', managed: true })
   })
 })
 
@@ -95,19 +94,19 @@ describe('a publication of a row that is not managed and has a published version
     await saveDraft(editor({ ...slug, body: { raw: PUBLISHED_TEXT } }))
     await publishDeck(editor(slug))
     // As the migration 0002 of SQLite leaves a row published before it: the
-    // access comes from the published text, the folder and the catalog from the columns.
-    await testRows().update('decks', { managed: false, status: 'private', accessPasswordHash: null, project: 'equipe', unlisted: true }, { slug: 'deck' })
+    // access comes from the published text, the folder from the columns.
+    await testRows().update('decks', { managed: false, status: 'private', accessPasswordHash: null, project: 'equipe' }, { slug: 'deck' })
     await saveDraft(editor({ ...slug, body: { raw: CLOSED_TEXT } }))
     await useProjectPermissionStore().set('equipe', 10, 'editor', 'boss')
     expect(await gateOptionsOf('deck')).toMatchObject({ status: 'public', storedHash: 'hash-of-the-published-text' })
     expect(await loadDeck(editor(slug))).toMatchObject({ status: 'public' })
   })
 
-  it('by a collaborator with an editor grant on the folder, keeps its access, its folder and its unlisted', async () => {
+  it('by a collaborator with an editor grant on the folder, keeps its access and its folder', async () => {
     await publishDeck(collab(slug))
     expect(await gateOptionsOf('deck')).toMatchObject({ status: 'public', storedHash: 'hash-of-the-published-text' })
     expect(await loadDeck(editor(slug))).toMatchObject({ status: 'public' })
-    expect(await axes()).toEqual({ status: 'public', unlisted: true, accessPasswordHash: 'hash-of-the-published-text', project: 'equipe', managed: true })
+    expect(await axes()).toEqual({ status: 'public', accessPasswordHash: 'hash-of-the-published-text', project: 'equipe', managed: true })
     expect(await useGrants().get('deck', 10)).toBe('editor')
     expect(await listedTo(collab())).toBe(true)
     expect(await listedTo(editor())).toBe(true)
@@ -117,6 +116,6 @@ describe('a publication of a row that is not managed and has a published version
   it('by an account with the editor role, takes the access axes of the new text', async () => {
     await publishDeck(editor(slug))
     expect(await gateOptionsOf('deck')).toMatchObject({ status: 'private', storedHash: undefined })
-    expect(await axes()).toEqual({ status: 'private', unlisted: false, accessPasswordHash: null, project: 'autre', managed: true })
+    expect(await axes()).toEqual({ status: 'private', accessPasswordHash: null, project: 'autre', managed: true })
   })
 })

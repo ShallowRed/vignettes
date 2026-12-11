@@ -9,7 +9,6 @@
  *   node scripts/content-push.ts <slug> --apply             # write
  *   node scripts/content-push.ts <slug> --staging           # target the staging instance
  *   node scripts/content-push.ts <slug> --content=examples # read another content directory
- *   node scripts/content-push.ts <slug> --unlisted         # create it outside the catalog
  *   node scripts/content-push.ts <slug> --folder=<path>    # create it in this folder or subfolder of the instance
  *
  * The instance decides per slug (`server/utils/content-push.ts`): a deck it
@@ -38,7 +37,6 @@ import { callInstance, instanceFromEnv } from './lib/instance.ts'
 const args = process.argv.slice(2)
 const APPLY = args.includes('--apply')
 const STAGING = args.includes('--staging')
-const UNLISTED = args.includes('--unlisted')
 const FOLDER = args.find(a => a.startsWith('--folder='))?.slice(9) || undefined
 const slugs = (args.find(a => !a.startsWith('--')) ?? '').split(',').map(s => s.trim()).filter(Boolean)
 if (slugs.length === 0) {
@@ -67,7 +65,7 @@ function readStub(slug: string): PushedStub {
   const path = [join(CONTENT_DIR, `${slug}.md`), join(CONTENT_DIR, 'archived', `${slug}.md`)].find(existsSync)
   if (!path)
     throw new Error(`${slug} : aucun stub presentations/${slug}.md`)
-  return { slug, raw: readFileSync(path, 'utf8'), registry: registryOf(slug), unlisted: UNLISTED }
+  return { slug, raw: readFileSync(path, 'utf8'), registry: registryOf(slug) }
 }
 
 console.log(`cible   : ${instance.url}`)

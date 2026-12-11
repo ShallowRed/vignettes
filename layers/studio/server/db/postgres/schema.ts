@@ -23,7 +23,6 @@ export const decks = pgTable('decks', {
   theme: text('theme'),
   accessPasswordHash: text('access_password_hash'),
   frozenBundle: text('frozen_bundle'),
-  unlisted: boolean('unlisted').notNull().default(false),
   family: text('family'),
   variantLabel: text('variant_label'),
   supersededBy: text('superseded_by'),

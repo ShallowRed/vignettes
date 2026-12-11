@@ -93,7 +93,6 @@ const catalog = {
     ...(r.project ? { project: r.project } : {}),
     ...(r.theme ? { theme: r.theme } : {}),
     ...(r.frozenBundle ? { frozenBundle: r.frozenBundle } : {}),
-    ...(r.unlisted ? { unlisted: true } : {}),
     ...(r.family ? { family: r.family } : {}),
     ...(r.variantLabel ? { variantLabel: r.variantLabel } : {}),
     ...(r.supersededBy ? { supersededBy: r.supersededBy } : {}),

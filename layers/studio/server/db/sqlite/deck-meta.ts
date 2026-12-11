@@ -37,7 +37,6 @@ export function createDeckMeta(db: Db): DeckMetaStore {
       alias: row.alias ?? undefined,
       frozenBundle: row.frozenBundle ?? undefined,
       accessPasswordHash: row.accessPasswordHash ?? undefined,
-      unlisted: row.unlisted,
       family: row.family ?? undefined,
       variantLabel: row.variantLabel ?? undefined,
       supersededBy: row.supersededBy ?? undefined,

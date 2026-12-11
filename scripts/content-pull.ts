@@ -13,7 +13,7 @@
  *   node scripts/content-pull.ts <slug> --db=/path/to.db    # target a local SQLite file
  *
  * Per slug: the row's catalog axes (title, status, project, theme, alias,
- * lifecycle, frozen bundle, unlisted) and the published markdown come over; a
+ * lifecycle, frozen bundle) and the published markdown come over; a
  * deck the local database already owns gets a new published version and its
  * axes follow the remote, a trashed local deck is refused, an identical text is
  * a no-op. The access password never travels: a semi-private deck lands

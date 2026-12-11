@@ -12,7 +12,6 @@ const BodySchema = z.object({
     slug: DeckSlugSchema,
     raw: z.string().min(1),
     registry: z.object({ alias: DeckSlugSchema }).nullable(),
-    unlisted: z.boolean(),
   })).min(1),
   apply: z.boolean(),
   folder: z.string().min(1).optional(),

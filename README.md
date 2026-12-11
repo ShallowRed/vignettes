@@ -20,7 +20,7 @@ The interface is available in French and English. The code, the packages and thi
 - **Catalog**: decks grouped in project folders, filtered by status and project, with a trash for reversible deletion.
 - **Editor**: a CodeMirror editor with a live preview, real-time collaboration (Yjs over Hocuspocus), image paste and drop, and a draft that stays separate from what readers see.
 - **Publishing**: publishing a draft creates a new immutable version; the catalog shows which decks have unpublished changes; `?draft` previews the draft on the deck page.
-- **Access control**: four global roles (anonymous, viewer, editor, owner), three publication statuses (public, private, semi-private with a password) and an unlisted flag that keeps a deck out of the catalog, per-deck and per-project grants for collaborators, and pre-provisioned invitations by GitHub or Google handle.
+- **Access control**: four global roles (anonymous, viewer, editor, owner), three publication statuses (public, private, semi-private with a password), a public catalog that lists every public deck, per-deck and per-project grants for collaborators, and pre-provisioned invitations by GitHub or Google handle.
 - **Themes**: reveal.js themes compiled from SCSS on an engine package, with a DSFR base (the French state design system) that carries the palette and the typography and is made to be extended, a minimal theme, and a tenant's own brands shipped next to its decks; each deck picks its theme in its frontmatter.
 - **Slide components**: columns, quotes, images with lightbox, media layouts, live Storybook embeds, Mermaid diagrams, JSON tours, speaker notes, fragments, and more.
 - **Print**: any deck exports to PDF through reveal.js print mode.
@@ -101,7 +101,7 @@ The database is the only runtime source of content. Each deck has a draft (a Yjs
 | `mise run content:plan` | What an import would do, without writing |
 | `mise run content:import` | Import the stubs the database does not own yet |
 | `mise run content:republish -- <slug>` | New published version from the stub, access rules untouched |
-| `mise run content:push -- <slug> --apply` | Same, on a deployed instance with its content token; `--content <dir>` reads another content directory, `--unlisted` keeps the deck out of the catalog, `--folder <path>` creates it in a folder or a subfolder of the instance, `folder/subfolder` |
+| `mise run content:push -- <slug> --apply` | Same, on a deployed instance with its content token; `--content <dir>` reads another content directory, `--folder <path>` creates it in a folder or a subfolder of the instance, `folder/subfolder` |
 | `mise run content:pull -- <slug> --apply` | The reverse: bring the published version of a deck from a deployed instance into the local database, for a deck that only exists there, before rebuilding its frozen bundle |
 | `mise run theme:rename -- <from> <to> --apply` | Rename the theme the decks of a deployed instance declare, in every published version, draft and snapshot; `--deck <slug>` limits it to named decks |
 | `mise run theme:push -- <name> --apply` | Publish a theme of the content space to the object storage the deployed instances serve it from |

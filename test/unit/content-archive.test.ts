@@ -8,12 +8,12 @@ describe.each(ADAPTERS)('content archive ($name)', (adapter) => {
   const archive = () => db.stores.archive
 
   it('reads every deck by slug, trashed ones included, with its served markdown', async () => {
-    await seedDeck(db.rows, 'zeta', { managed: true, unlisted: true, deletedAt: NOW })
+    await seedDeck(db.rows, 'zeta', { managed: true, deletedAt: NOW })
     await seedDeck(db.rows, 'alpha', { alias: 'a', family: 'f' })
     await db.stores.content.writer.save({ slug: 'alpha', raw: '# alpha', actor: 'ana', accessFromText: true })
     expect(await archive().decks()).toMatchObject([
       { slug: 'alpha', alias: 'a', family: 'f', managed: true, trashed: false, raw: '# alpha' },
-      { slug: 'zeta', unlisted: true, managed: true, trashed: true, raw: null },
+      { slug: 'zeta', managed: true, trashed: true, raw: null },
     ])
   })
 
@@ -38,7 +38,7 @@ describe.each(ADAPTERS)('content archive ($name)', (adapter) => {
     await archive().apply([
       { kind: 'project', project: { slug: 'p', title: 'P', order: 1, color: '#000' } },
       { kind: 'project', project: { slug: 'q', title: 'Q', order: 2, color: null } },
-      { kind: 'deck', slug: 'd', axes: { title: 'D', status: 'public', project: 'p', unlisted: true } },
+      { kind: 'deck', slug: 'd', axes: { title: 'D', status: 'public', project: 'p' } },
       { kind: 'version', slug: 'd', raw: '# d' },
       { kind: 'alias', alias: 'old/d', slug: 'd' },
       { kind: 'alias', alias: 'old/d', slug: 'd' },
@@ -47,7 +47,7 @@ describe.each(ADAPTERS)('content archive ($name)', (adapter) => {
     expect(await db.rows.select('projects', { slug: 'p' })).toMatchObject([{ title: 'P', order: 1, color: '#000', icon: 'star', createdAt: NOW, updatedAt: AT }])
     expect(await db.rows.select('projects', { slug: 'q' })).toMatchObject([{ title: 'Q', createdAt: AT }])
     const [deck] = await db.rows.select('decks', { slug: 'd' })
-    expect(deck).toMatchObject({ title: 'D', status: 'public', project: 'p', unlisted: true, managed: true, createdAt: AT, updatedAt: AT })
+    expect(deck).toMatchObject({ title: 'D', status: 'public', project: 'p', managed: true, createdAt: AT, updatedAt: AT })
     const [version] = await db.rows.select('deckVersions', { deckSlug: 'd' })
     expect(version).toMatchObject({ raw: '# d', publishedBy: 'content-import', publishedAt: AT })
     expect(deck!.publishedVersionId).toBe(version!.id)

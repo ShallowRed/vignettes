@@ -13,8 +13,6 @@ export interface PushedStub {
   raw: string
   /** The alias the `registry.yml` entry gives the deck. */
   registry: { alias: string } | null
-  /** Create the deck outside the catalog, whatever its frontmatter says. */
-  unlisted: boolean
 }
 
 export type PushAction = 'create' | 'republish' | 'identical' | 'trashed' | 'frozen'
@@ -71,7 +69,7 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
   const refused: Record<string, PublicationProblem[]> = {}
 
   for (const stub of stubs) {
-    const { slug, registry, unlisted } = stub
+    const { slug, registry } = stub
     // A text that already names the folder stays as written, so pushing it again is a no-op.
     const raw = folder && splitFrontmatter(stub.raw).data.project !== folder ? inFolder(stub.raw, folder) : stub.raw
     const meta = splitFrontmatter(raw).data as Record<string, unknown>
@@ -104,7 +102,7 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
       republished.push({ slug, previous: row!.raw, raw })
 
     const axes: ArchivedDeckAxes = action === 'create'
-      ? { title: title ?? slug, status: resolveDeckStatus(raw), lifecycle: 'live', project, theme, accessPasswordHash: accessPassword, unlisted: Boolean(meta.unlisted) || unlisted }
+      ? { title: title ?? slug, status: resolveDeckStatus(raw), lifecycle: 'live', project, theme, accessPasswordHash: accessPassword }
       : { ...(title !== null && { title }), ...(theme !== null && { theme }) }
     if (registry) {
       const frozenBundle = row?.frozenBundle ?? undefined

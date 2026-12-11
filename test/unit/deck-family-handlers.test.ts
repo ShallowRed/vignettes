@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { listVisiblePresentations } from '../../layers/studio/server/utils/catalog'
 import { useDraftStore, writeDraftText } from '../../layers/studio/server/utils/collab'
 import { useStores } from '../../layers/studio/server/utils/db'
 import { hashAccessPassword } from '../../layers/studio/server/utils/password'
@@ -89,6 +90,13 @@ describe('the alias and the lifecycle of PATCH /api/admin/decks/:slug', () => {
   })
 })
 
+describe('the unlisted field of PATCH /api/admin/decks/:slug', () => {
+  it('accepts and ignores it: the public deck stays in the public catalog', async () => {
+    await expect(patch('talk', { unlisted: true, alias: 'talk-v2' })).resolves.toMatchObject({ alias: 'talk-v2', status: 'public' })
+    expect((await listVisiblePresentations(anon())).map(deck => deck.slug)).toContain('talk')
+  })
+})
+
 describe('the folder of PATCH /api/admin/decks/:slug', () => {
   it('refuses a move to a folder that does not exist', async () => {
     await expect(patch('talk', { project: 'nowhere' })).rejects.toMatchObject({ statusCode: 400 })
@@ -143,9 +151,9 @@ describe('copying a deck (POST /api/presentations/:slug/duplicate)', () => {
 
   it('gives an account without a global role a private copy, which an owner or an editor opens', async () => {
     await useProjectPermissionStore().set('client', 10, 'editor', 'boss')
-    await useDeckMeta().update('talk', { unlisted: true, accessPasswordHash: await hashAccessPassword('open-sesame') })
+    await useDeckMeta().update('talk', { accessPasswordHash: await hashAccessPassword('open-sesame') })
     const created = await duplicate(asUser(10, 'vi', { params: { slug: 'talk' }, body: { slug: 'talk-vi', mode: 'variant' } }))
-    expect(created).toMatchObject({ slug: 'talk-vi', status: 'private', unlisted: false, project: 'client' })
+    expect(created).toMatchObject({ slug: 'talk-vi', status: 'private', project: 'client' })
     expect((await useDeckMeta().get('talk-vi'))?.accessPasswordHash).toBeUndefined()
   })
 

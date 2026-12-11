@@ -58,7 +58,7 @@ describe('collab document hooks', () => {
     await expect(load('Not a slug!')).rejects.toMatchObject({ reason: 'deck-not-found' })
     const at = new Date()
     await useContentArchive().apply([
-      { kind: 'deck', slug: 'long', axes: { title: 'Long', status: 'private', lifecycle: 'live', project: null, theme: null, accessPasswordHash: null, unlisted: false } },
+      { kind: 'deck', slug: 'long', axes: { title: 'Long', status: 'private', lifecycle: 'live', project: null, theme: null, accessPasswordHash: null } },
       { kind: 'version', slug: 'long', raw: 'x'.repeat(MAX_DECK_LENGTH + 1) },
     ], { by: 'content-push', at })
     await expect(load('long')).rejects.toMatchObject({ reason: 'deck-too-long' })

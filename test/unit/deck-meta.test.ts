@@ -51,9 +51,9 @@ describe.each(ADAPTERS)('deck meta ($name)', (adapter) => {
   it('update makes the row managed, creating or patching it', async () => {
     const created = await meta().update('fresh', { status: 'public', alias: 'fresh-alias' })
     expect(created).toMatchObject({ slug: 'fresh', status: 'public', alias: 'fresh-alias', managed: true })
-    const patched = await meta().update('fresh', { title: 'Fresh', unlisted: true })
+    const patched = await meta().update('fresh', { title: 'Fresh' })
     // A partial patch leaves earlier fields intact.
-    expect(patched).toMatchObject({ title: 'Fresh', status: 'public', alias: 'fresh-alias', unlisted: true })
+    expect(patched).toMatchObject({ title: 'Fresh', status: 'public', alias: 'fresh-alias' })
   })
 
   // The write guards (`assertCanEditDeck`, the collab upgrade) reject a trashed

@@ -606,7 +606,7 @@ test.describe('the publication route', () => {
       headers: { 'authorization': `Bearer ${CONTENT_TOKEN}`, 'host': SERVERS.first.host, 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
-    const created = await call('POST', '/api/content/push', { stubs: [{ slug, raw: deck('Refused', 'Text'), registry: null, unlisted: false }], apply: true })
+    const created = await call('POST', '/api/content/push', { stubs: [{ slug, raw: deck('Refused', 'Text'), registry: null }], apply: true })
     expect(created.status).toBe(200)
     const draft = deck('Refused', '::JsonTour{image="javascript:alert(1)"}\n```json\n{}\n```\n::\n\n::Chart\n---\nalt: A\nmarks: [{ mark: barX, x: b, y: a }]\n---\n```csv\na,b\nx\n```\n::')
     expect((await call('PUT', `/api/presentations/${slug}`, { raw: draft })).status).toBe(200)
@@ -625,7 +625,7 @@ test.describe('the publication route', () => {
       headers: { 'authorization': `Bearer ${CONTENT_TOKEN}`, 'host': SERVERS.first.host, 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
-    expect((await call('POST', '/api/content/push', { stubs: [{ slug, raw: deck('Story', 'Text'), registry: null, unlisted: false }], apply: true })).status).toBe(200)
+    expect((await call('POST', '/api/content/push', { stubs: [{ slug, raw: deck('Story', 'Text'), registry: null }], apply: true })).status).toBe(200)
     expect((await call('PUT', `/api/presentations/${slug}`, { raw: deck('Story', ':layout{media="behind" src="story:a--b"}\n\nText') })).status).toBe(200)
     const refused = await call('POST', `/api/presentations/${slug}/publish`)
     expect(refused.status).toBe(400)

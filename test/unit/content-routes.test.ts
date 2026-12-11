@@ -3,6 +3,7 @@ import process from 'node:process'
 import { MAX_DECK_LENGTH } from '@vignettes/core/deck'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
+import { listVisiblePresentations } from '../../layers/studio/server/utils/catalog'
 import { hasRoom, useCollabServer, useDraftStore, useSnapshotStore, writeDraftText } from '../../layers/studio/server/utils/collab'
 import { useStores } from '../../layers/studio/server/utils/db'
 import { useMediaIndex, useProjectStore } from '../../layers/studio/server/utils/sources'
@@ -19,7 +20,7 @@ const { default: pull } = await import('../../layers/studio/server/api/content/d
 const { default: renameTheme } = await import('../../layers/studio/server/api/content/theme-rename.post')
 
 const token = (over: Record<string, unknown>) => anon({ headers: { authorization: 'Bearer secret-token' }, ...over })
-const stub = (slug: string, raw: string, over: Record<string, unknown> = {}) => ({ slug, raw, registry: null, unlisted: false, ...over })
+const stub = (slug: string, raw: string, over: Record<string, unknown> = {}) => ({ slug, raw, registry: null, ...over })
 // Texts that publish: a deck without a title holds an error, which a push refuses.
 const V1 = '---\ntitle: V\n---\n\n# v1'
 const V2 = '---\ntitle: V\n---\n\n# v2'
@@ -40,6 +41,14 @@ describe('the content routes', () => {
     await expect(pull(anon({ query: { slugs: 'deck' } }))).rejects.toMatchObject({ statusCode: 401 })
     await seedAccount(7, 'viewer', 'viewer')
     await expect(pull(asUser(7, 'viewer', { query: { slugs: 'deck' } }))).rejects.toMatchObject({ statusCode: 403 })
+  })
+
+  it('push ignores the unlisted key and field: a public deck it creates is in the public catalog', async () => {
+    const raw = '---\ntitle: Hidden\nstatus: public\nunlisted: true\n---\n\n# One'
+    await expect(push(token({ body: { stubs: [stub('hidden', raw, { unlisted: true })], apply: true } })))
+      .resolves
+      .toEqual([{ slug: 'hidden', action: 'create', folderMissing: null }])
+    expect((await listVisiblePresentations(anon())).map(deck => deck.slug)).toContain('hidden')
   })
 
   it('push plans, then creates a deck from its frontmatter and the registry', async () => {

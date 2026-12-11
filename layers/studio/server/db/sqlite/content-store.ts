@@ -53,7 +53,6 @@ export function createDbContent(db: Db): DeckContent {
 
         const current = db.select({
           status: decks.status,
-          unlisted: decks.unlisted,
           accessPasswordHash: decks.accessPasswordHash,
           project: decks.project,
           managed: decks.managed,

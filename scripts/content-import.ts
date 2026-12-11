@@ -25,10 +25,9 @@
  *
  * `--republish=<slug>[,<slug>]` takes the listed decks back from their stub even
  * when the database owns them: a new published version is written from the
- * file and the row's title and theme follow it; status, unlisted, password and
- * project stay as the database has them, like a publish from the editor. The
- * draft of a deck that gets a new version follows it when it held the replaced
- * one.
+ * file and the row's title and theme follow it; status, password and project
+ * stay as the database has them, like a publish from the editor. The draft of
+ * a deck that gets a new version follows it when it held the replaced one.
  */
 
 import type { ArchiveWrite } from '../layers/studio/server/db/ports.ts'
@@ -223,7 +222,6 @@ interface DeckPlan {
   alias: string | null
   frozenBundle: string | null
   accessPasswordHash: string | null
-  unlisted: boolean
   raw: string
   needsVersion: boolean
 }
@@ -287,7 +285,6 @@ for (const stub of stubs) {
     alias: reg?.alias ?? null,
     frozenBundle: reg?.frozenBundle ?? null,
     accessPasswordHash: (data.accessPassword as string) ?? null,
-    unlisted: Boolean(data.unlisted),
     raw,
     // Only publish a new version when the markdown actually changed.
     needsVersion: publishedRaw.get(stub.slug) !== raw,

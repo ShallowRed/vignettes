@@ -141,7 +141,7 @@ describe('saving a draft solo (PUT /api/presentations/:slug)', () => {
 
   it('creates the draft of a deck whose published version is past the limit', async () => {
     await useContentArchive().apply([
-      { kind: 'deck', slug: 'deck', axes: { title: 'Long', status: 'private', lifecycle: 'live', project: null, theme: null, accessPasswordHash: null, unlisted: false } },
+      { kind: 'deck', slug: 'deck', axes: { title: 'Long', status: 'private', lifecycle: 'live', project: null, theme: null, accessPasswordHash: null } },
       { kind: 'version', slug: 'deck', raw: 'x'.repeat(MAX_DECK_LENGTH + 1) },
     ], { by: 'content-push', at: new Date() })
     await expect(save('# short', null)).resolves.toMatchObject({ ok: true })

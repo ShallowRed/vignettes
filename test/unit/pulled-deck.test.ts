@@ -15,7 +15,6 @@ const deck: PublishedPulledDeck = {
   theme: 'dsfr',
   alias: 'bilan-2026',
   frozenBundle: null,
-  unlisted: false,
   raw: '---\ntitle: Bilan\n---\n\n# Bilan\n\nTexte publié, avec un espace final \n',
 }
 

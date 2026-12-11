@@ -66,7 +66,6 @@ export interface DeckMetaRecord {
   alias?: string
   frozenBundle?: string
   accessPasswordHash?: string
-  unlisted: boolean
   family?: string
   variantLabel?: string
   supersededBy?: string
@@ -79,7 +78,7 @@ export interface DeckMetaRecord {
  * `null` to clear the column, where the record reports them absent.
  */
 export type DeckMetaPatch = Partial<
-  Pick<DeckMetaRecord, 'title' | 'status' | 'lifecycle' | 'unlisted'>
+  Pick<DeckMetaRecord, 'title' | 'status' | 'lifecycle'>
   & Record<'project' | 'theme' | 'alias' | 'frozenBundle' | 'accessPasswordHash' | 'family' | 'variantLabel' | 'supersededBy', string | null>
 >
 
@@ -333,7 +332,6 @@ export interface ArchivedDeck {
   alias: string | null
   frozenBundle: string | null
   accessPasswordHash: string | null
-  unlisted: boolean
   family: string | null
   variantLabel: string | null
   supersededBy: string | null
@@ -351,7 +349,7 @@ export interface ArchivedProject {
 }
 
 /** The deck columns a script may write; a column left out keeps its value. */
-export type ArchivedDeckAxes = Partial<Pick<ArchivedDeck, 'title' | 'status' | 'lifecycle' | 'project' | 'theme' | 'alias' | 'frozenBundle' | 'accessPasswordHash' | 'unlisted'>>
+export type ArchivedDeckAxes = Partial<Pick<ArchivedDeck, 'title' | 'status' | 'lifecycle' | 'project' | 'theme' | 'alias' | 'frozenBundle' | 'accessPasswordHash'>>
 
 /**
  * One write of {@link ContentArchive.apply}. `project` creates the project or

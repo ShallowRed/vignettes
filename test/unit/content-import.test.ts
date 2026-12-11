@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createSqliteStores, migrateSqlite, openSqlite } from '../../layers/studio/server/db/sqlite/index'
+import { canList } from '../../layers/studio/shared/access/decide'
 import { markdownToYDocUpdate, yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
 
 const dir = mkdtempSync(join(tmpdir(), 'content-import-'))
@@ -62,6 +63,21 @@ describe('content import (scripts/content-import.ts)', () => {
     expect(output).toContain('brouillons mis à jour : gere, ancien')
     expect(yDocUpdateToMarkdown((await stores.drafts.load('gere'))!)).toBe(v2('Géré'))
     expect(yDocUpdateToMarkdown((await stores.drafts.load('ancien'))!)).toBe(v2('Ancien'))
+  })
+
+  it('imports a public deck whose frontmatter carries unlisted, and the public catalog lists it', async () => {
+    const content = join(dir, 'unlisted')
+    const db = join(dir, 'unlisted.db')
+    const sqlite = openSqlite(db)
+    migrateSqlite(sqlite)
+    mkdirSync(content)
+    writeFileSync(join(content, 'cache.md'), '---\ntitle: Cache\nstatus: public\nunlisted: true\n---\n\n# Cache\n')
+
+    execFileSync(process.execPath, ['scripts/content-import.ts', `--content=${content}`, `--db=${db}`, '--apply'], { encoding: 'utf8' })
+
+    const deck = await createSqliteStores(sqlite).deckMeta.get('cache')
+    expect(deck).toMatchObject({ status: 'public', lifecycle: 'live', managed: true })
+    expect(canList({ status: deck!.status, lifecycle: deck!.lifecycle, role: 'anonymous' })).toBe(true)
   })
 
   it('creates a subfolder whose parent the archive or the database holds', async () => {

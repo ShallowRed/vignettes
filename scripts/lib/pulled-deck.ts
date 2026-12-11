@@ -4,7 +4,7 @@ import { isDeckSlug } from '@vignettes/core/deck'
 import { callInstance } from './instance.ts'
 
 /** A deck as `GET /api/content/decks` gives it: its catalog axes and its published markdown. */
-export type PulledDeck = Pick<ArchivedDeck, 'slug' | 'title' | 'status' | 'lifecycle' | 'project' | 'theme' | 'alias' | 'frozenBundle' | 'unlisted' | 'raw'>
+export type PulledDeck = Pick<ArchivedDeck, 'slug' | 'title' | 'status' | 'lifecycle' | 'project' | 'theme' | 'alias' | 'frozenBundle' | 'raw'>
 
 /** A pulled deck that has a published version. */
 export type PublishedPulledDeck = PulledDeck & { raw: string }
@@ -45,7 +45,6 @@ export async function writePulledDeck(
         theme: deck.theme,
         alias: deck.alias,
         frozenBundle: deck.frozenBundle,
-        unlisted: deck.unlisted,
       },
     },
     { kind: 'version', slug: deck.slug, raw: deck.raw },

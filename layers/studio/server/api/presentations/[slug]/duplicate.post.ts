@@ -53,7 +53,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 409, statusMessage: `A deck "${body.slug}" already exists` })
 
   const family = body.mode === 'variant' ? source.family ?? source.title : source.family
-  const access = copyAccess({ status: source.status, unlisted: source.unlisted, accessPasswordHash: source.accessPasswordHash ?? null }, isPrivileged(actor.role))
+  const access = copyAccess({ status: source.status, accessPasswordHash: source.accessPasswordHash ?? null }, isPrivileged(actor.role))
   const created = await meta.update(body.slug, {
     title,
     ...access,
