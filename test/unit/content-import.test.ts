@@ -83,6 +83,7 @@ describe('content import (scripts/content-import.ts)', () => {
 
   it.each([
     ['orphan', 'x/y:\n  title: Y\n', 'son dossier parent "x"'],
+    ['prototype', 'toString/x:\n  title: X\n', 'son dossier parent "toString"'],
     ['deep', 'a/b/c:\n  title: C\na:\n  title: A\na/b:\n  title: B\n', 'dossier "a/b/c" : chemin refusé'],
   ])('refuses the whole archive with a folder %s', async (name, yml, message) => {
     const content = join(dir, name)

@@ -179,7 +179,7 @@ const refusedFolders = Object.keys(projectsYml).flatMap((path) => {
   if (!isFolderPath(path))
     return [`dossier "${path}" : chemin refusé, attendu dossier ou dossier/sous-dossier (lettres, chiffres, - et _)`]
   const parent = parentOf(path)
-  return parent && !(parent in projectsYml) && !existingProjects.has(parent)
+  return parent && !Object.hasOwn(projectsYml, parent) && !existingProjects.has(parent)
     ? [`dossier "${path}" : son dossier parent "${parent}" n'est ni dans projects.yml ni en base`]
     : []
 })
