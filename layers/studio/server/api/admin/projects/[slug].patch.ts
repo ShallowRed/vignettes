@@ -1,5 +1,5 @@
-import { isFolderPath, ProjectPatchSchema } from '#shared/projects'
-import { folderSegments, joinFolderPath, parentOf } from '@vignettes/core/deck'
+import { isFolderPath, ProjectPatchSchema, renamedSubfolderPath } from '#shared/projects'
+import { parentOf } from '@vignettes/core/deck'
 /**
  * PATCH /api/admin/projects/:slug: rename, recolor, reorder, or change the path
  * of a folder. Privileged only. `slug` is the new folder path, under the same
@@ -36,7 +36,7 @@ export default defineEventHandler(async (event) => {
     if (parentOf(nextSlug) !== parentOf(slug)) {
       throw createError({ statusCode: 400, statusMessage: 'A folder keeps its parent' })
     }
-    const renamedChildren = (await store.children(slug)).map(child => joinFolderPath(nextSlug, folderSegments(child)!.at(-1)!))
+    const renamedChildren = (await store.children(slug)).map(child => renamedSubfolderPath(child, nextSlug))
     for (const path of [nextSlug, ...renamedChildren]) {
       if (isReservedProjectSlug(path) || await store.slugExists(path))
         throw createError({ statusCode: 409, statusMessage: `Slug "${path}" is not available` })

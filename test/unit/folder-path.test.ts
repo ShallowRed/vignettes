@@ -1,6 +1,6 @@
 import { folderSegments, joinFolderPath, parentOf, rootFolderOf } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
-import { folderChoices, grantFolderOf, isFolderPath, isInSubtree } from '../../layers/studio/shared/projects/folders'
+import { folderChoices, grantFolderOf, isFolderPath, isInSubtree, renamedSubfolderPath } from '../../layers/studio/shared/projects/folders'
 import { project } from './helpers/fixtures'
 
 describe('folderSegments', () => {
@@ -58,6 +58,12 @@ describe('isInSubtree', () => {
     ['a_b/c', 'a', false],
   ])('%j in the subtree of %j: %s', (path, folder, expected) => {
     expect(isInSubtree(path, folder)).toBe(expected)
+  })
+})
+
+describe('renamedSubfolderPath', () => {
+  it('keeps the last segment of the subfolder under the new path of its folder', () => {
+    expect(renamedSubfolderPath('a/b', 'c')).toBe('c/b')
   })
 })
 

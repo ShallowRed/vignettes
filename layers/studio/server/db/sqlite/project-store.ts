@@ -1,8 +1,8 @@
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { ProjectStore } from '../ports.ts'
-import { folderSegments, joinFolderPath, parentOf } from '@vignettes/core/deck'
+import { joinFolderPath, parentOf } from '@vignettes/core/deck'
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
-import { folderFromRow } from '../../../shared/projects/folders.ts'
+import { folderFromRow, renamedSubfolderPath } from '../../../shared/projects/folders.ts'
 import { ParentFolderNotLiveError } from '../ports.ts'
 import { freeProjectSlug } from '../slugs.ts'
 import { purgeDeckRows } from './deck-meta.ts'
@@ -82,7 +82,7 @@ export function createProjectStore(db: Db): ProjectStore {
         const now = new Date()
         tx.insert(projects).values({ ...current, slug: newSlug, updatedAt: now }).run()
         for (const child of childrenOf(tx, oldSlug)) {
-          const renamed = joinFolderPath(newSlug, folderSegments(child)!.at(-1)!)
+          const renamed = renamedSubfolderPath(child, newSlug)
           tx.update(projects).set({ slug: renamed, updatedAt: now }).where(eq(projects.slug, child)).run()
           tx.update(decks).set({ project: renamed }).where(eq(decks.project, child)).run()
         }

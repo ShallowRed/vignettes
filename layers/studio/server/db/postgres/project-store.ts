@@ -1,8 +1,8 @@
 import type { ProjectStore } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
-import { folderSegments, joinFolderPath, parentOf } from '@vignettes/core/deck'
+import { joinFolderPath, parentOf } from '@vignettes/core/deck'
 import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
-import { folderFromRow } from '../../../shared/projects/folders.ts'
+import { folderFromRow, renamedSubfolderPath } from '../../../shared/projects/folders.ts'
 import { ParentFolderNotLiveError } from '../ports.ts'
 import { freeProjectSlug } from '../slugs.ts'
 import { purgeDeckRows } from './deck-meta.ts'
@@ -78,7 +78,7 @@ export function createProjectStore(db: PostgresDb): ProjectStore {
         const now = new Date()
         const [row] = await tx.insert(projects).values({ ...current, slug: newSlug, updatedAt: now }).returning()
         for (const child of await childrenOf(tx, oldSlug)) {
-          const renamed = joinFolderPath(newSlug, folderSegments(child)!.at(-1)!)
+          const renamed = renamedSubfolderPath(child, newSlug)
           await tx.update(projects).set({ slug: renamed, updatedAt: now }).where(eq(projects.slug, child))
           await tx.update(decks).set({ project: renamed }).where(eq(decks.project, child))
         }

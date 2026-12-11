@@ -1,5 +1,5 @@
 import type { Project } from './schema'
-import { folderSegments, parentOf, rootFolderOf } from '@vignettes/core/deck'
+import { folderSegments, joinFolderPath, parentOf, rootFolderOf } from '@vignettes/core/deck'
 
 /** A folder holds subfolders, which hold decks: a folder path has one or two segments. */
 export const MAX_FOLDER_DEPTH = 2
@@ -38,6 +38,11 @@ export function folderFromRow(row: { slug: string, title: string, order: number,
 /** The last segment of a folder path: the subfolder of `folder/subfolder`, or the path itself when it is not a folder path. */
 export function lastFolderSegment(path: string): string {
   return folderSegments(path)?.at(-1) ?? path
+}
+
+/** The path a subfolder takes when its folder moves to `newParent`: the same last segment under the new path. */
+export function renamedSubfolderPath(child: string, newParent: string): string {
+  return joinFolderPath(newParent, lastFolderSegment(child))
 }
 
 /** The name of a folder for a reader: `Folder / Subfolder` for a subfolder, its title for a top-level folder. */
