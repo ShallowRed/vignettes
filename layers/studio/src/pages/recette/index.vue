@@ -81,7 +81,6 @@ const blocks = computed<Block[]>(() => {
       step('anonymous', 'password', 'deckPassword', '/slides/recette-mdp', { password: RECETTE_PASSWORD }),
       step('anonymous', 'passwordReload', 'deckPasswordReload', '/slides/recette-mdp'),
       step('anonymous', 'private', 'deckPrivate', '/slides/recette-privee'),
-      step('anonymous', 'unlisted', 'deckUnlisted', '/slides/recette-non-listee'),
       step('anonymous', 'trashed', 'deckTrashed', '/slides/recette-corbeille'),
       step('anonymous', 'imagePublic', 'imagePublic', images['recette-public']),
       step('anonymous', 'imagePrivate', 'imagePrivate', images['recette-privee']),

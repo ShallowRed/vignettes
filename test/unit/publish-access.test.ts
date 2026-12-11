@@ -111,7 +111,7 @@ describe('a publication of a row that is not managed and has a published version
     expect(await useGrants().get('deck', 10)).toBe('editor')
     expect(await listedTo(collab())).toBe(true)
     expect(await listedTo(editor())).toBe(true)
-    expect(await listedTo(anon())).toBe(false)
+    expect(await listedTo(anon())).toBe(true)
   })
 
   it('by an account with the editor role, takes the access axes of the new text', async () => {

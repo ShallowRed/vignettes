@@ -232,10 +232,6 @@ function clearSelection() {
         <div class="flex items-center gap-2 min-w-48 max-sm:min-w-0">
           <span class="font-medium text-highlighted max-sm:line-clamp-2">{{ row.original.title }}</span>
           <span
-            v-if="row.original.unlisted"
-            class="text-xs text-muted"
-          >{{ t('catalog.deck.unlisted') }}</span>
-          <span
             v-if="admin && row.original.published === false"
             class="text-xs text-muted"
           >{{ t('catalog.deck.unpublished') }}</span>

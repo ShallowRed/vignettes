@@ -71,9 +71,7 @@
       "saveFailed": "Saving failed",
       "passwordMissing": "Type a password.",
       "title": "Settings",
-      "sharingTitle": "Sharing",
-      "listed": "Listed in the catalog",
-      "listedHint": "Otherwise, only the people who have the link find it."
+      "sharingTitle": "Sharing"
     },
     "delete": {
       "title": "Move to trash?",

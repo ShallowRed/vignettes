@@ -49,7 +49,6 @@ const NONE = '__none__'
 
 const state = reactive({
   status: 'private' as PublicationStatus,
-  unlisted: false,
   project: NONE,
   alias: '',
   family: '',
@@ -65,7 +64,6 @@ watch(open, (now) => {
   if (now) {
     Object.assign(state, {
       status: props.item.status,
-      unlisted: props.item.unlisted ?? false,
       project: props.item.project ?? NONE,
       alias: props.item.alias ?? '',
       family: props.item.family ?? '',
@@ -149,7 +147,6 @@ const { mutate: save, isLoading: saving } = useMutation({
     const changedStatus = state.status !== props.item.status ? state.status : null
     return deckApi.updateMeta($fetch, props.item.slug, {
       status: state.status,
-      unlisted: state.unlisted,
       project: state.project === NONE ? null : state.project,
       alias: aliasOf(state.alias) || null,
       family: state.family.trim() || null,
@@ -296,21 +293,6 @@ const audience = computed(() => {
                   <span class="text-sm text-dimmed">/p/</span>
                 </template>
               </UInput>
-            </div>
-            <div class="settings__row">
-              <div>
-                <p class="settings__label">
-                  {{ t('deck.meta.listed') }}
-                </p>
-                <p class="settings__hint">
-                  {{ t('deck.meta.listedHint') }}
-                </p>
-              </div>
-              <USwitch
-                :model-value="!state.unlisted"
-                :aria-label="t('deck.meta.listed')"
-                @update:model-value="state.unlisted = !$event"
-              />
             </div>
           </div>
         </template>

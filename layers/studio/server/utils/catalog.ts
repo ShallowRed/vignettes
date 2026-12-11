@@ -169,7 +169,6 @@ export async function listVisiblePresentations(event: H3Event): Promise<Presenta
       status: deck.status,
       filename: `${deck.slug}.md`,
       project: deck.project,
-      unlisted: deck.unlisted,
       alias: deck.alias,
       lifecycle: deck.lifecycle,
       family: deck.family,
@@ -192,7 +191,6 @@ export async function listVisiblePresentations(event: H3Event): Promise<Presenta
       lifecycle: p.lifecycle,
       role: actor.role,
       grant: grants.get(p.slug),
-      unlisted: p.unlisted,
     }))
 }
 

@@ -169,7 +169,7 @@ describe('seed', () => {
     const first = await seed(asUser(1, 'boss'))
     const again = await seed(asUser(1, 'boss'))
     expect(again).toEqual(first)
-    expect(first).toMatchObject({ folders: 2, decks: 9, accounts: 6 })
+    expect(first).toMatchObject({ folders: 2, decks: 8, accounts: 6 })
     expect(await useDeckMeta().get('mine')).not.toBeNull()
 
     const grants = useGrants()
@@ -181,7 +181,6 @@ describe('seed', () => {
 
     expect(await useDeckMeta().isTrashed('recette-corbeille')).toBe(true)
     expect(await useDeckMeta().get('recette-brouillon')).toMatchObject({ managed: true, published: false })
-    expect(await useDeckMeta().get('recette-non-listee')).toMatchObject({ status: 'public', unlisted: true })
 
     const accounts = await useUserStore().list()
     expect(accounts.find(a => a.login === RECETTE_INVITED_HANDLE)).toMatchObject({ invited: true })
