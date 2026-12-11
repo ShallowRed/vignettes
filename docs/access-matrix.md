@@ -7,21 +7,20 @@ Who can open what, and who sees what in the catalog. The pure decision lives in 
 1. **Deck in the trash?** (`decks.deleted_at`): 404 everywhere, read and write alike (`isTrashed` in the edit guards and the collab upgrade).
 2. **`managed` row?** The database is the truth for the access axes. Otherwise (a deck never published nor edited by an admin), the frontmatter decides. A publication makes the row managed, with the axes of [Publishing a deck](#publishing-a-deck).
 3. **`decideAccess(status, role, grant, hasPassword, passwordGranted)`**: allow / deny / needs-password (401 + `data.requiresPassword`). On a read, a refusal answers 401 to an anonymous visitor and 404 to a signed-in account, the answer of a slug that does not exist. On an edit, it answers 403 to whoever can read the deck and 404 otherwise.
-4. **`canList(status, lifecycle, role, grant, unlisted)`**: presence in the catalog. Listing and opening are two distinct axes.
+4. **`canList(status, lifecycle, role, grant)`**: presence in the catalog. Listing and opening are two distinct axes.
 
-## The five axes
+## The four axes
 
 | Axis | Values | Decides | Does NOT decide |
 |---|---|---|---|
 | `status` | `public` / `semi-private` / `private` | who can **open** | nothing else |
-| `unlisted` | bool | presence in the public **catalog** | opening (the direct link works) |
 | `lifecycle` | `live` / `frozen` / `archived` | presence in the catalog + serving mode (static bundle) | opening (an archived private deck stays private) |
 | `published` | derived (`published_version_id`) | whether servable content exists; an unpublished deck is listed to editors only | nothing else |
 | `managed` | bool | which source is the truth for the metadata (database vs frontmatter) | access itself |
 
 ## Status semantics
 
-- `public` opens to everyone, listed to everyone (except `unlisted`/archived).
+- `public` opens to everyone, listed to everyone except when archived. To keep a deck out of the public catalog, make it private or give it a password ([0030](decisions/0030-every-public-deck-in-the-public-catalog.md)).
 - `semi-private` ("Mot de passe") opens with the deck's password. The cookie lasts 24 h and carries an HMAC signature of the slug, the expiry and the password hash: changing the password invalidates the cookies already issued. Attempts are limited to 10 per 5 min per IP. The hash is scrypt with N=2^14, r=8, p=5, a set of the OWASP Password Storage cheat sheet, and a hash of the former parameters is replaced at the next right password. That replacement ends the `access_<slug>` cookies already issued for the deck, and their holders type the password once more. A hash written in the frontmatter of an unmanaged deck stays until its author replaces it with `pnpm hash-password`. It fails closed: with no hash defined, nobody opens it; the UI blocks saving this state without a password. Never listed to the public (reached by link).
 - `private` opens to the privileged roles (global Editor/Owner) and the grant holders. Never listed to the public.
 
@@ -31,7 +30,7 @@ An image of `/media/<hash>.<ext>` is served with the visibility of the decks tha
 
 ## Grants (targeted escalation)
 
-- A per-deck grant (`deck_permissions`) opens reading with `viewer` and editing with `editor`, on THAT deck. A grant also makes the deck appear in the holder's catalog, whatever its status and `unlisted`.
+- A per-deck grant (`deck_permissions`) opens reading with `viewer` and editing with `editor`, on THAT deck. A grant also makes the deck appear in the holder's catalog, whatever its status.
 - A folder grant (`project_permissions`, the "master key") does the same on EVERY deck of the project. The fold takes the stronger of the two (`strongerGrant`).
 - A folder grant is set on a top-level folder and opens the decks of its live subfolders too: `folderGrantScope` in `server/utils/sources.ts` reads the grants of a deck of `a/b` on `a` while `a/b` is a live folder. A deck whose folder path names a trashed or unknown subfolder takes no folder grant, only its own; a deck of a top-level folder takes the grants of that folder, in the trash or not. The catalog lists `a` to whoever lists a deck of `a` or of a live subfolder of `a`, or holds a grant on `a`, and `a/b` to whoever lists a deck of `a/b` or holds a grant on `a`.
 - A grant never gives `admin`: the global roles, the folder grants and the accounts belong to the global owner role.
@@ -40,11 +39,11 @@ An image of `/media/<hash>.<ext>` is served with the visibility of the decks tha
 
 ## Publishing a deck
 
-A publication writes the title and the theme of its frontmatter on the deck row, then makes the row `managed`. `publicationAccess` in `shared/presentations/publication-access.ts` gives the access axes (`status`, `unlisted`, password hash, `project`), and [0023](decisions/0023-publication-by-an-account-without-a-global-role.md) records the rule:
+A publication writes the title and the theme of its frontmatter on the deck row, then makes the row `managed`. `publicationAccess` in `shared/presentations/publication-access.ts` gives the access axes (`status`, password hash, `project`), and [0023](decisions/0023-publication-by-an-account-without-a-global-role.md) records the rule:
 
 - A `managed` row keeps its axes, so that the status an editor set and a move of its folder hold against the keys of the text.
 - A row that is not `managed`, published by a global editor or owner or by the content token, takes the axes of the text.
-- A row that is not `managed`, published by an account without a global role, takes none from the text. Without a published version, the deck turns private in the folder of its row. With one, it keeps the status and the password of its published text, those visitors already got, and the folder and `unlisted` of its row; the catalog then lists it by `canList`.
+- A row that is not `managed`, published by an account without a global role, takes none from the text. Without a published version, the deck turns private in the folder of its row. With one, it keeps the status and the password of its published text, those visitors already got, and the folder of its row; the catalog then lists it by `canList`.
 
 ## Decision: the editors of a deck share it
 

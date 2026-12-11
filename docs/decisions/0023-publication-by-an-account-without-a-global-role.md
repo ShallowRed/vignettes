@@ -25,6 +25,8 @@ Which access does a publication give a deck row that is not `managed`, when the 
 
 The publication makes the row `managed` in each case, and its title and theme follow the text.
 
+[0030](0030-every-public-deck-in-the-public-catalog.md) amends this decision: the public catalog lists every public deck, and `unlisted` is an access axis of neither the row nor the text.
+
 ## Consequences
 
 - A collaborator who publishes a deck never published, in the studio or by the command line, gets a private deck, and an editor or an owner sets its access.
