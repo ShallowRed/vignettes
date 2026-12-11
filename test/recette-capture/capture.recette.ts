@@ -4,6 +4,7 @@ import type { RecetteWidth } from '../../layers/studio/shared/recette/captures'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { captureKey, RECETTE_CAPTURE_DIR } from '../../layers/studio/shared/recette/captures'
+import { waitForHydration } from '../e2e/fixtures/hydration'
 import { fetchBranchRecette, OWNER_STATE, readPlan, recordTaken } from './setup'
 
 /**
@@ -32,8 +33,7 @@ async function openAs(page: Page, account: string, redirect: string): Promise<vo
 /** Waits for the page to show its content: the app hydrated, the fonts and images, a deck ready, an editor that received its text. */
 async function settle(page: Page): Promise<void> {
   await page.waitForLoadState('load')
-  // A gesture before the hydration reaches no handler; Nuxt exposes useNuxtApp on the window.
-  await page.waitForFunction(() => (window as { useNuxtApp?: () => { isHydrating?: boolean } }).useNuxtApp?.().isHydrating === false)
+  await waitForHydration(page)
   await page.evaluate(() => document.fonts.ready)
   // A lazy image outside the window loads only once scrolled to.
   await page.waitForFunction(() => [...document.images].every(image => image.loading === 'lazy' || image.complete))
