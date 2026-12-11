@@ -29,14 +29,16 @@ function close() {
   open.value = false
 }
 
+// The folder is read when the request starts: its optimistic removal changes
+// what the page passes as `project`.
 const { mutate: confirm, isLoading: pending } = useMutation({
-  mutation: () => projectApi.trash($fetch, props.project.slug),
-  onMutate: () => removeProjectOptimistic(props.project.slug),
-  onSuccess() {
+  mutation: (project: { slug: string, title: string }) => projectApi.trash($fetch, project.slug),
+  onMutate: project => removeProjectOptimistic(project.slug),
+  onSuccess(_data, project) {
     open.value = false
     toast.add({
       title: t('catalog.projectDelete.trashed'),
-      description: props.project.title,
+      description: project.title,
       icon: 'i-lucide-trash-2',
       color: 'success',
     })
@@ -73,7 +75,7 @@ const { mutate: confirm, isLoading: pending } = useMutation({
         icon="i-lucide-trash-2"
         :loading="pending"
         @cancel="close"
-        @submit="() => confirm()"
+        @submit="() => confirm({ ...project })"
       />
     </template>
   </UModal>

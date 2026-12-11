@@ -295,14 +295,17 @@ const { target, metaOpen, metaFocus, deleteOpen, duplicateOpen, duplicateMode, o
         v-model:open="accessOpen"
         :project="projectRef"
       />
+      <!-- These two modals stay mounted for the owner whatever the folder shown:
+           a new address or the trash drops the folder from the catalog before
+           the modal emits `saved` or `deleted`. -->
       <ProjectEditModal
-        v-if="canManageProject"
+        v-if="isOwner"
         v-model:open="editProjectOpen"
         :project="projectRef"
         @saved="onProjectSaved"
       />
       <ProjectDeleteModal
-        v-if="canManageProject"
+        v-if="isOwner"
         v-model:open="deleteProjectOpen"
         :project="projectRef"
         :deck-count="targetDeckCount"
