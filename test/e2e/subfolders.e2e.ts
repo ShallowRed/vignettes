@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { gotoHydrated } from './fixtures/hydration.ts'
 import { signInAsOwner } from './fixtures/servers.ts'
 
 async function createFolder(page: Page, folder: { slug: string, title: string }) {
@@ -23,11 +24,11 @@ test('a subfolder holds a deck, opens at its address and comes back from the tra
   const deckTitle = `Deck ${mark}`
 
   await signInAsOwner(page)
-  await page.goto('/')
+  await gotoHydrated(page, '/')
   await createFolder(page, folder)
 
   // The subfolder, created on the page of its folder.
-  await page.goto(`/projects/${folder.slug}`)
+  await gotoHydrated(page, `/projects/${folder.slug}`)
   await page.getByRole('button', { name: 'New subfolder' }).click()
   const createSubfolder = page.getByRole('dialog', { name: 'New subfolder' })
   await createSubfolder.getByPlaceholder('Name of the subfolder').fill(subfolderTitle)
@@ -51,7 +52,7 @@ test('a subfolder holds a deck, opens at its address and comes back from the tra
     if (new URL(response.url()).pathname.endsWith('/permissions'))
       grants.push(response.status())
   })
-  await page.goto(subfolderPath)
+  await gotoHydrated(page, subfolderPath)
   await expect(page.getByRole('heading', { name: subfolderTitle, level: 1 })).toBeVisible()
   await page.getByRole('button', { name: `Actions for “${deckTitle}”` }).click()
   await page.getByRole('menuitem', { name: 'Share…' }).click()
@@ -63,7 +64,7 @@ test('a subfolder holds a deck, opens at its address and comes back from the tra
   await page.keyboard.press('Escape')
 
   // The folder goes to the trash with its subfolder and its deck.
-  await page.goto(`/projects/${folder.slug}`)
+  await gotoHydrated(page, `/projects/${folder.slug}`)
   await page.getByRole('button', { name: `Actions for the folder “${folder.title}”` }).click()
   await page.getByRole('menuitem', { name: 'Move to trash…' }).click()
   const trash = page.getByRole('dialog', { name: 'Move the folder to the trash?' })
@@ -76,16 +77,16 @@ test('a subfolder holds a deck, opens at its address and comes back from the tra
   // Once the folder is in the trash, the studio opens the home page.
   await expect(page).toHaveURL(/\/$/)
 
-  await page.goto('/trash')
+  await gotoHydrated(page, '/trash')
   const trashed = page.getByRole('listitem').filter({ hasText: folder.title })
   await expect(trashed).toContainText(`Subfolder: ${subfolderTitle}`)
   await trashed.getByRole('button', { name: 'Restore' }).click()
   await expect(trashed).toBeHidden()
 
   // The subfolder and its deck are back.
-  await page.goto(`/projects/${folder.slug}`)
+  await gotoHydrated(page, `/projects/${folder.slug}`)
   await expect(page.getByRole('heading', { name: subfolderTitle, level: 2 })).toBeVisible()
-  await page.goto(subfolderPath)
+  await gotoHydrated(page, subfolderPath)
   await expect(page.getByRole('heading', { name: deckTitle })).toBeVisible()
 })
 
@@ -93,10 +94,10 @@ test('the page of a folder follows the folder to its new address', async ({ page
   const mark = randomBytes(3).toString('hex')
   const folder = { slug: `e2e-address-${mark}`, title: `Address ${mark}` }
   await signInAsOwner(page)
-  await page.goto('/')
+  await gotoHydrated(page, '/')
   await createFolder(page, folder)
 
-  await page.goto(`/projects/${folder.slug}`)
+  await gotoHydrated(page, `/projects/${folder.slug}`)
   await page.getByRole('button', { name: `Actions for the folder “${folder.title}”` }).click()
   await page.getByRole('menuitem', { name: 'Edit…' }).click()
   const edit = page.getByRole('dialog', { name: 'Edit the folder' })
