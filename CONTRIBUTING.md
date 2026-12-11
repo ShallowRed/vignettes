@@ -77,4 +77,4 @@ git tag cli-v0.2.0 origin/main
 git push origin cli-v0.2.0
 ```
 
-`cli-publish.yml` checks that the tag is on `main` and names the version of both packages, packs them, runs `check` from the packed command line, and publishes `@vignettes/cli`, then `vignettes`, to npm by [trusted publishing](https://docs.npmjs.com/trusted-publishers): on npmjs.com, each package names this repository and `cli-publish.yml` as its trusted publisher.
+`cli-publish.yml` checks that the tag is on `main` and names the version of both packages, packs them, runs `check` from the packed command line, and publishes `@vignettes/cli`, then `vignettes`, to npm by [trusted publishing](https://docs.npmjs.com/trusted-publishers): on npmjs.com, each package names this repository and `cli-publish.yml` as its trusted publisher. The job skips a version that npm already holds: when it fails after publishing `@vignettes/cli`, rerun its failed job to publish `vignettes`.
