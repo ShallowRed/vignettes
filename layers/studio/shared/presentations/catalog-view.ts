@@ -1,5 +1,6 @@
 import type { PublicationStatus } from '../access/status'
 import type { PresentationListItem } from './list-item'
+import { isInSubtree } from '../projects/folders.ts'
 
 // Pure, framework-free catalog view-model: search / status-filter / sort over
 // PresentationListItem.
@@ -12,7 +13,7 @@ export interface CatalogQuery {
   search?: string
   /** Empty/undefined ⇒ all statuses. */
   statuses?: PublicationStatus[]
-  /** Empty/undefined ⇒ all projects. */
+  /** Folder paths, each with its subfolders; empty/undefined ⇒ all projects. */
   projects?: string[]
   sortKey?: SortKey
   sortDir?: SortDir
@@ -47,7 +48,7 @@ export function applyCatalogQuery(
 ): PresentationListItem[] {
   const term = query.search?.trim().toLowerCase() ?? ''
   const statuses = query.statuses && query.statuses.length > 0 ? new Set(query.statuses) : null
-  const projects = query.projects && query.projects.length > 0 ? new Set(query.projects) : null
+  const projects = query.projects && query.projects.length > 0 ? query.projects : null
   const sortKey = query.sortKey ?? 'title'
   const sortDir = query.sortDir ?? 'asc'
 
@@ -56,7 +57,7 @@ export function applyCatalogQuery(
       return false
     if (statuses && !statuses.has(item.status))
       return false
-    if (projects && !projects.has(item.project ?? UNGROUPED_PROJECT))
+    if (projects && !projects.some(folder => isInSubtree(item.project ?? UNGROUPED_PROJECT, folder)))
       return false
     return true
   })

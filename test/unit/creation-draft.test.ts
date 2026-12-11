@@ -45,4 +45,8 @@ describe('inFolder', () => {
     expect(inFolder('---\nproject: old\ntitle: T\n---\n\n# T\n', 'new')).toBe('---\ntitle: T\nproject: new\n---\n\n# T\n')
     expect(inFolder('---\nproject: old\ntitle: T\n---\n\n# T\n')).toBe('---\ntitle: T\n---\n\n# T\n')
   })
+
+  it('writes the path of a subfolder as it is', () => {
+    expect(inFolder('---\ntitle: T\n---\n\n# T\n', 'a/b')).toBe('---\ntitle: T\nproject: a/b\n---\n\n# T\n')
+  })
 })

@@ -8,7 +8,7 @@ import type { Storage } from '../storage.ts'
 import type { CommandRun } from '../usage.ts'
 import type { CheckedProblem } from './check.ts'
 import { basename, join } from 'node:path'
-import { blockingProblems, splitFrontmatter } from '@vignettes/core/deck'
+import { blockingProblems, folderSegments, splitFrontmatter } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
 import { MEDIA_REFUSALS } from '@vignettes/core/media'
 import manifest from '../../package.json' with { type: 'json' }
@@ -124,6 +124,8 @@ export const push: CommandRun = async ({ operands, options, environment, output,
   const dryRun = Boolean(options['dry-run'])
   const force = Boolean(options.force)
   const folderOption = options.folder as string | undefined
+  if (folderOption !== undefined && !folderSegments(folderOption))
+    throw new CliError('invalid-folder-slug', folderOption)
   const slugs = deckSlugs(operands, options.slug as string | undefined)
   const decks: Deck[] = []
   const states = new Map<string, DeckState>()

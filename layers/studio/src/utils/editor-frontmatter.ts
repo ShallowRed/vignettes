@@ -20,7 +20,7 @@ import { docsLink, referenceCard } from './editor-tooltip'
  */
 
 export interface FrontmatterOptions {
-  /** Folder slugs completable on `project:`. */
+  /** Folder paths completable on `project:`, `folder` or `folder/subfolder`. */
   projects?: readonly string[]
   /** Interface language of the snippets and of the descriptions. */
   lang: string

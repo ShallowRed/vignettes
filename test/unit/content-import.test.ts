@@ -63,4 +63,39 @@ describe('content import (scripts/content-import.ts)', () => {
     expect(yDocUpdateToMarkdown((await stores.drafts.load('gere'))!)).toBe(v2('Géré'))
     expect(yDocUpdateToMarkdown((await stores.drafts.load('ancien'))!)).toBe(v2('Ancien'))
   })
+
+  it('creates a subfolder whose parent the archive or the database holds', async () => {
+    const content = join(dir, 'subfolders')
+    const db = join(dir, 'subfolders.db')
+    const sqlite = openSqlite(db)
+    migrateSqlite(sqlite)
+    const stores = createSqliteStores(sqlite)
+    await stores.projects.create({ title: 'Base', slug: 'base' })
+    mkdirSync(content)
+    writeFileSync(join(content, 'projects.yml'), 'a:\n  title: A\na/b:\n  title: B\nbase/c:\n  title: C\n')
+    writeFileSync(join(content, 'bilan.md'), '---\ntitle: Bilan\nproject: a/b\n---\n\n# Bilan\n')
+
+    execFileSync(process.execPath, ['scripts/content-import.ts', `--content=${content}`, `--db=${db}`, '--apply'], { encoding: 'utf8' })
+
+    expect((await stores.archive.projects()).map(p => p.slug).sort()).toEqual(['a', 'a/b', 'base', 'base/c'])
+    expect((await stores.archive.decks()).find(d => d.slug === 'bilan')?.project).toBe('a/b')
+  })
+
+  it.each([
+    ['orphan', 'x/y:\n  title: Y\n', 'son dossier parent "x"'],
+    ['prototype', 'toString/x:\n  title: X\n', 'son dossier parent "toString"'],
+    ['deep', 'a/b/c:\n  title: C\na:\n  title: A\na/b:\n  title: B\n', 'dossier "a/b/c" : chemin refusé'],
+  ])('refuses the whole archive with a folder %s', async (name, yml, message) => {
+    const content = join(dir, name)
+    const db = join(dir, `${name}.db`)
+    const sqlite = openSqlite(db)
+    migrateSqlite(sqlite)
+    mkdirSync(content)
+    writeFileSync(join(content, 'projects.yml'), `ok:\n  title: OK\n${yml}`)
+
+    const run = () => execFileSync(process.execPath, ['scripts/content-import.ts', `--content=${content}`, `--db=${db}`, '--apply'], { encoding: 'utf8', stdio: 'pipe' })
+
+    expect(run).toThrow(message)
+    expect(await createSqliteStores(sqlite).archive.projects()).toEqual([])
+  })
 })

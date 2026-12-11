@@ -160,10 +160,14 @@
     },
     "projectCreate": {
       "namePlaceholder": "Nom du dossier",
+      "subfolderNamePlaceholder": "Nom du sous-dossier",
+      "parent": "Dossier parent",
       "fillFromName": "Remplir depuis le nom",
       "colorHelp": "Optionnel : teinte l'icône du dossier.",
       "submit": "Créer le dossier",
+      "submitSubfolder": "Créer le sous-dossier",
       "created": "Dossier créé",
+      "createdSubfolder": "Sous-dossier créé",
       "addressHelp": "L'adresse suit le nom tant que vous ne la modifiez pas : /projects/{slug}"
     },
     "projectEdit": {
@@ -177,6 +181,8 @@
       "title": "Mettre le dossier à la corbeille ?",
       "noticeTitle": "Le dossier et son contenu partent à la corbeille",
       "noticeWithDecks": "Ce dossier et ses {n} présentation seront mis à la corbeille. Vous pourrez tout restaurer d'un coup. | Ce dossier et sa présentation seront mis à la corbeille. Vous pourrez tout restaurer d'un coup. | Ce dossier et ses {n} présentations seront mis à la corbeille. Vous pourrez tout restaurer d'un coup.",
+      "noticeWithSubfolders": "Ce dossier et {subfolders} seront mis à la corbeille. Vous pourrez tout restaurer d'un coup. | Ce dossier, {subfolders} et une présentation seront mis à la corbeille. Vous pourrez tout restaurer d'un coup. | Ce dossier, {subfolders} et {n} présentations seront mis à la corbeille. Vous pourrez tout restaurer d'un coup.",
+      "subfolders": "son sous-dossier | son sous-dossier | ses {n} sous-dossiers",
       "noticeEmpty": "Ce dossier vide sera mis à la corbeille. Vous pourrez le restaurer.",
       "trashed": "Dossier mis à la corbeille",
       "failed": "Échec de la suppression"

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
-import { useDeckMeta, usePermissionStore, useProjectPermissionStore } from '../../layers/studio/server/utils/sources'
+import { useDeckMeta, usePermissionStore, useProjectPermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { useUserStore } from '../../layers/studio/server/utils/users'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
@@ -15,6 +15,7 @@ const { default: setGrant } = await import('../../layers/studio/server/api/admin
 const { default: removeGrant } = await import('../../layers/studio/server/api/admin/decks/[slug]/permissions/[userId].delete')
 const { default: listFolderGrants } = await import('../../layers/studio/server/api/admin/projects/[slug]/permissions.get')
 const { default: setFolderGrant } = await import('../../layers/studio/server/api/admin/projects/[slug]/permissions/[userId].put')
+const { default: removeFolderGrant } = await import('../../layers/studio/server/api/admin/projects/[slug]/permissions/[userId].delete')
 const { default: listUsers } = await import('../../layers/studio/server/api/admin/users.get')
 const { default: invite } = await import('../../layers/studio/server/api/admin/users/invite.post')
 
@@ -272,6 +273,39 @@ describe('listing the grants of a folder (GET /api/admin/projects/:slug/permissi
       await expect(listFolderGrants(as(onFolder('deck')))).rejects.toMatchObject({ statusCode: status })
     })
   }
+})
+
+describe('the grants of a subfolder', () => {
+  beforeEach(async () => {
+    await useProjectStore().create({ title: 'Sub', parent: 'client', slug: 'sub' })
+    await useDeckMeta().update('sub-deck', { title: 'Sub deck', status: 'private', project: 'client/sub' })
+    await usePermissionStore().set('sub-deck', 10, 'editor', 'boss')
+  })
+
+  it('refuses a subfolder path on the folder grant routes (400), and writes nothing', async () => {
+    const onSub = (over: Record<string, unknown> = {}) => owner({ params: { slug: 'client%2Fsub', userId: '13' }, ...over })
+    await expect(listFolderGrants(onSub())).rejects.toMatchObject({ statusCode: 400, statusMessage: 'Grants are set on a top-level folder' })
+    await expect(setFolderGrant(onSub({ body: { role: 'viewer' } }))).rejects.toMatchObject({ statusCode: 400, statusMessage: 'Grants are set on a top-level folder' })
+    await expect(removeFolderGrant(onSub())).rejects.toMatchObject({ statusCode: 400, statusMessage: 'Grants are set on a top-level folder' })
+    expect(await useProjectPermissionStore().listForProject('client/sub')).toEqual([])
+  })
+
+  it('lists the grants of the top-level folder to a sharer of a deck of the subfolder, and refuses the subfolder path', async () => {
+    const logins = await listFolderGrants(deckEditor({ params: { slug: 'client' }, query: { deck: 'sub-deck' } }))
+    expect(logins.map((g: { login: string }) => g.login).sort()).toEqual(['expfolder', 'folder'])
+    await expect(listFolderGrants(deckEditor({ params: { slug: 'client%2Fsub' }, query: { deck: 'sub-deck' } }))).rejects.toMatchObject({ statusCode: 400 })
+  })
+
+  it('opens the deck of the subfolder to the editor of the top-level folder, who shares it', async () => {
+    expect(await listGrants(folderEditor({ params: { slug: 'sub-deck' } }))).toBeTruthy()
+  })
+
+  it('refuses the grants of the top-level folder to a sharer of a deck of an unknown subfolder (403)', async () => {
+    await useDeckMeta().update('lost-deck', { title: 'Lost', status: 'private', project: 'client/lost' })
+    await usePermissionStore().set('lost-deck', 10, 'editor', 'boss')
+    await expect(listFolderGrants(deckEditor({ params: { slug: 'client' }, query: { deck: 'lost-deck' } }))).rejects.toMatchObject({ statusCode: 403 })
+    await expect(listGrants(folderEditor({ params: { slug: 'lost-deck' } }))).rejects.toMatchObject({ statusCode: 404 })
+  })
 })
 
 describe('the routes the owner keeps', () => {

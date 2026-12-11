@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { folderLabel } from '#shared/projects'
+import { parentOf } from '@vignettes/core/deck'
 import { useAppSession } from '../composables/useAppSession'
+import { useCatalog } from '../composables/useCatalog'
 import { useTrash } from '../composables/useTrash'
 
 definePageMeta({ layout: false })
@@ -17,6 +20,13 @@ const breadcrumb = computed(() => [
   { label: t('admin.trash.title') },
 ])
 useHead({ title: () => t('admin.trash.title') })
+
+// A subfolder trashed alone is named after its live parent.
+const { projects: liveFolders } = useCatalog()
+function trashedTitle(project: { slug: string, title: string }) {
+  const parent = parentOf(project.slug)
+  return folderLabel(parent && (liveFolders.value.find(p => p.slug === parent)?.title ?? parent), project.title)
+}
 
 const restoreProject = (slug: string) => restore({ kind: 'project', slug })
 const restoreDeck = (slug: string) => restore({ kind: 'deck', slug })
@@ -107,10 +117,16 @@ async function confirmPurge() {
                 />
                 <div class="min-w-0">
                   <p class="text-sm font-medium text-highlighted truncate">
-                    {{ project.title }}
+                    {{ trashedTitle(project) }}
                   </p>
                   <p class="text-xs text-muted">
                     {{ t('admin.trash.deckCount', project.deckCount) }}
+                  </p>
+                  <p
+                    v-if="project.subfolders?.length"
+                    class="text-xs text-muted truncate"
+                  >
+                    {{ t('admin.trash.subfolders', { names: project.subfolders.map(sub => sub.title).join(', ') }, project.subfolders.length) }}
                   </p>
                 </div>
                 <div class="flex-1" />
@@ -130,8 +146,8 @@ async function confirmPurge() {
                   variant="ghost"
                   size="xs"
                   :disabled="busy"
-                  :aria-label="t('admin.trash.deleteForeverItem', { title: project.title })"
-                  @click="purgeTarget = { kind: 'project', slug: project.slug, title: project.title }"
+                  :aria-label="t('admin.trash.deleteForeverItem', { title: trashedTitle(project) })"
+                  @click="purgeTarget = { kind: 'project', slug: project.slug, title: trashedTitle(project) }"
                 />
               </li>
             </ul>

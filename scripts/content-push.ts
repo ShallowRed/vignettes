@@ -10,7 +10,7 @@
  *   node scripts/content-push.ts <slug> --staging           # target the staging instance
  *   node scripts/content-push.ts <slug> --content=examples # read another content directory
  *   node scripts/content-push.ts <slug> --unlisted         # create it outside the catalog
- *   node scripts/content-push.ts <slug> --folder=<slug>    # create it in this folder of the instance
+ *   node scripts/content-push.ts <slug> --folder=<path>    # create it in this folder or subfolder of the instance
  *
  * The instance decides per slug (`server/utils/content-push.ts`): a deck it
  * does not know is created live from the frontmatter, a deck it owns gets a
@@ -42,7 +42,7 @@ const UNLISTED = args.includes('--unlisted')
 const FOLDER = args.find(a => a.startsWith('--folder='))?.slice(9) || undefined
 const slugs = (args.find(a => !a.startsWith('--')) ?? '').split(',').map(s => s.trim()).filter(Boolean)
 if (slugs.length === 0) {
-  console.error('usage: content-push.ts <slug>[,<slug>] [--apply] [--staging] [--folder=<slug>]')
+  console.error('usage: content-push.ts <slug>[,<slug>] [--apply] [--staging] [--folder=<path>]')
   process.exit(2)
 }
 

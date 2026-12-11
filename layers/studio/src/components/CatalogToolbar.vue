@@ -5,6 +5,7 @@ import type { Project } from '#shared/projects'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { PUBLICATION_STATUSES } from '#shared/access'
 import { countByStatus, STATUS_CONFIG, UNGROUPED_PROJECT } from '#shared/presentations'
+import { rootFolderOf } from '@vignettes/core/deck'
 
 // Catalog controls: edits a CatalogQuery via v-model; the page applies the filtering.
 // `showSort` off when the active view sorts itself (table columns).
@@ -75,13 +76,15 @@ const statusMenuItems = computed<DropdownMenuItem[]>(() =>
 
 const activeStatusCount = computed(() => query.value.statuses?.length ?? 0)
 
-// Chips for every project slug present, ordered by the registry, plus an "ungrouped" chip.
+// Chips for every top-level folder present, counting the decks of its subfolders,
+// ordered by the registry, plus an "ungrouped" chip. A chip filters the subtree.
 const projectChips = computed(() => {
   const present = new Map<string, number>()
   let ungrouped = 0
   for (const item of props.items) {
-    if (item.project)
-      present.set(item.project, (present.get(item.project) ?? 0) + 1)
+    const root = item.project && rootFolderOf(item.project)
+    if (root)
+      present.set(root, (present.get(root) ?? 0) + 1)
     else
       ungrouped++
   }

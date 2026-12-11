@@ -17,7 +17,7 @@ export const PAGE_VIEW_PAGES: Record<string, PageViewKind> = {
   '/edit/:slug': 'count',
   '/login': 'count',
   '/p/:alias': 'deck',
-  '/projects/:slug': 'count',
+  '/projects/:slug/:sub?': 'count',
   '/recette': 'skip',
   '/recette/branche': 'skip',
   '/slides/:slug': 'deck',

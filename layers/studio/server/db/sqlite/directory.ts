@@ -2,6 +2,7 @@ import type { ProjectDirectory } from '#shared/projects'
 import type { DeckDirectory, DeckDirectoryEntry } from '@vignettes/core/deck'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm'
+import { folderFromRow } from '../../../shared/projects/folders.ts'
 import { deckAliases, decks, projects } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
@@ -52,20 +53,12 @@ export function createDbDirectory(db: Db): { decks: DeckDirectory, projects: Pro
 
     projects: {
       async list() {
-        return db.select().from(projects).where(isNull(projects.deletedAt)).orderBy(asc(projects.order), asc(projects.title)).all().map(row => ({
-          slug: row.slug,
-          title: row.title,
-          order: row.order,
-          color: row.color ?? undefined,
-          icon: row.icon ?? undefined,
-        }))
+        return db.select().from(projects).where(isNull(projects.deletedAt)).orderBy(asc(projects.order), asc(projects.title)).all().map(folderFromRow)
       },
 
       async resolve(slug) {
         const row = db.select().from(projects).where(and(eq(projects.slug, slug), isNull(projects.deletedAt))).get()
-        return row
-          ? { slug: row.slug, title: row.title, order: row.order, color: row.color ?? undefined, icon: row.icon ?? undefined }
-          : null
+        return row ? folderFromRow(row) : null
       },
     },
   }

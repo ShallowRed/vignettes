@@ -12,6 +12,7 @@
       "deleteForever": "Delete permanently",
       "newDeck": "New presentation",
       "newFolder": "New folder",
+      "newSubfolder": "New subfolder",
       "backToDecks": "Back to presentations",
       "fillFromTitle": "Fill from the title"
     },

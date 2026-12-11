@@ -36,16 +36,20 @@ export const PROJECT_ICONS = [
 ] as const
 export type ProjectIcon = typeof PROJECT_ICONS[number]
 
-/** What `POST /api/admin/projects` accepts. The server derives the slug from the title when it is absent. */
+/**
+ * What `POST /api/admin/projects` accepts. `parent` names the top-level folder of
+ * a subfolder; the server derives the slug from the title when it is absent.
+ */
 export const CreateProjectSchema = z.object({
   title: z.string().trim().min(1),
   color: z.string().trim().min(1).nullable().optional(),
   icon: z.enum(PROJECT_ICONS).nullable().optional(),
+  parent: z.string().optional(),
   slug: z.string().optional(),
 }).strict()
 export type CreateProjectInput = z.input<typeof CreateProjectSchema>
 
-/** What `PATCH /api/admin/projects/:slug` accepts. A slug change cascades to the folder's decks. */
+/** What `PATCH /api/admin/projects/:slug` accepts. `slug` is the new folder path, under the same parent; a change cascades to the folder's subtree. */
 export const ProjectPatchSchema = z.object({
   slug: z.string().trim().min(1).optional(),
   title: z.string().trim().min(1).optional(),
@@ -56,7 +60,10 @@ export const ProjectPatchSchema = z.object({
 export type ProjectPatch = z.input<typeof ProjectPatchSchema>
 
 export interface Project extends ProjectMeta {
+  /** The folder path: `folder` or `folder/subfolder`. */
   slug: string
+  /** The folder path of a subfolder's parent, read from `slug`. */
+  parent?: string
   /** Privileged only: number of project grants (folder master keys). */
   sharedCount?: number
   /** The requesting actor's own grant on this folder, when they hold one. */

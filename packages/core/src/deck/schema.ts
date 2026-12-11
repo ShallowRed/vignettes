@@ -121,7 +121,7 @@ const DeckMetaSchema = z
     code: z.union([z.string(), z.record(z.string(), z.union([z.string(), z.number()]))]).optional(),
     /** Optional so un-migrated stubs parse; the closed default (`private`) is enforced at resolution, never here. */
     status: PublicationStatusSchema.optional(),
-    /** Catalog grouping slug into `presentations/projects.yml`. */
+    /** The path of the catalog folder of the deck: a folder, `folder`, or a folder and its subfolder, `folder/subfolder`. */
     project: z.string().optional(),
     /** @deprecated legacy alias of `status`. */
     access: z.string().optional(),

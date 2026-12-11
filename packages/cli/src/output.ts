@@ -69,6 +69,7 @@ const ERROR_EXIT_CODES: Record<CliErrorCode, ExitCode> = {
   'invalid-folder-slug': EXIT_CODES.usage,
   'folder-read-scope': EXIT_CODES.permission,
   'folder-taken': EXIT_CODES.conflict,
+  'folder-parent-refused': EXIT_CODES.permission,
   'replaced-copy-differs': EXIT_CODES.usage,
   'too-many-token-requests': EXIT_CODES.instance,
   'too-many-invalid-tokens': EXIT_CODES.authentication,

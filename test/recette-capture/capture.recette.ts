@@ -29,9 +29,11 @@ async function openAs(page: Page, account: string, redirect: string): Promise<vo
   await page.goto(redirect)
 }
 
-/** Waits for the page to show its content: the fonts and images, a deck ready, an editor that received its text. */
+/** Waits for the page to show its content: the app hydrated, the fonts and images, a deck ready, an editor that received its text. */
 async function settle(page: Page): Promise<void> {
   await page.waitForLoadState('load')
+  // A gesture before the hydration reaches no handler; Nuxt exposes useNuxtApp on the window.
+  await page.waitForFunction(() => (window as { useNuxtApp?: () => { isHydrating?: boolean } }).useNuxtApp?.().isHydrating === false)
   await page.evaluate(() => document.fonts.ready)
   // A lazy image outside the window loads only once scrolled to.
   await page.waitForFunction(() => [...document.images].every(image => image.loading === 'lazy' || image.complete))

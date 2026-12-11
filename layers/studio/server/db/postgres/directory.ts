@@ -2,10 +2,10 @@ import type { ProjectDirectory } from '#shared/projects'
 import type { DeckDirectory, DeckDirectoryEntry } from '@vignettes/core/deck'
 import type { PostgresDb } from './index.ts'
 import { and, asc, eq, isNotNull, isNull, or } from 'drizzle-orm'
+import { folderFromRow } from '../../../shared/projects/folders.ts'
 import { deckAliases, decks, projects } from './schema.ts'
 
 type DeckRow = typeof decks.$inferSelect
-type ProjectRow = typeof projects.$inferSelect
 
 /**
  * PostgreSQL adapters for the directory ports. A deck participates in the alias
@@ -23,10 +23,6 @@ export function createDbDirectory(db: PostgresDb): { decks: DeckDirectory, proje
       frozenBundle: row.frozenBundle ?? undefined,
       aliases: historical.length ? historical : undefined,
     }
-  }
-
-  function toProject(row: ProjectRow) {
-    return { slug: row.slug, title: row.title, order: row.order, color: row.color ?? undefined, icon: row.icon ?? undefined }
   }
 
   async function liveDeck(slug: string): Promise<DeckRow | undefined> {
@@ -58,12 +54,12 @@ export function createDbDirectory(db: PostgresDb): { decks: DeckDirectory, proje
 
     projects: {
       async list() {
-        return (await db.select().from(projects).where(isNull(projects.deletedAt)).orderBy(asc(projects.order), asc(projects.title))).map(toProject)
+        return (await db.select().from(projects).where(isNull(projects.deletedAt)).orderBy(asc(projects.order), asc(projects.title))).map(folderFromRow)
       },
 
       async resolve(slug) {
         const [row] = await db.select().from(projects).where(and(eq(projects.slug, slug), isNull(projects.deletedAt)))
-        return row ? toProject(row) : null
+        return row ? folderFromRow(row) : null
       },
     },
   }

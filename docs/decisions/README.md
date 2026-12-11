@@ -31,3 +31,4 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0026](0026-extensions-add-media-schemes-a-key-and-checks.md) An extension package adds to the deck format its media schemes, its frontmatter key and its checks.
 - [0027](0027-freezing-a-deck-in-two-gestures.md) A deck is frozen in two gestures, and the freeze and the unfreeze are the one way a request changes its frozen state.
 - [0028](0028-extensions-check-the-content-of-their-blocks.md) An extension package checks the content of its blocks, and an error there refuses a publication.
+- [0029](0029-subfolders-for-navigation.md) A folder holds subfolders for navigation, on two levels, and grants stay on the top-level folder.

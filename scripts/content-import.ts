@@ -35,12 +35,13 @@ import type { ArchiveWrite } from '../layers/studio/server/db/ports.ts'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
-import { isDeckSlug, LEGACY_FORMS, legacyMentions, splitFrontmatter } from '@vignettes/core/deck'
+import { isDeckSlug, LEGACY_FORMS, legacyMentions, parentOf, splitFrontmatter } from '@vignettes/core/deck'
 import { isFrozen } from '@vignettes/core/status'
 import { contentDir } from '@vignettes/nuxt/build/theme-registry'
 import { load as parseYaml } from 'js-yaml'
 import { describeDatabase } from '../layers/studio/server/db/config.ts'
 import { openDatabaseFile } from '../layers/studio/server/db/open.ts'
+import { isFolderPath } from '../layers/studio/shared/projects/folders.ts'
 import { scriptDatabaseConfig } from './lib/database.ts'
 import { followDrafts } from './lib/follow-drafts.ts'
 import { applyRemoteRepublish, planRemoteRepublish } from './lib/remote-republish.ts'
@@ -171,6 +172,22 @@ const existing = new Map((await archive.decks()).map(row => [row.slug, row]))
 const publishedRaw = new Map([...existing.values()].flatMap(row => row.raw === null ? [] : [[row.slug, row.raw] as const]))
 const existingProjects = new Set((await archive.projects()).map(row => row.slug))
 const existingAliases = new Set((await archive.aliases()).map(row => row.alias))
+
+// The archive is refused whole when a folder path has another shape or names a
+// parent that neither projects.yml nor the database holds.
+const refusedFolders = Object.keys(projectsYml).flatMap((path) => {
+  if (!isFolderPath(path))
+    return [`dossier "${path}" : chemin refusé, attendu dossier ou dossier/sous-dossier (lettres, chiffres, - et _)`]
+  const parent = parentOf(path)
+  return parent && !Object.hasOwn(projectsYml, parent) && !existingProjects.has(parent)
+    ? [`dossier "${path}" : son dossier parent "${parent}" n'est ni dans projects.yml ni en base`]
+    : []
+})
+if (refusedFolders.length) {
+  await database.close()
+  console.error(`✖ projects.yml refusé, rien n'est écrit :\n${refusedFolders.map(line => `  · ${line}`).join('\n')}`)
+  process.exit(1)
+}
 
 // ── Plan ────────────────────────────────────────────────────────────────────
 

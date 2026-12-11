@@ -1,5 +1,7 @@
 import type { Project } from '../projects/schema'
 import type { PresentationListItem } from './list-item'
+import { parentOf, rootFolderOf } from '@vignettes/core/deck'
+import { isInSubtree, lastFolderSegment } from '../projects/folders.ts'
 import { UNGROUPED_PROJECT } from './catalog-view.ts'
 
 // Pure, framework-free view-model for the catalog's folder grid (the primary
@@ -12,11 +14,11 @@ import { UNGROUPED_PROJECT } from './catalog-view.ts'
 export const UNGROUPED_FOLDER_SLUG = 'divers'
 
 export interface CatalogFolder {
-  /** Route segment: `/projects/<routeSlug>`. */
+  /** Route path: `/projects/<routeSlug>`, the folder path of a named or orphan folder. */
   routeSlug: string
   /** Empty for the ungrouped folder, which the interface names. */
   title: string
-  /** Number of visible decks in the folder. */
+  /** Number of visible decks in the folder and its subfolders. */
   count: number
   color: string | null
   /** Bare lucide name; null = the default folder icon. */
@@ -25,8 +27,45 @@ export interface CatalogFolder {
   ungrouped: boolean
 }
 
+/** The visible decks filed in `folder` or, for a top-level folder, in one of its subfolders. */
+export function subtreeDeckCount(items: PresentationListItem[], folder: string): number {
+  return items.filter(d => d.project && d.project !== UNGROUPED_PROJECT && isInSubtree(d.project, folder)).length
+}
+
 /**
- * Build the folder grid from the visible decks and the visible projects.
+ * The cards of the folders whose parent is `parent` (null for the top level):
+ * named folders in the order of `named`, then orphan folders (decks pointing at
+ * a path with no row, or at a subfolder of one), sorted by path. A card counts
+ * the decks of its subtree.
+ */
+function folderCards(
+  parent: string | null,
+  named: Project[],
+  items: PresentationListItem[],
+  projects: Project[],
+): CatalogFolder[] {
+  const known = new Set(projects.map(p => p.slug))
+  const level = (path: string) => parent === null ? rootFolderOf(path) : (parentOf(path) === parent ? path : null)
+  const orphans = [...new Set(items.map(d => d.project)
+    .filter((k): k is string => !!k && k !== UNGROUPED_PROJECT && !known.has(k))
+    .map(level)
+    .filter((path): path is string => path !== null && !known.has(path)))]
+    .sort((a, b) => a.localeCompare(b))
+  const meta = new Map(projects.map(p => [p.slug, p]))
+
+  return [...named.map(p => p.slug), ...orphans].map(path => ({
+    routeSlug: path,
+    title: meta.get(path)?.title ?? lastFolderSegment(path),
+    count: subtreeDeckCount(items, path),
+    color: meta.get(path)?.color ?? null,
+    icon: meta.get(path)?.icon ?? null,
+    ungrouped: false,
+  }))
+}
+
+/**
+ * Build the folder grid of the home page from the visible decks and the visible
+ * projects: the top-level folders, each counting the decks of its subtree.
  *
  * Order: named projects first, in the order they arrive (the API sorts them by
  * `order` then title); orphan folders next (decks pointing at a legacy free-text
@@ -39,34 +78,9 @@ export function buildCatalogFolders(
   items: PresentationListItem[],
   projects: Project[] = [],
 ): CatalogFolder[] {
-  const buckets = new Map<string, PresentationListItem[]>()
-  for (const item of items) {
-    const key = item.project ?? UNGROUPED_PROJECT
-    if (!buckets.has(key))
-      buckets.set(key, [])
-    buckets.get(key)!.push(item)
-  }
+  const folders = folderCards(null, projects.filter(p => parentOf(p.slug) === null), items, projects)
 
-  const named = projects.map(p => p.slug)
-  const namedSet = new Set(named)
-  const orphans = [...buckets.keys()]
-    .filter(k => k !== UNGROUPED_PROJECT && !namedSet.has(k))
-    .sort((a, b) => a.localeCompare(b))
-  const meta = new Map(projects.map(p => [p.slug, p]))
-
-  const folders: CatalogFolder[] = [...named, ...orphans].map((slug) => {
-    const bucket = buckets.get(slug) ?? []
-    return {
-      routeSlug: slug,
-      title: meta.get(slug)?.title ?? slug,
-      count: bucket.length,
-      color: meta.get(slug)?.color ?? null,
-      icon: meta.get(slug)?.icon ?? null,
-      ungrouped: false,
-    }
-  })
-
-  const ungrouped = buckets.get(UNGROUPED_PROJECT) ?? []
+  const ungrouped = items.filter(d => (d.project ?? UNGROUPED_PROJECT) === UNGROUPED_PROJECT)
   if (ungrouped.length) {
     folders.push({
       routeSlug: UNGROUPED_FOLDER_SLUG,
@@ -78,6 +92,22 @@ export function buildCatalogFolders(
     })
   }
   return folders
+}
+
+/**
+ * The subfolders of a top-level folder, as cards: the named ones in the order
+ * they arrive (the API sorts them by `order` then title), then the orphan ones.
+ * A subfolder has no subfolder.
+ */
+export function buildSubfolders(
+  folder: string,
+  items: PresentationListItem[],
+  projects: Project[] = [],
+): CatalogFolder[] {
+  if (parentOf(folder) !== null)
+    return []
+  const named = projects.filter(p => parentOf(p.slug) === folder)
+  return folderCards(folder, named, items, projects)
 }
 
 /** One card of a folder: a deck, or the versions of one presentation. */

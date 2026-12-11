@@ -1,6 +1,5 @@
 import { GrantBodySchema } from '#shared/access'
-import { isDeckSlug } from '@vignettes/core/deck'
-import { assertOwner } from '../../../../../utils/access'
+import { assertOwner, folderGrantSlug } from '../../../../../utils/access'
 import { securityLog } from '../../../../../utils/security-log'
 import { useProjectPermissionStore } from '../../../../../utils/sources'
 import { useUserStore } from '../../../../../utils/users'
@@ -13,10 +12,10 @@ import { useUserStore } from '../../../../../utils/users'
 export default defineEventHandler(async (event) => {
   const owner = await assertOwner(event)
 
-  const slug = getRouterParam(event, 'slug')
+  const slug = folderGrantSlug(event)
   const userId = Number(getRouterParam(event, 'userId'))
-  if (!slug || !isDeckSlug(slug) || !Number.isInteger(userId)) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid project slug or user id' })
+  if (!Number.isInteger(userId)) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid user id' })
   }
 
   const parsed = GrantBodySchema.safeParse(await readBody(event))

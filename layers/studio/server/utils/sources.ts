@@ -3,7 +3,8 @@ import type { ProjectDirectory } from '#shared/projects'
 import type { ContentSource, DeckDirectory, DeckDirectoryEntry } from '@vignettes/core/deck'
 import { strongerGrant } from '#shared/access'
 import { deckPage } from '#shared/origins'
-import { isDeckSlug } from '@vignettes/core/deck'
+import { grantFolderOf } from '#shared/projects'
+import { isDeckSlug, parentOf } from '@vignettes/core/deck'
 import { useStores } from './db'
 
 /**
@@ -65,19 +66,32 @@ export function useContentRewrites() {
 }
 
 /**
- * Effective grants: per-deck grants folded with the grants a user holds on each
- * deck's project (the stronger scope wins). This is what access decisions and the
- * catalog consume, so a project grant transparently opens every deck in the project.
+ * Reads the liveness of a subfolder from its row, by default, and applies
+ * `grantFolderOf` to it. A top-level folder is answered without a query.
+ */
+export async function folderGrantScope(
+  project: string | null | undefined,
+  isLive: (path: string) => Promise<boolean> | boolean = async path => (await useStores().projectDirectory.resolve(path)) !== null,
+): Promise<string | null> {
+  const live = !!project && parentOf(project) !== null && await isLive(project)
+  return grantFolderOf(project, () => live)
+}
+
+/**
+ * Effective grants: per-deck grants folded with the grants a user holds on the
+ * folder of each deck (`folderGrantScope`; the stronger scope wins). This is what
+ * access decisions and the catalog consume, so a folder grant opens every deck of
+ * the folder and of its live subfolders.
  */
 export function useGrants() {
   const stores = useStores()
 
   return {
     async get(deckSlug: string, userId: number): Promise<DeckGrant | undefined> {
-      const project = await stores.deckMeta.projectOf(deckSlug)
+      const folder = await folderGrantScope(await stores.deckMeta.projectOf(deckSlug))
       const [deckGrant, projectGrant] = await Promise.all([
         stores.deckGrants.get(deckSlug, userId),
-        project ? stores.projectGrants.get(project, userId) : Promise.resolve(null),
+        folder ? stores.projectGrants.get(folder, userId) : Promise.resolve(null),
       ])
       return strongerGrant(deckGrant ?? undefined, projectGrant ?? undefined)
     },
@@ -89,8 +103,12 @@ export function useGrants() {
       ])
       const effective = new Map(deckGrants)
       if (projectGrants.size > 0) {
+        // Read once, at the first deck of a subfolder.
+        let live: Promise<Set<string>> | undefined
+        const isLive = async (path: string) => (await (live ??= stores.projectDirectory.list().then(list => new Set(list.map(p => p.slug))))).has(path)
         for (const [slug, project] of await stores.deckMeta.projectsBySlug()) {
-          const pg = project ? projectGrants.get(project) : undefined
+          const folder = await folderGrantScope(project, isLive)
+          const pg = folder ? projectGrants.get(folder) : undefined
           if (pg)
             effective.set(slug, strongerGrant(effective.get(slug), pg)!)
         }

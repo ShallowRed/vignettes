@@ -4,6 +4,7 @@ import type { PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
 import { PUBLICATION_STATUSES, sharingLimit } from '#shared/access'
 import { ACCESS_PASSWORD_MIN_LENGTH, slugifyDeck, STATUS_CONFIG } from '#shared/presentations'
+import { folderChoices, grantFolderOf } from '#shared/projects'
 import { useMutation, useQuery } from '@pinia/colada'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { deckApi } from '../api'
@@ -111,11 +112,11 @@ const tabs = computed(() => privileged.value
 
 const projectItems = computed(() => [
   { label: t('deck.meta.noFolder'), value: NONE },
-  ...(props.projects ?? []).map(p => ({ label: p.title ?? p.slug, value: p.slug })),
+  ...folderChoices(props.projects ?? []),
 ])
 
 // Families and replacements are chosen among the decks of the same folder.
-const { presentations } = useCatalog()
+const { presentations, projects: visibleFolders } = useCatalog()
 const folderDecks = computed(() => presentations.value.filter(d =>
   d.slug !== props.item.slug && (d.project ?? NONE) === state.project))
 const familyItems = ref<string[]>([])
@@ -195,19 +196,22 @@ const { grants, grantsStatus, refetchGrants, grantRoleItemsOf, changeGrantRole, 
 
 // The folder's master keys open this deck too: surface them here (read-only,
 // same cache key as the folder panel, read through this deck) so this panel
-// cannot claim "no access" while the whole folder is shared.
+// cannot claim "no access" while the whole folder is shared. Grants sit on a
+// top-level folder, and `grantFolderOf` says which one opens this deck.
+const grantFolder = computed(() => grantFolderOf(props.item.project, path => visibleFolders.value.some(p => p.slug === path)))
 const requestFetch = useRequestFetch()
 const projectGrantsQ = useQuery({
-  ...grantsQuery(requestFetch, () => ({ kind: 'project', slug: props.item.project! }), () => props.item.slug),
-  enabled: () => open.value && canShare.value && !!props.item.project,
+  ...grantsQuery(requestFetch, () => ({ kind: 'project', slug: grantFolder.value! }), () => props.item.slug),
+  enabled: () => open.value && canShare.value && !!grantFolder.value,
 })
+const grantFolderProject = computed(() => visibleFolders.value.find(p => p.slug === grantFolder.value) ?? { slug: grantFolder.value! })
 const projectGrants = computed<GrantSummary[]>(() =>
-  props.item.project ? (projectGrantsQ.data.value ?? []) : [])
+  grantFolder.value ? (projectGrantsQ.data.value ?? []) : [])
 
 // The server refuses a sharer other than the owner their own grant.
 const isOwn = (grant: GrantSummary) => grant.login.toLowerCase() === user.value?.login?.toLowerCase()
 const isOwnGrant = (grant: GrantSummary) => !isOwner.value && isOwn(grant)
-const folderGrantsStatus = computed(() => props.item.project ? projectGrantsQ.status.value : 'success')
+const folderGrantsStatus = computed(() => grantFolder.value ? projectGrantsQ.status.value : 'success')
 watchEffect(() => {
   const loaded = grantsStatus.value === 'success' && folderGrantsStatus.value === 'success'
   ownLimit.value = privileged.value
@@ -431,8 +435,9 @@ const audience = computed(() => {
                   v-if="projectGrants.length"
                   class="flex flex-col gap-2"
                 >
-                  <p class="text-sm font-medium text-default">
+                  <p class="flex flex-wrap items-center gap-x-2 text-sm font-medium text-default">
                     {{ t('deck.meta.folderGrants') }}
+                    <FolderName :folder="grantFolderProject" />
                   </p>
                   <GrantList
                     :grants="projectGrants"

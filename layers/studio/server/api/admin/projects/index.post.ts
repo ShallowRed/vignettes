@@ -1,11 +1,13 @@
 import { CreateProjectSchema } from '#shared/projects'
-import { isDeckSlug } from '@vignettes/core/deck'
+import { isDeckSlug, joinFolderPath } from '@vignettes/core/deck'
 /**
  * POST /api/admin/projects: create a project (a first-class catalog folder),
- * under the slug of the request, else under a slug derived from the title and
+ * under `parent` when given, a live top-level folder, as a subfolder. Its
+ * segment is the slug of the request, else one derived from the title and
  * disambiguated. Privileged only, like deck creation, a personal token of the
  * `write` scope included.
  */
+import { ParentFolderNotLiveError } from '../../../db/ports'
 import { isReservedProjectSlug } from '../../../db/slugs'
 import { assertPrivileged } from '../../../utils/access'
 import { actorLabel } from '../../../utils/actor'
@@ -16,18 +18,25 @@ export default defineEventHandler(async (event) => {
 
   const parsed = CreateProjectSchema.safeParse(await readBody(event))
   if (!parsed.success) {
-    throw createError({ statusCode: 400, statusMessage: 'Body must be { title, color?, slug? }' })
+    throw createError({ statusCode: 400, statusMessage: 'Body must be { title, color?, icon?, parent?, slug? }' })
   }
 
   const store = useProjectStore()
-  if (parsed.data.slug !== undefined) {
-    if (!isDeckSlug(parsed.data.slug))
+  const { parent, slug } = parsed.data
+  const noParent = () => createError({ statusCode: 400, statusMessage: `No top-level folder "${parent}"` })
+  if (parent !== undefined && !isDeckSlug(parent))
+    throw noParent()
+  if (slug !== undefined) {
+    if (!isDeckSlug(slug))
       throw createError({ statusCode: 400, statusMessage: 'Invalid slug' })
-    if (isReservedProjectSlug(parsed.data.slug) || await store.slugExists(parsed.data.slug))
+    const path = joinFolderPath(parent, slug)
+    if (isReservedProjectSlug(path) || await store.slugExists(path))
       throw createError({ statusCode: 409, statusMessage: 'Slug not available' })
   }
 
-  const project = await store.create({ title: parsed.data.title, color: parsed.data.color ?? null, icon: parsed.data.icon ?? null, slug: parsed.data.slug })
+  const project = await store.create({ title: parsed.data.title, color: parsed.data.color ?? null, icon: parsed.data.icon ?? null, parent, slug }).catch((error) => {
+    throw error instanceof ParentFolderNotLiveError ? noParent() : error
+  })
   console.info(`[catalog] ${actorLabel(actor)} created the folder ${project.slug}`)
   setResponseStatus(event, 201)
   return project

@@ -6,7 +6,10 @@ import { resolveTarget } from '../target.ts'
 
 /** A folder in the `--json` document of `folders`. */
 export interface ListedFolder {
+  /** The path of the folder, `folder` or `folder/subfolder`. */
   slug: string
+  /** The top-level folder of a subfolder; null for a top-level folder. */
+  parent: string | null
   /** The title of the folder, else its slug. */
   title: string
   /** The grant of the account on the folder; null when the account holds no grant on the folder, as an account of a global role. */
@@ -29,6 +32,7 @@ export const folders: CommandRun = async ({ options, environment, output, keyrin
   const fallback = await storage.defaultFolder(origin)
   const listed: ListedFolder[] = (await callInstance(PROJECTS, { origin, token, fetch })).map(folder => ({
     slug: folder.slug,
+    parent: folder.parent ?? null,
     title: folder.title || folder.slug,
     grant: folder.myGrant ?? null,
     canCreateDeck: folder.canCreateDeck ?? null,

@@ -21,7 +21,7 @@ import { referenceCard } from './editor-tooltip'
  */
 
 export interface CompletionOptions {
-  /** Project slugs completable on `project:`. */
+  /** Folder paths completable on `project:`, `folder` or `folder/subfolder`. */
   projects?: readonly string[]
   /** Interface language of the snippets and descriptions. */
   lang: string

@@ -133,7 +133,7 @@ const SIDES: Record<string, RouteSide> = {
   'GET /confidentialite': 'studio',
   'GET /login': 'studio',
   'GET /p/[alias]': 'deck',
-  'GET /projects/[slug]': 'studio',
+  'GET /projects/[slug]/[[sub]]': 'studio',
   'GET /recette': 'studio',
   'GET /recette/branche': 'studio',
   'GET /slides/[slug]': 'deck',

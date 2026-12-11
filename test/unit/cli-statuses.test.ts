@@ -151,7 +151,7 @@ interface Instance {
   role?: 'editor' | 'viewer'
   /** The decks on the instance before the command. */
   decks?: Record<string, RemoteDraft>
-  folders?: { slug: string, myGrant?: string, canCreateDeck?: boolean }[]
+  folders?: { slug: string, parent?: string, myGrant?: string, canCreateDeck?: boolean }[]
   /** Runs at each save, before its answer. */
   onSave?: (slug: string) => void
 }
@@ -415,6 +415,13 @@ describe('the answers of an instance to push (packages/cli/src/commands/push.ts)
     expect(text.stdout).toContain('other would be created in the folder vrac, then published.')
   })
 
+  it('creates a deck in the subfolder --folder names by its path', async () => {
+    const collaborator = { role: 'viewer' as const, folders: [{ slug: 'cli', myGrant: 'editor' }, { slug: 'cli/drafts', parent: 'cli', myGrant: 'editor' }] }
+    const run = await pushFiles(['second.md'], () => undefined, collaborator, { folder: 'cli/drafts' })
+    expect(run.document.results[0]).toMatchObject({ action: 'created', folder: 'cli/drafts', message: `Created and published second in the folder cli/drafts: ${ORIGIN}/edit/second` })
+    expect(Object.fromEntries(run.created)).toEqual({ second: 'cli/drafts' })
+  })
+
   it('creates a deck without a folder for an account of a global role, says so, and names folder only for a creation', async () => {
     const run = await pushFiles(['second.md'], () => undefined)
     expect(run.document.results[0]).toMatchObject({ action: 'created', folder: null, message: `Created and published second without a folder: ${ORIGIN}/edit/second` })
@@ -430,7 +437,7 @@ describe('the answers of an instance to push (packages/cli/src/commands/push.ts)
     mkdirSync(join(folder, 'vignettes'))
     writeFileSync(join(folder, 'vignettes', 'folders.json'), JSON.stringify({ [ORIGIN]: 'shut' }))
     const run = await pushFiles(['second.md'], () => undefined, { role: 'viewer', folders: [{ slug: 'shut', myGrant: 'editor', canCreateDeck: false }] })
-    expect(run.document.results[0]).toMatchObject({ action: 'forbidden', error: { code: 'folder-refused', message: expect.stringContaining('vignettes default-folder <slug>') } })
+    expect(run.document.results[0]).toMatchObject({ action: 'forbidden', error: { code: 'folder-refused', message: expect.stringContaining('vignettes default-folder <path>') } })
     expect(run.code).toBe(EXIT_CODES.permission)
     expect(run.calls.filter(call => !call.startsWith('GET'))).toEqual([])
   })

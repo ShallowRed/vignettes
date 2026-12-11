@@ -160,10 +160,14 @@
     },
     "projectCreate": {
       "namePlaceholder": "Name of the folder",
+      "subfolderNamePlaceholder": "Name of the subfolder",
+      "parent": "Parent folder",
       "fillFromName": "Fill from the name",
       "colorHelp": "Optional: tints the folder icon.",
       "submit": "Create the folder",
+      "submitSubfolder": "Create the subfolder",
       "created": "Folder created",
+      "createdSubfolder": "Subfolder created",
       "addressHelp": "The address follows the name until you change it: /projects/{slug}"
     },
     "projectEdit": {
@@ -177,6 +181,8 @@
       "title": "Move the folder to the trash?",
       "noticeTitle": "The folder and its content go to the trash",
       "noticeWithDecks": "This folder and its {n} presentations will be moved to the trash. You can restore everything at once. | This folder and its presentation will be moved to the trash. You can restore everything at once. | This folder and its {n} presentations will be moved to the trash. You can restore everything at once.",
+      "noticeWithSubfolders": "This folder and {subfolders} will be moved to the trash. You can restore everything at once. | This folder, {subfolders} and one presentation will be moved to the trash. You can restore everything at once. | This folder, {subfolders} and {n} presentations will be moved to the trash. You can restore everything at once.",
+      "subfolders": "its {n} subfolders | its subfolder | its {n} subfolders",
       "noticeEmpty": "This empty folder will be moved to the trash. You can restore it.",
       "trashed": "Folder moved to the trash",
       "failed": "Deletion failed"
