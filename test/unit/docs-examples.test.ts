@@ -3,8 +3,9 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkDeck, resetDeckExtensions } from '@vignettes/core/deck'
+import { checkDeck, resetDeckExtensions, yamlHeads } from '@vignettes/core/deck'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { deckLanguage } from '../../layers/studio/src/utils/editor-markdown.ts'
 import { registerKnownComponents } from '../../packages/cli/src/components.ts'
 import { LANDING_DECKS } from '../../site/app/utils/landing-deck.ts'
 
@@ -83,6 +84,24 @@ describe('the deck examples of the documentation', () => {
       return checkDeck(raw).filter(shown).map(problem => `${file}:${line + shift(problem.line) - 1} ${problem.check}`)
     })
     expect(problems).toEqual([])
+  })
+
+  it('hold YAML heads that the editor reads on the lines where the core reads them', () => {
+    const parser = deckLanguage().language.parser
+    const lineOf = (text: string, at: number) => text.slice(0, at).split('\n').length
+    const differences = files.flatMap(examples).flatMap(({ file, line, text }) => {
+      const { raw } = asDeck(text)
+      const core = yamlHeads(raw).map(({ open, close }) => `${open}-${close ?? raw.split('\n').length}`)
+      const editor: string[] = []
+      parser.parse(raw).iterate({
+        enter: (node) => {
+          if (node.name === 'MdcYamlHead')
+            editor.push(`${lineOf(raw, node.from)}-${lineOf(raw, node.to)}`)
+        },
+      })
+      return core.join() === editor.join() ? [] : [`${file}:${line} core ${core.join()} editor ${editor.join()}`]
+    })
+    expect(differences).toEqual([])
   })
 
   it('write the decks the landing page renders live in the current format', () => {

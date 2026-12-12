@@ -31,21 +31,45 @@ describe('the markdown of the deck pane', () => {
       ':::',
       '::::',
     ])
-    expect(found.filter(node => node.startsWith('SetextHeading'))).toEqual([])
-    expect(found.filter(node => node.startsWith('Mdc'))).toEqual([
+    expect(found).toEqual([
+      'Paragraph :subtitle{text="Couplages"}',
       'MdcBlockLine ::::Columns',
       'MdcBlockLine :::Column',
       'MdcBlockLine ::Chart',
       'MdcYamlHead ---',
+      'MdcYamlEdge ---',
+      'MdcYamlEdge ---',
       'MdcBlockLine ::',
       'MdcBlockLine :::',
       'MdcBlockLine ::::',
     ])
-    expect(found).toContain('Paragraph :subtitle{text="Couplages"}')
+  })
+
+  it('reads the head of a block written under a list item up to its closing line, at the indent of the block', () => {
+    const found = nodes(['- Point', '', '  ::Chart', '  ---', '  alt: Ventes', '  ---', '  ::'])
+    expect(found.filter(node => node.startsWith('Mdc'))).toEqual(['MdcBlockLine ::Chart', 'MdcYamlHead ---', 'MdcYamlEdge ---', 'MdcYamlEdge ---', 'MdcBlockLine ::'])
+  })
+
+  it('reads the head of a block written under a list item, left open, up to the end of the text, as the core does', () => {
+    const found = nodes(['- Point', '', '  ::Chart', '  ---', '  alt: Ventes', '', 'Paragraphe'])
+    expect(found.filter(node => node.startsWith('Mdc'))).toEqual(['MdcBlockLine ::Chart', 'MdcYamlHead ---', 'MdcYamlEdge ---'])
+    expect(found).not.toContain('Paragraph Paragraphe')
+  })
+
+  it('reads a block indented by four spaces as a block, as the core does', () => {
+    const found = nodes(['    ::Chart', '    ---', '    alt: Ventes', '    ---', '    ::'])
+    expect(found).toEqual(['MdcBlockLine ::Chart', 'MdcYamlHead ---', 'MdcYamlEdge ---', 'MdcYamlEdge ---', 'MdcBlockLine ::'])
+  })
+
+  it.each(['- ::Badge', '> ::Note'])('reads the dashes after %s as a thematic break, as the core reads no block there', (first) => {
+    const found = nodes([first, '---', '', '# Titre suivant'])
+    expect(found.filter(node => node.startsWith('Mdc'))).toEqual([])
+    expect(found).toContain('HorizontalRule ---')
+    expect(found).toContain('ATXHeading1 # Titre suivant')
   })
 
   it('reads a head left open up to the end of the text', () => {
-    expect(nodes(['::Chart', '---', 'alt: Ventes']).filter(node => node.startsWith('Mdc'))).toEqual(['MdcBlockLine ::Chart', 'MdcYamlHead ---'])
+    expect(nodes(['::Chart', '---', 'alt: Ventes']).filter(node => node.startsWith('Mdc'))).toEqual(['MdcBlockLine ::Chart', 'MdcYamlHead ---', 'MdcYamlEdge ---'])
   })
 
   it('keeps a setext heading and a thematic break outside the blocks', () => {

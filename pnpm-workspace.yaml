@@ -157,6 +157,7 @@ catalog:
   '@iconify-json/ri': ^1.2.6
   '@iconify/vue': ^5.0.0
   '@lezer/highlight': ^1.2.3
+  '@lezer/markdown': ^1.7.2
   '@napi-rs/keyring': 2.1.2
   '@nuxt/fonts': ^0.14.0
   '@nuxt/icon': ^2.1.0
