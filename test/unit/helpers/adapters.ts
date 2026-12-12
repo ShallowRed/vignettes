@@ -43,6 +43,8 @@ export interface AdapterFixture {
   migrateData: () => Promise<void>
   /** Empties every table and restarts the ids. */
   reset: () => Promise<void>
+  /** Runs one SQL statement on the database, for a change of its structure that no store makes. */
+  execute: (statement: string) => Promise<void>
   close: () => Promise<void>
 }
 
@@ -100,6 +102,9 @@ async function setupSqlite(): Promise<AdapterFixture> {
     migrateData: () => runDataMigrations(stores.rewrites),
     async reset() {
       emptySqlite(db)
+    },
+    async execute(statement) {
+      db.run(sql.raw(statement))
     },
     async close() {
       db.$client.close()
@@ -162,6 +167,9 @@ async function setupPglite(): Promise<AdapterFixture> {
     async reset() {
       await db.execute(sql.raw(`truncate ${PG_TABLES} restart identity cascade`))
     },
+    async execute(statement) {
+      await db.execute(sql.raw(statement))
+    },
     close,
   }
 }
@@ -196,6 +204,7 @@ export function useAdapter(adapter: StoreAdapter): AdapterFixture {
     },
     migrateData: () => open().migrateData(),
     reset: () => open().reset(),
+    execute: statement => open().execute(statement),
     close: () => open().close(),
   }
 }

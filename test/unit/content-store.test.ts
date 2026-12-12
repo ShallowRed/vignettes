@@ -33,7 +33,6 @@ describe.each(ADAPTERS)('deck content ($name)', (adapter) => {
     expect(row.status).toBe('public')
     expect(row.theme).toBe('minimal')
     expect(row.project).toBe('interne')
-    expect(row.unlisted).toBe(false)
     expect(row.managed).toBe(true)
   })
 
@@ -92,7 +91,6 @@ describe.each(ADAPTERS)('deck content ($name)', (adapter) => {
     const ACCESS_TEXT = `---
 title: Ouvert
 status: public
-unlisted: true
 accessPassword: hash-of-the-text
 project: autre
 ---
@@ -103,7 +101,6 @@ project: autre
     const CLOSED_TEXT = `---
 title: Fermé
 status: private
-unlisted: false
 project: autre
 ---
 
@@ -111,31 +108,31 @@ project: autre
 `
     const axes = async (slug: string) => {
       const row = await deck(slug)
-      return { status: row.status, unlisted: row.unlisted, accessPasswordHash: row.accessPasswordHash, project: row.project, managed: row.managed }
+      return { status: row.status, accessPasswordHash: row.accessPasswordHash, project: row.project, managed: row.managed }
     }
     // A published row that predates the `managed` flag, as the migration 0002 of SQLite leaves it.
     const publishedUnmanaged = async (slug: string, raw: string) => {
       await content().writer.save({ slug, raw, actor: 'lucas', accessFromText: true })
-      await db.rows.update('decks', { managed: false, status: 'private', accessPasswordHash: null, project: 'equipe', unlisted: false }, { slug })
+      await db.rows.update('decks', { managed: false, status: 'private', accessPasswordHash: null, project: 'equipe' }, { slug })
     }
 
     describe('published by an account that may set its access from the text', () => {
       it('takes the access axes of the text it publishes when it has no published version', async () => {
         await db.rows.insert('decks', { slug: 'fresh', title: 'fresh', project: 'equipe', createdAt: new Date(), updatedAt: new Date() })
         await content().writer.save({ slug: 'fresh', raw: ACCESS_TEXT, actor: 'collab', accessFromText: true })
-        expect(await axes('fresh')).toEqual({ status: 'public', unlisted: true, accessPasswordHash: 'hash-of-the-text', project: 'autre', managed: true })
+        expect(await axes('fresh')).toEqual({ status: 'public', accessPasswordHash: 'hash-of-the-text', project: 'autre', managed: true })
       })
 
       it('takes the access axes of the new text when it has a published version', async () => {
         await publishedUnmanaged('old', ACCESS_TEXT)
         await content().writer.save({ slug: 'old', raw: CLOSED_TEXT, actor: 'collab', accessFromText: true })
-        expect(await axes('old')).toEqual({ status: 'private', unlisted: false, accessPasswordHash: null, project: 'autre', managed: true })
+        expect(await axes('old')).toEqual({ status: 'private', accessPasswordHash: null, project: 'autre', managed: true })
       })
 
       it('reads the earlier key access of the new text', async () => {
         await publishedUnmanaged('old', CLOSED_TEXT)
         await content().writer.save({ slug: 'old', raw: LEGACY_TEXT, actor: 'collab', accessFromText: true })
-        expect(await axes('old')).toEqual({ status: 'semi-private', unlisted: true, accessPasswordHash: 'hash-of-the-text', project: 'autre', managed: true })
+        expect(await axes('old')).toEqual({ status: 'semi-private', accessPasswordHash: 'hash-of-the-text', project: 'autre', managed: true })
       })
     })
 
@@ -145,25 +142,25 @@ project: autre
         for (const [slug, raw] of Object.entries(texts)) {
           await db.rows.insert('decks', { slug, title: slug, project: 'equipe', createdAt: new Date(), updatedAt: new Date() })
           await content().writer.save({ slug, raw, actor: 'collab', accessFromText: false })
-          expect(await axes(slug)).toEqual({ status: 'private', unlisted: false, accessPasswordHash: null, project: 'equipe', managed: true })
+          expect(await axes(slug)).toEqual({ status: 'private', accessPasswordHash: null, project: 'equipe', managed: true })
         }
       })
 
-      it('keeps the status and the password of its published text, and its folder and unlisted, when it has a published version', async () => {
+      it('keeps the status and the password of its published text, and its folder, when it has a published version', async () => {
         await publishedUnmanaged('old', ACCESS_TEXT)
         await content().writer.save({ slug: 'old', raw: CLOSED_TEXT, actor: 'collab', accessFromText: false })
-        expect(await axes('old')).toEqual({ status: 'public', unlisted: false, accessPasswordHash: 'hash-of-the-text', project: 'equipe', managed: true })
+        expect(await axes('old')).toEqual({ status: 'public', accessPasswordHash: 'hash-of-the-text', project: 'equipe', managed: true })
       })
 
       it('reads the earlier key access of its published text', async () => {
         await publishedUnmanaged('old', LEGACY_TEXT)
         await content().writer.save({ slug: 'old', raw: ACCESS_TEXT, actor: 'collab', accessFromText: false })
-        expect(await axes('old')).toEqual({ status: 'semi-private', unlisted: false, accessPasswordHash: 'hash-of-the-text', project: 'equipe', managed: true })
+        expect(await axes('old')).toEqual({ status: 'semi-private', accessPasswordHash: 'hash-of-the-text', project: 'equipe', managed: true })
       })
 
       it('turns private without a folder when it has no row', async () => {
         await content().writer.save({ slug: 'new', raw: ACCESS_TEXT, actor: 'collab', accessFromText: false })
-        expect(await axes('new')).toEqual({ status: 'private', unlisted: false, accessPasswordHash: null, project: null, managed: true })
+        expect(await axes('new')).toEqual({ status: 'private', accessPasswordHash: null, project: null, managed: true })
       })
     })
   })

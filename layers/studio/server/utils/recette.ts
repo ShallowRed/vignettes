@@ -96,7 +96,6 @@ interface SeedDeck {
   status: 'public' | 'semi-private' | 'private'
   project?: string
   theme: string
-  unlisted?: boolean
   lifecycle?: 'live' | 'archived'
   password?: string
   trashed?: boolean
@@ -113,7 +112,6 @@ const SEED_DECKS: SeedDeck[] = [
   { slug: `${RECETTE_PREFIX}mdp`, title: 'Recette · Mot de passe', status: 'semi-private', project: RECETTE_FOLDERS.shared, theme: 'minimal', password: RECETTE_PASSWORD, note: `Absente du catalogue public ; le lien direct demande le mot de passe « ${RECETTE_PASSWORD} ».` },
   { slug: `${RECETTE_PREFIX}brouillon`, title: 'Recette · Brouillon', status: 'private', project: RECETTE_FOLDERS.shared, theme: 'minimal', draftOnly: true, note: 'Jamais publiée : listée seulement à qui peut l\'éditer.' },
   { slug: `${RECETTE_PREFIX}privee`, title: 'Recette · Privée', status: 'private', project: RECETTE_FOLDERS.private, theme: 'dsfr', image: true, note: 'Réservée aux rôles privilégiés ; un anonyme reçoit 401, un lecteur connecté 404 comme pour une présentation inexistante.' },
-  { slug: `${RECETTE_PREFIX}non-listee`, title: 'Recette · Non listée', status: 'public', project: RECETTE_FOLDERS.private, theme: 'dsfr', unlisted: true, note: 'Publique mais absente du catalogue public ; le lien direct fonctionne.' },
   { slug: `${RECETTE_PREFIX}archivee`, title: 'Recette · Archivée', status: 'public', project: RECETTE_FOLDERS.private, theme: 'dsfr', lifecycle: 'archived', note: 'Archivée : hors catalogue public, lien direct fonctionnel.' },
   { slug: `${RECETTE_PREFIX}lecture`, title: 'Recette · Lecture seule', status: 'private', theme: 'minimal', note: 'Sans dossier (Divers). Le collaborateur la voit en lecture seule, sans crayon.' },
   { slug: `${RECETTE_PREFIX}english`, title: 'Recette · English deck', status: 'public', project: RECETTE_FOLDERS.shared, theme: 'minimal', lang: 'en', note: 'A deck whose frontmatter says `lang: en`: its controls, loading text and print overlay are in English whatever the language of the interface.' },
@@ -215,7 +213,6 @@ export async function seedRecette(): Promise<SeedSummary> {
     if (image)
       await useMediaIndex().record(deck.slug, [image.name])
     await meta.update(deck.slug, {
-      unlisted: deck.unlisted ?? false,
       lifecycle: deck.lifecycle ?? 'live',
       ...(deck.password ? { accessPasswordHash: await hashAccessPassword(deck.password) } : {}),
     })

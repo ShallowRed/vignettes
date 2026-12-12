@@ -76,8 +76,11 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  // A studio tab loaded before this version of the studio still sends
+  // `unlisted`: the schema accepts it and the patch drops it, since every
+  // public deck is in the public catalog (decision 0030).
   // null clears an optional column; undefined leaves it untouched.
-  const { accessPassword, ...rest } = parsed.data
+  const { accessPassword, unlisted: _unlisted, ...rest } = parsed.data
   const patch: Record<string, unknown> = Object.fromEntries(
     Object.entries(rest).filter(([, v]) => v !== undefined),
   )

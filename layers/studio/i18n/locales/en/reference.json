@@ -77,7 +77,6 @@
         "lang": "Language of the document; French typography applies in fr",
         "project": "Catalog folder, or folder/subfolder; for a presentation created in the studio, choose it in Settings",
         "status": "Visibility; for a presentation created in the studio, set it in Settings",
-        "unlisted": "Reachable by link but absent from the catalog; for a presentation created in the studio, set it in Settings",
         "backgrounds": "Background images per slide role",
         "brand": "Bloc marque of the French state at the top of the slides, for the DSFR themes; false removes the theme's",
         "code": "Colors and font size of the code blocks: a theme (nuit, sombre, clair) or its settings",

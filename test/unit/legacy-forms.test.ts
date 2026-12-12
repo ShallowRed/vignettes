@@ -43,6 +43,12 @@ describe('legacyMentions', () => {
     expect(converted('---\naccess: public # shared\ncenter: false\n---\n')).toBe('---\nstatus: public # shared\n---\n')
   })
 
+  it('marks unlisted, which has no effect, without an error, and removes it', () => {
+    const raw = '---\ntitle: A\nstatus: public\nunlisted: true\n---\n\n# A\n'
+    expect(checkDeck(raw).map(({ check, severity, line }) => [check, severity, line])).toEqual([['legacy', 'info', 4]])
+    expect(converted(raw)).toBe('---\ntitle: A\nstatus: public\n---\n\n# A\n')
+  })
+
   it('leaves a value written on the next lines, or under a flow mapping, for the author to convert', () => {
     const raw = '---\nsyntax: { split: heading }\nparser: heading\ntransition:\n  fade\n---\n'
     expect(legacyMentions(raw).map(mention => mention.changes)).toEqual([[], []])
@@ -123,6 +129,7 @@ describe('the registry of legacy forms', () => {
     expect(LEGACY_FORMS.parser).toMatchObject({ reach: 'wide', announced: '2026-12-03', readUntil: '2027-12-03' })
     expect(LEGACY_FORMS['layout-story']).toMatchObject({ reach: 'wide', announced: '2026-12-04', readUntil: '2027-12-04' })
     expect(LEGACY_FORMS.center).toMatchObject({ reach: 'narrow', announced: '2026-12-03', readUntil: '2027-03-03' })
+    expect(LEGACY_FORMS.unlisted).toMatchObject({ reach: 'narrow', announced: '2026-12-11', readUntil: '2027-03-11' })
   })
 
   it('converts each frontmatter key into a key the reader reads', () => {

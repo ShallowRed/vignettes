@@ -102,6 +102,7 @@ Forms of the earlier format that a conversion rewrites into the current form, li
 - `access` → `status`, readable until 2027-12-03: Earlier form of `status`.
 - `transition` → `reveal.transition`, readable until 2027-03-03: No effect at the root: write the transition under the `reveal` key.
 - `center`, readable until 2027-03-03: No effect: write the vertical alignment of a slide in the `align` attribute of `:layout`.
+- `unlisted`, readable until 2027-03-11: No effect: a public deck is in the catalog; to hide it, make it private or give it a password.
 - `:layout{name=…}` → `:layout{media=… size=…}`, readable until 2027-12-03: Earlier form of the attributes of `:layout`: `name="media-right-wide"`, `previewWidth`, `title`, `raw`.
 - `:layout{story=…}` → `:layout{src="story:…"}`, readable until 2027-12-04: Write `src="story:…"`.
 - `::FullScreenImage` → `:layout{media="behind" src=…}`, readable until 2027-03-03: Earlier component of an image behind the text: the content of the block goes in the slide, the image in `:layout{media="behind"}`.

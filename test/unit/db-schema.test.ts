@@ -10,13 +10,12 @@ describe('db schema', () => {
     rows = sqliteRows(freshSqlite())
   })
 
-  it('defaults fail closed: a deck is private, live, listed and unpublished; a user is a viewer', async () => {
+  it('defaults fail closed: a deck is private, live and unpublished; a user is a viewer', async () => {
     await seedDeck(rows, 'd')
     await seedUser(rows, 1, 'alice')
     expect((await rows.select('decks', { slug: 'd' }))[0]).toMatchObject({
       status: 'private',
       lifecycle: 'live',
-      unlisted: false,
       publishedVersionId: null,
     })
     expect((await rows.select('users', { id: 1 }))[0]!.role).toBe('viewer')

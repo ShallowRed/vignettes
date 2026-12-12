@@ -50,6 +50,7 @@ export const DeckMetaPatchSchema = z.object({
   project: z.string().nullable().optional(),
   // A path segment of `/p/`.
   alias: DeckSlugSchema.nullable().optional(),
+  // Accepted and ignored by the route, for a studio tab that still sends it.
   unlisted: z.boolean().optional(),
   family: z.string().trim().min(1).max(120).nullable().optional(),
   variantLabel: VariantLabelSchema.nullable().optional(),

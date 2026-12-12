@@ -55,7 +55,7 @@ describe('the remote cases of push (packages/cli/src/push-plan.ts)', () => {
   it('stops a token of a global role on the draft of an unfinished creation when the text holds an access key, and lets a collaborator publish it', () => {
     const creation = (sent: string) => draft({ content: creationDraft(sent, {}), publishedRaw: null, publishedVersion: null })
     // Without the empty line under the front matter, which the creation draft adds.
-    const keys = ['access: public', 'unlisted: true', 'accessPassword: x'].map(key => `---\ntitle: Talk\n${key}\n---\n# One\n`)
+    const keys = ['access: public', 'accessPassword: x'].map(key => `---\ntitle: Talk\n${key}\n---\n# One\n`)
     for (const sent of [SENT, ...keys])
       expect(plan(creation(sent), { sent, privileged: true })).toBe('creation-unfinished')
     expect(plan(creation(SENT), { privileged: false })).toBe('publish')

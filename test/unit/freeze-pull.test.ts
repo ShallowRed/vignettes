@@ -21,7 +21,6 @@ const deck: PulledDeck = {
   theme: 'dsfr',
   alias: 'bilan-2026',
   frozenBundle: null,
-  unlisted: false,
   raw,
 }
 

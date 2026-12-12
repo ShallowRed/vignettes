@@ -12,7 +12,7 @@ node scripts/content-import.ts --content=examples --apply
 
 The new presentation dialog of the studio offers it as the Example template.
 
-`registry.yml` gives the demo deck the alias `vignettes-demo`. To publish the demo on an instance: `mise run content:push -- vignettes-demo --content examples --unlisted --apply` creates the deck, `mise run freeze -- --pull vignettes-demo` builds and publishes the bundle of its published version, then `npx vignettes freeze vignettes-demo` freezes the deck, which answers at `/p/vignettes-demo` with the bundle.
+`registry.yml` gives the demo deck the alias `vignettes-demo`. To publish the demo on an instance: `mise run content:push -- vignettes-demo --content examples --apply` creates the deck, `mise run freeze -- --pull vignettes-demo` builds and publishes the bundle of its published version, then `npx vignettes freeze vignettes-demo` freezes the deck, which answers at `/p/vignettes-demo` with the bundle.
 
 `themes/exemple-sombre` and `themes/exemple-marque` are two themes written with the tokens of `@vignettes/theme-kit` and its base skin; `exemple-marque` also paints its section slides and fills the catalog preview. With `NUXT_CONTENT_DIR=examples`, `pnpm build:themes` compiles them and a deck selects one with `theme: exemple-sombre`.
 

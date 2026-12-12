@@ -71,9 +71,7 @@
       "saveFailed": "Échec de l'enregistrement",
       "passwordMissing": "Saisissez un mot de passe.",
       "title": "Réglages",
-      "sharingTitle": "Partage",
-      "listed": "Présente dans le catalogue",
-      "listedHint": "Sinon, seules les personnes qui ont le lien la trouvent."
+      "sharingTitle": "Partage"
     },
     "delete": {
       "title": "Mettre à la corbeille ?",

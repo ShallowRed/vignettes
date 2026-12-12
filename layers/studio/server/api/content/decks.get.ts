@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
     const deck = decks.get(slug)
     if (!deck)
       return null
-    const { title, status, lifecycle, project, theme, alias, frozenBundle, unlisted, raw } = deck
-    return { slug, title, status, lifecycle, project, theme, alias, frozenBundle, unlisted, raw }
+    const { title, status, lifecycle, project, theme, alias, frozenBundle, raw } = deck
+    return { slug, title, status, lifecycle, project, theme, alias, frozenBundle, raw }
   })
 })

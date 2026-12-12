@@ -49,7 +49,6 @@ export function createDbContent(db: PostgresDb): DeckContent {
         await db.transaction(async (tx) => {
           const [current] = await tx.select({
             status: decks.status,
-            unlisted: decks.unlisted,
             accessPasswordHash: decks.accessPasswordHash,
             project: decks.project,
             managed: decks.managed,

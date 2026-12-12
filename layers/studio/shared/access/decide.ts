@@ -8,8 +8,8 @@ import { isFrozen } from './status'
  * (`server/utils/access.ts`) computes `passwordGranted` and `role`, then calls in.
  *
  * view matrix: public → allow all; semi-private → allow if password granted (deny
- * if no hash set); draft/private → privileged only. Lifecycle and `unlisted`
- * affect listing (see canList), never view; a frozen or archived deck refuses edit.
+ * if no hash set); draft/private → privileged only. The lifecycle affects
+ * listing (see canList), never view; a frozen or archived deck refuses edit.
  */
 
 export type AccessAction = 'view' | 'list' | 'admin' | 'edit'
@@ -80,7 +80,6 @@ export interface ListInput {
   lifecycle?: Lifecycle
   role: Role
   grant?: DeckGrant
-  unlisted?: boolean
 }
 
 /**
@@ -88,14 +87,14 @@ export interface ListInput {
  * axis, distinct from view (see decideAccess): the public catalog is a showcase of
  * `public` decks only — semi-private/private are hidden from unprivileged visitors,
  * titles included, and reached solely by direct link. Privileged roles and per-deck
- * grantees see the deck regardless; unlisted/archived are always hidden from the
+ * grantees see the deck regardless; an archived deck is always hidden from the
  * public showcase.
  */
 export function canList(input: ListInput): boolean {
-  const { status, lifecycle, role, grant, unlisted } = input
+  const { status, lifecycle, role, grant } = input
   if (isPrivileged(role) || grant)
     return true
-  if (unlisted || lifecycle === 'archived')
+  if (lifecycle === 'archived')
     return false
   return status === 'public'
 }

@@ -32,7 +32,6 @@ Chaque deck porte un bloc de code. « Publique » et « Privée » portent aussi
 | Mot de passe | `recette-mdp` | semi-privée, mot de passe `recette` ; le collaborateur le saute |
 | Brouillon | `recette-brouillon` | jamais publiée, listée à qui peut l'éditer |
 | Privée | `recette-privee` | 401 anonyme, 404 lecteur connecté, comme un deck inexistant ; son image répond 404 hors connexion |
-| Non listée | `recette-non-listee` | publique hors catalogue, lien direct |
 | Archivée | `recette-archivee` | hors catalogue public |
 | Lecture seule | `recette-lecture` | dans Divers, accès lecture du collaborateur, sans crayon |
 | English deck | `recette-english` | publique, `lang: en` : commandes du deck en anglais |

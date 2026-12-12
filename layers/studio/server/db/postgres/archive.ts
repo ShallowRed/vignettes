@@ -19,7 +19,6 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
         alias: decks.alias,
         frozenBundle: decks.frozenBundle,
         accessPasswordHash: decks.accessPasswordHash,
-        unlisted: decks.unlisted,
         family: decks.family,
         variantLabel: decks.variantLabel,
         supersededBy: decks.supersededBy,

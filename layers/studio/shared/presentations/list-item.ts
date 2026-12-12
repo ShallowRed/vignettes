@@ -25,8 +25,6 @@ export interface PresentationListItem {
   filename: string
   /** Frontmatter `project:` slug — the catalog's grouping axis. */
   project?: string
-  /** Hidden from the catalog for non-privileged actors. */
-  unlisted?: boolean
   /** Pinned to the top of the public showcase. */
   /** Link to `/p/<alias>` when present. */
   alias?: string

@@ -1,12 +1,11 @@
 import { ACCESS_KEYS, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
 
-/** The access of a deck that an owner or an editor opens: private, listed, without a password. */
-const PRIVATE_ACCESS = { status: 'private', unlisted: false, accessPasswordHash: null } as const
+/** The access of a deck that an owner or an editor opens: private, without a password. */
+const PRIVATE_ACCESS = { status: 'private', accessPasswordHash: null } as const
 
-/** The access axes of a deck row, as its columns hold them: who opens the deck, whether the public catalog lists it, and its folder. */
+/** The access axes of a deck row, as its columns hold them: who opens the deck and its folder. */
 export interface AccessAxes {
   status: string
-  unlisted: boolean
   accessPasswordHash: string | null
   project: string | null
 }
@@ -40,17 +39,16 @@ export function readsPublishedText(current: PublicationRow | undefined, { access
  * managed takes the axes of the text when its publisher may set them. For any
  * other publisher the text sets none: the deck keeps the status and the password
  * that `gateOptionsOf` serves before the publication, those of its published
- * text, and the folder and `unlisted` of its row; a deck without a published
+ * text, and the folder of its row; a deck without a published
  * version, or without a row, turns private.
  */
 export function publicationAccess(current: PublicationRow | undefined, raw: string, { accessFromText, publishedRaw }: PublicationAccessOptions): AccessAxes {
   if (current?.managed)
-    return { status: current.status, unlisted: current.unlisted, accessPasswordHash: current.accessPasswordHash, project: current.project }
+    return { status: current.status, accessPasswordHash: current.accessPasswordHash, project: current.project }
   if (accessFromText) {
     const meta = splitFrontmatter(raw).data as Record<string, unknown>
     return {
       status: resolveDeckStatus(raw),
-      unlisted: Boolean(meta[ACCESS_KEYS.unlisted]),
       accessPasswordHash: (meta[ACCESS_KEYS.password] as string) ?? null,
       project: (meta.project as string) ?? null,
     }
@@ -59,7 +57,6 @@ export function publicationAccess(current: PublicationRow | undefined, raw: stri
     const published = publishedRaw ?? ''
     return {
       status: resolveDeckStatus(published),
-      unlisted: current.unlisted,
       accessPasswordHash: (splitFrontmatter(published).data[ACCESS_KEYS.password] as string) ?? null,
       project: current.project,
     }
@@ -74,6 +71,6 @@ export function publicationAccess(current: PublicationRow | undefined, raw: stri
  */
 export function copyAccess<Status extends string>(source: Omit<AccessAxes, 'project' | 'status'> & { status: Status }, keepsSourceAccess: boolean): Omit<AccessAxes, 'project' | 'status'> & { status: Status | 'private' } {
   return keepsSourceAccess
-    ? { status: source.status, unlisted: source.unlisted, accessPasswordHash: source.accessPasswordHash }
+    ? { status: source.status, accessPasswordHash: source.accessPasswordHash }
     : { ...PRIVATE_ACCESS }
 }

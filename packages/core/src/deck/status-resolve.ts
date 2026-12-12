@@ -7,10 +7,9 @@ export const DEFAULT_STATUS: PublicationStatus = 'private'
 
 /**
  * The keys of the front matter that set the access of a deck whose row is not
- * managed: its status, the earlier name of the status, whether the public
- * catalog leaves it out, and its password.
+ * managed: its status, the earlier name of the status, and its password.
  */
-export const ACCESS_KEYS = { status: 'status', earlierStatus: 'access', unlisted: 'unlisted', password: 'accessPassword' } as const
+export const ACCESS_KEYS = { status: 'status', earlierStatus: 'access', password: 'accessPassword' } as const
 
 /**
  * Derive publication status from markdown. Precedence: frontmatter `status:`,

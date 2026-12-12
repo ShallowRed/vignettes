@@ -1,6 +1,6 @@
 import type { AccessInput } from '../../layers/studio/shared/access/decide'
-import type { Role } from '../../layers/studio/shared/access/roles'
-import type { PublicationStatus } from '../../layers/studio/shared/access/status'
+import type { DeckGrant, Role } from '../../layers/studio/shared/access/roles'
+import type { Lifecycle, PublicationStatus } from '../../layers/studio/shared/access/status'
 import { describe, expect, it } from 'vitest'
 import { canList, canShare, decideAccess, mayGrantUntil, mayWriteGrantOf, sharingLimit } from '../../layers/studio/shared/access/decide'
 
@@ -51,27 +51,28 @@ describe('decideAccess — semi-private password gate', () => {
 })
 
 describe('canList', () => {
-  it('shows everything to privileged roles', () => {
-    for (const status of STATUSES) {
-      expect(canList({ status, role: 'owner', unlisted: true, lifecycle: 'archived' })).toBe(true)
-      expect(canList({ status, role: 'editor' })).toBe(true)
-    }
-  })
+  const LIFECYCLES: (Lifecycle | undefined)[] = [undefined, 'live', 'frozen', 'archived']
+  const ROLES: Role[] = ['anonymous', 'viewer', 'editor', 'owner']
+  const GRANTS: (DeckGrant | undefined)[] = [undefined, 'viewer', 'editor']
 
-  it('shows only public to non-privileged; semi-private/legacy/private are hidden', () => {
-    for (const role of ['anonymous', 'viewer'] as Role[]) {
-      expect(canList({ status: 'public', role })).toBe(true)
-      // Semi-private titles must not leak to the public showcase (reached by link only).
-      expect(canList({ status: 'semi-private', role })).toBe(false)
-      expect(canList({ status: LEGACY_STATUS, role })).toBe(false)
-      expect(canList({ status: 'private', role })).toBe(false)
-    }
-  })
+  // The public catalog: a public deck that is live or frozen. A global role or
+  // a grant lists every deck.
+  const listed = (status: PublicationStatus, lifecycle: Lifecycle | undefined, role: Role, grant: DeckGrant | undefined) =>
+    role === 'owner' || role === 'editor' || grant !== undefined
+    || (status === 'public' && lifecycle !== 'archived')
 
-  it('hides unlisted and archived decks from non-privileged', () => {
-    expect(canList({ status: 'public', role: 'anonymous', unlisted: true })).toBe(false)
-    expect(canList({ status: 'public', role: 'viewer', lifecycle: 'archived' })).toBe(false)
-  })
+  for (const status of [...STATUSES, LEGACY_STATUS]) {
+    for (const lifecycle of LIFECYCLES) {
+      for (const role of ROLES) {
+        for (const grant of GRANTS) {
+          const expected = listed(status, lifecycle, role, grant)
+          it(`${expected ? 'lists' : 'hides'} a ${status} deck, ${lifecycle ?? 'without lifecycle'}, to ${role} with ${grant ?? 'no'} grant`, () => {
+            expect(canList({ status, lifecycle, role, grant })).toBe(expected)
+          })
+        }
+      }
+    }
+  }
 })
 
 describe('decideAccess — per-deck grants', () => {
@@ -97,11 +98,6 @@ describe('decideAccess — per-deck grants', () => {
   it('bypasses the semi-private password for the grantee', () => {
     expect(decideAccess(input({ status: 'semi-private', role: 'viewer', grant: 'viewer', hasPassword: true })).outcome)
       .toBe('allow')
-  })
-
-  it('lists granted decks even when private or unlisted', () => {
-    expect(canList({ status: 'private', role: 'viewer', grant: 'viewer' })).toBe(true)
-    expect(canList({ status: 'public', role: 'viewer', unlisted: true, grant: 'editor' })).toBe(true)
   })
 })
 
