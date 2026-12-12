@@ -45,6 +45,7 @@
     "@hocuspocus/server": "catalog:",
     "@iconify/vue": "catalog:",
     "@lezer/highlight": "catalog:",
+    "@lezer/markdown": "catalog:",
     "@nuxt/fonts": "catalog:",
     "@nuxt/ui": "catalog:",
     "@nuxtjs/i18n": "catalog:",

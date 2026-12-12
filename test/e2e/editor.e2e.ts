@@ -76,3 +76,34 @@ test('the list of problems places on its line an alias of a YAML head, which the
   await page.keyboard.press('Backspace')
   await expect(page.getByText('The preview shows the last readable version')).toBeHidden()
 })
+
+test('the pane colors the names of the blocks and the keys of a YAML head, and dims its `---` like a separator', async ({ page }) => {
+  await signInAsEditor(page)
+  await page.goto(`${STUDIO}/edit/cadres`)
+  const end = page.locator('.cm-line', { hasText: '## Fin' })
+  await end.click()
+  await page.keyboard.press('End')
+  const typed = ['', '::::Columns', ':::Column', '::Chart', '---', 'alt: Ventes', '---', '::', ':::', '::::']
+  for (const line of typed) {
+    await page.keyboard.press('Enter')
+    await page.keyboard.type(line)
+    await page.keyboard.press('Escape')
+  }
+
+  const line = (text: string) => page.locator('.cm-line').filter({ hasText: new RegExp(`^${text}$`) })
+  await expect(line('::::Columns').locator('.cm-mdc-name')).toHaveText('::::Columns')
+  await expect(line('alt: Ventes').locator('.cm-yaml-key')).toHaveText('alt')
+  // The first line of the deck is the `---` that opens the frontmatter; the last two are those of the head.
+  const dashes = line('---')
+  await expect(dashes).toHaveCount(4)
+  const separator = await dashes.first().locator('span').evaluate(node => getComputedStyle(node).color)
+  for (const index of [2, 3])
+    await expect(dashes.nth(index).locator('span')).toHaveCSS('color', separator)
+
+  // The deck the other cases open stays as it was.
+  for (let row = 0; row < typed.length; row++)
+    await page.keyboard.press('Shift+ArrowUp')
+  await page.keyboard.press('Shift+End')
+  await page.keyboard.press('Backspace')
+  await expect(line('alt: Ventes')).toHaveCount(0)
+})

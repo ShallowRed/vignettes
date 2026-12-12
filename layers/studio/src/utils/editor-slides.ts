@@ -29,22 +29,27 @@ interface DeckStructure {
 
 export const HEADING_RE = /^(#{1,6})\s/
 
+/** The lines of YAML in a deck of `lineCount` lines, as the core reads its frontmatter and the heads of its blocks. */
+export function yamlLines(text: string, lineCount: number): Pick<DeckStructure, 'frontmatterEnd' | 'headLines'> {
+  const frontmatterEnd = frontmatterLineCount(text)
+  const headLines = new Set<number>()
+  for (const { open, close } of yamlHeads(text)) {
+    for (let line = open + 1; line < (close ?? lineCount + 1); line++)
+      headLines.add(line)
+  }
+  return { frontmatterEnd, headLines }
+}
+
 function readStructure(state: EditorState): DeckStructure {
   const text = state.doc.toString()
   const ranges = slideRanges(text, parserIdFor(splitFrontmatter(text).data))
   const doc = state.doc
-  const frontmatterEnd = frontmatterLineCount(text)
-  const headLines = new Set<number>()
-  for (const { open, close } of yamlHeads(text)) {
-    for (let line = open + 1; line < (close ?? doc.lines + 1); line++)
-      headLines.add(line)
-  }
   // A slide opened by a separator shows it as its first line.
   const starts = ranges.map(({ startLine, separatorLine }) => separatorLine ?? startLine)
   const blocks = starts
     .map((from, index) => ({ from, to: (starts[index + 1] ?? doc.lines + 1) - 1, opened: ranges[index]?.separatorLine !== undefined }))
     .filter(block => block.from <= doc.lines && block.to >= block.from)
-  return { frontmatterEnd, headLines, blocks }
+  return { ...yamlLines(text, doc.lines), blocks }
 }
 
 const structureField = StateField.define<DeckStructure>({
@@ -342,19 +347,19 @@ const yamlLinesKey = ({ frontmatterEnd, headLines }: DeckStructure) => `${frontm
 
 const yamlHighlight = ViewPlugin.fromClass(class {
   decorations: DecorationSet
-  yamlLines: string
+  linesKey: string
   constructor(view: EditorView) {
     this.decorations = yamlLineMarks.createDeco(view)
-    this.yamlLines = yamlLinesKey(view.state.field(structureField))
+    this.linesKey = yamlLinesKey(view.state.field(structureField))
   }
 
   update(update: ViewUpdate) {
-    const yamlLines = yamlLinesKey(update.state.field(structureField))
+    const linesKey = yamlLinesKey(update.state.field(structureField))
     // A moved `---` changes which lines are YAML.
-    this.decorations = yamlLines === this.yamlLines
+    this.decorations = linesKey === this.linesKey
       ? yamlLineMarks.updateDeco(update, this.decorations)
       : yamlLineMarks.createDeco(update.view)
-    this.yamlLines = yamlLines
+    this.linesKey = linesKey
   }
 }, { decorations: plugin => plugin.decorations })
 
