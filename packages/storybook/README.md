@@ -96,7 +96,14 @@ Content: The `::StoryFrame` blocks.
 <!-- component: StoryFrame -->
 
 ```markdown
-::StoryFrame{story="story-id" ratio="16/9" viewport="760" label="Label" lightbox}
+::StoryFrame
+---
+story: story-id
+ratio: 16/9
+viewport: "760"
+label: Label
+lightbox: true
+---
 ::
 ```
 

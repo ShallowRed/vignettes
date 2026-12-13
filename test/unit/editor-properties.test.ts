@@ -108,6 +108,51 @@ describe('the YAML head of a block', () => {
   })
 })
 
+describe('a block past three attributes', () => {
+  beforeAll(() => registerDeckComponents([{ name: 'Card', attributes: [
+    { name: 'title', description: { fr: 'Titre.', en: 'Title.' } },
+    { name: 'tone', description: { fr: 'Ton.', en: 'Tone.' } },
+    { name: 'href', description: { fr: 'Adresse.', en: 'Address.' } },
+    { name: 'icon', description: { fr: 'Icône.', en: 'Icon.' } },
+    { name: 'height', number: true, description: { fr: 'Hauteur.', en: 'Height.' } },
+    { name: 'wide', boolean: true, description: { fr: 'Large.', en: 'Wide.' } },
+    { name: 'size', default: 'md', description: { fr: 'Taille.', en: 'Size.' } },
+  ] }]))
+  afterAll(() => resetDeckComponents())
+
+  it('writes its attributes in a YAML head, at the indent of the block', () => {
+    expect(set('::Card{title="A" tone="info" href="/a"}|\nText\n::', 'icon', 'ri:home'))
+      .toBe('::Card\n---\ntitle: A\ntone: info\nhref: /a\nicon: ri:home\n---\nText\n::')
+    expect(set('  ::Card{title="A" tone="info" href="/a"}|\n  ::', 'icon', 'ri:home'))
+      .toBe('  ::Card\n  ---\n  title: A\n  tone: info\n  href: /a\n  icon: ri:home\n  ---\n  ::')
+  })
+
+  it('writes a flag as true and a number as a number', () => {
+    expect(set('::Card{title="A" wide :height="3"}|\n::', 'tone', 'info'))
+      .toBe('::Card\n---\ntitle: A\nwide: true\nheight: 3\ntone: info\n---\n::')
+  })
+
+  it('keeps an attribute written at its default', () => {
+    expect(set('::Card{title="A" tone="info" size="md"}|\n::', 'href', '/a'))
+      .toBe('::Card\n---\ntitle: A\ntone: info\nsize: md\nhref: /a\n---\n::')
+  })
+
+  it('keeps the braces of a block that already writes more than three attributes in them', () => {
+    expect(set('::Card{title="A" tone="info" href="/a" icon="x"}|\n::', 'title', 'Z'))
+      .toBe('::Card{title="Z" tone="info" href="/a" icon="x"}\n::')
+  })
+
+  it('keeps the braces of a block that already has a YAML head', () => {
+    expect(set('::Card{title="A" tone="info" href="/a" icon="x"}|\n---\nheight: 3\n---\n::', 'title', 'Z'))
+      .toBe('::Card{title="Z" tone="info" href="/a" icon="x"}\n---\nheight: 3\n---\n::')
+  })
+
+  it('keeps the braces of a line component, or of braces that write a class', () => {
+    expect(set('::Card{.big title="A" tone="info"}|\n::', 'href', '/a')).toBe('::Card{.big title="A" tone="info" href="/a"}\n::')
+    expect(set('Voir :Card{title="A" tone="info" href="/a"}|', 'icon', 'x')).toBe('Voir :Card{title="A" tone="info" href="/a" icon="x"}')
+  })
+})
+
 describe('attributeGroups', () => {
   const description = { fr: 'Texte.', en: 'Text.' }
   beforeAll(() => registerDeckComponents([{ name: 'Plot', attributes: [

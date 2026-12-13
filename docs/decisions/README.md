@@ -33,3 +33,4 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0028](0028-extensions-check-the-content-of-their-blocks.md) An extension package checks the content of its blocks, and an error there refuses a publication.
 - [0029](0029-subfolders-for-navigation.md) A folder holds subfolders for navigation, on two levels, and grants stay on the top-level folder.
 - [0030](0030-every-public-deck-in-the-public-catalog.md) Every public deck is in the public catalog.
+- [0031](0031-yaml-head-past-three-attributes.md) The editor writes a YAML head past three attributes.

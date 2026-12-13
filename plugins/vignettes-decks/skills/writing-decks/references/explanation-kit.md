@@ -207,7 +207,13 @@ Also written `sequence`.
 ::
 ::Actor{id="b" icon="ri:server-line" title="API"}
 ::
-::Message{from="a" to="b" time="10 h 00" label="Request"}
+::Message
+---
+from: a
+to: b
+time: 10 h 00
+label: Request
+---
 ::
 ::State{label="State" values="a=Draft|b=Sent"}
 ::

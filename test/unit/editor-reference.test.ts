@@ -205,6 +205,12 @@ describe('snippets', () => {
     expect(exampleSource('IconInline', { name: 'i', inline: true, attributes: { name: '${ri:home-line}' } }, 'fr')).toBe(':i{name="${ri:home-line}"}')
   })
 
+  it('write the attributes of a block past three in a YAML head, and those of a line component in braces', () => {
+    const attributes = { from: '${a}', to: '${b}', time: '${10 h 00}', label: { fr: '${Demande : envoi}', en: '${Request}' }, open: true as const }
+    expect(exampleSource('Message', { attributes }, 'fr')).toBe('::Message\n---\nfrom: ${a}\nto: ${b}\ntime: ${10 h 00}\nlabel: "${Demande : envoi}"\nopen: true\n---\n::')
+    expect(exampleSource('Message', { attributes, inline: true }, 'en')).toBe(':Message{from="${a}" to="${b}" time="${10 h 00}" label="${Request}" open}')
+  })
+
   it('write numbers as text: a numeric `${…}` is an empty tab stop', () => {
     registerDeckComponents(SCHEMA_COMPONENTS)
     registerDeckComponents(STORYBOOK_COMPONENTS)

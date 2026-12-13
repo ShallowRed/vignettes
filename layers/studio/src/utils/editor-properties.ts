@@ -1,6 +1,6 @@
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import type { AttributedDirective, ComponentAttribute } from '@vignettes/core/deck'
-import { attributedDirective, attributeNamed, attributeSource, blocksAround, componentAttributeMentions, directiveMentions, yamlHeads, yamlValueSource } from '@vignettes/core/deck'
+import { attributedDirective, attributeNamed, attributeSource, blocksAround, componentAttributeMentions, directiveMentions, MAX_INLINE_ATTRIBUTES, yamlHeads, yamlValueSource } from '@vignettes/core/deck'
 
 /**
  * The attributes of the component under the cursor, read from and written to
@@ -129,6 +129,11 @@ function attributeText(attribute: ComponentAttribute, value: string): string | u
 function headValue(attribute: ComponentAttribute, value: string): string | undefined {
   if (value === '' || value === (attribute.default ?? (attribute.boolean ? 'false' : undefined)))
     return undefined
+  return yamlValue(attribute, value)
+}
+
+/** The YAML value of an attribute holding `value`. */
+function yamlValue(attribute: ComponentAttribute, value: string): string {
   if (attribute.boolean)
     return String(value === 'true')
   return attribute.number && isNumber(value) ? String(Number(value)) : yamlValueSource(value)
@@ -192,7 +197,33 @@ export function attributeChange(state: EditorState, attribute: ComponentAttribut
   const parts = braces.flatMap(entry => entry.attribute === attribute ? (replacement ? [replacement] : []) : [entry.text])
   if (replacement && !braces.some(entry => entry.attribute === attribute))
     parts.push(replacement)
+  const head = braces.length <= MAX_INLINE_ATTRIBUTES && parts.length > MAX_INLINE_ATTRIBUTES && component.syntax.startsWith('::') && !component.head && headLines(component, braces, attribute, value)
+  if (head) {
+    const line = state.doc.line(component.line)
+    const indent = ' '.repeat(component.nameEnd - line.from - component.syntax.length)
+    const lines = ['---', ...head, '---'].map(text => `\n${indent}${text}`).join('')
+    return { changes: [{ ...component.block!, insert: '' }, { from: line.to, insert: lines }] }
+  }
   const insert = parts.length ? `{${parts.join(' ')}}` : ''
   const range = component.block ?? { from: component.nameEnd, to: component.nameEnd }
   return { changes: { ...range, insert } }
+}
+
+/**
+ * The lines of a YAML head that writes the attributes of `braces`, with
+ * `attribute` set to `value` and the others at their written value; none
+ * when the braces write an attribute the component does not declare, an
+ * object or a binding, which stay in the text.
+ */
+function headLines(component: ComponentAtCursor, braces: WrittenEntry[], attribute: ComponentAttribute, value: string): string[] | undefined {
+  const lines: string[] = []
+  for (const entry of braces) {
+    if (!entry.attribute || entry.attribute.object || entry.value?.includes('{{'))
+      return undefined
+    const written = entry.attribute === attribute ? headValue(attribute, value) : yamlValue(entry.attribute, attributeValue(component, entry.attribute))
+    if (written !== undefined)
+      lines.push(`${entry.attribute.name}: ${written}`)
+  }
+  const added = braces.some(entry => entry.attribute === attribute) ? undefined : headValue(attribute, value)
+  return added === undefined ? lines : [...lines, `${attribute.name}: ${added}`]
 }
