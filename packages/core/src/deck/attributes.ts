@@ -150,6 +150,9 @@ export function deckAttributes(tag: string, props: Readonly<Record<string, unkno
   return kept
 }
 
+/** The most attributes a block writes in its `{…}`; past it, the snippets and the properties panel write them in a YAML head between two `---` lines. */
+export const MAX_INLINE_ATTRIBUTES = 3
+
 /**
  * The YAML of a text value of an attribute written in the head of a block:
  * as it is when YAML reads it back as the same text, else between double quotes.
