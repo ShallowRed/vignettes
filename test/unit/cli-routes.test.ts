@@ -10,8 +10,9 @@ import { REQUESTS_PER_TOKEN, ROUTE_NOT_FOR_TOKENS, TOO_MANY_INVALID_TOKENS as SE
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDeckMeta, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
+import { TOKEN_META_FIELDS } from '../../layers/studio/shared/presentations/requests'
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
-import { CREATE_DECK, CREATE_FOLDER, CURRENT_TOKEN, DECK_DRAFT, FREEZE_DECK, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, UNFREEZE_DECK, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
+import { CREATE_DECK, CREATE_FOLDER, CURRENT_TOKEN, DECK_DRAFT, DeckMetaAnswerSchema, FREEZE_DECK, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, SET_DECK_META, SET_DECK_META_FIELDS, UNFREEZE_DECK, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
 import { TOKEN_REQUEST_LIMIT, TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
 import { createStorage } from '../../packages/cli/src/storage.ts'
@@ -47,6 +48,7 @@ const { default: listDecks } = await import('../../layers/studio/server/api/pres
 const { default: createProject } = await import('../../layers/studio/server/api/admin/projects/index.post')
 const { default: freezeDeck } = await import('../../layers/studio/server/api/presentations/[slug]/freeze.post')
 const { default: unfreezeDeck } = await import('../../layers/studio/server/api/presentations/[slug]/unfreeze.post')
+const { default: patchDeckMeta } = await import('../../layers/studio/server/api/admin/decks/[slug].patch')
 
 const ORIGIN = 'https://studio.example.test'
 const HANDLERS: Record<string, (event: unknown) => Promise<unknown>> = {
@@ -186,6 +188,18 @@ describe('the routes of the command line (packages/cli/src/api.ts)', () => {
     expect(LIST_DECKS.answer.parse(answer)).toEqual(answer)
     expect(LIST_DECKS.answer.parse(answer)).toEqual([expect.objectContaining({ slug: 'listed', theme: expect.any(String), family: 'Conf', variantLabel: 'FR', supersededBy: 'listed-2027', updatedAt: expect.any(Number) })])
     expect(Object.keys(ListedDeckSchema.shape).sort()).toEqual([...TOKEN_LIST_FIELDS].sort())
+  })
+
+  it('sends the settings a token changes, and reads the answer the handler gives a token, a dry run included', async () => {
+    expect([...SET_DECK_META_FIELDS]).toEqual([...TOKEN_META_FIELDS])
+    expect(Object.keys(DeckMetaAnswerSchema.shape).sort()).toEqual(['slug', ...TOKEN_META_FIELDS].sort())
+    await createProject(asUser(1, 'ann', { method: 'POST', path: '/api/admin/projects', body: { title: 'Vrac', slug: 'vrac' } }))
+    await createDeck(asUser(1, 'ann', { method: 'POST', body: { slug: 'filed', raw: '---\ntitle: Filed\n---\n\n# One\n' } }))
+    const secret = await createdSecret('write')
+    const patch = (body: unknown, query: Record<string, string> = {}) => patchDeckMeta(anon({ method: 'PATCH', path: '/api/admin/decks/filed', params: { slug: 'filed' }, headers: { authorization: `Bearer ${secret}` }, body, query, context: {} }))
+    expect(SET_DECK_META.answer.parse(await patch({ project: 'vrac', family: 'Conf' }, { 'dry-run': '' }))).toEqual({ slug: 'filed', project: 'vrac', family: 'Conf' })
+    expect(SET_DECK_META.answer.parse(await patch({ project: 'vrac', family: 'Conf', variantLabel: 'FR' }))).toEqual({ slug: 'filed', project: 'vrac', family: 'Conf', variantLabel: 'FR' })
+    expect(SET_DECK_META.answer.parse(await patch({ family: null }))).toEqual({ slug: 'filed', project: 'vrac', variantLabel: 'FR' })
   })
 
   it('reads the answers of the two handlers of /api/tokens/current', async () => {

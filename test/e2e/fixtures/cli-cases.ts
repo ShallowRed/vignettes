@@ -26,6 +26,8 @@ export const CLI_CASES = {
   'folders': 'collaborator',
   'create-folder': 'owner',
   'freeze': 'owner',
+  'set': 'owner',
+  'set-forbidden': 'collaborator',
   'owner': 'owner',
 } as const satisfies Record<string, CliAccount>
 

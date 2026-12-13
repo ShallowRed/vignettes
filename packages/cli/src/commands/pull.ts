@@ -1,7 +1,7 @@
 import type { PulledFileMode, StagedMedia } from '../files.ts'
 import type { DeckContext, PullAction } from '../messages.ts'
 import type { ExitCode } from '../output.ts'
-import type { DeckOutcome, FailedAnswer } from '../push-plan.ts'
+import type { FailedAnswer, StopOutcome } from '../push-plan.ts'
 import type { CommandRun } from '../usage.ts'
 import { Buffer } from 'node:buffer'
 import { join, resolve } from 'node:path'
@@ -13,7 +13,7 @@ import { CURRENT_TOKEN, DECK_DRAFT, DECK_MARKDOWN, MEDIA_FILE } from '../api.ts'
 import { commitMedia, dropMedia, localMedia, readPulled, readState, stageMedia, STATE_FILE, writeBase, writePulled } from '../files.ts'
 import { CliError, passwordMessage, pullActionMessage, pulledImageDiffersMessage, pushProblemMessage, readOnlyDraftMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
-import { deckOutcome, mediaOutcome, outcomeExit, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
+import { asStop, deckOutcome, mediaOutcome, outcomeExit, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
 import { callDeckRoute, callInstance, callMarkdown, callMedia } from '../remote.ts'
 import { checkSlugs } from '../slugs.ts'
 import { resolveTarget } from '../target.ts'
@@ -85,8 +85,8 @@ export const pull: CommandRun = async ({ operands, options, environment, output,
     }
     requests += draft ? 2 : 1
     /** A failure of the instance on a read, which stops the command. */
-    const stop = (outcome: Extract<DeckOutcome, { action: 'stopped' }>, detail: string) => {
-      const error = outcome.code === 'too-many-token-requests' || outcome.code === 'too-many-invalid-tokens' ? new CliError(outcome.code) : new CliError(outcome.code, origin, detail)
+    const stop = (outcome: StopOutcome, detail: string) => {
+      const error = stopError(outcome, origin, detail)
       end('stopped', { error: { code: error.code, message: error.message } }, outcomeExit(outcome).exit)
       stopped = true
     }
@@ -100,7 +100,7 @@ export const pull: CommandRun = async ({ operands, options, environment, output,
         return
       }
       // A read of a deck neither conflicts nor refuses a body: any other answer is a failure of the instance.
-      stop(outcome.action === 'stopped' ? outcome : { action: 'stopped', code: 'instance-error' }, detail)
+      stop(asStop(outcome), detail)
     }
     // The draft read first gives the published version the file comes from: a
     // publication between the two reads leaves an older one, which stops the

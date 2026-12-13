@@ -6,7 +6,6 @@ import { hashAccessPassword } from '../../layers/studio/server/utils/password'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDbContent, useDeckMeta, usePermissionStore, useProjectPermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
-import { TOKEN_META_FIELDS } from '../../layers/studio/shared/presentations/requests'
 import { anon, asUser, bearer, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 // The family routes: the guards of the metadata patch, the copy of a deck as a
@@ -156,7 +155,6 @@ describe('the guards of PATCH /api/admin/decks/:slug for a token and a session',
     await useDeckMeta().update('talk', { alias: 'talk-v2', accessPasswordHash: await hashAccessPassword('open-sesame') })
     const answer = await viaToken('talk', { family: 'Conf', variantLabel: 'FR' })
     expect(answer).toEqual({ slug: 'talk', project: 'client', family: 'Conf', variantLabel: 'FR' })
-    expect(Object.keys(answer).every(key => key === 'slug' || (TOKEN_META_FIELDS as readonly string[]).includes(key))).toBe(true)
     await expect(patch('talk', { variantLabel: 'EN' })).resolves.toMatchObject({ alias: 'talk-v2', status: 'public', managed: true, accessPasswordHash: expect.any(String) })
   })
 

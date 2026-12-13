@@ -12,10 +12,11 @@ import { login } from '../../../packages/cli/src/commands/login.ts'
 import { logout } from '../../../packages/cli/src/commands/logout.ts'
 import { pull } from '../../../packages/cli/src/commands/pull.ts'
 import { push } from '../../../packages/cli/src/commands/push.ts'
+import { set } from '../../../packages/cli/src/commands/set.ts'
 import { whoami } from '../../../packages/cli/src/commands/whoami.ts'
 import { createOutput } from '../../../packages/cli/src/output.ts'
 
-const RUNS: Record<CommandName, CommandRun> = { check, login, logout, whoami, list, 'folders': folders, 'create-folder': createFolder, 'default-folder': defaultFolder, push, pull, freeze, unfreeze }
+const RUNS: Record<CommandName, CommandRun> = { check, login, logout, whoami, list, 'folders': folders, 'create-folder': createFolder, 'default-folder': defaultFolder, push, pull, freeze, unfreeze, set }
 
 export type RunInput = Partial<Omit<CommandInput, 'output' | 'environment'>> & { environment?: Partial<CommandInput['environment']> }
 

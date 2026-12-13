@@ -107,6 +107,22 @@ export const COMMANDS = {
       instance: INSTANCE_OPTION,
     },
   },
+  'set': {
+    summary: 'Set the folder, the family, the variant label or the replacement of decks, with an account of a global role and a token of the scope write.',
+    operands: { name: 'slug', required: 1, multiple: true },
+    options: {
+      'folder': { type: 'string', value: 'path', description: 'Move the decks to this folder or subfolder.' },
+      'no-folder': { type: 'boolean', description: 'Take the decks out of their folder.' },
+      'family': { type: 'string', value: 'name', description: 'Put the decks in this family, whose decks share a card in their folder.' },
+      'no-family': { type: 'boolean', description: 'Take the decks out of their family.' },
+      'variant': { type: 'string', value: 'label', description: 'The label of the decks among the variants of their family: FR, EN, Video.' },
+      'no-variant': { type: 'boolean', description: 'Remove the variant label of the decks.' },
+      'replaced-by': { type: 'string', value: 'slug', description: 'The slug of the deck that replaces these decks.' },
+      'no-replaced-by': { type: 'boolean', description: 'Remove the deck that replaces these decks.' },
+      'dry-run': { type: 'boolean', description: 'Run the checks of the instance and show the settings each deck would have, without writing.' },
+      'instance': INSTANCE_OPTION,
+    },
+  },
   'unfreeze': {
     summary: 'Unfreeze a frozen or archived deck, which its editors may edit again, with an account of a global role and a token of the scope write.',
     operands: { name: 'slug', required: 1, multiple: false },

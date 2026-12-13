@@ -1,6 +1,6 @@
 import type { ComponentAttributeIssue, DeckFileIssueReason, DeckProblem, FrontmatterProblem, LayoutMention } from '@vignettes/core/deck'
 import type { LifecycleRefusal } from '@vignettes/core/lifecycle-refusals'
-import type { LifecycleChange } from './api.ts'
+import type { DeckSettings, LifecycleChange } from './api.ts'
 import type { PushAction, PushProblemCode } from './push-plan.ts'
 import { basename, join } from 'node:path'
 import { inLanguage, LEGACY_FORMS, MAX_DECK_LENGTH, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
@@ -129,7 +129,7 @@ export function pushProblemMessage(code: PushProblemCode, value: string, deck: D
     case 'uploaded-image-unknown':
       return `${value} is an image uploaded to an instance, and no text of ${deck.slug} on ${deck.origin} cites it: it may come from another instance, which this one does not serve.`
     case 'folder-ignored':
-      return `--folder leaves the folder of ${deck.slug} as it is, since the deck exists: move it in the studio.`
+      return `--folder leaves the folder of ${deck.slug} as it is, since the deck exists: move it with vignettes set ${deck.slug} --folder <path>, or in the studio.`
     case 'draft-online':
       return `The draft of ${deck.slug} on the instance differs from its published version, which is this text: open ${deck.url} to publish or discard it.`
     case 'published-replaced':
@@ -281,6 +281,36 @@ export function lifecycleChangeMessage(change: LifecycleChange): string {
   return `${change.lifecycle === 'archived' ? 'Archived' : 'Froze'} ${change.slug}: its alias serves the bundle ${change.frozenBundle}.`
 }
 
+/** What `set` does with a deck. */
+export type SetAction = 'set' | 'would-set' | 'refused' | 'forbidden' | 'stopped' | 'skipped'
+
+function settingsText(settings: DeckSettings) {
+  return [
+    `folder ${settings.folder ?? 'none'}`,
+    `family ${settings.family ?? 'none'}`,
+    `variant ${settings.variant ?? 'none'}`,
+    `replaced by ${settings.replacedBy ?? 'none'}`,
+  ].join(', ')
+}
+
+/** One sentence per action of the results of `set`; `refusal` is the message of the instance. */
+export function setActionMessage(action: SetAction, deck: { slug: string, settings?: DeckSettings, refusal?: string }): string {
+  switch (action) {
+    case 'set':
+      return `Set ${deck.slug}: ${settingsText(deck.settings!)}.`
+    case 'would-set':
+      return `Would set ${deck.slug}: ${settingsText(deck.settings!)}.`
+    case 'refused':
+      return `The instance refused the settings of ${deck.slug}: ${deck.refusal}.`
+    case 'forbidden':
+      return `The instance refuses to change ${deck.slug}: the deck does not exist, is in the trash or is not in the catalog of the studio, or the account of the token has no global role.`
+    case 'stopped':
+      return `The command stopped at ${deck.slug}.`
+    case 'skipped':
+      return `${deck.slug} was not changed: the command stopped at an earlier deck.`
+  }
+}
+
 /** The text of `folders` for an account that sees no folder. */
 export function noFolderMessage(origin: string): string {
   return `The account of this token sees no folder on ${origin}.`
@@ -349,6 +379,9 @@ export type CliErrorCode
     | 'digest-unchecked'
     | 'media-name-differs'
     | 'lifecycle-forbidden'
+    | 'nothing-to-set'
+    | 'conflicting-options'
+    | 'set-read-scope'
     | 'internal'
     | 'interrupted'
 
@@ -412,6 +445,9 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'digest-unchecked': (origin, slug) => `The instance ${origin} did not confirm the digest of the text this command sent, so it may run a version without this check: update the instance before pushing. The draft of ${slug} may hold the sent text, and its published version may differ from it; run vignettes pull ${slug} to read the published version, and vignettes pull ${slug} --draft to read the draft.`,
   'media-name-differs': () => 'The instance names images differently from this version of the command line; update it.',
   'lifecycle-forbidden': (origin, slug) => `The instance “${origin}” refuses to change the state of ${slug}: the deck does not exist or is in the trash, or the token has the scope read, or its account has no global role.`,
+  'nothing-to-set': () => 'Name a setting to change: --folder, --family, --variant or --replaced-by, or their --no- form to clear it.',
+  'conflicting-options': (option, negation) => `${option} and ${negation} contradict each other: give one of the two.`,
+  'set-read-scope': origin => `The token sent to “${origin}” has the scope read, which changes no setting: create a token of the scope write in the studio.`,
   'internal': detail => `Internal error of the command line: ${detail}`,
   'interrupted': () => 'Stopped by Ctrl+C.',
 }
