@@ -140,6 +140,7 @@ describe('the entry point (packages/cli/src/cli.ts)', () => {
     [['set', 'talk', '--replaced-by', 'talk 2027'], '“talk 2027”'],
     [['set', 'talk', '--folder', '../vrac'], '“../vrac” cannot name a folder'],
     [['set', 'talk', '--no-folders'], '“--no-folders”'],
+    [['set', ...Array.from({ length: 300 }, (_, index) => `deck-${index}`), '--no-family'], 'up to 301 requests'],
     [[], 'Name a command'],
     [['--', 'check'], 'Name a command'],
   ])('stops %j with code 2 and a message that names %s', (args, named) => {

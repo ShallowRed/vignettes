@@ -6,7 +6,7 @@ import { folderSegments, isDeckSlug } from '@vignettes/core/deck'
 import { CURRENT_TOKEN, ROUTE_REFUSED, SET_DECK_META, settingsOf } from '../api.ts'
 import { CliError, setActionMessage } from '../messages.ts'
 import { EXIT_CODES } from '../output.ts'
-import { asStop, deckOutcome, outcomeExit, stopError } from '../push-plan.ts'
+import { asStop, deckOutcome, outcomeExit, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
 import { callDeckRoute, callInstance } from '../remote.ts'
 import { resolveTarget } from '../target.ts'
 
@@ -61,6 +61,9 @@ export const set: CommandRun = async ({ operands, options, environment, output, 
   }
   if (!Object.keys(body).length)
     throw new CliError('nothing-to-set')
+  const requests = operands.length + 1
+  if (requests > TOKEN_REQUEST_LIMIT)
+    throw new CliError('too-many-requests-planned', String(requests), String(TOKEN_REQUEST_LIMIT))
   const dryRun = Boolean(options['dry-run'])
 
   const { origin, token } = await resolveTarget({ instance: options.instance as string | undefined, environment, keyring })
