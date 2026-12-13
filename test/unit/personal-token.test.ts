@@ -4,12 +4,14 @@ import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { assertOwner, decideMediaAccess } from '../../layers/studio/server/utils/access'
 import { actorLabel, getActor } from '../../layers/studio/server/utils/actor'
+import { writeDraftText } from '../../layers/studio/server/utils/collab'
 import { hashToken, mintToken, TOKEN_ROUTES, useTokenStore } from '../../layers/studio/server/utils/personal-token'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
-import { useDeckMeta, usePermissionStore, useProjectPermissionStore } from '../../layers/studio/server/utils/sources'
+import { useDeckMeta, usePermissionStore, useProjectPermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { useUserStore } from '../../layers/studio/server/utils/users'
 import { scopeAllows, tokenRole, tokenState } from '../../layers/studio/shared/access/tokens'
 import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
+import { TOKEN_META_FIELDS } from '../../layers/studio/shared/presentations/requests'
 import { anon, asUser, bearer, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
 stubH3Globals()
@@ -31,6 +33,7 @@ const { default: contentDecks } = await import('../../layers/studio/server/api/c
 const { default: listDecks } = await import('../../layers/studio/server/api/presentations.get')
 const { default: createProject } = await import('../../layers/studio/server/api/admin/projects/index.post')
 const { default: patchProject } = await import('../../layers/studio/server/api/admin/projects/[slug].patch')
+const { default: patchDeck } = await import('../../layers/studio/server/api/admin/decks/[slug].patch')
 const { default: sameOrigin } = await import('../../layers/studio/server/middleware/same-origin')
 const { default: sessionActivity } = await import('../../layers/studio/server/middleware/session-activity')
 
@@ -90,10 +93,11 @@ describe('token rules', () => {
     expect(mintToken().secret).not.toBe(secret)
   })
 
-  it('freezes and unfreezes a deck with a write token, and keeps the metadata patch out of reach', () => {
+  it('freezes, unfreezes and files a deck with a write token, and keeps the sharing of a deck out of reach', () => {
     for (const path of ['/api/presentations/:slug/freeze', '/api/presentations/:slug/unfreeze'])
       expect(TOKEN_ROUTES).toContainEqual({ method: 'POST', path, scope: 'write' })
-    expect(TOKEN_ROUTES.map(route => route.path)).not.toContain('/api/admin/decks/:slug')
+    expect(TOKEN_ROUTES).toContainEqual({ method: 'PATCH', path: '/api/admin/decks/:slug', scope: 'write' })
+    expect(TOKEN_ROUTES.map(route => route.path)).not.toContain('/api/admin/decks/:slug/permissions')
   })
 
   it('lists routes that exist in server/api and server/routes', () => {
@@ -399,5 +403,58 @@ describe('a request with a token', () => {
 
   it('leaves the session of a request without a personal token as it is', async () => {
     await expect(getActor(session(EDITOR, 'GET', '/api/admin/users', { headers: { authorization: 'Bearer other' } }))).resolves.toMatchObject({ login: 'eve', role: 'editor' })
+  })
+})
+
+describe('filing a deck with a token (PATCH /api/admin/decks/:slug)', () => {
+  const file = (secret: string, body: unknown, slug = 'deck') => patchDeck(bearer(secret, { method: 'PATCH', path: `/api/admin/decks/${slug}`, params: { slug }, body }))
+
+  beforeEach(async () => {
+    await useProjectStore().create({ title: 'Client' })
+    await useDeckMeta().update('other', { title: 'Other', project: 'client' })
+  })
+
+  it('changes each field a token may change with the write token of an owner or an editor, clears it with null, and keeps a field left out', async () => {
+    const values = { project: 'client', family: 'Conf', variantLabel: 'FR', supersededBy: 'other' }
+    expect(Object.keys(values)).toEqual([...TOKEN_META_FIELDS])
+    for (const user of [OWNER, EDITOR]) {
+      const secret = await tokenOf(user)
+      await useDeckMeta().update('deck', { project: null, family: null, variantLabel: null, supersededBy: null })
+      for (const [key, value] of Object.entries(values))
+        await file(secret, { [key]: value })
+      expect(await useDeckMeta().get('deck')).toMatchObject(values)
+      await file(secret, { family: null, variantLabel: null })
+      expect(await useDeckMeta().get('deck')).toMatchObject({ project: 'client', family: undefined, variantLabel: undefined, supersededBy: 'other' })
+    }
+  })
+
+  it('refuses the status, the alias and the password to a token (403), an unknown field and an empty folder (400), and leaves the row as it is', async () => {
+    const secret = await tokenOf(OWNER)
+    const before = await useDeckMeta().get('deck')
+    for (const body of [{ status: 'public' }, { alias: 'deck-v2' }, { accessPassword: 'open-sesame' }, { project: 'client', status: 'public' }])
+      await expect(file(secret, body)).rejects.toMatchObject({ statusCode: 403, statusMessage: `A personal token cannot change ${Object.keys(body).filter(key => key !== 'project').join(', ')}` })
+    await expect(file(secret, { project: 'client', unknown: 1 })).rejects.toMatchObject({ statusCode: 400 })
+    await expect(file(secret, { project: '' })).rejects.toMatchObject({ statusCode: 400 })
+    expect(await useDeckMeta().get('deck')).toEqual(before)
+  })
+
+  it('refuses a read token, and the write token of a viewer who holds an editor grant on the deck or its folder (403)', async () => {
+    await expect(file(await tokenOf(EDITOR, { scope: 'read' }), { family: 'Conf' })).rejects.toMatchObject({ statusCode: 403 })
+    await useDeckMeta().update('deck', { project: 'client' })
+    await usePermissionStore().set('deck', VIEWER.id, 'editor', 'ann')
+    await useProjectPermissionStore().set('client', VIEWER.id, 'editor', 'ann')
+    await expect(file(await tokenOf(VIEWER), { family: 'Conf' })).rejects.toMatchObject({ statusCode: 403, statusMessage: 'Owner or editor role required' })
+    expect((await useDeckMeta().get('deck'))?.family).toBeUndefined()
+  })
+
+  it('answers 404 for a deck without a row, without a managed row, or in the trash', async () => {
+    const secret = await tokenOf(EDITOR)
+    await writeDraftText('wip', '# Work in progress')
+    await useDeckMeta().update('gone', { title: 'Gone' })
+    await useDeckMeta().softDelete('gone')
+    for (const slug of ['nope', 'wip', 'gone'])
+      await expect(file(secret, { project: 'client' }, slug)).rejects.toMatchObject({ statusCode: 404 })
+    expect(await useDeckMeta().get('nope')).toBeNull()
+    expect(await useDeckMeta().get('wip')).toMatchObject({ managed: false, project: undefined })
   })
 })

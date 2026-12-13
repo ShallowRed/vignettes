@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
-import { SERVERS } from './fixtures/servers.ts'
+import { gotoHydrated } from './fixtures/hydration.ts'
+import { SERVERS, signInAsOwner } from './fixtures/servers.ts'
 
 const DECK = '/slides/composants'
 const SCREENS_DECK = '/slides/ecrans'
@@ -359,4 +361,30 @@ test('a deck read outside the editor shows the content of an unknown component w
   await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
   await expect(page.getByText('Le texte du bloc reste lisible.')).toBeAttached()
   await expect(page.locator('[data-unknown-component]')).toHaveCount(0)
+})
+
+test('the settings panel of a deck sends the settings that changed alone', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The body of the request does not depend on the browser.')
+  // A server kept between two runs, or a retry, holds the decks of the earlier run.
+  const mark = randomBytes(3).toString('hex')
+  const folder = `e2e-settings-${mark}`
+  const deck = { slug: `e2e-settings-${mark}`, title: `Settings ${mark}` }
+  await signInAsOwner(page)
+  await gotoHydrated(page, '/')
+  const created = await page.evaluate(async ({ folder, deck }) => {
+    const post = (path: string, body: unknown) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(response => response.ok)
+    return [await post('/api/admin/projects', { title: folder, slug: folder }), await post('/api/presentations', { ...deck, project: folder })]
+  }, { folder, deck })
+  expect(created).toEqual([true, true])
+
+  await gotoHydrated(page, `/projects/${folder}`)
+  await page.getByRole('button', { name: `Actions for “${deck.title}”` }).click()
+  await page.getByRole('menuitem', { name: 'Settings…' }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  await settings.getByRole('tab', { name: 'Variants' }).click()
+  await settings.getByRole('combobox', { name: 'Family' }).fill('Conf')
+  await page.keyboard.press('Enter')
+  const request = page.waitForRequest(request => request.method() === 'PATCH' && new URL(request.url()).pathname === `/api/admin/decks/${deck.slug}`)
+  await settings.getByRole('button', { name: 'Save' }).click()
+  expect((await request).postDataJSON()).toEqual({ family: 'Conf' })
 })

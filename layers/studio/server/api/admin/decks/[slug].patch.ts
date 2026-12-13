@@ -1,47 +1,59 @@
-import { aliasClash, bundleNameClash, DeckMetaPatchSchema, familyFolder, isFrozen, replacementLoops } from '#shared/presentations'
+import type { DeckMetaPatch } from '#shared/presentations'
+import type { DeckMetaRecord } from '../../../db/ports'
+import { aliasClash, bundleNameClash, DeckMetaPatchSchema, familyFolder, isFrozen, replacementLoops, SESSION_META_FIELDS, tokenDeckMeta, TokenDeckMetaPatchSchema } from '#shared/presentations'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { assertPrivileged } from '../../../utils/access'
+import { actorLabel } from '../../../utils/actor'
 import { lifecycleConflict, otherDirectoryNames } from '../../../utils/deck-lifecycle'
 import { hashAccessPassword } from '../../../utils/password'
-import { securityLog } from '../../../utils/security-log'
+import { field, securityLog } from '../../../utils/security-log'
 import { useDeckMeta, useProjectStore } from '../../../utils/sources'
 
 /**
- * PATCH /api/admin/decks/:slug — edit a deck's catalog/access metadata. Makes
- * the database row the metadata truth (`managed`), shadowing file frontmatter
- * and the yaml registry entry for this deck.
+ * PATCH /api/admin/decks/:slug: edit the catalog and access metadata of a
+ * `managed` deck. A personal token changes the fields of `TOKEN_META_FIELDS`
+ * alone. `?dry-run` runs every check and answers the row the deck would have,
+ * without writing.
  */
 export default defineEventHandler(async (event) => {
-  const { login } = await assertPrivileged(event)
+  const actor = await assertPrivileged(event)
 
   const slug = getRouterParam(event, 'slug')
   if (!slug || !isDeckSlug(slug)) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid slug' })
   }
 
-  // update() upserts (a file-backed deck gains its managed row here), but a
-  // trashed deck must stay absent until restored rather than be edited back.
-  if (await useDeckMeta().isTrashed(slug)) {
+  const body = await readBody(event)
+  if (actor.token && typeof body === 'object' && body !== null && !Array.isArray(body)) {
+    const refused = SESSION_META_FIELDS.filter(key => Object.hasOwn(body, key))
+    if (refused.length)
+      throw createError({ statusCode: 403, statusMessage: `A personal token cannot change ${refused.join(', ')}` })
+  }
+
+  // A row that is not managed takes its status and its password from the
+  // published text, and its first publication reads them from the text: a
+  // patch would change its access. `get` leaves out a trashed deck.
+  const deck = await useDeckMeta().get(slug)
+  if (!deck?.managed) {
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
   }
 
-  const parsed = DeckMetaPatchSchema.safeParse(await readBody(event))
+  const parsed = (actor.token ? TokenDeckMetaPatchSchema : DeckMetaPatchSchema).safeParse(body)
   if (!parsed.success) {
     throw createError({ statusCode: 400, statusMessage: `Invalid patch: ${parsed.error.issues.map(i => i.path.join('.') || i.message).join(', ')}` })
   }
-
-  const deck = await useDeckMeta().get(slug)
+  const data: DeckMetaPatch = parsed.data
 
   // The alias leads `/p/` and `/slides/<alias>` to this deck, and brings the
   // bundle name of the deck into the directory: both stay unique there.
-  const { alias } = parsed.data
-  if (alias !== undefined && alias !== (deck?.alias ?? null)) {
-    if (deck && isFrozen(deck))
+  const { alias } = data
+  if (alias !== undefined && alias !== (deck.alias ?? null)) {
+    if (isFrozen(deck))
       throw lifecycleConflict('frozen')
     if (alias) {
       const others = await otherDirectoryNames(slug)
       const slugs = new Set(await useDeckMeta().existsIncludingTrashed(alias) ? [alias] : [])
-      if (aliasClash(others, slugs, slug, alias) || bundleNameClash(others, slug, deck?.frozenBundle ?? slug))
+      if (aliasClash(others, slugs, slug, alias) || bundleNameClash(others, slug, deck.frozenBundle ?? slug))
         throw lifecycleConflict('name-taken')
     }
   }
@@ -49,15 +61,15 @@ export default defineEventHandler(async (event) => {
   // A deck filed under a slug with no folder would show as a folder nobody can
   // manage. A deck already there, published before its folder was created,
   // keeps it: the refusal is for a move.
-  if (parsed.data.project && !await useProjectStore().isLive(parsed.data.project)
-    && deck?.project !== parsed.data.project) {
-    throw createError({ statusCode: 400, statusMessage: `No folder "${parsed.data.project}"` })
+  if (data.project && !await useProjectStore().isLive(data.project)
+    && deck.project !== data.project) {
+    throw createError({ statusCode: 400, statusMessage: `No folder "${data.project}"` })
   }
 
   // A replacement names a live deck, and never a deck this one already
   // replaces; a family stays inside one folder, whether the patch names the
   // family or moves the deck to another folder.
-  const { supersededBy, family, project } = parsed.data
+  const { supersededBy, family, project } = data
   if (supersededBy || family || project !== undefined) {
     const decks = await useDeckMeta().listManaged()
     const current = decks.find(d => d.slug === slug)
@@ -80,15 +92,28 @@ export default defineEventHandler(async (event) => {
   // `unlisted`: the schema accepts it and the patch drops it, since every
   // public deck is in the public catalog (decision 0030).
   // null clears an optional column; undefined leaves it untouched.
-  const { accessPassword, unlisted: _unlisted, ...rest } = parsed.data
-  const patch: Record<string, unknown> = Object.fromEntries(
-    Object.entries(rest).filter(([, v]) => v !== undefined),
-  )
+  const { accessPassword, unlisted: _unlisted, ...rest } = data
+  const written = Object.entries(rest).filter(([, v]) => v !== undefined)
+  const answer = (row: DeckMetaRecord) => actor.token ? tokenDeckMeta(row) : row
+
+  if (getQuery(event)['dry-run'] !== undefined) {
+    // The row keeps its current password hash: a dry run hashes no password.
+    const preview = { ...deck, ...Object.fromEntries(written.map(([k, v]) => [k, v ?? undefined])) } as DeckMetaRecord
+    return answer(preview)
+  }
+
+  const patch: Record<string, unknown> = Object.fromEntries(written)
   if (accessPassword !== undefined)
     patch.accessPasswordHash = accessPassword === null ? null : await hashAccessPassword(accessPassword)
 
   const updated = await useDeckMeta().update(slug, patch)
   if (accessPassword !== undefined)
-    securityLog(event, 'deck-password-change', { deck: slug, password: accessPassword === null ? 'removed' : 'set' }, login)
-  return updated
+    securityLog(event, 'deck-password-change', { deck: slug, password: accessPassword === null ? 'removed' : 'set' }, actorLabel(actor))
+  // The folder decides who opens the deck through the folder grants.
+  if (project !== undefined && project !== (deck.project ?? null))
+    securityLog(event, 'deck-folder-change', { deck: slug, from: deck.project ?? null, to: project }, actorLabel(actor))
+  const settings = written.filter(([key]) => key !== 'project')
+  if (settings.length)
+    console.info(`[catalog] ${actorLabel(actor)} set ${slug}: ${settings.map(([key, value]) => `${key}=${field(value as string | null)}`).join(' ')}`)
+  return answer(updated)
 })

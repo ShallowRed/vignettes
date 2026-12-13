@@ -26,7 +26,7 @@ const SECRET_PATTERN = new RegExp(`^${TOKEN_PREFIX}[\\w-]{43}$`)
 const SHOWN_LENGTH = TOKEN_PREFIX.length + 8
 
 export interface TokenRoute {
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** The route as Nitro names it, `:param` for a segment of the path and `**:param` for the rest of it, as a last segment. */
   path: string
   scope: TokenScope
@@ -53,6 +53,9 @@ export const TOKEN_ROUTES: TokenRoute[] = [
   { method: 'POST', path: '/api/content/theme-rename', scope: 'write' },
   // Creates a folder with the guard of a session: an account of the owner or editor role.
   { method: 'POST', path: '/api/admin/projects', scope: 'write' },
+  // Files a deck with the guard of a session, an account of the owner or editor
+  // role; a token changes there `TOKEN_META_FIELDS` alone.
+  { method: 'PATCH', path: '/api/admin/decks/:slug', scope: 'write' },
   // Opens the acceptance kit where it opens, for a script that checks a version
   // in a browser: the token of an owner stands for the owner's session.
   { method: 'POST', path: '/auth/recette', scope: 'write' },

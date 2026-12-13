@@ -12,13 +12,14 @@ export type SecurityEvent
     | 'deck-password-change'
     | 'deck-password-lockout'
     | 'deck-lifecycle-change'
+    | 'deck-folder-change'
     | 'token-creation'
     | 'token-revocation'
 
 type Details = Record<string, string | number | null | undefined>
 
 /** A value as is when it holds no space nor quote, else as a JSON string, so that one event stays on one line. */
-function field(value: string | number | null): string {
+export function field(value: string | number | null): string {
   const text = String(value)
   return /^[\w@.:+/-]+$/.test(text) ? text : JSON.stringify(text)
 }

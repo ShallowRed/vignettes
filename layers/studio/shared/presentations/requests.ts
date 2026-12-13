@@ -47,7 +47,7 @@ export type CreateDeckInput = z.input<typeof CreateDeckSchema>
  */
 export const DeckMetaPatchSchema = z.object({
   status: PublicationStatusSchema.optional(),
-  project: z.string().nullable().optional(),
+  project: z.string().min(1).nullable().optional(),
   // A path segment of `/p/`.
   alias: DeckSlugSchema.nullable().optional(),
   // Accepted and ignored by the route, for a studio tab that still sends it.
@@ -59,6 +59,30 @@ export const DeckMetaPatchSchema = z.object({
   accessPassword: AccessPasswordSchema.nullable().optional(),
 }).strict()
 export type DeckMetaPatch = z.input<typeof DeckMetaPatchSchema>
+
+/**
+ * The settings of a deck that a personal token changes: where the deck is
+ * filed. `vignettes set` of the command line copies these names.
+ */
+export const TOKEN_META_FIELDS = ['project', 'family', 'variantLabel', 'supersededBy'] as const satisfies readonly (keyof DeckMetaPatch)[]
+export type TokenMetaField = typeof TOKEN_META_FIELDS[number]
+
+/** The settings of a deck that open or close it, which a person changes in the studio. */
+export const SESSION_META_FIELDS = ['status', 'alias', 'unlisted', 'accessPassword'] as const satisfies readonly (keyof DeckMetaPatch)[]
+
+/** What `PATCH /api/admin/decks/:slug` accepts from a personal token. */
+export const TokenDeckMetaPatchSchema = DeckMetaPatchSchema
+  .pick(Object.fromEntries(TOKEN_META_FIELDS.map(field => [field, true])) as Record<TokenMetaField, true>)
+  .strict()
+
+/** A deck row as a personal token receives it: its slug and the settings a token changes. */
+export type TokenDeckMeta = { slug: string } & { [field in TokenMetaField]?: string }
+
+/** A deck row reduced to the fields of a personal token. */
+export function tokenDeckMeta(record: TokenDeckMeta): TokenDeckMeta {
+  const fields = TOKEN_META_FIELDS.flatMap(field => record[field] === undefined ? [] : [[field, record[field]]])
+  return Object.fromEntries([['slug', record.slug], ...fields]) as TokenDeckMeta
+}
 
 /**
  * What `POST /api/presentations/:slug/freeze` accepts: the bundle to serve the

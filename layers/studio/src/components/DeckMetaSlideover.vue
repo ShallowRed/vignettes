@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { GrantSummary, PublicationStatus } from '#shared/access'
-import type { PresentationListItem } from '#shared/presentations'
+import type { DeckMetaPatch, PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
 import { PUBLICATION_STATUSES, sharingLimit } from '#shared/access'
 import { ACCESS_PASSWORD_MIN_LENGTH, slugifyDeck, STATUS_CONFIG } from '#shared/presentations'
@@ -15,6 +15,7 @@ import { useSharing } from '../composables/useSharing'
 import { grantsQuery } from '../queries'
 import { countAudience } from '../utils/audience'
 import { lifecycleRefusalMessage } from '../utils/deck-lifecycle-actions'
+import { changedMeta } from '../utils/deck-meta-changes'
 
 /**
  * Deck settings panel, in three tabs: who can open the deck (link, visibility,
@@ -58,6 +59,20 @@ const state = reactive({
   password: '',
 })
 
+// The settings as the form holds them, the password apart.
+function metaOf(): DeckMetaPatch {
+  return {
+    status: state.status,
+    project: state.project === NONE ? null : state.project,
+    alias: aliasOf(state.alias) || null,
+    family: state.family.trim() || null,
+    variantLabel: state.variantLabel.trim() || null,
+    supersededBy: state.supersededBy === NONE ? null : state.supersededBy,
+  }
+}
+// The settings when the panel opened: a save sends the fields that differ.
+let opened: DeckMetaPatch = {}
+
 // immediate: the panel is often mounted with `open` already true (v-if + open
 // set in the same tick), so a plain transition watcher would never seed the form.
 watch(open, (now) => {
@@ -71,6 +86,7 @@ watch(open, (now) => {
       supersededBy: props.item.supersededBy ?? NONE,
       password: '',
     })
+    opened = metaOf()
   }
 }, { immediate: true })
 
@@ -142,18 +158,15 @@ function close() {
 
 const { track } = useStudioEvent()
 const { mutate: save, isLoading: saving } = useMutation({
-  // Compare with the status the item had when the save starts.
-  mutation: () => {
-    const changedStatus = state.status !== props.item.status ? state.status : null
-    return deckApi.updateMeta($fetch, props.item.slug, {
-      status: state.status,
-      project: state.project === NONE ? null : state.project,
-      alias: aliasOf(state.alias) || null,
-      family: state.family.trim() || null,
-      variantLabel: state.variantLabel.trim() || null,
-      supersededBy: state.supersededBy === NONE ? null : state.supersededBy,
+  mutation: async () => {
+    const body: DeckMetaPatch = {
+      ...changedMeta(opened, metaOf()),
       ...(passwordReady.value ? { accessPassword: state.password.trim() } : {}),
-    }).then(() => changedStatus)
+    }
+    const changedStatus = body.status ?? null
+    if (Object.keys(body).length)
+      await deckApi.updateMeta($fetch, props.item.slug, body)
+    return changedStatus
   },
   async onSuccess(changedStatus) {
     if (changedStatus)
