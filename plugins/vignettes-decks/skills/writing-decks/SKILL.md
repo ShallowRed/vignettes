@@ -10,7 +10,8 @@ description: >-
   `::Notes`, `::Scheme`, `::Diagram`, `::Sequence`, `::JsonTour`, `::Chart`), embedding live Storybook
   stories (`:layout{src="story:…"}`, `::StoryFrame`, `::Screens`), checking a deck
   with the `vignettes` command line, pushing it to an instance or pulling it
-  back, or preparing a deck to import, republish or freeze.
+  back, moving it to a folder or setting its family on the instance, or
+  preparing a deck to import, republish or freeze.
 ---
 
 # Writing a Vignettes deck
@@ -75,5 +76,6 @@ Run the command line with `npx vignettes`, or `vignettes` when it is installed; 
 3. `npx vignettes push <file> --dry-run --json` reads the instance and gives the action of each deck, the folder of a deck to create and the images to upload. Show this plan to the person, and run `npx vignettes push <file>` once they agree. A deck the command creates goes into the folder that `--folder` or the `project` key names, else into the default folder of the instance that `npx vignettes default-folder` shows, and stays private. To put it in another folder, check with `npx vignettes folders --json` that the folder exists and that `canCreateDeck` is true, then give `--folder <path>`, `folder` or `folder/subfolder` for a subfolder. When the folder does not exist, run `npx vignettes create-folder <path>` once the person agrees, with segments in lowercase letters and dashes; after a network error, run `folders` again before creating it again. An account without a global role gets `token-forbidden` from `create-folder`: the person asks an owner for the folder.
 4. To change a deck that is on an instance, find its slug with `npx vignettes list`, then start from its draft: `npx vignettes pull <slug> --draft --out <folder>`, then edit the file, check it and push it.
 5. Code 5 means that someone changed or published the deck in the studio since the file was pulled, that the deck is open in the editor, or, with the action `published-ahead`, that the folder keeps no record of the version the file comes from, as for a file from git, another clone or another worktree. Tell the person what the command says. To keep both versions, pull the draft into another folder with `npx vignettes pull <slug> --draft --out <folder>`, carry the change over to that file, check it and push it. `--force` replaces the work of another person, which the history of the studio keeps: run it only when the person asks for it.
+6. To move a deck that is on an instance to another folder, or to set its family, its variant label or the deck that replaces it, run `npx vignettes set <slug…>` with the option of each setting to change (`--folder <path>`, `--family <name>`, `--variant <label>`, `--replaced-by <slug>`, or its `--no-` form) and `--dry-run --json`, show the result to the person, then run the same command without `--dry-run`. `references/cli.md` gives the order of commands that moves a whole family to another folder. The front matter key `project` sets the folder of a deck only when `push` creates it.
 
 Then open the deck in the studio editor or on `/slides/<slug>` of the instance, and read each slide at presentation size. The editor preview follows the cursor, so the slide under edit is the one on screen.
