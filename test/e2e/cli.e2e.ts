@@ -368,7 +368,7 @@ test.describe('vignettes push', () => {
     }
   })
 
-  test('lists the deck the account created, with the fields of a token', async () => {
+  test('lists the deck the account created, with the fields of a token, its theme and its date included', async () => {
     const c = await setup('first', 'list')
     const slug = `cli-list-${RUN}`
     try {
@@ -377,7 +377,7 @@ test.describe('vignettes push', () => {
       const before = c.relay.requests.length
       const listed = await c.list()
       expect(listed.status).toBe(0)
-      expect(listed.document.results).toContainEqual({ slug, title: 'Listed', folder: 'cli', status: 'private', lifecycle: 'live', published: null, editable: true, unpublishedChanges: false })
+      expect(listed.document.results).toContainEqual({ slug, title: 'Listed', folder: 'cli', status: 'private', lifecycle: 'live', published: null, editable: true, unpublishedChanges: false, theme: expect.any(String), family: null, variant: null, replacedBy: null, updatedAt: expect.any(String) })
       expect(c.relay.requests.slice(before).map(request => `${request.method} ${request.path}`)).toEqual(['GET /api/presentations'])
     }
     finally {

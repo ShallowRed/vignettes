@@ -114,6 +114,12 @@ export const ListedDeckSchema = z.object({
   published: z.boolean().optional(),
   canEdit: z.boolean().optional(),
   unpublishedChanges: z.boolean().optional(),
+  theme: z.string().optional(),
+  family: z.string().optional(),
+  variantLabel: z.string().optional(),
+  supersededBy: z.string().optional(),
+  /** The last change, in milliseconds. */
+  updatedAt: z.number().optional(),
 })
 
 /** The decks the account of the token sees in the catalog, from `api/presentations.get.ts`. */

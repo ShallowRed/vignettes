@@ -178,11 +178,13 @@ describe('the routes of the command line (packages/cli/src/api.ts)', () => {
     expect(ROUTE_REFUSED).toBe(ROUTE_NOT_FOR_TOKENS)
   })
 
-  it('reads the catalog the handler gives a token, whose fields are the ones the command line reads', async () => {
+  it('reads the catalog the handler gives a token, its theme, family, variant label, replacement and date included, whose fields are the ones the command line reads', async () => {
     await createDeck(asUser(1, 'ann', { method: 'POST', body: { slug: 'listed', raw: '---\ntitle: Listed\n---\n\n# One\n' } }))
+    await useDeckMeta().update('listed', { family: 'Conf', variantLabel: 'FR', supersededBy: 'listed-2027' })
     const secret = await createdSecret()
     const answer = await listDecks(anon({ method: 'GET', path: '/api/presentations', headers: { authorization: `Bearer ${secret}` }, context: {} }))
     expect(LIST_DECKS.answer.parse(answer)).toEqual(answer)
+    expect(LIST_DECKS.answer.parse(answer)).toEqual([expect.objectContaining({ slug: 'listed', theme: expect.any(String), family: 'Conf', variantLabel: 'FR', supersededBy: 'listed-2027', updatedAt: expect.any(Number) })])
     expect(Object.keys(ListedDeckSchema.shape).sort()).toEqual([...TOKEN_LIST_FIELDS].sort())
   })
 
@@ -370,18 +372,19 @@ describe('list against an instance (packages/cli/src/commands/list.ts)', () => {
   }
   const run = (fetch: typeof globalThis.fetch, json = true) => runCommand('list', { fetch, options: { instance: ORIGIN, ...(json && { json: true }) }, environment: environment({ token: 'vgt_list-secret' }) })
 
-  it('lists the decks in the order of the catalog, with a folder and changes for a deck the account edits alone', async () => {
+  it('lists the decks in the order of the catalog with their theme, family, variant, replacement and date, null for a field the instance leaves out, and the changes for a deck the account edits alone', async () => {
     const { fetch, calls } = answering([
-      { slug: 'mine', title: 'Mine', status: 'private', project: 'cli', canEdit: true, unpublishedChanges: true, published: true },
+      { slug: 'mine', title: 'Mine', status: 'private', project: 'cli', canEdit: true, unpublishedChanges: true, published: true, theme: 'dsfr', family: 'Conf', variantLabel: 'FR', supersededBy: 'mine-2027', updatedAt: Date.UTC(2026, 11, 11, 9, 30) },
+      // A deck as an instance of an earlier version gives it: no theme, family, variant label, replacement nor date.
       { slug: 'theirs', title: 'Theirs', status: 'public', lifecycle: 'archived' },
     ])
     const listed = await run(fetch)
     expect(JSON.parse(listed.stdout).results).toEqual([
-      { slug: 'mine', title: 'Mine', folder: 'cli', status: 'private', lifecycle: null, published: true, editable: true, unpublishedChanges: true },
-      { slug: 'theirs', title: 'Theirs', folder: null, status: 'public', lifecycle: 'archived', published: null, editable: false, unpublishedChanges: null },
+      { slug: 'mine', title: 'Mine', folder: 'cli', status: 'private', lifecycle: null, published: true, editable: true, unpublishedChanges: true, theme: 'dsfr', family: 'Conf', variant: 'FR', replacedBy: 'mine-2027', updatedAt: '2026-12-11T09:30:00.000Z' },
+      { slug: 'theirs', title: 'Theirs', folder: null, status: 'public', lifecycle: 'archived', published: null, editable: false, unpublishedChanges: null, theme: null, family: null, variant: null, replacedBy: null, updatedAt: null },
     ])
     expect(calls).toEqual(['GET /api/presentations'])
-    expect((await run(fetch, false)).stdout).toBe('mine  private  cli  Mine\ntheirs  public  -  Theirs\n')
+    expect((await run(fetch, false)).stdout).toBe('mine  private  cli  2026-12-11  Mine\ntheirs  public  -  -  Theirs\n')
   })
 
   it('says that the account sees no deck, with the code 0', async () => {

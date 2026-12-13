@@ -8,7 +8,7 @@ Every route resolves the actor from the session cookie, and the routes listed un
 
 | Route | Access | Effect |
 |-------|--------|--------|
-| `GET /api/presentations` | any | Decks the actor may list, with status, project, theme, grants summary, and the unpublished-changes flag |
+| `GET /api/presentations` | any | Decks the actor may list, with status, project, theme, grants summary, and the unpublished-changes flag; a token receives the fields of `TOKEN_LIST_FIELDS` of `shared/presentations/list-item.ts` |
 | `GET /api/projects` | any | Project folders the actor may see, subfolders included with their `parent`; privileged actors see every folder; `canCreateDeck` says whether the actor may create a deck in each one |
 | `GET /api/presentations/:slug` | gate | The published version of a deck; `?draft` returns the draft to actors who may edit it, the live text of an open collab room included, with its `stamp` and the id of the published version in `publishedVersion`, which a solo save sends back |
 | `GET /api/presentations/:slug/markdown` | gate | The Markdown of the published version as a `<slug>.md` attachment; `?draft` returns the draft, the live text of an open collab room included, to actors who may edit the deck |
