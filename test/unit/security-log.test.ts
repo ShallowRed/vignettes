@@ -65,11 +65,20 @@ describe('the security log', () => {
       hitRateLimit('unlock:198.51.100.4:deck', 10, 60_000)
     await expect(unlockDeck(anon({ ip: '198.51.100.4', body: { password: 'guess-1234' } }), gate)).rejects.toMatchObject({ statusCode: 429 })
     expect(lines).toEqual([
+      '[security] deck-status-change deck=deck from=private to=semi-private by boss from 203.0.113.7',
       '[security] deck-password-change deck=deck password=set by boss from 203.0.113.7',
-      '[catalog] boss set deck: status=semi-private',
       '[security] deck-password-lockout deck=deck by anonymous from 198.51.100.4',
     ])
     expect(lines.join('\n')).not.toMatch(/open-sesame|guess-1234/)
+  })
+
+  it('writes the change of a deck status, and no line for a status the deck already has', async () => {
+    await patchDeck(boss({ params: { slug: 'deck' }, body: { status: 'public' } }))
+    await patchDeck(boss({ params: { slug: 'deck' }, body: { status: 'public', variantLabel: 'FR' } }))
+    expect(lines).toEqual([
+      '[security] deck-status-change deck=deck from=private to=public by boss from 203.0.113.7',
+      '[catalog] boss set deck: variantLabel=FR',
+    ])
   })
 
   it('writes the change of a deck folder, and keeps on one line a catalog line whose family holds a line break', async () => {

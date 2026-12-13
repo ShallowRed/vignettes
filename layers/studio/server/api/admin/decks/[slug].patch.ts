@@ -107,12 +107,15 @@ export default defineEventHandler(async (event) => {
     patch.accessPasswordHash = accessPassword === null ? null : await hashAccessPassword(accessPassword)
 
   const updated = await useDeckMeta().update(slug, patch)
+  // The status decides who opens the deck.
+  if (data.status !== undefined && data.status !== deck.status)
+    securityLog(event, 'deck-status-change', { deck: slug, from: deck.status, to: data.status }, actorLabel(actor))
   if (accessPassword !== undefined)
     securityLog(event, 'deck-password-change', { deck: slug, password: accessPassword === null ? 'removed' : 'set' }, actorLabel(actor))
   // The folder decides who opens the deck through the folder grants.
   if (project !== undefined && project !== (deck.project ?? null))
     securityLog(event, 'deck-folder-change', { deck: slug, from: deck.project ?? null, to: project }, actorLabel(actor))
-  const settings = written.filter(([key]) => key !== 'project')
+  const settings = written.filter(([key]) => key !== 'project' && key !== 'status')
   if (settings.length)
     console.info(`[catalog] ${actorLabel(actor)} set ${slug}: ${settings.map(([key, value]) => `${key}=${field(value as string | null)}`).join(' ')}`)
   return answer(updated)

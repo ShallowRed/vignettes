@@ -163,7 +163,8 @@ describe('the guards of PATCH /api/admin/decks/:slug for a token and a session',
     await viaToken('other', { project: 'client', family: 'Conf', supersededBy: 'talk' })
     const prefix = secret.slice(0, 12)
     expect(lines).toEqual([
-      '[catalog] boss set talk: status=private alias=talk-v2',
+      '[security] deck-status-change deck=talk from=public to=private by boss from 127.0.0.1',
+      '[catalog] boss set talk: alias=talk-v2',
       `[security] deck-folder-change deck=other from=autre to=client by "boss via ${prefix}" from 203.0.113.7`,
       `[catalog] boss via ${prefix} set other: family=Conf supersededBy=talk`,
     ])

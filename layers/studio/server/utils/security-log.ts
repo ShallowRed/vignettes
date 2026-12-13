@@ -13,6 +13,7 @@ export type SecurityEvent
     | 'deck-password-lockout'
     | 'deck-lifecycle-change'
     | 'deck-folder-change'
+    | 'deck-status-change'
     | 'token-creation'
     | 'token-revocation'
 
