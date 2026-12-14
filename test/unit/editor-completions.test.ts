@@ -87,13 +87,14 @@ describe('symbol completion', () => {
     return next.doc.toString()
   }
 
-  it('offers the Remix icons and the pictograms in a deck whose theme builds on dsfr', async () => {
+  it('offers the Remix icons in a deck whose theme names Remix, and the pictograms in a deck whose theme builds on dsfr', async () => {
     const icon = await at(`${dsfr}::Step{icon="home|"}`)
     expect(icon.result?.options.map(option => option.label)).toContain('home-line')
     expect(choose(icon.state, icon.result, 'home-line')).toBe(`${dsfr}::Step{icon="ri:home-line"}`)
     const picto = await at(`${dsfr}::Step{picto="|"}`)
     expect(picto.result?.options.map(option => option.label)).toEqual(['digital/coding', 'equipe/atelier'])
-    expect((await at('---\ntheme: minimal\n---\n::Step{icon="|"}')).result).toBeNull()
+    expect((await at('---\ntheme: minimal\n---\n::Step{icon="home|"}')).result?.options.map(option => option.label)).toContain('home-line')
+    expect((await at('---\ntheme: minimal\n---\n::Step{picto="|"}')).result).toBeNull()
   })
 
   it('completes after the prefix of an icon, the inline icon and the YAML attributes', async () => {

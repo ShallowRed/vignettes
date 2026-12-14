@@ -107,3 +107,13 @@ test('the pane colors the names of the blocks and the keys of a YAML head, and d
   await page.keyboard.press('Backspace')
   await expect(line('alt: Ventes')).toHaveCount(0)
 })
+
+test('a deck of the minimal theme offers the icons without the pictograms', async ({ page }) => {
+  await signInAsEditor(page)
+  await page.goto(`${STUDIO}/edit/mise-en-page-minimal`)
+  await page.getByRole('button', { name: 'Icons' }).click()
+  const panel = page.getByRole('dialog', { name: 'Icons' })
+  await expect(panel).toBeVisible()
+  await expect(panel.getByRole('tab')).toHaveCount(0)
+  await expect(panel.getByText('Pictograms')).toHaveCount(0)
+})

@@ -6,17 +6,15 @@ import type { ComponentAtCursor } from './editor-properties'
 import { insertCompletionText, pickedCompletion } from '@codemirror/autocomplete'
 import { addCollection, buildIcon, loadIcon } from '@iconify/vue'
 import { attributedDirective, attributeNamed, normalizeIconName, splitFrontmatter, valueMentions } from '@vignettes/core/deck'
-import { deckThemeName, themeLineage } from '@vignettes/core/theme'
+import { deckThemeName, themeIconCollections, themeLineage } from '@vignettes/core/theme'
 import { SYMBOL_WORDS } from '../config/symbol-words'
 import { attributeChange, componentAt } from './editor-properties'
 
-/**
- * The theme whose family the editor completes symbols for: its components draw
- * the pictograms and the Remix icons.
- */
+/** The theme whose family draws the pictograms. */
 const SYMBOL_THEME = 'dsfr'
 
 const ICON_PREFIX = 'ri:'
+const ICON_COLLECTION = 'ri'
 
 export interface SymbolOption {
   /** The name written after the prefix: `home-line`, `digital/coding`. */
@@ -75,9 +73,18 @@ export function loadIconDrawings(): Promise<void> {
   return drawings
 }
 
-/** The theme a deck declares builds on `dsfr`; a deck without `theme` takes the instance's fallback. */
-export function offersSymbols(text: string): boolean {
-  return themeLineage(deckThemeName(splitFrontmatter(text).data)).includes(SYMBOL_THEME)
+/**
+ * The kinds of symbols the editor offers a deck, by the theme it is drawn
+ * with: the Remix icons when the collections of the theme hold Remix or the
+ * theme is unknown, the pictograms when its lineage holds `dsfr`.
+ */
+export function offeredSymbols(text: string): SymbolKind[] {
+  const theme = deckThemeName(splitFrontmatter(text).data)
+  const collections = themeIconCollections(theme)
+  return [
+    ...(!collections || collections.includes(ICON_COLLECTION) ? ['icon' as const] : []),
+    ...(themeLineage(theme).includes(SYMBOL_THEME) ? ['pictogram' as const] : []),
+  ]
 }
 
 /** The value a deck writes for a symbol: `ri:home-line`, `digital/coding`. */
@@ -246,7 +253,7 @@ export interface SymbolCompletionOptions {
  * `quote` surrounds the value when the attribute has no quotes yet.
  */
 export function symbolCompletions(state: EditorState, kind: SymbolKind, start: number, typed: string, quote: string, { t, browse }: SymbolCompletionOptions): CompletionResult | Promise<CompletionResult> | null {
-  if (!offersSymbols(state.doc.toString()))
+  if (!offeredSymbols(state.doc.toString()).includes(kind))
     return null
   const opening = /^["']?/.exec(typed)![0]
   const prefix = kind === 'icon' ? /^ri[:-]/.exec(typed.slice(opening.length))?.[0] ?? '' : ''

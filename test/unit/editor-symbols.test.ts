@@ -1,10 +1,11 @@
 import { CompletionContext } from '@codemirror/autocomplete'
 import { EditorState } from '@codemirror/state'
 import { registerDeckComponents, resetDeckComponents } from '@vignettes/core/deck'
+import { setThemeRegistry } from '@vignettes/core/theme'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { bodySource } from '../../layers/studio/src/utils/editor-completions'
-import { symbolChange, symbolsInDeck } from '../../layers/studio/src/utils/editor-symbols'
+import { offeredSymbols, symbolChange, symbolsInDeck } from '../../layers/studio/src/utils/editor-symbols'
 
 const t = ((key: string) => key) as Parameters<typeof bodySource>[1]
 
@@ -48,5 +49,24 @@ describe('the completion of a symbol', () => {
     expect(first.label).toBe('editor.symbols.browse.pictogram')
     ;(first.apply as () => void)()
     expect(browse).toHaveBeenCalledWith('pictogram')
+  })
+})
+
+describe('the symbols the editor offers a deck', () => {
+  it('offers the icons of a theme that names Remix, and the pictograms of the family of dsfr', () => {
+    setThemeRegistry({ tokens: { brand: { name: 'brand', icons: ['fluent'] } } })
+    expect(offeredSymbols('---\ntheme: dsfr\n---\n')).toEqual(['icon', 'pictogram'])
+    expect(offeredSymbols('---\ntheme: minimal\n---\n')).toEqual(['icon'])
+    expect(offeredSymbols('---\ntheme: brand\n---\n')).toEqual([])
+    expect(offeredSymbols('---\ntheme: brand-x\n---\n')).toEqual(['icon'])
+    setThemeRegistry(null)
+  })
+
+  it('completes no icon in a deck whose theme does not name Remix', () => {
+    const doc = '---\ntheme: brand\n---\n::Step{icon="'
+    setThemeRegistry({ tokens: { brand: { name: 'brand', extends: 'dsfr', icons: ['fluent'] } } })
+    const result = bodySource({ lang: 'fr', docsUrl: () => undefined }, t)(new CompletionContext(EditorState.create({ doc }), doc.length, true))
+    setThemeRegistry(null)
+    expect(result).toBeNull()
   })
 })
