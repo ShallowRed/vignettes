@@ -1,0 +1,11 @@
+- dialog "Properties":
+  - paragraph:
+    - text: Quote
+    - code: ::Quote
+  - code: author
+  - text: Name of the person quoted.
+  - textbox: Antoine de Saint-Exupéry
+  - code: role
+  - text: Role of the person quoted, under the name.
+  - textbox: Écrivain
+  - button "Other attributes (1)"

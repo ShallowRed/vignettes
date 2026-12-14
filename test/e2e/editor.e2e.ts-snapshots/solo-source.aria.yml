@@ -1,0 +1,29 @@
+- region "Presentation source":
+  - button "Slide"
+  - button "Layout"
+  - button "Properties"
+  - button "Insert"
+  - button "Icons"
+  - button "Help"
+  - button "Heading"
+  - separator
+  - button "Bold"
+  - button "Italic"
+  - button "Strikethrough"
+  - button "Code"
+  - separator
+  - button "Bulleted list"
+  - button "Numbered list"
+  - button "Quote"
+  - separator
+  - button "Link"
+  - button "Image from an address"
+  - textbox
+  - button "Outline"
+  - text: Slide 1 of 23
+  - button "Fold the other slides"
+  - button "Unfold all"
+  - separator
+  - button "Line wrapping" [pressed]
+  - link "Documentation":
+    - /url: https://vignettes.io/en/docs

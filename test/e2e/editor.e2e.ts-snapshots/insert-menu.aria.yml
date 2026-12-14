@@ -1,0 +1,38 @@
+- dialog "Insert":
+  - textbox "Search by name"
+  - listbox:
+    - group:
+      - option "Upload an image"
+    - group "Text":
+      - text: ""
+      - option "Quote::Quote Quote, with its author"
+      - option "Icon:i Icon in a sentence"
+      - option "Columns:::Columns Blocks side by side"
+      - option "Key message::Highlight Key message in bold, in the accent color, with a bar on its left"
+      - option "Points one by one::Fragments List whose items appear one at a time"
+    - group "Media":
+      - text: ""
+      - option "Web page::Iframe Web page shown in the slide"
+      - option "Image::Image Image with its caption"
+    - group "Diagrams":
+      - text: ""
+      - option "Mermaid diagram::Mermaid Diagram of boxes and arrows, written as text"
+      - option "Illustrated steps:::Scheme Illustrated steps linked by arrows, which appear one at a time"
+      - option "Card diagram:::Diagram Cards linked by arrows, placed on a grid"
+      - option "Exchange sequence:::Sequence Exchanges between participants, one row per step, revealed one at a time"
+      - option "Annotated file:::JsonTour File explained zone by zone, beside its explanations"
+      - option "Chart::Chart Chart drawn with Observable Plot from CSV data, with a data table for screen readers"
+    - group "Storybook":
+      - text: ""
+      - option "Storybook screen::StoryFrame Screen of a Storybook story, from its id"
+      - option "Screen gallery:::Screens Several Storybook screens side by side"
+    - group "Slide":
+      - text: ""
+      - option "Speaker notes::Notes Speaker notes, shown in the speaker view (S key)"
+      - option "Background image:slide-background Background image of this slide"
+      - option "Pretitle:pretitle Text above the title"
+      - option "Subtitle:subtitle Text below the title"
+      - option "Layout:layout Image or web page beside, above, below or behind the text"
+      - option "Bottom link:quicklink Link shown at the bottom of the slide"
+    - group:
+      - option "Documentation of the components"
