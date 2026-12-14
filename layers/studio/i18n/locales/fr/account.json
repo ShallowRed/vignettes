@@ -12,7 +12,7 @@
         "read": "Lecture",
         "write": "Lecture et publication",
         "readDescription": "Lire les présentations et les dossiers.",
-        "writeDescription": "Lire, créer, enregistrer et publier les présentations, et créer des dossiers avec le rôle Propriétaire ou Éditeur."
+        "writeDescription": "Lire, créer, enregistrer et publier les présentations, et, avec le rôle Propriétaire ou Éditeur, créer des dossiers et ranger les présentations."
       },
       "state": {
         "revoked": "Révoqué",

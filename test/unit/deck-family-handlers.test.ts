@@ -1,11 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { listVisiblePresentations } from '../../layers/studio/server/utils/catalog'
 import { useDraftStore, writeDraftText } from '../../layers/studio/server/utils/collab'
 import { useStores } from '../../layers/studio/server/utils/db'
 import { hashAccessPassword } from '../../layers/studio/server/utils/password'
+import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDbContent, useDeckMeta, usePermissionStore, useProjectPermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
-import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
+import { anon, asUser, bearer, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 // The family routes: the guards of the metadata patch, the copy of a deck as a
 // variant or a new edition, and the variants the viewer route offers.
@@ -15,9 +16,10 @@ setupServerDb()
 const { default: patchDeck } = await import('../../layers/studio/server/api/admin/decks/[slug].patch')
 const { default: duplicate } = await import('../../layers/studio/server/api/presentations/[slug]/duplicate.post')
 const { default: viewer } = await import('../../layers/studio/server/api/presentations/[slug]/viewer.get')
+const { default: createToken } = await import('../../layers/studio/server/api/tokens/index.post')
 
 const owner = (over: Record<string, unknown>) => asUser(1, 'boss', over)
-const patch = (slug: string, body: Record<string, unknown>) => patchDeck(owner({ params: { slug }, body }))
+const patch = (slug: string, body: Record<string, unknown>, query: Record<string, string> = {}) => patchDeck(owner({ params: { slug }, body, query }))
 
 beforeEach(async () => {
   await seedAccount(1, 'boss', 'owner')
@@ -105,6 +107,68 @@ describe('the folder of PATCH /api/admin/decks/:slug', () => {
   it('saves a deck published under a folder that was never created', async () => {
     await useDbContent().writer.save({ slug: 'orphan', raw: '---\ntitle: Orphan\nproject: nowhere\n---\n\n# Orphan\n', actor: 'boss', accessFromText: true })
     await expect(patch('orphan', { project: 'nowhere', status: 'private' })).resolves.toMatchObject({ project: 'nowhere', status: 'private' })
+  })
+})
+
+describe('the guards of PATCH /api/admin/decks/:slug for a token and a session', () => {
+  let lines: string[]
+  let secret: string
+  const viaToken = (slug: string, body: unknown, query: Record<string, string> = {}) =>
+    patchDeck(bearer(secret, { method: 'PATCH', path: `/api/admin/decks/${slug}`, params: { slug }, body, query, ip: '203.0.113.7' }))
+
+  beforeEach(async () => {
+    resetRateLimits()
+    secret = (await createToken(owner({ method: 'POST', path: '/api/tokens', body: { name: 'CLI', scope: 'write' } }))).secret
+    lines = []
+    vi.spyOn(console, 'info').mockImplementation((line: string) => void lines.push(line))
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('answers 404 for a deck without a row, without a managed row, or in the trash, and leaves the row as it is', async () => {
+    await writeDraftText('wip', '# Work in progress')
+    await useDeckMeta().softDelete('other')
+    for (const slug of ['nope', 'wip', 'other'])
+      await expect(patch(slug, { status: 'public' })).rejects.toMatchObject({ statusCode: 404 })
+    expect(await useDeckMeta().get('nope')).toBeNull()
+    expect(await useDeckMeta().get('wip')).toMatchObject({ managed: false, status: 'private', family: undefined })
+    await useDeckMeta().restore('other')
+    expect(await useDeckMeta().get('other')).toMatchObject({ status: 'private', family: undefined })
+  })
+
+  it('answers a dry run as the write, refusals included, without writing the row nor the log', async () => {
+    const before = await useDeckMeta().get('talk')
+    await expect(patch('talk', { family: 'Conf', project: 'autre', status: 'private' }, { 'dry-run': '' }))
+      .resolves
+      .toMatchObject({ slug: 'talk', family: 'Conf', project: 'autre', status: 'private' })
+    await expect(viaToken('talk', { family: 'Conf', project: null }, { 'dry-run': '' })).resolves.toEqual({ slug: 'talk', family: 'Conf' })
+    await expect(viaToken('talk', { project: 'nowhere' }, { 'dry-run': '' })).rejects.toMatchObject({ statusCode: 400 })
+    await expect(viaToken('talk', { status: 'private' }, { 'dry-run': '' })).rejects.toMatchObject({ statusCode: 403 })
+    await expect(patch('talk', { accessPassword: 'open-sesame' }, { 'dry-run': '' })).resolves.toMatchObject({ accessPasswordHash: undefined })
+    expect(await useDeckMeta().get('talk')).toEqual(before)
+    expect(lines).toEqual([])
+  })
+
+  it('answers a token the slug and the fields a token changes, and a session the row', async () => {
+    await useDeckMeta().update('talk', { alias: 'talk-v2', accessPasswordHash: await hashAccessPassword('open-sesame') })
+    const answer = await viaToken('talk', { family: 'Conf', variantLabel: 'FR' })
+    expect(answer).toEqual({ slug: 'talk', project: 'client', family: 'Conf', variantLabel: 'FR' })
+    await expect(patch('talk', { variantLabel: 'EN' })).resolves.toMatchObject({ alias: 'talk-v2', status: 'public', managed: true, accessPasswordHash: expect.any(String) })
+  })
+
+  it('names the session or the token in the catalog and the security lines, never the secret', async () => {
+    await patch('talk', { status: 'private', alias: 'talk-v2' })
+    await viaToken('other', { project: 'client', family: 'Conf', supersededBy: 'talk' })
+    const prefix = secret.slice(0, 12)
+    expect(lines).toEqual([
+      '[security] deck-status-change deck=talk from=public to=private by boss from 127.0.0.1',
+      '[catalog] boss set talk: alias=talk-v2',
+      `[security] deck-folder-change deck=other from=autre to=client by "boss via ${prefix}" from 203.0.113.7`,
+      `[catalog] boss via ${prefix} set other: family=Conf supersededBy=talk`,
+    ])
+    expect(lines.join('\n')).not.toContain(secret)
   })
 })
 

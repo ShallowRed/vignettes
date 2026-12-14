@@ -20,7 +20,7 @@ import { baseOf, deckFolder, readState, STATE_FILE, writeBase, writeReplacedCopy
 import { deckFileSlug, isArchiveFile, readLocalDeck, withCheckProblems } from '../local-deck.ts'
 import { CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
-import { ACTION_EXIT_CODES, archiveBase, canCreateDeckIn, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, refusalReason, requestBudget, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
+import { ACTION_EXIT_CODES, archiveBase, canCreateDeckIn, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, refusalReason, requestBudget, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
 import { callDeckRoute, callInstance, IMAGE_TIMEOUT_MS } from '../remote.ts'
 import { checkSlugs } from '../slugs.ts'
 import { resolveTarget } from '../target.ts'
@@ -244,11 +244,7 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
     const outcome = answered.action === 'absent' ? { action: 'forbidden', reason: 'refused' } as const : answered
     const { exit, stops } = outcomeExit(outcome)
     if (outcome.action === 'stopped') {
-      const error = outcome.code === 'digest-unchecked'
-        ? new CliError('digest-unchecked', context.origin, slug)
-        : outcome.code === 'too-many-token-requests' || outcome.code === 'too-many-invalid-tokens'
-          ? new CliError(outcome.code)
-          : new CliError(outcome.code, context.origin, detail)
+      const error = stopError(outcome, context.origin, outcome.code === 'digest-unchecked' ? slug : detail)
       return done(outcome.code === 'digest-unchecked' ? 'digest-unchecked' : 'stopped', { error: { code: error.code, message: error.message } }, exit, stops)
     }
     if (outcome.action === 'refused') {

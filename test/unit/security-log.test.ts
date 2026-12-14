@@ -2,7 +2,7 @@ import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { unlockDeck } from '../../layers/studio/server/utils/access'
 import { hitRateLimit, resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
-import { useDeckMeta } from '../../layers/studio/server/utils/sources'
+import { useDeckMeta, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 stubH3Globals()
@@ -65,9 +65,31 @@ describe('the security log', () => {
       hitRateLimit('unlock:198.51.100.4:deck', 10, 60_000)
     await expect(unlockDeck(anon({ ip: '198.51.100.4', body: { password: 'guess-1234' } }), gate)).rejects.toMatchObject({ statusCode: 429 })
     expect(lines).toEqual([
+      '[security] deck-status-change deck=deck from=private to=semi-private by boss from 203.0.113.7',
       '[security] deck-password-change deck=deck password=set by boss from 203.0.113.7',
       '[security] deck-password-lockout deck=deck by anonymous from 198.51.100.4',
     ])
     expect(lines.join('\n')).not.toMatch(/open-sesame|guess-1234/)
+  })
+
+  it('writes the change of a deck status, and no line for a status the deck already has', async () => {
+    await patchDeck(boss({ params: { slug: 'deck' }, body: { status: 'public' } }))
+    await patchDeck(boss({ params: { slug: 'deck' }, body: { status: 'public', variantLabel: 'FR' } }))
+    expect(lines).toEqual([
+      '[security] deck-status-change deck=deck from=private to=public by boss from 203.0.113.7',
+      '[catalog] boss set deck: variantLabel=FR',
+    ])
+  })
+
+  it('writes the change of a deck folder, and keeps on one line a catalog line whose family holds a line break', async () => {
+    await useProjectStore().create({ title: 'Client' })
+    await patchDeck(boss({ params: { slug: 'deck' }, body: { project: 'client', family: 'Conf\n[security] login by boss' } }))
+    await patchDeck(boss({ params: { slug: 'deck' }, body: { project: null, family: null } }))
+    expect(lines).toEqual([
+      '[security] deck-folder-change deck=deck from=null to=client by boss from 203.0.113.7',
+      '[catalog] boss set deck: family="Conf\\n[security] login by boss"',
+      '[security] deck-folder-change deck=deck from=client to=null by boss from 203.0.113.7',
+      '[catalog] boss set deck: family=null',
+    ])
   })
 })

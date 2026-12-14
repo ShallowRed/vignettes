@@ -8,7 +8,7 @@ import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
 import { FREEZE_DECK, ROUTE_REFUSED, UNFREEZE_DECK } from '../api.ts'
 import { CliError, lifecycleChangeMessage, lifecycleRefusalMessage } from '../messages.ts'
 import { EXIT_CODES } from '../output.ts'
-import { deckOutcome, refusalReason } from '../push-plan.ts'
+import { deckOutcome, refusalReason, stopError } from '../push-plan.ts'
 import { callDeckRoute } from '../remote.ts'
 import { resolveTarget } from '../target.ts'
 
@@ -23,7 +23,7 @@ function answerError(failure: FailedAnswer, detail: string, origin: string, slug
     return new CliError('route-refused', origin, path)
   const outcome = deckOutcome('lifecycle', failure)
   if (outcome.action === 'stopped')
-    return new CliError(outcome.code, origin, detail)
+    return stopError(outcome, origin, detail)
   if (outcome.action === 'forbidden')
     return new CliError('lifecycle-forbidden', origin, slug)
   return new CliError('instance-error', origin, failure.kind === 'status' ? String(failure.status) : detail)

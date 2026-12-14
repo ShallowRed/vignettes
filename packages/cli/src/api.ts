@@ -6,7 +6,7 @@ import { z } from 'zod'
 // version.
 
 export interface Route<Answer> {
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** The route as `TOKEN_ROUTES` names it, `:slug` for the slug of a deck. */
   path: string
   answer: z.ZodType<Answer>
@@ -97,6 +97,48 @@ export const FREEZE_DECK: Route<LifecycleChange> = { method: 'POST', path: '/api
 /** An unfreeze, from `api/presentations/[slug]/unfreeze.post.ts`, refused as a freeze is. */
 export const UNFREEZE_DECK: Route<LifecycleChange> = { method: 'POST', path: '/api/presentations/:slug/unfreeze', answer: LifecycleChangeSchema }
 
+/** The settings of a deck that `set` sends, a copy of `TOKEN_META_FIELDS` of `layers/studio/shared/presentations/requests.ts`. */
+export const SET_DECK_META_FIELDS = ['project', 'family', 'variantLabel', 'supersededBy'] as const
+
+export const DeckMetaAnswerSchema = z.object({
+  slug: z.string(),
+  project: z.string().optional(),
+  family: z.string().optional(),
+  variantLabel: z.string().optional(),
+  supersededBy: z.string().optional(),
+})
+
+/** The settings of a deck after `set`, a field absent when its column is empty. */
+export type DeckMetaAnswer = z.infer<typeof DeckMetaAnswerSchema>
+
+/** The settings of a deck in the words of the command line, null when the deck has none. */
+export interface DeckSettings {
+  /** The folder of the deck, its `project`. */
+  folder: string | null
+  family: string | null
+  /** The label of the deck among the variants of its family. */
+  variant: string | null
+  /** The slug of the deck that replaces this one. */
+  replacedBy: string | null
+}
+
+/** The settings of a deck from an answer of the instance, which leaves out an empty column. */
+export function settingsOf(answer: Omit<DeckMetaAnswer, 'slug'>): DeckSettings {
+  return {
+    folder: answer.project ?? null,
+    family: answer.family ?? null,
+    variant: answer.variantLabel ?? null,
+    replacedBy: answer.supersededBy ?? null,
+  }
+}
+
+/**
+ * A change of the settings of a deck, from `api/admin/decks/[slug].patch.ts`,
+ * or with `?dry-run` the settings it would give; a token receives the fields
+ * of `SET_DECK_META_FIELDS`.
+ */
+export const SET_DECK_META: Route<DeckMetaAnswer> = { method: 'PATCH', path: '/api/admin/decks/:slug', answer: DeckMetaAnswerSchema }
+
 /** The stored text of a deck, its published version or with `?draft` its draft, from `api/presentations/[slug]/markdown.get.ts`: a `text/markdown` answer, which `callMarkdown` reads. */
 export const DECK_MARKDOWN = { method: 'GET', path: '/api/presentations/:slug/markdown' } as const satisfies Omit<Route<unknown>, 'answer'>
 
@@ -114,6 +156,12 @@ export const ListedDeckSchema = z.object({
   published: z.boolean().optional(),
   canEdit: z.boolean().optional(),
   unpublishedChanges: z.boolean().optional(),
+  theme: z.string().optional(),
+  family: z.string().optional(),
+  variantLabel: z.string().optional(),
+  supersededBy: z.string().optional(),
+  /** The last change, in milliseconds. */
+  updatedAt: z.number().optional(),
 })
 
 /** The decks the account of the token sees in the catalog, from `api/presentations.get.ts`. */
@@ -136,4 +184,4 @@ export const ErrorBodySchema = z.object({
 })
 
 /** Every route the command line calls. */
-export const ROUTES: Omit<Route<unknown>, 'answer'>[] = [CURRENT_TOKEN, REVOKE_TOKEN, PROJECTS, CREATE_FOLDER, LIST_DECKS, DECK_DRAFT, DECK_MARKDOWN, CREATE_DECK, SAVE_DRAFT, PUBLISH_DECK, UPLOAD_MEDIA, MEDIA_FILE, FREEZE_DECK, UNFREEZE_DECK]
+export const ROUTES: Omit<Route<unknown>, 'answer'>[] = [CURRENT_TOKEN, REVOKE_TOKEN, PROJECTS, CREATE_FOLDER, LIST_DECKS, DECK_DRAFT, DECK_MARKDOWN, CREATE_DECK, SAVE_DRAFT, PUBLISH_DECK, UPLOAD_MEDIA, MEDIA_FILE, FREEZE_DECK, UNFREEZE_DECK, SET_DECK_META]

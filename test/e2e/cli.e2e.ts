@@ -368,7 +368,7 @@ test.describe('vignettes push', () => {
     }
   })
 
-  test('lists the deck the account created, with the fields of a token', async () => {
+  test('lists the deck the account created, with the fields of a token, its theme and its date included', async () => {
     const c = await setup('first', 'list')
     const slug = `cli-list-${RUN}`
     try {
@@ -377,7 +377,7 @@ test.describe('vignettes push', () => {
       const before = c.relay.requests.length
       const listed = await c.list()
       expect(listed.status).toBe(0)
-      expect(listed.document.results).toContainEqual({ slug, title: 'Listed', folder: 'cli', status: 'private', lifecycle: 'live', published: null, editable: true, unpublishedChanges: false })
+      expect(listed.document.results).toContainEqual({ slug, title: 'Listed', folder: 'cli', status: 'private', lifecycle: 'live', published: null, editable: true, unpublishedChanges: false, theme: expect.any(String), family: null, variant: null, replacedBy: null, updatedAt: expect.any(String) })
       expect(c.relay.requests.slice(before).map(request => `${request.method} ${request.path}`)).toEqual(['GET /api/presentations'])
     }
     finally {
@@ -521,6 +521,53 @@ test.describe('vignettes freeze', () => {
     }
     finally {
       rmSync(dir, { recursive: true, force: true })
+      await c.close()
+    }
+  })
+})
+
+test.describe('vignettes set', () => {
+  test('files a deck of the owner in a folder and a family under --dry-run then for real, which list reads, and files it back', async () => {
+    const c = await setup('first', 'set')
+    const slug = `cli-set-${RUN}`
+    const folder = `cli-set-${RUN}`
+    // A family name of the run: the families of other files of the run stay in their folder.
+    const family = `Conf ${RUN}`
+    try {
+      c.write(`${slug}.md`, deck('Filed', 'In a folder.'))
+      expect((await c.push([`${slug}.md`])).document.results[0]!.action).toBe('created')
+      expect((await c.command(['create-folder', folder])).status).toBe(0)
+      const settings = { folder, family, variant: null, replacedBy: null }
+      const dryRun = await c.command(['set', slug, '--folder', folder, '--family', family, '--dry-run'])
+      expect(dryRun.document.results).toEqual([{ slug, action: 'would-set', ...settings, message: expect.any(String) }])
+      expect((await c.list()).document.results).toContainEqual(expect.objectContaining({ slug, folder: CLI_FOLDER, family: null }))
+      const before = c.relay.requests.length
+      const filed = await c.command(['set', slug, '--folder', folder, '--family', family])
+      expect(filed.status).toBe(0)
+      expect(filed.document.results).toEqual([{ slug, action: 'set', ...settings, message: expect.any(String) }])
+      expect(writesOf(c.relay, before)).toEqual([`PATCH /api/admin/decks/${slug}`])
+      expect((await c.list()).document.results).toContainEqual(expect.objectContaining({ slug, folder, family }))
+      const back = await c.command(['set', slug, '--folder', CLI_FOLDER, '--no-family'])
+      expect(back.document.results).toEqual([{ slug, action: 'set', folder: CLI_FOLDER, family: null, variant: null, replacedBy: null, message: expect.any(String) }])
+    }
+    finally {
+      await c.close()
+    }
+  })
+
+  test('stops with token-forbidden for a collaborator after the read of the token alone', async () => {
+    const c = await setup('first', 'set-forbidden')
+    const slug = `cli-set-forbidden-${RUN}`
+    try {
+      c.write(`${slug}.md`, deck('Not filed', 'In the folder of the collaborator.'))
+      expect((await c.push([`${slug}.md`])).document.results[0]!.action).toBe('created')
+      const before = c.relay.requests.length
+      const refused = await c.command(['set', slug, '--family', 'Conf'])
+      expect(refused.status).toBe(4)
+      expect(refused.document.error).toMatchObject({ code: 'token-forbidden' })
+      expect(c.relay.requests.slice(before).map(request => `${request.method} ${request.path}`)).toEqual(['GET /api/tokens/current'])
+    }
+    finally {
       await c.close()
     }
   })

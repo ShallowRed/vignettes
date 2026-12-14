@@ -17,7 +17,7 @@ import { ACTION_EXIT_CODES, deckOutcome, digestOutcome, outcomeExit, TOO_MANY_IN
 import { runCommand } from './helpers/cli-run'
 import { DEMO_CHECK_EXTENSION } from './helpers/demo-check.ts'
 
-const ROUTES: DeckRoute[] = ['read', 'projects', 'create', 'reread', 'image', 'save', 'publish', 'markdown']
+const ROUTES: DeckRoute[] = ['read', 'projects', 'create', 'reread', 'image', 'save', 'publish', 'markdown', 'meta']
 
 const status = (code: number, over: Partial<Extract<FailedAnswer, { kind: 'status' }>> = {}): FailedAnswer => ({ kind: 'status', status: code, statusMessage: 'Refused', ...over })
 
@@ -271,7 +271,7 @@ describe('the answers of an instance to push (packages/cli/src/commands/push.ts)
 
   const failing = ANSWERS.filter(([name]) => name !== 'a body outside its schema' && name !== 'a network error')
   // The decks of these tests have no folder: test 'keeps the results of the decks before a list of the folders that fails' reads the route of the folders. The markdown route is that of pull, tested below.
-  it.each(ROUTES.filter(route => route !== 'projects' && route !== 'markdown').flatMap(route => failing.map(([name, answer]) => [route, name, answer] as const)))('gives the %s route of the first deck its action and its code for %s, then sends or skips the second deck', async (route, name, answer) => {
+  it.each(ROUTES.filter(route => route !== 'projects' && route !== 'markdown' && route !== 'meta').flatMap(route => failing.map(([name, answer]) => [route, name, answer] as const)))('gives the %s route of the first deck its action and its code for %s, then sends or skips the second deck', async (route, name, answer) => {
     const status = answer.kind === 'status' ? answer : undefined
     const respond = () => Response.json({ statusCode: status!.status, statusMessage: status!.statusMessage, data: status!.data }, { status: status!.status, headers: status!.status < 400 ? { location: `/login?token=${SECRET}` } : {} })
     const run = await pushBoth(call => call.route === route && call.slug === 'first' ? respond() : undefined)
@@ -580,6 +580,101 @@ describe('the answers of an instance to pull (packages/cli/src/commands/pull.ts)
     expect(run.document.results[0].action).toBe('written')
     expect(new Uint8Array(readFileSync(join(folder, 'pulled', 'first.md')))).toEqual(RAW)
     expect((await pullBoth(() => undefined)).document.results.map((result: { action: string }) => result.action)).toEqual(['local-differs', 'identical'])
+  })
+})
+
+describe('the answers of an instance to set (packages/cli/src/commands/set.ts)', () => {
+  /** An instance that files each deck, unless `replace` gives an answer for its slug. */
+  function filing(replace: (slug: string) => Response | undefined = () => undefined, token: { role?: string, scope?: string } = {}) {
+    const calls: string[] = []
+    const bodies: unknown[] = []
+    const fetch: typeof globalThis.fetch = async (input, init = {}) => {
+      const url = new URL(String(input))
+      calls.push(`${init.method ?? 'GET'} ${url.pathname}${url.search}`)
+      if (url.pathname === '/api/tokens/current')
+        return Response.json({ login: 'ann', role: token.role ?? 'editor', name: 'CLI', prefix: 'vgt_witness-', scope: token.scope ?? 'write', expiresAt: '2027-01-01T00:00:00.000Z' })
+      const slug = url.pathname.split('/')[4]!
+      const body = JSON.parse(String(init.body)) as Record<string, string | null>
+      bodies.push(body)
+      const after = Object.fromEntries(Object.entries({ project: 'atelier', family: 'Old', ...body }).filter(([, value]) => value !== null))
+      return replace(slug) ?? Response.json({ slug, ...after })
+    }
+    return { fetch, calls, bodies }
+  }
+  const setDecks = async (slugs: string[], options: Record<string, unknown>, instance = filing()) => {
+    const run = await runCommand('set', { operands: slugs, fetch: instance.fetch, options: { instance: ORIGIN, json: true, ...options }, environment: { token: SECRET, configHome: folder } })
+    return { ...run, calls: instance.calls, bodies: instance.bodies, document: JSON.parse(run.stdout) }
+  }
+  const refusal = (status: number, statusMessage: string) => Response.json({ statusCode: status, statusMessage }, { status })
+
+  it('reads the token, then sends one request per deck in the order of the operands with the settings given alone, null for a --no- option, and gives the settings after the command', async () => {
+    const run = await setDecks(['first', 'second'], { 'folder': 'vrac/drafts', 'no-family': true, 'variant': 'FR' })
+    expect(run.calls).toEqual(['GET /api/tokens/current', 'PATCH /api/admin/decks/first', 'PATCH /api/admin/decks/second'])
+    expect(run.bodies).toEqual([1, 2].map(() => ({ project: 'vrac/drafts', family: null, variantLabel: 'FR' })))
+    expect(run.code).toBe(EXIT_CODES.success)
+    expect(run.document.results).toEqual(['first', 'second'].map(slug => ({
+      slug,
+      action: 'set',
+      folder: 'vrac/drafts',
+      family: null,
+      variant: 'FR',
+      replacedBy: null,
+      message: `Set ${slug}: folder vrac/drafts, family none, variant FR, replaced by none.`,
+    })))
+  })
+
+  it('sends ?dry-run under --dry-run, and gives the settings each deck would have with would-set', async () => {
+    const run = await setDecks(['first'], { 'replaced-by': 'second', 'dry-run': true })
+    expect(run.calls).toEqual(['GET /api/tokens/current', 'PATCH /api/admin/decks/first?dry-run'])
+    expect(run.document.results).toEqual([{ slug: 'first', action: 'would-set', folder: 'atelier', family: 'Old', variant: null, replacedBy: 'second', message: 'Would set first: folder atelier, family Old, variant none, replaced by second.' }])
+  })
+
+  it('refuses a deck on a 400 with the message of the server and with forbidden on a 403 or a 404, sends the next decks, and exits with the code of the first refusal', async () => {
+    const answers: Record<string, Response> = { first: refusal(400, 'The family "Conf" belongs to another folder'), second: refusal(404, 'Not found'), third: refusal(403, 'Owner or editor role required') }
+    const run = await setDecks(['first', 'second', 'third', 'fourth'], { family: 'Conf' }, filing(slug => answers[slug]))
+    expect(run.document.results.map((result: { action: string }) => result.action)).toEqual(['refused', 'forbidden', 'forbidden', 'set'])
+    expect(run.document.results[0]).toEqual({ slug: 'first', action: 'refused', message: 'The instance refused the settings of first: The family "Conf" belongs to another folder.' })
+    expect(run.code).toBe(EXIT_CODES.deckError)
+    expect(run.calls).toHaveLength(5)
+  })
+
+  it.each([
+    ['401', refusal(401, 'Unauthorized'), 'token-refused', EXIT_CODES.authentication],
+    ['429 of the requests of a token', refusal(429, TOO_MANY_TOKEN_REQUESTS), 'too-many-token-requests', EXIT_CODES.instance],
+    ['500', refusal(500, 'Server error'), 'instance-error', EXIT_CODES.instance],
+    ['409', refusal(409, 'Conflict'), 'instance-error', EXIT_CODES.instance],
+  ])('stops the command on a %s with its code, and skips the next decks without a request', async (name, answer, code, exit) => {
+    const run = await setDecks(['first', 'second'], { family: 'Conf' }, filing(slug => slug === 'first' ? answer : undefined))
+    expect(run.document.results).toEqual([
+      { slug: 'first', action: 'stopped', message: 'The command stopped at first.', error: { code, message: expect.any(String) } },
+      { slug: 'second', action: 'skipped', message: 'second was not changed: the command stopped at an earlier deck.' },
+    ])
+    expect(run.code).toBe(exit)
+    expect(run.calls).toEqual(['GET /api/tokens/current', 'PATCH /api/admin/decks/first'])
+    expect(run.stdout + run.stderr).not.toContain(SECRET)
+  })
+
+  it('stops with route-refused and the code 4 on an instance that does not open the route to a token', async () => {
+    const run = await setDecks(['first', 'second'], { family: 'Conf' }, filing(() => refusal(403, 'This route does not accept a personal token')))
+    expect(run.document).toMatchObject({ ok: false, error: { code: 'route-refused' } })
+    expect(run.code).toBe(EXIT_CODES.permission)
+    expect(run.calls).toEqual(['GET /api/tokens/current', 'PATCH /api/admin/decks/first'])
+  })
+
+  it('stops after the read of the token with set-read-scope for a read token, and token-forbidden for an account without a global role, both with the code 4', async () => {
+    const read = await setDecks(['first'], { family: 'Conf' }, filing(undefined, { scope: 'read' }))
+    expect(read.document).toMatchObject({ ok: false, error: { code: 'set-read-scope' } })
+    const viewer = await setDecks(['first'], { family: 'Conf' }, filing(undefined, { role: 'viewer' }))
+    expect(viewer.document).toMatchObject({ ok: false, error: { code: 'token-forbidden' } })
+    for (const run of [read, viewer]) {
+      expect(run.code).toBe(EXIT_CODES.permission)
+      expect(run.calls).toEqual(['GET /api/tokens/current'])
+    }
+  })
+
+  it('writes a line per deck in the text output', async () => {
+    const run = await runCommand('set', { operands: ['first'], fetch: filing().fetch, options: { instance: ORIGIN, family: 'Conf' }, environment: { token: SECRET, configHome: folder } })
+    expect(run.stdout).toBe('first  set  Set first: folder atelier, family Conf, variant none, replaced by none.\n')
   })
 })
 

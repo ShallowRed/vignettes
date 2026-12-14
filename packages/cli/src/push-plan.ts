@@ -2,6 +2,7 @@ import type { ArchiveOrigin } from '@vignettes/core/deck'
 import type { Base } from '@vignettes/core/digest'
 import type { ExitCode } from './output.ts'
 import { ACCESS_KEYS, creationDraft, deckImageSources, splitFrontmatter } from '@vignettes/core/deck'
+import { CliError } from './messages.ts'
 import { EXIT_CODES } from './output.ts'
 
 // The plan of `push` for a deck: the class of the remote state, the action it
@@ -176,11 +177,10 @@ export function plannedWrites(slug: string, remote: RemoteCase, action: PlannedA
  * instance refuses, cannot find or will not serve stays cited by its address,
  * and any other failure stops the command, as on the read of the text.
  */
-export function mediaOutcome(answer: FailedAnswer): 'unpulled' | Extract<DeckOutcome, { action: 'stopped' }> {
+export function mediaOutcome(answer: FailedAnswer): 'unpulled' | StopOutcome {
   if (answer.kind === 'status' && [403, 404, 413, 415].includes(answer.status))
     return 'unpulled'
-  const outcome = deckOutcome('markdown', answer)
-  return outcome.action === 'stopped' ? outcome : { action: 'stopped', code: 'instance-error' }
+  return asStop(deckOutcome('markdown', answer))
 }
 
 /** The requests per token in 5 minutes that an instance accepts (`personal-token.ts`). */
@@ -279,9 +279,10 @@ export const ACTION_EXIT_CODES: Record<PushAction, ExitCode> = {
  * The routes of a deck, by their step: for `push`, the read, the list of the
  * folders for a deck to create, the creation, the second read after it, an
  * upload, the save and the publication; for `pull`, the read of the stored text;
- * for `freeze` and `unfreeze`, the change of the lifecycle.
+ * for `freeze` and `unfreeze`, the change of the lifecycle; for `set`, the
+ * change of the settings.
  */
-export type DeckRoute = 'read' | 'projects' | 'create' | 'reread' | 'image' | 'save' | 'publish' | 'markdown' | 'lifecycle'
+export type DeckRoute = 'read' | 'projects' | 'create' | 'reread' | 'image' | 'save' | 'publish' | 'markdown' | 'lifecycle' | 'meta'
 
 /** An answer of a route of a deck that is not a success. */
 export type FailedAnswer
@@ -359,6 +360,19 @@ export function deckOutcome(route: DeckRoute, answer: FailedAnswer): DeckOutcome
     default:
       return { action: 'stopped', code: 'instance-error' }
   }
+}
+
+/** A stop of the command at a deck. */
+export type StopOutcome = Extract<DeckOutcome, { action: 'stopped' }>
+
+/** An outcome as a stop: an answer the step does not expect is a failure of the instance. */
+export function asStop(outcome: DeckOutcome): StopOutcome {
+  return outcome.action === 'stopped' ? outcome : { action: 'stopped', code: 'instance-error' }
+}
+
+/** The error of a stop: the two refusals of the token name neither the instance nor the detail. */
+export function stopError(stop: StopOutcome, origin: string, detail: string): CliError {
+  return stop.code === 'too-many-token-requests' || stop.code === 'too-many-invalid-tokens' ? new CliError(stop.code) : new CliError(stop.code, origin, detail)
 }
 
 /** The exit code of an outcome, and whether it stops the command: the codes 3 and 6 reach the whole instance. */

@@ -77,6 +77,9 @@ const ERROR_EXIT_CODES: Record<CliErrorCode, ExitCode> = {
   'digest-unchecked': EXIT_CODES.instance,
   'media-name-differs': EXIT_CODES.instance,
   'lifecycle-forbidden': EXIT_CODES.permission,
+  'nothing-to-set': EXIT_CODES.usage,
+  'conflicting-options': EXIT_CODES.usage,
+  'set-read-scope': EXIT_CODES.permission,
   'internal': EXIT_CODES.internal,
   'interrupted': EXIT_CODES.interrupted,
 }
