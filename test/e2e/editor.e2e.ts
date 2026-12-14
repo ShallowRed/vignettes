@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
-import { signInAsEditor, STUDIO } from './fixtures/servers.ts'
+import { openEditor, signInAsEditor, STUDIO } from './fixtures/servers.ts'
 
 // The plugin `missing-messages.client.ts` of the editor writes each key a locale
 // lacks once the page carries its flag; a key of the messages of the editor fails the test.
@@ -159,12 +159,6 @@ test('a deck of the minimal theme offers the icons without the pictograms', asyn
 
 // The edit page of the studio, as its accessibility tree reads it. The snapshot of
 // the bar of the preview reads the date of the last publication as a pattern.
-
-async function openEditor(page: Page, path: string) {
-  await signInAsEditor(page)
-  await page.goto(`${STUDIO}${path}`)
-  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
-}
 
 for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
   test(`the ${mode} edit page keeps its header and its source pane`, async ({ page }) => {

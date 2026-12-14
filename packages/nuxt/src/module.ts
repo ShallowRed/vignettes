@@ -34,8 +34,10 @@ export interface ModuleOptions {
  *
  * The host installs `@nuxtjs/mdc` itself, since the deck body is MDC and the
  * application usually configures highlighting and headings for its own content
- * too. The host also owns the routes: it decides which page renders a deck, and
- * where the deck comes from.
+ * too; it highlights the code of a deck with `DECK_HIGHLIGHT` and
+ * `DECK_HIGHLIGHT_ALIAS` of `@vignettes/nuxt/build/highlight`. The host also
+ * owns the routes: it decides which page renders a deck, and where the deck
+ * comes from.
  */
 export default defineNuxtModule<ModuleOptions>({
   meta: {
@@ -93,6 +95,12 @@ export default defineNuxtModule<ModuleOptions>({
 
     addPlugin(resolver.resolve('./runtime/plugins/theme-registry'))
     addPlugin(resolver.resolve('./runtime/plugins/french-typography'))
+
+    // The code tokens of a deck take the class of their role, with the
+    // highlighting of `build/highlight.ts` that the host sets in `mdc.highlight`.
+    nuxt.hook('mdc:configSources', (configs) => {
+      configs.push(resolver.resolve('./runtime/mdc.config.ts'))
+    })
 
     // Nitro serves the public directory only when it exists at startup, so the
     // themes compile here, before Nitro starts.

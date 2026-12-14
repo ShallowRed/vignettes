@@ -1,6 +1,7 @@
 import type { Highlighter, MDCParserResult } from '@nuxtjs/mdc'
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
 import { PARAGRAPH_BRACKET_LIMIT, slowParagraph } from '@vignettes/core/deck'
+import { DECK_CODE_THEME } from '@vignettes/core/render'
 
 type ParseOptions = Omit<NonNullable<Parameters<typeof parseMarkdown>[1]>, 'configs' | 'highlight'>
 
@@ -50,12 +51,16 @@ const highlighter: Highlighter = async (code, lang, theme, options) => {
  * rejects it. So does a text that holds, between two empty lines, more closing
  * brackets than `PARAGRAPH_BRACKET_LIMIT`: the parser would read it for
  * seconds or minutes, and the text is refused before the parse.
+ *
+ * MDC merges `DECK_CODE_THEME` over the `mdc.highlight.theme` of the host: its
+ * keys replace those of the host, and the other keys of the host stay. The
+ * highlighter loads its themes with `DECK_HIGHLIGHT` (`build/highlight.ts`).
  */
 export async function parseSettled(markdown: string, options: ParseOptions = {}): Promise<MDCParserResult> {
   const slow = slowParagraph(markdown)
   if (slow)
     throw new Error(`The lines from line ${slow.line} to the next empty line hold more than ${PARAGRAPH_BRACKET_LIMIT} closing brackets: they cannot be read.`)
-  const parsed = await parseMarkdown(markdown, { ...options, highlight: { highlighter }, configs: [{ unified: { post: processor => processor.use(keepCompilerError) } }] })
+  const parsed = await parseMarkdown(markdown, { ...options, highlight: { theme: DECK_CODE_THEME, highlighter }, configs: [{ unified: { post: processor => processor.use(keepCompilerError) } }] })
   const { failure } = parsed.body as Compiled['body']
   if (failure)
     throw failure

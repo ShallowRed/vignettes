@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { DECK_HIGHLIGHT } from '@vignettes/nuxt/build/highlight'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
-import { SERVERS, signInAsOwner } from './fixtures/servers.ts'
+import { openEditor, SERVERS, signInAsOwner, STUDIO } from './fixtures/servers.ts'
 
 const DECK = '/slides/composants'
 const SCREENS_DECK = '/slides/ecrans'
@@ -418,4 +419,20 @@ test('a deck whose theme the instance does not know draws the bundled icons and 
   // An icon outside the bundled collections mounts an empty svg, which draws nothing.
   await expect(page.locator('svg.inline-icon:has(*)')).toHaveCount(1)
   expect(requested.filter(url => url.includes('iconify.design'))).toEqual([])
+})
+
+test('a code block of each language takes the classes of its roles alike on the deck page and in the preview of the editor', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The highlighting does not depend on the browser.')
+  // The fixture deck `coloration` holds a block of each language that a host loads for a deck.
+  const markup = (root: Page) => Promise.all(DECK_HIGHLIGHT.langs.map(lang => root.locator(`.reveal .slides pre.language-${lang}`).first().evaluate(pre => ({ themes: pre.className, roles: [...pre.querySelectorAll('[class^="code-"]')].map(token => token.className) }))))
+  await page.goto(`${STUDIO}/slides/coloration`)
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  const onDeckPage = await markup(page)
+  for (const [index, lang] of DECK_HIGHLIGHT.langs.entries())
+    expect(onDeckPage[index]!.roles, lang).not.toEqual([])
+
+  await openEditor(page, '/edit/coloration?solo')
+  await page.locator('.cm-line', { hasText: '## Un bloc de chaque langage' }).click()
+  await expect(page.locator('.reveal .slides section.present').getByRole('heading', { name: 'Un bloc de chaque langage' })).toBeVisible()
+  expect(await markup(page)).toEqual(onDeckPage)
 })

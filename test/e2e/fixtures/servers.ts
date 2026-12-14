@@ -46,6 +46,13 @@ export async function signInAsEditor(page: Page) {
   expect(answered).toBe('opaqueredirect')
 }
 
+/** Opens the edit page at `path` of the studio of the second server as the persona `editor`, once its editor has loaded. */
+export async function openEditor(page: Page, path: string) {
+  await signInAsEditor(page)
+  await page.goto(`${STUDIO}${path}`)
+  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+}
+
 /**
  * Opens the studio of the first server as the owner of the seed. The production
  * build has no route that signs an owner in, and a token opens no owner session:

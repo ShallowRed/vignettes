@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { DECK_HIGHLIGHT, DECK_HIGHLIGHT_ALIAS } from '@vignettes/nuxt/build/highlight'
 import { UI_FONT_FAMILIES } from '../layers/studio/src/utils/ui-themes'
 import { COMPONENT_BLOCK, COMPONENT_REFERENCE_FR } from './component-reference'
 import headingId from './heading-id'
@@ -20,6 +21,8 @@ export default defineNuxtConfig({
   site: {
     name: 'Vignettes',
   },
+
+  alias: DECK_HIGHLIGHT_ALIAS,
 
   // Docus publishes each language under its prefix. A visitor who opens `/`
   // reads the language of the browser, or the default one; the cookie keeps
@@ -78,11 +81,9 @@ export default defineNuxtConfig({
   },
 
   // The decks are parsed in the browser, which highlights their code blocks
-  // itself: a static site has no highlighting route to call.
+  // itself, as the studio does: a static site has no highlighting route to call.
   mdc: {
-    highlight: {
-      noApiRoute: true,
-    },
+    highlight: DECK_HIGHLIGHT,
   },
 
   routeRules: Object.fromEntries(Object.entries(redirects).map(([from, to]) => [from, { redirect: { to, statusCode: 301 } }])),

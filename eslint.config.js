@@ -100,7 +100,7 @@ const DOMAIN_IO = [
 
 const YJS = { name: withSubpaths(['yjs']), message: 'In shared/, yjs belongs to shared/collab/.' }
 
-const MDC_HOME = ['packages/nuxt/**', 'nuxt.config.ts', 'layers/studio/src/mdc.config.ts', 'test/**']
+const MDC_HOME = ['packages/nuxt/**', 'nuxt.config.ts', 'test/**']
 
 const EXTENSION_PACKAGES = ['charts', 'schemas', 'storybook']
 function extensionPackage(own) {

@@ -7,10 +7,16 @@ pnpm add @vignettes/nuxt @nuxtjs/mdc
 ```
 
 ```ts
+import { DECK_HIGHLIGHT, DECK_HIGHLIGHT_ALIAS } from '@vignettes/nuxt/build/highlight'
+
 export default defineNuxtConfig({
   modules: ['@nuxtjs/mdc', '@vignettes/nuxt'],
+  alias: DECK_HIGHLIGHT_ALIAS,
+  mdc: { highlight: DECK_HIGHLIGHT },
 })
 ```
+
+`DECK_HIGHLIGHT` gives the highlighter of MDC the themes and the languages of the code blocks of a deck, and `DECK_HIGHLIGHT_ALIAS` the path of the roles theme. The module highlights each code block of a deck with these themes and gives each token the class of its role (`code-key`, `code-string`…), which the code theme of the deck colors (frontmatter `code`). It highlights them in the process that reads the deck, the server or the browser, so the host serves no highlighting route.
 
 The module registers the authoring components globally, since a deck body names them in markdown and they are resolved at render time. `RevealPresentation` and `RevealSlides` are ordinary components, so their stylesheets are linked in the server-rendered page. `RevealPresentation` links the theme stylesheet in the document head and covers the deck with a loading veil until Reveal, the theme and the fonts are ready. It exposes the deck composables (`usePresentation`, `useReveal`, `useTheme` and the others of `runtime/composables`) as auto-imports; the slide helpers stay internal. It installs the plugins that seed the theme registry and the typography directive.
 
