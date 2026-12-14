@@ -40,6 +40,7 @@ describe('checkDeck on the icons of the theme', () => {
   it('leaves an empty icon to the check of the attributes, and names the collection of the class form', () => {
     expect(outside('---\ntitle: A\ntheme: dsfr\n---\n\n:i{name=""}\n')).toEqual([])
     expect(outside('---\ntitle: A\ntheme: dsfr\n---\n\n:i{name="fluent-home"}\n').map(problem => problem.check === 'icon-outside-theme' && problem.collection)).toEqual(['fluent'])
+    expect(outside('---\ntitle: A\ntheme: dsfr\n---\n\n:i{name="home"}\n').map(problem => problem.check === 'icon-outside-theme' && problem.collection)).toEqual([undefined])
   })
 })
 

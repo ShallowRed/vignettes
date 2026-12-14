@@ -1,5 +1,5 @@
 import type { DiscoveredTheme, ThemeManifest } from '@vignettes/nuxt/build/theme-registry'
-import { setThemeRegistry, themeIconCollections, themeIconName } from '@vignettes/core/theme'
+import { iconCollection, setThemeRegistry, themeIconCollections, themeIconName } from '@vignettes/core/theme'
 import { BUNDLED_ICON_COLLECTIONS, iconCollectionProblems, manifestTokens } from '@vignettes/nuxt/build/theme-registry'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -34,6 +34,7 @@ describe('collections of a theme', () => {
   })
 
   it('reads the first hyphen of a name without a colon as the separator of the Remix class form', () => {
+    expect([iconCollection('ri:home-line'), iconCollection('ri-home-line'), iconCollection('home'), iconCollection(':home')]).toEqual(['ri', 'ri', undefined, undefined])
     setThemeRegistry({ tokens: { brand: { name: 'brand', icons: ['fluent'] } } })
     expect(themeIconName('fluent-emoji-x', 'brand')).toBe('fluent:emoji-x')
     expect(themeIconName('fluent:home-24-regular', 'brand')).toBe('fluent:home-24-regular')

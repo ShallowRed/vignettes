@@ -7,10 +7,10 @@ import type { AttributeMention, ComponentAttributeIssue, ComponentMention, Malfo
 import type { OpenBlock } from './scan.ts'
 import type { DeckFileIssue } from './schema.ts'
 import { MAX_MEDIA_BYTES } from '../media.ts'
-import { themeIconName } from '../theme/icons.ts'
+import { iconCollection, themeIconName } from '../theme/icons.ts'
 import { deckThemeName, isKnownTheme } from '../theme/tokens.ts'
 import { checkedBlocks } from './checked-blocks.ts'
-import { attributeNamed, deckComponentNamed, normalizeIconName } from './components.ts'
+import { attributeNamed, deckComponentNamed } from './components.ts'
 import { blockChecks, deckChecks } from './extensions.ts'
 import { frontmatterKeyLines, splitFrontmatter, unclosedFrontmatterLine } from './frontmatter.ts'
 import { deckImageSources, leftImagePaths, unreadImagePaths } from './images.ts'
@@ -49,8 +49,8 @@ export interface UnknownTheme extends Place {
 /** An icon that the theme of the deck does not draw, placed on its value. */
 export interface IconOutsideTheme extends Place {
   icon: string
-  /** The collection the icon names: its Iconify prefix, or the whole name when it has none. */
-  collection: string
+  /** The collection the icon cites, by its Iconify prefix; none for a name without a prefix. */
+  collection?: string
   /** The theme the deck is drawn with: its own, or the default theme. */
   theme: string
 }
@@ -219,8 +219,8 @@ function iconsOutsideTheme(raw: string): IconOutsideTheme[] {
     if ((directive && attributeNamed(directive, mention.name))?.symbol !== 'icon' || mention.name.startsWith(':') || !mention.value || themeIconName(mention.value, theme))
       return []
     const place = mention.head ? mention.head.written : valuePlace(lines, mention)
-    const icon = normalizeIconName(mention.value)
-    return [{ icon: mention.value, collection: icon.split(':')[0]!, theme, ...(place ?? { line: mention.line, column: mention.column, length: mention.length }) }]
+    const collection = iconCollection(mention.value)
+    return [{ icon: mention.value, ...(collection && { collection }), theme, ...(place ?? { line: mention.line, column: mention.column, length: mention.length }) }]
   })
 }
 
