@@ -125,7 +125,7 @@ function deckIssue(problem: ListedDeckProblem, t: Translate, lang: string, docsU
       return {
         ...place,
         short: t('editor.diagnostics.iconOutsideThemeShort', { line: problem.line, icon: problem.icon }),
-        message: t('editor.diagnostics.iconOutsideTheme', { icon: problem.icon, theme: problem.theme }),
+        message: t('editor.diagnostics.iconOutsideTheme', { collection: problem.collection, theme: problem.theme }),
       }
     case 'too-many-brackets':
       return {
