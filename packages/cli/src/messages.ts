@@ -78,6 +78,8 @@ export function problemMessage(problem: DeckProblem): string {
       return `Unknown component “${problem.name}”: the studio shows its content without formatting.`
     case 'unknown-theme':
       return `The theme “${problem.theme}” is not among the themes built into the command line: an instance may publish it.`
+    case 'icon-outside-theme':
+      return `Icon outside the theme: the theme “${problem.theme}” does not draw the icons of the collection of “${problem.icon}”, so the slide does not show it.`
     case 'too-many-brackets':
       return `The lines from this one to the next empty line hold more than ${PARAGRAPH_BRACKET_LIMIT.toLocaleString('en')} closing brackets ]: the preview and the presentation cannot read them. Cut them with an empty line or remove brackets.`
     case 'too-many-table-cells':

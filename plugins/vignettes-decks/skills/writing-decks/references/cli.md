@@ -70,6 +70,7 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 - `chart-description`, error: a `::Chart` whose description cannot be drawn: an unknown mark, key or value, or a field that its data lacks.
 - `chart-data`, error: a `::Chart` whose CSV is absent or cannot be read: an empty or repeated column name, a row with more or fewer cells than the header, or a column with two decimal marks.
 - `unknown-component`, warning: a component absent from the components built into the command line; the studio shows its content without formatting.
+- `icon-outside-theme`, warning: an icon whose collection the theme of the deck does not name, which the slide does not show; a deck without a theme is checked with `minimal`, the default theme of the command line, and an instance may have another default theme. A deck whose theme the command line does not know gets no such warning.
 - `unknown-theme`, info: a theme absent from the themes built into the command line, which an instance may publish.
 - `image-missing`, error: no file at the path of a local image, read from the folder of the deck.
 - `image-outside-deck`, error: a local image whose path leads out of the folder of the deck and of its subfolders, symbolic links included; the command line reads none of its bytes.

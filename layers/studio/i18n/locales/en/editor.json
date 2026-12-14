@@ -174,6 +174,8 @@
       "list": "Problems in the text",
       "unknownComponent": "Unknown component: check the name “{name}” in the help. The preview shows its content without formatting.",
       "unknownComponentShort": "Line {line}: unknown component “{name}”",
+      "iconOutsideTheme": "Icon outside the theme: the theme “{theme}” does not draw the icons of the collection of “{icon}”, so the slide does not show it.",
+      "iconOutsideThemeShort": "Line {line}: icon “{icon}” outside the theme",
       "parseFailed": "The preview shows the last readable version: undo your last change and redo it in small steps.",
       "renderFailed": "The preview shows the slide without the component “{name}”, which could not render: check its attributes in the help.",
       "renderFailedShort": "Line {line}: component “{name}” not shown",

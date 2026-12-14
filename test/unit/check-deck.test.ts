@@ -13,6 +13,31 @@ import { DEMO_CHECK_EXTENSION } from './helpers/demo-check.ts'
 
 const placed = (problem: DeckProblem) => [problem.check, problem.severity, problem.line]
 
+describe('checkDeck on the icons of the theme', () => {
+  beforeEach(() => registerDeckComponents(SCHEMA_COMPONENTS))
+  afterEach(() => resetDeckComponents())
+
+  const outside = (raw: string) => checkDeck(raw).filter(problem => problem.check === 'icon-outside-theme')
+
+  it('warns on an icon whose collection the theme does not name, on its value', () => {
+    const raw = '---\ntitle: A\ntheme: dsfr\n---\n\nTexte :i{name="fluent:home-24-regular"} et :i{name="ri:home-line"}\n\n::Step{icon="fluent:star-24-regular"}\n::\n'
+    expect(outside(raw).map(problem => [problem.severity, problem.line, problem.column, problem.length, problem.check === 'icon-outside-theme' && problem.icon])).toEqual([
+      ['warning', 6, 15, 22, 'fluent:home-24-regular'],
+      ['warning', 8, 13, 22, 'fluent:star-24-regular'],
+    ])
+    expect(blockingProblems(checkDeck(raw))).toEqual([])
+  })
+
+  it('places an icon of a YAML head on its value, and names the default theme of a deck without one', () => {
+    const raw = '---\ntitle: A\n---\n\n::Step\n---\nicon: "fluent:star-24-regular"\ntitle: B\n---\n::\n'
+    expect(outside(raw).map(problem => [problem.line, problem.column, problem.length, problem.check === 'icon-outside-theme' && problem.theme])).toEqual([[7, 7, 22, 'minimal']])
+  })
+
+  it('warns on no icon of a deck whose theme is unknown', () => {
+    expect(outside('---\ntitle: A\ntheme: brand-x\n---\n\n:i{name="mdi:home"}\n')).toEqual([])
+  })
+})
+
 describe('checkDeck', () => {
   it('finds the problems of each check, in the order of the text', () => {
     const raw = [
@@ -131,6 +156,7 @@ describe('checkDeck', () => {
       'frontmatter',
       'unknown-component',
       'unknown-theme',
+      'icon-outside-theme',
       'too-many-brackets',
       'too-many-table-cells',
       'image-missing',
