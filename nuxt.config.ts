@@ -45,7 +45,7 @@ export default defineNuxtConfig({
 
   // Workspace packages ship TypeScript sources: transpiled by Vite, inlined by Nitro.
   build: {
-    transpile: ['@vignettes/core', '@vignettes/typographie', '@vignettes/archive'],
+    transpile: ['@vignettes/core', '@vignettes/typographie', '@vignettes/archive', '@vignettes/editor'],
   },
 
   // The link preview images, drawn by the server on request: a frozen bundle has no server.
@@ -173,7 +173,7 @@ export default defineNuxtConfig({
     },
 
     externals: {
-      inline: ['@vignettes/core', '@vignettes/typographie'],
+      inline: ['@vignettes/core', '@vignettes/typographie', '@vignettes/editor'],
     },
 
     prerender: {

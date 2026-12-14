@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatJsonBlocks, jsonBlockAt, jsonBlocks } from '../../layers/studio/src/utils/editor-json'
+import { formatJsonBlocks, jsonBlockAt, jsonBlocks } from '../../packages/editor/src/utils/editor-json'
 
 function apply(text: string, at?: number) {
   const { changes } = formatJsonBlocks(text, at)

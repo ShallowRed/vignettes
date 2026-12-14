@@ -4,8 +4,8 @@ import { registerDeckComponents, resetDeckComponents } from '@vignettes/core/dec
 import { setThemeRegistry } from '@vignettes/core/theme'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { bodySource } from '../../layers/studio/src/utils/editor-completions'
-import { categoryLabel, offeredSymbols, symbolChange, symbolsInDeck } from '../../layers/studio/src/utils/editor-symbols'
+import { bodySource } from '../../packages/editor/src/utils/editor-completions'
+import { categoryLabel, offeredSymbols, symbolChange, symbolsInDeck } from '../../packages/editor/src/utils/editor-symbols'
 
 const t = ((key: string) => key) as Parameters<typeof bodySource>[1]
 
@@ -65,7 +65,7 @@ describe('the symbols the editor offers a deck', () => {
   it('completes no icon in a deck whose theme does not name Remix', () => {
     const doc = '---\ntheme: brand\n---\n::Step{icon="'
     setThemeRegistry({ tokens: { brand: { name: 'brand', extends: 'dsfr', icons: ['fluent'] } } })
-    expect(bodySource({ lang: 'fr', docsUrl: () => undefined }, t)(new CompletionContext(EditorState.create({ doc }), doc.length, true))).toBeNull()
+    expect(bodySource({ lang: 'fr', docsUrl: () => undefined, te: () => false, pictograms: async () => [] }, t)(new CompletionContext(EditorState.create({ doc }), doc.length, true))).toBeNull()
   })
 })
 
@@ -73,7 +73,7 @@ describe('the name of a category of symbols', () => {
   const t = ((key: string) => `«${key}»`) as Parameters<typeof categoryLabel>[2]
 
   it('reads the message of the interface when it has one', () => {
-    expect(categoryLabel('icon', 'User Faces', t, () => true)).toBe('«editor.symbols.categories.user-faces»')
+    expect(categoryLabel('icon', 'User Faces', t, key => key === 'editor.symbols.categories.user-faces')).toBe('«editor.symbols.categories.user-faces»')
   })
 
   it('keeps the name of the set when the interface has no message for it', () => {

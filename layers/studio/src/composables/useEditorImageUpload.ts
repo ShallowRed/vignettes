@@ -2,8 +2,8 @@ import type { StudioEventData } from '#shared/telemetry/events'
 import type { Extension } from '@codemirror/state'
 import type { Ref } from 'vue'
 import { EditorView } from '@codemirror/view'
+import { imageDirectiveInsertion } from '@vignettes/editor/editor-commands'
 import { mediaApi } from '../api'
-import { imageDirectiveInsertion } from '../utils/editor-commands'
 import { imageUploadFailure } from '../utils/image-upload-failure'
 
 /**

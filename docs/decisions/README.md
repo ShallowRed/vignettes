@@ -37,3 +37,4 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0032](0032-a-token-files-a-deck-a-person-opens-its-access.md) A personal token files a deck in the catalog, and a person opens its access.
 - [0033](0033-a-theme-names-its-icon-collections.md) A theme names the icon collections that the common components draw in its decks.
 - [0034](0034-carry-a-deck-and-its-images-in-one-archive.md) A deck and its images travel in one archive.
+- [0035](0035-the-editor-reaches-no-route-of-its-host.md) The editor of a deck is a layer that reaches no route of its host.

@@ -1,4 +1,4 @@
-import { helpAddress } from '../config/editor-reference'
+import { helpAddress } from '@vignettes/editor/editor-reference'
 
 /**
  * The links an instance sets for its users, from `NUXT_PUBLIC_HELP_URL` and

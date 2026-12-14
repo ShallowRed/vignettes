@@ -5,8 +5,8 @@ import { EditorState, Transaction } from '@codemirror/state'
 import { duplicateEdit, moveStackEdit, removeEdit } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
 import { ref, shallowRef } from 'vue'
-import { useEditorHistory } from '../../layers/studio/src/composables/useEditorHistory'
-import { outlineTransaction } from '../../layers/studio/src/utils/editor-outline'
+import { useEditorHistory } from '../../packages/editor/src/composables/useEditorHistory'
+import { outlineTransaction } from '../../packages/editor/src/utils/editor-outline'
 
 const DECK = '## Un\n\nTexte un.\n\n## Deux\n\nTexte deux.\n\n## Trois\n\nTexte trois.\n'
 

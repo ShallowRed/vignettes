@@ -1,7 +1,7 @@
 import { EditorState } from '@codemirror/state'
 import { registerDeckComponents, resetDeckComponents } from '@vignettes/core/deck'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { attributeChange, attributeGroups, attributeValue, componentAt, isEditable } from '../../layers/studio/src/utils/editor-properties'
+import { attributeChange, attributeGroups, attributeValue, componentAt, isEditable } from '../../packages/editor/src/utils/editor-properties'
 
 // The state with the caret at `|` in `doc`.
 function at(doc: string) {

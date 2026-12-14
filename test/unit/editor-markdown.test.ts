@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deckLanguage } from '../../layers/studio/src/utils/editor-markdown'
+import { deckLanguage } from '../../packages/editor/src/utils/editor-markdown'
 
 const parser = deckLanguage().language.parser
 

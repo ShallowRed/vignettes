@@ -1,6 +1,6 @@
 import type { Slide } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
-import { renderFailureMentions } from '../../layers/studio/src/utils/render-failures'
+import { renderFailureMentions } from '../../packages/editor/src/utils/render-failures'
 
 describe('renderFailureMentions', () => {
   it('places a failure on the component of its rank in its slide, and on the first line of the slide without one', () => {

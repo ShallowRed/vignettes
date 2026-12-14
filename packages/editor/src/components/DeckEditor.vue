@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { EditorPanel, EditorTrack } from '#shared/telemetry/events'
 /**
  * The deck editor: a CodeMirror pane of the deck's source on the left, with
  * its toolbar, its outline and its status bar, and a live reveal preview on
@@ -15,9 +14,9 @@ import type { Ref } from 'vue'
 import type { PreviewInstance } from '../composables/useEditorPreview'
 import type { LayoutProbeInstance } from '../composables/useLayoutProbe'
 import type { Translate } from '../config/editor-reference'
+import type { EditorPanel, EditorTrack } from '../events'
 import type { Severity } from '../utils/editor-problems'
 import type { PictogramList } from '../utils/editor-symbols'
-import { componentEventName } from '#shared/telemetry/events'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { EditorView, highlightActiveLine, keymap } from '@codemirror/view'
 import { SLIDE_RENDER_FAILURES, UNKNOWN_COMPONENT_LABEL } from '@vignettes/nuxt/injection-keys'
@@ -28,6 +27,7 @@ import { useEditorPreview } from '../composables/useEditorPreview'
 import { LAYOUT_PROBE, useLayoutProbe } from '../composables/useLayoutProbe'
 import { usePreviewSource } from '../composables/usePreviewSource'
 import { useSlideTarget } from '../composables/useSlideTarget'
+import { componentEventName } from '../events'
 import { insertSnippet, wrapSelection } from '../utils/editor-commands'
 import { deckCompletions } from '../utils/editor-completions'
 import { deckHover } from '../utils/editor-hover'

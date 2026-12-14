@@ -29,6 +29,8 @@ const ARCHIVE_ZIP = 'fflate is read in packages/archive/src'
 const PPTX_ZIP = 'jszip is read in packages/pptx/src'
 const ARCHIVE = '@vignettes/archive reads and writes the zip of a deck'
 const EDITOR = 'The editor (packages/editor) reaches no route of its host'
+const EDITOR_EVENTS = 'packages/editor/src/events.ts imports @vignettes/core and zod only'
+const SHARED_EDITOR = 'shared/ reads the events of the editor through @vignettes/editor/events'
 
 function vue(script: string): string {
   return `<script setup lang="ts">\n${script}\n</script>\n\n<template>\n  <div />\n</template>\n`
@@ -64,6 +66,11 @@ const CASES: Array<[string, string, string | null]> = [
   ['layers/studio/shared/zz.ts', 'import * as Y from \'yjs\'\n\nexport const y = Y\n', SHARED_YJS],
   ['layers/studio/shared/collab/zz.ts', 'import * as Y from \'yjs\'\n\nexport const y = Y\n', null],
   ['layers/studio/shared/telemetry/zz.ts', 'import { z } from \'zod\'\nimport { decide } from \'../access/decide\'\n\nexport const y = [z, decide]\n', null],
+  ['layers/studio/shared/telemetry/zz.ts', 'import { editorInsertedSchema } from \'@vignettes/editor/events\'\n\nexport const y = editorInsertedSchema\n', null],
+  ['layers/studio/shared/telemetry/zz.ts', 'import { imageDirectiveInsertion } from \'@vignettes/editor/editor-commands\'\n\nexport const y = imageDirectiveInsertion\n', SHARED_EDITOR],
+  ['packages/editor/src/events.ts', 'import { computed } from \'vue\'\n\nexport const y = computed\n', EDITOR_EVENTS],
+  ['packages/editor/src/events.ts', 'export const load = () => import(\'@nuxtjs/mdc/runtime\')\n', MDC],
+  ['packages/editor/src/events.ts', 'import { z } from \'zod\'\nimport { BUILT_IN_COMPONENTS } from \'@vignettes/core/deck\'\n\nexport const y = [z, BUILT_IN_COMPONENTS]\n', null],
   ['layers/studio/src/zz.ts', 'export const load = () => import(\'@nuxtjs/mdc/runtime\')\n', MDC],
   ['layers/studio/src/zz.ts', 'import \'@sentry/nuxt/module\'\n', SDK],
   ['layers/studio/src/zz.ts', 'export const load = () => import(\'y-prosemirror\')\n', BINDING],
@@ -98,7 +105,8 @@ const CASES: Array<[string, string, string | null]> = [
   ['packages/cli/src/files.ts', 'import { readFile } from \'node:fs/promises\'\n\nexport const y = readFile\n', null],
   ['packages/cli/src/cli.ts', 'import manifest from \'../package.json\' with { type: \'json\' }\n\nexport const y = manifest\n', null],
   [EDITOR_SCRIPT, 'export const load = () => import(\'fflate\')\n', ARCHIVE_ZIP],
-  [EDITOR_SCRIPT, 'import { insertSnippet } from \'../../../layers/studio/src/utils/editor-commands\'\n\nexport const y = insertSnippet\n', EDITOR],
+  [EDITOR_SCRIPT, 'import { peerColor } from \'../../../layers/studio/src/utils/editor-peers\'\n\nexport const y = peerColor\n', EDITOR],
+  [EDITOR_SCRIPT, 'import { deckApi } from \'@@/layers/studio/src/api\'\n\nexport const y = deckApi\n', EDITOR],
   [EDITOR_COMPONENT, vue('import { componentEventName } from \'#shared/telemetry/events\'\n\ncomponentEventName(\'Quote\')'), EDITOR],
   [EDITOR_SCRIPT, 'import { useNuxtApp } from \'#imports\'\n\nexport const y = useNuxtApp\n', EDITOR],
   [EDITOR_COMPONENT, vue('import { deckApi } from \'~/api\'\n\nconsole.log(deckApi)'), EDITOR],
@@ -119,6 +127,7 @@ const CASES: Array<[string, string, string | null]> = [
   [EDITOR_COMPONENT, vue('useLazyFetch(\'/api/presentations\')'), EDITOR],
   [EDITOR_SCRIPT, 'export const y = () => useRequestFetch()\n', EDITOR],
   [EDITOR_COMPONENT, vue('useAsyncData(\'zz\', () => Promise.resolve(1))'), EDITOR],
+  [EDITOR_COMPONENT, vue('useLazyAsyncData(\'zz\', () => Promise.resolve(1))'), EDITOR],
   [EDITOR_SCRIPT, 'export const y = () => useQuery({ key: [\'zz\'], query: async () => 1 })\n', EDITOR],
   [EDITOR_COMPONENT, vue('useMutation({ mutation: async () => 1 })'), EDITOR],
   [EDITOR_COMPONENT, vue('useCookie(\'editor_outline\')'), EDITOR],

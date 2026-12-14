@@ -4,6 +4,36 @@ import { expect, test } from '@playwright/test'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
 import { signInAsEditor, STUDIO } from './fixtures/servers.ts'
 
+// The plugin `missing-messages.client.ts` of the editor writes each key a locale
+// lacks once the page carries its flag; a key of the messages of the editor fails the test.
+const EDITOR_MESSAGE_MISSING = /^\[i18n\] missing \S+ (?:editor|reference|auth\.viewer\.controls)\./
+let missingMessages: string[] = []
+
+test.beforeEach(async ({ context }) => {
+  missingMessages = []
+  await context.addInitScript(() => {
+    (globalThis as { __vignettesMissingMessages?: boolean }).__vignettesMissingMessages = true
+  })
+  context.on('console', (message) => {
+    if (message.type() === 'error' && EDITOR_MESSAGE_MISSING.test(message.text()))
+      missingMessages.push(message.text())
+  })
+})
+
+test.afterEach(() => {
+  expect(missingMessages).toEqual([])
+})
+
+test('the page writes a key of the editor that its locale lacks', async ({ page }) => {
+  await openEditor(page, '/edit/composants?solo')
+  await page.evaluate(() => {
+    const app = (document.querySelector('#__nuxt') as { __vue_app__?: { config: { globalProperties: { $t: (key: string) => string } } } } | null)!.__vue_app__!
+    app.config.globalProperties.$t('editor.zz-missing')
+  })
+  await expect.poll(() => missingMessages).toEqual(['[i18n] missing en editor.zz-missing'])
+  missingMessages = []
+})
+
 // The preview of the editor, which draws a slide again once its text changes.
 
 test('a frame of the slide on screen loads again once the text of the slide changes', async ({ page }) => {
@@ -238,5 +268,19 @@ for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
     await expect(line).toHaveText(`${text}!`)
     await page.keyboard.press('ControlOrMeta+z')
     await expect(line).toHaveText(text)
+  })
+}
+
+for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
+  test(`in the ${mode} mode, the notice of a slide deleted in the outline brings it back`, async ({ page }) => {
+    await openEditor(page, `/edit/ecrans${query}`)
+    const title = 'Galerie sur un écran'
+    const heading = page.locator('.cm-line', { hasText: `## ${title}` })
+    await page.getByRole('button', { name: 'Outline' }).click()
+    await page.getByRole('button', { name: `Actions of “${title}”` }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await expect(heading).toHaveCount(0)
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(heading).toHaveCount(1)
   })
 }

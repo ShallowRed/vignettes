@@ -34,7 +34,7 @@ interface EditorPreviewOptions {
   /** The text the page loaded, which gives the slide proportions before the first parse. */
   loadedText: string
   editorView: Ref<EditorView | undefined>
-  /** Themes compiled with other theme packages than this studio's. */
+  /** Themes compiled with other theme packages than those of the host page. */
   staleThemes: Readonly<Ref<readonly string[]>>
   /** The address of a documentation section, none when the host has no documentation. */
   docsUrl: (docs?: string) => string | undefined

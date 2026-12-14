@@ -2,9 +2,10 @@ import type { z } from 'zod'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { componentEventName, SLIDE_TEMPLATE_KEYS, STUDIO_EVENTS, studioEventData } from '../../layers/studio/shared/telemetry/events'
-import { SLIDE_TEMPLATES } from '../../layers/studio/src/config/editor-reference'
+import { STUDIO_EVENTS, studioEventData } from '../../layers/studio/shared/telemetry/events'
 import { currentVisit, pageSite, studioEventPayload } from '../../layers/studio/src/utils/page-view'
+import { SLIDE_TEMPLATES } from '../../packages/editor/src/config/editor-reference'
+import { componentEventName, SLIDE_TEMPLATE_KEYS } from '../../packages/editor/src/events'
 
 /** The data properties of a schema, as `event.property: type`, unions and optional values unwrapped. */
 function propertyTypes(schema: z.ZodType, at: string): string[] {
@@ -40,11 +41,12 @@ describe('the catalog of the studio events', () => {
   })
 
   it('has a sender for each event', () => {
-    const src = fileURLToPath(new URL('../../layers/studio/src', import.meta.url))
-    const sources = (readdirSync(src, { recursive: true }) as string[])
-      .filter(file => /\.(?:ts|vue)$/.test(file))
-      .map(file => readFileSync(`${src}/${file}`, 'utf8'))
-      .join('\n')
+    const sources = ['../../layers/studio/src', '../../packages/editor/src'].flatMap((dir) => {
+      const src = fileURLToPath(new URL(dir, import.meta.url))
+      return (readdirSync(src, { recursive: true }) as string[])
+        .filter(file => /\.(?:ts|vue)$/.test(file))
+        .map(file => readFileSync(`${src}/${file}`, 'utf8'))
+    }).join('\n')
     expect(Object.keys(STUDIO_EVENTS).filter(name => !sources.includes(`track('${name}'`))).toEqual([])
   })
 

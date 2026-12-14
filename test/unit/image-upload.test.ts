@@ -1,8 +1,8 @@
 import { EditorState } from '@codemirror/state'
 import { sniffImageType } from '@vignettes/core/media'
 import { describe, expect, it } from 'vitest'
-import { imageDirectiveInsertion } from '../../layers/studio/src/utils/editor-commands'
 import { imageUploadFailure } from '../../layers/studio/src/utils/image-upload-failure'
+import { imageDirectiveInsertion } from '../../packages/editor/src/utils/editor-commands'
 
 function insertAt(doc: string, at: number) {
   const state = EditorState.create({ doc })

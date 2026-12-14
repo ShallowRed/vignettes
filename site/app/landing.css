@@ -94,7 +94,7 @@
   inset: 0 0 0 var(--source-gutter);
 }
 
-/* The colors of the editor of the studio (`layers/studio/src/utils/editor-theme.ts`). */
+/* The colors of the editor of the studio (`packages/editor/src/utils/editor-theme.ts`). */
 .gesture-token--mark {
   color: var(--landing-dim);
 }

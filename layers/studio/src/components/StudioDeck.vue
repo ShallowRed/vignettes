@@ -6,9 +6,9 @@ import { loginHref } from '#shared/access'
 import { deckPath, parsedTitleSlide, titleSlidePreview } from '#shared/presentations'
 import { inSpeakerViewFrame } from '@vignettes/core/render'
 import { deckThemeName, resolveThemeName } from '@vignettes/core/theme'
+import { labelRevealArrows } from '@vignettes/editor/reveal-arrows'
 import { useStudioEvent } from '../composables/useStudioEvent'
 import { deckViewCounts, trackDeckView } from '../utils/page-view'
-import { labelRevealArrows } from '../utils/reveal-arrows'
 
 // A deck as the studio shows it: the Reveal presentation with the other
 // variants of its family the visitor may open, the commands of whoever may edit

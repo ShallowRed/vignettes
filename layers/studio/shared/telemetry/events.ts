@@ -9,87 +9,17 @@
  * read before it would misread adds another event (docs/architecture.md).
  */
 
-import { BLOCKING_CODES, BUILT_IN_COMPONENTS, DECK_ANNOTATIONS } from '@vignettes/core/deck'
+import { BLOCKING_CODES } from '@vignettes/core/deck'
 import { PublicationStatusSchema } from '@vignettes/core/status'
+import { editorInsertedSchema, EXTENSION_EVENT_NAME, LayoutAppliedSchema, panelOpenedSchema } from '@vignettes/editor/events'
 import { z } from 'zod'
 import { DeckGrantSchema } from '../access/roles'
 import { HISTORY_ENTRY_KINDS } from '../presentations/history'
 
-/** The keys of `SLIDE_TEMPLATES`; a test compares them. */
-export const SLIDE_TEMPLATE_KEYS = ['twoColumns', 'threeColumns', 'cover', 'section', 'keyPoints', 'comparison', 'mediaText', 'quote', 'fullScreenImage', 'storybookGallery'] as const
-export type SlideTemplateKey = typeof SLIDE_TEMPLATE_KEYS[number]
-
-/** The side panels of the editor. */
-export const EDITOR_PANELS = ['help', 'symbols', 'outline'] as const
-export type EditorPanel = typeof EDITOR_PANELS[number]
-
-/** A component registered at runtime, by an extension package or a tenant, and the code of a check of an extension are sent under this name. */
-const EXTENSION = 'extension'
-
-const COMPONENT_NAMES = [
-  ...BUILT_IN_COMPONENTS.map(component => component.name),
-  ...DECK_ANNOTATIONS.map(annotation => annotation.tag),
-]
-
-/** The name an inserted component or annotation is sent under. */
-export function componentEventName(name: string): string {
-  return COMPONENT_NAMES.includes(name) ? name : EXTENSION
-}
-
 /** The name the code of an error that refused a publication is sent under. */
 export function refusalEventName(code: string): string {
-  return BLOCKING_CODES.includes(code) ? code : EXTENSION
+  return BLOCKING_CODES.includes(code) ? code : EXTENSION_EVENT_NAME
 }
-
-const ComponentNameSchema = z.enum([EXTENSION, ...COMPONENT_NAMES])
-
-/** The sources and the places of an image that the host of the editor inserts itself. */
-export interface ImageInsertions<Source extends string, Via extends string> {
-  imageSources: readonly Source[]
-  imageVia: readonly Via[]
-}
-
-/**
- * The schema of `editor-inserted`: the slides and the components the editor
- * inserts, the placeholder image of its toolbar, and the images of the host.
- */
-export function editorInsertedSchema<const Source extends string, const Via extends string>(host: ImageInsertions<Source, Via>) {
-  return z.discriminatedUnion('kind', [
-    z.object({
-      kind: z.literal('slide'),
-      template: z.enum([...SLIDE_TEMPLATE_KEYS, 'empty']),
-      via: z.enum(['toolbar']),
-    }).strict(),
-    z.object({
-      kind: z.literal('component'),
-      name: ComponentNameSchema,
-      via: z.enum(['toolbar', 'help']),
-    }).strict(),
-    z.object({
-      kind: z.literal('image'),
-      source: z.enum([...host.imageSources, 'placeholder']),
-      via: z.enum(['toolbar', ...host.imageVia]),
-    }).strict(),
-  ])
-}
-
-export const LayoutAppliedSchema = z.object({ via: z.enum(['placement', 'proposal']) }).strict()
-
-/** The schema of `panel-opened`: the panels of the editor and those of its host. */
-export function panelOpenedSchema<const Panel extends string>(hostPanels: readonly Panel[]) {
-  return z.object({ panel: z.enum([...EDITOR_PANELS, ...hostPanels]) }).strict()
-}
-
-/** The data of each event of the editor, the ones it sends itself. */
-export interface EditorEvents {
-  'editor-inserted': z.input<ReturnType<typeof editorInsertedSchema<never, never>>>
-  'layout-applied': z.input<typeof LayoutAppliedSchema>
-  'panel-opened': z.input<ReturnType<typeof panelOpenedSchema<never>>>
-}
-export type EditorEventName = keyof EditorEvents
-
-/** What the host of the editor does with an event of the editor. */
-export type EditorTrack = <Name extends EditorEventName>(name: Name, data: EditorEvents[Name]) => void
 
 /** The panels of the edit page beside those of the editor. */
 export const STUDIO_PANELS = ['history', 'meta'] as const
@@ -107,7 +37,7 @@ export const STUDIO_EVENTS = {
   'project-created': NoData,
   'deck-published': NoData,
   // The codes of the errors that refused it, without the deck.
-  'publication-refused': z.object(Object.fromEntries([...BLOCKING_CODES, EXTENSION].map(code => [code, z.literal(true).optional()]))).strict(),
+  'publication-refused': z.object(Object.fromEntries([...BLOCKING_CODES, EXTENSION_EVENT_NAME].map(code => [code, z.literal(true).optional()]))).strict(),
   'access-granted': z.object({
     scope: z.enum(['deck', 'project']),
     role: DeckGrantSchema,

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { EditorTrack } from '#shared/telemetry/events'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { MediaPlacement, MediaSize, TextStep } from '@vignettes/core/deck'
+import type { EditorTrack } from '../events'
 import type { LayoutProposal, LayoutReading } from '../utils/editor-layout'
 import type { Choice, ChoiceNote } from './ChoiceRow.vue'
 import { DEFAULT_SIDE_MEDIA_SIZE, DEFAULT_TEXT_STEP, HEADING_MODES, inLanguage, layoutDefault, layoutPlacement, layoutSize, MEDIA_FITS, MEDIA_PLACEMENTS, MEDIA_POSITIONS, MEDIA_SIZES, mediaSchemes, parseMediaReference, TEXT_STEPS, VERTICAL_ALIGNS } from '@vignettes/core/deck'

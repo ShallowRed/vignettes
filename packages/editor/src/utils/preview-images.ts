@@ -15,7 +15,7 @@ function loads(src: string): Promise<boolean> {
 /**
  * The addresses of the images of the slide on screen that the browser fails
  * to load: its `img` elements and its background image, as written in their
- * attributes. An `http://` address, which the studio refuses, has its own
+ * attributes. An `http://` address, which the check of a deck refuses, has its own
  * problem in the editor.
  */
 export async function missingImages(reveal: RevealApi): Promise<string[]> {

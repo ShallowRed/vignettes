@@ -1,6 +1,6 @@
 import { EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { deckStructure, foldSummary, yamlLines } from '../../layers/studio/src/utils/editor-slides'
+import { deckStructure, foldSummary, yamlLines } from '../../packages/editor/src/utils/editor-slides'
 
 describe('the label of a fold', () => {
   const state = EditorState.create({ doc: ['# T', '---', '## Slide', 'text', '### Point', 'detail'].join('\n'), extensions: deckStructure((key: string) => key) })

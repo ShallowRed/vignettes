@@ -4,7 +4,7 @@ import { isolateHistory, undo as undoInEditor } from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
 import { ref } from 'vue'
 
-/** The shared undo history of a collaborative draft, as `useCollabDraft` gives it. */
+/** The shared undo history of a collaborative draft, which the host page passes as the `undo` prop of `DeckEditor`. */
 interface SharedHistory {
   /** Ends the group of the shared history, so that the next change is undone on its own. */
   isolateUndo: () => void

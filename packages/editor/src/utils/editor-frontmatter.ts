@@ -24,7 +24,7 @@ export interface FrontmatterOptions {
   projects?: readonly string[]
   /** Interface language of the snippets and of the descriptions. */
   lang: string
-  /** Published themes compiled with other theme packages than the studio's, marked on `theme:`. */
+  /** Published themes compiled with other theme packages than those of the host page, marked on `theme:`. */
   staleThemes?: readonly string[]
   t: Translate
   /** The address of a documentation section, none when the instance has no documentation. */

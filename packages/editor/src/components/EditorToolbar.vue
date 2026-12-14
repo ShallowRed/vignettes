@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import type { EditorTrack } from '#shared/telemetry/events'
 import type { EditorView } from '@codemirror/view'
 import type { CommandPaletteGroup, CommandPaletteItem, DropdownMenuItem } from '@nuxt/ui'
 import type { ParserId } from '@vignettes/core/deck'
 import type { SketchShape } from '../config/editor-reference'
-import { componentEventName } from '#shared/telemetry/events'
+import type { EditorTrack } from '../events'
 import { inLanguage } from '@vignettes/core/deck'
 import { IMAGE_MIME_TYPES } from '@vignettes/core/media'
 import { DOCS_SECTIONS, groupedEntries, SLIDE_TEMPLATES } from '../config/editor-reference'
+import { componentEventName } from '../events'
 import { insertImage, insertLink, insertSlideBreak, insertSlideTemplate, insertSnippet, setHeading, slideTemplateFor, toggleLinePrefix, wrapSelection } from '../utils/editor-commands'
 import { btnHover, menuWidth } from '../utils/toolbar-buttons'
 

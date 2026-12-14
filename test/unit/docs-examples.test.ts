@@ -5,8 +5,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkDeck, resetDeckExtensions, yamlHeads } from '@vignettes/core/deck'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { deckLanguage } from '../../layers/studio/src/utils/editor-markdown.ts'
 import { registerKnownComponents } from '../../packages/cli/src/components.ts'
+import { deckLanguage } from '../../packages/editor/src/utils/editor-markdown.ts'
 import { LANDING_DECKS } from '../../site/app/utils/landing-deck.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')

@@ -1,7 +1,7 @@
 import type { Completion, CompletionResult } from '@codemirror/autocomplete'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import type { ComponentAttribute, SymbolKind } from '@vignettes/core/deck'
-import type { Translate } from '../config/editor-reference'
+import type { HasMessage, Translate } from '../config/editor-reference'
 import type { ComponentAtCursor } from './editor-properties'
 import { insertCompletionText, pickedCompletion } from '@codemirror/autocomplete'
 import { addCollection, buildIcon, loadIcon } from '@iconify/vue'
@@ -64,7 +64,7 @@ let drawings: Promise<void> | undefined
 /**
  * The drawings of the whole Remix set, added with `addCollection` to the icons
  * `UIcon` draws from memory, for a view that shows them all: one file of 250 kB
- * compressed. `@nuxt/icon` registers its server as an Iconify API provider,
+ * compressed. `@nuxt/icon` registers the server of the host page as an Iconify API provider,
  * whose requests `@iconify/vue` cuts at 500 characters of URL, about eighty
  * requests for the 3,000 names of the set.
  */
@@ -101,9 +101,6 @@ export function symbolValue(kind: SymbolKind, name: string): string {
 function categoryKey(kind: SymbolKind, category: string): string {
   return `editor.symbols.${kind === 'icon' ? 'categories' : 'folders'}.${category.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 }
-
-/** Whether the interface has a message under a key, as `te` of vue-i18n tells. */
-export type HasMessage = (key: string) => boolean
 
 /** The name of a category in the interface, else as the set or the folder writes it. */
 export function categoryLabel(kind: SymbolKind, category: string, t: Translate, te: HasMessage): string {
@@ -219,7 +216,7 @@ function preview(kind: SymbolKind, name: string): Element | Promise<Element | nu
     svg.setAttribute('aria-hidden', 'true')
     for (const [key, value] of Object.entries(attributes))
       svg.setAttribute(key, String(value))
-    // The drawing comes from the Remix set the server bundles.
+    // The drawing comes from the Remix set in memory, or from the icon provider of the host page.
     svg.innerHTML = body
     return svg
   }, () => null)

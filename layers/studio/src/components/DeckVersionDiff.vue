@@ -4,9 +4,9 @@ import { markdown } from '@codemirror/lang-markdown'
 import { unifiedMergeView } from '@codemirror/merge'
 import { EditorState } from '@codemirror/state'
 import { EditorView, lineNumbers } from '@codemirror/view'
+import { editorTheme } from '@vignettes/editor/editor-theme'
+import { wrappedLines } from '@vignettes/editor/editor-wrap'
 import { DIFF_CONFIG, diffFolding, foldIdenticalPassages } from '../utils/diff-folding'
-import { editorTheme } from '../utils/editor-theme'
-import { wrappedLines } from '../utils/editor-wrap'
 
 /**
  * A read-only unified diff of two markdown texts, in the writer's theme: the

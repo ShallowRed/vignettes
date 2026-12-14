@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
-import type { EditorTrack, StudioPanel } from '#shared/telemetry/events'
+import type { StudioPanel } from '#shared/telemetry/events'
 /**
  * The edit page of a deck: it loads the draft, opens it as a shared draft
  * unless `?solo`, saves and publishes it, and shows it in the editor (`DeckEditor`).
@@ -239,7 +239,6 @@ async function notifyPublished() {
 // ── Side panels ─────────────────────────────────────────────────────────────
 
 const { track } = useStudioEvent()
-const trackEditor: EditorTrack = (name, data) => track(name, data)
 const historyOpen = ref(false)
 
 // ── Metadata panel (shared with the catalog) ────────────────────────────────
@@ -343,7 +342,7 @@ async function onMetaSaved() {
       :initial-slide="typeof route.query.slide === 'string' ? route.query.slide : undefined"
       :autosave="collabEnabled"
       layout-storage="cookie"
-      :track="trackEditor"
+      :track="track"
       @upload-images="uploadChosenImages"
     >
       <template #source-notice>

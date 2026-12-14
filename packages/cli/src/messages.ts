@@ -8,8 +8,9 @@ import { IMAGE_FORMAT_NAMES, MAX_MEDIA_MEGABYTES } from '@vignettes/core/media'
 
 type Problem<Check extends DeckProblem['check']> = Extract<DeckProblem, { check: Check }>
 
-// A copy of the English sentences of the studio (layers/studio/i18n/locales/en/editor.json
-// and catalog.json), without the help that points at the screen of the studio;
+// A copy of the English sentences of the editor and the studio
+// (packages/editor/i18n/locales/en/editor.json, layers/studio/i18n/locales/en/catalog.json),
+// without the help that points at the screen of the studio;
 // test/unit/cli-commands.test.ts compares them.
 const MALFORMED: Record<Problem<'malformed'>['reason'], (name: string) => string> = {
   brace: name => `Add the } brace that closes the attributes of “${name}”.`,

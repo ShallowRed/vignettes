@@ -2,8 +2,8 @@ import type { Completion, CompletionResult, CompletionSource } from '@codemirror
 import type { EditorState, Extension } from '@codemirror/state'
 import type { DecorationSet, EditorView, ViewUpdate } from '@codemirror/view'
 import type { SymbolKind } from '@vignettes/core/deck'
-import type { ComponentAttributeEntry, FrontmatterKey, ReferenceEntry, Translate } from '../config/editor-reference'
-import type { HasMessage, PictogramList } from './editor-symbols'
+import type { ComponentAttributeEntry, FrontmatterKey, HasMessage, ReferenceEntry, Translate } from '../config/editor-reference'
+import type { PictogramList } from './editor-symbols'
 import { autocompletion, CompletionContext, completionStatus, snippet, snippetCompletion, startCompletion } from '@codemirror/autocomplete'
 import { Decoration, keymap, ViewPlugin, WidgetType } from '@codemirror/view'
 import { attributedDirective, blocksAround, codeLines, componentKey } from '@vignettes/core/deck'
@@ -26,7 +26,7 @@ export interface CompletionOptions {
   projects?: readonly string[]
   /** Interface language of the snippets and descriptions. */
   lang: string
-  /** Published themes compiled with other theme packages than the studio's, marked on `theme:`. */
+  /** Published themes compiled with other theme packages than those of the host page, marked on `theme:`. */
   staleThemes?: readonly string[]
   /** Whether the interface has a message under a key. */
   te: HasMessage

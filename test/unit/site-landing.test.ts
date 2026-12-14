@@ -75,7 +75,7 @@ describe('what the landing page copies from the studio', () => {
   })
 
   it('colors a source with the palette of the editor, light and dark', () => {
-    const theme = read('layers/studio/src/utils/editor-theme.ts')
+    const theme = read('packages/editor/src/utils/editor-theme.ts')
     const palette = (name: string) => Object.fromEntries(['component', 'value', 'literal'].map(key => [key, new RegExp(`const ${name}: Palette = \\{[^}]*?\\b${key}: '(#\\w+)'`).exec(theme)![1]]))
     const css = read('site/app/landing.css')
     const written = (selector: string) => Object.fromEntries(['component', 'value', 'literal'].map(key => [key, new RegExp(`${selector} \\{[^}]*?--landing-code-${key}: (#\\w+);`).exec(css)![1]]))

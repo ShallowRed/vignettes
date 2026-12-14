@@ -73,6 +73,10 @@ const DOMAIN_IO = [
   { name: ['@aws-sdk/**'], message: 'shared/ has no I/O: place the S3 access in server/utils/.' },
   { name: ['node:*', 'node:*/**'], message: 'shared/ runs on the client and the server: take the value as an argument from an entry point.' },
   { name: withSubpaths(['@vignettes/nuxt']), message: 'shared/ must not depend on the render module: use @vignettes/core.' },
+  {
+    name: [...withSubpaths(['@vignettes/editor']), '!@vignettes/editor/events', repo('./packages/editor/**'), `!${repo('./packages/editor/src/events.ts')}`],
+    message: 'shared/ reads the events of the editor through @vignettes/editor/events, a module without Vue or Nuxt; the rest of the editor runs in the browser.',
+  },
 ]
 
 const YJS = { name: withSubpaths(['yjs']), message: 'In shared/, yjs belongs to shared/collab/.' }
@@ -161,13 +165,19 @@ const PPTX_WRITER_MESSAGE = '@vignettes/pptx writes a PPTX from the slides of a 
 
 // The archive of a deck runs in the browser and in Node, and reaches no resource itself.
 const ARCHIVE_MESSAGE = '@vignettes/archive reads and writes the zip of a deck: it imports @vignettes/core and fflate. Reading the file and the download belong to the command line and the studio.'
-const EDITOR_WITHOUT_SERVER_MESSAGE = 'The editor (packages/editor) reaches no route of its host: its host page passes what it reads from a server as a prop of DeckEditor (layers/studio/src/pages/edit/[slug].vue, site/app/pages/bac-a-sable/index.vue).'
+const EDITOR_WITHOUT_SERVER_MESSAGE = 'The editor (packages/editor) reaches no route of its host: its host page passes what it reads from a server as a prop of DeckEditor (layers/studio/src/pages/edit/[slug].vue).'
 // The Nuxt composables are auto-imported: a call without an import reads a global
 // name, and an explicit import comes from `#imports`, `#app` or `nuxt/app`.
-const EDITOR_SERVER_CALLS = ['fetch', '$fetch', 'useFetch', 'useLazyFetch', 'useRequestFetch', 'useAsyncData', 'useQuery', 'useMutation', 'useCookie', 'useRuntimeConfig', 'useRequestEvent', 'WebSocket', 'EventSource', 'XMLHttpRequest']
+const EDITOR_SERVER_CALLS = ['fetch', '$fetch', 'useFetch', 'useLazyFetch', 'useRequestFetch', 'useAsyncData', 'useLazyAsyncData', 'useQuery', 'useMutation', 'useCookie', 'useRuntimeConfig', 'useRequestEvent', 'WebSocket', 'EventSource', 'XMLHttpRequest']
+// The events of the editor, which the shared code of the studio reads.
+const EDITOR_EVENTS = 'packages/editor/src/events.ts'
+const EDITOR_EVENTS_PURE = {
+  name: ['**', ...['@vignettes/core/**', ...withSubpaths(['zod'])].map(name => `!${name}`)],
+  message: 'packages/editor/src/events.ts imports @vignettes/core and zod only: the shared code of the studio reads it without Vue or Nuxt.',
+}
 const EDITOR_WITHOUT_SERVER = {
   'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, {
-    name: [repo('./layers/**'), '#*', '#*/**', '~/**', '~~/**', ...withSubpaths(['nuxt/app', 'ofetch', '@pinia/colada', 'yjs', '@hocuspocus/provider', 'y-codemirror.next'])],
+    name: [repo('./layers/**'), '#*', '#*/**', '~/**', '~~/**', '@/**', '@@/**', ...withSubpaths(['nuxt/app', 'ofetch', '@pinia/colada', 'yjs', '@hocuspocus/provider', 'y-codemirror.next'])],
     message: EDITOR_WITHOUT_SERVER_MESSAGE,
   }]],
   'no-restricted-globals': ['error', ...ANTFU_RESTRICTED_GLOBALS, ...EDITOR_SERVER_CALLS.map(name => ({ name, message: EDITOR_WITHOUT_SERVER_MESSAGE }))],
@@ -384,6 +394,11 @@ export default antfu({
 }, {
   files: ['packages/editor/**'],
   rules: EDITOR_WITHOUT_SERVER,
+}, {
+  files: [EDITOR_EVENTS],
+  rules: {
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, EDITOR_EVENTS_PURE]],
+  },
 }, {
   files: ['packages/cli/src/**'],
   rules: cliBoundaries(),

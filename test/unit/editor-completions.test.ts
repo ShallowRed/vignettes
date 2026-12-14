@@ -7,8 +7,8 @@ import { registerDeckComponents, registerDeckExtension, resetDeckComponents, res
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { bodySource, hintAt } from '../../layers/studio/src/utils/editor-completions'
-import { frontmatterGuide } from '../../layers/studio/src/utils/editor-frontmatter'
+import { bodySource, hintAt } from '../../packages/editor/src/utils/editor-completions'
+import { frontmatterGuide } from '../../packages/editor/src/utils/editor-frontmatter'
 
 const t = ((key: string, named?: Record<string, unknown>) => named ? `${key} ${JSON.stringify(named)}` : key) as Parameters<typeof bodySource>[1]
 const source = bodySource({ lang: 'fr', docsUrl: () => undefined, te: () => false, pictograms: async () => ['digital/coding', 'equipe/atelier'] }, t)

@@ -2,8 +2,8 @@ import { EditorState } from '@codemirror/state'
 import { registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { frontmatterProblems } from '../../layers/studio/src/utils/editor-frontmatter'
-import { placeProblems } from '../../layers/studio/src/utils/editor-problems'
+import { frontmatterProblems } from '../../packages/editor/src/utils/editor-frontmatter'
+import { placeProblems } from '../../packages/editor/src/utils/editor-problems'
 
 describe('placeProblems', () => {
   it('marks the written name, and leaves out a line beyond the end of the text', () => {
