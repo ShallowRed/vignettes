@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { EditorTrack } from '#shared/telemetry/events'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { MediaPlacement, MediaSize, TextStep } from '@vignettes/core/deck'
@@ -16,6 +17,7 @@ import { btnHover, menuWidth } from '../utils/toolbar-buttons'
 const props = defineProps<{
   view?: EditorView
   disabled?: boolean
+  track: EditorTrack
 }>()
 
 const { t, locale } = useI18n()
@@ -47,8 +49,6 @@ function writeAttributes(next: (attributes: Record<string, unknown>) => Record<s
   write(state => slideLayoutChange(state, next(slideLayoutAt(state).attributes)))
 }
 
-const { track } = useStudioEvent()
-
 // The placements the media of the body cannot take, read with the slide. Their
 // buttons stay focusable, so that their tooltip says why on hover and on focus.
 const blocked = computed(() => current.value && props.view ? blockedPlacements(props.view.state) : {})
@@ -56,7 +56,7 @@ const blocked = computed(() => current.value && props.view ? blockedPlacements(p
 /** Places the media of the slide: a media of the body moves into `:layout`, a slide without one takes the placeholder image. */
 function place(at: MediaPlacement | 'none') {
   if (write(state => slidePlacementChange(state, at)))
-    track('layout-applied', { via: 'placement' })
+    props.track('layout-applied', { via: 'placement' })
 }
 
 /** Sets an attribute; the value its absence gives, or none, removes it. */
@@ -201,7 +201,7 @@ function stepNote(choice: string): ChoiceNote | undefined {
 function applyProposal() {
   const chosen = proposal.value
   if (chosen?.kind === 'layout' && write(state => slideLayoutProposal(state, chosen.attributes)))
-    track('layout-applied', { via: 'proposal' })
+    props.track('layout-applied', { via: 'proposal' })
 }
 
 const PLACEMENTS: (MediaPlacement | 'none')[] = ['none', ...MEDIA_PLACEMENTS]

@@ -5,7 +5,7 @@ import { setThemeRegistry } from '@vignettes/core/theme'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { bodySource } from '../../layers/studio/src/utils/editor-completions'
-import { offeredSymbols, symbolChange, symbolsInDeck } from '../../layers/studio/src/utils/editor-symbols'
+import { categoryLabel, offeredSymbols, symbolChange, symbolsInDeck } from '../../layers/studio/src/utils/editor-symbols'
 
 const t = ((key: string) => key) as Parameters<typeof bodySource>[1]
 
@@ -40,11 +40,10 @@ describe('the symbols a deck names', () => {
 
 describe('the completion of a symbol', () => {
   it('opens the view of all the symbols of its kind first', async () => {
-    vi.stubGlobal('$fetch', async () => ['digital/coding'])
     const browse = vi.fn()
     const doc = '---\ntheme: dsfr\n---\n::Step{picto="'
     const state = EditorState.create({ doc })
-    const result = await bodySource({ lang: 'fr', docsUrl: () => undefined, browseSymbols: browse }, t)(new CompletionContext(state, doc.length, true))
+    const result = await bodySource({ lang: 'fr', docsUrl: () => undefined, te: () => false, pictograms: async () => ['digital/coding'], browseSymbols: browse }, t)(new CompletionContext(state, doc.length, true))
     const first = result!.options[0]!
     expect(first.label).toBe('editor.symbols.browse.pictogram')
     ;(first.apply as () => void)()
@@ -67,5 +66,17 @@ describe('the symbols the editor offers a deck', () => {
     const doc = '---\ntheme: brand\n---\n::Step{icon="'
     setThemeRegistry({ tokens: { brand: { name: 'brand', extends: 'dsfr', icons: ['fluent'] } } })
     expect(bodySource({ lang: 'fr', docsUrl: () => undefined }, t)(new CompletionContext(EditorState.create({ doc }), doc.length, true))).toBeNull()
+  })
+})
+
+describe('the name of a category of symbols', () => {
+  const t = ((key: string) => `«${key}»`) as Parameters<typeof categoryLabel>[2]
+
+  it('reads the message of the interface when it has one', () => {
+    expect(categoryLabel('icon', 'User Faces', t, () => true)).toBe('«editor.symbols.categories.user-faces»')
+  })
+
+  it('keeps the name of the set when the interface has no message for it', () => {
+    expect(categoryLabel('pictogram', 'Mon dossier', t, () => false)).toBe('Mon dossier')
   })
 })

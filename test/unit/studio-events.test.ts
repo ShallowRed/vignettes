@@ -27,6 +27,8 @@ describe('the catalog of the studio events', () => {
   it('refuses a value outside its lists', () => {
     expect(studioEventData('access-granted', { scope: 'deck', role: 'owner' as never, via: 'account' })).toBeUndefined()
     expect(studioEventData('editor-inserted', { kind: 'component', name: 'Secret', via: 'toolbar' })).toBeUndefined()
+    expect(studioEventData('editor-inserted', { kind: 'image', source: 'file', via: 'help' } as never)).toBeUndefined()
+    expect(studioEventData('editor-inserted', { kind: 'image', source: 'file', via: 'drop' })).toEqual({ kind: 'image', source: 'file', via: 'drop' })
     expect(studioEventData('deck-published', { slug: 'plan' } as never)).toBeUndefined()
     expect(studioEventData('access-granted', { scope: 'deck', role: 'editor', via: 'account' })).toEqual({ scope: 'deck', role: 'editor', via: 'account' })
   })

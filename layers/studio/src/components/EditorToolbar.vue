@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { EditorTrack } from '#shared/telemetry/events'
 import type { EditorView } from '@codemirror/view'
 import type { CommandPaletteGroup, CommandPaletteItem, DropdownMenuItem } from '@nuxt/ui'
 import type { ParserId } from '@vignettes/core/deck'
@@ -6,8 +7,6 @@ import type { SketchShape } from '../config/editor-reference'
 import { componentEventName } from '#shared/telemetry/events'
 import { inLanguage } from '@vignettes/core/deck'
 import { IMAGE_MIME_TYPES } from '@vignettes/core/media'
-import { useDocsAddress } from '../composables/useDocsAddress'
-import { useStudioEvent } from '../composables/useStudioEvent'
 import { DOCS_SECTIONS, groupedEntries, SLIDE_TEMPLATES } from '../config/editor-reference'
 import { insertImage, insertLink, insertSlideBreak, insertSlideTemplate, insertSnippet, setHeading, slideTemplateFor, toggleLinePrefix, wrapSelection } from '../utils/editor-commands'
 import { btnHover, menuWidth } from '../utils/toolbar-buttons'
@@ -26,6 +25,9 @@ const props = defineProps<{
   symbols?: boolean
   /** The panel of the icons and the pictograms is open. */
   symbolsOpen?: boolean
+  /** The address of a documentation section, none when the host has no documentation. */
+  docsUrl: (docs?: string) => string | undefined
+  track: EditorTrack
 }>()
 
 const emit = defineEmits<{ uploadImages: [files: File[]], help: [], symbols: [] }>()
@@ -53,7 +55,6 @@ function keepEditorFocus(event: Event) {
 }
 
 const { t, locale } = useI18n()
-const { track } = useStudioEvent()
 
 const imageInput = useTemplateRef<HTMLInputElement>('imageInput')
 
@@ -65,8 +66,6 @@ function onImagesChosen() {
   // Choosing the same file again must fire `change` again.
   input.value = ''
 }
-
-const docsUrl = useDocsAddress()
 
 // The two menus that write into the text close before the editor takes the focus back.
 const open = reactive({ slide: false, insert: false })
@@ -84,7 +83,7 @@ function writeFromPopover(menu: keyof typeof open, action: (view: EditorView) =>
 const slideChoices = computed<{ key: string, label: string, description?: string, sketch: readonly SketchShape[], action: (view: EditorView) => void }[]>(() => [
   { key: 'empty', label: t('editor.toolbar.emptySlide'), sketch: [], action: (view: EditorView) => {
     insertSlideBreak(view)
-    track('editor-inserted', { kind: 'slide', template: 'empty', via: 'toolbar' })
+    props.track('editor-inserted', { kind: 'slide', template: 'empty', via: 'toolbar' })
   } },
   ...SLIDE_TEMPLATES.map(entry => ({
     key: entry.labelKey,
@@ -93,7 +92,7 @@ const slideChoices = computed<{ key: string, label: string, description?: string
     sketch: entry.sketch,
     action: (view: EditorView) => {
       insertSlideTemplate(view, slideTemplateFor(inLanguage(entry.snippet, locale.value), props.parser ?? 'separator', entry.section))
-      track('editor-inserted', { kind: 'slide', template: entry.key, via: 'toolbar' })
+      props.track('editor-inserted', { kind: 'slide', template: entry.key, via: 'toolbar' })
     },
   })),
 ])
@@ -103,7 +102,7 @@ const slideChoices = computed<{ key: string, label: string, description?: string
 // tabbable snippet from the same reference the autocompletion uses, and the
 // documentation of the components.
 const insertGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
-  const docs = docsUrl(DOCS_SECTIONS.components)
+  const docs = props.docsUrl(DOCS_SECTIONS.components)
   return [
     { id: 'upload', items: [{ label: t('editor.toolbar.uploadImage'), icon: 'i-lucide-image-up', onSelect: () => chooseImages() }] },
     ...groupedEntries(t, locale.value).map(({ group, label, entries }) => ({
@@ -116,7 +115,7 @@ const insertGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
         icon: entry.icon,
         onSelect: () => writeFromPopover('insert', (view) => {
           insertSnippet(view, entry.snippet)
-          track('editor-inserted', { kind: 'component', name: componentEventName(entry.name), via: 'toolbar' })
+          props.track('editor-inserted', { kind: 'component', name: componentEventName(entry.name), via: 'toolbar' })
         }),
       })),
     })),
@@ -146,7 +145,7 @@ const groups = computed<{ tooltip: string, kbds?: string[], icon: string, action
     { tooltip: t('editor.toolbar.link'), icon: 'i-lucide-link', action: view => insertLink(view, t('editor.placeholders.text')) },
     { tooltip: t('editor.toolbar.image'), icon: 'i-lucide-image', action: (view) => {
       insertImage(view, t('editor.placeholders.imageDescription'))
-      track('editor-inserted', { kind: 'image', source: 'placeholder', via: 'toolbar' })
+      props.track('editor-inserted', { kind: 'image', source: 'placeholder', via: 'toolbar' })
     } },
   ],
 ])
@@ -201,6 +200,7 @@ const groups = computed<{ tooltip: string, kbds?: string[], icon: string, action
       <EditorLayoutPanel
         :view="view"
         :disabled="disabled"
+        :track="track"
       />
 
       <EditorPropertiesPanel

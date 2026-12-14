@@ -20,7 +20,7 @@ export const SLIDE_TEMPLATE_KEYS = ['twoColumns', 'threeColumns', 'cover', 'sect
 export type SlideTemplateKey = typeof SLIDE_TEMPLATE_KEYS[number]
 
 /** The side panels of the editor. */
-export const EDITOR_PANELS = ['help', 'symbols', 'history', 'outline', 'meta'] as const
+export const EDITOR_PANELS = ['help', 'symbols', 'outline'] as const
 export type EditorPanel = typeof EDITOR_PANELS[number]
 
 /** A component registered at runtime, by an extension package or a tenant, and the code of a check of an extension are sent under this name. */
@@ -43,23 +43,57 @@ export function refusalEventName(code: string): string {
 
 const ComponentNameSchema = z.enum([EXTENSION, ...COMPONENT_NAMES])
 
-const InsertedSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('slide'),
-    template: z.enum([...SLIDE_TEMPLATE_KEYS, 'empty']),
-    via: z.enum(['toolbar']),
-  }).strict(),
-  z.object({
-    kind: z.literal('component'),
-    name: ComponentNameSchema,
-    via: z.enum(['toolbar', 'help']),
-  }).strict(),
-  z.object({
-    kind: z.literal('image'),
-    source: z.enum(['file', 'placeholder']),
-    via: z.enum(['toolbar', 'drop', 'paste']),
-  }).strict(),
-])
+/** The sources and the places of an image that the host of the editor inserts itself. */
+export interface ImageInsertions<Source extends string, Via extends string> {
+  imageSources: readonly Source[]
+  imageVia: readonly Via[]
+}
+
+/**
+ * The schema of `editor-inserted`: the slides and the components the editor
+ * inserts, the placeholder image of its toolbar, and the images of the host.
+ */
+export function editorInsertedSchema<const Source extends string, const Via extends string>(host: ImageInsertions<Source, Via>) {
+  return z.discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('slide'),
+      template: z.enum([...SLIDE_TEMPLATE_KEYS, 'empty']),
+      via: z.enum(['toolbar']),
+    }).strict(),
+    z.object({
+      kind: z.literal('component'),
+      name: ComponentNameSchema,
+      via: z.enum(['toolbar', 'help']),
+    }).strict(),
+    z.object({
+      kind: z.literal('image'),
+      source: z.enum([...host.imageSources, 'placeholder']),
+      via: z.enum(['toolbar', ...host.imageVia]),
+    }).strict(),
+  ])
+}
+
+export const LayoutAppliedSchema = z.object({ via: z.enum(['placement', 'proposal']) }).strict()
+
+/** The schema of `panel-opened`: the panels of the editor and those of its host. */
+export function panelOpenedSchema<const Panel extends string>(hostPanels: readonly Panel[]) {
+  return z.object({ panel: z.enum([...EDITOR_PANELS, ...hostPanels]) }).strict()
+}
+
+/** The data of each event of the editor, the ones it sends itself. */
+export interface EditorEvents {
+  'editor-inserted': z.input<ReturnType<typeof editorInsertedSchema<never, never>>>
+  'layout-applied': z.input<typeof LayoutAppliedSchema>
+  'panel-opened': z.input<ReturnType<typeof panelOpenedSchema<never>>>
+}
+export type EditorEventName = keyof EditorEvents
+
+/** What the host of the editor does with an event of the editor. */
+export type EditorTrack = <Name extends EditorEventName>(name: Name, data: EditorEvents[Name]) => void
+
+/** The panels of the edit page beside those of the editor. */
+export const STUDIO_PANELS = ['history', 'meta'] as const
+export type StudioPanel = typeof STUDIO_PANELS[number]
 
 const NoData = z.object({}).strict()
 
@@ -82,9 +116,9 @@ export const STUDIO_EVENTS = {
   'deck-status-changed': z.object({ status: PublicationStatusSchema }).strict(),
   'snapshot-saved': z.object({ named: z.boolean(), via: z.enum(['shortcut', 'history']) }).strict(),
   'version-restored': z.object({ kind: z.enum(HISTORY_ENTRY_KINDS) }).strict(),
-  'editor-inserted': InsertedSchema,
-  'layout-applied': z.object({ via: z.enum(['placement', 'proposal']) }).strict(),
-  'panel-opened': z.object({ panel: z.enum(EDITOR_PANELS) }).strict(),
+  'editor-inserted': editorInsertedSchema({ imageSources: ['file'], imageVia: ['drop', 'paste'] }),
+  'layout-applied': LayoutAppliedSchema,
+  'panel-opened': panelOpenedSchema(STUDIO_PANELS),
   'deck-exported': z.object({ format: z.enum(['pdf', 'pptx']) }).strict(),
 } as const
 

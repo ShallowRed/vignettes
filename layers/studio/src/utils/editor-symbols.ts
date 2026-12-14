@@ -25,12 +25,15 @@ export interface SymbolOption {
   category: string
 }
 
+/** The names of the pictograms, `digital/coding`, as the host lists them. */
+export type PictogramList = () => Promise<string[]>
+
 const lists = new Map<SymbolKind, SymbolOption[]>()
 const pending = new Map<SymbolKind, Promise<SymbolOption[]>>()
 
-async function fetchList(kind: SymbolKind): Promise<SymbolOption[]> {
+async function loadList(kind: SymbolKind, pictograms: PictogramList): Promise<SymbolOption[]> {
   if (kind === 'pictogram')
-    return (await $fetch<string[]>('/api/pictograms')).map(name => ({ name, category: name.split('/')[0]! }))
+    return (await pictograms()).map(name => ({ name, category: name.split('/')[0]! }))
   // The names and categories of the set, without the drawings.
   const { default: metadata } = await import('@iconify-json/ri/metadata.json')
   return Object.entries(metadata.categories as Record<string, string[]>)
@@ -38,13 +41,13 @@ async function fetchList(kind: SymbolKind): Promise<SymbolOption[]> {
 }
 
 /** The list of a kind: at once when it is loaded, else its loading; a failed loading is tried again on the next request. */
-export function symbolList(kind: SymbolKind): SymbolOption[] | Promise<SymbolOption[]> {
+export function symbolList(kind: SymbolKind, pictograms: PictogramList): SymbolOption[] | Promise<SymbolOption[]> {
   const list = lists.get(kind)
   if (list)
     return list
   let loading = pending.get(kind)
   if (!loading) {
-    loading = fetchList(kind)
+    loading = loadList(kind, pictograms)
       .then((options) => {
         lists.set(kind, options)
         return options
@@ -99,15 +102,13 @@ function categoryKey(kind: SymbolKind, category: string): string {
   return `editor.symbols.${kind === 'icon' ? 'categories' : 'folders'}.${category.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 }
 
-/**
- * The name of a category in the interface, else as the set or the folder
- * writes it: vue-i18n gives back the key of a missing message, which the
- * completion's `Translate` reads without `te`.
- */
-export function categoryLabel(kind: SymbolKind, category: string, t: Translate): string {
+/** Whether the interface has a message under a key, as `te` of vue-i18n tells. */
+export type HasMessage = (key: string) => boolean
+
+/** The name of a category in the interface, else as the set or the folder writes it. */
+export function categoryLabel(kind: SymbolKind, category: string, t: Translate, te: HasMessage): string {
   const key = categoryKey(kind, category)
-  const label = t(key)
-  return label === key ? category : label
+  return te(key) ? t(key) : category
 }
 
 /** A text as the search compares it: lowercase, without accents, hyphens and slashes as spaces. */
@@ -242,6 +243,8 @@ async function symbolCard(kind: SymbolKind, option: SymbolOption): Promise<HTMLE
 
 export interface SymbolCompletionOptions {
   t: Translate
+  te: HasMessage
+  pictograms: PictogramList
   /** Opens the view of all the symbols of a kind; without it, the list leaves it out. */
   browse?: (kind: SymbolKind) => void
 }
@@ -254,7 +257,7 @@ export interface SymbolCompletionOptions {
  * open with a quote, which stays, and with `ri:` or `ri-`, which becomes `ri:`.
  * `quote` surrounds the value when the attribute has no quotes yet.
  */
-export function symbolCompletions(state: EditorState, kind: SymbolKind, start: number, typed: string, quote: string, { t, browse }: SymbolCompletionOptions): CompletionResult | Promise<CompletionResult> | null {
+export function symbolCompletions(state: EditorState, kind: SymbolKind, start: number, typed: string, quote: string, { t, te, pictograms, browse }: SymbolCompletionOptions): CompletionResult | Promise<CompletionResult> | null {
   if (!offeredSymbols(state.doc.toString()).includes(kind))
     return null
   const opening = /^["']?/.exec(typed)![0]
@@ -267,7 +270,7 @@ export function symbolCompletions(state: EditorState, kind: SymbolKind, start: n
     from: replaceFrom + prefix.length,
     options: [...browsing, ...options.map((option): Completion => ({
       label: option.name,
-      detail: categoryLabel(kind, option.category, t),
+      detail: categoryLabel(kind, option.category, t, te),
       type: kind === 'icon' ? 'constant' : 'variable',
       info: () => symbolCard(kind, option),
       apply: (view, completion, _from, to) => view.dispatch({
@@ -278,6 +281,6 @@ export function symbolCompletions(state: EditorState, kind: SymbolKind, start: n
     // Typing a prefix after the list opened runs the completion again, from after the prefix.
     validFor: kind === 'icon' && !prefix ? new RegExp(`^(?!${ICON_COLLECTION}[:-])[\\w/-]*$`) : /^[\w/-]*$/,
   })
-  const list = symbolList(kind)
+  const list = symbolList(kind, pictograms)
   return list instanceof Promise ? list.then(result) : result(list)
 }
