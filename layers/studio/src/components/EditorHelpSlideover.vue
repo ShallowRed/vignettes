@@ -72,7 +72,7 @@ const shortcuts = computed(() => EDITOR_SHORTCUTS.map(entry => ({
     :modal="false"
     :overlay="false"
     :title="t('reference.help.title')"
-    :ui="{ content: 'max-w-xl', body: 'p-0 sm:p-0' }"
+    :ui="{ content: 'sm:max-w-xl', body: 'p-0 sm:p-0' }"
   >
     <template
       v-if="docsHome"

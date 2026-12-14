@@ -333,7 +333,7 @@ function clearSelection() {
         :model-value="pagination.pageSize"
         :items="PAGE_SIZES.map(n => ({ label: t('catalog.table.pageSizeOption', { size: n }), value: n }))"
         size="sm"
-        class="w-28"
+        class="w-34 md:w-28"
         :aria-label="t('catalog.table.pageSizeLabel')"
         @update:model-value="setPageSize"
       />

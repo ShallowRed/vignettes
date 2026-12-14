@@ -261,7 +261,7 @@ const audience = computed(() => {
     v-model:open="open"
     :title="privileged ? t('deck.meta.title') : t('deck.meta.sharingTitle')"
     :description="item.title"
-    :ui="{ content: 'max-w-2xl', body: 'p-0 sm:p-0' }"
+    :ui="{ content: 'sm:max-w-2xl', body: 'p-0 sm:p-0' }"
   >
     <template #body>
       <UTabs
