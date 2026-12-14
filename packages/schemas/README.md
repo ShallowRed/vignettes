@@ -61,7 +61,7 @@ Caption
 Attributes:
 
 - `picto` (`string`): Pictogram, as its path under `/pictograms` without the extension: `digital/coding`.
-- `icon` (`string`): Remix icon, `ri:server-line`, lighter than a pictogram.
+- `icon` (`string`): Icon of a collection of the theme, such as `ri:server-line`, lighter than a pictogram.
 - `title` (`string`): Title of the step.
 - `n` (`string | number`): Step number shown in a badge.
 
@@ -127,7 +127,7 @@ Attributes:
 - `at` (`string`): Grid cell as `col,row` (1-based), for `layout="grid"`.
 - `span` (`string`): Cells spanned as `cols,rows`.
 - `picto` (`string`): Pictogram, as its path under `/pictograms` without the extension: `digital/coding`.
-- `icon` (`string`): Remix icon, `ri:server-line`, lighter than a pictogram.
+- `icon` (`string`): Icon of a collection of the theme, such as `ri:server-line`, lighter than a pictogram.
 - `color` (`string`): Color of the icon and the title: a palette name of the theme, such as `green`, or a hexadecimal color or a color function, such as `#2a7f62`.
 - `title` (`string`): Title of the card.
 - `n` (`string | number`): Number in a badge.
@@ -184,7 +184,7 @@ Attributes:
 - `span` (`string`): Cells spanned as `cols,rows`.
 - `title` (`string`): Name of the region.
 - `picto` (`string`): Pictogram, as its path under `/pictograms` without the extension: `digital/coding`.
-- `icon` (`string`): Remix icon (`ri:server-line`), lighter than a pictogram on a dense diagram.
+- `icon` (`string`): Icon of a collection of the theme, such as `ri:server-line`, lighter than a pictogram on a dense diagram.
 - `tone` (`'neutral' | 'subject'`): `subject` tints the region the slide is about; `neutral` is the default.
 - `color` (`string`): Color of the title, the surface and the outline of the region: a palette name of the theme, such as `green`, or a hexadecimal color or a color function, such as `#2a7f62`.
 - `label` (`'legend' | 'header'`): Where the title sits: on the top border like a legend, or as a header band inside.
@@ -245,7 +245,7 @@ Attributes:
 
 - `id` (`string`, required): Name the rows use to reach the participant.
 - `title` (`string`): Name of the participant.
-- `icon` (`string`): Remix icon, `ri:user-line`, lighter than a pictogram.
+- `icon` (`string`): Icon of a collection of the theme, such as `ri:user-line`, lighter than a pictogram.
 - `picto` (`string`): Pictogram, as its path under `/pictograms` without the extension: `digital/coding`.
 - `color` (`string`): Color of the icon and the title: a palette name of the theme, such as `green`, or a hexadecimal color or a color function, such as `#2a7f62`.
 
@@ -378,7 +378,7 @@ Attributes:
 - `lines` (`string`): Line range in the file, `12` or `12-24`.
 - `spot` (`string`): Area to highlight on the tour's image, `x,y,w,h` in percent.
 - `picto` (`string`): Pictogram, as its path under `/pictograms` without the extension: `digital/coding`.
-- `icon` (`string`): Remix icon (`ri:shield-check-line`), sharper than a pictogram at the xs and sm sizes.
+- `icon` (`string`): Icon of a collection of the theme, such as `ri:shield-check-line`, sharper than a pictogram at the xs and sm sizes.
 - `title` (`string`): Title of the zone card.
 - `n` (`string | number`): Number in a badge.
 - `step` (`string | number`): Fragment step; defaults to the writing order.

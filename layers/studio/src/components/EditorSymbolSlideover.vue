@@ -15,6 +15,8 @@ import { categoryLabel, loadIconDrawings, PICTOGRAM_LAYERS, pictogramLayer, sear
  */
 const props = defineProps<{
   view?: EditorView
+  /** The kinds the theme of the deck draws; with two, a tab each. */
+  kinds: readonly SymbolKind[]
   /** The caret, whose component a click writes into. */
   cursor: number
   disabled?: boolean
@@ -87,7 +89,7 @@ const shown = computed(() => category.value === IN_DECK
   ? inDeck.value
   : matching.value.filter(option => inStyle(option) && (category.value === ALL || option.category === category.value)))
 
-const kinds = computed(() => (['icon', 'pictogram'] as const).map(value => ({
+const tabs = computed(() => props.kinds.map(value => ({
   value,
   label: t(`editor.symbols.tabs.${value}`),
   badge: lists.value[value].length ? { label: lists.value[value].length.toLocaleString(locale.value), color: 'neutral' as const, variant: 'soft' as const } : undefined,
@@ -130,14 +132,19 @@ function choose(option: SymbolOption) {
     v-model:open="open"
     :modal="false"
     :overlay="false"
-    :title="t('editor.symbols.title')"
+    :title="kinds.length > 1 ? t('editor.symbols.title') : t(`editor.symbols.tabs.${kind}`)"
     :ui="{ content: 'max-w-xl', body: 'p-0 sm:p-0 flex flex-col', footer: 'py-3' }"
   >
     <template #body>
-      <div class="space-y-3 border-b border-default px-4 sm:px-6 pb-3">
+      <!-- Without the tabs, the block needs its own top padding. -->
+      <div
+        class="space-y-3 border-b border-default px-4 sm:px-6 pb-3"
+        :class="{ 'pt-3': tabs.length < 2 }"
+      >
         <UTabs
+          v-if="tabs.length > 1"
           v-model="kind"
-          :items="kinds"
+          :items="tabs"
           :content="false"
           variant="link"
           :ui="{ root: 'gap-0', list: '-mx-4 sm:-mx-6 px-2 sm:px-4' }"

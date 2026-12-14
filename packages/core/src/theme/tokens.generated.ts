@@ -17,7 +17,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       "textColor": "#3a3a3a",
       "surface": "#f5f5fe",
       "fontsStylesheet": "/themes/dsfr/preview-fonts.css"
-    }
+    },
+    "icons": [
+      "ri"
+    ]
   },
   "minimal": {
     "name": "minimal",
@@ -30,7 +33,10 @@ export const THEME_TOKENS: Record<string, ThemeTokens> = {
       "titleColor": "#000000",
       "textColor": "#444444",
       "surface": "#ffffff"
-    }
+    },
+    "icons": [
+      "ri"
+    ]
   }
 }
 

@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { normalizeIconName } from '@vignettes/core/deck'
+import { useThemeIcon } from '@vignettes/nuxt/theme-icon'
 import { computed } from 'vue'
 import { paletteVars } from '../palette.ts'
 
 // The card shared by `::Step` (schemes) and `::Node` (diagrams): a pictogram
-// or a Remix icon, a number badge, a title and a caption.
+// or an icon, a number badge, a title and a caption.
 interface Props {
   /** Pictogram path relative to /pictograms, e.g. `digital/coding`. */
   picto?: string
-  /** Remix icon (`ri:server-line`), for a dense diagram where a pictogram is too much. */
+  /** Icon of a collection of the theme (`ri:server-line`), for a dense diagram where a pictogram is too much. */
   icon?: string
   title?: string
   n?: string | number
@@ -23,7 +23,7 @@ interface Props {
 const props = defineProps<Props>()
 
 const pictoSrc = computed(() => (props.picto ? `/pictograms/${props.picto}.svg` : undefined))
-const iconName = computed(() => (props.icon ? normalizeIconName(props.icon) : undefined))
+const iconName = useThemeIcon(() => props.icon)
 const style = computed(() => paletteVars(props.color))
 </script>
 

@@ -1,5 +1,6 @@
 {
   "name": "dsfr",
+  "icons": ["ri"],
   "code": "nuit",
   "reveal": { "slideNumber": true, "width": 1200, "height": 800 },
   "assets": [

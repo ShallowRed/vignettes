@@ -52,7 +52,7 @@ import { EDITOR_TEXT } from '../../utils/editor-layout'
 import { deckLanguage } from '../../utils/editor-markdown'
 import { previewProblemMarks } from '../../utils/editor-problems'
 import { deckStructure } from '../../utils/editor-slides'
-import { offersSymbols } from '../../utils/editor-symbols'
+import { offeredSymbols } from '../../utils/editor-symbols'
 import { editorTheme } from '../../utils/editor-theme'
 import { wrappedLines } from '../../utils/editor-wrap'
 
@@ -433,9 +433,13 @@ const historyOpen = ref(false)
 
 // The icons and the pictograms, for the decks whose theme draws them. The two
 // panels beside the text open one at a time.
-const symbolsOffered = computed(() => offersSymbols(raw.value))
+const symbolsOffered = computed(() => offeredSymbols(raw.value))
 const symbolsOpen = ref(false)
 const symbolsKind = ref<SymbolKind>('icon')
+watch(symbolsOffered, (kinds) => {
+  if (kinds.length && !kinds.includes(symbolsKind.value))
+    symbolsKind.value = kinds[0]!
+}, { immediate: true })
 function browseSymbols(kind: SymbolKind) {
   symbolsKind.value = kind
   symbolsOpen.value = true
@@ -572,7 +576,7 @@ async function onMetaSaved() {
               :parser="parserId"
               :disabled="!editorWritable"
               :help-open="helpOpen"
-              :symbols="symbolsOffered"
+              :symbols="symbolsOffered.length > 0"
               :symbols-open="symbolsOpen"
               @upload-images="uploadChosenImages"
               @help="helpOpen = !helpOpen"
@@ -851,9 +855,10 @@ async function onMetaSaved() {
     />
 
     <EditorSymbolSlideover
-      v-if="symbolsOffered"
+      v-if="symbolsOffered.length"
       v-model:open="symbolsOpen"
       v-model:kind="symbolsKind"
+      :kinds="symbolsOffered"
       :view="editorView"
       :cursor="cursorPos"
       :disabled="!editorWritable"

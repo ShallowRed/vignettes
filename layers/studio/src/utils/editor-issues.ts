@@ -121,6 +121,14 @@ function deckIssue(problem: ListedDeckProblem, t: Translate, lang: string, docsU
         short: t('editor.diagnostics.unclosedBlockShort', { line: problem.line, name: problem.name, colons: problem.colons }),
         message: t('editor.diagnostics.unclosedBlock', { name: problem.name, colons: problem.colons }),
       }
+    case 'icon-outside-theme':
+      return {
+        ...place,
+        short: t('editor.diagnostics.iconOutsideThemeShort', { line: problem.line, icon: problem.icon }),
+        message: problem.collection
+          ? t('editor.diagnostics.iconOutsideTheme', { collection: problem.collection, theme: problem.theme })
+          : t('editor.diagnostics.iconWithoutCollection', { icon: problem.icon, theme: problem.theme }),
+      }
     case 'too-many-brackets':
       return {
         ...place,

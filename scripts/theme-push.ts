@@ -26,7 +26,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3'
 import { compileTheme, themePackageVersions } from '@vignettes/nuxt/build/theme-build'
-import { checkExtends, discoverThemes, manifestTokens } from '@vignettes/nuxt/build/theme-registry'
+import { checkExtends, discoverThemes, iconCollectionProblems, manifestTokens } from '@vignettes/nuxt/build/theme-registry'
 import { makeS3Client } from '../layers/studio/server/utils/s3-client.ts'
 import { CONTENT_TYPES, contentTypeOf } from '../layers/studio/shared/storage/content-types.ts'
 import { frozenS3ConfigFromEnv } from '../layers/studio/shared/storage/frozen-s3.ts'
@@ -55,6 +55,12 @@ const themes = names.map((name) => {
     throw new Error(`theme "${name}" belongs to the application; it ships with the image, not with the published themes`)
   return theme
 })
+const iconProblems = iconCollectionProblems(themes)
+if (iconProblems.length) {
+  for (const problem of iconProblems)
+    console.error(problem)
+  process.exit(2)
+}
 
 const cfg = frozenS3ConfigFromEnv(process.env)
 const toBucket = isS3BucketConfigured(cfg)

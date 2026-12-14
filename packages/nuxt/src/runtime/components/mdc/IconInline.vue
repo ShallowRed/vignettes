@@ -1,13 +1,11 @@
 <script setup lang="ts">
-// normalizeIconName accepts both Iconify (`ri:home-line`) and Remix CSS-class (`ri-home-line`) forms.
-import { normalizeIconName } from '@vignettes/core/deck'
-import { computed } from 'vue'
+import { useThemeIcon } from '../../utils/theme-icon.ts'
 
 interface Props {
   /**
-   * Iconify name of the icon, `ri:home-line`; the Remix class `ri-home-line` works too.
+   * Iconify name of the icon, `ri:home-line`, in a collection of the theme of the deck; the Remix class `ri-home-line` works too, its first hyphen read as the colon.
    * @symbol icon
-   * @fr Nom Iconify de l'icône, `ri:home-line` ; la classe Remix `ri-home-line` fonctionne aussi.
+   * @fr Nom Iconify de l'icône, `ri:home-line`, dans une collection du thème de la présentation ; la classe Remix `ri-home-line` fonctionne aussi, son premier tiret lu comme les deux-points.
    */
   name: string
   /**
@@ -22,7 +20,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 // `:i` without a name, as while its attributes are typed, draws nothing.
-const iconName = computed(() => (props.name ? normalizeIconName(props.name) : undefined))
+const iconName = useThemeIcon(() => props.name)
 </script>
 
 <template>

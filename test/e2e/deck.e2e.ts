@@ -360,3 +360,20 @@ test('a deck read outside the editor shows the content of an unknown component w
   await expect(page.getByText('Le texte du bloc reste lisible.')).toBeAttached()
   await expect(page.locator('[data-unknown-component]')).toHaveCount(0)
 })
+
+test('a deck draws the icons of the collections of its theme, and no other', async ({ page }) => {
+  await page.goto('/slides/icones-du-theme')
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  for (const icon of ['.inline-icon', '.picto-card__icon', '.diagram-area__icon'])
+    await expect(page.locator(`svg${icon}:has(*)`), icon).toHaveCount(1)
+})
+
+test('a deck whose theme the instance does not know draws the bundled icons and requests none from the public Iconify API', async ({ page }) => {
+  const requested: string[] = []
+  page.on('request', request => requested.push(request.url()))
+  await page.goto('/slides/icones-theme-inconnu')
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  // An icon outside the bundled collections mounts an empty svg, which draws nothing.
+  await expect(page.locator('svg.inline-icon:has(*)')).toHaveCount(1)
+  expect(requested.filter(url => url.includes('iconify.design'))).toEqual([])
+})
