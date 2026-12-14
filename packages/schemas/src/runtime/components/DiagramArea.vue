@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { normalizeIconName } from '@vignettes/core/deck'
+import { useThemeIcon } from '@vignettes/nuxt/theme-icon'
 import { computed } from 'vue'
 import { paletteVars } from '../palette.ts'
 
@@ -54,7 +54,7 @@ interface Props {
 const props = defineProps<Props>()
 
 const pictoSrc = computed(() => (props.picto ? `/pictograms/${props.picto}.svg` : undefined))
-const iconName = computed(() => (props.icon ? normalizeIconName(props.icon) : undefined))
+const iconName = useThemeIcon(() => props.icon)
 
 const tint = computed(() => paletteVars(props.color))
 

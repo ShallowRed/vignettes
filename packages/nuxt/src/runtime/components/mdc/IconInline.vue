@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// normalizeIconName accepts both Iconify (`ri:home-line`) and Remix CSS-class (`ri-home-line`) forms.
-import { normalizeIconName } from '@vignettes/core/deck'
-import { computed } from 'vue'
+import { useThemeIcon } from '../../utils/theme-icon.ts'
 
 interface Props {
   /**
@@ -22,7 +20,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 // `:i` without a name, as while its attributes are typed, draws nothing.
-const iconName = computed(() => (props.name ? normalizeIconName(props.name) : undefined))
+const iconName = useThemeIcon(() => props.name)
 </script>
 
 <template>
