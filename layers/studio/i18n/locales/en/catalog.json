@@ -20,11 +20,16 @@
       "createVariant": "Create a variant…",
       "newEdition": "New edition…",
       "delete": "Move to trash…",
-      "downloadPublished": "Download the published version (.md)",
-      "downloadDraft": "Download the draft (.md)",
-      "draftFileName": "{slug}-draft.md",
+      "downloadPublished": "Download the published version",
+      "downloadDraft": "Download the draft",
+      "draftFileName": "{slug}-draft",
       "downloadFailed": "The download failed",
-      "actionsLabel": "Actions for “{title}”"
+      "actionsLabel": "Actions for “{title}”",
+      "archive": {
+        "tooLarge": "The presentation is over {megabytes} MiB or {images} images: the download gives its .md file.",
+        "noImage": "No image of the presentation could be downloaded: the download gives its .md file.",
+        "imagesMissing": "An image could not be downloaded: the archive cites it by its address on the studio. | An image could not be downloaded: the archive cites it by its address on the studio. | {count} images could not be downloaded: the archive cites them by their address on the studio."
+      }
     },
     "lifecycle": {
       "freeze": {
@@ -142,9 +147,9 @@
         "yamlInvalid": "The front matter of the file is unreadable: write one key per line, as key: value, and put a value that holds “:” between quotes."
       },
       "archive": {
-        "archive-too-large": "The archive, or the sum of its decompressed files, is over 100 MiB: remove images from the presentation.",
+        "archive-too-large": "The archive, or the sum of its decompressed files, is over {megabytes} MiB: remove images from the presentation.",
         "archive-unreadable": "This file is not a readable .zip archive: download or create the archive again.",
-        "too-many-images": "The archive holds more than 300 images: remove images from the presentation.",
+        "too-many-images": "The archive holds more than {images} images: remove images from the presentation.",
         "entry-too-large": "The file “{name}” of the archive is too large once decompressed: reduce it.",
         "unsafe-name": "The name “{name}” in the archive is refused: create the archive again with a compression tool.",
         "duplicate-entry": "The archive holds “{name}” twice: create it again.",

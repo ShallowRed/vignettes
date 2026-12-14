@@ -20,11 +20,16 @@
       "createVariant": "Créer une variante…",
       "newEdition": "Nouvelle édition…",
       "delete": "Mettre à la corbeille…",
-      "downloadPublished": "Télécharger la version publiée (.md)",
-      "downloadDraft": "Télécharger le brouillon (.md)",
-      "draftFileName": "{slug}-brouillon.md",
+      "downloadPublished": "Télécharger la version publiée",
+      "downloadDraft": "Télécharger le brouillon",
+      "draftFileName": "{slug}-brouillon",
       "downloadFailed": "Le téléchargement a échoué",
-      "actionsLabel": "Actions de « {title} »"
+      "actionsLabel": "Actions de « {title} »",
+      "archive": {
+        "tooLarge": "La présentation dépasse {megabytes} Mio ou {images} images : le téléchargement donne son fichier .md.",
+        "noImage": "Aucune image de la présentation n'a pu être téléchargée : le téléchargement donne son fichier .md.",
+        "imagesMissing": "Une image n'a pas pu être téléchargée : l'archive la cite par son adresse sur le studio. | Une image n'a pas pu être téléchargée : l'archive la cite par son adresse sur le studio. | {count} images n'ont pas pu être téléchargées : l'archive les cite par leur adresse sur le studio."
+      }
     },
     "lifecycle": {
       "freeze": {
@@ -142,9 +147,9 @@
         "yamlInvalid": "L'en-tête du fichier est illisible : écrivez une clé par ligne, sous la forme clé: valeur, et mettez entre guillemets une valeur qui contient « : »."
       },
       "archive": {
-        "archive-too-large": "L'archive, ou la somme de ses fichiers décompressés, dépasse 100 Mio : retirez des images de la présentation.",
+        "archive-too-large": "L'archive, ou la somme de ses fichiers décompressés, dépasse {megabytes} Mio : retirez des images de la présentation.",
         "archive-unreadable": "Ce fichier n'est pas une archive .zip lisible : téléchargez ou créez l'archive de nouveau.",
-        "too-many-images": "L'archive contient plus de 300 images : retirez des images de la présentation.",
+        "too-many-images": "L'archive contient plus de {images} images : retirez des images de la présentation.",
         "entry-too-large": "Le fichier « {name} » de l'archive est trop lourd une fois décompressé : réduisez-le.",
         "unsafe-name": "Le nom « {name} » de l'archive est refusé : créez l'archive de nouveau avec un outil de compression.",
         "duplicate-entry": "L'archive contient deux fois « {name} » : créez-la de nouveau.",

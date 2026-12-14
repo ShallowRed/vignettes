@@ -12,4 +12,6 @@ export const mediaApi = {
     body.append('file', file)
     return fetch<{ src: string }>('/api/media', { method: 'POST', body, query: { deck } })
   },
+  /** The bytes of an uploaded image, `/media/<name>`. */
+  read: (fetch: Fetcher, name: string) => fetch<ArrayBuffer>(`/media/${name}`, { responseType: 'arrayBuffer' }),
 }
