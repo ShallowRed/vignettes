@@ -15,7 +15,7 @@ import { categoryLabel, loadIconDrawings, PICTOGRAM_LAYERS, pictogramLayer, sear
  */
 const props = defineProps<{
   view?: EditorView
-  /** The kinds the theme of the deck draws, one tab each. */
+  /** The kinds the theme of the deck draws; with two, a tab each. */
   kinds: readonly SymbolKind[]
   /** The caret, whose component a click writes into. */
   cursor: number
@@ -136,7 +136,7 @@ function choose(option: SymbolOption) {
     :ui="{ content: 'max-w-xl', body: 'p-0 sm:p-0 flex flex-col', footer: 'py-3' }"
   >
     <template #body>
-      <!-- The tabs open the block with their own padding; without them, the search takes it. -->
+      <!-- Without the tabs, the block needs its own top padding. -->
       <div
         class="space-y-3 border-b border-default px-4 sm:px-6 pb-3"
         :class="{ 'pt-3': tabs.length < 2 }"
