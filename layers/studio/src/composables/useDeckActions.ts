@@ -1,11 +1,9 @@
 import type { PresentationListItem } from '#shared/presentations'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { isFrozen } from '#shared/presentations'
-import { catalogApi } from '../api'
 import DeckLifecycleModal from '../components/DeckLifecycleModal.vue'
 import { LIFECYCLE_ICONS, lifecycleActions } from '../utils/deck-lifecycle-actions'
-import { requestErrorMessage } from '../utils/request-error'
-import { saveTextFile } from '../utils/save-file'
+import { useDeckDownload } from './useDeckDownload'
 
 /** The events of a deck's menu, which the catalog page handles. */
 export interface DeckActionEvents {
@@ -25,17 +23,9 @@ export interface DeckActionEvents {
  */
 export function useDeckActions(emit: DeckActionEvents) {
   const { t } = useI18n()
-  const toast = useToast()
   const overlay = useOverlay()
 
-  async function download(slug: string, version: 'published' | 'draft') {
-    try {
-      saveTextFile(version === 'draft' ? t('catalog.deck.draftFileName', { slug }) : `${slug}.md`, await catalogApi.deckMarkdown($fetch, slug, version), 'text/markdown')
-    }
-    catch (e) {
-      toast.add({ title: requestErrorMessage(e, t('catalog.deck.downloadFailed')), icon: 'i-lucide-triangle-alert', color: 'error' })
-    }
-  }
+  const { downloadPublished, downloadDraft } = useDeckDownload()
 
   function deckActions(item: PresentationListItem, admin: boolean) {
     const manages = admin && !isFrozen(item)
@@ -52,10 +42,10 @@ export function useDeckActions(emit: DeckActionEvents) {
         : share,
       downloads: [
         ...(item.published !== false
-          ? [{ label: t('catalog.deck.downloadPublished'), icon: 'i-lucide-file-down', onSelect: () => download(item.slug, 'published') }]
+          ? [{ label: t('catalog.deck.downloadPublished'), icon: 'i-lucide-file-down', onSelect: () => downloadPublished(item.slug) }]
           : []),
         ...(item.canEdit
-          ? [{ label: t('catalog.deck.downloadDraft'), icon: 'i-lucide-file-pen-line', onSelect: () => download(item.slug, 'draft') }]
+          ? [{ label: t('catalog.deck.downloadDraft'), icon: 'i-lucide-file-pen-line', onSelect: () => downloadDraft(item.slug) }]
           : []),
       ] satisfies DropdownMenuItem[],
       family: manages

@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "@clack/prompts": "catalog:",
+    "fflate": "catalog:",
     "js-yaml": "catalog:",
     "slugify": "catalog:",
     "zod": "catalog:"
@@ -41,6 +42,7 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@vignettes/archive": "workspace:*",
     "@vignettes/charts": "workspace:*",
     "@vignettes/core": "workspace:*",
     "@vignettes/schemas": "workspace:*",

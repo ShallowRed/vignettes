@@ -1,14 +1,15 @@
-import type { ImageType } from '@vignettes/core/media'
+import type { LocalImageRead } from '@vignettes/core/deck'
+import type { Base } from '@vignettes/core/digest'
 import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, mkdir, open, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { PULLED_MEDIA_FOLDER } from '@vignettes/core/deck'
-import { isDigest } from '@vignettes/core/digest'
+import { MAX_ARCHIVE_BYTES, PULLED_MEDIA_FOLDER } from '@vignettes/core/deck'
+import { BaseSchema } from '@vignettes/core/digest'
 import { MAX_MEDIA_BYTES, sniffImageType } from '@vignettes/core/media'
 import { z } from 'zod'
-import { CliError } from './messages.ts'
+import { archiveProblemMessage, CliError } from './messages.ts'
 
 const errorCode = (error: unknown) => (error as { code?: string }).code ?? ''
 
@@ -32,6 +33,24 @@ export async function readDeck(file: string): Promise<string> {
   }
 }
 
+/**
+ * The bytes of an archive file; a file that does not exist or cannot be read
+ * stops the command, and so does a file past `MAX_ARCHIVE_BYTES`, before it is
+ * read.
+ */
+export async function readArchive(file: string): Promise<Uint8Array> {
+  try {
+    if ((await stat(file)).size > MAX_ARCHIVE_BYTES)
+      throw new CliError('archive-refused', file, archiveProblemMessage({ problem: 'archive-too-large' }))
+    return new Uint8Array(await readFile(file))
+  }
+  catch (error) {
+    if (error instanceof CliError)
+      throw error
+    throw new CliError(errorCode(error) === 'ENOENT' ? 'missing-file' : 'unreadable-file', file)
+  }
+}
+
 /** The folder of a deck file, its symbolic links resolved. */
 export function deckFolder(file: string): Promise<string> {
   return realpath(dirname(resolve(file)))
@@ -43,32 +62,23 @@ function isInside(folder: string, path: string): boolean {
   return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
 }
 
-/**
- * What the command line read of a local image: absent, outside the folder of
- * the deck, unreadable (not a file, or a file it has no right to read), or
- * read, with its weight, the accepted type its bytes show, and its bytes when
- * it weighs no more than `MAX_MEDIA_BYTES`.
- */
-export type ReadImage
-  = | { state: 'missing' }
-    | { state: 'outside' }
-    | { state: 'unreadable' }
-    | { state: 'read', bytes: number, type?: ImageType, data?: Uint8Array }
-
 const MISSING = new Set(['ENOENT', 'ENOTDIR'])
 
-const readFailure = (error: unknown): ReadImage => MISSING.has(errorCode(error)) ? { state: 'missing' } : { state: 'unreadable' }
+const readFailure = (error: unknown): LocalImageRead => MISSING.has(errorCode(error)) ? { state: 'missing' } : { state: 'unreadable' }
 
 /**
  * Reads the image at `path`, relative to `folder`, the folder of the deck
- * after `realpath`. The path is resolved by `realpath` and checked before the
+ * after `realpath`: absent, outside the folder, unreadable (not a file, or a
+ * file it has no right to read), or read, with its weight, the accepted type
+ * its bytes show, and its bytes when it weighs no more than `MAX_MEDIA_BYTES`.
+ * The path is resolved by `realpath` and checked before the
  * file opens, with `O_NOFOLLOW`, and `O_NONBLOCK` so that a named pipe does
  * not hold the command, where the platform defines them; the bytes are
  * read only when a second `realpath` gives a path inside the folder whose
  * file is the one the descriptor holds, by its device and its inode, and when
  * that file is a regular file.
  */
-export async function readImage(folder: string, path: string): Promise<ReadImage> {
+export async function readImage(folder: string, path: string): Promise<LocalImageRead> {
   let resolved: string
   try {
     resolved = await realpath(resolve(folder, path))
@@ -292,17 +302,6 @@ export async function writeAtomic(folder: string, name: string, bytes: Uint8Arra
 const STATE_FOLDER = '.vignettes'
 /** The state file, in the folder of the deck files. */
 export const STATE_FILE = join(STATE_FOLDER, 'state.json')
-
-const DigestSchema = z.string().refine(isDigest)
-
-/**
- * The base of a deck: the digest of the published version and of the draft
- * that the file was pulled or pushed from; `published` is null when the deck
- * had no published version, and `draft` absent when the file came from the
- * published version.
- */
-const BaseSchema = z.strictObject({ published: DigestSchema.nullable(), draft: DigestSchema.optional() })
-export type Base = z.infer<typeof BaseSchema>
 
 /** The state file: the base of each deck, by the origin of its instance, then its slug. */
 const StateSchema = z.strictObject({

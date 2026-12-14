@@ -1,5 +1,7 @@
+import type { ImageType } from '../media.ts'
+import type { LocalImageFact } from './check.ts'
 import type { ValueMention } from './mentions.ts'
-import { IMAGE_EXTENSIONS, isMediaName } from '../media.ts'
+import { IMAGE_EXTENSIONS, isMediaName, mediaName } from '../media.ts'
 import { attributeKey, urlKindOf } from './attributes.ts'
 import { componentKey, deckComponentNamed } from './components.ts'
 import { frontmatterKeyLines, frontmatterLineCount, splitFrontmatter } from './frontmatter.ts'
@@ -468,6 +470,45 @@ export function withImageSources(raw: string, names: ReadonlyMap<string, string>
   if (!frontmatterKept)
     return { text, unplaced: [...unplaced, ...replaced.filter(({ source }) => source.key).map(({ source }) => ({ ...source, placed: false }))], left }
   return { text, unplaced, left }
+}
+
+/** What a reader of a deck found at the path of a local image: a fact of `checkDeckFiles`, with the bytes of an image it read. */
+export type LocalImageRead = Exclude<LocalImageFact, { state: 'read' }> | { state: 'read', bytes: number, type?: ImageType, data?: Uint8Array }
+
+/** A local image that an instance accepts, with the name it is uploaded under. */
+export interface LocalImage {
+  /** Its path as the deck writes it, decoded. */
+  path: string
+  data: Uint8Array
+  type: ImageType
+  name: string
+}
+
+/** The local images of a deck, the text an instance receives, and the facts its check reads. */
+export interface LocalImages extends ReplacedImageSources {
+  images: LocalImage[]
+  /** What the reader found for each local source of the text, by its path, for `checkDeckFiles`. */
+  facts: Map<string, LocalImageFact>
+}
+
+/**
+ * Reads each local image source of a deck once, by its path, through `read`:
+ * a folder for the command line, the entries of an archive. Each image read
+ * with an accepted type takes its uploaded name, and the text replaces its
+ * sources by `/media/<name>` (`withImageSources`).
+ */
+export async function withLocalImages(raw: string, read: (path: string) => Promise<LocalImageRead>): Promise<LocalImages> {
+  const facts = new Map<string, LocalImageFact>()
+  const images: LocalImage[] = []
+  for (const { source } of deckImageSources(raw)) {
+    if (source.kind !== 'local' || facts.has(source.path))
+      continue
+    const found = await read(source.path)
+    facts.set(source.path, found.state === 'read' ? { state: 'read', bytes: found.bytes, ...(found.type && { type: found.type }) } : found)
+    if (found.state === 'read' && found.type && found.data)
+      images.push({ path: source.path, data: found.data, type: found.type, name: await mediaName(found.data, found.type) })
+  }
+  return { images, facts, ...withImageSources(raw, new Map(images.map(image => [image.path, image.name]))) }
 }
 
 /**

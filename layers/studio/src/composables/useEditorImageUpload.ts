@@ -2,11 +2,12 @@ import type { StudioEventData } from '#shared/telemetry/events'
 import type { Extension } from '@codemirror/state'
 import type { Ref } from 'vue'
 import { EditorView } from '@codemirror/view'
+import { mediaApi } from '../api'
 import { imageDirectiveInsertion } from '../utils/editor-commands'
 import { imageUploadFailure } from '../utils/image-upload-failure'
 
 /**
- * Image upload for the markdown editor: uploads to /api/media and inserts an
+ * Image upload for the markdown editor: uploads through `mediaApi` and inserts an
  * `::Image` directive at the caret (or the drop point). Paste, drop and the
  * toolbar's file chooser all go through `uploadImages`. Self-contained so the
  * editor page's setup stays about the document, not file I/O. `writable`
@@ -18,11 +19,7 @@ export function useEditorImageUpload(writable: Ref<boolean>, slug: string) {
   const { t, locale } = useI18n()
 
   async function uploadImage(file: File): Promise<string> {
-    const body = new FormData()
-    body.append('file', file)
-    // The server checks the upload against the actor's rights on this deck.
-    const res = await $fetch<{ src: string }>('/api/media', { method: 'POST', body, query: { deck: slug } })
-    return res.src
+    return (await mediaApi.upload($fetch, slug, file)).src
   }
 
   function imageFilesFrom(list: FileList | null | undefined): File[] {

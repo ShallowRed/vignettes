@@ -1,30 +1,36 @@
 <script setup lang="ts">
 import type { Project } from '#shared/projects'
-import type { DeckFileIssue } from '@vignettes/core/deck'
+import type { ArchiveProblem, DeckFileIssue } from '@vignettes/core/deck'
+import type { ArchiveImport, ImageNotSent } from '../composables/useDeckArchiveImport'
 import { slugifyDeck } from '#shared/presentations'
 import { folderChoices } from '#shared/projects'
 import { useMutation, useQuery } from '@pinia/colada'
-import { isDeckSlug, onlyTitleMissing, readDeckFile } from '@vignettes/core/deck'
+import { isArchiveProblem, isDeckSlug, MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, onlyTitleMissing, readDeckFile } from '@vignettes/core/deck'
 import { getDefaultTheme, knownThemes } from '@vignettes/core/theme'
 import { deckApi } from '../api'
 import { useCatalogCache } from '../composables/useCatalog'
+import { useDeckArchiveImport } from '../composables/useDeckArchiveImport'
 import { useDerivedSlug } from '../composables/useDerivedSlug'
 import { useFormModal } from '../composables/useFormModal'
 import { templatesQuery } from '../queries'
+import { imageUploadFailure } from '../utils/image-upload-failure'
 import { requestErrorMessage } from '../utils/request-error'
 
 // Create-deck modal: the deck is born in the database (draft status) and opens
 // in the editor. It starts from a template, with the title and theme typed here,
-// or from a Markdown file, whose frontmatter gives them. The slug follows the
-// title until the user types one (`useDerivedSlug`). `defaultProject`
+// or from a Markdown file, whose frontmatter gives them, or from the archive of
+// a deck and its images (`useDeckArchiveImport`), whose images go once the deck
+// exists. The slug follows the title until the user types one (`useDerivedSlug`). `defaultProject`
 // pre-selects a folder (folder-page create).
 const props = defineProps<{ projects?: Project[], defaultProject?: string }>()
 
 const open = defineModel<boolean>('open', { required: true })
 
-const { t, te } = useI18n()
+const { t, te, locale } = useI18n()
 const toast = useToast()
 const { invalidatePresentations } = useCatalogCache()
+
+const archiveImport = useDeckArchiveImport()
 
 // A non-empty sentinel marks "none" in the project select (reka-ui forbids an
 // empty-string SelectItem value); dropped at POST time.
@@ -39,6 +45,13 @@ const fileRaw = ref('')
 const fileIssues = ref<DeckFileIssue[]>([])
 const fileTitle = ref('')
 const fileTheme = ref<string | undefined>(undefined)
+// The archive the file holds, or the problem that refuses it.
+const archive = ref<ArchiveImport | null>(null)
+const archiveProblem = ref<ArchiveProblem | null>(null)
+// The deck created from an archive, while some of its images are not sent.
+const createdSlug = ref('')
+const notSent = ref<ImageNotSent[]>([])
+const sending = ref(false)
 // The slug the server refused as taken, shown on its field until it changes.
 const takenSlug = ref('')
 
@@ -49,6 +62,8 @@ const { state, errorMessage, runIfValid, onReset } = useFormModal(
 onReset(() => {
   file.value = null
   takenSlug.value = ''
+  createdSlug.value = ''
+  notSent.value = []
 })
 
 watch(templates, (ids) => {
@@ -81,9 +96,26 @@ watch(file, async (chosen) => {
   fileIssues.value = []
   fileTitle.value = ''
   fileTheme.value = undefined
+  archive.value = null
+  archiveProblem.value = null
   if (!chosen)
     return
-  fileRaw.value = await chosen.text()
+  if (/\.zip$/i.test(chosen.name)) {
+    const read = await archiveImport.read(chosen)
+    if (file.value !== chosen)
+      return
+    if (isArchiveProblem(read)) {
+      archiveProblem.value = read
+      return
+    }
+    archive.value = read
+    fileRaw.value = read.text
+    // The slug of an archive is the name of its deck file, whatever its front matter holds.
+    slug.value = read.slug
+  }
+  else {
+    fileRaw.value = await chosen.text()
+  }
   const reading = readDeckFile(fileRaw.value)
   if (!reading.valid) {
     fileIssues.value = reading.issues
@@ -103,7 +135,11 @@ function issuesMessage(issues: DeckFileIssue[]): string {
   return t('catalog.deckCreate.import.keysInvalid', { keys: keys.join(', ') }, keys.length)
 }
 
-const fileError = computed(() => fileIssues.value.length && !fileTitleMissing.value ? issuesMessage(fileIssues.value) : '')
+const fileError = computed(() => {
+  if (archiveProblem.value)
+    return t(`catalog.deckCreate.archive.${archiveProblem.value.problem}`, { name: 'name' in archiveProblem.value ? archiveProblem.value.name : '', megabytes: MAX_ARCHIVE_MEGABYTES, images: MAX_ARCHIVE_IMAGES })
+  return fileIssues.value.length && !fileTitleMissing.value ? issuesMessage(fileIssues.value) : ''
+})
 
 const slugValid = computed(() => state.slug === '' || isDeckSlug(state.slug))
 const slugError = computed(() => {
@@ -131,11 +167,12 @@ const { mutate: runCreate, isLoading: pending } = useMutation({
     ? { slug: state.slug, raw: fileRaw.value, ...(fileTitleMissing.value ? { title: title.value } : {}), ...project.value }
     : { slug: state.slug, title: title.value, template: state.start, ...project.value, ...(state.theme ? { theme: state.theme } : {}) }),
   async onSuccess() {
-    track('deck-created', { source: fromFile.value ? 'file' : 'template' })
-    open.value = false
-    toast.add({ title: t('catalog.deckCreate.created'), description: title.value, icon: 'i-lucide-file-plus-2', color: 'success' })
+    track('deck-created', { source: archive.value ? 'archive' : fromFile.value ? 'file' : 'template' })
     await invalidatePresentations()
-    await navigateTo(`/edit/${state.slug}`)
+    if (archive.value?.images.length)
+      await sendImages(state.slug, archive.value.images)
+    else
+      await openCreated(state.slug)
   },
   onError(e: any) {
     if (e?.statusCode === 409) {
@@ -149,9 +186,41 @@ const { mutate: runCreate, isLoading: pending } = useMutation({
   },
 })
 
+async function openCreated(slug: string) {
+  open.value = false
+  toast.add({ title: t('catalog.deckCreate.created'), description: title.value, icon: 'i-lucide-file-plus-2', color: 'success' })
+  await navigateTo(`/edit/${slug}`)
+}
+
+// The images of an archive go once its deck exists; the window stays open on
+// those the instance did not store, which can be sent again.
+async function sendImages(slug: string, images: ImageNotSent['image'][]) {
+  sending.value = true
+  let failed: ImageNotSent[]
+  try {
+    failed = await archiveImport.upload(slug, images)
+  }
+  finally {
+    sending.value = false
+  }
+  if (!failed.length)
+    return openCreated(slug)
+  createdSlug.value = slug
+  notSent.value = failed
+}
+
+function notSentReason({ file, error }: ImageNotSent) {
+  if (error === undefined)
+    return t('catalog.deckCreate.archive.nameDiffers')
+  const failure = imageUploadFailure(error, file, t, locale.value)
+  return failure.description ?? failure.title
+}
+
 // What the form still needs before it can be sent; the fields that hold an
 // error show it.
 const blockedReason = computed(() => {
+  if (fromFile.value && archiveProblem.value)
+    return t('catalog.form.missing.fileInvalid')
   if (fromFile.value && !fileRaw.value)
     return t('catalog.form.missing.file')
   if (fromFile.value && fileIssues.value.length > 0 && !fileTitleMissing.value)
@@ -179,7 +248,33 @@ function submit() {
     :description="t('catalog.deckCreate.description')"
   >
     <template #body>
+      <div
+        v-if="createdSlug"
+        class="flex flex-col gap-3"
+      >
+        <UAlert
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-image-off"
+          :title="t('catalog.deckCreate.archive.notSent', { count: notSent.length }, notSent.length)"
+          :description="t('catalog.deckCreate.archive.notSentHelp')"
+        />
+        <ul class="flex flex-col gap-2 text-sm">
+          <li
+            v-for="item in notSent"
+            :key="item.image.name"
+          >
+            <p class="break-all">
+              {{ item.image.path }}
+            </p>
+            <p class="text-muted">
+              {{ notSentReason(item) }}
+            </p>
+          </li>
+        </ul>
+      </div>
       <form
+        v-else
         class="flex flex-col gap-4"
         @submit.prevent="submit"
       >
@@ -199,7 +294,7 @@ function submit() {
         >
           <UFileUpload
             v-model="file"
-            accept=".md,.markdown"
+            accept=".md,.markdown,.zip"
             layout="list"
             position="inside"
             icon="i-lucide-file-text"
@@ -277,10 +372,29 @@ function submit() {
     </template>
 
     <template #footer>
+      <div
+        v-if="createdSlug"
+        class="flex flex-wrap justify-end gap-2 w-full"
+      >
+        <UButton
+          :label="t('catalog.deckCreate.archive.openDeck')"
+          color="neutral"
+          variant="ghost"
+          :disabled="sending"
+          @click="openCreated(createdSlug)"
+        />
+        <UButton
+          :label="t('catalog.deckCreate.archive.sendAgain')"
+          icon="i-lucide-refresh-cw"
+          :loading="sending"
+          @click="sendImages(createdSlug, notSent.map(item => item.image))"
+        />
+      </div>
       <FormModalFooter
+        v-else
         :label="t('catalog.deckCreate.submit')"
         icon="i-lucide-file-plus-2"
-        :loading="pending"
+        :loading="pending || sending"
         :blocked-reason="blockedReason"
         @cancel="close"
         @submit="submit"

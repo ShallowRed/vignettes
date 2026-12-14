@@ -47,11 +47,26 @@ const STUDIO_FOR_SITE = {
   message: 'The site reads three script modules of the studio layer: utils/ui-themes.ts, utils/page-view.ts and components/VignettesIcon.vue. Move a module both use to a package of packages/.',
 }
 
+// The zip libraries: fflate reads and writes the archive of a deck, jszip the
+// PowerPoint file.
+const ARCHIVE_ZIP = {
+  name: withSubpaths(['fflate']),
+  message: 'fflate is read in packages/archive/src: read or write the archive of a deck through @vignettes/archive.',
+}
+const PPTX_ZIP = {
+  name: withSubpaths(['jszip']),
+  message: 'jszip is read in packages/pptx/src, for the PowerPoint file: read or write the archive of a deck through @vignettes/archive.',
+}
+const ZIP_LIBRARIES = [ARCHIVE_ZIP, PPTX_ZIP]
+// The tests of the PowerPoint export open the file it writes.
+const PPTX_ZIP_TESTS = ['test/unit/pptx-write.test.ts', 'test/unit/pptx-forms.test.ts', 'test/e2e/origins.e2e.ts']
+
 const DOMAIN_IO = [
   MDC_READER,
   DATABASE_DRIVER,
   ERROR_TRACKING_SDK,
   STRUCTURED_YJS_BINDING,
+  ...ZIP_LIBRARIES,
   { name: [repo('./layers/studio/server/**'), repo('./layers/studio/src/**')], message: 'shared/ is the domain the client and the server share: they import it, and it imports neither.' },
   { name: ['#*', '#*/**', '~/**', '~~/**', '@/**'], message: 'shared/ imports its own files by relative path: an alias can reach outside it.' },
   { name: withSubpaths(['h3']), message: 'shared/ is the framework-free domain: move request handling to server/utils/.' },
@@ -132,9 +147,12 @@ const PROCESS_ENV = {
   message: 'Configuration is read in an entry point (nuxt.config.ts, server plugins, scripts) and passed as an argument.',
 }
 
-// The PowerPoint writer runs in the browser and in Node, and reaches no resource itself.
-const PPTX_BROWSER_GLOBALS = ['fetch', 'XMLHttpRequest', 'document', 'window', 'Image', 'navigator']
+// The globals of the browser that the PowerPoint writer and the archive of a deck leave to their hosts.
+const BROWSER_GLOBALS = ['fetch', 'XMLHttpRequest', 'document', 'window', 'Image', 'navigator']
 const PPTX_WRITER_MESSAGE = '@vignettes/pptx writes a PPTX from the slides of a deck: it imports @vignettes/core, pptxgenjs, jszip and pptx-embed-fonts. Image and font loading, the DOM and the download belong to packages/nuxt/src/runtime/utils/pptx-export.ts.'
+
+// The archive of a deck runs in the browser and in Node, and reaches no resource itself.
+const ARCHIVE_MESSAGE = '@vignettes/archive reads and writes the zip of a deck: it imports @vignettes/core and fflate. Reading the file and the download belong to the command line and the studio.'
 
 // The command line: each resource has one module of packages/cli/src, and a
 // block per module lifts the rule of its own resource.
@@ -150,7 +168,7 @@ const CLI_ENV_MESSAGE = 'packages/cli/src/cli.ts reads the environment and passe
 const CLI_OUTPUT_MESSAGE = 'packages/cli/src/output.ts writes the standard output and sets the exit code.'
 const CLI_KEYRING_MESSAGE = 'packages/cli/src/storage.ts loads @napi-rs/keyring, with import() when a command needs a secret, so that check runs without it.'
 const CLI_FETCH_MESSAGE = 'packages/cli/src/remote.ts calls the instances and the addresses of the checks.'
-const CLI_FILES_MESSAGE = 'packages/cli/src/files.ts reads the deck files and the images, writes the pulled files, and reads and writes the state file.'
+const CLI_FILES_MESSAGE = 'packages/cli/src/files.ts reads the deck files, the archives and the images, writes the pulled files, and reads and writes the state file.'
 
 function cliBoundaries(home) {
   return {
@@ -161,8 +179,8 @@ function cliBoundaries(home) {
       // storage.ts keeps config.json and credentials.json.
       ...(home === 'files' || home === 'storage' ? [] : [{ name: ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'], message: CLI_FILES_MESSAGE }]),
       {
-        name: ['**', ...['@vignettes/core/**', '@vignettes/charts/extension', '@vignettes/schemas/components', '@vignettes/storybook/extension', 'zod', 'node:*', 'node:*/**', '@clack/prompts', '@napi-rs/keyring', repo('./packages/cli/**')].map(name => `!${name}`)],
-        message: '@vignettes/cli imports @vignettes/core, @vignettes/charts/extension, @vignettes/schemas/components, @vignettes/storybook/extension, zod, the node: modules and its own files.',
+        name: ['**', ...['@vignettes/core/**', '@vignettes/archive', '@vignettes/charts/extension', '@vignettes/schemas/components', '@vignettes/storybook/extension', 'zod', 'node:*', 'node:*/**', '@clack/prompts', '@napi-rs/keyring', repo('./packages/cli/**')].map(name => `!${name}`)],
+        message: '@vignettes/cli imports @vignettes/core, @vignettes/archive, @vignettes/charts/extension, @vignettes/schemas/components, @vignettes/storybook/extension, zod, the node: modules and its own files.',
       },
     ]],
     // node/no-restricted-import has no importNames: the names of node:process stay here.
@@ -235,38 +253,48 @@ export default antfu({
   files: ['**/*.{js,ts,vue}'],
   ignores: [...MDC_HOME, ...DRIVER_HOME],
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING]],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES]],
   },
 }, ...EXTENSION_PACKAGES.map(own => ({
   files: [`packages/${own}/src/**`],
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, extensionPackage(own)]],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, extensionPackage(own)]],
   },
 })), ...[['storybook', STORYBOOK_PURE], ['charts', CHARTS_PURE]].map(([own, pure]) => ({
   files: pure.files,
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, extensionPackage(own), pure.rule]],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, extensionPackage(own), pure.rule]],
   },
 })), {
   files: SDK_HOME,
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, STRUCTURED_YJS_BINDING]],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES]],
   },
 }, {
   files: DRIVER_HOME,
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING]],
+    'node/no-restricted-import': ['error', [MDC_READER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES]],
   },
 }, {
   files: MDC_HOME,
   ignores: DRIVER_TESTS,
   rules: {
-    'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING]],
+    'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES]],
+  },
+}, {
+  files: DRIVER_TESTS,
+  rules: {
+    'node/no-restricted-import': ['error', [ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES]],
+  },
+}, {
+  files: PPTX_ZIP_TESTS,
+  rules: {
+    'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ARCHIVE_ZIP]],
   },
 }, {
   files: ['packages/nuxt/**'],
   rules: {
-    'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, RENDER_MODULE]],
+    'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, RENDER_MODULE]],
   },
 }, {
   files: ['layers/studio/server/**'],
@@ -301,8 +329,18 @@ export default antfu({
       name: ['**', ...[...withSubpaths(['@vignettes/core']), 'pptxgenjs', 'jszip', 'pptx-embed-fonts', repo('./packages/pptx/src/**')].map(name => `!${name}`)],
       message: PPTX_WRITER_MESSAGE,
     }]],
-    'no-restricted-globals': ['error', ...PPTX_BROWSER_GLOBALS.map(name => ({ name, message: PPTX_WRITER_MESSAGE }))],
-    'no-restricted-properties': ['error', PROCESS_ENV, ...PPTX_BROWSER_GLOBALS.map(property => ({ object: 'globalThis', property, message: PPTX_WRITER_MESSAGE }))],
+    'no-restricted-globals': ['error', ...BROWSER_GLOBALS.map(name => ({ name, message: PPTX_WRITER_MESSAGE }))],
+    'no-restricted-properties': ['error', PROCESS_ENV, ...BROWSER_GLOBALS.map(property => ({ object: 'globalThis', property, message: PPTX_WRITER_MESSAGE }))],
+  },
+}, {
+  files: ['packages/archive/src/**'],
+  rules: {
+    'node/no-restricted-import': ['error', [{
+      name: ['**', ...[...withSubpaths(['@vignettes/core']), ...withSubpaths(['fflate']), repo('./packages/archive/src/**')].map(name => `!${name}`)],
+      message: ARCHIVE_MESSAGE,
+    }]],
+    'no-restricted-globals': ['error', ...BROWSER_GLOBALS.map(name => ({ name, message: ARCHIVE_MESSAGE }))],
+    'no-restricted-properties': ['error', PROCESS_ENV, ...BROWSER_GLOBALS.map(property => ({ object: 'globalThis', property, message: ARCHIVE_MESSAGE }))],
   },
 }, {
   files: ['layers/studio/shared/**'],
@@ -320,7 +358,7 @@ export default antfu({
 }, {
   files: SITE_HOME,
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, STUDIO_FOR_SITE]],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, STUDIO_FOR_SITE]],
   },
 }, {
   files: ['packages/cli/src/**'],
