@@ -12,10 +12,10 @@ import { signInAsEditor, STUDIO } from './fixtures/servers.ts'
 const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'))
 
 /** The archive of a deck of one image, under a slug of its own: a server kept between two runs holds the decks of the earlier run. */
-async function archive() {
+async function archive(frontmatter = true) {
   const slug = `archive-${randomBytes(3).toString('hex')}`
   const name = await mediaName(PNG, 'image/png')
-  const raw = `---\ntitle: Archive ${slug}\n---\n\n# One image\n\n![One pixel](/media/${name})\n`
+  const raw = `${frontmatter ? `---\ntitle: Archive ${slug}\n---\n\n` : ''}# One image\n\n![One pixel](/media/${name})\n`
   return { slug, name, buffer: Buffer.from(writeDeckArchive(deckArchiveEntries({ slug, raw, images: [{ name, data: PNG }] }))) }
 }
 
@@ -38,6 +38,13 @@ test('an archive opened in the creation window creates its deck, whose image sho
   const image = page.locator(`.reveal img[src="/media/${file.name}"]`).first()
   await expect(image).toBeVisible()
   expect(await image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(1)
+})
+
+test('an archive whose deck has no title keeps its slug as the address when a title is typed', async ({ page }) => {
+  const file = await archive(false)
+  const modal = await openArchive(page, file)
+  await modal.getByRole('textbox', { name: 'Title' }).fill('Typed title')
+  await expect(modal.getByRole('textbox', { name: /address/i })).toHaveValue(file.slug)
 })
 
 test('an image the instance refuses keeps the window open, and sending it again opens the deck', async ({ page }) => {

@@ -10,10 +10,11 @@ export interface ArchiveImport {
   images: LocalImage[]
 }
 
-/** An image of the archive that the instance did not store, with the error of its upload. */
+/** An image of the archive that the instance did not store, with the file sent and the error of its upload; no error when the instance stored it under another name. */
 export interface ImageNotSent {
   image: LocalImage
-  error: unknown
+  file: File
+  error?: unknown
 }
 
 /**
@@ -42,14 +43,14 @@ export function useDeckArchiveImport() {
   async function upload(slug: string, images: readonly LocalImage[]): Promise<ImageNotSent[]> {
     const notSent: ImageNotSent[] = []
     for (const image of images) {
+      const file = new File([image.data as Uint8Array<ArrayBuffer>], image.name, { type: image.type })
       try {
-        const file = new File([image.data as Uint8Array<ArrayBuffer>], image.name, { type: image.type })
         const { src } = await mediaApi.upload($fetch, slug, file)
         if (src !== `/media/${image.name}`)
-          notSent.push({ image, error: new Error(`The instance stored the image under ${src}.`) })
+          notSent.push({ image, file })
       }
       catch (error) {
-        notSent.push({ image, error })
+        notSent.push({ image, file, error })
       }
     }
     return notSent

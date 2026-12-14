@@ -142,13 +142,13 @@
         "yamlInvalid": "The front matter of the file is unreadable: write one key per line, as key: value, and put a value that holds “:” between quotes."
       },
       "archive": {
-        "archive-too-large": "The archive is over 100 MiB, or its files are once decompressed: remove images from the presentation.",
+        "archive-too-large": "The archive, or the sum of its decompressed files, is over 100 MiB: remove images from the presentation.",
         "archive-unreadable": "This file is not a readable .zip archive: download or create the archive again.",
         "too-many-images": "The archive holds more than 300 images: remove images from the presentation.",
-        "entry-too-large": "The file “{name}” of the archive is too large: an image weighs 10 MiB at most.",
+        "entry-too-large": "The file “{name}” of the archive is too large once decompressed: reduce it.",
         "unsafe-name": "The name “{name}” in the archive is refused: create the archive again with a compression tool.",
         "duplicate-entry": "The archive holds “{name}” twice: create it again.",
-        "unknown-entry": "The archive holds “{name}”, while it holds only the .md presentation, vignettes.json and the images of media/: remove that file.",
+        "unknown-entry": "The archive holds “{name}”: an archive holds the .md presentation, vignettes.json and the images of media/. Remove that file.",
         "two-decks": "The archive holds a second presentation, “{name}”: keep one .md file.",
         "invalid-slug": "The name “{name}” cannot give the address of the presentation: rename the file with letters, digits, dashes and underscores.",
         "no-deck": "The archive holds no .md file at its root.",
@@ -161,7 +161,8 @@
         "notSent": "The presentation is created, but an image was not sent. | The presentation is created, but an image was not sent. | The presentation is created, but {count} images were not sent.",
         "notSentHelp": "Send them again, or open the presentation: its list of problems names the missing images.",
         "sendAgain": "Send the images again",
-        "openDeck": "Open the presentation"
+        "openDeck": "Open the presentation",
+        "nameDiffers": "The studio stored the image under another name: open the presentation and add the image from the editor."
       }
     },
     "form": {

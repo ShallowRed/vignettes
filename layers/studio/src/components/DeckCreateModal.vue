@@ -110,6 +110,8 @@ watch(file, async (chosen) => {
     }
     archive.value = read
     fileRaw.value = read.text
+    // The slug of an archive is the name of its deck file, whatever its front matter holds.
+    slug.value = read.slug
   }
   else {
     fileRaw.value = await chosen.text()
@@ -121,9 +123,6 @@ watch(file, async (chosen) => {
   }
   fileTitle.value = reading.meta.title
   fileTheme.value = reading.meta.theme
-  // The slug of an archive is the name of its deck file.
-  if (archive.value)
-    slug.value = archive.value.slug
 })
 
 function issuesMessage(issues: DeckFileIssue[]): string {
@@ -210,8 +209,10 @@ async function sendImages(slug: string, images: ImageNotSent['image'][]) {
   notSent.value = failed
 }
 
-function notSentReason({ image, error }: ImageNotSent) {
-  const failure = imageUploadFailure(error, new File([image.data as Uint8Array<ArrayBuffer>], image.path, { type: image.type }), t, locale.value)
+function notSentReason({ file, error }: ImageNotSent) {
+  if (error === undefined)
+    return t('catalog.deckCreate.archive.nameDiffers')
+  const failure = imageUploadFailure(error, file, t, locale.value)
   return failure.description ?? failure.title
 }
 

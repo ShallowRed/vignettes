@@ -142,13 +142,13 @@
         "yamlInvalid": "L'en-tête du fichier est illisible : écrivez une clé par ligne, sous la forme clé: valeur, et mettez entre guillemets une valeur qui contient « : »."
       },
       "archive": {
-        "archive-too-large": "L'archive dépasse 100 Mio, ou ses fichiers décompressés aussi : retirez des images de la présentation.",
+        "archive-too-large": "L'archive, ou la somme de ses fichiers décompressés, dépasse 100 Mio : retirez des images de la présentation.",
         "archive-unreadable": "Ce fichier n'est pas une archive .zip lisible : téléchargez ou créez l'archive de nouveau.",
         "too-many-images": "L'archive contient plus de 300 images : retirez des images de la présentation.",
-        "entry-too-large": "Le fichier « {name} » de l'archive est trop lourd : une image pèse 10 Mio au plus.",
+        "entry-too-large": "Le fichier « {name} » de l'archive est trop lourd une fois décompressé : réduisez-le.",
         "unsafe-name": "Le nom « {name} » de l'archive est refusé : créez l'archive de nouveau avec un outil de compression.",
         "duplicate-entry": "L'archive contient deux fois « {name} » : créez-la de nouveau.",
-        "unknown-entry": "L'archive contient « {name} », alors qu'elle ne contient que la présentation .md, vignettes.json et les images de media/ : retirez ce fichier.",
+        "unknown-entry": "L'archive contient « {name} » : une archive contient la présentation .md, vignettes.json et les images de media/. Retirez ce fichier.",
         "two-decks": "L'archive contient une seconde présentation, « {name} » : gardez un seul fichier .md.",
         "invalid-slug": "Le nom « {name} » ne peut pas donner l'adresse de la présentation : renommez le fichier avec des lettres, des chiffres, des tirets et des underscores.",
         "no-deck": "L'archive ne contient pas de fichier .md à sa racine.",
@@ -161,7 +161,8 @@
         "notSent": "La présentation est créée, mais une image n'a pas été envoyée. | La présentation est créée, mais une image n'a pas été envoyée. | La présentation est créée, mais {count} images n'ont pas été envoyées.",
         "notSentHelp": "Renvoyez-les, ou ouvrez la présentation : sa liste des problèmes signale les images manquantes.",
         "sendAgain": "Renvoyer les images",
-        "openDeck": "Ouvrir la présentation"
+        "openDeck": "Ouvrir la présentation",
+        "nameDiffers": "Le studio a rangé l'image sous un autre nom : ouvrez la présentation et ajoutez l'image depuis l'éditeur."
       }
     },
     "form": {
