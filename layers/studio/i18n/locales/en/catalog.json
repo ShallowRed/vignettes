@@ -28,7 +28,7 @@
       "archive": {
         "tooLarge": "The presentation is over {megabytes} MiB or {images} images: the download gives its .md file.",
         "noImage": "No image of the presentation could be downloaded: the download gives its .md file.",
-        "imagesMissing": "An image could not be downloaded: the archive cites it by its address on the studio. | An image could not be downloaded: the archive cites it by its address on the studio. | {count} images could not be downloaded: the archive cites them by their address on the studio."
+        "imagesMissing": "An image could not go into the archive: the archive cites it by its address on the studio. | An image could not go into the archive: the archive cites it by its address on the studio. | {count} images could not go into the archive: the archive cites them by their address on the studio."
       }
     },
     "lifecycle": {

@@ -17,8 +17,9 @@ import { isDeckSlug, MAX_DECK_LENGTH } from './source.ts'
 export const ARCHIVE_FORMAT = 1
 /** The description of an archive, at its root. */
 export const ARCHIVE_DESCRIPTION = 'vignettes.json'
+export const MAX_ARCHIVE_MEGABYTES = 100
 /** The largest archive file, and the largest sum of the bytes its entries decompress to. */
-export const MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
+export const MAX_ARCHIVE_BYTES = MAX_ARCHIVE_MEGABYTES * 1024 * 1024
 /** The most images an archive holds. */
 export const MAX_ARCHIVE_IMAGES = 300
 /** The largest deck file of an archive, in bytes: a UTF-8 character takes four at most. */

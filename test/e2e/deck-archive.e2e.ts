@@ -83,7 +83,7 @@ async function download(page: Page, button: Locator) {
   return { name: file.suggestedFilename(), archive }
 }
 
-/** The text and the digests the instance holds for a deck, as `vignettes push` reads them. */
+/** The draft and the published version the instance holds for a deck, as `vignettes push` reads them. */
 function deckSource(page: Page, slug: string) {
   return page.evaluate(slug => fetch(`/api/presentations/${slug}?draft`).then(response => response.json()), slug) as Promise<{ content: string, publishedRaw: string | null }>
 }
@@ -148,7 +148,7 @@ test('a deck none of whose images answers downloads as its .md file, and says so
   const { name, archive: read } = await download(page, page.getByRole('button', { name: 'Download', exact: true }))
   expect(name).toBe(`${file.slug}-draft.md`)
   expect(read).toBeUndefined()
-  await expect(page.getByText('No image of the presentation could be downloaded')).toBeVisible()
+  await expect(page.getByLabel('Notifications (F8)').getByText('No image of the presentation could be downloaded')).toBeVisible()
 })
 
 test('a deck without images downloads as its .md file', async ({ page }) => {

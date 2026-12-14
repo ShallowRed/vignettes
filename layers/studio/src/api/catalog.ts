@@ -11,6 +11,7 @@ export const catalogApi = {
   listPresentations: (fetch: Fetcher) => fetch<PresentationListItem[]>('/api/presentations'),
   listProjects: (fetch: Fetcher) => fetch<Project[]>('/api/projects'),
   listTemplates: (fetch: Fetcher) => fetch<string[]>('/api/templates'),
-  deckMarkdown: (fetch: Fetcher, slug: string, version: 'published' | 'draft') =>
-    fetch<string>(`/api/presentations/${slug}/markdown`, { query: version === 'draft' ? { draft: '' } : {}, responseType: 'text' }),
+  /** The text of the published version of a deck, which every reader of the deck may download. */
+  deckMarkdown: (fetch: Fetcher, slug: string) =>
+    fetch<string>(`/api/presentations/${slug}/markdown`, { responseType: 'text' }),
 }

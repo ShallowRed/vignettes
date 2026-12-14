@@ -28,7 +28,7 @@
       "archive": {
         "tooLarge": "La présentation dépasse {megabytes} Mio ou {images} images : le téléchargement donne son fichier .md.",
         "noImage": "Aucune image de la présentation n'a pu être téléchargée : le téléchargement donne son fichier .md.",
-        "imagesMissing": "Une image n'a pas pu être téléchargée : l'archive la cite par son adresse sur le studio. | Une image n'a pas pu être téléchargée : l'archive la cite par son adresse sur le studio. | {count} images n'ont pas pu être téléchargées : l'archive les cite par leur adresse sur le studio."
+        "imagesMissing": "Une image n'a pas pu être mise dans l'archive : l'archive la cite par son adresse sur le studio. | Une image n'a pas pu être mise dans l'archive : l'archive la cite par son adresse sur le studio. | {count} images n'ont pas pu être mises dans l'archive : l'archive les cite par leur adresse sur le studio."
       }
     },
     "lifecycle": {

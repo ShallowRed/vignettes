@@ -3,7 +3,7 @@ import type { LifecycleRefusal } from '@vignettes/core/lifecycle-refusals'
 import type { LifecycleChange } from './api.ts'
 import type { PushAction, PushProblemCode } from './push-plan.ts'
 import { basename, join } from 'node:path'
-import { inLanguage, LEGACY_FORMS, MAX_ARCHIVE_BYTES, MAX_ARCHIVE_IMAGES, MAX_DECK_LENGTH, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
+import { inLanguage, LEGACY_FORMS, MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, MAX_DECK_LENGTH, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
 import { IMAGE_FORMAT_NAMES, MAX_MEDIA_MEGABYTES } from '@vignettes/core/media'
 
 type Problem<Check extends DeckProblem['check']> = Extract<DeckProblem, { check: Check }>
@@ -444,7 +444,7 @@ export class CliError extends Error {
 export function archiveProblemMessage(archive: ArchiveProblem): string {
   switch (archive.problem) {
     case 'archive-too-large':
-      return `it holds more than ${MAX_ARCHIVE_BYTES / 1024 / 1024} MiB, or its entries decompress to more. Remove images from the deck.`
+      return `it holds more than ${MAX_ARCHIVE_MEGABYTES} MiB, or its entries decompress to more. Remove images from the deck.`
     case 'archive-unreadable':
       return 'it is no zip file, or a truncated or damaged one. Download or write the archive again.'
     case 'too-many-images':

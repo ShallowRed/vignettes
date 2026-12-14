@@ -1,6 +1,6 @@
 import type { DeckDraftSource } from '#shared/presentations'
 import type { Base } from '@vignettes/core/digest'
-import { deckArchiveEntries, MAX_ARCHIVE_BYTES, MAX_ARCHIVE_IMAGES, pulledImageNames } from '@vignettes/core/deck'
+import { deckArchiveEntries, MAX_ARCHIVE_BYTES, MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, pulledImageNames } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
 import { isImageNamed, MAX_MEDIA_BYTES } from '@vignettes/core/media'
 import { saveFile } from '@vignettes/nuxt/save-file'
@@ -22,7 +22,7 @@ export function useDeckDownload() {
 
   const warn = (title: string) => toast.add({ title, icon: 'i-lucide-triangle-alert', color: 'warning' })
   const tooLarge = (name: string, raw: string) => {
-    warn(t('catalog.deck.archive.tooLarge', { megabytes: MAX_ARCHIVE_BYTES / 1024 / 1024, images: MAX_ARCHIVE_IMAGES }))
+    warn(t('catalog.deck.archive.tooLarge', { megabytes: MAX_ARCHIVE_MEGABYTES, images: MAX_ARCHIVE_IMAGES }))
     saveTextFile(`${name}.md`, raw, 'text/markdown')
   }
 
@@ -79,7 +79,7 @@ export function useDeckDownload() {
 
   /** The published version, as a reader of the deck downloads it: its archive comes from that version alone. */
   const downloadPublished = (slug: string) => run(async () => {
-    const raw = await catalogApi.deckMarkdown($fetch, slug, 'published')
+    const raw = await catalogApi.deckMarkdown($fetch, slug)
     await save(slug, slug, raw, async () => ({ published: await textDigest(raw) }))
   })
 
