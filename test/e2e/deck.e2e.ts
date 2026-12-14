@@ -436,3 +436,13 @@ test('a code block of each language takes the classes of its roles alike on the 
   await expect(page.locator('.reveal .slides section.present').getByRole('heading', { name: 'Un bloc de chaque langage' })).toBeVisible()
   expect(await markup(page)).toEqual(onDeckPage)
 })
+
+test('a Markdown image of a deck draws its address in an img element', async ({ page }) => {
+  await page.goto('/slides/images#/1')
+  const image = page.locator('.reveal .slides section.present img')
+  await expect(image).toHaveJSProperty('complete', true)
+  expect(await image.evaluate(img => [img.outerHTML, (img as HTMLImageElement).naturalWidth > 0])).toEqual([
+    '<img src="/images/placeholder.svg" alt="Image de substitution">',
+    true,
+  ])
+})
