@@ -13,8 +13,8 @@ import { attributeChange, componentAt } from './editor-properties'
 /** The theme whose family draws the pictograms. */
 const SYMBOL_THEME = 'dsfr'
 
-const ICON_PREFIX = 'ri:'
 const ICON_COLLECTION = 'ri'
+const ICON_PREFIX = `${ICON_COLLECTION}:`
 
 export interface SymbolOption {
   /** The name written after the prefix: `home-line`, `digital/coding`. */
