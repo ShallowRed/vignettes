@@ -4,7 +4,7 @@ date: 2026-12-14
 decision-makers: Lucas Poulain
 ---
 
-# 0032 A theme names the icon collections that the common components draw in its decks
+# 0033 A theme names the icon collections that the common components draw in its decks
 
 ## Context and problem
 

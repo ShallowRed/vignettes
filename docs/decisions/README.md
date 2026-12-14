@@ -34,4 +34,4 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0029](0029-subfolders-for-navigation.md) A folder holds subfolders for navigation, on two levels, and grants stay on the top-level folder.
 - [0030](0030-every-public-deck-in-the-public-catalog.md) Every public deck is in the public catalog.
 - [0031](0031-yaml-head-past-three-attributes.md) The editor writes a YAML head past three attributes.
-- [0032](0032-a-theme-names-its-icon-collections.md) A theme names the icon collections that the common components draw in its decks.
+- [0033](0033-a-theme-names-its-icon-collections.md) A theme names the icon collections that the common components draw in its decks.
