@@ -3,13 +3,13 @@ import type { HistoryEntry } from '#shared/presentations'
 import type { HistoryRef } from '../api'
 import { useMutation, useQuery } from '@pinia/colada'
 import { historyApi } from '../api'
+import { useDeckDownload } from '../composables/useDeckDownload'
 import { useSnapshotCapture } from '../composables/useSnapshotCapture'
 import { historyEntryQuery, historyQuery } from '../queries'
 import { changedLines } from '../utils/changed-lines'
 import { diffStructure } from '../utils/diff-skeleton'
 import { historyRows } from '../utils/history-rows'
 import { requestErrorMessage } from '../utils/request-error'
-import { saveTextFile } from '../utils/save-file'
 
 /**
  * The history of a deck: the draft, then the published versions and the
@@ -110,15 +110,16 @@ function loaded(data: { kind: string, id: number, raw: string } | undefined, ref
 }
 const to = computed(() => selected.value === 'draft' ? props.draft : loaded(targetQ.data.value, targetRef.value))
 const from = computed(() => baseRef.value === null ? to.value : loaded(baseQ.data.value, baseRef.value))
-// The selected text as a Markdown file, named after the draft or the date of the entry.
+// The selected text, as its archive or its Markdown file, named after the draft or the date of the entry.
+const { downloadText } = useDeckDownload()
 function download() {
   if (to.value === null)
     return
   const entry = selectedEntry.value
   const name = entry
-    ? `${props.slug}-${entry.kind === 'version' ? 'version' : 'snapshot'}-${new Date(entry.at).toISOString().slice(0, 10)}.md`
+    ? `${props.slug}-${entry.kind === 'version' ? 'version' : 'snapshot'}-${new Date(entry.at).toISOString().slice(0, 10)}`
     : t('catalog.deck.draftFileName', { slug: props.slug })
-  saveTextFile(name, to.value, 'text/markdown')
+  downloadText(name, props.slug, to.value, !entry)
 }
 const firstEntry = computed(() => selected.value !== 'draft' && selected.value !== null && baseRef.value === null)
 

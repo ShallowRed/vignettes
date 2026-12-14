@@ -142,7 +142,7 @@
       "snapshotFailed": "Échec de la capture",
       "confirmTitle": "Remplacer le brouillon par ce texte ?",
       "confirmDescription": "Le brouillon actuel reste dans l'historique comme instantané.",
-      "download": "Télécharger (.md)",
+      "download": "Télécharger",
       "version": "Version {version}"
     },
     "diff": {

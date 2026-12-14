@@ -20,11 +20,16 @@
       "createVariant": "Créer une variante…",
       "newEdition": "Nouvelle édition…",
       "delete": "Mettre à la corbeille…",
-      "downloadPublished": "Télécharger la version publiée (.md)",
-      "downloadDraft": "Télécharger le brouillon (.md)",
-      "draftFileName": "{slug}-brouillon.md",
+      "downloadPublished": "Télécharger la version publiée",
+      "downloadDraft": "Télécharger le brouillon",
+      "draftFileName": "{slug}-brouillon",
       "downloadFailed": "Le téléchargement a échoué",
-      "actionsLabel": "Actions de « {title} »"
+      "actionsLabel": "Actions de « {title} »",
+      "archive": {
+        "tooLarge": "La présentation dépasse {megabytes} Mio ou {images} images : le téléchargement donne son fichier .md.",
+        "noImage": "Aucune image de la présentation n'a pu être téléchargée : le téléchargement donne son fichier .md.",
+        "imagesMissing": "Une image n'a pas pu être mise dans l'archive : l'archive la cite par son adresse sur le studio. | Une image n'a pas pu être mise dans l'archive : l'archive la cite par son adresse sur le studio. | {count} images n'ont pas pu être mises dans l'archive : l'archive les cite par leur adresse sur le studio."
+      }
     },
     "lifecycle": {
       "freeze": {
@@ -127,12 +132,12 @@
           "description": "Titres, colonnes, citation, image et notes, expliqués sur les diapositives."
         },
         "file": {
-          "label": "Fichier Markdown",
-          "description": "Un fichier .md écrit ailleurs ou exporté."
+          "label": "Fichier Markdown ou archive",
+          "description": "Un fichier .md écrit ailleurs ou exporté, ou l'archive .zip d'une présentation et de ses images."
         }
       },
       "import": {
-        "dropLabel": "Déposez un fichier .md",
+        "dropLabel": "Déposez un fichier .md ou .zip",
         "dropDescription": "ou cliquez pour le choisir. Son en-tête donne le titre et le thème.",
         "fromFile": "Lu dans l'en-tête du fichier.",
         "titleTyped": "Écrivez le titre : il sera ajouté à l'en-tête du fichier.",
@@ -140,6 +145,29 @@
         "titleMissing": "L'en-tête du fichier ne donne pas de titre : ajoutez la clé title.",
         "keysInvalid": "L'en-tête du fichier a une valeur refusée pour la clé {keys}. | L'en-tête du fichier a une valeur refusée pour la clé {keys}. | L'en-tête du fichier a des valeurs refusées pour les clés {keys}.",
         "yamlInvalid": "L'en-tête du fichier est illisible : écrivez une clé par ligne, sous la forme clé: valeur, et mettez entre guillemets une valeur qui contient « : »."
+      },
+      "archive": {
+        "archive-too-large": "L'archive, ou la somme de ses fichiers décompressés, dépasse {megabytes} Mio : retirez des images de la présentation.",
+        "archive-unreadable": "Ce fichier n'est pas une archive .zip lisible : téléchargez ou créez l'archive de nouveau.",
+        "too-many-images": "L'archive contient plus de {images} images : retirez des images de la présentation.",
+        "entry-too-large": "Le fichier « {name} » de l'archive est trop lourd une fois décompressé : réduisez-le.",
+        "unsafe-name": "Le nom « {name} » de l'archive est refusé : créez l'archive de nouveau avec un outil de compression.",
+        "duplicate-entry": "L'archive contient deux fois « {name} » : créez-la de nouveau.",
+        "unknown-entry": "L'archive contient « {name} » : une archive contient la présentation .md, vignettes.json et les images de media/. Retirez ce fichier.",
+        "two-decks": "L'archive contient une seconde présentation, « {name} » : gardez un seul fichier .md.",
+        "invalid-slug": "Le nom « {name} » ne peut pas donner l'adresse de la présentation : renommez le fichier avec des lettres, des chiffres, des tirets et des underscores.",
+        "no-deck": "L'archive ne contient pas de fichier .md à sa racine.",
+        "deck-not-utf8": "La présentation de l'archive n'est pas enregistrée en UTF-8 : enregistrez-la en UTF-8.",
+        "image-misnamed": "L'image « {name} » ne correspond pas à son nom : téléchargez l'archive de nouveau.",
+        "description-missing": "L'archive ne contient pas vignettes.json : téléchargez-la de nouveau depuis le studio.",
+        "description-invalid": "Le fichier vignettes.json de l'archive est illisible : téléchargez-la de nouveau depuis le studio.",
+        "origin-invalid": "Le fichier vignettes.json de l'archive est illisible : téléchargez-la de nouveau depuis le studio.",
+        "format-unknown": "L'archive vient d'une version plus récente de Vignettes, que ce studio ne lit pas.",
+        "notSent": "La présentation est créée, mais une image n'a pas été envoyée. | La présentation est créée, mais une image n'a pas été envoyée. | La présentation est créée, mais {count} images n'ont pas été envoyées.",
+        "notSentHelp": "Renvoyez-les, ou ouvrez la présentation : sa liste des problèmes signale les images manquantes.",
+        "sendAgain": "Renvoyer les images",
+        "openDeck": "Ouvrir la présentation",
+        "nameDiffers": "Le studio a rangé l'image sous un autre nom : ouvrez la présentation et ajoutez l'image depuis l'éditeur."
       }
     },
     "form": {
@@ -148,7 +176,7 @@
       "addressTaken": "L'adresse « {slug} » est déjà prise.",
       "deckAddressHelp": "L'adresse suit le titre tant que vous ne la modifiez pas : /slides/{slug}",
       "missing": {
-        "file": "Choisissez un fichier .md.",
+        "file": "Choisissez un fichier .md ou .zip.",
         "title": "Saisissez un titre.",
         "name": "Saisissez un nom.",
         "address": "Saisissez une adresse.",

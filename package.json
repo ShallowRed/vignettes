@@ -58,6 +58,7 @@
     "@takumi-rs/core": "catalog:",
     "@tanstack/vue-table": "catalog:",
     "@types/node": "catalog:",
+    "@vignettes/archive": "workspace:*",
     "@vignettes/charts": "workspace:*",
     "@vignettes/core": "workspace:*",
     "@vignettes/freeze": "workspace:*",

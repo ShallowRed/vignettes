@@ -1,9 +1,9 @@
-import type { ComponentAttributeIssue, DeckFileIssueReason, DeckProblem, FrontmatterProblem, LayoutMention } from '@vignettes/core/deck'
+import type { ArchiveProblem, ComponentAttributeIssue, DeckFileIssueReason, DeckProblem, FrontmatterProblem, LayoutMention } from '@vignettes/core/deck'
 import type { LifecycleRefusal } from '@vignettes/core/lifecycle-refusals'
 import type { DeckSettings, LifecycleChange } from './api.ts'
 import type { PushAction, PushProblemCode } from './push-plan.ts'
 import { basename, join } from 'node:path'
-import { inLanguage, LEGACY_FORMS, MAX_DECK_LENGTH, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
+import { inLanguage, LEGACY_FORMS, MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, MAX_DECK_LENGTH, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
 import { IMAGE_FORMAT_NAMES, MAX_MEDIA_MEGABYTES } from '@vignettes/core/media'
 
 type Problem<Check extends DeckProblem['check']> = Extract<DeckProblem, { check: Check }>
@@ -78,6 +78,10 @@ export function problemMessage(problem: DeckProblem): string {
       return `Unknown component “${problem.name}”: the studio shows its content without formatting.`
     case 'unknown-theme':
       return `The theme “${problem.theme}” is not among the themes built into the command line: an instance may publish it.`
+    case 'icon-outside-theme':
+      return problem.collection
+        ? `Icon outside the theme: the theme “${problem.theme}” does not draw the icons of “${problem.collection}”, so the slide does not show this one. Choose an icon of its collections, or remove it.`
+        : `Icon without a collection: the slide does not show “${problem.icon}”. Write the prefix of a collection of the theme “${problem.theme}” before its name, or remove it.`
     case 'too-many-brackets':
       return `The lines from this one to the next empty line hold more than ${PARAGRAPH_BRACKET_LIMIT.toLocaleString('en')} closing brackets ]: the preview and the presentation cannot read them. Cut them with an empty line or remove brackets.`
     case 'too-many-table-cells':
@@ -189,6 +193,8 @@ export interface AheadContext {
   file: string
   folder: string
   recorded: boolean
+  /** The file is an archive, whose description gives its base. */
+  archive?: boolean
 }
 
 /**
@@ -197,6 +203,12 @@ export interface AheadContext {
  * file takes `--slug` on `push`, and `pull` writes `<slug>.md`.
  */
 function publishedAheadMessage(deck: DeckContext, ahead: AheadContext): string {
+  if (ahead.archive) {
+    const cause = ahead.recorded
+      ? `The published version of ${deck.slug} on the instance differs from the one this archive was downloaded from: someone published or unpublished it since, or this archive was pushed already.`
+      : `The archive "${ahead.file}" does not name the version of ${deck.slug} on this instance that it comes from, and the published version on the instance differs from it.`
+    return `${cause} Download the archive of ${deck.slug} again from the studio and make your change again in it; or run vignettes push "${ahead.file}" --force to replace the published version, which the history of the studio keeps.`
+  }
   const cause = ahead.recorded
     ? `Someone published or unpublished ${deck.slug} on the instance since this file was pulled or pushed.`
     : `The folder "${ahead.folder}" keeps no record of the version ${deck.slug} comes from, and the published version on the instance differs from this file: the file may come from git, another clone or another machine.`
@@ -332,6 +344,7 @@ export type CliErrorCode
     | 'missing-file'
     | 'unreadable-file'
     | 'not-utf8'
+    | 'archive-refused'
     | 'unwritable-file'
     | 'pulled-link'
     | 'state-unreadable'
@@ -396,6 +409,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'missing-file': file => `The file “${file}” does not exist.`,
   'unreadable-file': file => `The file “${file}” cannot be read.`,
   'not-utf8': file => `The file “${file}” is not written in UTF-8: save it in UTF-8, the encoding the studio reads.`,
+  'archive-refused': (file, reason) => `The archive “${file}” cannot be read: ${reason}`,
   'unwritable-file': file => `The command line cannot write the file “${file}”.`,
   'state-unreadable': file => `The command line cannot read “${file}”, where it records the version each deck file comes from: remove it, then pull each deck of the folder again, or push it with --force.`,
   'pulled-link': file => `“${file}” is a symbolic link, is not a regular file or folder, or leads out of the folder: the command line writes a pulled deck and its images to files of the folder alone. Remove it, or give another folder with --out.`,
@@ -459,5 +473,43 @@ export class CliError extends Error {
   constructor(code: CliErrorCode, ...details: string[]) {
     super(CLI_ERRORS[code](...details))
     this.code = code
+  }
+}
+
+/** Why an archive is refused, as a sentence that says what to do. */
+export function archiveProblemMessage(archive: ArchiveProblem): string {
+  switch (archive.problem) {
+    case 'archive-too-large':
+      return `it holds more than ${MAX_ARCHIVE_MEGABYTES} MiB, or its entries decompress to more. Remove images from the deck.`
+    case 'archive-unreadable':
+      return 'it is no zip file, or a truncated or damaged one. Download or write the archive again.'
+    case 'too-many-images':
+      return `it holds more than ${MAX_ARCHIVE_IMAGES} images. Remove images from the deck.`
+    case 'entry-too-large':
+      return `“${archive.name}” decompresses past the size of its kind of file: ${MAX_MEDIA_MEGABYTES} MiB for an image. Reduce it.`
+    case 'unsafe-name':
+      return `the name “${archive.name}” is absolute, holds a backslash, a . or .. segment, or is not UTF-8. Write the archive again with the studio or a zip tool.`
+    case 'duplicate-entry':
+      return `it holds “${archive.name}” twice. Write the archive again.`
+    case 'unknown-entry':
+      return `it holds “${archive.name}”, while an archive holds <slug>.md, vignettes.json and the images of media/ named by their digest. Remove that file.`
+    case 'two-decks':
+      return `it holds a second deck file, “${archive.name}”. Keep one .md file at the root.`
+    case 'invalid-slug':
+      return `“${archive.name}” cannot name a deck: a slug holds letters, digits, dashes and underscores, and starts with a letter or a digit. Rename the file.`
+    case 'no-deck':
+      return 'it holds no .md file at its root.'
+    case 'deck-not-utf8':
+      return 'its deck file is not written in UTF-8: save it in UTF-8, the encoding the studio reads.'
+    case 'image-misnamed':
+      return `the bytes of “${archive.name}” are not the image its name gives: the name of an image of media/ is the digest of its bytes. Download the archive again, or push the folder of the deck.`
+    case 'description-missing':
+      return 'it holds no vignettes.json at its root. Download the archive again from the studio.'
+    case 'description-invalid':
+      return 'its vignettes.json cannot be read. Download the archive again from the studio.'
+    case 'origin-invalid':
+      return 'the version its vignettes.json names has a form this command line does not read. Download the archive again from the studio.'
+    case 'format-unknown':
+      return 'its vignettes.json names a version of the format this command line does not know: update the command line.'
   }
 }

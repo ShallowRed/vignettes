@@ -9,8 +9,9 @@
  */
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { checkExtends, discoverThemes, manifestTokens, themeAliases } from '@vignettes/nuxt/build/theme-registry'
+import { checkExtends, discoverThemes, iconCollectionProblems, manifestTokens, themeAliases } from '@vignettes/nuxt/build/theme-registry'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const outPath = join(root, 'packages/core/src/theme/tokens.generated.ts')
@@ -20,6 +21,14 @@ for (const warning of [...themeAliases(all).warnings, ...checkExtends(all)])
   console.warn(`⚠ ${warning}`)
 
 const app = all.filter(t => t.source === 'app')
+for (const problem of iconCollectionProblems(all.filter(t => t.source === 'content')))
+  console.warn(`⚠ ${problem}`)
+const appProblems = iconCollectionProblems(app)
+if (appProblems.length) {
+  for (const problem of appProblems)
+    console.error(`✗ ${problem}`)
+  process.exit(1)
+}
 const tokens = Object.fromEntries(app.map(t => [t.name, manifestTokens(t.manifest)]))
 const { aliases } = themeAliases(app)
 

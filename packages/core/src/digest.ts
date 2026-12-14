@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 /**
  * The SHA-256 of some bytes, in lowercase hexadecimal, by the Web Crypto API
  * that Node and the browsers expose as a global.
@@ -16,3 +18,14 @@ export function textDigest(text: string): Promise<string> {
 export function isDigest(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 }
+
+const DigestSchema = z.string().refine(isDigest)
+
+/**
+ * The base of a deck: the digest of the published version and of the draft
+ * that a text was pulled, pushed or downloaded from; `published` is null when
+ * the deck had no published version, and `draft` absent when the text came
+ * from the published version.
+ */
+export const BaseSchema = z.strictObject({ published: DigestSchema.nullable(), draft: DigestSchema.optional() })
+export type Base = z.infer<typeof BaseSchema>

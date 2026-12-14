@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { normalizeIconName } from '@vignettes/core/deck'
+import { useThemeIcon } from '@vignettes/nuxt/theme-icon'
 import { computed } from 'vue'
 import { paletteVars } from '../palette.ts'
 
@@ -29,9 +29,9 @@ interface Props {
    */
   picto?: string
   /**
-   * Remix icon (`ri:server-line`), lighter than a pictogram on a dense diagram.
+   * Icon of a collection of the theme, such as `ri:server-line`, lighter than a pictogram on a dense diagram.
    * @symbol icon
-   * @fr Icône Remix (`ri:server-line`), plus légère qu'un pictogramme dans un diagramme chargé.
+   * @fr Icône d'une collection du thème, comme `ri:server-line`, plus légère qu'un pictogramme dans un diagramme chargé.
    */
   icon?: string
   /**
@@ -54,7 +54,7 @@ interface Props {
 const props = defineProps<Props>()
 
 const pictoSrc = computed(() => (props.picto ? `/pictograms/${props.picto}.svg` : undefined))
-const iconName = computed(() => (props.icon ? normalizeIconName(props.icon) : undefined))
+const iconName = useThemeIcon(() => props.icon)
 
 const tint = computed(() => paletteVars(props.color))
 

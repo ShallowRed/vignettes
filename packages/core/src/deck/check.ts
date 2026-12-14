@@ -7,15 +7,16 @@ import type { AttributeMention, ComponentAttributeIssue, ComponentMention, Malfo
 import type { OpenBlock } from './scan.ts'
 import type { DeckFileIssue } from './schema.ts'
 import { MAX_MEDIA_BYTES } from '../media.ts'
-import { isKnownTheme } from '../theme/tokens.ts'
+import { iconCollection, themeIconName } from '../theme/icons.ts'
+import { deckThemeName, isKnownTheme } from '../theme/tokens.ts'
 import { checkedBlocks } from './checked-blocks.ts'
-import { deckComponentNamed } from './components.ts'
+import { attributeNamed, deckComponentNamed } from './components.ts'
 import { blockChecks, deckChecks } from './extensions.ts'
 import { frontmatterKeyLines, splitFrontmatter, unclosedFrontmatterLine } from './frontmatter.ts'
 import { deckImageSources, leftImagePaths, unreadImagePaths } from './images.ts'
 import { layoutMentions, mediaReferences } from './layout.ts'
 import { legacyMentions } from './legacy-forms.ts'
-import { attributeMentions, componentAttributeIssues, componentMentions, malformedAttributeMentions, unclosedBlocks, writtenComponentNames } from './mentions.ts'
+import { attributedDirective, attributeMentions, componentAttributeIssues, componentMentions, malformedAttributeMentions, unclosedBlocks, valueMentions, valuePlace, writtenComponentNames } from './mentions.ts'
 import { longTable, slowParagraph } from './reading-cost.ts'
 import { readDeckFile } from './schema.ts'
 import { DeckWriteError, isDeckSlug, prepareDeckWrite } from './source.ts'
@@ -45,6 +46,15 @@ export interface UnknownTheme extends Place {
   theme: string
 }
 
+/** An icon that the theme of the deck does not draw, placed on its value. */
+export interface IconOutsideTheme extends Place {
+  icon: string
+  /** The collection the icon cites, by its Iconify prefix; none for a name without a prefix. */
+  collection?: string
+  /** The theme the deck is drawn with: its own, or the default theme. */
+  theme: string
+}
+
 /** A problem of the text of a deck, by the check that finds it, placed on its line. */
 export type DeckProblem
   = | (MalformedAttributes & { check: 'malformed', severity: DeckProblemSeverity })
@@ -56,6 +66,7 @@ export type DeckProblem
     | (FrontmatterProblem & { check: 'frontmatter', severity: DeckProblemSeverity })
     | (ComponentMention & { check: 'unknown-component', severity: DeckProblemSeverity })
     | (UnknownTheme & { check: 'unknown-theme', severity: DeckProblemSeverity })
+    | (IconOutsideTheme & { check: 'icon-outside-theme', severity: DeckProblemSeverity })
     | (Place & { check: 'too-many-brackets', severity: DeckProblemSeverity })
     | (Place & { check: 'too-many-table-cells', severity: DeckProblemSeverity })
     | (ImagePath & { check: 'image-missing', severity: DeckProblemSeverity })
@@ -93,6 +104,7 @@ type TextCheck = Exclude<DeckProblem['check'], 'layout' | 'extension' | typeof D
 const TEXT_SEVERITIES: Record<TextCheck, DeckProblemSeverity> = {
   'frontmatter': 'error',
   'unknown-theme': 'info',
+  'icon-outside-theme': 'warning',
   'malformed': 'error',
   'component-attribute': 'warning',
   'unclosed': 'error',
@@ -121,6 +133,7 @@ export const PROBLEM_CODES: Record<Exclude<DeckProblem['check'], 'layout' | 'ext
   'frontmatter': 'frontmatter',
   'unknown-component': 'unknown-component',
   'unknown-theme': 'unknown-theme',
+  'icon-outside-theme': 'icon-outside-theme',
   'too-many-brackets': 'too-many-brackets',
   'too-many-table-cells': 'too-many-table-cells',
   'image-missing': 'image-missing',
@@ -196,6 +209,21 @@ function unknownThemes(raw: string): UnknownTheme[] {
   return typeof theme === 'string' && place && !isKnownTheme(theme) ? [{ theme, ...place }] : []
 }
 
+/** The values of the icon attributes of the components that the theme of the deck does not draw. */
+function iconsOutsideTheme(raw: string): IconOutsideTheme[] {
+  const theme = deckThemeName(splitFrontmatter(raw).data)
+  const lines = raw.split('\n')
+  return valueMentions(raw).flatMap((mention) => {
+    const directive = attributedDirective(mention.tag)
+    // An empty value is reported by `componentAttributeIssues`, and a bound one by `attributeMentions`.
+    if ((directive && attributeNamed(directive, mention.name))?.symbol !== 'icon' || mention.name.startsWith(':') || !mention.value || themeIconName(mention.value, theme))
+      return []
+    const place = mention.head ? mention.head.written : valuePlace(lines, mention)
+    const collection = iconCollection(mention.value)
+    return [{ icon: mention.value, ...(collection && { collection }), theme, ...(place ?? { line: mention.line, column: mention.column, length: mention.length }) }]
+  })
+}
+
 /** A problem of a check of an extension, with the severity the check gives its code. A code it does not declare throws. */
 function extensionProblem(check: Pick<DeckCheck, 'codes'>, reads: string, finding: CheckFinding): DeckProblem {
   const severity = Object.hasOwn(check.codes, finding.code) ? check.codes[finding.code] : undefined
@@ -220,6 +248,7 @@ export function checkDeck(raw: string): DeckProblem[] {
   const problems: DeckProblem[] = [
     ...frontmatterProblems(raw).map(problem => ({ ...problem, check: 'frontmatter' as const, severity: TEXT_SEVERITIES.frontmatter })),
     ...unknownThemes(raw).map(theme => ({ ...theme, check: 'unknown-theme' as const, severity: TEXT_SEVERITIES['unknown-theme'] })),
+    ...iconsOutsideTheme(raw).map(icon => ({ ...icon, check: 'icon-outside-theme' as const, severity: TEXT_SEVERITIES['icon-outside-theme'] })),
     ...malformedAttributeMentions(raw).map(mention => ({ ...mention, check: 'malformed' as const, severity: TEXT_SEVERITIES.malformed })),
     ...componentAttributeIssues(raw).map(issue => ({ ...issue, check: 'component-attribute' as const, severity: TEXT_SEVERITIES['component-attribute'] })),
     ...unclosedBlocks(raw).map(block => ({ ...block, check: 'unclosed' as const, severity: TEXT_SEVERITIES.unclosed })),

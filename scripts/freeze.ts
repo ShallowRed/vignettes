@@ -34,7 +34,7 @@ import { parseArgs } from 'node:util'
 import { splitFrontmatter } from '@vignettes/core/deck'
 import { isKnownTheme, resolveThemeName, setThemeRegistry } from '@vignettes/core/theme'
 import { buildFreezeDescriptor, freezeDeck, missingDeckAssets } from '@vignettes/freeze'
-import { discoverThemes, registryOf } from '@vignettes/nuxt/build/theme-registry'
+import { discoverThemes, iconCollectionProblems, registryOf } from '@vignettes/nuxt/build/theme-registry'
 import { databaseEnv, describeDatabase, readDatabaseConfig } from '../layers/studio/server/db/config.ts'
 import { openDatabase, openDatabaseFile } from '../layers/studio/server/db/open.ts'
 import { makeS3Client } from '../layers/studio/server/utils/s3-client.ts'
@@ -298,7 +298,10 @@ function prepareFreeze(
   { themeOverride, storybookDir, env, log }: { themeOverride?: string, storybookDir?: string, env: Env, log: (line: string) => void },
 ) {
   const frontmatter = splitFrontmatter(deck.raw).data as { theme?: string, storybook?: string }
-  setThemeRegistry(registryOf(discoverThemes(root, env.NUXT_CONTENT_DIR)))
+  const themes = discoverThemes(root, env.NUXT_CONTENT_DIR)
+  for (const problem of iconCollectionProblems(themes))
+    log(`⚠ ${problem}`)
+  setThemeRegistry(registryOf(themes))
   const named = themeOverride ?? deck.theme ?? frontmatter.theme ?? env.NUXT_PUBLIC_DEFAULT_THEME
   if (named && !isKnownTheme(named))
     throw new Error(`the theme "${named}" of "${entry.slug}" is unknown to this checkout: update it, or set NUXT_CONTENT_DIR to the content space that holds it`)

@@ -1,5 +1,7 @@
+import type { Base } from '@vignettes/core/digest'
 import type { MediaRefusal } from '@vignettes/core/media'
-import type { Base, DeckState } from '../files.ts'
+import type { DeckState } from '../files.ts'
+import type { LocalDeck } from '../local-deck.ts'
 import type { AheadContext, DeckContext } from '../messages.ts'
 import type { ExitCode } from '../output.ts'
 import type { DeckOutcome, PlannedAction, PushAction, PushProblemCode, RemoteCase, RemoteDraft } from '../push-plan.ts'
@@ -7,7 +9,7 @@ import type { DeckAnswer, RemoteCall } from '../remote.ts'
 import type { Storage } from '../storage.ts'
 import type { CommandRun } from '../usage.ts'
 import type { CheckedProblem } from './check.ts'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { blockingProblems, folderSegments, splitFrontmatter } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
 import { MEDIA_REFUSALS } from '@vignettes/core/media'
@@ -15,10 +17,10 @@ import manifest from '../../package.json' with { type: 'json' }
 import { CREATE_DECK, CURRENT_TOKEN, DECK_DRAFT, PROJECTS, PUBLISH_DECK, SAVE_DRAFT, UPLOAD_MEDIA } from '../api.ts'
 import { registerKnownComponents } from '../components.ts'
 import { baseOf, deckFolder, readState, STATE_FILE, writeBase, writeReplacedCopy } from '../files.ts'
-import { readLocalDeck, withCheckProblems } from '../local-deck.ts'
+import { deckFileSlug, isArchiveFile, readLocalDeck, withCheckProblems } from '../local-deck.ts'
 import { CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
-import { ACTION_EXIT_CODES, canCreateDeckIn, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, refusalReason, requestBudget, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
+import { ACTION_EXIT_CODES, archiveBase, canCreateDeckIn, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, refusalReason, requestBudget, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
 import { callDeckRoute, callInstance, IMAGE_TIMEOUT_MS } from '../remote.ts'
 import { checkSlugs } from '../slugs.ts'
 import { resolveTarget } from '../target.ts'
@@ -53,11 +55,11 @@ interface Deck {
   file: string
   slug: string
   folder: string | undefined
-  local: Awaited<ReturnType<typeof readLocalDeck>>
+  local: LocalDeck
   /** The folder of the file, its links resolved, which holds its state file. */
   home: string
-  /** The state file of that folder, read before the first request. */
-  state: DeckState
+  /** The state file of that folder, read before the first request; none for an archive, which gives its base in its description. */
+  state: DeckState | undefined
 }
 
 /** A folder of `GET /api/projects`, with the grant of the account on it and whether it may create a deck there. */
@@ -79,11 +81,11 @@ function projectOf(raw: string) {
   return typeof project === 'string' && project ? project : undefined
 }
 
-/** The slug of each file: its name without `.md`, or `--slug` for a single file. */
-function deckSlugs(files: string[], option: string | undefined): string[] {
+/** The slug of each file: `--slug` for a single file, else its name without `.md` or the slug of its archive, read before. */
+function deckSlugs(files: string[], option: string | undefined, archiveSlugs: ReadonlyMap<string, string>): string[] {
   if (option !== undefined && files.length > 1)
     throw new CliError('slug-with-files')
-  const slugs = files.map(file => option ?? basename(file).replace(/\.md$/, ''))
+  const slugs = files.map(file => option ?? archiveSlugs.get(file) ?? deckFileSlug(file))
   checkSlugs(slugs, files)
   return slugs
 }
@@ -126,15 +128,19 @@ export const push: CommandRun = async ({ operands, options, environment, output,
   const folderOption = options.folder as string | undefined
   if (folderOption !== undefined && !folderSegments(folderOption))
     throw new CliError('invalid-folder-slug', folderOption)
-  const slugs = deckSlugs(operands, options.slug as string | undefined)
+  // An archive gives its slug: it is read before the slugs are checked.
+  const archives = new Map<string, LocalDeck>()
+  for (const file of operands.filter(isArchiveFile))
+    archives.set(file, await readLocalDeck(file))
+  const slugs = deckSlugs(operands, options.slug as string | undefined, new Map([...archives].map(([file, local]) => [file, local.slug])))
   const decks: Deck[] = []
   const states = new Map<string, DeckState>()
   for (const [index, file] of operands.entries()) {
-    const local = await readLocalDeck(file)
+    const local = archives.get(file) ?? await readLocalDeck(file)
     const home = await deckFolder(file)
-    if (!states.has(home))
+    if (!local.archive && !states.has(home))
       states.set(home, await readState(home))
-    decks.push({ file, slug: slugs[index]!, folder: folderOf(file, local.raw, folderOption), local, home, state: states.get(home)! })
+    decks.push({ file, slug: slugs[index]!, folder: folderOf(file, local.raw, folderOption), local, home, state: states.get(home) })
   }
   // The addresses of the checks are read before the first request to the instance.
   const checkedDecks = await withCheckProblems(decks.map(deck => deck.local), fetch)
@@ -263,7 +269,7 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
   const sent = local.sent
   const sentDigest = await textDigest(sent)
   // The published version and the draft the instance holds, against the ones the file was pulled or pushed from.
-  const base: Base | undefined = baseOf(deck.state, context.origin, slug)
+  const base: Base | undefined = deck.state ? baseOf(deck.state, context.origin, slug) : archiveBase(local.origin, context.origin, slug)
   const publishedDigest = state?.publishedRaw == null ? null : await textDigest(state.publishedRaw)
   const draftSeen = state?.from === 'draft' && isDraftSeen(base, await textDigest(state.content))
   const ahead = state !== null && isPublishedAhead(base, publishedDigest, sentDigest)
@@ -301,7 +307,7 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
     }
   }
 
-  fileRecord = { file: deck.file, folder: deck.home, recorded: base !== undefined }
+  fileRecord = { file: deck.file, folder: deck.home, recorded: base !== undefined, archive: local.archive }
   if (run.dryRun) {
     const writes = plannedWrites(slug, remote, action, local.images.map(image => image.name)).map(writeText)
     return done(action, { writes, files: local.images.map(({ path, name }) => ({ path, name })) })
@@ -309,8 +315,10 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
   if (action === 'unpublished-draft' || action === 'creation-unfinished' || action === 'published-ahead')
     return done(action)
 
-  /** The base of the text sent, recorded once the instance holds it as its published version; a failure is a warning. */
+  /** The base of the text sent, recorded once the instance holds it as its published version, beside a deck file; a failure is a warning. */
   const recorded = async (outcome: 'created' | 'published' | 'identical'): Promise<Pushed> => {
+    if (local.archive)
+      return done(outcome)
     try {
       await writeBase(deck.home, context.origin, slug, { published: sentDigest, draft: sentDigest })
     }

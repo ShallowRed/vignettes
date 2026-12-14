@@ -1,9 +1,11 @@
+import type { ArchiveOrigin } from '@vignettes/core/deck'
 import type { DeckOutcome, DeckRoute, FailedAnswer, RemoteDraft } from '../../packages/cli/src/push-plan.ts'
 import { Buffer } from 'node:buffer'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { creationDraft, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
+import { writeDeckArchive } from '@vignettes/archive'
+import { creationDraft, deckArchiveEntries, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
 import { mediaName } from '@vignettes/core/media'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -971,5 +973,85 @@ describe('the uploaded images of a pulled deck', () => {
     const run = await pull({ [name]: PNG })
     expect(run.result).toMatchObject({ action: 'refused', error: { code: 'pulled-link' } })
     expect(readdirSync(join(folder, 'elsewhere'))).toEqual([])
+  })
+})
+
+describe('the archive of a deck (vignettes push deck.zip)', () => {
+  const PUBLISHED = '---\ntitle: First\n---\n\n# Old\n'
+  const TEXT = '---\ntitle: First\n---\n\n# One\n\n![a](media/{name})\n'
+  const publishedDeck = (): RemoteDraft => ({ content: PUBLISHED, from: 'published', stamp: null, publishedRaw: PUBLISHED, publishedVersion: 4 })
+
+  /** Writes `first.zip`, the archive of the text with `a.png`, and gives the name of the image. */
+  async function writeArchive(origin?: ArchiveOrigin, text = TEXT): Promise<string> {
+    const name = await mediaName(PNG, 'image/png')
+    const raw = text.replace('media/{name}', `/media/${name}`)
+    writeFileSync(join(folder, 'first.zip'), writeDeckArchive(deckArchiveEntries({ slug: 'first', raw, images: [{ name, data: PNG }], ...(origin && { origin }) })))
+    return name
+  }
+
+  it('sends the text and the images that push sends for the folder of the archive, and writes no state file', async () => {
+    const name = await writeArchive()
+    mkdirSync(join(folder, 'unzipped', 'media'), { recursive: true })
+    writeFileSync(join(folder, 'unzipped', 'first.md'), TEXT.replace('{name}', name))
+    writeFileSync(join(folder, 'unzipped', 'media', name), PNG)
+    const archive = await pushFiles(['first.zip'], () => undefined)
+    const unzipped = await pushFiles(['unzipped/first.md'], () => undefined)
+    expect(archive.document.results[0]).toMatchObject({ action: 'created', slug: 'first', files: [{ path: `media/${name}`, name }] })
+    expect(archive.decks.get('first')).toEqual(unzipped.decks.get('first'))
+    expect(archive.calls).toEqual(unzipped.calls)
+    expect(existsSync(join(folder, STATE_FILE))).toBe(false)
+    expect(existsSync(join(folder, 'unzipped', STATE_FILE))).toBe(true)
+  })
+
+  it('publishes over the version the archive was downloaded from, and stops on a version published since or on another instance', async () => {
+    const origin = { instance: ORIGIN, slug: 'first', published: await textDigest(PUBLISHED) }
+    await writeArchive(origin)
+    expect((await pushFiles(['first.zip'], () => undefined, { decks: { first: publishedDeck() } })).document.results[0].action).toBe('published')
+    for (const other of [{ ...origin, published: await textDigest('# Another\n') }, { ...origin, instance: 'https://other.example' }, { ...origin, slug: 'second' }]) {
+      await writeArchive(other)
+      const run = await pushFiles(['first.zip'], () => undefined, { decks: { first: publishedDeck() } })
+      expect(run.document.results[0]).toMatchObject({ action: 'published-ahead', message: expect.stringContaining(`vignettes push "${join(folder, 'first.zip')}" --force`) })
+      expect(run.document.results[0].message).not.toContain('vignettes pull')
+      expect(run.calls.filter(call => !call.startsWith('GET'))).toEqual([])
+    }
+    const forced = await pushFiles(['first.zip'], () => undefined, { decks: { first: publishedDeck() } }, { force: true })
+    expect(forced.document.results[0]).toMatchObject({ action: 'published', warnings: [{ code: 'published-replaced' }] })
+    expect(existsSync(join(folder, STATE_FILE))).toBe(false)
+  })
+
+  it('publishes without --force over the draft the archive was downloaded from, and reads no state file beside it', async () => {
+    const draft = '---\ntitle: First\n---\n\n# Draft\n'
+    await writeBase(realpathSync(folder), ORIGIN, 'first', { published: await textDigest('# Another\n') })
+    await writeArchive({ instance: ORIGIN, slug: 'first', published: await textDigest(PUBLISHED), draft: await textDigest(draft) })
+    const run = await pushFiles(['first.zip'], () => undefined, { decks: { first: { ...publishedDeck(), content: draft, from: 'draft', stamp: 3 } } })
+    expect(run.document.results[0].action).toBe('published')
+  })
+
+  it('writes the draft that --force replaces beside the archive', async () => {
+    await writeArchive({ instance: ORIGIN, slug: 'first', published: await textDigest(PUBLISHED) })
+    const theirs = '---\ntitle: First\n---\n\n# Theirs\n'
+    const run = await pushFiles(['first.zip'], () => undefined, { decks: { first: { ...publishedDeck(), content: theirs, from: 'draft', stamp: 7 } } }, { force: true })
+    expect(run.document.results[0]).toMatchObject({ action: 'published', replaced: join(realpathSync(folder), 'first.md.replaced-7') })
+    expect(readFileSync(join(folder, 'first.md.replaced-7'), 'utf8')).toBe(theirs)
+  })
+
+  it('stops an archive without an origin on a published deck, as a file without a record', async () => {
+    await writeArchive()
+    const run = await pushFiles(['first.zip'], () => undefined, { decks: { first: publishedDeck() } })
+    expect(run.document.results[0]).toMatchObject({ action: 'published-ahead', message: expect.stringContaining(`The archive "${join(folder, 'first.zip')}" does not name the version of first`) })
+  })
+
+  it('refuses a local source without an entry in the archive, as image-missing', async () => {
+    await writeArchive(undefined, `${TEXT}\n![b](media/absent.png)\n`)
+    const run = await pushFiles(['first.zip'], () => undefined)
+    expect(run.document.results[0]).toMatchObject({ action: 'refused', problems: [expect.objectContaining({ code: 'image-missing', line: 9 })] })
+    expect(run.calls).toEqual([])
+  })
+
+  it('stops on an archive it refuses, with the code 2 and its reason', async () => {
+    writeFileSync(join(folder, 'first.zip'), '# Not a zip\n')
+    const run = await runCommand('push', { operands: [join(folder, 'first.zip')], fetch: instance(() => undefined).fetch, options: { instance: ORIGIN }, environment: { token: SECRET, configHome: folder } })
+    expect(run.code).toBe(EXIT_CODES.usage)
+    expect(run.stderr).toContain(`The archive “${join(folder, 'first.zip')}” cannot be read: it is no zip file`)
   })
 })

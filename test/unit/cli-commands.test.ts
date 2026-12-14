@@ -5,8 +5,10 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
-import { blockChecks, checkDeck, deckChecks, PROBLEM_CODES, problemCode, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
+import { writeDeckArchive } from '@vignettes/archive'
+import { blockChecks, checkDeck, deckArchiveEntries, deckChecks, PROBLEM_CODES, problemCode, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
+import { mediaName } from '@vignettes/core/media'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import catalog from '../../layers/studio/i18n/locales/en/catalog.json' with { type: 'json' }
 import editor from '../../layers/studio/i18n/locales/en/editor.json' with { type: 'json' }
@@ -207,6 +209,30 @@ describe('the check command (packages/cli/src/commands/check.ts)', () => {
       expect(escaped.stdout).toContain('7:23  error  image-unreadable  ')
       expect([...escaped.stdout + escaped.stderr].filter(character => character < ' ' && character !== '\n')).toEqual([])
       expect(vignettes(['check', join(folder, 'latin.md')])).toMatchObject({ status: EXIT_CODES.usage, stderr: `vignettes: The file “${join(folder, 'latin.md')}” is not written in UTF-8: save it in UTF-8, the encoding the studio reads.\n` })
+    }
+    finally {
+      rmSync(folder, { recursive: true })
+    }
+  })
+
+  it('reports for an archive the problems of its unzipped folder, and stops with 2 on an archive it refuses', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'vignettes-archive-'))
+    try {
+      const png = Uint8Array.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+      const name = await mediaName(png, 'image/png')
+      const text = `---\ntitle: A\n---\n\n# B\n\n![a](media/${name}) ![b](media/absent.png) ![c](../outside.png)\n`
+      const entries = deckArchiveEntries({ slug: 'deck', raw: text.replace(`media/${name}`, `/media/${name}`), images: [{ name, data: png }] })
+      writeFileSync(join(folder, 'deck.zip'), writeDeckArchive(entries))
+      mkdirSync(join(folder, 'unzipped', 'media'), { recursive: true })
+      // A path that leaves the archive is outside it, as one that leads to an image out of the folder.
+      writeFileSync(join(folder, 'outside.png'), png)
+      for (const { path, data } of entries)
+        writeFileSync(join(folder, 'unzipped', path), data)
+      const problems = (file: string) => JSON.parse(vignettes(['check', '--json', file]).stdout).results[0].problems
+      expect(problems(join(folder, 'deck.zip')).map((problem: { code: string }) => problem.code)).toEqual(['image-missing', 'image-outside-deck'])
+      expect(problems(join(folder, 'deck.zip'))).toEqual(problems(join(folder, 'unzipped', 'deck.md')))
+      writeFileSync(join(folder, 'bad.zip'), '# B\n')
+      expect(vignettes(['check', join(folder, 'bad.zip')])).toMatchObject({ status: EXIT_CODES.usage, stderr: expect.stringContaining(`The archive “${join(folder, 'bad.zip')}” cannot be read: it is no zip file`) })
     }
     finally {
       rmSync(folder, { recursive: true })
@@ -464,6 +490,8 @@ const EDITOR_SENTENCES: [DeckProblem, string, Record<string, string>][] = [
   ...(['brace', 'quote', 'typographic', 'yaml'] as const).map(reason => [{ ...place, check: 'malformed', severity: 'error', name: 'Columns', reason }, `malformedAttributes.${reason}`, { name: 'Columns' }] as [DeckProblem, string, Record<string, string>]),
   ...([['unknown', 'attributeUnknown'], ['false-text', 'attributeFalseText'], ['no-value', 'attributeNoValue'], ['missing', 'attributeMissing'], ['duplicate', 'attributeDuplicate']] as const).map(([kind, key]) => [{ ...place, check: 'component-attribute', severity: 'warning', kind, component: 'Columns', name: 'gap' }, key, { component: 'Columns', name: 'gap' }] as [DeckProblem, string, Record<string, string>]),
   [{ ...place, check: 'unclosed', severity: 'error', name: 'Columns', colons: '::' }, 'unclosedBlock', { name: 'Columns', colons: '::' }],
+  [{ ...place, check: 'icon-outside-theme', severity: 'warning', icon: 'fluent:home-24-regular', collection: 'fluent', theme: 'dsfr' }, 'iconOutsideTheme', { collection: 'fluent', theme: 'dsfr' }],
+  [{ ...place, check: 'icon-outside-theme', severity: 'warning', icon: 'home', theme: 'dsfr' }, 'iconWithoutCollection', { icon: 'home', theme: 'dsfr' }],
   [{ ...place, check: 'too-many-brackets', severity: 'error' }, 'tooManyBrackets', { limit: '2,000' }],
   [{ ...place, check: 'too-many-table-cells', severity: 'error' }, 'tooManyTableCells', { limit: '1,000' }],
   ...([['url', 'refusedUrl'], ['binding', 'refusedBinding'], ['http', 'refusedEmbed']] as const).map(([reason, key]) => [{ ...place, check: 'refused', severity: 'error', name: 'src', reason }, key, {}] as [DeckProblem, string, Record<string, string>]),

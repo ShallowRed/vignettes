@@ -142,7 +142,7 @@
       "snapshotFailed": "Capture failed",
       "confirmTitle": "Replace the draft with this text?",
       "confirmDescription": "The current draft stays in the history as a snapshot.",
-      "download": "Download (.md)",
+      "download": "Download",
       "version": "Version {version}"
     },
     "diff": {

@@ -1,4 +1,5 @@
-import type { Base } from './files.ts'
+import type { ArchiveOrigin } from '@vignettes/core/deck'
+import type { Base } from '@vignettes/core/digest'
 import type { ExitCode } from './output.ts'
 import { ACCESS_KEYS, creationDraft, deckImageSources, splitFrontmatter } from '@vignettes/core/deck'
 import { CliError } from './messages.ts'
@@ -88,6 +89,16 @@ export function canCreateDeckIn(folder: { myGrant?: string, canCreateDeck?: bool
 /** Whether the draft of the instance, by its digest, is the one the base records. */
 export function isDraftSeen(base: Base | undefined, draftDigest: string): boolean {
   return base?.draft === draftDigest
+}
+
+/**
+ * The base of an archive: the version its description names, when it comes
+ * from the instance and the slug that `push` targets; none otherwise.
+ */
+export function archiveBase(origin: ArchiveOrigin | undefined, instance: string, slug: string): Base | undefined {
+  if (!origin || origin.instance !== instance || origin.slug !== slug)
+    return undefined
+  return { published: origin.published, ...(origin.draft && { draft: origin.draft }) }
 }
 
 /**

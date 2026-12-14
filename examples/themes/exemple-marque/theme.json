@@ -1,6 +1,7 @@
 {
   "name": "exemple-marque",
   "code": "clair",
+  "icons": ["ri"],
   "reveal": { "slideNumber": true },
   "preview": {
     "fontFamily": "system-ui, sans-serif",

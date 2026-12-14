@@ -186,7 +186,7 @@ Also written `i`.
 
 Attributes:
 
-- `name` (`string`, required): Iconify name of the icon, `ri:home-line`; the Remix class `ri-home-line` works too.
+- `name` (`string`, required): Iconify name of the icon, `ri:home-line`, in a collection of the theme of the deck; the Remix class `ri-home-line` works too, its first hyphen read as the colon.
 - `size` (`string | number`, default `'1.2em'`): CSS size of the icon.
 
 <!-- /component -->

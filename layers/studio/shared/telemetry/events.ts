@@ -67,6 +67,7 @@ export const STUDIO_EVENTS = {
   'deck-created': z.discriminatedUnion('source', [
     z.object({ source: z.literal('template') }).strict(),
     z.object({ source: z.literal('file') }).strict(),
+    z.object({ source: z.literal('archive') }).strict(),
     z.object({ source: z.literal('duplicate'), mode: z.enum(['variant', 'edition']) }).strict(),
   ]),
   'project-created': NoData,
