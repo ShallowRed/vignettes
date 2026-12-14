@@ -14,7 +14,7 @@ Which icons does a common component draw in a deck? A theme follows the graphic 
 
 - Remix for a theme whose lineage names no collection. Set aside by Lucas on 2026-12-14, who chose that such a theme draws no icon.
 - An error for an icon outside the collections of the theme. Set aside by Lucas on 2026-12-14, who chose a warning: as [0020](0020-tolerant-reading-strict-publication.md) decides for a warning, the deck stays publishable.
-- The announced period of [0019](0019-graded-deprecation-of-earlier-forms.md) for the icons that stop being drawn. Set aside by Lucas on 2026-12-14, after a count of the published versions and drafts of the production instance and of the published versions of the csplab instance: once `govtech4all` names Remix and Fluent and `produire-bio` names Remix, no deck counted loses an icon.
+- The announced period of [0019](0019-graded-deprecation-of-earlier-forms.md) for the icons that stop being drawn. Set aside by Lucas on 2026-12-14: once the organisation themes name the collections their decks cite, no published deck loses an icon.
 
 ## Decision
 
