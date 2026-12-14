@@ -31,7 +31,7 @@ interface Props {
   /**
    * Icon of a collection of the theme, such as `ri:server-line`, lighter than a pictogram on a dense diagram.
    * @symbol icon
-   * @fr Icône d'un jeu du thème, comme `ri:server-line`, plus légère qu'un pictogramme dans un diagramme chargé.
+   * @fr Icône d'une collection du thème, comme `ri:server-line`, plus légère qu'un pictogramme dans un diagramme chargé.
    */
   icon?: string
   /**

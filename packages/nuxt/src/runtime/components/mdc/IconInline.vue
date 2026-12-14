@@ -5,7 +5,7 @@ interface Props {
   /**
    * Iconify name of the icon, `ri:home-line`, in a collection of the theme of the deck; the Remix class `ri-home-line` works too, its first hyphen read as the colon.
    * @symbol icon
-   * @fr Nom Iconify de l'icône, `ri:home-line`, dans un jeu du thème de la présentation ; la classe Remix `ri-home-line` fonctionne aussi, son premier tiret lu comme les deux-points.
+   * @fr Nom Iconify de l'icône, `ri:home-line`, dans une collection du thème de la présentation ; la classe Remix `ri-home-line` fonctionne aussi, son premier tiret lu comme les deux-points.
    */
   name: string
   /**
