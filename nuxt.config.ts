@@ -45,7 +45,7 @@ export default defineNuxtConfig({
 
   // Workspace packages ship TypeScript sources: transpiled by Vite, inlined by Nitro.
   build: {
-    transpile: ['@vignettes/core', '@vignettes/typographie'],
+    transpile: ['@vignettes/core', '@vignettes/typographie', '@vignettes/archive'],
   },
 
   // The link preview images, drawn by the server on request: a frozen bundle has no server.
@@ -82,6 +82,10 @@ export default defineNuxtConfig({
   ignore: ['.claude/**', '.frozen/**'],
 
   vite: {
+    // The archive of a deck, which the studio loads with import() when a person
+    // opens or downloads one: fflate is pre-bundled, so the first archive does
+    // not reload the page in development.
+    optimizeDeps: { include: ['@vignettes/archive > fflate'] },
     server: {
       // `PORTLESS_TAILSCALE=1 mise run dev` serves the studio on the machine's
       // Tailscale name, for another device of the tailnet.

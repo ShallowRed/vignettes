@@ -127,12 +127,12 @@
           "description": "Headings, columns, a quote, an image and notes, explained on the slides."
         },
         "file": {
-          "label": "Markdown file",
-          "description": "A .md file written elsewhere or exported."
+          "label": "Markdown file or archive",
+          "description": "A .md file written elsewhere or exported, or the .zip archive of a presentation and its images."
         }
       },
       "import": {
-        "dropLabel": "Drop a .md file",
+        "dropLabel": "Drop a .md or .zip file",
         "dropDescription": "or click to choose it. Its front matter gives the title and the theme.",
         "fromFile": "Read from the file's front matter.",
         "titleTyped": "Type the title: it will be added to the front matter of the file.",
@@ -140,6 +140,28 @@
         "titleMissing": "The file's front matter gives no title: add the title key.",
         "keysInvalid": "The file's front matter has a refused value for the key {keys}. | The file's front matter has a refused value for the key {keys}. | The file's front matter has refused values for the keys {keys}.",
         "yamlInvalid": "The front matter of the file is unreadable: write one key per line, as key: value, and put a value that holds “:” between quotes."
+      },
+      "archive": {
+        "archive-too-large": "The archive is over 100 MiB, or its files are once decompressed: remove images from the presentation.",
+        "archive-unreadable": "This file is not a readable .zip archive: download or create the archive again.",
+        "too-many-images": "The archive holds more than 300 images: remove images from the presentation.",
+        "entry-too-large": "The file “{name}” of the archive is too large: an image weighs 10 MiB at most.",
+        "unsafe-name": "The name “{name}” in the archive is refused: create the archive again with a compression tool.",
+        "duplicate-entry": "The archive holds “{name}” twice: create it again.",
+        "unknown-entry": "The archive holds “{name}”, while it holds only the .md presentation, vignettes.json and the images of media/: remove that file.",
+        "two-decks": "The archive holds a second presentation, “{name}”: keep one .md file.",
+        "invalid-slug": "The name “{name}” cannot give the address of the presentation: rename the file with letters, digits, dashes and underscores.",
+        "no-deck": "The archive holds no .md file at its root.",
+        "deck-not-utf8": "The presentation in the archive is not saved in UTF-8: save it in UTF-8.",
+        "image-misnamed": "The image “{name}” does not match its name: download the archive again.",
+        "description-missing": "The archive holds no vignettes.json: download it again from the studio.",
+        "description-invalid": "The vignettes.json file of the archive cannot be read: download it again from the studio.",
+        "origin-invalid": "The vignettes.json file of the archive cannot be read: download it again from the studio.",
+        "format-unknown": "The archive comes from a later version of Vignettes, which this studio does not read.",
+        "notSent": "The presentation is created, but an image was not sent. | The presentation is created, but an image was not sent. | The presentation is created, but {count} images were not sent.",
+        "notSentHelp": "Send them again, or open the presentation: its list of problems names the missing images.",
+        "sendAgain": "Send the images again",
+        "openDeck": "Open the presentation"
       }
     },
     "form": {
@@ -148,7 +170,7 @@
       "addressTaken": "The address “{slug}” is already taken.",
       "deckAddressHelp": "The address follows the title until you change it: /slides/{slug}",
       "missing": {
-        "file": "Choose a .md file.",
+        "file": "Choose a .md or .zip file.",
         "title": "Type a title.",
         "name": "Type a name.",
         "address": "Type an address.",
