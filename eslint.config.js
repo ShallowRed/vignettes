@@ -147,8 +147,8 @@ const PROCESS_ENV = {
   message: 'Configuration is read in an entry point (nuxt.config.ts, server plugins, scripts) and passed as an argument.',
 }
 
-// The PowerPoint writer runs in the browser and in Node, and reaches no resource itself.
-const PPTX_BROWSER_GLOBALS = ['fetch', 'XMLHttpRequest', 'document', 'window', 'Image', 'navigator']
+// The globals of the browser that the PowerPoint writer and the archive of a deck leave to their hosts.
+const BROWSER_GLOBALS = ['fetch', 'XMLHttpRequest', 'document', 'window', 'Image', 'navigator']
 const PPTX_WRITER_MESSAGE = '@vignettes/pptx writes a PPTX from the slides of a deck: it imports @vignettes/core, pptxgenjs, jszip and pptx-embed-fonts. Image and font loading, the DOM and the download belong to packages/nuxt/src/runtime/utils/pptx-export.ts.'
 
 // The archive of a deck runs in the browser and in Node, and reaches no resource itself.
@@ -168,7 +168,7 @@ const CLI_ENV_MESSAGE = 'packages/cli/src/cli.ts reads the environment and passe
 const CLI_OUTPUT_MESSAGE = 'packages/cli/src/output.ts writes the standard output and sets the exit code.'
 const CLI_KEYRING_MESSAGE = 'packages/cli/src/storage.ts loads @napi-rs/keyring, with import() when a command needs a secret, so that check runs without it.'
 const CLI_FETCH_MESSAGE = 'packages/cli/src/remote.ts calls the instances and the addresses of the checks.'
-const CLI_FILES_MESSAGE = 'packages/cli/src/files.ts reads the deck files and the images, writes the pulled files, and reads and writes the state file.'
+const CLI_FILES_MESSAGE = 'packages/cli/src/files.ts reads the deck files, the archives and the images, writes the pulled files, and reads and writes the state file.'
 
 function cliBoundaries(home) {
   return {
@@ -179,8 +179,8 @@ function cliBoundaries(home) {
       // storage.ts keeps config.json and credentials.json.
       ...(home === 'files' || home === 'storage' ? [] : [{ name: ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'], message: CLI_FILES_MESSAGE }]),
       {
-        name: ['**', ...['@vignettes/core/**', '@vignettes/charts/extension', '@vignettes/schemas/components', '@vignettes/storybook/extension', 'zod', 'node:*', 'node:*/**', '@clack/prompts', '@napi-rs/keyring', repo('./packages/cli/**')].map(name => `!${name}`)],
-        message: '@vignettes/cli imports @vignettes/core, @vignettes/charts/extension, @vignettes/schemas/components, @vignettes/storybook/extension, zod, the node: modules and its own files.',
+        name: ['**', ...['@vignettes/core/**', '@vignettes/archive', '@vignettes/charts/extension', '@vignettes/schemas/components', '@vignettes/storybook/extension', 'zod', 'node:*', 'node:*/**', '@clack/prompts', '@napi-rs/keyring', repo('./packages/cli/**')].map(name => `!${name}`)],
+        message: '@vignettes/cli imports @vignettes/core, @vignettes/archive, @vignettes/charts/extension, @vignettes/schemas/components, @vignettes/storybook/extension, zod, the node: modules and its own files.',
       },
     ]],
     // node/no-restricted-import has no importNames: the names of node:process stay here.
@@ -329,8 +329,8 @@ export default antfu({
       name: ['**', ...[...withSubpaths(['@vignettes/core']), 'pptxgenjs', 'jszip', 'pptx-embed-fonts', repo('./packages/pptx/src/**')].map(name => `!${name}`)],
       message: PPTX_WRITER_MESSAGE,
     }]],
-    'no-restricted-globals': ['error', ...PPTX_BROWSER_GLOBALS.map(name => ({ name, message: PPTX_WRITER_MESSAGE }))],
-    'no-restricted-properties': ['error', PROCESS_ENV, ...PPTX_BROWSER_GLOBALS.map(property => ({ object: 'globalThis', property, message: PPTX_WRITER_MESSAGE }))],
+    'no-restricted-globals': ['error', ...BROWSER_GLOBALS.map(name => ({ name, message: PPTX_WRITER_MESSAGE }))],
+    'no-restricted-properties': ['error', PROCESS_ENV, ...BROWSER_GLOBALS.map(property => ({ object: 'globalThis', property, message: PPTX_WRITER_MESSAGE }))],
   },
 }, {
   files: ['packages/archive/src/**'],
@@ -339,8 +339,8 @@ export default antfu({
       name: ['**', ...[...withSubpaths(['@vignettes/core']), ...withSubpaths(['fflate']), repo('./packages/archive/src/**')].map(name => `!${name}`)],
       message: ARCHIVE_MESSAGE,
     }]],
-    'no-restricted-globals': ['error', ...PPTX_BROWSER_GLOBALS.map(name => ({ name, message: ARCHIVE_MESSAGE }))],
-    'no-restricted-properties': ['error', PROCESS_ENV, ...PPTX_BROWSER_GLOBALS.map(property => ({ object: 'globalThis', property, message: ARCHIVE_MESSAGE }))],
+    'no-restricted-globals': ['error', ...BROWSER_GLOBALS.map(name => ({ name, message: ARCHIVE_MESSAGE }))],
+    'no-restricted-properties': ['error', PROCESS_ENV, ...BROWSER_GLOBALS.map(property => ({ object: 'globalThis', property, message: ARCHIVE_MESSAGE }))],
   },
 }, {
   files: ['layers/studio/shared/**'],

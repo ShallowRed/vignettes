@@ -602,6 +602,9 @@ importers:
       '@clack/prompts':
         specifier: 'catalog:'
         version: 1.9.0
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.4
       js-yaml:
         specifier: 'catalog:'
         version: 5.5.0
@@ -615,6 +618,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.10.1
+      '@vignettes/archive':
+        specifier: workspace:*
+        version: link:../archive
       '@vignettes/charts':
         specifier: workspace:*
         version: link:../charts

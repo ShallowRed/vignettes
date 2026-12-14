@@ -30,7 +30,7 @@ const INSTANCE_OPTION = {
 
 export const COMMANDS = {
   'check': {
-    summary: 'Check decks for the problems the studio reports, without writing a file.',
+    summary: 'Check decks, as .md files or archives (.zip), for the problems the studio reports, without writing a file.',
     operands: { name: 'file', required: 1, multiple: true },
     options: {},
   },
@@ -78,10 +78,10 @@ export const COMMANDS = {
     },
   },
   'push': {
-    summary: 'Check decks, then send them with their local images to an instance and publish them.',
+    summary: 'Check decks, as .md files or archives (.zip), then send them with their local images to an instance and publish them.',
     operands: { name: 'file', required: 1, multiple: true },
     options: {
-      'slug': { type: 'string', value: 'slug', description: 'The slug of the deck of a single file; the name of the file without .md by default.' },
+      'slug': { type: 'string', value: 'slug', description: 'The slug of the deck of a single file; the name of the file without .md, or the slug of an archive, by default.' },
       'folder': { type: 'string', value: 'folder', description: 'The folder of a deck the command creates; the project key of the front matter, then the default folder of the instance, by default.' },
       'dry-run': { type: 'boolean', description: 'Read the instance and show what the command would write, without writing.' },
       'force': { type: 'boolean', description: 'Publish over a draft this command did not send, after a copy of that draft beside the file.' },

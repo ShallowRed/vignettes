@@ -5,11 +5,11 @@ import { randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, mkdir, open, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { PULLED_MEDIA_FOLDER } from '@vignettes/core/deck'
+import { MAX_ARCHIVE_BYTES, PULLED_MEDIA_FOLDER } from '@vignettes/core/deck'
 import { BaseSchema } from '@vignettes/core/digest'
 import { MAX_MEDIA_BYTES, sniffImageType } from '@vignettes/core/media'
 import { z } from 'zod'
-import { CliError } from './messages.ts'
+import { archiveProblemMessage, CliError } from './messages.ts'
 
 const errorCode = (error: unknown) => (error as { code?: string }).code ?? ''
 
@@ -30,6 +30,24 @@ export async function readDeck(file: string): Promise<string> {
   }
   catch {
     throw new CliError('not-utf8', file)
+  }
+}
+
+/**
+ * The bytes of an archive file; a file that does not exist or cannot be read
+ * stops the command, and so does a file past `MAX_ARCHIVE_BYTES`, before it is
+ * read.
+ */
+export async function readArchive(file: string): Promise<Uint8Array> {
+  try {
+    if ((await stat(file)).size > MAX_ARCHIVE_BYTES)
+      throw new CliError('archive-refused', file, archiveProblemMessage({ problem: 'archive-too-large' }))
+    return new Uint8Array(await readFile(file))
+  }
+  catch (error) {
+    if (error instanceof CliError)
+      throw error
+    throw new CliError(errorCode(error) === 'ENOENT' ? 'missing-file' : 'unreadable-file', file)
   }
 }
 
