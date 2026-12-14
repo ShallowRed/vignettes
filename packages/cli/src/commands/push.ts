@@ -1,5 +1,6 @@
+import type { Base } from '@vignettes/core/digest'
 import type { MediaRefusal } from '@vignettes/core/media'
-import type { Base, DeckState } from '../files.ts'
+import type { DeckState } from '../files.ts'
 import type { AheadContext, DeckContext } from '../messages.ts'
 import type { ExitCode } from '../output.ts'
 import type { DeckOutcome, PlannedAction, PushAction, PushProblemCode, RemoteCase, RemoteDraft } from '../push-plan.ts'

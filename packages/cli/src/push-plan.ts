@@ -1,4 +1,4 @@
-import type { Base } from './files.ts'
+import type { Base } from '@vignettes/core/digest'
 import type { ExitCode } from './output.ts'
 import { ACCESS_KEYS, creationDraft, deckImageSources, splitFrontmatter } from '@vignettes/core/deck'
 import { EXIT_CODES } from './output.ts'
