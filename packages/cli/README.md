@@ -32,7 +32,7 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 ```json
 {
   "ok": false,
-  "cli": "0.8.1",
+  "cli": "0.9.0",
   "command": "check",
   "instance": null,
   "results": [
@@ -148,7 +148,7 @@ vignettes push talk.md
 
 ### The archive of a deck
 
-`check` and `push` read the archive of a deck, a `.zip` file that the studio downloads for a deck with images and that holds `<slug>.md`, `vignettes.json` and the images of `media/`. They read it as they read the folder it unzips to: the text cites each image by `media/<name>`, and a local path of the text without an entry in the archive is `image-missing`. The slug of the deck is the name of its `.md` file, or `--slug`. An archive that holds more than 100 MiB, more than 300 images, an image over 10 MiB, a file other than these, or an image whose bytes do not give its name stops the command with the code 2 and its reason; an archive compressed again by hand, with one root folder, `__MACOSX/` and `.DS_Store` files, reads as the one the studio wrote.
+`check` and `push` read the archive of a deck, a `.zip` file that the studio downloads for a deck with images and that holds `<slug>.md`, `vignettes.json` and the images of `media/`. They read it as they read the folder it unzips to: the text cites each image by `media/<name>`, and a local path of the text without an entry in the archive is `image-missing`. The slug of the deck is the name of its `.md` file, or `--slug`. An archive that holds more than 100 MiB, more than 300 images, an image over 10 MiB, a file other than these, or an image whose bytes do not give its name stops the command with the code 2 and its reason; an archive compressed again by hand, with one root folder, `__MACOSX/` and `.DS_Store` files, reads as the one the studio wrote. Version 0.9.0 reads an archive; version 0.8.1 stops `check` and `push --slug` with `not-utf8`, and `push` without `--slug` with `invalid-slug`.
 
 `push` of an archive reads and writes no state file. Its base is the version that `vignettes.json` names, when it names the instance and the slug that `push` targets: an archive downloaded from the studio, edited, then pushed to the same deck goes while nobody has published since, and stops with `published-ahead` otherwise ([The state file](#the-state-file)). An archive without that version stops on a published deck as a file without a record, and `push --force` replaces the published version. The copy of a draft that `--force` replaces goes beside the archive.
 
