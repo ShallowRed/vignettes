@@ -1,0 +1,20 @@
+{
+  "name": "@vignettes/archive",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reads and writes the zip archive of a deck and its images.",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "files": [
+    "src"
+  ],
+  "dependencies": {
+    "@vignettes/core": "workspace:*",
+    "fflate": "catalog:"
+  }
+}

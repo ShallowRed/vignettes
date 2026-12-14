@@ -27,6 +27,7 @@ const STORYBOOK_PURE = 'The files of @vignettes/storybook that the command line 
 const CHARTS_PURE = 'The files of @vignettes/charts that the command line imports'
 const ARCHIVE_ZIP = 'fflate is read in packages/archive/src'
 const PPTX_ZIP = 'jszip is read in packages/pptx/src'
+const ARCHIVE = '@vignettes/archive reads and writes the zip of a deck'
 
 function vue(script: string): string {
   return `<script setup lang="ts">\n${script}\n</script>\n\n<template>\n  <div />\n</template>\n`
@@ -47,6 +48,9 @@ const CASES: Array<[string, string, string | null]> = [
   ['packages/nuxt/src/zz.ts', 'import JSZip from \'jszip\'\n\nexport const y = JSZip\n', PPTX_ZIP],
   ['test/unit/pptx-write.test.ts', 'import JSZip from \'jszip\'\n\nexport const y = JSZip\n', null],
   ['test/unit/pptx-write.test.ts', 'import { unzipSync } from \'fflate\'\n\nexport const y = unzipSync\n', ARCHIVE_ZIP],
+  ['packages/archive/src/zz.ts', 'import { Unzip } from \'fflate\'\nimport { deckArchiveLayout } from \'@vignettes/core/deck\'\n\nexport const y = [Unzip, deckArchiveLayout]\n', null],
+  ['packages/archive/src/zz.ts', 'import { readFile } from \'node:fs/promises\'\n\nexport const y = readFile\n', ARCHIVE],
+  ['packages/archive/src/zz.ts', 'import JSZip from \'jszip\'\n\nexport const y = JSZip\n', ARCHIVE],
   ['test/unit/helpers/zz.ts', 'import JSZip from \'jszip\'\n\nexport const y = JSZip\n', PPTX_ZIP],
   ['layers/studio/shared/zz.ts', 'import { serverConfig } from \'../server/utils/config\'\n\nexport const y = serverConfig\n', SHARED],
   ['layers/studio/shared/zz.ts', 'export const load = () => import(\'../src/composables/useCatalog\')\n', SHARED],

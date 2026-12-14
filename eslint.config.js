@@ -151,6 +151,9 @@ const PROCESS_ENV = {
 const PPTX_BROWSER_GLOBALS = ['fetch', 'XMLHttpRequest', 'document', 'window', 'Image', 'navigator']
 const PPTX_WRITER_MESSAGE = '@vignettes/pptx writes a PPTX from the slides of a deck: it imports @vignettes/core, pptxgenjs, jszip and pptx-embed-fonts. Image and font loading, the DOM and the download belong to packages/nuxt/src/runtime/utils/pptx-export.ts.'
 
+// The archive of a deck runs in the browser and in Node, and reaches no resource itself.
+const ARCHIVE_MESSAGE = '@vignettes/archive reads and writes the zip of a deck: it imports @vignettes/core and fflate. Reading the file and the download belong to the command line and the studio.'
+
 // The command line: each resource has one module of packages/cli/src, and a
 // block per module lifts the rule of its own resource.
 const CLI_HOMES = {
@@ -328,6 +331,16 @@ export default antfu({
     }]],
     'no-restricted-globals': ['error', ...PPTX_BROWSER_GLOBALS.map(name => ({ name, message: PPTX_WRITER_MESSAGE }))],
     'no-restricted-properties': ['error', PROCESS_ENV, ...PPTX_BROWSER_GLOBALS.map(property => ({ object: 'globalThis', property, message: PPTX_WRITER_MESSAGE }))],
+  },
+}, {
+  files: ['packages/archive/src/**'],
+  rules: {
+    'node/no-restricted-import': ['error', [{
+      name: ['**', ...[...withSubpaths(['@vignettes/core']), ...withSubpaths(['fflate']), repo('./packages/archive/src/**')].map(name => `!${name}`)],
+      message: ARCHIVE_MESSAGE,
+    }]],
+    'no-restricted-globals': ['error', ...PPTX_BROWSER_GLOBALS.map(name => ({ name, message: ARCHIVE_MESSAGE }))],
+    'no-restricted-properties': ['error', PROCESS_ENV, ...PPTX_BROWSER_GLOBALS.map(property => ({ object: 'globalThis', property, message: ARCHIVE_MESSAGE }))],
   },
 }, {
   files: ['layers/studio/shared/**'],
