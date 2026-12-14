@@ -1,5 +1,6 @@
 {
   "name": "minimal",
+  "icons": ["ri"],
   "code": "clair",
   "reveal": { "slideNumber": true },
   "preview": {

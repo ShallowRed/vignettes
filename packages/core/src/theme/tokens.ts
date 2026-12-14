@@ -48,6 +48,8 @@ export interface ThemeTokens {
   preview?: ThemePreview
   reveal?: RevealConfig
   pptx?: ThemePptx
+  /** The icon collections, by Iconify prefix, that the common components draw in the decks of this theme and of the themes that extend it. */
+  icons?: string[]
 }
 
 export interface ThemeRegistry {

@@ -4,6 +4,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { ROLES_THEME, ROLES_THEME_KEY } from '@vignettes/core/render'
 import { readBundleConfig } from '@vignettes/freeze/bundle'
+import { BUNDLED_ICON_COLLECTIONS } from '@vignettes/nuxt/build/theme-registry'
 
 const bundle = readBundleConfig()
 
@@ -55,9 +56,11 @@ export default defineNuxtConfig({
   icon: {
     mode: 'svg', // SVG mode for better SSR support
     serverBundle: {
-      // ri and fluent: slide/mdc components; lucide: Nuxt UI app chrome.
-      collections: ['ri', 'fluent', 'lucide'],
+      // The collections a theme names for its decks, and lucide for the Nuxt UI app chrome.
+      collections: [...BUNDLED_ICON_COLLECTIONS, 'lucide'],
     },
+    // An icon outside these collections draws nothing: no request to the public Iconify API.
+    fallbackToApi: false,
   },
 
   mdc: {

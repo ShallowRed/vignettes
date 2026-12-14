@@ -45,6 +45,8 @@ export interface ThemeManifest {
   preview?: Omit<ThemePreview, 'fontsStylesheet'> & { fonts?: string }
   /** What the PowerPoint export takes from the theme; the path of the font is relative to the theme directory. */
   pptx?: ThemePptx
+  /** The icon collections the common components draw in this theme's decks, among {@link BUNDLED_ICON_COLLECTIONS}. */
+  icons?: string[]
   /** SCSS entry, `<name>.scss` by default. */
   entry?: string
   /** Extra directories copied next to the theme's own `assets/`. */
@@ -102,6 +104,20 @@ export function discoverThemes(root: string, content?: string): DiscoveredTheme[
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/** The icon collections the studio bundles for the decks, among which a theme names its own. */
+export const BUNDLED_ICON_COLLECTIONS: readonly string[] = ['ri', 'fluent']
+
+function isIconCollectionList(icons: unknown): icons is string[] {
+  return Array.isArray(icons) && icons.every(name => typeof name === 'string' && BUNDLED_ICON_COLLECTIONS.includes(name))
+}
+
+/** The themes whose `icons` is not a list of bundled collections; {@link manifestTokens} leaves such a field out. */
+export function iconCollectionProblems(themes: DiscoveredTheme[]): string[] {
+  return themes
+    .filter(t => t.manifest.icons !== undefined && !isIconCollectionList(t.manifest.icons))
+    .map(t => `${t.name}: "icons" is ${JSON.stringify(t.manifest.icons)}, expected a list among ${BUNDLED_ICON_COLLECTIONS.join(', ')}; the theme draws the icons of the theme it extends`)
+}
+
 /** The font faces of a theme's preview, next to its assets. */
 export const PREVIEW_FONTS_FILE = 'preview-fonts.css'
 
@@ -135,6 +151,8 @@ export function manifestTokens(manifest: ThemeManifest): ThemeTokens {
   }
   if (pptx?.font)
     tokens.pptx = { font: { family: pptx.font.family, src: themeAssetUrl(name, pptx.font.src) } }
+  if (isIconCollectionList(manifest.icons))
+    tokens.icons = manifest.icons
   return tokens
 }
 
