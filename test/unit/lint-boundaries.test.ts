@@ -25,6 +25,8 @@ const CLI_KEYRING = 'packages/cli/src/storage.ts loads @napi-rs/keyring'
 const CLI_FILES = 'packages/cli/src/files.ts reads the deck files'
 const STORYBOOK_PURE = 'The files of @vignettes/storybook that the command line imports'
 const CHARTS_PURE = 'The files of @vignettes/charts that the command line imports'
+const ARCHIVE_ZIP = 'fflate is read in packages/archive/src'
+const PPTX_ZIP = 'jszip is read in packages/pptx/src'
 
 function vue(script: string): string {
   return `<script setup lang="ts">\n${script}\n</script>\n\n<template>\n  <div />\n</template>\n`
@@ -39,6 +41,13 @@ const CASES: Array<[string, string, string | null]> = [
   ['packages/core/src/zz.ts', 'import { z } from \'zod\'\nimport { splitSlides } from \'./deck/split.ts\'\nimport { scanLines } from \'./deck/scan\'\n\nexport const y = [z, splitSlides, scanLines]\n', null],
   ['packages/pptx/src/zz.ts', 'export const load = () => import(\'mermaid\')\n', PPTX],
   ['packages/pptx/src/zz.ts', 'import { splitSlides } from \'@vignettes/core/deck\'\n\nexport const y = splitSlides\n', null],
+  ['packages/pptx/src/zz.ts', 'import JSZip from \'jszip\'\n\nexport const y = JSZip\n', null],
+  ['packages/pptx/src/zz.ts', 'import { unzipSync } from \'fflate\'\n\nexport const y = unzipSync\n', PPTX],
+  ['layers/studio/src/zz.ts', 'export const load = () => import(\'fflate\')\n', ARCHIVE_ZIP],
+  ['packages/nuxt/src/zz.ts', 'import JSZip from \'jszip\'\n\nexport const y = JSZip\n', PPTX_ZIP],
+  ['test/unit/pptx-write.test.ts', 'import JSZip from \'jszip\'\n\nexport const y = JSZip\n', null],
+  ['test/unit/pptx-write.test.ts', 'import { unzipSync } from \'fflate\'\n\nexport const y = unzipSync\n', ARCHIVE_ZIP],
+  ['test/unit/helpers/zz.ts', 'import JSZip from \'jszip\'\n\nexport const y = JSZip\n', PPTX_ZIP],
   ['layers/studio/shared/zz.ts', 'import { serverConfig } from \'../server/utils/config\'\n\nexport const y = serverConfig\n', SHARED],
   ['layers/studio/shared/zz.ts', 'export const load = () => import(\'../src/composables/useCatalog\')\n', SHARED],
   ['layers/studio/shared/zz.ts', 'import { serverConfig } from \'#shared/../server/utils/config\'\n\nexport const y = serverConfig\n', SHARED_ALIAS],

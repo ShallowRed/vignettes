@@ -47,11 +47,26 @@ const STUDIO_FOR_SITE = {
   message: 'The site reads three script modules of the studio layer: utils/ui-themes.ts, utils/page-view.ts and components/VignettesIcon.vue. Move a module both use to a package of packages/.',
 }
 
+// The zip libraries: fflate reads and writes the archive of a deck, jszip the
+// PowerPoint file.
+const ARCHIVE_ZIP = {
+  name: withSubpaths(['fflate']),
+  message: 'fflate is read in packages/archive/src: read or write the archive of a deck through @vignettes/archive.',
+}
+const PPTX_ZIP = {
+  name: withSubpaths(['jszip']),
+  message: 'jszip is read in packages/pptx/src, for the PowerPoint file: read or write the archive of a deck through @vignettes/archive.',
+}
+const ZIP_LIBRARIES = [ARCHIVE_ZIP, PPTX_ZIP]
+// The tests of the PowerPoint export open the file it writes.
+const PPTX_ZIP_TESTS = ['test/unit/pptx-write.test.ts', 'test/unit/pptx-forms.test.ts', 'test/e2e/origins.e2e.ts']
+
 const DOMAIN_IO = [
   MDC_READER,
   DATABASE_DRIVER,
   ERROR_TRACKING_SDK,
   STRUCTURED_YJS_BINDING,
+  ...ZIP_LIBRARIES,
   { name: [repo('./layers/studio/server/**'), repo('./layers/studio/src/**')], message: 'shared/ is the domain the client and the server share: they import it, and it imports neither.' },
   { name: ['#*', '#*/**', '~/**', '~~/**', '@/**'], message: 'shared/ imports its own files by relative path: an alias can reach outside it.' },
   { name: withSubpaths(['h3']), message: 'shared/ is the framework-free domain: move request handling to server/utils/.' },
@@ -235,38 +250,48 @@ export default antfu({
   files: ['**/*.{js,ts,vue}'],
   ignores: [...MDC_HOME, ...DRIVER_HOME],
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING]],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES]],
   },
 }, ...EXTENSION_PACKAGES.map(own => ({
   files: [`packages/${own}/src/**`],
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, extensionPackage(own)]],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, extensionPackage(own)]],
   },
 })), ...[['storybook', STORYBOOK_PURE], ['charts', CHARTS_PURE]].map(([own, pure]) => ({
   files: pure.files,
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, extensionPackage(own), pure.rule]],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, extensionPackage(own), pure.rule]],
   },
 })), {
   files: SDK_HOME,
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, STRUCTURED_YJS_BINDING]],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES]],
   },
 }, {
   files: DRIVER_HOME,
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING]],
+    'node/no-restricted-import': ['error', [MDC_READER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES]],
   },
 }, {
   files: MDC_HOME,
   ignores: DRIVER_TESTS,
   rules: {
-    'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING]],
+    'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES]],
+  },
+}, {
+  files: DRIVER_TESTS,
+  rules: {
+    'node/no-restricted-import': ['error', [ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES]],
+  },
+}, {
+  files: PPTX_ZIP_TESTS,
+  rules: {
+    'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ARCHIVE_ZIP]],
   },
 }, {
   files: ['packages/nuxt/**'],
   rules: {
-    'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, RENDER_MODULE]],
+    'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, RENDER_MODULE]],
   },
 }, {
   files: ['layers/studio/server/**'],
@@ -320,7 +345,7 @@ export default antfu({
 }, {
   files: SITE_HOME,
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, STUDIO_FOR_SITE]],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, STUDIO_FOR_SITE]],
   },
 }, {
   files: ['packages/cli/src/**'],
