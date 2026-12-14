@@ -16,9 +16,9 @@ interface Props {
    */
   title?: string
   /**
-   * Remix icon, `ri:user-line`, lighter than a pictogram.
+   * Icon of a collection of the theme, such as `ri:user-line`, lighter than a pictogram.
    * @symbol icon
-   * @fr Icône Remix, `ri:user-line`, plus légère qu'un pictogramme.
+   * @fr Icône d'un jeu du thème, comme `ri:user-line`, plus légère qu'un pictogramme.
    */
   icon?: string
   /**

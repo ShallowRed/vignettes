@@ -3,9 +3,9 @@ import { useThemeIcon } from '../../utils/theme-icon.ts'
 
 interface Props {
   /**
-   * Iconify name of the icon, `ri:home-line`; the Remix class `ri-home-line` works too.
+   * Iconify name of the icon, `ri:home-line`, in a collection of the theme of the deck; the Remix class `ri-home-line` works too, its first hyphen read as the colon.
    * @symbol icon
-   * @fr Nom Iconify de l'icône, `ri:home-line` ; la classe Remix `ri-home-line` fonctionne aussi.
+   * @fr Nom Iconify de l'icône, `ri:home-line`, dans un jeu du thème de la présentation ; la classe Remix `ri-home-line` fonctionne aussi, son premier tiret lu comme les deux-points.
    */
   name: string
   /**

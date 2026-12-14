@@ -22,9 +22,9 @@ interface Props {
    */
   picto?: string
   /**
-   * Remix icon (`ri:shield-check-line`), sharper than a pictogram at the xs and sm sizes.
+   * Icon of a collection of the theme, such as `ri:shield-check-line`, sharper than a pictogram at the xs and sm sizes.
    * @symbol icon
-   * @fr Icône Remix (`ri:shield-check-line`), plus nette qu'un pictogramme aux tailles xs et sm.
+   * @fr Icône d'un jeu du thème, comme `ri:shield-check-line`, plus nette qu'un pictogramme aux tailles xs et sm.
    */
   icon?: string
   /**

@@ -4,11 +4,11 @@ import { computed } from 'vue'
 import { paletteVars } from '../palette.ts'
 
 // The card shared by `::Step` (schemes) and `::Node` (diagrams): a pictogram
-// or a Remix icon, a number badge, a title and a caption.
+// or an icon, a number badge, a title and a caption.
 interface Props {
   /** Pictogram path relative to /pictograms, e.g. `digital/coding`. */
   picto?: string
-  /** Remix icon (`ri:server-line`), for a dense diagram where a pictogram is too much. */
+  /** Icon of a collection of the theme (`ri:server-line`), for a dense diagram where a pictogram is too much. */
   icon?: string
   title?: string
   n?: string | number
