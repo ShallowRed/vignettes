@@ -2,6 +2,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { ContentArchive } from '../ports.ts'
 import { asc, eq } from 'drizzle-orm'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
+import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
 import { deckAliases, decks, deckVersions, projects } from './schema.ts'
 
@@ -27,6 +28,7 @@ export function createContentArchive(db: Db): ContentArchive {
         managed: decks.managed,
         deletedAt: decks.deletedAt,
         raw: deckVersions.raw,
+        publishedVersionId: decks.publishedVersionId,
       })
         .from(decks)
         .leftJoin(deckVersions, eq(deckVersions.id, decks.publishedVersionId))
@@ -64,6 +66,11 @@ export function createContentArchive(db: Db): ContentArchive {
               .run()
           }
           else if (write.kind === 'version') {
+            if (write.replaces !== undefined) {
+              const current = tx.select({ id: decks.publishedVersionId }).from(decks).where(eq(decks.slug, write.slug)).get()
+              if ((current?.id ?? null) !== write.replaces)
+                throw new PublishedVersionChangedError(write.slug)
+            }
             const version = tx.insert(deckVersions)
               .values({ deckSlug: write.slug, raw: write.raw, publishedBy: by, publishedAt: at })
               .returning({ id: deckVersions.id })

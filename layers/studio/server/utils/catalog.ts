@@ -1,17 +1,19 @@
-import type { PresentationListItem, TitleSlide } from '#shared/presentations'
+import type { PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
 import type { H3Event } from 'h3'
 import type { DeckMetaRecord } from '../db/ports'
+import type { ReadingResults } from './reading-queue'
 import { createHash } from 'node:crypto'
 import { canList, canShare, isPrivileged, mayEdit } from '#shared/access'
 import { yDocUpdateToMarkdown } from '#shared/collab/ydoc'
-import { readTitleSlide, titleSlidePreview, UNGROUPED_PROJECT } from '#shared/presentations'
+import { titleSlidePreview, UNGROUPED_PROJECT } from '#shared/presentations'
 import { grantFolderOf } from '#shared/projects'
-import { parentOf, parserIdFor, slideRanges, splitFrontmatter } from '@vignettes/core/deck'
+import { parentOf } from '@vignettes/core/deck'
 import { deckThemeName, resolveThemeName } from '@vignettes/core/theme'
 import { getActor } from './actor'
 import { useDraftStore } from './collab'
 import { useStores } from './db'
+import { deckOutlines, keepOutlines } from './deck-outlines'
 import { projectDirectory, useDeckMeta, useGrants, useProjectPermissionStore } from './sources'
 import { loadTenantThemes } from './themes'
 
@@ -48,13 +50,8 @@ export async function unpublishedChanges(candidates: Map<string, number>): Promi
   }).map(entry => entry.slug))
 }
 
-/** What a catalog card shows of a deck's content, read from its markdown. */
-interface VersionStats {
-  slideCount: number
-  titleSlide: TitleSlide
-}
-
-interface DeckStats extends VersionStats {
+/** The outline is missing while the server reads it, and for a text it cannot read. */
+interface DeckStats extends Partial<ReadingResults['outline']> {
   /** The published version. */
   versionId: number
   /** Latest of the metadata edit and the publish, in milliseconds. */
@@ -63,34 +60,14 @@ interface DeckStats extends VersionStats {
   draftSavedAt?: number
 }
 
-/**
- * What the catalog reads from the markdown of a published version, by version
- * id. A `deck_versions` row is immutable once the boot-time data migrations
- * have run, so an entry stays valid.
- */
-const versionStats = new Map<number, VersionStats>()
-
-function readVersionStats(raw: string): VersionStats {
-  return {
-    slideCount: slideRanges(raw, parserIdFor(splitFrontmatter(raw).data)).length,
-    titleSlide: readTitleSlide(raw),
-  }
-}
-
 /** Slide count, version and dates of every published deck; the markdown is read once per version. */
 async function deckStats(): Promise<Map<string, DeckStats>> {
   const { catalog } = useStores()
   const rows = await catalog.publishedDecks()
 
   const published = new Set(rows.map(row => row.versionId))
-  const missing = [...published].filter(id => !versionStats.has(id))
-  for (const { id, raw } of await catalog.versionTexts(missing))
-    versionStats.set(id, readVersionStats(raw))
-
-  for (const id of versionStats.keys()) {
-    if (!published.has(id))
-      versionStats.delete(id)
-  }
+  const outlines = await deckOutlines([...published], missing => catalog.versionTexts(missing))
+  keepOutlines(published)
   const publishedSlugs = new Set(rows.map(row => row.slug))
   for (const slug of draftComparisons.keys()) {
     if (!publishedSlugs.has(slug))
@@ -99,11 +76,8 @@ async function deckStats(): Promise<Map<string, DeckStats>> {
 
   const stats = new Map<string, DeckStats>()
   for (const row of rows) {
-    const version = versionStats.get(row.versionId)
-    if (!version)
-      continue
     stats.set(row.slug, {
-      ...version,
+      ...outlines.get(row.versionId),
       versionId: row.versionId,
       updatedAt: Math.max(row.updatedAt.getTime(), row.publishedAt.getTime()),
       draftSavedAt: row.draftSavedAt?.getTime(),
@@ -113,7 +87,7 @@ async function deckStats(): Promise<Map<string, DeckStats>> {
 }
 
 function deckPreview(stats: DeckStats | undefined, theme: string): Pick<PresentationListItem, 'preview'> {
-  if (!stats)
+  if (!stats?.titleSlide)
     return {}
   return { preview: titleSlidePreview(stats.titleSlide, resolveThemeName(theme)) }
 }

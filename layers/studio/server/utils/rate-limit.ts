@@ -12,22 +12,22 @@ interface Window {
 const windows = new Map<string, Window>()
 
 /**
- * Record one attempt for `key`. Returns true while the key stays within `limit`
- * attempts per `windowMs`, false once it is over. Expired windows reset on the
+ * Record one attempt for `key`, or an attempt of another `weight`. Returns true
+ * while the key stays within `limit` per `windowMs`, false once it is over. Expired windows reset on the
  * next attempt, and stale entries are pruned opportunistically so the map cannot
  * grow without bound.
  */
-export function hitRateLimit(key: string, limit: number, windowMs: number, now: number = Date.now()): boolean {
+export function hitRateLimit(key: string, limit: number, windowMs: number, now: number = Date.now(), weight = 1): boolean {
   const current = windows.get(key)
 
   if (!current || now >= current.resetAt) {
     if (windows.size > 10_000)
       prune(now)
-    windows.set(key, { count: 1, resetAt: now + windowMs })
-    return true
+    windows.set(key, { count: weight, resetAt: now + windowMs })
+    return weight <= limit
   }
 
-  current.count += 1
+  current.count += weight
   return current.count <= limit
 }
 

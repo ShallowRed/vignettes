@@ -1,22 +1,27 @@
 import { textDigest } from '@vignettes/core/digest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { answerTo } from '../../layers/studio/server/reading/answer'
 import { useCollabServer } from '../../layers/studio/server/utils/collab'
+import { readInProcess, readPage } from '../../layers/studio/server/utils/deck-reading'
 import { useDbContent } from '../../layers/studio/server/utils/sources'
-import { asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
+import { asUser, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
 // Drive the publication handler directly, as deck-write-handlers.test.ts does for the other writes.
 stubH3Globals()
 setupServerDb()
 
 const { default: saveDraft } = await import('../../layers/studio/server/api/presentations/[slug].put')
+const { default: loadDeck } = await import('../../layers/studio/server/api/presentations/[slug].get')
 const { default: publishDeck } = await import('../../layers/studio/server/api/presentations/[slug]/publish.post')
 
-const editor = (over: Record<string, unknown>) => asUser(3, 'ed', over)
+// `getActor` keeps the actor in the `context` of a request.
+const editor = (over: Record<string, unknown>) => asUser(3, 'ed', { context: {}, ...over })
 const RAW = '---\ntitle: Deck\n---\n\n# Hello\n'
 const publish = (body?: unknown) => publishDeck(editor({ params: { slug: 'deck' }, ...(body === undefined ? {} : { body }) }))
 const published = async () => (await useDbContent().source.load('deck'))?.raw
 
 beforeEach(async () => {
+  readInProcess(answerTo)
   await seedAccount(3, 'ed', 'editor')
   await saveDraft(editor({ params: { slug: 'deck' }, body: { raw: RAW } }))
 })
@@ -98,6 +103,55 @@ describe('the published version a publication expects (expectedPublished)', () =
     spy.mockRestore()
   })
 
+  it('refuses (409) a version published while the server reads the text, for a client that sends nothing', async () => {
+    await publish()
+    await saveDraft(editor({ params: { slug: 'deck' }, body: { raw: `${RAW}\nMore\n` } }))
+    const other = '---\ntitle: Deck\n---\n\n# Other\n'
+    readInProcess(async (request) => {
+      await useDbContent().writer.save({ slug: 'deck', raw: other, actor: 'other', accessFromText: true })
+      return answerTo(request)
+    })
+    await expect(publish()).rejects.toMatchObject({ statusCode: 409, data: { conflict: true } })
+    expect(await published()).toBe(other)
+  })
+
+  it('reads a deck once for its publication and its first visits', async () => {
+    const readings: string[] = []
+    readInProcess((request) => {
+      readings.push(request.kind)
+      return answerTo(request)
+    })
+    await publish()
+    const event = editor({ params: { slug: 'deck' } })
+    const { content } = await loadDeck(event) as { content: string }
+    for (let visit = 0; visit < 2; visit++)
+      expect((await readPage(event, content, { slug: 'deck', draft: false })).slides).toHaveLength(1)
+    expect(readings).toEqual(['check'])
+  })
+
+  it('writes with the role the account has after the reading', async () => {
+    const save = vi.spyOn(useDbContent().writer, 'save')
+    readInProcess(async (request) => {
+      await testRows().update('users', { role: 'viewer' }, { id: 3 })
+      return answerTo(request)
+    })
+    await expect(publish()).rejects.toMatchObject({ statusCode: 404 })
+    expect(save).not.toHaveBeenCalled()
+    save.mockRestore()
+  })
+
+  it('refuses a deck frozen while the server reads its text', async () => {
+    await publish()
+    const version = await useDbContent().publishedVersion('deck')
+    await saveDraft(editor({ params: { slug: 'deck' }, body: { raw: `${RAW}\nMore\n` } }))
+    readInProcess(async (request) => {
+      await testRows().update('decks', { lifecycle: 'frozen' }, { slug: 'deck' })
+      return answerTo(request)
+    })
+    await expect(publish()).rejects.toMatchObject({ statusCode: 403 })
+    expect(await useDbContent().publishedVersion('deck')).toBe(version)
+  })
+
   it('refuses a value of another form (400) without publishing', async () => {
     for (const malformed of [42, '', (await textDigest(RAW)).toUpperCase()])
       await expect(publish({ expectedPublished: malformed })).rejects.toMatchObject({ statusCode: 400, statusMessage: 'expectedPublished must be null or the SHA-256 of the published text, in lowercase hexadecimal' })
@@ -115,6 +169,20 @@ describe('a draft that holds an error (docs/decisions/0020)', () => {
       data: { problems: [{ code: 'unclosed', line: 7, column: 0 }] },
     })
     expect(await published()).toBeUndefined()
+  })
+
+  it('refuses a deck that the server cannot read (400), and writes no version', async () => {
+    await draft(`${RAW}\n${'- a\n'.repeat(20_000)}`)
+    await expect(publish()).rejects.toMatchObject({ statusCode: 400, data: { problems: [{ code: 'deck-too-heavy', line: 1, column: 0 }] } })
+    expect(await published()).toBeUndefined()
+  })
+
+  it('keeps apart a text whose reading fails for another reason', async () => {
+    readInProcess(async ({ id }) => ({ id, unreadable: 'an alias', tooHeavy: false }))
+    await expect(publish()).rejects.toMatchObject({ statusCode: 400, data: { problems: [{ code: 'malformed', line: 1, column: 0 }] } })
+    const page = readPage(editor({}), RAW, { slug: 'deck', draft: false })
+    await expect(page).rejects.toMatchObject({ statusCode: 422 })
+    await expect(page).rejects.not.toHaveProperty('data')
   })
 
   it('refuses it after the check of the digest, which answers first', async () => {

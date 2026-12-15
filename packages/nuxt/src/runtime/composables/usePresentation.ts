@@ -1,45 +1,14 @@
-import type { ParseOptions } from '@vignettes/core/deck'
 import type { PresentationData } from '../types/presentation.ts'
-import { createError, useAsyncData, useRequestFetch } from '#imports'
-import { frontmatterSource, longTable, parserIdFor, splitFrontmatter } from '@vignettes/core/deck'
-import { themedReveal } from '@vignettes/core/theme'
+import type { ReadPresentation } from '../utils/presentation-data.ts'
+import { setResponseStatus, useAsyncData, useRequestEvent, useRequestFetch, useRuntimeConfig } from '#imports'
 import { defaultMetadata } from '../config/presentation.ts'
-import { parseSettled } from '../utils/settled-parse.ts'
-import { PARSERS } from '../utils/slide-ast.ts'
+import { buildPresentationData, presentationOf } from '../utils/presentation-data.ts'
 
-/**
- * Parse raw deck markdown into `PresentationData`: the single client-side parse
- * path, shared by `usePresentation` (server-fetched) and the integrated editor
- * (live, as-you-type). One definition means the editor preview is exactly what
- * the deck routes render.
- */
-export async function buildPresentationData(
-  raw: string,
-  options?: ParseOptions,
-): Promise<PresentationData> {
-  // MDC reads the metadata from the frontmatter alone, and takes the title from
-  // the first heading of the body when the frontmatter names none.
-  const ast = await parseSettled(splitFrontmatter(raw).data.title ? frontmatterSource(raw) : raw)
-  const metadata = {
-    ...defaultMetadata(),
-    ...(ast.data || {}),
+declare module 'h3' {
+  interface H3EventContext {
+    readPresentation?: ReadPresentation
   }
-  metadata.reveal = themedReveal(metadata)
-  // The deck's `syntax.split` selects heading vs separator via the shared port.
-  const parser = PARSERS[parserIdFor(metadata)]
-  // `?? []` keeps `slides` an array even if a parser degrades, so downstream
-  // `.slides.length` guards can never read `.length` of undefined.
-  const slides = (await parser.parse(raw, metadata, options)) ?? []
-  return { slides, metadata }
 }
-
-/**
- * The `data.reason` of the error by which the server render refuses a draft
- * whose tables hold more cells than `TABLE_CELL_LIMIT`, which keep the server
- * busy or stop its process. The browser reads such a draft. `parseSettled`
- * rejects the lines over `PARAGRAPH_BRACKET_LIMIT` before parsing them.
- */
-export const COSTLY_DRAFT = 'costly-draft'
 
 export function usePresentation(slug: string, apiUrl?: string, options: { draft?: boolean } = {}) {
   // `draft`: the working draft instead of the published version (editors only;
@@ -50,6 +19,12 @@ export function usePresentation(slug: string, apiUrl?: string, options: { draft?
   // Only for a path of this site: an external apiUrl uses bare $fetch to avoid
   // leaking the cookie to a third party.
   const requestFetch = useRequestFetch()
+  // Read in setup too: both need the context of Nuxt, which ends at the first
+  // `await` of the handler below. The browser has no event and reads the deck itself.
+  const event = useRequestEvent()
+  const read = event?.context.readPresentation
+  if (event && !read && useRuntimeConfig().vignettes?.hostReading)
+    throw new Error('The host reads the decks, and gave no `readPresentation` to this request')
   const { data, error, status, refresh } = useAsyncData(
     `presentation-${slug}${draft ? '-draft' : ''}`,
     async (): Promise<PresentationData> => {
@@ -57,9 +32,12 @@ export function usePresentation(slug: string, apiUrl?: string, options: { draft?
         ? await (apiUrl.startsWith('/') && !apiUrl.startsWith('//') ? requestFetch : $fetch)<{ content: string }>(apiUrl)
         : await requestFetch<{ content: string }>(`/api/presentations/${slug}`, draft ? { query: { draft: '' } } : {})
 
-      if (import.meta.server && draft && longTable(response.content))
-        throw createError({ statusCode: 422, statusMessage: 'The server does not render a draft this costly to read', data: { reason: COSTLY_DRAFT } })
-
+      if (read) {
+        return presentationOf(await read(response.content, { slug, draft }).catch((error) => {
+          setResponseStatus(event!, error.statusCode)
+          throw error
+        }))
+      }
       return buildPresentationData(response.content)
     },
     {

@@ -44,6 +44,7 @@
     },
     "publication": {
       "publish": "Publier",
+      "publishing": "Le serveur vérifie la présentation avant de la publier.",
       "published": "Publié",
       "publishedDescription": "Les visiteurs voient maintenant cette version.",
       "publishedDescriptionPassword": "Les personnes qui ont le lien et le mot de passe voient cette version.",
@@ -57,7 +58,11 @@
       "hintUpToDateSince": "Les visiteurs voient ce brouillon depuis le {date}.",
       "hintUnpublishedVersion": "Les visiteurs voient la version {version}, publiée le {date}.",
       "hintUpToDateVersion": "Les visiteurs voient ce brouillon, publié comme version {version} le {date}.",
-      "refused": "Corrigez l'erreur de la présentation avant de la publier. | Corrigez les {n} erreurs de la présentation avant de la publier."
+      "refused": "Corrigez l'erreur de la présentation avant de la publier. | Corrigez les {n} erreurs de la présentation avant de la publier.",
+      "tooHeavy": "Le serveur n'a pas pu lire cette présentation : elle contient trop d'éléments, ou un texte trop long à lire. Allégez-la ou découpez-la en plusieurs présentations avant de la publier.",
+      "conflict": "Quelqu'un d'autre a publié cette présentation entre-temps. Relisez la version en ligne, puis publiez de nouveau.",
+      "tooMany": "Le serveur lit déjà plusieurs de vos présentations. Réessayez dans quelques minutes.",
+      "busy": "Le serveur est occupé à lire d'autres présentations. Réessayez dans un instant."
     },
     "preview": {
       "present": "Présenter",

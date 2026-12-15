@@ -3,6 +3,7 @@ import { DeckWriteError } from '@vignettes/core/deck'
 import { isDigest, textDigest } from '@vignettes/core/digest'
 import { PublishedVersionChangedError } from '../../../db/ports'
 import { assertCanEditDeck } from '../../../utils/access'
+import { forgetActor } from '../../../utils/actor'
 import { announcePublication, currentDraftText } from '../../../utils/collab'
 import { assertPublishable } from '../../../utils/publication'
 import { useDbContent } from '../../../utils/sources'
@@ -27,7 +28,9 @@ function publishedConflict() {
  * digest as `expectedPublished`, or null when there was none: the publication is
  * refused (409, `data.conflict`) when the published version is another one, and
  * the answer repeats the value it compared. A draft that holds an error of
- * `checkDeck` is refused (400, `data.problems`).
+ * `checkDeck`, or that the server cannot read, is refused (400, `data.problems`).
+ * That reading takes a while: a version published meanwhile is refused too
+ * (409, `data.conflict`), whatever the client sent.
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
@@ -35,7 +38,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Missing slug' })
   }
 
-  const editor = await assertCanEditDeck(event, slug, { contentToken: true })
+  const asker = await assertCanEditDeck(event, slug, { contentToken: true })
 
   const body = await readBody(event)
   const digest = body?.digest
@@ -66,9 +69,8 @@ export default defineEventHandler(async (event) => {
 
   // The version this publication replaces: the save checks it in its
   // transaction, so a publication that lands meanwhile answers 409.
-  let expectedPublishedVersion: number | null | undefined
+  const expectedPublishedVersion = await useDbContent().publishedVersion(slug)
   if (expectedPublished !== undefined) {
-    expectedPublishedVersion = await useDbContent().publishedVersion(slug)
     const current = (await useDbContent().source.load(slug))?.raw
     if ((current === undefined ? null : await textDigest(current)) !== expectedPublished) {
       throw publishedConflict()
@@ -76,11 +78,15 @@ export default defineEventHandler(async (event) => {
   }
 
   // A text that holds an error stays a draft (docs/decisions/0020).
-  assertPublishable(draft)
+  const published = await assertPublishable(event, draft, asker)
+  // The role, the right to edit, the freeze and the trash may have changed during the reading.
+  forgetActor(event)
+  const editor = await assertCanEditDeck(event, slug, { contentToken: true })
 
   try {
     // An account without a global role sets no access axis from the text it publishes.
     const result = await useDbContent().writer.save({ slug, raw: draft, actor: editor.login ?? 'unknown', accessFromText: isPrivileged(editor.role), expectedPublishedVersion })
+    published()
     announcePublication(slug)
     return { ok: true, ...result, ...(digest === undefined ? {} : { digest }), ...(expectedPublished === undefined ? {} : { expectedPublished }) }
   }

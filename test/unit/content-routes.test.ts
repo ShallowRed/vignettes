@@ -3,10 +3,14 @@ import process from 'node:process'
 import { MAX_DECK_LENGTH } from '@vignettes/core/deck'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
+import { answerTo } from '../../layers/studio/server/reading/answer'
+import { servedText } from '../../layers/studio/server/reading/served-text'
 import { listVisiblePresentations } from '../../layers/studio/server/utils/catalog'
 import { hasRoom, useCollabServer, useDraftStore, useSnapshotStore, writeDraftText } from '../../layers/studio/server/utils/collab'
 import { useStores } from '../../layers/studio/server/utils/db'
-import { useMediaIndex, useProjectStore } from '../../layers/studio/server/utils/sources'
+import { readInProcess, readPage } from '../../layers/studio/server/utils/deck-reading'
+import { READING_LIMITS } from '../../layers/studio/server/utils/reading-queue'
+import { useDbContent, useMediaIndex, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { markdownToYDocUpdate, yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
 import { NOW, seedDeck } from './helpers/adapters'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
@@ -91,6 +95,70 @@ describe('the content routes', () => {
     await expect(push(token({ body: { stubs: [stub('binned', '# no title')], apply: true } })))
       .resolves
       .toEqual([{ slug: 'binned', action: 'trashed', folderMissing: null }])
+  })
+
+  it('push refuses (409) a deck published while the server reads the batch, and writes none of it', async () => {
+    await push(token({ body: { stubs: [stub('owned', V1)], apply: true } }))
+    readInProcess(async (request) => {
+      await useDbContent().writer.save({ slug: 'owned', raw: '---\ntitle: V\n---\n\n# From the editor', actor: 'ed', accessFromText: true })
+      return answerTo(request)
+    })
+    await expect(push(token({ body: { stubs: [stub('fresh', V1), stub('owned', V2)], apply: true } }))).rejects.toMatchObject({ statusCode: 409, data: { conflict: true } })
+    readInProcess(answerTo)
+    expect((await useDbContent().source.load('owned'))!.raw).toContain('From the editor')
+    expect(await testRows().select('decks', { slug: 'fresh' })).toEqual([])
+  })
+
+  it('push leaves out a deck frozen while the server reads the batch', async () => {
+    await push(token({ body: { stubs: [stub('owned', V1)], apply: true } }))
+    readInProcess(async (request) => {
+      await testRows().update('decks', { lifecycle: 'frozen' }, { slug: 'owned' })
+      return answerTo(request)
+    })
+    await expect(push(token({ body: { stubs: [stub('owned', V2)], apply: true } }))).resolves.toEqual([{ slug: 'owned', action: 'frozen', folderMissing: null }])
+    readInProcess(answerTo)
+    expect((await useDbContent().source.load('owned'))!.raw).toBe(V1)
+  })
+
+  it('push writes nothing once its time is over, and says what to do', async () => {
+    const clock = vi.spyOn(Date, 'now')
+    const start = Date.now()
+    readInProcess(async (request) => {
+      clock.mockReturnValue(start + READING_LIMITS.requestMs + 1)
+      return answerTo(request)
+    })
+    const late = push(token({ body: { stubs: [stub('one', V1), stub('two', V2)], apply: true } }))
+    await expect(late).rejects.toMatchObject({ statusCode: 503, statusMessage: expect.stringContaining('several pushes') })
+    clock.mockRestore()
+    readInProcess(answerTo)
+    expect(await testRows().select('decks')).toEqual([])
+  })
+
+  it('push answers the 429 of an account that already has its readings', async () => {
+    await seedAccount(8, 'ed', 'editor')
+    readInProcess(() => new Promise(() => {}))
+    const send = (slug: string) => push(asUser(8, 'ed', { body: { stubs: [stub(slug, `${V1} ${slug}`)], apply: true } }))
+    void send('one').catch(() => {})
+    void send('two').catch(() => {})
+    await vi.waitFor(async () => expect(send('three')).rejects.toMatchObject({ statusCode: 429 }))
+    readInProcess(answerTo)
+  })
+
+  it('push keeps the slides it read for the first visit of the deck', async () => {
+    const kinds: string[] = []
+    readInProcess((request) => {
+      kinds.push(request.kind)
+      return answerTo(request)
+    })
+    await push(token({ body: { stubs: [stub('fresh', V1)], apply: true } }))
+    await readPage(anon(), servedText(V1), { slug: 'fresh', draft: false })
+    expect(kinds).toEqual(['check'])
+    readInProcess(answerTo)
+  })
+
+  it('push names the deck the server cannot read, without a line', async () => {
+    const heavy = push(token({ body: { stubs: [stub('lourd', `${V1}\n\n${'- a\n'.repeat(20_000)}`)], apply: true } }))
+    await expect(heavy).rejects.toMatchObject({ statusCode: 400, statusMessage: expect.stringMatching(/lourd \(too heavy: .*split it/), data: { problems: { lourd: [{ code: 'deck-too-heavy' }] } } })
   })
 
   it('push brings along a draft that holds the version it replaces, in its lineage, and tells an open room', async () => {

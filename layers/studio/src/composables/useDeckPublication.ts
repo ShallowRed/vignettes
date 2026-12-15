@@ -109,6 +109,17 @@ export function useDeckPublication(options: DeckPublicationOptions) {
     lastSaved.value = saved
   }
 
+  // A 409 means someone saved this draft after we loaded it.
+  function saveFailed(e: any) {
+    toast.add({
+      title: e?.statusCode === 409 || e?.data?.data?.conflict || e?.data?.conflict
+        ? t('editor.save.conflict')
+        : requestErrorMessage(e, e?.message || t('editor.save.failed')),
+      icon: 'i-lucide-triangle-alert',
+      color: 'error',
+    })
+  }
+
   // Guard re-entry: these use $fetch directly, without a mutation's own in-flight
   // lock, so a double-click would fire two PUTs and race the state.
   const saveState = ref<'idle' | 'saving' | 'error'>('idle')
@@ -123,14 +134,7 @@ export function useDeckPublication(options: DeckPublicationOptions) {
     }
     catch (e: any) {
       saveState.value = 'error'
-      // A 409 means someone saved this draft after we loaded it.
-      toast.add({
-        title: e?.statusCode === 409 || e?.data?.data?.conflict || e?.data?.conflict
-          ? t('editor.save.conflict')
-          : requestErrorMessage(e, e?.message || t('editor.save.failed')),
-        icon: 'i-lucide-triangle-alert',
-        color: 'error',
-      })
+      saveFailed(e)
     }
   }
 
@@ -139,13 +143,23 @@ export function useDeckPublication(options: DeckPublicationOptions) {
     if (publishState.value === 'publishing')
       return
     publishState.value = 'publishing'
-    try {
-      // Solo mode: make sure the draft carries the current text before deriving.
-      if (!collab.value)
+    // Solo mode: make sure the draft carries the current text before deriving.
+    if (!collab.value) {
+      try {
         await writeDraft()
+      }
+      catch (e) {
+        publishState.value = 'error'
+        saveFailed(e)
+        return
+      }
+    }
+    // What is typed while the server reads the deck is not published.
+    const sent = collab.value ? raw.value : lastSaved.value
+    try {
       await deckApi.publish($fetch, slug)
       track('deck-published', {})
-      publishedRaw.value = raw.value
+      publishedRaw.value = sent
       publishedAt.value = Date.now()
       publishState.value = 'idle'
       historyQ.refetch()
@@ -153,14 +167,17 @@ export function useDeckPublication(options: DeckPublicationOptions) {
     }
     catch (e: any) {
       publishState.value = 'error'
-      // The server refuses a text that holds an error, which the list of problems shows.
+      // The server refuses a text that holds an error, which the list of problems
+      // shows, or a deck too heavy to draw, which the server alone finds.
       const refusal = publicationRefusal(e)
       if (refusal) {
         track('publication-refused', refusal.event)
-        toast.add({ title: t('editor.publication.refused', { n: refusal.count }, refusal.count), icon: 'i-lucide-triangle-alert', color: 'error' })
+        const title = refusal.tooHeavy ? t('editor.publication.tooHeavy') : t('editor.publication.refused', { n: refusal.count }, refusal.count)
+        toast.add({ title, icon: 'i-lucide-triangle-alert', color: 'error' })
         return
       }
-      toast.add({ title: requestErrorMessage(e, e?.message || t('editor.publication.failed')), icon: 'i-lucide-triangle-alert', color: 'error' })
+      const answered = { 409: 'conflict', 429: 'tooMany', 503: 'busy' }[e?.statusCode as number]
+      toast.add({ title: answered ? t(`editor.publication.${answered}`) : requestErrorMessage(e, e?.message || t('editor.publication.failed')), icon: 'i-lucide-triangle-alert', color: 'error' })
     }
   }
 

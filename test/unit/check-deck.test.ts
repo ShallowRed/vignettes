@@ -302,7 +302,7 @@ describe('checkDeck and the checks of the editor and the render', () => {
 
 describe('the problems that block a publication', () => {
   it('names the codes of severity error', () => {
-    expect([...BLOCKING_CODES].sort()).toEqual(['frontmatter', 'layout-behind-needs-image', 'layout-missing-source', 'malformed', 'refused', 'too-many-brackets', 'too-many-table-cells', 'unclosed'])
+    expect([...BLOCKING_CODES].sort()).toEqual(['deck-too-heavy', 'frontmatter', 'layout-behind-needs-image', 'layout-missing-source', 'malformed', 'refused', 'too-many-brackets', 'too-many-table-cells', 'unclosed'])
   })
 
   it('keeps the errors alone', () => {

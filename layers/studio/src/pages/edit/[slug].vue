@@ -387,12 +387,15 @@ async function onMetaSaved() {
           v-if="writable"
           primary
           :label="t('editor.publication.publish')"
-          :tip="publicationHint"
-          :badge="unpublished === true"
+          :tip="publishState === 'publishing' ? t('editor.publication.publishing') : publicationHint"
+          :badge="unpublished === true && publishState !== 'publishing'"
           :disabled="unpublished !== true || publishState === 'publishing'"
           @click="publication.publish"
         >
-          <UIcon name="i-lucide-send" />
+          <UIcon
+            :name="publishState === 'publishing' ? 'i-lucide-loader-circle' : 'i-lucide-send'"
+            :class="{ 'animate-spin': publishState === 'publishing' }"
+          />
         </DeckControlButton>
       </template>
     </DeckEditor>

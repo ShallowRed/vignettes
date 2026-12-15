@@ -155,8 +155,12 @@ export function problemCode(problem: DeckProblem): string {
   return problem.check === 'layout' ? PROBLEM_CODES.layout[problem.kind] : PROBLEM_CODES[problem.check]
 }
 
-/** The codes of the core that block a publication: those of the problems of `checkDeck` of severity `error`. A block check of an extension adds its own. */
+/** The code of a deck whose reading or drawing takes the server too much time or memory. The server alone finds it: `checkDeck` reads no slide. */
+export const TOO_HEAVY_DECK = 'deck-too-heavy'
+
+/** The codes of the core that block a publication: that of a deck too heavy, and those of the problems of `checkDeck` of severity `error`. A block check of an extension adds its own. */
 export const BLOCKING_CODES: readonly string[] = [
+  TOO_HEAVY_DECK,
   ...Object.entries(TEXT_SEVERITIES).filter(([, severity]) => severity === 'error').map(([check]) => PROBLEM_CODES[check as TextCheck]),
   ...Object.entries(LAYOUT_SEVERITIES).filter(([, severity]) => severity === 'error').map(([kind]) => PROBLEM_CODES.layout[kind as LayoutMention['kind']]),
 ]

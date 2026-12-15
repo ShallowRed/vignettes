@@ -100,6 +100,12 @@ export async function getActor(event: H3Event): Promise<Actor> {
   return actor
 }
 
+/** Makes the next `getActor` read the role of the account again, after a long wait. A token keeps its actor: each reading counts in its requests. */
+export function forgetActor(event: H3Event): void {
+  if (event.context?.actor && !(event.context.actor as Actor).token)
+    event.context.actor = undefined
+}
+
 /**
  * The actor of a request on one deck. On the deck origin, it is the account of
  * the view pass of that deck, read again from the database, so that a logout or

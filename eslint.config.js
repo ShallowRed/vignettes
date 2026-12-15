@@ -41,6 +41,25 @@ const STRUCTURED_YJS_BINDING = {
   message: 'Every editing mode writes into the Markdown text of the deck through the CodeMirror view (docs/decisions/0011-markdown-text-is-the-source.md): a Yjs binding of another structure would hold a second source.',
 }
 
+// node/no-restricted-import keeps one list of the server for each adapter:
+// this rule of the core reads the static imports, which open a thread here.
+const WORKER_THREADS = {
+  name: 'node:worker_threads',
+  message: 'layers/studio/server/utils/deck-reading.ts opens the one thread of the server, which reads the decks (docs/decisions/0036-the-server-reads-the-decks-in-a-thread.md).',
+}
+const DECK_CHECK = {
+  name: '@vignettes/core/deck',
+  importNames: ['checkDeck', 'slideRanges'],
+  message: 'The server reads a deck in its thread: ask checkForPublication() of layers/studio/server/utils/deck-reading.ts, or deckOutlines() of deck-outlines.ts.',
+}
+const DECK_READERS = [
+  DECK_CHECK,
+  { ...DECK_CHECK, name: '#shared/presentations', importNames: ['readTitleSlide'] },
+  { ...DECK_CHECK, name: '#shared/presentations/title-slide', importNames: ['readTitleSlide'] },
+  { ...DECK_CHECK, name: '@vignettes/nuxt/presentation-data', importNames: ['buildPresentationData', 'readPresentationText'] },
+]
+const WORKER_HOME = ['layers/studio/server/utils/deck-reading.ts', 'layers/studio/server/reading/**', 'layers/studio/server/db/postgres/pglite-lock.ts']
+
 const SITE_HOME = ['site/**']
 const STUDIO_FOR_SITE = {
   name: [repo('./layers/studio/**'), ...['src/utils/ui-themes.ts', 'src/utils/page-view.ts', 'src/components/VignettesIcon.vue'].map(file => `!${repo(`./layers/studio/${file}`)}`)],
@@ -279,6 +298,12 @@ export default antfu({
   ignores: UMAMI_SENDER_HOME,
   rules: {
     'no-restricted-imports': ['error', { patterns: [UMAMI_SENDER] }],
+  },
+}, {
+  files: ['layers/studio/server/**'],
+  ignores: WORKER_HOME,
+  rules: {
+    'no-restricted-imports': ['error', { paths: [WORKER_THREADS, ...DECK_READERS], patterns: [UMAMI_SENDER] }],
   },
 }, {
   files: ['**/*.{js,ts,vue}'],

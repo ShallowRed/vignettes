@@ -8,7 +8,7 @@ decision-makers: Lucas Poulain
 
 ## Context and problem
 
-How many processes serve one instance? The collaborative rooms of Hocuspocus keep their open documents in the memory of the process, as do the rate limiter of passwords and tokens, the editors of a deck since its last snapshot and the deck tickets already redeemed.
+How many processes serve one instance? The collaborative rooms of Hocuspocus keep their open documents in the memory of the process, as do the rate limiter of passwords and tokens, the editors of a deck since its last snapshot and the deck tickets already redeemed. The process also keeps the slides of the decks it read ([0036](0036-the-server-reads-the-decks-in-a-thread.md)), which each replica would read again.
 
 ## Considered options
 

@@ -2,6 +2,7 @@ import type { ContentArchive } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { asc, eq } from 'drizzle-orm'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
+import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
 import { deckAliases, decks, deckVersions, projects } from './schema.ts'
 
@@ -25,6 +26,7 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
         managed: decks.managed,
         deletedAt: decks.deletedAt,
         raw: deckVersions.raw,
+        publishedVersionId: decks.publishedVersionId,
       })
         .from(decks)
         .leftJoin(deckVersions, eq(deckVersions.id, decks.publishedVersionId))
@@ -58,6 +60,11 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
               .onConflictDoUpdate({ target: decks.slug, set })
           }
           else if (write.kind === 'version') {
+            if (write.replaces !== undefined) {
+              const [current] = await tx.select({ id: decks.publishedVersionId }).from(decks).where(eq(decks.slug, write.slug)).for('update')
+              if ((current?.id ?? null) !== write.replaces)
+                throw new PublishedVersionChangedError(write.slug)
+            }
             const [version] = await tx.insert(deckVersions)
               .values({ deckSlug: write.slug, raw: write.raw, publishedBy: by, publishedAt: at })
               .returning({ id: deckVersions.id })

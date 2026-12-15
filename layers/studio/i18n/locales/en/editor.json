@@ -44,6 +44,7 @@
     },
     "publication": {
       "publish": "Publish",
+      "publishing": "The server checks the presentation before it publishes it.",
       "published": "Published",
       "publishedDescription": "Visitors now see this version.",
       "publishedDescriptionPassword": "People with the link and the password see this version.",
@@ -57,7 +58,11 @@
       "hintUpToDateSince": "Visitors have seen this draft since {date}.",
       "hintUnpublishedVersion": "Visitors see version {version}, published on {date}.",
       "hintUpToDateVersion": "Visitors see this draft, published as version {version} on {date}.",
-      "refused": "Fix the error of the presentation before you publish it. | Fix the {n} errors of the presentation before you publish it."
+      "refused": "Fix the error of the presentation before you publish it. | Fix the {n} errors of the presentation before you publish it.",
+      "tooHeavy": "The server could not read this presentation: it holds too many elements, or a text too long to read. Lighten it or split it into several presentations before you publish it.",
+      "conflict": "Someone else published this presentation in the meantime. Read the online version, then publish again.",
+      "tooMany": "The server is already reading several of your presentations. Try again in a few minutes.",
+      "busy": "The server is busy reading other presentations. Try again in a moment."
     },
     "preview": {
       "present": "Present",

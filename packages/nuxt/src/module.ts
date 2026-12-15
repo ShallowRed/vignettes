@@ -21,6 +21,11 @@ export interface ModuleOptions {
    * package changes. Development only.
    */
   watchThemes?: boolean
+  /**
+   * The built server of the application gives each request `readPresentation`,
+   * which reads the decks for their pages: a page without it fails.
+   */
+  hostReading?: boolean
 }
 
 /**
@@ -41,10 +46,13 @@ export default defineNuxtModule<ModuleOptions>({
   defaults: {
     compileThemes: true,
     watchThemes: true,
+    hostReading: false,
   },
   setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
     const runtime = fileURLToPath(new URL('./runtime', import.meta.url))
+
+    nuxt.options.runtimeConfig.vignettes = { hostReading: options.hostReading === true && !nuxt.options.dev }
 
     // The package ships TypeScript sources, like the theme packages ship SCSS.
     nuxt.options.build.transpile.push(runtime)

@@ -1,6 +1,7 @@
 import type { Role } from '#shared/access'
 import type { SqliteDb } from '../../../layers/studio/server/db/sqlite/index'
 import type { Rows } from './adapters'
+import { EventEmitter } from 'node:events'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +9,7 @@ import process from 'node:process'
 import { afterAll, beforeAll, beforeEach, vi } from 'vitest'
 import { openSqlite } from '../../../layers/studio/server/db/sqlite/index'
 import { closeDatabase, databaseReady } from '../../../layers/studio/server/utils/db'
+import { readInProcess } from '../../../layers/studio/server/utils/deck-reading'
 import { useUserStore } from '../../../layers/studio/server/utils/users'
 import { emptySqlite, sqliteRows } from './adapters'
 
@@ -49,10 +51,11 @@ export function resetTables() {
   emptySqlite(testDb())
 }
 
-/** One migrated temp database for the file, wiped before every test. */
+/** One migrated temp database for the file, wiped before every test, and the readings of the decks in this process. */
 export function setupServerDb() {
   let cleanup: () => Promise<void>
   beforeAll(async () => {
+    readInProcess(async request => (await import('../../../layers/studio/server/reading/answer')).answerTo(request))
     cleanup = await useMigratedTestDb()
   })
   beforeEach(resetTables)
@@ -143,12 +146,12 @@ export function stubH3Globals() {
 
 /** An H3-ish event authenticated as the given user (role read from the db), in a session resealed just now. */
 export function asUser(id: number, login: string, over: Record<string, any> = {}): any {
-  return { session: { user: { id, login }, activeAt: Date.now() }, ...over, cookies: { 'nuxt-session': 'sealed', ...over.cookies } }
+  return { node: { res: new EventEmitter() }, session: { user: { id, login }, activeAt: Date.now() }, ...over, cookies: { 'nuxt-session': 'sealed', ...over.cookies } }
 }
 
 /** An anonymous H3-ish event. */
 export function anon(over: Record<string, unknown> = {}): any {
-  return { ...over }
+  return { node: { res: new EventEmitter() }, ...over }
 }
 
 /** An H3-ish event carrying `Authorization: Bearer <token>`. */
