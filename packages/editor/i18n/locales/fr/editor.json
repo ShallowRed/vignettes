@@ -42,7 +42,7 @@
       "insert": "Insérer",
       "insertSearch": "Rechercher par nom",
       "symbols": "Icônes",
-      "uploadImage": "Téléverser une image",
+      "uploadImage": "Ajouter une image",
       "help": "Aide",
       "componentsDocs": "Documentation des composants"
     },
@@ -100,6 +100,29 @@
       "emptyValueShort": "Ligne {line} : valeur de « {key} » vide",
       "refusedValue": "Valeur refusée : vérifiez la valeur de cette clé dans l'aide."
     },
+    "imageUpload": {
+      "type": "Les formats d'image acceptés sont {formats}.",
+      "size": "L'image pèse {size}\u00a0Mo, au-delà de la limite de {limit}\u00a0Mo.",
+      "content": "Le contenu du fichier ne correspond pas à son extension ou n'est pas une image lisible."
+    },
+    "archive": {
+      "archive-too-large": "L'archive, ou la somme de ses fichiers décompressés, dépasse {megabytes}\u00a0Mo\u00a0: retirez des images de la présentation.",
+      "archive-unreadable": "Ce fichier n'est pas une archive .zip lisible\u00a0: téléchargez ou créez l'archive de nouveau.",
+      "too-many-images": "La présentation contient plus de {images} images\u00a0: retirez-en.",
+      "entry-too-large": "Le fichier «\u00a0{name}\u00a0» de l'archive est trop lourd une fois décompressé\u00a0: réduisez-le.",
+      "unsafe-name": "Le nom «\u00a0{name}\u00a0» de l'archive est refusé\u00a0: créez l'archive de nouveau avec un outil de compression.",
+      "duplicate-entry": "L'archive contient deux fois «\u00a0{name}\u00a0»\u00a0: créez-la de nouveau.",
+      "unknown-entry": "L'archive contient «\u00a0{name}\u00a0»\u00a0: une archive contient la présentation .md, vignettes.json et les images de media/. Retirez ce fichier.",
+      "two-decks": "L'archive contient une seconde présentation, «\u00a0{name}\u00a0»\u00a0: gardez un seul fichier .md.",
+      "invalid-slug": "Le nom «\u00a0{name}\u00a0» n'est pas accepté\u00a0: renommez le fichier avec des lettres sans accent, des chiffres, des tirets et des underscores.",
+      "no-deck": "L'archive ne contient pas de fichier .md à sa racine.",
+      "deck-not-utf8": "La présentation n'est pas enregistrée en UTF-8\u00a0: enregistrez-la en UTF-8.",
+      "image-misnamed": "L'image «\u00a0{name}\u00a0» ne correspond pas à son nom\u00a0: téléchargez l'archive de nouveau.",
+      "description-missing": "L'archive ne contient pas vignettes.json\u00a0: téléchargez-la de nouveau.",
+      "description-invalid": "Le fichier vignettes.json de l'archive est illisible\u00a0: téléchargez-la de nouveau.",
+      "origin-invalid": "Le fichier vignettes.json de l'archive est illisible\u00a0: téléchargez-la de nouveau.",
+      "format-unknown": "L'archive vient d'une version plus récente de Vignettes\u00a0: elle ne peut pas être ouverte ici."
+    },
     "diagnostics": {
       "list": "Problèmes dans le texte",
       "unknownComponent": "Composant inconnu : vérifiez le nom « {name} » dans l'aide. L'aperçu affiche son contenu sans mise en forme.",
@@ -119,7 +142,7 @@
       "refusedEmbedShort": "Ligne {line} : adresse en http:// bloquée",
       "overflow": "Le contenu de la diapositive {slide} dépasse sa hauteur : la présentation et le PDF coupent la partie qui dépasse. Raccourcissez-le ou répartissez-le sur deux diapositives.",
       "overflowShort": "Diapositive {slide} : contenu coupé en bas",
-      "imageMissing": "Image introuvable à l'adresse {src} : vérifiez l'adresse, ou collez l'image dans le texte pour l'envoyer au studio.",
+      "imageMissing": "Image introuvable à l'adresse {src} : vérifiez l'adresse, ou collez l'image dans le texte.",
       "imageMissingShort": "Ligne {line} : image introuvable",
       "malformedAttributes": {
         "brace": "Ajoutez l'accolade {'}'} qui ferme les attributs de « {name} ».",

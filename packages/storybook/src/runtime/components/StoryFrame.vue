@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { DEFAULT_MEDIA_VIEWPORT, inferMediaType, inLanguage } from '@vignettes/core/deck'
 import { deckLanguage } from '@vignettes/core/render'
+import { useDeckImageUrl } from '@vignettes/nuxt/deck-image-url'
 import { useDeckMessages } from '@vignettes/nuxt/deck-messages'
 import { useFrameAttributes } from '@vignettes/nuxt/frame-attributes'
 import { DECK_METADATA } from '@vignettes/nuxt/injection-keys'
@@ -95,6 +96,7 @@ defineSlots<{
 
 const messages = useDeckMessages()
 const frameAttributes = useFrameAttributes()
+const imageUrl = useDeckImageUrl()
 
 const metadata = inject(DECK_METADATA, undefined)
 
@@ -104,13 +106,15 @@ const resolvedSrc = computed(() => {
   return props.src
 })
 
+const imageSrc = computed(() => resolvedSrc.value && imageUrl(resolvedSrc.value))
+
 // A story is a page unless `type` says otherwise.
 const isIframe = computed(() =>
   inferMediaType(resolvedSrc.value ?? '', props.type ?? (props.story ? 'iframe' : undefined)) === 'iframe')
 
 const missingText = computed(() => {
   const lang = metadata?.value.lang
-  return inLanguage(STORY_MISSING, deckLanguage(typeof lang === 'string' ? lang : undefined))
+  return inLanguage(STORY_MISSING, deckLanguage(lang))
 })
 
 // An iframe has no height of its own: a frame that does not grow takes `wide`
@@ -171,10 +175,10 @@ const scaledFrameStyle = computed(() =>
 
       <img
         v-else
-        :src="resolvedSrc"
+        :src="imageSrc"
         :alt="props.title || props.label || ''"
         :class="`fit-${props.fit}`"
-        :data-preview-image="props.lightbox ? resolvedSrc : undefined"
+        :data-preview-image="props.lightbox ? imageSrc : undefined"
       >
     </div>
 

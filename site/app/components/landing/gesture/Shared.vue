@@ -5,8 +5,8 @@
 const props = defineProps<{ active: boolean }>()
 
 const copy = useLandingCopy()
-const first = ref(copy.value.shared.first)
-const second = ref(copy.value.shared.second)
+const first = ref<string>(copy.value.shared.first)
+const second = ref<string>(copy.value.shared.second)
 const joined = ref(true)
 const text = computed(() => copy.value.sharedText(first.value, second.value))
 const carets = computed(() => [

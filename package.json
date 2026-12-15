@@ -102,6 +102,7 @@
     "eslint": "catalog:",
     "jszip": "catalog:",
     "sass": "catalog:",
+    "sirv": "catalog:",
     "tailwindcss": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",

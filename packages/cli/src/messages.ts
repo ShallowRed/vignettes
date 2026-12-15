@@ -481,13 +481,13 @@ export class CliError extends Error {
 export function archiveProblemMessage(archive: ArchiveProblem): string {
   switch (archive.problem) {
     case 'archive-too-large':
-      return `it holds more than ${MAX_ARCHIVE_MEGABYTES} MiB, or its entries decompress to more. Remove images from the deck.`
+      return `it holds more than ${MAX_ARCHIVE_MEGABYTES} MB, or its entries decompress to more. Remove images from the deck.`
     case 'archive-unreadable':
       return 'it is no zip file, or a truncated or damaged one. Download or write the archive again.'
     case 'too-many-images':
       return `it holds more than ${MAX_ARCHIVE_IMAGES} images. Remove images from the deck.`
     case 'entry-too-large':
-      return `“${archive.name}” decompresses past the size of its kind of file: ${MAX_MEDIA_MEGABYTES} MiB for an image. Reduce it.`
+      return `“${archive.name}” decompresses past the size of its kind of file: ${MAX_MEDIA_MEGABYTES} MB for an image. Reduce it.`
     case 'unsafe-name':
       return `the name “${archive.name}” is absolute, holds a backslash, a . or .. segment, or is not UTF-8. Write the archive again with the studio or a zip tool.`
     case 'duplicate-entry':

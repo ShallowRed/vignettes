@@ -42,7 +42,7 @@
       "insert": "Insert",
       "insertSearch": "Search by name",
       "symbols": "Icons",
-      "uploadImage": "Upload an image",
+      "uploadImage": "Add an image",
       "help": "Help",
       "componentsDocs": "Documentation of the components"
     },
@@ -100,6 +100,29 @@
       "emptyValueShort": "Line {line}: empty value of “{key}”",
       "refusedValue": "Value refused: check the value of this key in the help."
     },
+    "imageUpload": {
+      "type": "The accepted image formats are {formats}.",
+      "size": "The image weighs {size}\u00a0MB, over the {limit}\u00a0MB limit.",
+      "content": "The content of the file does not match its extension or is not a readable image."
+    },
+    "archive": {
+      "archive-too-large": "The archive, or the sum of its decompressed files, is over {megabytes}\u00a0MB: remove images from the presentation.",
+      "archive-unreadable": "This file is not a readable .zip archive: download or create the archive again.",
+      "too-many-images": "The presentation holds more than {images} images: remove some.",
+      "entry-too-large": "The file “{name}” of the archive is too large once decompressed: reduce it.",
+      "unsafe-name": "The name “{name}” in the archive is refused: create the archive again with a compression tool.",
+      "duplicate-entry": "The archive holds “{name}” twice: create it again.",
+      "unknown-entry": "The archive holds “{name}”: an archive holds the .md presentation, vignettes.json and the images of media/. Remove that file.",
+      "two-decks": "The archive holds a second presentation, “{name}”: keep one .md file.",
+      "invalid-slug": "The name “{name}” is not accepted: rename the file with unaccented letters, digits, dashes and underscores.",
+      "no-deck": "The archive holds no .md file at its root.",
+      "deck-not-utf8": "The presentation is not saved in UTF-8: save it in UTF-8.",
+      "image-misnamed": "The image “{name}” does not match its name: download the archive again.",
+      "description-missing": "The archive holds no vignettes.json: download it again.",
+      "description-invalid": "The vignettes.json file of the archive cannot be read: download it again.",
+      "origin-invalid": "The vignettes.json file of the archive cannot be read: download it again.",
+      "format-unknown": "The archive comes from a later version of Vignettes: it cannot be opened here."
+    },
     "diagnostics": {
       "list": "Problems in the text",
       "unknownComponent": "Unknown component: check the name “{name}” in the help. The preview shows its content without formatting.",
@@ -119,7 +142,7 @@
       "refusedEmbedShort": "Line {line}: http:// address blocked",
       "overflow": "The content of slide {slide} is taller than the slide: the presentation and the PDF cut what reaches below. Shorten it or spread it over two slides.",
       "overflowShort": "Slide {slide}: content cut at the bottom",
-      "imageMissing": "Image not found at {src}: check the address, or paste the image into the text to upload it to the studio.",
+      "imageMissing": "Image not found at {src}: check the address, or paste the image into the text.",
       "imageMissingShort": "Line {line}: image not found",
       "malformedAttributes": {
         "brace": "Add the {'}'} brace that closes the attributes of “{name}”.",

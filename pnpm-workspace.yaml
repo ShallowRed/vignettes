@@ -127,6 +127,11 @@ overrides:
 # landing page at `/` and the docs page at `/:slug(.*)*`: with the `lang`
 # segment of docus after that prefix, the landing page answers `/en/docs` in
 # place of the docs page.
+# The patch also keeps the type of the default language that docus normalizes,
+# which the type check of the site compares with its languages.
+# It reads the state of the assistant through `useStorage`, which catches the
+# refusal of a browser that blocks the data of the site: `useLocalStorage`
+# throws it, and stops every page.
 patchedDependencies:
   docus@5.14.0: patches/docus@5.14.0.patch
   flat@6.0.1: patches/flat@6.0.1.patch
@@ -146,7 +151,8 @@ catalog:
   '@codemirror/merge': ^6.12.2
   '@codemirror/search': ^6.5.11
   '@codemirror/state': ^6.7.0
-  '@codemirror/view': ^6.43.2
+  # 6.43.15 keeps the order of the keys typed while the text scrolls; 6.44 brings features to try on the editor first.
+  '@codemirror/view': ~6.43.15
   '@dagrejs/dagre': ^3.1.1
   '@electric-sql/pglite': ^0.5.10
   '@gouvfr/dsfr': ^1.15.3
@@ -201,12 +207,15 @@ catalog:
   nuxt: ~4.6.4
   nuxt-auth-utils: ^0.5.34
   nuxt-og-image: ~6.9.1
+  # The releases from 2.6 on ask for Node 24.
+  nuxt-security: ~2.5.1
   pg: ^8.23.1
   pinia: ^4.0.2
   pptx-embed-fonts: 0.0.6
   pptxgenjs: 4.0.1
   reveal.js: ^5.2.1
   sass: ^1.94.2
+  sirv: ^3.0.2
   slugify: ^1.6.6
   tailwindcss: ^4.1.17
   tsdown: 0.23.7

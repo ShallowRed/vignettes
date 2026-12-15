@@ -5,11 +5,14 @@
   "scripts": {
     "dev": "nuxt dev",
     "generate": "nuxt generate",
-    "preview": "nuxt preview"
+    "preview": "nuxt preview",
+    "prepare": "nuxt prepare"
   },
   "dependencies": {
     "@nuxtjs/i18n": "catalog:",
+    "@vignettes/archive": "workspace:*",
     "@vignettes/core": "workspace:*",
+    "@vignettes/editor": "workspace:*",
     "@vignettes/nuxt": "workspace:*",
     "@vignettes/schemas": "workspace:*",
     "@vignettes/storybook": "workspace:*",
@@ -17,7 +20,9 @@
     "docus": "catalog:",
     "mermaid": "catalog:",
     "nuxt": "catalog:",
-    "reveal.js": "catalog:"
+    "nuxt-security": "catalog:",
+    "reveal.js": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@gouvfr/dsfr": "catalog:",

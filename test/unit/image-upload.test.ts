@@ -1,7 +1,10 @@
+import type { EditorView } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
 import { sniffImageType } from '@vignettes/core/media'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import { imageUploadFailure } from '../../layers/studio/src/utils/image-upload-failure'
+import { useImageInput } from '../../packages/editor/src/composables/useImageInput'
 import { imageDirectiveInsertion } from '../../packages/editor/src/utils/editor-commands'
 
 function insertAt(doc: string, at: number) {
@@ -22,6 +25,24 @@ describe('imageDirectiveInsertion', () => {
 
   it('moves an insertion inside the frontmatter after it', () => {
     expect(insertAt('---\ntitle: T\n---\n', 5).doc).toBe('---\ntitle: T\n---\n\n::Image{src="/media/abc.png" alt=""}\n::\n\n')
+  })
+})
+
+describe('an image kept once the text takes none', () => {
+  it('is named to the person, unless the host says nothing of a closed editor', async () => {
+    const add = vi.fn()
+    vi.stubGlobal('useToast', () => ({ add }))
+    const { insertImages } = useImageInput({
+      writable: ref(true),
+      keep: async () => '/media/abc.png',
+      refused: () => ({ title: 'refused' }),
+      notInserted: (file, closed) => closed ? undefined : { title: file.name },
+    })
+    const view = (readOnly: boolean, isConnected: boolean) => ({ state: { readOnly }, dom: { isConnected } }) as unknown as EditorView
+    await insertImages(view(false, false), [{ name: 'closed.png' } as File], 'toolbar')
+    await insertImages(view(true, true), [{ name: 'read-only.png' } as File], 'toolbar')
+    expect(add.mock.calls.map(([notice]) => notice.title)).toEqual(['read-only.png'])
+    vi.unstubAllGlobals()
   })
 })
 

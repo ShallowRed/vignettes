@@ -1,9 +1,10 @@
 import { references } from './references'
 
-// The addresses of the French site before it had a language prefix, each with
-// the French page it redirects to: the pages under `/docs`, the same pages at
-// the root of the site where they were first published, and the references at
-// the root and in the Écrire and Thèmes sections. A studio whose help address
+// The addresses without a language prefix, each with the French page it redirects
+// to. One is the short address of the sandbox. The others are those of the site
+// before its prefixes: the pages under `/docs`, the same pages at the root of the
+// site where they were first published, and the references at the root and in the
+// Écrire and Thèmes sections. A studio whose help address
 // is `/docs` adds to it the path of a page in both languages, which leads to
 // the French page too. The site is static: the prerenderer writes each
 // redirect as a page, so `nuxt.config.ts` lists them for it.
@@ -30,6 +31,7 @@ const frenchPaths: Record<string, string> = {
 
 export const redirects: Record<string, string> = Object.fromEntries([
   ['/docs', '/fr/docs'],
+  ['/bac-a-sable', '/fr/bac-a-sable'],
   ...Object.entries(frenchPaths).flatMap(([from, to]) => [[`/docs${from}`, `/fr/docs${to}`], [from, `/fr/docs${to}`], [`/docs${to}`, `/fr/docs${to}`]]),
   ...references.flatMap(({ path, previous }) => [
     [path, `/fr${path}`],

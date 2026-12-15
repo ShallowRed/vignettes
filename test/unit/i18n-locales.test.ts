@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
 import { describe, expect, it } from 'vitest'
+import { SANDBOX_FILE_PROBLEMS } from '../../site/app/composables/useSandboxArchive.ts'
 
 const LOCALES_DIR = join(import.meta.dirname, '../../layers/studio/i18n/locales')
 const EDITOR_DIR = join(import.meta.dirname, '../../packages/editor')
@@ -56,6 +57,34 @@ describe('the messages of the editor', () => {
   it.each(['fr', 'en'])('define in %s each key the editor reads', (locale) => {
     const defined = new Set(editorKeys(locale))
     expect(used.filter(key => !defined.has(key))).toEqual([])
+  })
+})
+
+describe('the files that a host refuses', () => {
+  const root = join(import.meta.dirname, '../..')
+  const codes = (type: string, file: string) => {
+    const [, union] = new RegExp(`export type ${type}\\s+= ([\\s\\S]+?)\\n\\n`).exec(readFileSync(join(root, file), 'utf8'))!
+    return [...union!.matchAll(/'([a-z][\w-]+)'/g)].map(match => match[1]!)
+  }
+  const archive = codes('ArchiveProblem', 'packages/core/src/deck/archive.ts')
+
+  it('have the codes of the type of an archive', () => {
+    expect(archive).toContain('image-misnamed')
+  })
+
+  it.each(['fr', 'en'])('have one sentence per code, in the editor for an archive and on the site for the others, in %s', (locale) => {
+    const { editor } = messages(locale, 'editor.json', EDITOR_LOCALES_DIR) as { editor: { archive: Record<string, string> } }
+    expect(Object.keys(editor.archive).sort()).toEqual([...archive].sort())
+    const { site } = JSON.parse(readFileSync(join(root, `site/i18n/locales/${locale}.json`), 'utf8')) as { site: { sandbox: { file: { problems: Record<string, string> } } } }
+    expect(Object.keys(site.sandbox.file.problems).sort()).toEqual([...SANDBOX_FILE_PROBLEMS].sort())
+  })
+})
+
+describe('the messages of the site', () => {
+  const site = (locale: string) => keysOf(JSON.parse(readFileSync(join(import.meta.dirname, `../../site/i18n/locales/${locale}.json`), 'utf8'))).sort()
+
+  it('have the same keys in every locale', () => {
+    expect(site('en')).toEqual(site('fr'))
   })
 })
 

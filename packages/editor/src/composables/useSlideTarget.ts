@@ -5,8 +5,8 @@ import { slideRanges } from '@vignettes/core/deck'
 import { watch } from 'vue'
 
 interface SlideTargetOptions {
-  /** The `h/v` of the slide to open, from the `slide` query of the page. */
-  target: unknown
+  /** The `h/v` of the slide to open first, from the `slide` query of the page. */
+  initial: unknown
   view: Readonly<Ref<EditorView | undefined>>
   /** Whether the view holds the text of the deck. */
   ready: Readonly<Ref<boolean>>
@@ -16,21 +16,16 @@ interface SlideTargetOptions {
 }
 
 /**
- * `?slide=h/v`: the deck page's edit command opens the editor on the slide it
- * showed. The caret goes to the first line of the slide once the view holds
- * the text.
+ * Opens the editor on the slide that the page of the deck shows, `h/v`: the
+ * caret goes to the first line of the slide. That of `initial` opens once the
+ * view holds the text, and `openSlide` opens another one later.
  */
 export function useSlideTarget(options: SlideTargetOptions) {
-  const target = typeof options.target === 'string' ? options.target.split('/').map(Number) : []
-  if (!target.length || !target.every(Number.isInteger))
-    return
-
-  const stop = watch(options.ready, (ready) => {
+  function openSlide(slide: string) {
+    const [h, v = 0] = slide.split('/').map(Number)
     const view = options.view.value
-    if (!ready || !view)
+    if (!view)
       return
-    stop()
-    const [h, v = 0] = target
     const ranges = slideRanges(view.state.doc.toString(), options.parser.value)
     const index = ranges.findIndex(range => range.h === h && range.v === v)
     if (index === -1)
@@ -39,5 +34,17 @@ export function useSlideTarget(options: SlideTargetOptions) {
     view.dispatch({ selection: { anchor: line.from }, effects: EditorView.scrollIntoView(line.from, { y: 'start', yMargin: 48 }) })
     view.focus()
     options.opened(index + 1, ranges.length)
-  })
+  }
+
+  const { initial } = options
+  if (typeof initial === 'string' && initial) {
+    const stop = watch(options.ready, (ready) => {
+      if (!ready || !options.view.value)
+        return
+      stop()
+      openSlide(initial)
+    })
+  }
+
+  return { openSlide }
 }

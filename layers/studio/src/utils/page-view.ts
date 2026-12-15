@@ -5,6 +5,7 @@
  */
 
 import type { UmamiConfig } from '../../shared/telemetry/umami'
+import { inPrintView } from '@vignettes/core/render'
 import { pathnameOf } from '../../shared/origins/routes'
 
 /** `count` sends the route template, `deck` leaves the page to `StudioDeck`, `skip` sends nothing. */
@@ -166,7 +167,7 @@ export interface DeckView {
 
 /** A view of a deck counts for a public deck read as its visitors read it. */
 export function deckViewCounts({ publicDeck, draft, speakerViewFrame, search }: DeckView): boolean {
-  return publicDeck && !draft && !speakerViewFrame && !/print-pdf/i.test(search)
+  return publicDeck && !draft && !speakerViewFrame && !inPrintView(search)
 }
 
 /** Sends the view of a deck, with its path and its title. */

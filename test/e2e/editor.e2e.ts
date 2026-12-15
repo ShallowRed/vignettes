@@ -1,8 +1,10 @@
 import type { Locator, Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { dragFile } from './fixtures/file-drag.ts'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
-import { signInAsEditor, STUDIO } from './fixtures/servers.ts'
+import { DECKS, openEditor, signInAsEditor, STUDIO } from './fixtures/servers.ts'
 
 // The plugin `missing-messages.client.ts` of the editor writes each key a locale
 // lacks once the page carries its flag; a key of the messages of the editor fails the test.
@@ -160,12 +162,6 @@ test('a deck of the minimal theme offers the icons without the pictograms', asyn
 // The edit page of the studio, as its accessibility tree reads it. The snapshot of
 // the bar of the preview reads the date of the last publication as a pattern.
 
-async function openEditor(page: Page, path: string) {
-  await signInAsEditor(page)
-  await page.goto(`${STUDIO}${path}`)
-  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
-}
-
 for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
   test(`the ${mode} edit page keeps its header and its source pane`, async ({ page }) => {
     await openEditor(page, `/edit/composants${query}`)
@@ -191,6 +187,21 @@ test('the panel “Properties” keeps the attributes of the component under the
 test('the list of problems of a deck in fault keeps its entries', async ({ page }) => {
   await openEditor(page, '/edit/composant-en-faute')
   await expect(page.getByRole('list', { name: 'Problems in the text' })).toMatchAriaSnapshot({ name: 'problems.aria.yml' })
+})
+
+test('the studio exports a deck in fault as a PDF and as a PowerPoint file at once', async ({ page }) => {
+  await page.goto(`${DECKS}/slides/hostile`)
+  await expect(page.locator('.deck-veil')).toBeHidden()
+
+  await page.locator('.deck-controls').hover()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Exporter en PowerPoint' }).click()
+  expect((await download).suggestedFilename()).toBe('deck-hostile.pptx')
+
+  await page.locator('.deck-controls').hover()
+  await page.getByRole('button', { name: 'Imprimer ou exporter en PDF' }).click()
+  await expect(page).toHaveURL(url => url.search === '?print-pdf')
+  await expect(page.locator('html')).toHaveClass(/\breveal-print\b/)
 })
 
 // The gestures that write the text, on a deck that no case outside this group edits. Each case
@@ -330,3 +341,36 @@ for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
     await expect(heading).toHaveCount(1)
   })
 }
+
+for (const [mode, query, text] of [['shared', '', 'Capture a snapshot of the draft'], ['solo', '?solo', 'Save the draft and capture a snapshot']]) {
+  test(`in the ${mode} mode, the help gives what Mod-s does`, async ({ page }) => {
+    await openEditor(page, `/edit/ecrans${query}`)
+    await page.getByRole('button', { name: 'Help', exact: true }).click()
+    const help = page.getByRole('dialog', { name: 'Help' })
+    await help.getByRole('tab', { name: 'Shortcuts' }).click()
+    await expect(help.getByText(text!, { exact: true })).toBeVisible()
+  })
+}
+
+test('a file dropped outside the text leaves the page in place, and an image dropped on the slide is uploaded', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The drag of a file goes through the DevTools of Chromium.')
+  await openEditor(page, '/edit/composants?solo')
+  const image = fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url))
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  await page.evaluate(() => Object.assign(globalThis, { stayed: true }))
+  let uploads = 0
+  await page.route('**/api/media?*', (route) => {
+    uploads++
+    return route.fulfill({ json: { src: '/media/0123456789abcdef0123456789abcdef.svg' } })
+  })
+  for (const zone of [page.getByRole('navigation').first(), page.getByRole('button', { name: 'Layout' }), page.getByRole('button', { name: 'Outline' })])
+    await (await dragFile(page, zone, image)).drop()
+  await page.waitForTimeout(500)
+  // Chromium opens in another tab a file that the page leaves to it; other browsers replace the page.
+  expect([await page.evaluate(() => 'stayed' in globalThis), page.context().pages().length, uploads]).toEqual([true, 1, 0])
+
+  await page.locator('.cm-line', { hasText: '### Citation' }).click()
+  await (await dragFile(page, page.getByRole('group', { name: 'Slide' }), image)).drop()
+  await expect(page.locator('.cm-content')).toContainText('::Image{src="/media/0123456789abcdef0123456789abcdef.svg"')
+  expect(uploads).toBe(1)
+})

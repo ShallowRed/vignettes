@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
-import { sha256Hex, textDigest } from '@vignettes/core/digest'
-import { acceptedImageType, IMAGE_EXTENSIONS, IMAGE_FORMAT_NAMES, IMAGE_MIME_TYPES, imageExtFor, MAX_MEDIA_BYTES, MAX_MEDIA_MEGABYTES, mediaName } from '@vignettes/core/media'
+import { sha256Hex, textBase, textDigest } from '@vignettes/core/digest'
+import { acceptedImageType, IMAGE_EXTENSIONS, IMAGE_FORMAT_NAMES, IMAGE_MIME_TYPES, imageExtFor, MAX_MEDIA_BYTES, MAX_MEDIA_MEGABYTES, mediaName, mediaNamesIn } from '@vignettes/core/media'
 import { describe, expect, it } from 'vitest'
 
 const bytes = (...parts: (string | number[])[]) => Buffer.from(parts.flatMap(part => typeof part === 'string' ? [...Buffer.from(part)] : part))
@@ -54,6 +54,13 @@ describe('the rules of an uploaded image', () => {
   })
 })
 
+describe('the media names of a text', () => {
+  it('are found wherever the text writes them, each once', async () => {
+    const [png, svg] = [await mediaName(SAMPLES['image/png']!, 'image/png'), await mediaName(SAMPLES['image/svg+xml']!, 'image/svg+xml')]
+    expect([...mediaNamesIn(`![](/media/${png})\n<!-- /media/${svg}#part -->\n\`${png}\` /media/${'0'.repeat(32)}.bmp`)]).toEqual([png, svg])
+  })
+})
+
 describe('the digest', () => {
   it('is the SHA-256 that Node computes, in lowercase hexadecimal', async () => {
     for (const data of [...Object.values(SAMPLES), Buffer.alloc(0)])
@@ -63,5 +70,12 @@ describe('the digest', () => {
   it('hashes the UTF-8 bytes of a text', async () => {
     const text = '---\ntitle: Déjà\n---\n\n# Été 🌞\r\n'
     expect(await textDigest(text)).toBe(createHash('sha256').update(text, 'utf8').digest('hex'))
+  })
+
+  it('gives the base of a text read on an instance, the draft named only for the text of the draft', async () => {
+    const [published, draft] = [await textDigest('# One\n'), await textDigest('# Two\n')]
+    expect(await textBase({ published: '# One\n' })).toEqual({ published })
+    expect(await textBase({ published: '# One\n', draft: '# Two\n' })).toEqual({ published, draft })
+    expect(await textBase({ published: null, draft: '# Two\n' })).toEqual({ published: null, draft })
   })
 })

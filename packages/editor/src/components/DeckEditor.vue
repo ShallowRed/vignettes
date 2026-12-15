@@ -12,6 +12,7 @@ import type { KeyBinding } from '@codemirror/view'
 import type { SymbolKind } from '@vignettes/core/deck'
 import type { Ref } from 'vue'
 import type { PreviewInstance } from '../composables/useEditorPreview'
+import type { ImageGesture } from '../composables/useImageInput'
 import type { LayoutProbeInstance } from '../composables/useLayoutProbe'
 import type { Translate } from '../config/editor-reference'
 import type { EditorPanel, EditorTrack } from '../events'
@@ -24,6 +25,8 @@ import Codemirror from 'vue-codemirror6'
 import { useCompletionKeys } from '../composables/useCompletionKeys'
 import { useEditorHistory } from '../composables/useEditorHistory'
 import { useEditorPreview } from '../composables/useEditorPreview'
+import { useFileDrop } from '../composables/useFileDrop'
+import { imageFilesFrom } from '../composables/useImageInput'
 import { LAYOUT_PROBE, useLayoutProbe } from '../composables/useLayoutProbe'
 import { usePreviewSource } from '../composables/usePreviewSource'
 import { useSlideTarget } from '../composables/useSlideTarget'
@@ -75,6 +78,8 @@ const props = withDefaults(defineProps<{
   autosave?: boolean
   /** Where the width of the source pane is kept. */
   layoutStorage: 'cookie' | 'local'
+  /** Takes the images a person picks in the toolbar or drops on the slide, which the editor offers only to a host that takes them. */
+  onUploadImages?: (files: File[], gesture: ImageGesture) => void
   track: EditorTrack
 }>(), {
   hostKeys: () => [],
@@ -84,8 +89,6 @@ const props = withDefaults(defineProps<{
   staleThemes: () => [],
   folders: () => [],
 })
-
-const emit = defineEmits<{ uploadImages: [files: File[]] }>()
 
 defineSlots<{
   /** Above the source. */
@@ -194,14 +197,25 @@ const { onPreviewClick, onPreviewDoubleClick, sourceTracking } = usePreviewSourc
   history: editorHistory,
 })
 
+// An image dropped on the slide goes in at the caret, as one picked in the toolbar.
+const { dragging: fileDragged, over: fileOverSlide } = useFileDrop({
+  zone: previewFrame,
+  accepts: types => Boolean(props.onUploadImages) && editorWritable.value && types.some(type => !type || type.startsWith('image/')),
+  take: (files) => {
+    const images = imageFilesFrom(files)
+    // The host says why it refuses a file whose type came at the drop.
+    props.onUploadImages?.(images.length ? images : files, 'drop')
+  },
+})
+
 // The layout panel measures each setting of a slide in a hidden render, drawn
 // with the metadata of the preview.
 const layoutProbeInstance = useTemplateRef<LayoutProbeInstance>('layoutProbeInstance')
 const layoutProbe = useLayoutProbe({ preview, parserId, instance: layoutProbeInstance })
 provide(LAYOUT_PROBE, layoutProbe)
 
-useSlideTarget({
-  target: props.initialSlide,
+const { openSlide } = useSlideTarget({
+  initial: props.initialSlide,
   view: editorView,
   ready: editorReady,
   parser: parserId,
@@ -309,7 +323,7 @@ watch(helpOpen, (opened) => {
 
 // The help stays open beside the text, for the next insertion.
 function insertFromHelp(snippet: string, name: string) {
-  if (!editorView.value)
+  if (!editorView.value || !editorWritable.value)
     return
   insertSnippet(editorView.value, snippet)
   props.track('editor-inserted', { kind: 'component', name: componentEventName(name), via: 'help' })
@@ -324,7 +338,7 @@ for (const [panel, opened] of Object.entries(PANELS) as [EditorPanel, Ref<boolea
   })
 }
 
-defineExpose({ view: editorView, writable: editorWritable, goToLine })
+defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide })
 </script>
 
 <template>
@@ -370,7 +384,7 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine })
             :symbols-open="symbolsOpen"
             :docs-url="docsUrl"
             :track="track"
-            @upload-images="files => emit('uploadImages', files)"
+            @upload-images="onUploadImages"
             @help="helpOpen = !helpOpen"
             @symbols="symbolsOpen = !symbolsOpen"
           />
@@ -394,6 +408,7 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine })
                 v-model="text"
                 class="flex-1 min-h-0 overflow-hidden"
                 :extensions="extensions"
+                :readonly="!writable"
                 :tab-size="2"
               />
             </ClientOnly>
@@ -521,7 +536,7 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine })
         <div
           ref="previewFrame"
           class="editor-stage__frame"
-          :class="{ 'editor-stage__frame--editable': editorWritable }"
+          :class="{ 'editor-stage__frame--editable': editorWritable, 'editor-stage__frame--dragged': fileDragged, 'editor-stage__frame--drop': fileOverSlide }"
           :aria-busy="previewPending"
           tabindex="0"
           role="group"
@@ -608,7 +623,9 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine })
   <EditorHelpSlideover
     v-model:open="helpOpen"
     :parser="parserId"
+    :disabled="!editorWritable"
     :autosave="autosave"
+    :saves="hostKeys.some(({ key }) => key === 'Mod-s')"
     :docs-url="docsUrl"
     @insert="insertFromHelp"
   />
@@ -748,6 +765,12 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine })
   pointer-events: none;
 }
 
+/* A frame of the slide would open the file dragged over it. */
+.editor-stage__frame--dragged :deep(iframe) {
+  pointer-events: none;
+}
+
+.editor-stage__frame--drop,
 .editor-stage__frame:focus-visible {
   outline: 2px solid var(--ui-primary);
   outline-offset: 2px;

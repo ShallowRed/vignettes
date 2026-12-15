@@ -1,6 +1,5 @@
-import { isDeckSlug } from '@vignettes/core/deck'
+import { isDeckSlug, slugifyDeck } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
-import { slugifyDeck } from '../../layers/studio/shared/presentations/deck-slug'
 
 describe('slugifyDeck', () => {
   it('gives a deck slug from a title: lower case, without accents or signs', () => {

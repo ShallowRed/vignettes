@@ -20,3 +20,17 @@ export const DEFAULT_CONTENT_DIR = 'presentations'
 export function deckAssetLocalPath(contentDir: string | undefined, prefix: string, ...parts: string[]): string {
   return [contentDir || DEFAULT_CONTENT_DIR, 'assets', prefix, ...parts.flatMap(p => p.split('/').filter(Boolean))].join('/')
 }
+
+const PICTOGRAM_EXTENSION = '.svg'
+
+/**
+ * The pictograms of a folder, by the name a deck gives them: the path of each
+ * `.svg` file without its extension (`digital/coding`), once each and sorted.
+ * `paths` are relative to the folder, with `/` between their segments.
+ */
+export function pictogramNames(paths: string[]): string[] {
+  const names = paths
+    .filter(path => path.endsWith(PICTOGRAM_EXTENSION))
+    .map(path => path.slice(0, -PICTOGRAM_EXTENSION.length))
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b))
+}

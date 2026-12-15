@@ -30,6 +30,6 @@ The code reaches each service through one module. `layers/studio/src/utils/page-
 
 ## Confirmation
 
-- The `ERROR_TRACKING_SDK` pattern of `eslint.config.js` refuses, in error, an import of `@sentry/*` outside the two configuration files, and the `UMAMI_SENDER` pattern refuses an import of `sendToUmami` outside `useStudioEvent.ts` and the page views plugin of the site.
+- The `ERROR_TRACKING_SDK` pattern of `eslint.config.js` refuses, in error, an import of `@sentry/*` outside the two configuration files, and the `UMAMI_SENDER` pattern refuses an import of `sendToUmami` outside `useStudioEvent.ts` and, in the site, the page views plugin and `useSandboxEvent.ts`.
 - `test/unit/error-tracking.test.ts` checks what `scrubErrorEvent` removes and the options of the SDK, and `test/unit/security-headers.test.ts` the origins of the services that the page policy allows, in error in the CI.
 - No check reads which services an instance sets: we set them when we deploy the instance, following the guide of its platform.

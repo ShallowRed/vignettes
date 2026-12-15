@@ -1,3 +1,5 @@
+import { slugify } from '../slugify.ts'
+
 /**
  * Framework-agnostic port for obtaining a deck's raw markdown (published database
  * version, committed file, …). Server provides concrete adapters; tests use
@@ -82,6 +84,11 @@ const SLUG_RE = /^[a-z0-9][\w-]*$/i
 /** A valid deck slug — also the collab document-name convention. */
 export function isDeckSlug(name: string): boolean {
   return typeof name === 'string' && SLUG_RE.test(name)
+}
+
+/** The deck slug a free text gives: lower case, accents and other signs dropped. */
+export function slugifyDeck(value: string): string {
+  return slugify(value, { lower: true, strict: true })
 }
 
 export interface PreparedDeckWrite {

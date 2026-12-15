@@ -9,6 +9,22 @@ export const REVEAL_SYNC: InjectionKey<() => void> = Symbol('revealSync')
 export const DECK_METADATA: InjectionKey<ComputedRef<Readonly<Record<string, unknown>>>>
   = Symbol('deckMetadata')
 
+/**
+ * Gives an image, a sound or a video of the deck another address, such as a
+ * `blob:` address of an image the host keeps, provided by the page that shows the deck.
+ * Undefined leaves the source at its own address.
+ */
+export const DECK_IMAGE_URL: InjectionKey<(src: string) => string | undefined>
+  = Symbol('deckImageUrl')
+
+/**
+ * Says that the host serves the stylesheets of the themes it knows and no other,
+ * provided by the page that shows the deck: it asks for none under the name of
+ * an unknown theme, which the person wrote.
+ */
+export const KNOWN_THEMES_ONLY: InjectionKey<boolean>
+  = Symbol('knownThemesOnly')
+
 // The chrome texts in the language of the deck, provided by `RevealPresentation`.
 export const DECK_MESSAGES_KEY: InjectionKey<ComputedRef<DeckMessages>>
   = Symbol('deckMessages')

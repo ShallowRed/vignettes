@@ -2,8 +2,10 @@
 import type { MermaidConfig } from 'mermaid'
 import { inject, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { useDeckMessages } from '../../composables/useDeckMessages.ts'
-import { REVEAL_SYNC } from '../../config/injection-keys.ts'
+import { DECK_IMAGE_URL, REVEAL_SYNC } from '../../config/injection-keys.ts'
 import { sharedFitScale } from '../../utils/diagram-fit.ts'
+import { resolvedMermaid } from '../../utils/embedded-addresses.ts'
+import { readAsDataUrl } from '../../utils/read-as-data-url.ts'
 
 const props = defineProps<{
   /**
@@ -29,6 +31,7 @@ defineSlots<{
 const messages = useDeckMessages()
 
 const revealSync = inject(REVEAL_SYNC, undefined)
+const resolveAddress = inject(DECK_IMAGE_URL, undefined)
 
 // Flowchart node ids look like `flowchart-A-12`, edge paths like `L_A_B_0`; node ids
 // in the source must stay free of `-` and `_` for the edge match.
@@ -320,6 +323,23 @@ onMounted(async () => {
   }
 })
 
+/**
+ * The source with the images that the host keeps (`DECK_IMAGE_URL`) as `data:`
+ * addresses: the sanitizer of Mermaid takes a `blob:` address out of the drawing.
+ */
+async function withHostImages(code: string): Promise<string> {
+  if (!resolveAddress)
+    return code
+  const resolved = resolvedMermaid(code, resolveAddress)
+  const kept = new Map<string, string>()
+  for (const [address] of resolved.matchAll(/blob:https?:[^\s"'()<>]+/g)) {
+    const image = await fetch(address).then(response => response.blob()).catch(() => undefined)
+    if (image)
+      kept.set(address, await readAsDataUrl(image))
+  }
+  return [...kept].reduce((source, [address, data]) => source.replaceAll(address, data), resolved)
+}
+
 async function draw() {
   await nextTick()
 
@@ -361,8 +381,11 @@ async function draw() {
   const slideToken = (name: string, fallback: string) => slide.getPropertyValue(name).trim() || fallback
   const font = { fontFamily: style.fontFamily, fontSize: style.fontSize }
 
+  const source = await withHostImages(code)
   const config: MermaidConfig = {
     startOnLoad: false,
+    // The limit of Mermaid on the text of the author, without the bytes of the images.
+    maxTextSize: MAX_TEXT_SIZE + source.length - code.length,
     // Without a named theme, the diagram takes the colors of the deck's theme.
     theme: props.theme || 'base',
     themeVariables: props.theme
@@ -389,7 +412,7 @@ async function draw() {
   try {
     const { svg } = await inTurn(() => {
       mermaid.initialize(config)
-      return mermaid.render(diagramId, code)
+      return mermaid.render(diagramId, source)
     })
     container.value.innerHTML = svg
     const section = container.value.closest('section')
@@ -426,6 +449,9 @@ onBeforeUnmount(() => {
 </script>
 
 <script lang="ts">
+// `maxTextSize` of the defaults of Mermaid.
+const MAX_TEXT_SIZE = 50_000
+
 // Mermaid keeps one configuration for the page: each diagram sets it with the
 // font of its slide, then renders, before the next diagram sets it.
 let renderQueue: Promise<unknown> = Promise.resolve()

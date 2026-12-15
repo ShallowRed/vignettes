@@ -106,11 +106,18 @@ export async function mediaName(bytes: Uint8Array, type: ImageType): Promise<str
 /** The mime types an upload may carry, for the `accept` of a file chooser. */
 export const IMAGE_MIME_TYPES: readonly string[] = Object.keys(IMAGE_EXT)
 
-const MEDIA_NAME_RE = new RegExp(`^[0-9a-f]{32}\\.(?:${IMAGE_MIME_TYPES.map(imageExtFor).join('|')})$`)
+const MEDIA_NAME = `[0-9a-f]{32}\\.(?:${IMAGE_MIME_TYPES.map(imageExtFor).join('|')})`
+const MEDIA_NAME_RE = new RegExp(`^${MEDIA_NAME}$`)
+const MEDIA_NAMES_RE = new RegExp(MEDIA_NAME, 'g')
 
 /** Whether `name` is the name an instance stores an uploaded image under (`mediaName`): 32 hexadecimal digits and the extension of an accepted type. */
 export function isMediaName(name: string): boolean {
   return MEDIA_NAME_RE.test(name)
+}
+
+/** The media names a text holds, wherever it writes them: in an attribute, a comment or a block of code. */
+export function mediaNamesIn(text: string): Set<string> {
+  return new Set(text.match(MEDIA_NAMES_RE))
 }
 
 /** The accepted formats as people name them: PNG, JPG… */

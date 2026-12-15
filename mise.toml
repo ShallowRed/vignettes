@@ -273,6 +273,12 @@ description = "End-to-end tests on the production build, in Chromium and Firefox
 depends = [ "install" ]
 run = "pnpm build:server && pnpm test:e2e"
 
+[tasks."test:e2e:site"]
+description = "Browser tests of the documentation site, generated as for a pull request, in Chromium (first run: pnpm exec playwright install chromium)"
+depends = [ "install" ]
+env = { NUXT_SITE_URL = "https://docs.example.com", NUXT_PUBLIC_UMAMI_HOST = "https://stats.test", NUXT_PUBLIC_UMAMI_WEBSITE_ID = "e2e-site" }
+run = "pnpm --filter vignettes-site generate && pnpm exec playwright test -c playwright.site.config.ts"
+
 [tasks."recette:capture"]
 description = "Capture each question of the branch recette at the width of a computer and of a phone, on the studio that mise run dev serves (first run: pnpm exec playwright install chromium). --list and the VS Code extension skip the global setup, so they read an earlier list of questions"
 depends = [ "install" ]
@@ -299,10 +305,11 @@ depends = [ "install" ]
 run = "node scripts/deck-plugin.ts"
 
 [tasks.typecheck]
-description = "vue-tsc on the application and the packages it reads, tsc on packages/cli"
+description = "vue-tsc on the application, on the documentation site and on the packages they read, tsc on packages/cli"
 depends = [ "install" ]
 run = [
   "pnpm exec nuxi typecheck",
+  "pnpm --filter vignettes-site exec nuxi typecheck",
   "pnpm exec tsc --noEmit -p packages/cli"
 ]
 

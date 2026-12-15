@@ -9,6 +9,7 @@ declare module 'reveal.js' {
     destroy: () => void
     sync: () => void
     layout: () => void
+    isScrollView: () => boolean
     syncSlide: (slide: Element) => void
     configure: (config: Record<string, unknown>) => void
     toggleOverview: () => void

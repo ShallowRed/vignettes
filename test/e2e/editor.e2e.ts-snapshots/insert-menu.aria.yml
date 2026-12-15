@@ -2,7 +2,7 @@
   - textbox "Search by name"
   - listbox:
     - group:
-      - option "Upload an image"
+      - option "Add an image"
     - group "Text":
       - text: ""
       - option "Quote::Quote Quote, with its author"

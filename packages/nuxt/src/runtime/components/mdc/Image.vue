@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useDeckImageUrl } from '../../composables/useDeckImageUrl.ts'
 
 interface Props {
   /**
@@ -67,17 +68,19 @@ defineSlots<{
   default?: () => unknown
 }>()
 
+const imageUrl = useDeckImageUrl()
+
 const previewSrc = computed(() => {
   if (!props.preview)
     return null
-  return typeof props.preview === 'string' ? props.preview : props.src
+  return imageUrl(typeof props.preview === 'string' ? props.preview : props.src)
 })
 </script>
 
 <template>
   <figure class="image-figure">
     <img
-      :src="props.src"
+      :src="imageUrl(props.src)"
       :alt="props.alt"
       v-bind="previewSrc ? { 'data-preview-image': previewSrc } : {}"
       :class="{

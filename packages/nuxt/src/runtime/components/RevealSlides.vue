@@ -4,11 +4,13 @@ import { buildComponentMap } from '@vignettes/core/deck'
 import { behindMedia, deckBrand, showsBrand } from '@vignettes/core/render'
 import { deckThemeName } from '@vignettes/core/theme'
 import { computed, provide, resolveComponent } from 'vue'
+import { useDeckImageUrl } from '../composables/useDeckImageUrl.ts'
 import { useSlideErrorBoundary } from '../composables/useSlideErrorBoundary.ts'
 import { useSlideIds } from '../composables/useSlideIds.ts'
 import { DECK_METADATA } from '../config/injection-keys.ts'
 import { proseComponents } from '../utils/prose-components.ts'
 import { getSlideClasses, knownComponentNames, resolveSlideBackground, slideKeys } from '../utils/slide-rendering.ts'
+import '../assets/host-isolation.css'
 
 const props = defineProps<{ presentationData: PresentationData }>()
 
@@ -46,17 +48,20 @@ const mdcComponents: Record<string, any> = {
 
 useSlideErrorBoundary(mdcComponents)
 
+const imageUrl = useDeckImageUrl()
+
 // Reveal draws the background from these attributes. A media behind the text
 // keeps its framing, and its veil is black under the image, made that much
 // transparent.
 function backgroundAttrs(slide: Pick<Slide, 'headingLevel' | 'section' | 'backgroundImage' | 'layout'>) {
   const behind = behindMedia(slide)
+  const background = resolveSlideBackground(
+    slide,
+    deckThemeName(props.presentationData.metadata),
+    props.presentationData.metadata.backgrounds,
+  )
   return {
-    'data-background-image': resolveSlideBackground(
-      slide,
-      deckThemeName(props.presentationData.metadata),
-      props.presentationData.metadata.backgrounds,
-    ),
+    'data-background-image': background && imageUrl(background),
     ...(behind ? { 'data-background-size': behind.fit, 'data-background-position': behind.position } : {}),
     ...(behind?.veil
       ? { 'data-background-color': '#000', 'data-background-opacity': String(1 - behind.veil) }

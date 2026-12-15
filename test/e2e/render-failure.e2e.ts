@@ -18,6 +18,23 @@ test('a deck draws a slide without its component that throws, and the slides aft
   await expect(page.locator('.reveal .slides section.present')).toContainText('Le texte de la diapositive suivante.')
 })
 
+test('a deck draws its images whose source is missing or is not a string, and the slides around them', async ({ page }) => {
+  await page.goto('/slides/images-mal-ecrites')
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  const slides = page.locator('.reveal .slides')
+  await expect(slides.locator('section')).toHaveCount(5)
+  await expect(slides.locator('section[data-background-image]')).toHaveCount(0)
+
+  // The parser leaves out an image address that is not a string.
+  for (const alt of ['Image sans adresse', 'Image numérotée']) {
+    await expect(slides.getByAltText(alt)).toHaveCount(1)
+    await expect(slides.getByAltText(alt)).not.toHaveAttribute('src')
+  }
+  await expect(slides).toContainText('On ne voit bien')
+  await expect(slides.locator('.quote-avatar')).toHaveCount(0)
+  await expect(slides).toContainText('Le texte de la diapositive suivante.')
+})
+
 test('the page of an unknown address draws the header and its link to the home page', async ({ page }) => {
   const errors: Error[] = []
   page.on('pageerror', error => errors.push(error))

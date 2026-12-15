@@ -5,8 +5,9 @@ import MDCRenderer from '@nuxtjs/mdc/runtime/components/MDCRenderer.vue'
 import { isDeckUrl } from '@vignettes/core/deck'
 import { behindMedia, resolveSlideMedia } from '@vignettes/core/render'
 import { computed, inject } from 'vue'
+import { useDeckImageUrl } from '../composables/useDeckImageUrl.ts'
 import { useFrameAttributes } from '../composables/useFrameAttributes.ts'
-import { UNKNOWN_COMPONENT_LABEL } from '../config/injection-keys.ts'
+import { DECK_IMAGE_URL, UNKNOWN_COMPONENT_LABEL } from '../config/injection-keys.ts'
 import { keepKnownComponents, quicklinkParts } from '../utils/slide-rendering.ts'
 
 const props = defineProps<{
@@ -16,12 +17,14 @@ const props = defineProps<{
 }>()
 
 const frameAttributes = useFrameAttributes()
+const imageUrl = useDeckImageUrl()
 
 // The `Slide` of the core carries the parsed trees as `unknown`, so it stays free of the
 // renderer's types. This component is the renderer side, and names them once.
 const known = computed(() => Object.keys(props.mdcComponents))
 const label = inject(UNKNOWN_COMPONENT_LABEL, undefined)
-const rendered = (tree: unknown) => tree ? keepKnownComponents(tree as MDCRoot, known.value, { label }) : undefined
+const resolve = inject(DECK_IMAGE_URL, undefined)
+const rendered = (tree: unknown) => tree ? keepKnownComponents(tree as MDCRoot, known.value, { label, resolve }) : undefined
 const body = computed(() => rendered(props.slide.body) as MDCRoot)
 const header = computed(() => rendered(props.slide.header))
 const pretitle = computed(() => rendered(props.slide.pretitle))
@@ -133,7 +136,7 @@ const parsedQuicklink = computed(() => {
       ]"
       :style="mediaParts.scaled ? { '--preview-width': `${mediaParts.viewport}px` } : undefined"
       :data-preview-link="mediaParts.previewLink"
-      :data-preview-image="mediaParts.previewImage"
+      :data-preview-image="mediaParts.previewImage && imageUrl(mediaParts.previewImage)"
     >
       <iframe
         v-if="mediaParts.type === 'iframe'"
@@ -144,7 +147,7 @@ const parsedQuicklink = computed(() => {
       />
       <img
         v-else
-        :src="mediaParts.src"
+        :src="imageUrl(mediaParts.src)"
         :class="`fit-${mediaParts.fit}`"
         :alt="mediaParts.alt"
       >

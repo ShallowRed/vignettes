@@ -19,6 +19,15 @@ const trialItems = computed<DropdownMenuItem[]>(() => uiThemeMenuItems(uiTheme.t
     variant="ghost"
     class="hidden sm:inline-flex"
   />
+  <!-- `external`: the sandbox opens in a document of its own, and a link of the router would load its editor on every page. -->
+  <UButton
+    :to="localePath('bac-a-sable')"
+    :label="t('site.sandbox.title')"
+    external
+    color="neutral"
+    variant="ghost"
+    class="hidden sm:inline-flex"
+  />
   <ClientOnly v-if="uiTheme.trials">
     <UDropdownMenu :items="trialItems">
       <UButton

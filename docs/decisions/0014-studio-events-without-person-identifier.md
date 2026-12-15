@@ -29,5 +29,5 @@ The studio sends an event from the browser, after the action succeeds or, for th
 ## Confirmation
 
 - `test/unit/studio-events.test.ts` checks, in error in the CI, that each property of the catalog is an enum, a literal or a boolean, that `studioEventData` refuses a value outside its lists, that each event of the catalog has a call to `track` in `layers/studio/src`, and that the event carries the route template without a referrer.
-- The `UMAMI_SENDER` pattern of `eslint.config.js` refuses, in error, an import of `sendToUmami` outside `useStudioEvent.ts` and the page views plugin of the site; a direct `fetch` to the sending API escapes it, and the reviewer checks it by hand.
+- The `UMAMI_SENDER` pattern of `eslint.config.js` refuses, in error, an import of `sendToUmami` outside `useStudioEvent.ts` and, in the site, the page views plugin and `useSandboxEvent.ts`; a direct `fetch` to the sending API escapes it, and the reviewer checks it by hand.
 - The reviewer checks by hand that a change keeps the name and the meaning of an existing event.

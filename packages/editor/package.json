@@ -11,6 +11,11 @@
     "./editor-wrap": "./src/utils/editor-wrap.ts",
     "./editor-reference": "./src/config/editor-reference.ts",
     "./editor-commands": "./src/utils/editor-commands.ts",
+    "./file-drop": "./src/composables/useFileDrop.ts",
+    "./image-input": "./src/composables/useImageInput.ts",
+    "./image-refusal": "./src/utils/image-refusal.ts",
+    "./archive-refusal": "./src/utils/archive-refusal.ts",
+    "./editor-issues": "./src/utils/editor-issues.ts",
     "./editor-symbols": "./src/utils/editor-symbols.ts",
     "./reveal-arrows": "./src/utils/reveal-arrows.ts",
     "./preview-overflow": "./src/utils/preview-overflow.ts"

@@ -9,8 +9,9 @@ seo:
 title: Your presentations in Markdown
 lede: You write the text, Vignettes lays it out in the colors of your team.
 links:
-  - label: Write a first presentation
-    to: /en/docs/getting-started/first-presentation
+  - label: Try it
+    to: /en/playground
+    external: true
   - label: Read the documentation
     to: /en/docs
 ---

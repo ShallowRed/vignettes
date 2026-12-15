@@ -18,7 +18,7 @@ A Nuxt 4 application that turns MDC markdown into reveal.js slides. Ports and ad
 ## Directory Structure
 The repository holds three kinds of code. `packages/` holds the units that know nothing about this instance. Most are published: the deck core, the Nuxt render module, the three extension modules, the themes and the orthotypography. The editor of a deck and the archive of a deck are private packages of the repository, not published to npm. `layers/studio/` is the application a tenant extends: catalog, access, accounts, edit page, collaboration, trash, acceptance kit, with its own `src/`, `server/` and `shared/`. The repository root is one such tenant: it extends the layer, installs the modules, and adds its themes, its brand component and its deployment.
 
-`site/` holds the site of the project, its home page and its documentation under `/docs`: a Docus application, generated as static files, that installs the render module and its three extension modules so its pages show live decks.
+`site/` holds the site of the project, its home page, its documentation under `/docs` and its sandbox, where a person writes a deck without an account: a Docus application, generated as static files, that installs the render module and its three extension modules so its pages show live decks, and extends the layer of the editor for the sandbox.
 
 Inside the layer, files import each other by relative path, since `~` resolves to the application's source directory and never to a layer's. The layer redeclares `#shared` so it keeps pointing at the domain it carries.
 
@@ -33,7 +33,7 @@ packages/
   freeze/        the static bundle of one deck, and the build toggles it reads
   pptx/          the PowerPoint file of a deck, with editable text
   archive/       the zip archive of a deck and its images, read and written through fflate
-  editor/        the editor of a deck, a Nuxt layer that the studio extends: CodeMirror source, panels, problems, preview
+  editor/        the editor of a deck, a Nuxt layer that the studio and the site extend: CodeMirror source, panels, problems, preview
   cli/           the command line `vignettes`, built into one file with the packages it reads
   vignettes/     the package that `npx vignettes` runs: it depends on @vignettes/cli
   theme-kit/     engine CSS: semantic tokens, Reveal patches, layouts, scale presets
@@ -46,7 +46,7 @@ layers/studio/
 
 themes/          this instance's themes, compiled to public/themes/
 presentations/   this instance's content space, ignored by git: deck stubs, registry.yml, projects.yml
-site/            the home page and the documentation of the project, a Docus application
+site/            the home page, the documentation and the sandbox of the project, a Docus application
 scripts/         content and build commands, run through mise
 test/            unit and golden suites
 ```
@@ -99,7 +99,7 @@ Production runs SSR via the Nitro `node_server` preset (see Deployment). Every p
 ### Telemetry
 An instance sends its page views to Umami and its errors to GlitchTip when its variables name them ([README](../README.md)). `layers/studio/src/utils/page-view.ts` writes each page view and posts it to the sending API of Umami, and `PAGE_VIEW_PAGES` classifies every page: a page of the studio sends its route template, and `StudioDeck` sends the path and the title of a public deck. `layers/studio/sentry.client.config.ts` and `layers/studio/sentry.server.config.ts` are the two readers of the SDK, and each event goes through `scrubErrorEvent` of `layers/studio/shared/error-tracking.ts`. The server also sends the traces of a share of its API requests, which `tracesSampler` picks by their path and `scrubTransactionEvent` reduces to the route template, the status code and the durations of the spans, and `sentry.client.config.ts` drops the transactions of the browser. `measureActorRead` of `layers/studio/server/utils/actor-read.ts` adds the span `actor.read` around each read of the role. The `connect-src` of a page holds the origins of these services (`telemetryOrigins` of `serverConfig()`), and its `script-src` does not. A frozen bundle sends nothing.
 
-The studio also sends an event after an action succeeds, and for the PDF export when the reader opens the print view. `layers/studio/shared/telemetry/events.ts` declares each event and the values of its data, and a component sends one through `track()` of `useStudioEvent`, under the route template of the page. The editor declares its own events in `packages/editor/src/events.ts` and hands them to the `track` prop of `DeckEditor`; the studio adds their schemas to its catalog, and the edit page sends them through `useStudioEvent`. An event names an action on an object in the past tense, and `via` names the part of the interface it starts from. To offer the same action from another place, add a value to `via`. Keep the name of an event and the meaning of its data: for a change that alters them, declare another event.
+The studio also sends an event after an action succeeds, and for the PDF export when the reader opens the print view. `layers/studio/shared/telemetry/events.ts` declares each event and the values of its data, and a component sends one through `track()` of `useStudioEvent`, under the route template of the page. The editor declares its own events in `packages/editor/src/events.ts` and hands them to the `track` prop of `DeckEditor`; the studio adds their schemas to its catalog, and the edit page sends them through `useStudioEvent`. The sandbox of the documentation site sends the events of the editor and its own gestures, which `site/app/utils/sandbox-events.ts` declares, through `track()` of `site/app/composables/useSandboxEvent.ts`, under the address of its page without the query and the fragment. An event names an action on an object in the past tense, and `via` names the part of the interface it starts from. To offer the same action from another place, add a value to `via`. Keep the name of an event and the meaning of its data: for a change that alters them, declare another event.
 
 ### Deck origin
 The reasons for a separate origin are in [0003](decisions/0003-separate-deck-origin.md). An instance may serve its deck pages from an origin of their own, on another registrable domain than the studio (`NUXT_PUBLIC_DECKS_URL`, with `NUXT_STUDIO_URL`). One server answers both hosts:

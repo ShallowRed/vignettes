@@ -94,6 +94,8 @@ export function archiveDescription(text: string): ArchiveDescription | ArchivePr
   return parsed.error.issues.every(issue => issue.path[0] === 'origin') ? { problem: 'origin-invalid' } : { problem: 'description-invalid' }
 }
 
+const MEDIA_FOLDER = `${PULLED_MEDIA_FOLDER}/`
+
 /** An entry of an archive: its path from the root of the deck and its bytes. */
 export interface ArchiveEntry {
   path: string
@@ -125,6 +127,45 @@ export function deckArchiveEntries({ slug, raw, images, origin }: { slug: string
   ]
 }
 
+/** The bound of an archive that this number of images or of bytes passes, before or after its file is written. */
+export function archiveBoundsProblem({ images, bytes }: { images: number, bytes: number }): Extract<ArchiveProblem, { problem: 'too-many-images' | 'archive-too-large' }> | undefined {
+  if (images > MAX_ARCHIVE_IMAGES)
+    return { problem: 'too-many-images' }
+  if (bytes > MAX_ARCHIVE_BYTES)
+    return { problem: 'archive-too-large' }
+  return undefined
+}
+
+/**
+ * The images an archive of `raw` carries, among those `pulledImageNames`
+ * retains, each read by its name: `left` counts those that stay out, because
+ * `read` gives none, or bytes past `MAX_MEDIA_BYTES` or of another name. The
+ * reading stops at the first bound the images pass.
+ */
+export async function archiveImages(raw: string, read: (name: string) => Promise<Uint8Array | undefined>): Promise<{ images: ArchiveImage[], left: number } | ArchiveProblem> {
+  const names = pulledImageNames(raw)
+  const images: ArchiveImage[] = []
+  let bytes = 0
+  let problem = archiveBoundsProblem({ images: names.length, bytes })
+  for (const name of names) {
+    if (problem)
+      break
+    const data = await read(name)
+    if (!data || data.length > MAX_MEDIA_BYTES || !await isImageNamed(data, name))
+      continue
+    images.push({ name, data })
+    bytes += data.length
+    problem = archiveBoundsProblem({ images: names.length, bytes })
+  }
+  return problem ?? { images, left: names.length - images.length }
+}
+
+/** The bound that a written archive passes: a reading bounds its file, and the sum of the bytes of its entries. */
+export function writtenArchiveProblem(entries: readonly ArchiveEntry[], file: Uint8Array): ArchiveProblem | undefined {
+  const images = entries.filter(entry => entry.path.startsWith(MEDIA_FOLDER)).length
+  return archiveBoundsProblem({ images, bytes: Math.max(file.length, entries.reduce((sum, entry) => sum + entry.data.length, 0)) })
+}
+
 /** What a written name of an archive holds, once its root folder is set aside. */
 export type ArchiveEntryKind
   = | { kind: 'deck', path: string, slug: string }
@@ -149,8 +190,6 @@ export interface ArchiveLayout {
   entry: (written: string) => ArchiveEntryKind | ArchiveProblem
   end: () => { slug: string } | ArchiveProblem
 }
-
-const MEDIA_FOLDER = `${PULLED_MEDIA_FOLDER}/`
 
 /** Whether a written name is safe to judge: relative, with `/` alone between segments, no `.`, `..` or empty segment, and decoded without loss. */
 function isSafeName(written: string): boolean {

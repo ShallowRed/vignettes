@@ -2,6 +2,7 @@ import type { CheckedBlock, DeckProblem } from '@vignettes/core/deck'
 import { readdirSync, readFileSync } from 'node:fs'
 import { BLOCKING_CODES, blockingProblems, checkDeck, checkDeckFiles, checkDeckWrite, componentMentions, deckCheckProblems, deckCheckRequests, deckImageSources, DeckWriteError, MAX_DECK_LENGTH, MAX_JSON_BODY_BYTES, PARAGRAPH_BRACKET_LIMIT, parserIdFor, prepareDeckWrite, PROBLEM_CODES, problemCode, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, splitFrontmatter, TABLE_CELL_LIMIT, writtenComponentNames } from '@vignettes/core/deck'
 import { MAX_MEDIA_BYTES } from '@vignettes/core/media'
+import { setIconFallbackTheme } from '@vignettes/core/theme'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
@@ -15,7 +16,10 @@ const placed = (problem: DeckProblem) => [problem.check, problem.severity, probl
 
 describe('checkDeck on the icons of the theme', () => {
   beforeEach(() => registerDeckComponents(SCHEMA_COMPONENTS))
-  afterEach(() => resetDeckComponents())
+  afterEach(() => {
+    resetDeckComponents()
+    setIconFallbackTheme()
+  })
 
   const outside = (raw: string) => checkDeck(raw).filter(problem => problem.check === 'icon-outside-theme')
 
@@ -35,6 +39,12 @@ describe('checkDeck on the icons of the theme', () => {
 
   it('warns on no icon of a deck whose theme is unknown', () => {
     expect(outside('---\ntitle: A\ntheme: brand-x\n---\n\n:i{name="mdi:home"}\n')).toEqual([])
+  })
+
+  it('judges the icons of a deck whose theme is unknown by the fallback theme of the host', () => {
+    setIconFallbackTheme('dsfr')
+    const raw = '---\ntitle: A\ntheme: brand-x\n---\n\n:i{name="mdi:home"} :i{name="ri:home-line"}\n'
+    expect(outside(raw).map(problem => problem.check === 'icon-outside-theme' && [problem.icon, problem.theme])).toEqual([['mdi:home', 'brand-x']])
   })
 
   it('leaves an empty icon to the check of the attributes, and names the collection of the class form', () => {

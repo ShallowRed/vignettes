@@ -18,6 +18,7 @@ const SDK = 'The error tracking SDK is read in'
 const BINDING = 'a Yjs binding of another structure would hold a second source'
 const EXTENSION = 'An extension package (@vignettes/charts, @vignettes/schemas, @vignettes/storybook)'
 const RENDER = 'The render module (@vignettes/nuxt) imports no extension package'
+const UMAMI = 'Send an event to Umami through track()'
 const SITE = 'The site reads three script modules of the studio layer'
 const CLI = '@vignettes/cli imports @vignettes/core'
 const CLI_LAYERS = 'The CLI declares the answers it reads'
@@ -102,6 +103,8 @@ const CASES: Array<[string, string, string | null]> = [
   ['site/app/zz.vue', vue('import { useCatalog } from \'../../layers/studio/src/composables/useCatalog\'\n\nuseCatalog()'), SITE],
   ['site/app/zz.ts', 'export const load = () => import(\'../../layers/studio/shared/access\')\n', SITE],
   ['site/app/zz.vue', vue('import { uiThemeMenuItems } from \'../../layers/studio/src/utils/ui-themes\'\n\nuiThemeMenuItems()'), null],
+  ['site/app/composables/useSandboxEvent.ts', 'import { sendToUmami } from \'../../../layers/studio/src/utils/page-view\'\n\nexport const y = sendToUmami\n', null],
+  ['site/app/zz.ts', 'import { sendToUmami } from \'../../layers/studio/src/utils/page-view\'\n\nexport const y = sendToUmami\n', UMAMI],
   ['packages/cli/src/zz.ts', 'import * as access from \'../../../layers/studio/shared/access\'\n\nexport const y = access\n', CLI_LAYERS],
   ['packages/cli/src/zz.ts', 'export const load = () => import(\'@napi-rs/keyring\')\n', CLI_KEYRING],
   ['packages/cli/src/zz.ts', 'export const load = () => import(\'node:fs/promises\')\n', CLI_FILES],

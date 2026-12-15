@@ -165,7 +165,7 @@ const ROLE_SCOPES: Record<CodeRole, string[]> = {
   punctuation: ['punctuation', 'meta.brace'],
 }
 
-/** Name under which ROLES_THEME is registered in the highlighter and keyed in `mdc.highlight.theme`. */
+/** Name under which ROLES_THEME is keyed in DECK_CODE_THEME. */
 export const ROLES_THEME_KEY = 'roles'
 
 /** A shiki theme whose colors encode the role of each token. */
@@ -175,6 +175,13 @@ export const ROLES_THEME = {
   colors: { 'editor.foreground': '#000000', 'editor.background': '#000000' },
   tokenColors: (Object.entries(ROLE_SCOPES) as [CodeRole, string[]][]).map(([role, scope]) => ({ scope, settings: { foreground: ROLE_COLORS[role] } })),
 }
+
+/**
+ * The themes that color the code blocks of a deck, by key: dark, high-contrast
+ * blocks on light slides, and ROLES_THEME, whose colors `codeRolesTransformer`
+ * turns into the classes the deck's code theme colors (frontmatter `code`).
+ */
+export const DECK_CODE_THEME = { default: 'github-dark', [ROLES_THEME_KEY]: ROLES_THEME.name }
 
 const ROLE_BY_COLOR = new Map(Object.entries(ROLE_COLORS).map(([role, color]) => [color, role as CodeRole]))
 

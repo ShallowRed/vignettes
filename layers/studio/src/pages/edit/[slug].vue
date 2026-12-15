@@ -12,6 +12,7 @@ import type { StudioPanel } from '#shared/telemetry/events'
  * Markdown stays the source of truth.
  */
 import type { EditorView, KeyBinding } from '@codemirror/view'
+import type { ImageGesture } from '@vignettes/editor/image-input'
 import type { Ref } from 'vue'
 import { loginHref } from '#shared/access'
 import { useQuery, useQueryCache } from '@pinia/colada'
@@ -173,11 +174,11 @@ const hostKeys: KeyBinding[] = [
   },
 ]
 
-const { imageUploadHandlers, uploadImages } = useEditorImageUpload(editorWritable, slug)
+const { inputHandlers, insertImages } = useEditorImageUpload(editorWritable, slug)
 
-function uploadChosenImages(files: File[]) {
+function uploadChosenImages(files: File[], gesture: ImageGesture) {
   if (editorView.value && editorWritable.value)
-    uploadImages(editorView.value, files, 'toolbar')
+    insertImages(editorView.value, files, gesture)
 }
 
 // Folder paths feed the frontmatter completion. Shares the catalog's `projects`
@@ -328,7 +329,7 @@ async function onMetaSaved() {
       v-model:fragment-steps="fragmentSteps"
       :document-sync="collabEnabled ? 'extension' : 'model'"
       :host-keys="hostKeys"
-      :input-handlers="imageUploadHandlers"
+      :input-handlers="inputHandlers"
       :document-extensions="collab.extensions.value"
       :undo="collabEnabled ? collab : undefined"
       :ready="documentReady"

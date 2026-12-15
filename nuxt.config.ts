@@ -2,8 +2,8 @@ import type { SessionConfig } from 'h3'
 import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { ROLES_THEME, ROLES_THEME_KEY } from '@vignettes/core/render'
 import { readBundleConfig } from '@vignettes/freeze/bundle'
+import { DECK_HIGHLIGHT, DECK_HIGHLIGHT_ALIAS } from '@vignettes/nuxt/build/highlight'
 import { BUNDLED_ICON_COLLECTIONS } from '@vignettes/nuxt/build/theme-registry'
 
 const bundle = readBundleConfig()
@@ -13,10 +13,7 @@ export default defineNuxtConfig({
 
   extends: ['./layers/studio'],
 
-  alias: {
-    // MDC loads the themes it highlights with from `@shikijs/themes/<name>`.
-    [`@shikijs/themes/${ROLES_THEME.name}`]: fileURLToPath(new URL('./layers/studio/src/shiki-roles-theme.ts', import.meta.url)),
-  },
+  alias: DECK_HIGHLIGHT_ALIAS,
 
   // Frozen bundles build against a reduced public/ to avoid shipping ~11MB of
   // photos + all theme backgrounds.
@@ -68,14 +65,7 @@ export default defineNuxtConfig({
     headings: {
       anchorLinks: false,
     },
-    highlight: {
-      // Dark, high-contrast code blocks on light slides. The roles theme names the
-      // role of each token, which the deck's code theme colors (frontmatter `code`).
-      theme: { default: 'github-dark', [ROLES_THEME_KEY]: ROLES_THEME.name },
-      langs: ['json', 'yaml', 'markdown', 'js', 'ts', 'bash', 'mermaid'],
-      // `parseSettled` gives MDC the highlighter, on the server and in the browser.
-      noApiRoute: true,
-    },
+    highlight: DECK_HIGHLIGHT,
   },
 
   // The desktop app keeps the worktrees of other sessions under `.claude/`,

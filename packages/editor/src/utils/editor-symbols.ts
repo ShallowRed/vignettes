@@ -4,7 +4,7 @@ import type { ComponentAttribute, SymbolKind } from '@vignettes/core/deck'
 import type { HasMessage, Translate } from '../config/editor-reference'
 import type { ComponentAtCursor } from './editor-properties'
 import { insertCompletionText, pickedCompletion } from '@codemirror/autocomplete'
-import { addCollection, buildIcon, loadIcon } from '@iconify/vue'
+import { _api, addCollection, buildIcon, loadIcon } from '@iconify/vue'
 import { attributedDirective, attributeNamed, normalizeIconName, splitFrontmatter, valueMentions } from '@vignettes/core/deck'
 import { deckThemeName, iconCollection, themeIconCollections, themeLineage } from '@vignettes/core/theme'
 import { SYMBOL_WORDS } from '../config/symbol-words'
@@ -79,9 +79,18 @@ export function loadIconDrawings(): Promise<void> {
 }
 
 /**
+ * Keeps the icons of the page to those in its memory, for a host without an icon
+ * server: an icon outside them draws nothing, and the page asks no other site
+ * for it. `@nuxt/icon` does the same for its `none` provider.
+ */
+export function drawIconsFromMemory(): void {
+  _api.setFetch(async () => new Response(null, { status: 404 }))
+}
+
+/**
  * The kinds of symbols the editor offers a deck, by the theme it is drawn
- * with: the Remix icons when the collections of the theme hold Remix or the
- * theme is unknown, the pictograms when its lineage holds `dsfr`.
+ * with: the Remix icons when the collections of the theme hold Remix or its
+ * icons are unrestricted, the pictograms when its lineage holds `dsfr`.
  */
 export function offeredSymbols(text: string): SymbolKind[] {
   const theme = deckThemeName(splitFrontmatter(text).data)

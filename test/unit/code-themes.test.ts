@@ -1,7 +1,7 @@
 import type { CodeTheme } from '@vignettes/core/render'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { CODE_ROLES, CODE_THEMES, codeRolesTransformer, codeThemeStyle, resolveCodeTheme, ROLES_THEME, ROLES_THEME_KEY } from '@vignettes/core/render'
+import { CODE_ROLES, CODE_THEMES, codeRolesTransformer, codeThemeStyle, DECK_CODE_THEME, resolveCodeTheme, ROLES_THEME, ROLES_THEME_KEY } from '@vignettes/core/render'
 import { builtInThemeRegistry } from '@vignettes/core/theme'
 import * as sass from 'sass'
 import { codeToHtml } from 'shiki'
@@ -53,7 +53,8 @@ describe('codeRolesTransformer', () => {
   async function roles(code: string, lang: string) {
     const html = await codeToHtml(code, {
       lang,
-      themes: { default: 'github-dark', [ROLES_THEME_KEY]: ROLES_THEME as any },
+      // The themes of a deck, the roles theme given by its definition in place of its name.
+      themes: Object.fromEntries(Object.entries(DECK_CODE_THEME).map(([key, name]) => [key, name === ROLES_THEME.name ? ROLES_THEME as any : name])),
       defaultColor: false,
       transformers: [codeRolesTransformer() as any],
     })
@@ -94,11 +95,11 @@ describe('the stylesheet of the renderer', () => {
 
   it('colors every role from its variable', () => {
     for (const role of CODE_ROLES)
-      expect(sheet).toContain(`.reveal--code-theme pre.shiki span.code-${role} {\n  color: var(--code-${role}, var(--shiki-default));`)
+      expect(sheet).toContain(`.reveal--code-theme pre.shiki span.code-${role} {\n    color: var(--code-${role}, var(--shiki-default)) !important;`)
   })
 
   it('applies only to a deck that declares a code theme', () => {
-    expect(sheet).not.toMatch(/^\.reveal pre/m)
+    expect(sheet).not.toMatch(/^\s*\.reveal pre/m)
   })
 })
 

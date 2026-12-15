@@ -20,7 +20,9 @@ on:
   push:
     branches: [main, staging]
     # What the site reads: its own files, the packages and their READMEs, the
-    # themes, the example decks, `docs/theme-system.md` and the pictograms of the studio.
+    # themes, the example decks, `docs/theme-system.md`, the pictograms and the
+    # images of `public/` and the files of the studio that the site imports, then
+    # its browser tests.
     paths:
       - 'site/**'
       - 'packages/**'
@@ -29,8 +31,18 @@ on:
       - 'examples/**'
       - docs/theme-system.md
       - 'public/pictograms/**'
+      - 'public/images/**'
+      - 'layers/studio/src/assets/css/themes/**'
+      - layers/studio/src/components/VignettesIcon.vue
       - layers/studio/src/utils/page-view.ts
+      - layers/studio/src/utils/ui-themes.ts
       - layers/studio/shared/origins/routes.ts
+      - playwright.site.config.ts
+      - 'test/e2e/site/**'
+      - test/e2e/fixtures/slide-styles.ts
+      - test/e2e/fixtures/file-drag.ts
+      - 'test/e2e/fixtures/decks/**'
+      - 'test/e2e/__snapshots__/**'
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
   workflow_dispatch:
@@ -42,7 +54,7 @@ concurrency:
 
 jobs:
   # `docker-publish.yml` checks the application on the same push: this workflow
-  # generates the site only.
+  # checks and generates the site.
   site:
     uses: ./.github/workflows/checks.yml
     with:

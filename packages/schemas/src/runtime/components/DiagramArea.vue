@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useDeckImageUrl } from '@vignettes/nuxt/deck-image-url'
 import { useThemeIcon } from '@vignettes/nuxt/theme-icon'
 import { computed } from 'vue'
 import { paletteVars } from '../palette.ts'
@@ -53,7 +54,8 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const pictoSrc = computed(() => (props.picto ? `/pictograms/${props.picto}.svg` : undefined))
+const imageUrl = useDeckImageUrl()
+const pictoSrc = computed(() => (props.picto ? imageUrl(`/pictograms/${props.picto}.svg`) : undefined))
 const iconName = useThemeIcon(() => props.icon)
 
 const tint = computed(() => paletteVars(props.color))

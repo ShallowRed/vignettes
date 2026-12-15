@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
-import { DECKS, signInAsEditor, STUDIO } from './fixtures/servers.ts'
+import { DECKS, openEditor, STUDIO } from './fixtures/servers.ts'
 
 // The Umami host of the second server of `playwright.config.ts`.
 const UMAMI = 'https://stats.test'
@@ -133,11 +133,9 @@ interface SentEvent {
   payload: { website: string, url: string, name?: string, data?: Record<string, string | boolean> }
 }
 
-async function openEditor(page: Page): Promise<SentEvent[]> {
+async function collectEditorEvents(page: Page): Promise<SentEvent[]> {
   const sent = await collectPageViews<SentEvent>(page)
-  await signInAsEditor(page)
-  await page.goto(`${STUDIO}/edit/composants?solo`)
-  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+  await openEditor(page, '/edit/composants?solo')
   return sent
 }
 
@@ -148,21 +146,21 @@ async function expectEvent(sent: SentEvent[], name: string, data: Record<string,
 }
 
 test('a component inserted by the menu “Insert” sends its name', async ({ page }) => {
-  const sent = await openEditor(page)
+  const sent = await collectEditorEvents(page)
   await page.getByRole('button', { name: 'Insert' }).click()
   await page.getByRole('option', { name: /^Quote/ }).click()
   await expectEvent(sent, 'editor-inserted', { kind: 'component', name: 'Quote', via: 'toolbar' })
 })
 
 test('a slide inserted by the menu “Slide” sends its template', async ({ page }) => {
-  const sent = await openEditor(page)
+  const sent = await collectEditorEvents(page)
   await page.getByRole('button', { name: 'Slide', exact: true }).click()
   await page.getByRole('button', { name: 'Empty slide' }).click()
   await expectEvent(sent, 'editor-inserted', { kind: 'slide', template: 'empty', via: 'toolbar' })
 })
 
 test('a component inserted from the help sends its name', async ({ page }) => {
-  const sent = await openEditor(page)
+  const sent = await collectEditorEvents(page)
   await page.getByRole('button', { name: 'Help' }).click()
   await page.getByRole('button', { name: 'Insert Quote' }).click()
   await expect.poll(() => sent.filter(event => event.payload.name).map(event => [event.payload.name, event.payload.data])).toEqual([
@@ -172,17 +170,17 @@ test('a component inserted from the help sends its name', async ({ page }) => {
 })
 
 test('the image of the toolbar sends a placeholder image', async ({ page }) => {
-  const sent = await openEditor(page)
+  const sent = await collectEditorEvents(page)
   await page.getByRole('button', { name: 'Image from an address' }).click()
   await expectEvent(sent, 'editor-inserted', { kind: 'image', source: 'placeholder', via: 'toolbar' })
 })
 
 test('an image file chosen in the toolbar is uploaded, and sends a file image', async ({ page }) => {
-  const sent = await openEditor(page)
+  const sent = await collectEditorEvents(page)
   const uploaded = page.waitForResponse(response => response.url().includes('/api/media') && response.request().method() === 'POST')
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Insert' }).click()
-  await page.getByRole('option', { name: 'Upload an image' }).click()
+  await page.getByRole('option', { name: 'Add an image' }).click()
   await (await chooser).setFiles({
     name: 'point.svg',
     mimeType: 'image/svg+xml',
@@ -193,7 +191,7 @@ test('an image file chosen in the toolbar is uploaded, and sends a file image', 
 })
 
 test('a media placed by the panel “Layout” sends its placement', async ({ page }) => {
-  const sent = await openEditor(page)
+  const sent = await collectEditorEvents(page)
   await page.locator('.cm-line', { hasText: '### Citation' }).click()
   await page.getByRole('button', { name: 'Layout' }).click()
   await page.getByRole('dialog', { name: 'Layout' }).getByRole('button', { name: 'Right' }).click()
@@ -208,7 +206,7 @@ for (const [panel, open] of [
   ['meta', (page: Page) => page.getByRole('button', { name: 'Settings' }).click()],
 ] as const) {
   test(`the ${panel} panel sends its opening`, async ({ page }) => {
-    const sent = await openEditor(page)
+    const sent = await collectEditorEvents(page)
     await open(page)
     await expectEvent(sent, 'panel-opened', { panel })
   })

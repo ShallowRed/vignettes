@@ -8,19 +8,11 @@ import { slugify } from '@vignettes/core/slugify'
 import { writePptx } from '@vignettes/pptx'
 import { transformerTexte } from '@vignettes/typographie'
 import { measurePptxStyle } from './pptx-style.ts'
+import { readAsDataUrl } from './read-as-data-url.ts'
 import { saveFile } from './save-file.ts'
 
 const PPTX_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 const KEPT_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif'])
-
-function readAsDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(blob)
-  })
-}
 
 /**
  * An image of the site keeps its bytes: the page may fetch its own origin
@@ -107,12 +99,14 @@ async function loadFont(font: ThemePptx['font']): Promise<PptxFont | undefined> 
 /**
  * Writes the deck as a PowerPoint file in the look of its slides rendered in
  * `root`, with the font the theme embeds, and downloads it, named after its title.
+ * `imageUrl` gives the address of an image source of the deck.
  */
-export async function exportPptx(deck: PresentationData, root: HTMLElement, options: { frenchTypography: boolean, font?: ThemePptx['font'] }): Promise<void> {
+export async function exportPptx(deck: PresentationData, root: HTMLElement, options: { frenchTypography: boolean, font?: ThemePptx['font'], imageUrl: (src: string) => string }): Promise<void> {
   const bytes = await writePptx({ slides: deck.slides, meta: deck.metadata }, {
     style: measurePptxStyle(root),
     font: await loadFont(options.font),
     resolveUrl: url => new URL(url, window.location.href).href,
+    resolveImageUrl: src => new URL(options.imageUrl(src), window.location.href).href,
     loadImage,
     transformText: options.frenchTypography ? transformerTexte : undefined,
   })

@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { DECK_HIGHLIGHT } from '@vignettes/nuxt/build/highlight'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
-import { SERVERS, signInAsOwner } from './fixtures/servers.ts'
+import { openEditor, SERVERS, signInAsOwner, STUDIO } from './fixtures/servers.ts'
+import { slideDisplays, slideStyles } from './fixtures/slide-styles.ts'
 
 const DECK = '/slides/composants'
 const SCREENS_DECK = '/slides/ecrans'
@@ -419,3 +421,126 @@ test('a deck whose theme the instance does not know draws the bundled icons and 
   await expect(page.locator('svg.inline-icon:has(*)')).toHaveCount(1)
   expect(requested.filter(url => url.includes('iconify.design'))).toEqual([])
 })
+
+test('a code block of each language takes the classes of its roles alike on the deck page and in the preview of the editor', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The highlighting does not depend on the browser.')
+  // The fixture deck `coloration` holds a block of each language that a host loads for a deck.
+  const markup = (root: Page) => Promise.all(DECK_HIGHLIGHT.langs.map(lang => root.locator(`.reveal .slides pre.language-${lang}`).first().evaluate(pre => ({ themes: pre.className, roles: [...pre.querySelectorAll('[class^="code-"]')].map(token => token.className) }))))
+  await page.goto(`${STUDIO}/slides/coloration`)
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  const onDeckPage = await markup(page)
+  for (const [index, lang] of DECK_HIGHLIGHT.langs.entries())
+    expect(onDeckPage[index]!.roles, lang).not.toEqual([])
+
+  await openEditor(page, '/edit/coloration?solo')
+  await page.locator('.cm-line', { hasText: '## Un bloc de chaque langage' }).click()
+  await expect(page.locator('.reveal .slides section.present').getByRole('heading', { name: 'Un bloc de chaque langage' })).toBeVisible()
+  expect(await markup(page)).toEqual(onDeckPage)
+})
+
+test('each image of a deck keeps the address the deck writes', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The addresses do not depend on the browser.')
+  await page.goto('/slides/images-du-bac-a-sable')
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  const slides = page.locator('.reveal .slides')
+  const images: Record<string, [selector: string, attributes: Record<string, string>]> = {
+    'Markdown image': ['article p > img', { src: '/images/placeholder.svg' }],
+    'Image and its preview': ['.image-figure img', { 'src': '/images/placeholder.svg', 'data-preview-image': '/images/placeholder.svg' }],
+    'Quote': ['.quote-avatar', { src: '/images/placeholder.svg' }],
+    'JsonTour': ['.json-tour__shot img', { src: '/images/placeholder.svg' }],
+    'StoryFrame and its preview': ['.story-frame__media img', { 'src': '/images/placeholder.svg', 'data-preview-image': '/images/placeholder.svg' }],
+    'media': ['.slide-media-pane img', { src: '/images/placeholder.svg' }],
+    'preview of a media': ['.slide-media-pane', { 'data-preview-image': '/images/placeholder.svg' }],
+    'media behind the text': ['section.layout-media-behind', { 'data-background-image': '/images/placeholder-dark.svg' }],
+    'slide-background': ['section[data-background-image="/images/placeholder.svg"]', {}],
+    'logo of the operator': ['.slide-brand__operator', { src: '/images/placeholder.svg' }],
+  }
+  for (const [name, [selector, attributes]] of Object.entries(images)) {
+    await expect.soft(slides.locator(selector), name).toHaveCount(1)
+    for (const [attribute, value] of Object.entries(attributes))
+      await expect.soft(slides.locator(selector), name).toHaveAttribute(attribute, value)
+  }
+})
+
+test('a Markdown image of a deck draws its address in an img element', async ({ page }) => {
+  await page.goto('/slides/images#/1')
+  const image = page.locator('.reveal .slides section.present img')
+  await expect(image).toHaveJSProperty('complete', true)
+  expect(await image.evaluate(img => [img.outerHTML, (img as HTMLImageElement).naturalWidth > 0])).toEqual([
+    '<img src="/images/placeholder.svg" alt="Image de substitution">',
+    true,
+  ])
+})
+
+// The theme, and Reveal for a stack, set this display in the studio; `site/app/app.css` writes it again for the decks of the documentation site.
+for (const deck of ['composants', 'mise-en-page']) {
+  test(`the slides of ${deck} off the screen keep the display of their theme on the deck page`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
+    await page.goto(`${STUDIO}/slides/${deck}`)
+    await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+    expect(await slideDisplays(page.locator('.reveal'))).toMatchSnapshot(`deck-displays-${deck}.json`)
+  })
+
+  test(`the slides of ${deck} off the screen keep the display of their theme in the preview of the editor`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
+    await openEditor(page, `/edit/${deck}?solo`)
+    await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+    expect(await slideDisplays(page.locator('.reveal'))).toMatchSnapshot(`deck-displays-${deck}.json`)
+  })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`in ${colorScheme} mode, a slide takes the computed styles of the deck page`, () => {
+    test.use({ colorScheme })
+
+    test('on the deck page', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
+      await page.goto(`${STUDIO}/slides/styles-du-deck#/1`)
+      await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.json')
+    })
+
+    test('in the preview of the editor', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
+      await openEditor(page, '/edit/styles-du-deck?solo')
+      await page.locator('.cm-line', { hasText: 'Un paragraphe avec' }).click()
+      await expect(page.locator('.reveal .slides section.present table')).toBeVisible()
+      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.json')
+    })
+  })
+}
+
+// The rules that the documentation site sets on its own code blocks: those of
+// MDC in light mode, those of Docus in dark mode.
+const HOST_CODE_RULES = `
+  html.light .shiki span { color: var(--shiki-light); background: var(--shiki-light-bg); font-style: var(--shiki-light-font-style); font-weight: var(--shiki-light-font-weight); text-decoration: var(--shiki-light-text-decoration); }
+  html.dark .shiki span { color: var(--shiki-dark) !important; background-color: var(--shiki-dark-bg) !important; font-style: var(--shiki-dark-font-style) !important; font-weight: var(--shiki-dark-font-weight) !important; text-decoration: var(--shiki-dark-text-decoration) !important; }
+`
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`under the code rules of the documentation site in ${colorScheme} mode`, () => {
+    test.use({ colorScheme })
+
+    test('the current line and the marked words of a JsonTour keep their styles', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
+      await page.goto(`${STUDIO}/slides/styles-du-deck#/2`)
+      await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+      // Each host rule applies under the class of its color scheme.
+      await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${colorScheme}\\b`))
+      await page.keyboard.press('ArrowRight')
+      const line = page.locator('.json-tour__line--on')
+      await expect(line).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.08)')
+
+      const styles = () => line.evaluate(element => [element, ...element.querySelectorAll('.code-mark, .code-underline')].map((span) => {
+        const { color, backgroundColor, fontStyle, fontWeight, textDecorationLine } = getComputedStyle(span)
+        return { text: span.textContent, color, backgroundColor, fontStyle, fontWeight, textDecorationLine }
+      }))
+      const before = await styles()
+      expect(before.slice(1).map(({ text }) => text)).toEqual(['gras', 'italique', 'example'])
+      await page.addStyleTag({ content: HOST_CODE_RULES })
+      // The background of a line changes over a transition.
+      await line.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)))
+      expect(await styles()).toEqual(before)
+    })
+  })
+}

@@ -11,6 +11,8 @@ const props = defineProps<{
   getInstance: () => RevealApi | null
   /** The PowerPoint export, when the deck offers it, and what its tooltip says of its state. */
   pptxExport?: { status: string }
+  /** The command that copies the link to the slide. */
+  copiesLink: boolean
 }>()
 
 const emit = defineEmits<{ print: [], exportPptx: [] }>()
@@ -216,6 +218,7 @@ async function copyLink() {
         </DeckControlButton>
         <span class="deck-controls__separator" />
         <DeckControlButton
+          v-if="copiesLink"
           :label="copied ? messages.linkCopied : messages.copyLink"
           @click="copyLink"
         >

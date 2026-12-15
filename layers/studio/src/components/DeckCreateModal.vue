@@ -2,11 +2,11 @@
 import type { Project } from '#shared/projects'
 import type { ArchiveProblem, DeckFileIssue } from '@vignettes/core/deck'
 import type { ArchiveImport, ImageNotSent } from '../composables/useDeckArchiveImport'
-import { slugifyDeck } from '#shared/presentations'
 import { folderChoices } from '#shared/projects'
 import { useMutation, useQuery } from '@pinia/colada'
-import { isArchiveProblem, isDeckSlug, MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, onlyTitleMissing, readDeckFile } from '@vignettes/core/deck'
+import { isArchiveProblem, isDeckSlug, onlyTitleMissing, readDeckFile, slugifyDeck } from '@vignettes/core/deck'
 import { getDefaultTheme, knownThemes } from '@vignettes/core/theme'
+import { archiveRefusal } from '@vignettes/editor/archive-refusal'
 import { deckApi } from '../api'
 import { useCatalogCache } from '../composables/useCatalog'
 import { useDeckArchiveImport } from '../composables/useDeckArchiveImport'
@@ -137,7 +137,7 @@ function issuesMessage(issues: DeckFileIssue[]): string {
 
 const fileError = computed(() => {
   if (archiveProblem.value)
-    return t(`catalog.deckCreate.archive.${archiveProblem.value.problem}`, { name: 'name' in archiveProblem.value ? archiveProblem.value.name : '', megabytes: MAX_ARCHIVE_MEGABYTES, images: MAX_ARCHIVE_IMAGES })
+    return archiveRefusal(archiveProblem.value, t)
   return fileIssues.value.length && !fileTitleMissing.value ? issuesMessage(fileIssues.value) : ''
 })
 

@@ -6,10 +6,15 @@ interface RevealDeck {
   on: (type: string, listener: () => void) => void
   getViewportElement: () => HTMLElement
   getSlidesElement: () => HTMLElement
+  getCurrentSlide: () => HTMLElement | undefined
+  setCurrentScrollPage: (slide: HTMLElement, h: number, v: number) => void
   scroll: {
     activate: () => void
     isActive: () => boolean
+    layout: () => void
     scrollToSlide: (slide: HTMLElement) => void
+    syncScrollPosition: () => void
+    restoreScrollPosition: () => void
   }
 }
 
@@ -23,7 +28,16 @@ interface RevealDeck {
  *
  * Reveal scrolls to a slide at its share of the scroll triggers, which lies above
  * the slide's page by up to a viewport height, and scroll snapping settles on the
- * previous page (hakimel/reveal.js#3815). The plugin scrolls to the page itself.
+ * previous page (hakimel/reveal.js#3815). The plugin scrolls to the page itself,
+ * centered as the snapping does when it is shorter than the screen, and goes back
+ * to it after each layout until the reader moves: the pages above take their
+ * length as their content mounts.
+ *
+ * Reveal finds the current slide from the scroll position alone, and several
+ * slides share the one at each end of the deck. The slide the plugin scrolls to
+ * becomes the current one. Reveal also restores the last scroll position of the
+ * tab, and then ignores a link to the slide it finds there: the plugin drops that
+ * position when the address names a slide.
  *
  * The frozen bundle inlines the source of this function, so its body refers to
  * nothing outside it.
@@ -38,13 +52,45 @@ export function scrollViewLinks() {
 
       const scrollView = deck.scroll
       const scrollToSlide = scrollView.scrollToSlide.bind(scrollView)
+      let opened: HTMLElement | undefined
+      let openedAt = 0
       scrollView.scrollToSlide = (slide) => {
+        opened = slide
         const page = slide.closest('.scroll-page')
         if (!scrollView.isActive() || !page)
           return scrollToSlide(slide)
         const viewport = deck.getViewportElement()
-        viewport.scrollTop += page.getBoundingClientRect().top - viewport.getBoundingClientRect().top
+        const { top, height } = page.getBoundingClientRect()
+        viewport.scrollTop += top - viewport.getBoundingClientRect().top - Math.max(viewport.offsetHeight - height, 0) / 2
+        openedAt = viewport.scrollTop
+        showOpened()
       }
+      const syncScrollPosition = scrollView.syncScrollPosition.bind(scrollView)
+      scrollView.syncScrollPosition = () => {
+        syncScrollPosition()
+        if (Math.abs(deck.getViewportElement().scrollTop - openedAt) <= 1)
+          showOpened()
+      }
+      // The later slides of an auto-animation share the page of the first one, which is on screen.
+      function showOpened() {
+        if (opened && opened !== deck.getCurrentSlide() && opened.closest('.scroll-page')?.querySelector('section') === opened)
+          deck.setCurrentScrollPage(opened, Number(opened.dataset.indexH), Number(opened.dataset.indexV))
+      }
+      const restoreScrollPosition = scrollView.restoreScrollPosition.bind(scrollView)
+      scrollView.restoreScrollPosition = () => {
+        if (!hash || !window.location.hash)
+          restoreScrollPosition()
+      }
+      const layout = scrollView.layout.bind(scrollView)
+      scrollView.layout = () => {
+        layout()
+        if (scrollView.isActive() && opened?.isConnected)
+          scrollView.scrollToSlide(opened)
+      }
+      deck.on('ready', () => {
+        for (const move of ['touchstart', 'wheel', 'pointerdown', 'keydown'])
+          deck.getViewportElement().addEventListener(move, () => opened = undefined, { passive: true })
+      })
     },
   }
 }

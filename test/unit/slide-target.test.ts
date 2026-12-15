@@ -19,12 +19,12 @@ function editor(doc: string) {
   return view as unknown as EditorView
 }
 
-function open(target: unknown, doc = DECK) {
+function open(initial: unknown, doc = DECK) {
   const opened = vi.fn()
   const view = editor(doc)
   const ready = ref(false)
-  useSlideTarget({ target, view: shallowRef(view), ready, parser: ref('separator'), opened })
-  return { view, ready, opened }
+  const { openSlide } = useSlideTarget({ initial, view: shallowRef(view), ready, parser: ref('separator'), opened })
+  return { view, ready, opened, openSlide }
 }
 
 const caretLine = (view: EditorView) => view.state.doc.lineAt(view.state.selection.main.head).number
@@ -64,6 +64,14 @@ describe('useSlideTarget', () => {
 
     expect(caretLine(view)).toBe(1)
     expect(opened).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens another slide on demand, and leaves the caret for one that the deck has not', async () => {
+    const { view, opened, openSlide } = open(undefined)
+    openSlide('1/1')
+    openSlide('9/9')
+    expect(caretLine(view)).toBe(8)
+    expect(opened.mock.calls).toEqual([[3, 4]])
   })
 
   it.each([['9/9'], ['1/x'], [undefined]])('leaves the caret at the start for the target %s', async (target) => {

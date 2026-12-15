@@ -21,7 +21,8 @@ describe('the pages of the documentation site', () => {
   })
 
   it('redirect each earlier French address to a French page', () => {
-    for (const [from, to] of Object.entries(redirects)) {
+    // `site-routes.test.ts` reads the short address of the sandbox, which is no page of the documentation.
+    for (const [from, to] of Object.entries(redirects).filter(([from]) => from !== '/bac-a-sable')) {
       const path = /^\/fr\/docs(\/.*)?$/.exec(to)?.[1] ?? ''
       expect(to, from).toMatch(/^\/fr\/docs/)
       expect(() => pageSource(path, 'fr'), from).not.toThrow()

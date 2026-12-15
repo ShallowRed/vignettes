@@ -10,6 +10,8 @@ describe('deckMessages', () => {
   it('is French for a deck without a language or with an unknown one', () => {
     expect(deckMessages()).toBe(DECK_MESSAGES.fr)
     expect(deckMessages('de')).toBe(DECK_MESSAGES.fr)
+    for (const written of [3, true, ['en'], null])
+      expect(deckMessages(written)).toBe(DECK_MESSAGES.fr)
   })
 
   it('carries the same texts in every language', () => {

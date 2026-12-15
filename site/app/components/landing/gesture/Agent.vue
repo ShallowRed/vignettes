@@ -6,8 +6,8 @@ const props = defineProps<{ active: boolean }>()
 const copy = useLandingCopy()
 const steps = computed(() => copy.value.commands)
 
-const request = ref(copy.value.request)
-const commands = steps.value.map(step => ref(step.command))
+const request = ref<string>(copy.value.request)
+const commands = steps.value.map(step => ref<string>(step.command))
 const printed = ref(steps.value.length)
 
 useGesture(() => props.active, {
