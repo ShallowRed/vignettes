@@ -1,8 +1,7 @@
 import type { DeckDraftSource } from '#shared/presentations'
 import type { Base } from '@vignettes/core/digest'
-import { deckArchiveEntries, MAX_ARCHIVE_BYTES, MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, pulledImageNames } from '@vignettes/core/deck'
-import { textDigest } from '@vignettes/core/digest'
-import { isImageNamed, MAX_MEDIA_BYTES } from '@vignettes/core/media'
+import { archiveImages, deckArchiveEntries, isArchiveProblem, MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, pulledImageNames, writtenArchiveProblem } from '@vignettes/core/deck'
+import { textBase } from '@vignettes/core/digest'
 import { saveFile } from '@vignettes/nuxt/save-file'
 import { catalogApi, deckApi, mediaApi } from '../api'
 import { requestErrorMessage } from '../utils/request-error'
@@ -28,45 +27,30 @@ export function useDeckDownload() {
 
   /** Saves `raw` as `<name>.zip` with its images, or as `<name>.md`; `base` gives the version it comes from, read only for an archive. */
   async function save(name: string, slug: string, raw: string, base: () => Promise<Base>) {
-    const names = pulledImageNames(raw)
-    if (!names.length)
+    if (!pulledImageNames(raw).length)
       return saveTextFile(`${name}.md`, raw, 'text/markdown')
-    if (names.length > MAX_ARCHIVE_IMAGES)
+    // An image that does not answer keeps its address, as one the archive could not carry.
+    const kept = await archiveImages(raw, image => mediaApi.read($fetch, image).then(buffer => new Uint8Array(buffer)).catch(() => undefined))
+    if (isArchiveProblem(kept))
       return tooLarge(name, raw)
-    const { writeDeckArchive } = await import('@vignettes/archive')
-    const images: { name: string, data: Uint8Array }[] = []
-    let bytes = 0
-    for (const image of names) {
-      // An image the archive could not carry, as `vignettes pull` reads it, keeps its address too.
-      const data = await mediaApi.read($fetch, image).then(buffer => new Uint8Array(buffer)).catch(() => undefined)
-      if (!data || data.length > MAX_MEDIA_BYTES || !await isImageNamed(data, image))
-        continue
-      bytes += data.length
-      if (bytes > MAX_ARCHIVE_BYTES)
-        return tooLarge(name, raw)
-      images.push({ name: image, data })
-    }
+    const { images, left } = kept
     if (!images.length) {
       warn(t('catalog.deck.archive.noImage'))
       return saveTextFile(`${name}.md`, raw, 'text/markdown')
     }
+    const { writeDeckArchive } = await import('@vignettes/archive')
     const entries = deckArchiveEntries({ slug, raw, images, origin: { instance: location.origin, slug, ...await base() } })
     const archive = writeDeckArchive(entries)
-    // The reading of an archive bounds the file and the sum of its entries.
-    if (archive.length > MAX_ARCHIVE_BYTES || entries.reduce((sum, entry) => sum + entry.data.length, 0) > MAX_ARCHIVE_BYTES)
+    if (writtenArchiveProblem(entries, archive))
       return tooLarge(name, raw)
     saveFile(`${name}.zip`, new Blob([archive as Uint8Array<ArrayBuffer>], { type: 'application/zip' }))
-    if (images.length < names.length)
-      warn(t('catalog.deck.archive.imagesMissing', { count: names.length - images.length }, names.length - images.length))
+    if (left)
+      warn(t('catalog.deck.archive.imagesMissing', { count: left }, left))
   }
 
-  /** The versions the instance holds: the digest of its published version and, when it has one, of its draft. */
-  async function instanceBase(source: DeckDraftSource): Promise<Base> {
-    return {
-      published: source.publishedRaw === null ? null : await textDigest(source.publishedRaw),
-      ...(source.from === 'draft' && { draft: await textDigest(source.content) }),
-    }
-  }
+  /** The versions the instance holds: its published version and, when it has one, its draft. */
+  const instanceBase = (source: DeckDraftSource) =>
+    textBase({ published: source.publishedRaw, ...(source.from === 'draft' && { draft: source.content }) })
 
   async function run(action: () => Promise<void>) {
     try {
@@ -80,7 +64,7 @@ export function useDeckDownload() {
   /** The published version, as a reader of the deck downloads it: its archive comes from that version alone. */
   const downloadPublished = (slug: string) => run(async () => {
     const raw = await catalogApi.deckMarkdown($fetch, slug)
-    await save(slug, slug, raw, async () => ({ published: await textDigest(raw) }))
+    await save(slug, slug, raw, () => textBase({ published: raw }))
   })
 
   /** The draft, or the published version when the deck has no draft, with the versions the instance holds. */

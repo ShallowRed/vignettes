@@ -29,3 +29,11 @@ const DigestSchema = z.string().refine(isDigest)
  */
 export const BaseSchema = z.strictObject({ published: DigestSchema.nullable(), draft: DigestSchema.optional() })
 export type Base = z.infer<typeof BaseSchema>
+
+/** The base of a text read on an instance, from the published version the instance holds, null without one, and its draft when the text is the draft. */
+export async function textBase({ published, draft }: { published: string | null, draft?: string }): Promise<Base> {
+  return {
+    published: published === null ? null : await textDigest(published),
+    ...(draft !== undefined && { draft: await textDigest(draft) }),
+  }
+}

@@ -6,7 +6,7 @@ import type { CommandRun } from '../usage.ts'
 import { Buffer } from 'node:buffer'
 import { join, resolve } from 'node:path'
 import { PULLED_MEDIA_FOLDER, pulledImageNames, withImageSources, withPulledImages } from '@vignettes/core/deck'
-import { sha256Hex, textDigest } from '@vignettes/core/digest'
+import { textBase } from '@vignettes/core/digest'
 import { isImageNamed, MAX_MEDIA_BYTES } from '@vignettes/core/media'
 import manifest from '../../package.json' with { type: 'json' }
 import { CURRENT_TOKEN, DECK_DRAFT, DECK_MARKDOWN, MEDIA_FILE } from '../api.ts'
@@ -105,14 +105,14 @@ export const pull: CommandRun = async ({ operands, options, environment, output,
     // The draft read first gives the published version the file comes from: a
     // publication between the two reads leaves an older one, which stops the
     // next push at worst.
-    let published: string | null | undefined
+    let published: string | null = null
     if (draft) {
       const state = await callDeckRoute(DECK_DRAFT, call, { slug, query: 'draft' })
       if (!state.ok) {
         unread('read', state.failure, state.detail)
         continue
       }
-      published = state.answer.publishedRaw === null ? null : await textDigest(state.answer.publishedRaw)
+      published = state.answer.publishedRaw
     }
     const read = await callMarkdown(DECK_MARKDOWN, call, { slug, ...(draft && { query: 'draft' }) })
     if (!read.ok) {
@@ -200,8 +200,7 @@ export const pull: CommandRun = async ({ operands, options, environment, output,
       result.warnings.push(...unpulledWarnings)
       if (written.state === 'local-differs')
         continue
-      const received = await sha256Hex(read.answer)
-      await writeBase(folder, origin, slug, draft ? { published: published ?? null, draft: received } : { published: received }).catch(() => {
+      await writeBase(folder, origin, slug, await textBase(draft ? { published, draft: text } : { published: text })).catch(() => {
         result.warnings.push({ code: 'state-unwritten', message: pushProblemMessage('state-unwritten', join(folder, STATE_FILE), deck) })
       })
     }

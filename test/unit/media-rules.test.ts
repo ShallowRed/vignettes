@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
-import { sha256Hex, textDigest } from '@vignettes/core/digest'
+import { sha256Hex, textBase, textDigest } from '@vignettes/core/digest'
 import { acceptedImageType, IMAGE_EXTENSIONS, IMAGE_FORMAT_NAMES, IMAGE_MIME_TYPES, imageExtFor, MAX_MEDIA_BYTES, MAX_MEDIA_MEGABYTES, mediaName } from '@vignettes/core/media'
 import { describe, expect, it } from 'vitest'
 
@@ -63,5 +63,12 @@ describe('the digest', () => {
   it('hashes the UTF-8 bytes of a text', async () => {
     const text = '---\ntitle: Déjà\n---\n\n# Été 🌞\r\n'
     expect(await textDigest(text)).toBe(createHash('sha256').update(text, 'utf8').digest('hex'))
+  })
+
+  it('gives the base of a text read on an instance, the draft named only for the text of the draft', async () => {
+    const [published, draft] = [await textDigest('# One\n'), await textDigest('# Two\n')]
+    expect(await textBase({ published: '# One\n' })).toEqual({ published })
+    expect(await textBase({ published: '# One\n', draft: '# Two\n' })).toEqual({ published, draft })
+    expect(await textBase({ published: null, draft: '# Two\n' })).toEqual({ published: null, draft })
   })
 })

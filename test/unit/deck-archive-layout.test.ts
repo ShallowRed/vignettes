@@ -1,6 +1,6 @@
 import type { ArchiveEntry, ArchiveEntryKind, ArchiveProblem } from '@vignettes/core/deck'
-import { archiveDescription, checkDeckFiles, deckArchiveEntries, deckArchiveLayout, deckFromArchive, isArchiveProblem, MAX_ARCHIVE_IMAGES } from '@vignettes/core/deck'
-import { mediaName } from '@vignettes/core/media'
+import { archiveBoundsProblem, archiveDescription, archiveImages, checkDeckFiles, deckArchiveEntries, deckArchiveLayout, deckFromArchive, isArchiveProblem, MAX_ARCHIVE_BYTES, MAX_ARCHIVE_IMAGES, writtenArchiveProblem } from '@vignettes/core/deck'
+import { MAX_MEDIA_BYTES, mediaName } from '@vignettes/core/media'
 import { describe, expect, it } from 'vitest'
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3])
@@ -63,6 +63,53 @@ describe('the entries of the archive of a deck (deckArchiveEntries)', () => {
         ],
       ]
     `)
+  })
+})
+
+describe('the bounds of a written archive', () => {
+  const cite = (names: readonly string[]) => names.map(name => `![](/media/${name})\n`).join('\n')
+  const numbered = (count: number) => Array.from({ length: count }, (_, i) => `${i.toString(16).padStart(32, '0')}.png`)
+
+  it('keeps the images the text cites, and counts those that answer nothing, weigh too much or have another name', async () => {
+    const png = await mediaName(PNG, 'image/png')
+    const heavy = new Uint8Array(MAX_MEDIA_BYTES + 1)
+    heavy.set(PNG)
+    const heavyName = await mediaName(heavy, 'image/png')
+    const [silent, misnamed] = numbered(2)
+    const read = async (name: string) => ({ [png]: PNG, [heavyName]: heavy, [misnamed!]: OTHER_PNG })[name]
+    expect(await archiveImages(cite([png, heavyName, silent!, misnamed!]), read)).toEqual({ images: [{ name: png, data: PNG }], left: 3 })
+  })
+
+  it('stops before the first reading past the number of images, and at the image that passes the bytes', async () => {
+    let reads = 0
+    const count = async () => {
+      reads++
+      return undefined
+    }
+    expect(await archiveImages(cite(numbered(MAX_ARCHIVE_IMAGES + 1)), count)).toEqual({ problem: 'too-many-images' })
+    expect(reads).toBe(0)
+
+    const images = new Map<string, Uint8Array>()
+    for (let i = 0; i < 12; i++) {
+      const data = new Uint8Array(MAX_MEDIA_BYTES)
+      data.set(PNG)
+      data[20] = i
+      images.set(await mediaName(data, 'image/png'), data)
+    }
+    const read = (name: string) => {
+      reads++
+      return Promise.resolve(images.get(name))
+    }
+    expect(await archiveImages(cite([...images.keys()]), read)).toEqual({ problem: 'archive-too-large' })
+    expect(reads).toBe(11)
+  })
+
+  it('judges the file and the sum of the entries, up to the bound', () => {
+    expect(archiveBoundsProblem({ images: MAX_ARCHIVE_IMAGES, bytes: MAX_ARCHIVE_BYTES })).toBeUndefined()
+    const entry = (bytes: number) => [{ path: 'bilan.md', data: new Uint8Array(bytes) }]
+    expect(writtenArchiveProblem(entry(MAX_ARCHIVE_BYTES), new Uint8Array(1))).toBeUndefined()
+    expect(writtenArchiveProblem(entry(MAX_ARCHIVE_BYTES + 1), new Uint8Array(1))).toEqual({ problem: 'archive-too-large' })
+    expect(writtenArchiveProblem(entry(1), new Uint8Array(MAX_ARCHIVE_BYTES + 1))).toEqual({ problem: 'archive-too-large' })
   })
 })
 
