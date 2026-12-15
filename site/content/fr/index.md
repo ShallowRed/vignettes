@@ -9,8 +9,9 @@ seo:
 title: Vos présentations en Markdown
 lede: Vous écrivez le texte, Vignettes le met en page aux couleurs de votre équipe.
 links:
-  - label: Écrire une première présentation
-    to: /fr/docs/getting-started/first-presentation
+  - label: Essayer
+    to: /fr/bac-a-sable
+    external: true
   - label: Lire la documentation
     to: /fr/docs
 ---

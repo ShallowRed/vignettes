@@ -6,8 +6,8 @@
 defineProps<{
   title: string
   lede: string
-  /** The two links: the first is the main one. */
-  links: { label: string, to: string }[]
+  /** The two links: the first is the main one. One to the sandbox is `external`: a link of the router would load its editor on this page. */
+  links: { label: string, to: string, external?: boolean }[]
 }>()
 
 const { paused } = useLandingMotion()
@@ -33,12 +33,14 @@ onBeforeUnmount(() => delete document.documentElement.dataset.landingMotion)
         v-for="(link, index) in links"
         :key="link.to"
         :to="link.to"
+        :external="link.external"
+        :prefetch="!link.external"
         :class="index ? 'hero__link landing-focus' : 'hero__link hero__link--main landing-focus'"
       >
         {{ link.label }}<span
           v-if="!index"
           aria-hidden="true"
-        > →</span>
+        >&nbsp;→</span>
       </NuxtLink>
     </div>
   </section>

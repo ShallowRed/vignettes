@@ -77,7 +77,7 @@ test('a page sends its page view to the Umami service of the build, and none to 
   const { host, websiteId } = await umamiOfBuild(page)
   if (process.env.GITHUB_EVENT_NAME === 'pull_request')
     expect({ host, websiteId }).toEqual({ host: 'https://stats.test', websiteId: 'e2e-site' })
-  expect(sent).toEqual(host && websiteId
-    ? [{ address: `${host.replace(/\/$/, '')}/api/send`, website: websiteId, url: '/en/docs/privacy' }]
+  expect(sent.map(({ address, payload }) => [address, payload.website, payload.url])).toEqual(host && websiteId
+    ? [[`${host.replace(/\/$/, '')}/api/send`, websiteId, '/en/docs/privacy']]
     : [])
 })

@@ -1,4 +1,5 @@
 import type { NuxtPage } from 'nuxt/schema'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { buildNuxt, loadNuxt } from 'nuxt/kit'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -49,5 +50,11 @@ describe('the routes of the documentation site', () => {
     expect(resolve('/fr/bac-a-sable/presenter')).toBe('bac-a-sable-presenter___fr')
     expect(resolve('/en/playground/presenter')).toBe('bac-a-sable-presenter___en')
     expect(redirects['/bac-a-sable']).toBe('/fr/bac-a-sable')
+  })
+  it('lead to the sandbox in the language of the page, from the landing page and the first tutorial', () => {
+    for (const [code, sandbox] of [['fr', '/fr/bac-a-sable'], ['en', '/en/playground']]) {
+      for (const page of ['index.md', 'docs/1.getting-started/1.first-presentation.md'])
+        expect(readFileSync(`${SITE}/content/${code}/${page}`, 'utf8').match(/\/(?:fr|en)\/(?:bac-a-sable|playground)/g), `${code}/${page}`).toEqual([sandbox])
+    }
   })
 })
