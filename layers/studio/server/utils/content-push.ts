@@ -1,11 +1,12 @@
 import type { DirectoryEntryNames } from '#shared/presentations'
 import type { ArchivedDeckAxes, ArchiveWrite, ContentArchive } from '../db/ports'
-import type { PublicationProblem } from './publication'
+import type { PublicationProblem } from './reading-queue'
 import { isAccessPasswordHash } from '#shared/access/password-shape'
 import { aliasClash, bundleNameClash, isFrozen, slugClash } from '#shared/presentations'
 import { inFolder, prepareDeckWrite, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
+import { PublishedVersionChangedError } from '../db/ports'
 import { lifecycleConflict } from './deck-lifecycle'
-import { publicationRefusal, PublicationRefusedError } from './publication'
+import { PublicationRefusedError } from './publication'
 
 /** A stub of the content space, sent by `content:push`. */
 export interface PushedStub {
@@ -53,8 +54,45 @@ export interface PushResult {
  * a created deck there, and the `project` key of the text takes that folder
  * (`inFolder`); a known deck filed elsewhere is refused, since the studio
  * moves a deck with its family. The caller checks that the folder exists.
+ *
+ * `check` gives the errors of a text that block its publication, which refuse
+ * the whole push before any write. It takes a while: the push is planned again
+ * after it, and a deck published meanwhile refuses every write
+ * (`PublishedVersionChangedError`).
  */
-export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { apply, folder }: { apply: boolean, folder?: string }): Promise<{ results: PushResult[], republished: Republished[] }> {
+export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { apply, folder, check }: { apply: boolean, folder?: string, check: (raw: string) => Promise<PublicationProblem[]> }): Promise<{ results: PushResult[], republished: Republished[] }> {
+  const plan = await planPush(archive, stubs, folder)
+  const refused: Record<string, PublicationProblem[]> = {}
+  for (const { slug, raw } of plan.versions) {
+    const problems = await check(raw)
+    if (problems.length)
+      refused[slug] = problems
+  }
+  if (Object.keys(refused).length)
+    throw new PublicationRefusedError(refused)
+  if (!apply || !plan.versions.length)
+    return plan
+
+  const { results, republished, writes, versions } = await planPush(archive, stubs, folder)
+  const read = new Map(plan.versions.map(version => [version.slug, version.replaces]))
+  for (const { slug, replaces } of versions) {
+    if (read.get(slug) !== replaces)
+      throw new PublishedVersionChangedError(slug)
+  }
+  await archive.apply(writes, { by: 'content-push', at: new Date() })
+  return { results, republished }
+}
+
+interface PushPlan {
+  results: PushResult[]
+  republished: Republished[]
+  writes: ArchiveWrite[]
+  /** The versions among the writes. */
+  versions: { slug: string, raw: string, replaces: number | null }[]
+}
+
+/** What a push does to the decks as the archive holds them now. */
+async function planPush(archive: ContentArchive, stubs: PushedStub[], folder: string | undefined): Promise<PushPlan> {
   const decks = new Map((await archive.decks()).map(deck => [deck.slug, deck]))
   // The names of the directory, trashed decks included, and the aliases this batch gives.
   const directory = new Map<string, DirectoryEntryNames>([...decks.values()].flatMap(deck =>
@@ -65,8 +103,7 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
   const results: PushResult[] = []
   const republished: Republished[] = []
   const writes: ArchiveWrite[] = []
-  // The decks whose text holds an error refuse the whole push, before any write.
-  const refused: Record<string, PublicationProblem[]> = {}
+  const versions: PushPlan['versions'] = []
 
   for (const stub of stubs) {
     const { slug, registry } = stub
@@ -95,9 +132,6 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
     // The checks of a publish from the editor, its length limit included: the
     // collab room refuses a longer text.
     prepareDeckWrite({ slug, raw })
-    const problems = publicationRefusal(raw)
-    if (problems.length)
-      refused[slug] = problems
     if (action === 'republish')
       republished.push({ slug, previous: row!.raw, raw })
 
@@ -112,12 +146,10 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
       directory.set(slug, { slug, alias: registry.alias, frozenBundle })
       axes.alias = registry.alias
     }
-    writes.push({ kind: 'deck', slug, axes }, { kind: 'version', slug, raw })
+    const version = { slug, raw, replaces: row?.publishedVersionId ?? null }
+    versions.push(version)
+    writes.push({ kind: 'deck', slug, axes }, { kind: 'version', ...version })
   }
 
-  if (Object.keys(refused).length)
-    throw new PublicationRefusedError(refused)
-  if (apply && writes.length)
-    await archive.apply(writes, { by: 'content-push', at: new Date() })
-  return { results, republished }
+  return { results, republished, writes, versions }
 }

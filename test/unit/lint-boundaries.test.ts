@@ -25,6 +25,7 @@ const CLI_KEYRING = 'packages/cli/src/storage.ts loads @napi-rs/keyring'
 const CLI_FILES = 'packages/cli/src/files.ts reads the deck files'
 const STORYBOOK_PURE = 'The files of @vignettes/storybook that the command line imports'
 const CHARTS_PURE = 'The files of @vignettes/charts that the command line imports'
+const CHECK = 'The server checks a deck in its reading thread'
 const THREAD = 'deck-reading.ts opens the one thread of the server'
 const ARCHIVE_ZIP = 'fflate is read in packages/archive/src'
 const PPTX_ZIP = 'jszip is read in packages/pptx/src'
@@ -53,6 +54,7 @@ const CASES: Array<[string, string, string | null]> = [
   ['packages/pptx/src/zz.ts', 'import { unzipSync } from \'fflate\'\n\nexport const y = unzipSync\n', PPTX],
   ['layers/studio/src/zz.ts', 'export const load = () => import(\'fflate\')\n', ARCHIVE_ZIP],
   ['layers/studio/server/utils/zz.ts', 'import { Worker } from \'node:worker_threads\'\n\nexport const y = Worker\n', THREAD],
+  ['layers/studio/server/utils/zz.ts', 'import { checkDeck } from \'@vignettes/core/deck\'\n\nexport const y = checkDeck\n', CHECK],
   ['layers/studio/server/utils/deck-reading.ts', 'import { Worker } from \'node:worker_threads\'\n\nexport const y = Worker\n', null],
   ['packages/nuxt/src/zz.ts', 'import JSZip from \'jszip\'\n\nexport const y = JSZip\n', PPTX_ZIP],
   ['test/unit/pptx-write.test.ts', 'import JSZip from \'jszip\'\n\nexport const y = JSZip\n', null],

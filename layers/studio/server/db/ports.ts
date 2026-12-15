@@ -339,6 +339,8 @@ export interface ArchivedDeck {
   trashed: boolean
   /** The markdown of the served version; null when the deck has none. */
   raw: string | null
+  /** The served version; null when the deck has none. */
+  publishedVersionId: number | null
 }
 
 export interface ArchivedProject {
@@ -362,7 +364,13 @@ export type ArchivedDeckAxes = Partial<Pick<ArchivedDeck, 'title' | 'status' | '
 export type ArchiveWrite
   = | { kind: 'project', project: ArchivedProject }
     | { kind: 'deck', slug: string, axes: ArchivedDeckAxes }
-    | { kind: 'version', slug: string, raw: string }
+    | {
+      kind: 'version'
+      slug: string
+      raw: string
+      /** The served version this one replaces, null for none: another one refuses every write (`PublishedVersionChangedError`). */
+      replaces?: number | null
+    }
     | { kind: 'alias', alias: string, slug: string }
 
 /**

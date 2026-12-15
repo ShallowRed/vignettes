@@ -1,10 +1,13 @@
 import { DeckSlugSchema } from '#shared/presentations'
 import { z } from 'zod'
+import { PublishedVersionChangedError } from '../../db/ports'
 import { assertContentScript } from '../../utils/access'
 import { actorLabel } from '../../utils/actor'
 import { announcePublication, followPublication } from '../../utils/collab'
 import { pushStubs } from '../../utils/content-push'
+import { checkForPublication } from '../../utils/deck-reading'
 import { PublicationRefusedError } from '../../utils/publication'
+import { READING_LIMITS } from '../../utils/reading-queue'
 import { useContentArchive, useProjectStore } from '../../utils/sources'
 
 const BodySchema = z.object({
@@ -27,7 +30,20 @@ export default defineEventHandler(async (event) => {
   if (folder && !await useProjectStore().isLive(folder))
     throw createError({ statusCode: 400, statusMessage: `No folder "${folder}"` })
   try {
-    const { results, republished } = await pushStubs(useContentArchive(), stubs, { apply, folder })
+    // Every deck is read in the time of this one request.
+    const end = Date.now() + READING_LIMITS.requestMs
+    const keepers: (() => void)[] = []
+    const { results, republished } = await pushStubs(useContentArchive(), stubs, {
+      apply,
+      folder,
+      check: async (raw) => {
+        const { problems, published } = await checkForPublication(event, raw, actor, Math.max(0, end - Date.now()))
+        keepers.push(published)
+        return problems
+      },
+    })
+    if (apply)
+      keepers.forEach(keep => keep())
     const written = results.filter(r => r.action === 'create' || r.action === 'republish')
     if (apply && written.length)
       console.info(`[content] ${actorLabel(actor)} pushed ${written.map(r => `${r.slug} (${r.action})`).join(', ')}`)
@@ -46,8 +62,13 @@ export default defineEventHandler(async (event) => {
   catch (error) {
     if (error instanceof PublicationRefusedError)
       throw createError({ statusCode: 400, statusMessage: error.message, data: { problems: error.problems } })
+    if (error instanceof PublishedVersionChangedError)
+      throw createError({ statusCode: 409, statusMessage: `${error.message}: push again`, data: { conflict: true } })
+    const { statusCode } = error as { statusCode?: number }
+    if (statusCode === 503)
+      throw createError({ statusCode, statusMessage: stubs.length > 1 ? 'The server did not read every deck in time: send them in several pushes' : 'The server has other decks to read first: push again in a moment' })
     // A refusal of `LIFECYCLE_REFUSALS` keeps its 409 and its `data.reason`.
-    if ((error as { statusCode?: number }).statusCode === 409)
+    if (statusCode === 409 || statusCode === 429)
       throw error
     throw createError({ statusCode: 400, statusMessage: (error as Error).message })
   }

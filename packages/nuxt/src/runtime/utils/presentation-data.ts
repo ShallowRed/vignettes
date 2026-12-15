@@ -47,6 +47,3 @@ export function presentationOf({ slides, frontmatter }: PresentationReading): Pr
 export async function buildPresentationData(raw: string, options?: ParseOptions): Promise<PresentationData> {
   return presentationOf(await readPresentationText(raw, options))
 }
-
-/** The `data.reason` of the error by which a host refuses to read a text that takes too much time or memory. */
-export const TOO_HEAVY_DECK = 'deck-too-heavy'

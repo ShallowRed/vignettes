@@ -1,9 +1,11 @@
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resetDeckExtensions } from '@vignettes/core/deck'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { answerTo } from '../../layers/studio/server/reading/answer'
 import { deckFormat } from '../../layers/studio/server/reading/deck-format'
 import { measureSlides } from '../../layers/studio/server/reading/measure-slides'
 import { registerFormat } from '../../layers/studio/server/reading/register-format'
+import { READING_LIMITS } from '../../layers/studio/server/utils/reading-queue'
 import { readPresentationText } from '../../packages/nuxt/src/runtime/utils/presentation-data.ts'
 
 // The plugin of a module runs as soon as it is imported.
@@ -45,5 +47,20 @@ describe('the size of the slides', () => {
 
   it('measures the deepest element', async () => {
     expect((await sizeOf(`# Un\n\n${'> '.repeat(50)}a\n`)).depth).toBe(52)
+  })
+})
+
+describe('the decks of the repository', () => {
+  const folders = ['test/e2e/fixtures/decks', 'examples'].map(folder => `${folder}/`)
+  const decks = folders.flatMap(folder => readdirSync(folder).filter(name => name.endsWith('.md') && name !== 'README.md').map(name => folder + name))
+
+  it.each(decks)('%s is read under the limits', async (path) => {
+    registerFormat()
+    const limits = { nodes: READING_LIMITS.nodes, depth: READING_LIMITS.depth }
+    const answer = await answerTo({ id: 1, kind: 'present', raw: readFileSync(path, 'utf8'), limits })
+    if (path.endsWith('trop-lourd.md'))
+      expect(answer).toMatchObject({ unreadable: 'depth', tooHeavy: true })
+    else
+      expect(answer).toHaveProperty('result')
   })
 })

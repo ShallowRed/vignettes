@@ -47,7 +47,12 @@ const WORKER_THREADS = {
   name: 'node:worker_threads',
   message: 'layers/studio/server/utils/deck-reading.ts opens the one thread of the server, which reads the decks (docs/decisions/0036-the-server-reads-the-decks-in-a-thread.md).',
 }
-const WORKER_HOME = ['layers/studio/server/utils/deck-reading.ts', 'layers/studio/server/reading/thread.ts', 'layers/studio/server/db/postgres/pglite-lock.ts']
+const DECK_CHECK = {
+  name: '@vignettes/core/deck',
+  importNames: ['checkDeck'],
+  message: 'The server checks a deck in its reading thread: ask checkForPublication() of layers/studio/server/utils/deck-reading.ts.',
+}
+const WORKER_HOME = ['layers/studio/server/utils/deck-reading.ts', 'layers/studio/server/reading/**', 'layers/studio/server/db/postgres/pglite-lock.ts']
 
 const SITE_HOME = ['site/**']
 const STUDIO_FOR_SITE = {
@@ -292,7 +297,7 @@ export default antfu({
   files: ['layers/studio/server/**'],
   ignores: WORKER_HOME,
   rules: {
-    'no-restricted-imports': ['error', { paths: [WORKER_THREADS], patterns: [UMAMI_SENDER] }],
+    'no-restricted-imports': ['error', { paths: [WORKER_THREADS, DECK_CHECK], patterns: [UMAMI_SENDER] }],
   },
 }, {
   files: ['**/*.{js,ts,vue}'],

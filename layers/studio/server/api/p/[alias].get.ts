@@ -1,6 +1,6 @@
 import { isFrozen } from '#shared/presentations'
-import { resolveDeck } from '@vignettes/core/deck'
 import { bundleDeckDir } from '@vignettes/freeze/descriptor'
+import { servedText } from '../../reading/served-text'
 import { gateDeckAccess, gateOptionsOf } from '../../utils/access'
 import { deckDirectory, publishedSource } from '../../utils/sources'
 
@@ -48,5 +48,5 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  return { lifecycle: entry.lifecycle, slug: entry.slug, content: resolveDeck({ stub }).content }
+  return { lifecycle: entry.lifecycle, slug: entry.slug, content: servedText(stub) }
 })

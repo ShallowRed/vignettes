@@ -31,3 +31,8 @@ export function contentTokenActor(event: H3Event): Actor | null {
     return null
   return { login: CONTENT_TOKEN_LOGIN, role: 'editor' }
 }
+
+/** Whether the actor is the content token: an account has an id. */
+export function isContentToken(actor: Actor): boolean {
+  return actor.id === undefined && actor.login === CONTENT_TOKEN_LOGIN
+}

@@ -1,5 +1,5 @@
 import type { MaybeRefOrGetter } from 'vue'
-import { TOO_HEAVY_DECK } from '@vignettes/nuxt/presentation-data'
+import { TOO_HEAVY_DECK } from '@vignettes/core/deck'
 
 /**
  * How a deck page reads the error of a closed deck. The server answers three

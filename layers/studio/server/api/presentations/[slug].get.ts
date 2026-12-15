@@ -1,5 +1,6 @@
 import type { DeckDraftSource } from '#shared/presentations'
-import { resolveDeck, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
+import { resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
+import { servedText } from '../../reading/served-text'
 import { assertCanReadDraft, gateDeckAccess, gateOptionsOf, isFreezeRead } from '../../utils/access'
 import { currentDraftText, useDraftStore } from '../../utils/collab'
 import { serverConfig } from '../../utils/config'
@@ -60,6 +61,6 @@ export default defineEventHandler(async (event) => {
     await gateDeckAccess(event, gate)
 
   // A frozen bundle carries its own Storybook copy: point the deck's embeds at it.
-  const content = resolveDeck({ stub, headerValues: bundle.enabled && bundle.storybookUrl ? { storybook: bundle.storybookUrl } : undefined }).content
+  const content = servedText(stub, bundle.enabled && bundle.storybookUrl ? { storybook: bundle.storybookUrl } : undefined)
   return { content, status: gate.status, writable: useDraftStore().isWritable() }
 })

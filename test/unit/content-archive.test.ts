@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PublishedVersionChangedError } from '../../layers/studio/server/db/ports'
 import { ADAPTERS, NOW, seedDeck, useAdapter } from './helpers/adapters'
 
 const AT = new Date(1_700_000_100_000)
@@ -95,5 +96,21 @@ describe.each(ADAPTERS)('content archive ($name)', (adapter) => {
     ])
     expect((await archive().decks()).map(d => [d.slug, d.project])).toEqual([['in-a', 'a'], ['in-b', 'a/b']])
     expect(await db.stores.projectDirectory.resolve('a/b')).toMatchObject({ slug: 'a/b', parent: 'a' })
+  })
+})
+
+describe.each(ADAPTERS)('a version that replaces another ($name)', (adapter) => {
+  const db = useAdapter(adapter)
+
+  it('is refused with every write once another version is served', async () => {
+    const { archive } = db.stores
+    const stamp = { by: 'test', at: NOW }
+    await archive.apply([{ kind: 'deck', slug: 'a', axes: {} }, { kind: 'version', slug: 'a', raw: '# One', replaces: null }], stamp)
+    const [{ publishedVersionId }] = await archive.decks() as [{ publishedVersionId: number }]
+    await archive.apply([{ kind: 'version', slug: 'a', raw: '# Two', replaces: publishedVersionId }], stamp)
+    await expect(archive.apply([{ kind: 'deck', slug: 'b', axes: {} }, { kind: 'version', slug: 'a', raw: '# Three', replaces: publishedVersionId }], stamp))
+      .rejects
+      .toThrow(PublishedVersionChangedError)
+    expect((await archive.decks()).map(deck => [deck.slug, deck.raw])).toEqual([['a', '# Two']])
   })
 })

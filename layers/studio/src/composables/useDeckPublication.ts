@@ -153,14 +153,17 @@ export function useDeckPublication(options: DeckPublicationOptions) {
     }
     catch (e: any) {
       publishState.value = 'error'
-      // The server refuses a text that holds an error, which the list of problems shows.
+      // The server refuses a text that holds an error, which the list of problems
+      // shows, or a deck too heavy to draw, which the server alone finds.
       const refusal = publicationRefusal(e)
       if (refusal) {
         track('publication-refused', refusal.event)
-        toast.add({ title: t('editor.publication.refused', { n: refusal.count }, refusal.count), icon: 'i-lucide-triangle-alert', color: 'error' })
+        const title = refusal.tooHeavy ? t('editor.publication.tooHeavy') : t('editor.publication.refused', { n: refusal.count }, refusal.count)
+        toast.add({ title, icon: 'i-lucide-triangle-alert', color: 'error' })
         return
       }
-      toast.add({ title: requestErrorMessage(e, e?.message || t('editor.publication.failed')), icon: 'i-lucide-triangle-alert', color: 'error' })
+      const answered = { 409: 'conflict', 429: 'tooMany', 503: 'busy' }[e?.statusCode as number]
+      toast.add({ title: answered ? t(`editor.publication.${answered}`) : requestErrorMessage(e, e?.message || t('editor.publication.failed')), icon: 'i-lucide-triangle-alert', color: 'error' })
     }
   }
 

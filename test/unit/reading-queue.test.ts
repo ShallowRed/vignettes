@@ -31,7 +31,7 @@ function fakeThreads() {
     async answer(nodes = 10) {
       await settled()
       const { id, raw } = current.request!
-      current.message({ id, result: { reading: { slides: [], frontmatter: { title: raw } }, nodes } })
+      current.message({ id, result: { reading: { slides: [], frontmatter: { title: raw } }, nodes, ms: 0 } })
       await settled()
     },
     async stop(code: string) {
@@ -198,6 +198,25 @@ describe('the readings of the decks', () => {
     const other = queue.read('present', 'a', draftOf('2'))
     await threads.answer()
     await expect(other).resolves.toBeDefined()
+  })
+
+  it('gives the content token no limit of time', async () => {
+    const threads = fakeThreads()
+    const queue = createReadingQueue(threads.start)
+    for (let i = 0; i < 4; i++) {
+      const refusal = expect(queue.read('check', `heavy ${i}`, { for: 'account', account: 'content-token', unlimited: true })).rejects.toThrow(DeckTooHeavyError)
+      await vi.advanceTimersByTimeAsync(READING_LIMITS.timeMs + 1)
+      await refusal
+    }
+  })
+
+  it('finds at its first visit the slides of a deck just published', async () => {
+    const threads = fakeThreads()
+    const queue = createReadingQueue(threads.start)
+    const result = { reading: { slides: [], frontmatter: {} }, nodes: 10, ms: 2000 }
+    queue.keep('a', result)
+    expect(await queue.read('present', 'a', page)).toBe(result)
+    expect(threads.texts).toEqual([])
   })
 
   it('keeps the published decks under its limit of nodes, the one used the longest ago leaving first, and no draft', async () => {

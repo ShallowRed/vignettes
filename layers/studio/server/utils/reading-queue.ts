@@ -2,10 +2,19 @@ import type { PresentationReading } from '@vignettes/nuxt/presentation-data'
 import { createHash } from 'node:crypto'
 import { hitRateLimit, rateLimitReached } from './rate-limit'
 
+/** An error that blocks a publication, by its code and its place, without the text of the deck. */
+export interface PublicationProblem {
+  code: string
+  line: number
+  column: number
+}
+
 /** What the thread answers to each kind of reading. */
 export interface ReadingResults {
   /** The slides and the frontmatter of a page. */
-  present: { reading: PresentationReading, nodes: number }
+  present: { reading: PresentationReading, nodes: number, ms: number }
+  /** The errors that block the publication of a text, and its slides when it holds none. */
+  check: { problems: PublicationProblem[], present?: ReadingResults['present'] }
 }
 export type ReadingKind = keyof ReadingResults
 
@@ -16,7 +25,7 @@ export interface ReadingRequest {
   /** Over them, the thread answers that it cannot read the text, without its tree. */
   limits: { nodes: number, depth: number }
 }
-export type ReadingAnswer = { id: number } & ({ result: ReadingResults[ReadingKind] } | { unreadable: string })
+export type ReadingAnswer = { id: number } & ({ result: ReadingResults[ReadingKind] } | { unreadable: string, tooHeavy: boolean })
 
 /** The part of a `Worker` that the queue uses. */
 export interface ReadingThread {
@@ -27,6 +36,8 @@ export interface ReadingThread {
 
 /** The thread cannot read the text: it takes too long, too much memory, or is too deeply nested. */
 export class DeckTooHeavyError extends Error { override name = 'DeckTooHeavyError' }
+/** The text holds an error that stops its reading. */
+export class BrokenDeckError extends Error { override name = 'BrokenDeckError' }
 /** The reading did not start or end in the time of the request. */
 export class ReadingLateError extends Error { override name = 'ReadingLateError' }
 /** The account already has its readings, or used up its time. */
@@ -62,6 +73,8 @@ export interface ReadingOptions {
   for: 'page' | 'account'
   /** The account the reading counts for. */
   account?: string
+  /** The readings of this account have no limit of time: the content token, which the administrator of the instance holds. */
+  unlimited?: boolean
   /** The time left to the request. */
   withinMs?: number
   /** Aborted when the reader leaves. */
@@ -69,7 +82,7 @@ export interface ReadingOptions {
 }
 
 interface Waiter { resolve: (result: any) => void, reject: (error: Error) => void }
-interface Job { id: number, key: string, digest: string, kind: ReadingKind, raw: string, rank: number, account?: string, waiters: Set<Waiter> }
+interface Job { id: number, key: string, digest: string, kind: ReadingKind, raw: string, rank: number, account?: string, unlimited?: boolean, waiters: Set<Waiter> }
 
 /** Puts an entry at the end of a map, whose first entry is the one used the longest ago. */
 function touch<K, V>(map: Map<K, V>, key: K, value: V) {
@@ -90,7 +103,7 @@ export function createReadingQueue(start: () => Promise<ReadingThread>, limits: 
   const waiting: Job[] = []
   const jobs = new Map<string, Job>()
   const kept = new Map<string, ReadingResults['present']>()
-  const refused = new Map<string, number>()
+  const refused = new Map<string, { until: number, error: DeckTooHeavyError | BrokenDeckError }>()
   const durations = new Map<string, number>()
 
   function open(): Promise<ReadingThread> {
@@ -105,7 +118,7 @@ export function createReadingQueue(start: () => Promise<ReadingThread>, limits: 
       // The server could not receive the answer.
       reader.on('messageerror', () => {
         if (live === reader)
-          onAnswer({ id: running!.id, unreadable: 'answer' })
+          onAnswer({ id: running!.id, unreadable: 'answer', tooHeavy: true })
       })
       return reader
     }).catch((error) => {
@@ -132,6 +145,13 @@ export function createReadingQueue(start: () => Promise<ReadingThread>, limits: 
     }
   }
 
+  /** Remembers how long a text took to read, after its slides left. */
+  function remember(digest: string, ms: number) {
+    touch(durations, digest, ms)
+    if (durations.size > 1000)
+      durations.delete(durations.keys().next().value!)
+  }
+
   /** Sends a job to the thread: its result, or the error that tells why there is none. */
   function run(job: Job, reader: ReadingThread): Promise<ReadingResults[ReadingKind]> {
     return new Promise<ReadingResults[ReadingKind]>((resolve, reject) => {
@@ -154,7 +174,7 @@ export function createReadingQueue(start: () => Promise<ReadingThread>, limits: 
           return
         clearTimeout(timer)
         if ('unreadable' in answer)
-          reject(new DeckTooHeavyError(answer.unreadable))
+          reject(answer.tooHeavy ? new DeckTooHeavyError(answer.unreadable) : new BrokenDeckError(answer.unreadable))
         else
           resolve(answer.result)
       }
@@ -178,15 +198,13 @@ export function createReadingQueue(start: () => Promise<ReadingThread>, limits: 
       settle(job, waiter => waiter.resolve(result))
     }
     catch (error) {
-      if (error instanceof DeckTooHeavyError)
-        touch(refused, job.key, Date.now() + limits.refusedMs)
+      if (error instanceof DeckTooHeavyError || error instanceof BrokenDeckError)
+        touch(refused, job.key, { until: Date.now() + limits.refusedMs, error })
       settle(job, waiter => waiter.reject(error as Error))
     }
     const took = Date.now() - started
-    touch(durations, job.digest, took)
-    if (durations.size > 1000)
-      durations.delete(durations.keys().next().value!)
-    if (job.account && took > limits.accountSlowMs)
+    remember(job.digest, took)
+    if (job.account && !job.unlimited && took > limits.accountSlowMs)
       hitRateLimit(`reading:${job.account}`, limits.accountTimeMs, limits.accountWindowMs, Date.now(), took)
     running = undefined
     // The next thread opens now: the reading that follows does not wait for it.
@@ -194,13 +212,13 @@ export function createReadingQueue(start: () => Promise<ReadingThread>, limits: 
     void next()
   }
 
-  function refusedStill(key: string): boolean {
-    const until = refused.get(key)
-    if (until !== undefined && until <= Date.now())
+  function refusalOf(key: string): Error | undefined {
+    const known = refused.get(key)
+    if (known && known.until <= Date.now())
       refused.delete(key)
     if (refused.size > 1000)
       refused.delete(refused.keys().next().value!)
-    return refused.has(key)
+    return refused.get(key)?.error
   }
 
   function joined(key: string, digest: string, kind: ReadingKind, raw: string, options: ReadingOptions): Job {
@@ -212,13 +230,13 @@ export function createReadingQueue(start: () => Promise<ReadingThread>, limits: 
       known.rank = Math.min(known.rank, rank)
       return known
     }
-    const { account } = options
+    const { account, unlimited } = options
     if (account) {
       const open = [...jobs.values()].filter(job => job.account === account).length
-      if (open >= limits.accountReadings || rateLimitReached(`reading:${account}`, limits.accountTimeMs))
+      if (open >= limits.accountReadings || (!unlimited && rateLimitReached(`reading:${account}`, limits.accountTimeMs)))
         throw new TooManyReadingsError('This account reads too many decks at once')
     }
-    const job: Job = { id: ++serial, key, digest, kind, raw, rank, account, waiters: new Set() }
+    const job: Job = { id: ++serial, key, digest, kind, raw, rank, account, unlimited, waiters: new Set() }
     jobs.set(key, job)
     waiting.push(job)
     return job
@@ -227,9 +245,16 @@ export function createReadingQueue(start: () => Promise<ReadingThread>, limits: 
   return {
     /** Opens the thread, before the first reading. */
     open,
+    /** Keeps the slides of a text that was just published, for its first visit. */
+    keep(raw: string, result: ReadingResults['present']) {
+      const digest = digestOf(raw)
+      keep(digest, result)
+      remember(digest, result.ms)
+    },
     async read<K extends ReadingKind>(kind: K, raw: string, options: ReadingOptions): Promise<ReadingResults[K]> {
-      if (options.signal?.aborted)
-        throw new ReadingLateError('The reader left')
+      const { signal, withinMs = limits.requestMs } = options
+      if (signal?.aborted || withinMs <= 0)
+        throw new ReadingLateError('The reader left, or has no time left')
       const digest = digestOf(raw)
       const key = `${kind}:${digest}`
       const known = kind === 'present' ? kept.get(digest) : undefined
@@ -237,8 +262,9 @@ export function createReadingQueue(start: () => Promise<ReadingThread>, limits: 
         touch(kept, digest, known)
         return known as ReadingResults[K]
       }
-      if (refusedStill(key))
-        throw new DeckTooHeavyError('refused')
+      const refusal = refusalOf(key)
+      if (refusal)
+        throw refusal
       const job = joined(key, digest, kind, raw, options)
       const { promise, resolve, reject } = Promise.withResolvers<ReadingResults[K]>()
       const waiter: Waiter = { resolve, reject }
@@ -253,7 +279,7 @@ export function createReadingQueue(start: () => Promise<ReadingThread>, limits: 
         }
         reject(new ReadingLateError('The reading did not end in time'))
       }
-      const timer = setTimeout(leave, options.withinMs ?? limits.requestMs)
+      const timer = setTimeout(leave, withinMs)
       options.signal?.addEventListener('abort', leave, { once: true })
       void next()
       return promise.finally(() => {
