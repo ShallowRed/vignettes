@@ -5,6 +5,7 @@ import { DECK_HIGHLIGHT } from '@vignettes/nuxt/build/highlight'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
 import { openEditor, SERVERS, signInAsOwner, STUDIO } from './fixtures/servers.ts'
+import { slideDisplays, slideStyles } from './fixtures/slide-styles.ts'
 
 const DECK = '/slides/composants'
 const SCREENS_DECK = '/slides/ecrans'
@@ -471,42 +472,21 @@ test('a Markdown image of a deck draws its address in an img element', async ({ 
   ])
 })
 
-// The properties a host page reaches through the rules it sets on every
-// element, read on each element of the fixture deck `styles-du-deck`.
-const STYLE_PROPERTIES = ['display', 'list-style-type', 'margin', 'padding', 'font-size', 'font-weight', 'line-height', 'border', 'border-bottom', 'max-width', 'color']
-const STYLED_ELEMENTS = {
-  'heading': 'h2',
-  'paragraph': 'p',
-  'link': 'p a',
-  'inline code': 'p code',
-  'bulleted list': 'ul',
-  'bulleted item': 'ul > li',
-  'numbered list': 'ol',
-  'numbered item': 'ol > li',
-  'image': 'img',
-  'table': 'table',
-  'header cell': 'th',
-  'cell': 'td',
-  'code block': 'pre',
-  'code': 'pre code',
-  'code line': 'pre .line',
-}
+// The theme, and Reveal for a stack, set this display in the studio; `site/app/app.css` writes it again for the decks of the documentation site.
+for (const deck of ['composants', 'mise-en-page']) {
+  test(`the slides of ${deck} off the screen keep the display of their theme on the deck page`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
+    await page.goto(`${STUDIO}/slides/${deck}`)
+    await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+    expect(await slideDisplays(page.locator('.reveal'))).toMatchSnapshot(`deck-displays-${deck}.json`)
+  })
 
-function slideStyles(page: Page) {
-  return page.locator('.reveal').evaluate(async (reveal, { properties, elements }) => {
-    // The arrow of Reveal changes color over a transition. Its bounce, a CSS
-    // animation, lasts longer than a test.
-    const transitions = reveal.querySelector('.controls .navigate-right')!.getAnimations().filter(animation => animation instanceof CSSTransition)
-    await Promise.all(transitions.map(transition => transition.finished))
-    const read = (element: Element | null) => element && Object.fromEntries(properties.map(property => [property, getComputedStyle(element).getPropertyValue(property)]))
-    const slide = reveal.querySelector('.slides section.present')!
-    const styles = {
-      ...Object.fromEntries(Object.entries(elements).map(([name, selector]) => [name, read(slide.querySelector(selector))])),
-      'code tokens': [...slide.querySelectorAll('pre .line span')].map(token => ({ token: token.textContent, ...read(token) })),
-      'command': read(reveal.querySelector('.controls .navigate-right')),
-    }
-    return `${JSON.stringify(styles, null, 2)}\n`
-  }, { properties: STYLE_PROPERTIES, elements: STYLED_ELEMENTS })
+  test(`the slides of ${deck} off the screen keep the display of their theme in the preview of the editor`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
+    await openEditor(page, `/edit/${deck}?solo`)
+    await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+    expect(await slideDisplays(page.locator('.reveal'))).toMatchSnapshot(`deck-displays-${deck}.json`)
+  })
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -517,7 +497,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
       await page.goto(`${STUDIO}/slides/styles-du-deck#/1`)
       await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
-      expect(await slideStyles(page)).toMatchSnapshot('deck-styles.txt')
+      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.txt')
     })
 
     test('in the preview of the editor', async ({ page, browserName }) => {
@@ -525,7 +505,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await openEditor(page, '/edit/styles-du-deck?solo')
       await page.locator('.cm-line', { hasText: 'Un paragraphe avec' }).click()
       await expect(page.locator('.reveal .slides section.present table')).toBeVisible()
-      expect(await slideStyles(page)).toMatchSnapshot('deck-styles.txt')
+      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.txt')
     })
   })
 }

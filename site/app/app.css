@@ -10,3 +10,23 @@
 :root {
   --font-sans: var(--app-font-family);
 }
+
+/* Reveal marks `hidden` each slide that is not on screen, and moves it during a
+ * transition. The preflight of Tailwind, which the studio leaves out of its
+ * pages, hides such an element by an `!important` declaration of this layer,
+ * which wins over the theme. A slide takes back the display of the theme kit
+ * (`_slide-structure.scss`, `_media-layouts.scss`), and a stack the one Reveal
+ * writes in its style. */
+@layer base {
+  .reveal .slides section[hidden][style*="display: block"] {
+    display: block !important;
+  }
+
+  .reveal .slides section[hidden]:is(.slide-h1, .slide-h2, .slide-h3) {
+    display: flex !important;
+  }
+
+  .reveal .slides section[hidden].layout-media:not(.layout-media-behind) {
+    display: grid !important;
+  }
+}

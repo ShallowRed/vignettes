@@ -1,0 +1,17 @@
+[
+  "slide-h1: flex",
+  "slide-h2, hidden: flex",
+  "slide-h3 layout-media layout-media-right, hidden: grid",
+  "slide-h3 layout-media layout-media-right, hidden: grid",
+  "slide-h3 layout-media layout-media-bottom, hidden: grid",
+  "slide-h3 layout-media layout-media-behind, hidden: flex",
+  "slide-h3, hidden: flex",
+  "slide-h3, hidden: flex",
+  "slide-h3, hidden: flex",
+  "slide-h3, hidden: flex",
+  "slide-h3, hidden: flex",
+  "slide-h3 layout-media layout-media-right, hidden: grid",
+  "slide-h3 layout-media layout-media-right, hidden: grid",
+  "slide-h3, hidden: flex",
+  "slide-h3 layout-media layout-media-right, hidden: grid"
+]
