@@ -264,7 +264,7 @@ const { capture, capturing } = useSnapshotCapture(props.slug, 'history', () => {
   <USlideover
     v-model:open="open"
     :title="t('deck.history.title')"
-    :ui="{ content: 'max-w-5xl', body: 'p-0 sm:p-0' }"
+    :ui="{ content: 'sm:max-w-5xl', body: 'p-0 sm:p-0' }"
   >
     <template #actions>
       <UButton

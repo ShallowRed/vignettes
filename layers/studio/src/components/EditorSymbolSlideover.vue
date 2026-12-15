@@ -133,7 +133,7 @@ function choose(option: SymbolOption) {
     :modal="false"
     :overlay="false"
     :title="kinds.length > 1 ? t('editor.symbols.title') : t(`editor.symbols.tabs.${kind}`)"
-    :ui="{ content: 'max-w-xl', body: 'p-0 sm:p-0 flex flex-col', footer: 'py-3' }"
+    :ui="{ content: 'sm:max-w-xl', body: 'p-0 sm:p-0 flex flex-col', footer: 'py-3' }"
   >
     <template #body>
       <!-- Without the tabs, the block needs its own top padding. -->

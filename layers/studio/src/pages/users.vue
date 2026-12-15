@@ -163,6 +163,7 @@ const inviteOpen = ref(false)
             :items="roleItems"
             :disabled="busy || account.id === user?.id"
             class="w-32"
+            :ui="{ base: 'max-md:text-sm/5' }"
             :aria-label="t('admin.users.roleOf', { login: account.login })"
             @update:model-value="(to: any) => changeRole({ id: account.id, to })"
           />

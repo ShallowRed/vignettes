@@ -24,11 +24,11 @@ test('the page of an unknown address draws the header and its link to the home p
   const response = await page.goto('/slides/codimd/adresse-inconnue')
   expect(response?.status()).toBe(404)
   const home = page.getByRole('banner').locator('a[href="/"]')
-  // The tooltip opens once the page hydrates.
+  // The tooltip opens once the page hydrates, 700 ms after the pointer enters (delayDuration of reka-ui).
   await expect(async () => {
     await page.mouse.move(0, 0)
     await home.hover()
-    await expect(home).toHaveAttribute('data-state', /open/, { timeout: 500 })
+    await expect(home).toHaveAttribute('data-state', /open/, { timeout: 1500 })
   }).toPass()
   expect(errors).toEqual([])
 })
