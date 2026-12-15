@@ -1,45 +1,16 @@
-import type { ParseOptions } from '@vignettes/core/deck'
 import type { PresentationData } from '../types/presentation.ts'
-import { createError, useAsyncData, useRequestFetch } from '#imports'
-import { frontmatterSource, longTable, parserIdFor, splitFrontmatter } from '@vignettes/core/deck'
-import { themedReveal } from '@vignettes/core/theme'
+import type { PresentationReading } from '../utils/presentation-data.ts'
+import { createError, useAsyncData, useRequestEvent, useRequestFetch } from '#imports'
+import { longTable } from '@vignettes/core/deck'
 import { defaultMetadata } from '../config/presentation.ts'
-import { parseSettled } from '../utils/settled-parse.ts'
-import { PARSERS } from '../utils/slide-ast.ts'
+import { buildPresentationData, COSTLY_DRAFT, presentationOf } from '../utils/presentation-data.ts'
 
-/**
- * Parse raw deck markdown into `PresentationData`: the single client-side parse
- * path, shared by `usePresentation` (server-fetched) and the integrated editor
- * (live, as-you-type). One definition means the editor preview is exactly what
- * the deck routes render.
- */
-export async function buildPresentationData(
-  raw: string,
-  options?: ParseOptions,
-): Promise<PresentationData> {
-  // MDC reads the metadata from the frontmatter alone, and takes the title from
-  // the first heading of the body when the frontmatter names none.
-  const ast = await parseSettled(splitFrontmatter(raw).data.title ? frontmatterSource(raw) : raw)
-  const metadata = {
-    ...defaultMetadata(),
-    ...(ast.data || {}),
+declare module 'h3' {
+  interface H3EventContext {
+    /** Reads the text of a deck for the server render in place of the process that draws it, when the host provides it. */
+    readPresentation?: (raw: string, options: { draft: boolean }) => Promise<PresentationReading>
   }
-  metadata.reveal = themedReveal(metadata)
-  // The deck's `syntax.split` selects heading vs separator via the shared port.
-  const parser = PARSERS[parserIdFor(metadata)]
-  // `?? []` keeps `slides` an array even if a parser degrades, so downstream
-  // `.slides.length` guards can never read `.length` of undefined.
-  const slides = (await parser.parse(raw, metadata, options)) ?? []
-  return { slides, metadata }
 }
-
-/**
- * The `data.reason` of the error by which the server render refuses a draft
- * whose tables hold more cells than `TABLE_CELL_LIMIT`, which keep the server
- * busy or stop its process. The browser reads such a draft. `parseSettled`
- * rejects the lines over `PARAGRAPH_BRACKET_LIMIT` before parsing them.
- */
-export const COSTLY_DRAFT = 'costly-draft'
 
 export function usePresentation(slug: string, apiUrl?: string, options: { draft?: boolean } = {}) {
   // `draft`: the working draft instead of the published version (editors only;
@@ -50,6 +21,7 @@ export function usePresentation(slug: string, apiUrl?: string, options: { draft?
   // Only for a path of this site: an external apiUrl uses bare $fetch to avoid
   // leaking the cookie to a third party.
   const requestFetch = useRequestFetch()
+  const event = import.meta.server ? useRequestEvent() : undefined
   const { data, error, status, refresh } = useAsyncData(
     `presentation-${slug}${draft ? '-draft' : ''}`,
     async (): Promise<PresentationData> => {
@@ -60,7 +32,8 @@ export function usePresentation(slug: string, apiUrl?: string, options: { draft?
       if (import.meta.server && draft && longTable(response.content))
         throw createError({ statusCode: 422, statusMessage: 'The server does not render a draft this costly to read', data: { reason: COSTLY_DRAFT } })
 
-      return buildPresentationData(response.content)
+      const read = event?.context.readPresentation
+      return read ? presentationOf(await read(response.content, { draft })) : buildPresentationData(response.content)
     },
     {
       default: () => ({

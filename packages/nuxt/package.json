@@ -11,7 +11,7 @@
     "./slide-map": "./src/runtime/utils/slide-map.ts",
     "./save-file": "./src/runtime/utils/save-file.ts",
     "./theme-icon": "./src/runtime/utils/theme-icon.ts",
-    "./presentation-data": "./src/runtime/composables/usePresentation.ts",
+    "./presentation-data": "./src/runtime/utils/presentation-data.ts",
     "./deck-messages": "./src/runtime/composables/useDeckMessages.ts",
     "./frame-attributes": "./src/runtime/composables/useFrameAttributes.ts",
     "./injection-keys": "./src/runtime/config/injection-keys.ts"
