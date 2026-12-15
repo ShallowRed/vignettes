@@ -2,7 +2,7 @@
 import type { RevealApi } from 'reveal.js'
 import type { PresentationData, RevealConfig } from '../types/presentation.ts'
 import { useRequestURL } from '#imports'
-import { buildPrintPdfUrl, buildPrintView, codeThemeStyle, deckMessages, inSpeakerViewFrame, mergeRevealConfig, PRINT_PDF_QUERY } from '@vignettes/core/render'
+import { buildPrintPdfUrl, buildPrintView, codeThemeStyle, deckLanguage, deckMessages, inSpeakerViewFrame, mergeRevealConfig, PRINT_PDF_QUERY } from '@vignettes/core/render'
 import { deckThemeName, getThemeTokens } from '@vignettes/core/theme'
 import { computed, onMounted, onUnmounted, provide, ref } from 'vue'
 import { useDeckImageUrl } from '../composables/useDeckImageUrl.ts'
@@ -75,7 +75,7 @@ const codeClass = computed(() => ({
 const messages = computed(() => deckMessages(props.lang))
 provide(DECK_MESSAGES_KEY, messages)
 
-const frenchTypography = computed(() => !props.lang || props.lang.toLowerCase().startsWith('fr'))
+const frenchTypography = computed(() => deckLanguage(props.lang).startsWith('fr'))
 
 // A `?print-pdf` load is detected at setup, before Reveal initializes, so the
 // print config (full-page layout, one slide per page) applies from the start.
