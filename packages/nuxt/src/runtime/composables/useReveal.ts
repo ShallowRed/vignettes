@@ -96,16 +96,33 @@ export function useReveal(
       revealInstance?.startEmbeddedContent()
   }
 
+  // The scroll view of a phone gives each step of a slide its length of scroll
+  // when Reveal lays the deck out: the fragments that mount later would never
+  // show. Reveal then lays the deck out again, once for each count of fragments,
+  // since a layout changes the pages this observer watches.
+  let scrolledFragments = 0
+  function scrollLateFragments() {
+    if (!revealInstance?.isScrollView())
+      return
+    const { length } = revealInstance.getSlidesElement().querySelectorAll('.fragment')
+    if (length === scrolledFragments)
+      return
+    scrolledFragments = length
+    revealInstance.layout()
+  }
+
   function observeLateContent() {
     const slides = revealInstance?.getSlidesElement()
     if (!slides)
       return
     lateContentObserver = new MutationObserver((records) => {
       showLateFragments()
+      scrollLateFragments()
       startLateFrames(records)
     })
     lateContentObserver.observe(slides, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
     showLateFragments()
+    scrollLateFragments()
   }
 
   async function initialize() {

@@ -9,6 +9,7 @@ interface RevealDeck {
   scroll: {
     activate: () => void
     isActive: () => boolean
+    layout: () => void
     scrollToSlide: (slide: HTMLElement) => void
   }
 }
@@ -23,7 +24,9 @@ interface RevealDeck {
  *
  * Reveal scrolls to a slide at its share of the scroll triggers, which lies above
  * the slide's page by up to a viewport height, and scroll snapping settles on the
- * previous page (hakimel/reveal.js#3815). The plugin scrolls to the page itself.
+ * previous page (hakimel/reveal.js#3815). The plugin scrolls to the page itself,
+ * and goes back to it after each layout until the reader moves: the pages above
+ * take their length as their content mounts.
  *
  * The frozen bundle inlines the source of this function, so its body refers to
  * nothing outside it.
@@ -38,13 +41,25 @@ export function scrollViewLinks() {
 
       const scrollView = deck.scroll
       const scrollToSlide = scrollView.scrollToSlide.bind(scrollView)
+      let opened: HTMLElement | undefined
       scrollView.scrollToSlide = (slide) => {
+        opened = slide
         const page = slide.closest('.scroll-page')
         if (!scrollView.isActive() || !page)
           return scrollToSlide(slide)
         const viewport = deck.getViewportElement()
         viewport.scrollTop += page.getBoundingClientRect().top - viewport.getBoundingClientRect().top
       }
+      const layout = scrollView.layout.bind(scrollView)
+      scrollView.layout = () => {
+        layout()
+        if (scrollView.isActive() && opened?.isConnected)
+          scrollView.scrollToSlide(opened)
+      }
+      deck.on('ready', () => {
+        for (const move of ['touchstart', 'wheel', 'pointerdown'])
+          deck.getViewportElement().addEventListener(move, () => opened = undefined, { passive: true })
+      })
     },
   }
 }
