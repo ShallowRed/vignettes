@@ -1,16 +1,32 @@
 import { normalizeIconName } from '../deck/components.ts'
 import { getThemeTokens, isKnownTheme, themeLineage } from './tokens.ts'
 
+let iconFallbackTheme: string | undefined
+
+/**
+ * Name the theme whose icon collections stand for those of a theme this
+ * registry does not know; without a name, the icons of such a theme stay
+ * unrestricted. A component reads the setting when it draws: a host sets it
+ * before it mounts a deck.
+ */
+export function setIconFallbackTheme(name?: string): void {
+  iconFallbackTheme = name
+}
+
 /**
  * The icon collections (Iconify prefixes) the common components draw in a deck
  * of `themeName`: the `icons` of the first theme of its lineage that declares
- * some, an empty list when none does, and `undefined` for a theme this
- * registry does not know, whose icons stay unrestricted.
+ * some, and an empty list when none does. A theme this registry does not know
+ * takes those of the theme {@link setIconFallbackTheme} names, or `undefined`,
+ * which leaves its icons unrestricted.
  */
 export function themeIconCollections(themeName?: string): string[] | undefined {
-  if (!themeName || !isKnownTheme(themeName))
+  if (!themeName)
     return undefined
-  for (const theme of themeLineage(themeName)) {
+  const judged = isKnownTheme(themeName) ? themeName : iconFallbackTheme
+  if (!judged || !isKnownTheme(judged))
+    return undefined
+  for (const theme of themeLineage(judged)) {
     const icons = getThemeTokens(theme)?.icons
     if (icons)
       return icons

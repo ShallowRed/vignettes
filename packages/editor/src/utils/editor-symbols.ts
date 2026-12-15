@@ -80,8 +80,8 @@ export function loadIconDrawings(): Promise<void> {
 
 /**
  * The kinds of symbols the editor offers a deck, by the theme it is drawn
- * with: the Remix icons when the collections of the theme hold Remix or the
- * theme is unknown, the pictograms when its lineage holds `dsfr`.
+ * with: the Remix icons when the collections of the theme hold Remix or its
+ * icons are unrestricted, the pictograms when its lineage holds `dsfr`.
  */
 export function offeredSymbols(text: string): SymbolKind[] {
   const theme = deckThemeName(splitFrontmatter(text).data)

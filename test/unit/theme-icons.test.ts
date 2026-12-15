@@ -1,10 +1,11 @@
 import type { DiscoveredTheme, ThemeManifest } from '@vignettes/nuxt/build/theme-registry'
-import { iconCollection, setThemeRegistry, themeIconCollections, themeIconName } from '@vignettes/core/theme'
+import { iconCollection, setIconFallbackTheme, setThemeRegistry, themeIconCollections, themeIconName } from '@vignettes/core/theme'
 import { BUNDLED_ICON_COLLECTIONS, iconCollectionProblems, manifestTokens } from '@vignettes/nuxt/build/theme-registry'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 afterEach(() => {
   setThemeRegistry(null)
+  setIconFallbackTheme()
   vi.unstubAllGlobals()
 })
 
@@ -31,6 +32,24 @@ describe('collections of a theme', () => {
     expect(themeIconName('fluent:home-24-regular', 'dsfr')).toBeUndefined()
     expect(themeIconName('ri-home-line', 'minimal')).toBe('ri:home-line')
     expect(themeIconName('fluent:home-24-regular', 'unknown-theme')).toBe('fluent:home-24-regular')
+  })
+
+  it('gives an unknown theme the collections of the fallback theme a host names', () => {
+    setThemeRegistry({ tokens: { brand: { name: 'brand', icons: ['fluent'] } } })
+    expect(themeIconCollections('unknown-theme')).toBeUndefined()
+
+    setIconFallbackTheme('dsfr')
+    expect(themeIconCollections('unknown-theme')).toEqual(['ri'])
+    expect(themeIconName('ri:home-line', 'unknown-theme')).toBe('ri:home-line')
+    expect(themeIconName('fluent:home-24-regular', 'unknown-theme')).toBeUndefined()
+    expect(themeIconCollections('brand')).toEqual(['fluent'])
+
+    setIconFallbackTheme('other-unknown-theme')
+    expect(themeIconCollections('unknown-theme')).toBeUndefined()
+    expect(themeIconName('fluent:home-24-regular', 'unknown-theme')).toBe('fluent:home-24-regular')
+
+    setIconFallbackTheme()
+    expect(themeIconCollections('unknown-theme')).toBeUndefined()
   })
 
   it('reads the first hyphen of a name without a colon as the separator of the Remix class form', () => {
