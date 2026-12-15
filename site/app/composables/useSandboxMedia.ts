@@ -1,6 +1,6 @@
 import type { ArchiveOrigin, ArchiveProblem, LocalImage } from '@vignettes/core/deck'
 import type { MediaRefusal } from '@vignettes/core/media'
-import { archiveBoundsProblem, deckArchiveEntries, pulledImageNames } from '@vignettes/core/deck'
+import { archiveBoundsProblem, classifyImageSource, deckArchiveEntries, pulledImageNames } from '@vignettes/core/deck'
 import { acceptedImageType, imageExtFor, MAX_MEDIA_BYTES, mediaName, mediaNamesIn } from '@vignettes/core/media'
 import { readAsDataUrl } from '@vignettes/nuxt/read-as-data-url'
 import { onScopeDispose, shallowReactive } from 'vue'
@@ -25,7 +25,28 @@ function refuse(reason: SandboxImageReason): never {
  */
 export const ARCHIVE_HEADERS_BYTES = 64 * 1024
 
+// A browser that has not given its images within this delay may never do it: the
+// deck shows without them, and each one takes its place if it comes.
+const READ_MS = 4000
+
 const MEDIA_SOURCE_RE = /^\/media\/([^?#]+)(?:\?[^#]*)?(#.*)?$/
+
+// The images of the decks that the site serves: the placeholders of the editor, and the pictograms, by their name.
+const PLACEHOLDER_RE = /^\/images\/placeholder(?:-dark)?\.svg/
+const PICTOGRAM_RE = /^\/pictograms\/([^?#]+)\.svg(?:[?#]|$)/
+
+/**
+ * Whether the browser would ask this site for an image, a sound or a video it
+ * has not, by a path that the person wrote or that came with the file: the name
+ * of the file would reach the server. A fragment alone names a part of the page.
+ */
+function absent(src: string, pictograms: readonly string[]): boolean {
+  const { kind } = classifyImageSource(src)
+  const pictogram = PICTOGRAM_RE.exec(src)?.[1]
+  // `https:plan.png` has no host, and a browser may read it as a path.
+  const full = /^(?:https?:)?\/\//i.test(src.trim())
+  return src !== '' && !src.startsWith('#') && !full && kind !== 'data' && !PLACEHOLDER_RE.test(src) && !(pictogram && pictograms.includes(pictogram))
+}
 
 // A browser opens no `data:` address as a page: an SVG that another person
 // wrote runs no script on the origin of the site. A `blob:` address has that origin.
@@ -56,6 +77,8 @@ export interface NextDeck {
 export type ReplaceProblem = Extract<ArchiveProblem, { problem: 'too-many-images' | 'archive-too-large' }> | { problem: 'reader' | 'storage' }
 
 interface SandboxMediaOptions {
+  /** The names of the pictograms the site serves. */
+  pictograms: readonly string[]
   /** The text of the deck on the page. */
   text: () => string
   /** This tab writes the deck, at the moment of the call. */
@@ -72,7 +95,7 @@ interface SandboxMediaOptions {
  * of the text stays, so that an undo finds it, until a new image needs its room
  * or another deck replaces this one; only the tab that writes deletes.
  */
-export function useSandboxMedia({ text, writing }: SandboxMediaOptions) {
+export function useSandboxMedia({ pictograms, text, writing }: SandboxMediaOptions) {
   // Reactive: a slide drawn before its image takes the address once the page has it.
   const images = shallowReactive(new Map<string, { address: string, bytes: number }>())
   let closed = false
@@ -100,13 +123,22 @@ export function useSandboxMedia({ text, writing }: SandboxMediaOptions) {
     URL.revokeObjectURL(image.address)
   }
 
-  /** Gives an address to each image kept, and takes it back from those another tab deleted. A browser that refuses its storage gives none. */
-  const load = () => inTurn(async () => {
+  /** Gives an address to each image kept, and takes it back from those another tab deleted. A browser that refuses its storage gives none, and `missing` names those of the deck. */
+  const load = () => inTurn(() => {
+    let late = false
+    return Promise.race([readKept(() => late), new Promise<void>(resolve => setTimeout(() => {
+      late = true
+      resolve()
+    }, READ_MS))])
+  })
+
+  async function readKept(late: () => boolean) {
     const kept = await readSandboxMedia(name => !images.has(name)).catch(() => undefined)
     if (!kept)
       return
     for (const name of [...images.keys()]) {
-      if (!kept.names.has(name))
+      // An answer that comes late does not know the images kept since.
+      if (!late() && !kept.names.has(name))
         hide(name)
     }
     await Promise.all([...kept.images].map(async ([name, image]) => {
@@ -114,7 +146,7 @@ export function useSandboxMedia({ text, writing }: SandboxMediaOptions) {
       if (address)
         show(name, image, address)
     }))
-  })
+  }
 
   /** Loads the images of a text that another tab wrote, when the page has not all of them. */
   function follow(next: string): Promise<void> | undefined {
@@ -262,13 +294,20 @@ export function useSandboxMedia({ text, writing }: SandboxMediaOptions) {
     empty: () => images.size === 0,
     /** The page holds this image. */
     holds: (name: string) => images.has(name),
+    /** The images that a text cites and that the page has not, by their address. */
+    missing: (raw: string) => pulledImageNames(raw).filter(name => !images.has(name)).map(name => `/media/${name}`),
     /** The images kept under these names. */
     read: async (names: ReadonlySet<string>) => (await readSandboxMedia(name => names.has(name))).images,
-    /** The address of an image of the deck, undefined for any other source. The fragment of a source names a part of an SVG. */
+    /**
+     * The address of an image of the deck, undefined for a source that keeps its
+     * own. The fragment of a source names a part of an SVG. An absent image takes
+     * an address that the browser fails to load without a request, with the name
+     * by which the editor finds it in the text.
+     */
     imageUrl: (src: string) => {
       const [, name, fragment = ''] = MEDIA_SOURCE_RE.exec(src) ?? []
       const image = name === undefined ? undefined : images.get(name)
-      return image && `${image.address}${fragment}`
+      return image ? `${image.address}${fragment}` : absent(src, pictograms) ? `blob:absent/${src}` : undefined
     },
   }
 }

@@ -21,7 +21,8 @@
     "mermaid": "catalog:",
     "nuxt": "catalog:",
     "nuxt-security": "catalog:",
-    "reveal.js": "catalog:"
+    "reveal.js": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@gouvfr/dsfr": "catalog:",

@@ -2,6 +2,7 @@ import type { SandboxFileProblem, useSandboxArchive } from './useSandboxArchive'
 import { MAX_DECK_LENGTH } from '@vignettes/core/deck'
 import { archiveRefusal } from '@vignettes/editor/archive-refusal'
 import { shortName } from '../utils/short-name'
+import { deckFileFormat } from './useSandboxArchive'
 
 type Archive = ReturnType<typeof useSandboxArchive>
 
@@ -46,7 +47,7 @@ export function useSandboxFileNotices() {
       add('error', t('site.sandbox.file.notDownloaded'), t('site.sandbox.file.notDownloadedHelp'))
     },
     opened(file: string, missing: readonly string[]) {
-      const help = file.toLowerCase().endsWith('.zip') ? 'missingInArchive' : 'missingInMarkdown'
+      const help = deckFileFormat(file) === 'zip' ? 'missingInArchive' : 'missingInMarkdown'
       if (missing.length)
         add('warning', t('site.sandbox.file.imagesMissing', { name: shortName(file), count: missing.length }, missing.length), t(`site.sandbox.file.${help}`, { images: list(missing) }, missing.length))
     },

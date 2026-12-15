@@ -1,4 +1,3 @@
-import type { z } from 'zod'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -6,18 +5,7 @@ import { STUDIO_EVENTS, studioEventData } from '../../layers/studio/shared/telem
 import { currentVisit, pageSite, studioEventPayload } from '../../layers/studio/src/utils/page-view'
 import { SLIDE_TEMPLATES } from '../../packages/editor/src/config/editor-reference'
 import { componentEventName, SLIDE_TEMPLATE_KEYS } from '../../packages/editor/src/events'
-
-/** The data properties of a schema, as `event.property: type`, unions and optional values unwrapped. */
-function propertyTypes(schema: z.ZodType, at: string): string[] {
-  const def = (schema as unknown as { _zod: { def: { type: string, options?: z.ZodType[], shape?: Record<string, z.ZodType>, innerType?: z.ZodType } } })._zod.def
-  if (def.type === 'union')
-    return def.options!.flatMap(option => propertyTypes(option, at))
-  if (def.type === 'object')
-    return Object.entries(def.shape!).flatMap(([key, value]) => propertyTypes(value, `${at}.${key}`))
-  if (def.type === 'optional')
-    return propertyTypes(def.innerType!, at)
-  return [`${at}: ${def.type}`]
-}
+import { propertyTypes } from './helpers/event-schemas'
 
 describe('the catalog of the studio events', () => {
   it('takes each data property from a fixed list', () => {

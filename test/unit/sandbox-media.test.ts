@@ -7,7 +7,7 @@ import { effectScope } from 'vue'
 import { ARCHIVE_HEADERS_BYTES, useSandboxMedia } from '../../site/app/composables/useSandboxMedia.ts'
 
 // The store of the images, as a browser keeps it: `full` refuses the writes, `room` those past a number of images, `blocked` everything.
-const store = vi.hoisted(() => ({ kept: new Map<string, Blob>(), full: false, room: Infinity, blocked: false }))
+const store = vi.hoisted(() => ({ kept: new Map<string, Blob>(), full: false, room: Infinity, blocked: false, answers: Promise.resolve() }))
 vi.mock('../../site/app/utils/sandbox-media-store.ts', () => {
   const open = async () => {
     if (store.blocked)
@@ -16,6 +16,7 @@ vi.mock('../../site/app/utils/sandbox-media-store.ts', () => {
   return {
     readSandboxMedia: async (wanted: (name: string) => boolean) => {
       await open()
+      await store.answers
       return { names: new Set(store.kept.keys()), images: new Map([...store.kept].filter(([name]) => wanted(name))) }
     },
     writeSandboxMedia: async (images: ReadonlyMap<string, Blob>) => {
@@ -39,7 +40,7 @@ let persist: ReturnType<typeof vi.fn>
 let revoked: string[]
 
 beforeEach(() => {
-  Object.assign(store, { full: false, room: Infinity, blocked: false })
+  Object.assign(store, { full: false, room: Infinity, blocked: false, answers: Promise.resolve() })
   store.kept.clear()
   stored = new Map()
   decodes = true
@@ -73,7 +74,7 @@ function png(seed: number, bytes = 16) {
 function openPage() {
   const deck = { text: '# Deck\n', writing: true }
   const scope = effectScope()
-  const media = scope.run(() => useSandboxMedia({ text: () => deck.text, writing: () => deck.writing }))!
+  const media = scope.run(() => useSandboxMedia({ pictograms: ['map/map'], text: () => deck.text, writing: () => deck.writing }))!
   const add = async (file: File) => {
     const src = await media.keep(file)
     deck.text += `\n::Image{src="${src}" alt=""}\n::\n`
@@ -85,6 +86,39 @@ const names = () => [...store.kept.keys()]
 const nameOf = (src: string) => src.replace('/media/', '')
 
 describe('the images of the sandbox', () => {
+  it('asks the site for none by a name that the person wrote, and leaves every other source to its own address', () => {
+    const { imageUrl } = openPage().media
+    for (const src of ['vacances.png', '../photos/vacances.png?v=2', '/images/vacances.png', '/vacances.png', '/pictograms/map/vacances.svg', '/pictograms/map/map', 'https:vacances.png', `/media/${'0'.repeat(32)}.png`])
+      expect(imageUrl(src)).toBe(`blob:absent/${src}`)
+    for (const src of ['https://images.example/vacances.png', '//images.example/vacances.png', 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', '/images/placeholder.svg', '/pictograms/map/map.svg', '/pictograms/map/map.svg#artwork-major', ''])
+      expect(imageUrl(src), src).toBeUndefined()
+  })
+
+  it('names those of a text that the browser refuses or does not give in time, and shows one that comes late', async () => {
+    const { deck, add, close } = openPage()
+    const src = await add(png(1))
+    close()
+    store.blocked = true
+    const refused = openPage().media
+    await refused.load()
+    expect(refused.missing(deck.text)).toEqual([src])
+
+    vi.useFakeTimers()
+    let give = () => {}
+    Object.assign(store, { blocked: false, answers: new Promise<void>(resolve => give = resolve) })
+    const slow = openPage()
+    const loading = slow.media.load()
+    await vi.advanceTimersByTimeAsync(4000)
+    await loading
+    vi.useRealTimers()
+    expect([slow.media.missing(deck.text), slow.media.missing('# Deck')]).toEqual([[src], []])
+    // An image added meanwhile stays.
+    const added = await slow.add(png(2))
+    give()
+    await vi.waitFor(() => expect(slow.media.missing(deck.text)).toEqual([]))
+    expect(slow.media.imageUrl(added)).toMatch(/^blob:\d/)
+  })
+
   it('keeps an image under its media name, which its address answers, with the fragment of the source', async () => {
     const { media, add } = openPage()
     const src = await add(png(1))
@@ -92,12 +126,6 @@ describe('the images of the sandbox', () => {
     expect(names()).toEqual([nameOf(src)])
     expect(store.kept.get(nameOf(src))!.type).toBe('image/png')
     expect([src, `${src}?v=2`, `${src}#part`].map(media.imageUrl)).toEqual(['blob:1', 'blob:1', 'blob:1#part'])
-  })
-
-  it('leaves every other source to its own address', async () => {
-    const { media, add } = openPage()
-    const src = await add(png(1))
-    expect([`/media/${'0'.repeat(32)}.png`, '/images/placeholder.svg', `https://example.com${src}`, ''].map(media.imageUrl)).toEqual([undefined, undefined, undefined, undefined])
   })
 
   it('refuses another type, a weight past the limit, another content and an image the browser cannot draw, and keeps nothing', async () => {
@@ -155,7 +183,7 @@ describe('the images of the sandbox', () => {
     expect([first, second].map(media.imageUrl)).not.toContain(undefined)
     store.kept.delete(nameOf(first))
     await media.load()
-    expect([media.imageUrl(first), typeof media.imageUrl(second)]).toEqual([undefined, 'string'])
+    expect([media.imageUrl(first), typeof media.imageUrl(second)]).toEqual([`blob:absent/${first}`, 'string'])
   })
 })
 
@@ -222,7 +250,7 @@ describe('another deck', () => {
       addresses = [first, `/media/${second.name}`, `/media/${third.name}`].map(page.media.imageUrl)
     })
     expect([refused, addresses, names()]).toEqual([undefined, ['blob:1', 'blob:2', 'blob:3'], [second.name, third.name]])
-    expect(page.media.imageUrl(first)).toBeUndefined()
+    expect(page.media.imageUrl(first)).toBe(`blob:absent/${first}`)
     expect(revoked).toEqual(['blob:1'])
   })
 
@@ -293,7 +321,7 @@ describe('another deck', () => {
     stored.set('vignettes:sandbox:deck', `![](${second})`)
     expect(await replace(page, [])).toBeUndefined()
     expect(names()).toEqual([nameOf(second)])
-    expect(page.media.imageUrl(first)).toBeUndefined()
+    expect(page.media.imageUrl(first)).toBe(`blob:absent/${first}`)
   })
 
   it('waits for the image being kept, which the text does not cite yet', async () => {

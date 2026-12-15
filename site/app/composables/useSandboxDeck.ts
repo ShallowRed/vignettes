@@ -304,13 +304,14 @@ export function usePresentedSandboxDeck(example: string) {
 
   // The last number the editor gave.
   let announced = 0
+  /** The browser refused to keep the text of the editor, which no other page can read. */
+  const refused = () => announced > storedRevision()
   let opening = true
   let answered: (() => void) | undefined
   function compare() {
-    const refused = announced > storedRevision()
     // A refusal that comes later stays off the slides: the page says it once the person loads the new text.
-    older.value = (opening || older.value) && refused
-    changed.value = !older.value && text.value !== undefined && (refused || kept() !== text.value)
+    older.value = (opening || older.value) && refused()
+    changed.value = !older.value && text.value !== undefined && (refused() || kept() !== text.value)
   }
 
   let channel: ReturnType<typeof openChannel>
@@ -361,5 +362,27 @@ export function usePresentedSandboxDeck(example: string) {
     }
   })
 
-  return { text, older, changed, open, askEditor }
+  return {
+    text,
+    older,
+    changed,
+    open,
+    askEditor,
+    refused,
+    /** Whether an open editor holds a text that the browser refused to keep. A closed one took its text away. */
+    holdsBack: async () => {
+      if (refused() && !await askEditor()) {
+        announced = 0
+        compare()
+      }
+      return refused()
+    },
+    /** The text the browser keeps now. */
+    kept,
+    /** Reads it in the place of the one on the page. */
+    read: () => {
+      text.value = kept()
+      compare()
+    },
+  }
 }

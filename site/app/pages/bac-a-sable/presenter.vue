@@ -2,14 +2,13 @@
 import type { EditorIssue } from '@vignettes/editor/editor-issues'
 import type { PresentationData } from '@vignettes/nuxt/types'
 import type { RevealApi } from 'reveal.js'
+import { PICTOGRAMS } from '#build/pictograms'
 import { blockingProblems, checkDeck } from '@vignettes/core/deck'
-import { deckMessages, inSpeakerViewFrame, PRINT_PDF_QUERY, printsDecks } from '@vignettes/core/render'
+import { deckMessages, inPrintView, inSpeakerViewFrame, printsDecks } from '@vignettes/core/render'
 import { labelRevealArrows } from '@vignettes/editor/reveal-arrows'
-import { DECK_IMAGE_URL } from '@vignettes/nuxt/injection-keys'
+import { DECK_IMAGE_URL, KNOWN_THEMES_ONLY } from '@vignettes/nuxt/injection-keys'
 import { buildPresentationData } from '@vignettes/nuxt/presentation-data'
 import { usePresentedSandboxDeck } from '../../composables/useSandboxDeck'
-import exampleEn from '../../sandbox/example.en.md?raw'
-import exampleFr from '../../sandbox/exemple.fr.md?raw'
 
 /**
  * The deck of the sandbox in full page, with the commands of a deck: the
@@ -24,17 +23,22 @@ definePageMeta({
   header: false,
   footer: false,
   layout: false,
+  // Through `trackPresentation`: the page shows a presentation several times.
+  sendsItsView: true,
   i18n: { paths: { fr: '/bac-a-sable/presenter', en: '/playground/presenter' } },
 })
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
 
-const deck = usePresentedSandboxDeck(locale.value === 'fr' ? exampleFr : exampleEn)
+const deck = usePresentedSandboxDeck(sandboxExample(locale.value))
 const { text, older, changed } = deck
-const media = useSandboxMedia({ text: () => text.value ?? '', writing: () => false })
+const media = useSandboxMedia({ pictograms: PICTOGRAMS, text: () => text.value ?? '', writing: () => false })
 provide(DECK_IMAGE_URL, media.imageUrl)
+provide(KNOWN_THEMES_ONLY, true)
 const { load: loadIcons } = useSandboxIcons()
+const { track, trackPresentation } = useSandboxEvent()
+const toast = useToast()
 
 const printView = ref(false)
 /** The editor held a later text when the print view opened. */
@@ -46,25 +50,40 @@ const hash = ref('')
 
 const data = shallowRef<PresentationData>()
 const failed = ref(false)
-onMounted(async () => {
-  // A generated page has no query until Nuxt has hydrated it.
-  await new Promise<void>(resolve => onNuxtReady(resolve))
-  const { search } = window.location
-  hash.value = window.location.hash
-  printView.value = new RegExp(PRINT_PDF_QUERY, 'i').test(search)
-  speakerViewFrame.value = inSpeakerViewFrame(search)
-  const settled = deck.open({ settled: printView.value })
-  await Promise.all([loadIcons(), media.load(), printView.value && settled])
-  printOlder.value = printView.value && older.value
+/** Grows when the page reads the deck again: the presentation starts over with it. */
+const reading = ref(0)
+/** Parses the text of the page, for the presentation to show it. */
+async function show() {
   try {
     const parsed = await buildPresentationData(text.value!)
     // A deck without a language takes that of the page, for its typography and the names of its commands.
     data.value = { ...parsed, metadata: { ...parsed.metadata, lang: parsed.metadata.lang ?? locale.value } }
+    failed.value = false
+    reading.value++
   }
   catch (error) {
     console.error('[sandbox] the deck cannot be read', error)
     failed.value = true
   }
+}
+
+// The mark of the veil shows after a second: that of the presentation goes on at once when the page has waited as long.
+const opened = import.meta.client ? performance.now() : 0
+const veilDelay = ref<string>()
+onMounted(async () => {
+  // A generated page has no query until Nuxt has hydrated it.
+  await new Promise<void>(resolve => onNuxtReady(resolve))
+  const { search } = window.location
+  hash.value = window.location.hash
+  printView.value = inPrintView(search)
+  speakerViewFrame.value = inSpeakerViewFrame(search)
+  trackPresentation(speakerViewFrame.value)
+  const settled = deck.open({ settled: printView.value })
+  await Promise.all([loadIcons(), media.load(), printView.value && settled])
+  printOlder.value = printView.value && older.value
+  if (performance.now() - opened > 1000)
+    veilDelay.value = '0s'
+  await show()
 })
 
 // The PDF takes the title of the page for its name.
@@ -77,16 +96,21 @@ useHead({ titleTemplate: '%s' })
 
 /** The slide on screen (`h/v`), none until the deck shows. */
 const slide = ref<string>()
-const editHref = computed(() => `${localePath('bac-a-sable')}${slide.value ? `?slide=${slide.value}` : ''}`)
+/** That slide in the text of the editor, none when the text changed too much to tell, or when this page cannot read it. */
+const slideToEdit = () => slide.value && !deck.refused() ? slideInText(slide.value, text.value!, deck.kept()) : undefined
+const editorAt = (target?: string) => `${localePath('bac-a-sable')}${target ? `#/${target}` : ''}`
+// A click finds the slide in the text of that moment.
+const editHref = computed(() => editorAt(changed.value || older.value ? undefined : slide.value))
 
 /** Goes back to the tab of the editor at this slide, or opens the editor here when no tab has it. */
 async function edit() {
-  if (await deck.askEditor(slide.value)) {
+  const target = slideToEdit()
+  if (await deck.askEditor(target)) {
     // A browser closes the tab that a link of the editor opened, and shows the editor again; it keeps any other.
     window.close()
     await new Promise(resolve => setTimeout(resolve, 200))
   }
-  window.location.href = editHref.value
+  window.location.href = editorAt(target)
 }
 function onEditClick(event: MouseEvent) {
   if (event.metaKey || event.ctrlKey || event.shiftKey)
@@ -95,12 +119,9 @@ function onEditClick(event: MouseEvent) {
   edit()
 }
 
+const presentation = useTemplateRef<{ exportDeck: (format: 'pdf' | 'pptx') => Promise<void> }>('presentation')
 const instance = shallowRef<RevealApi>()
-// The notice leaves its room to the slides, which Reveal scales on a window resize alone.
-watch(older, async () => {
-  await nextTick()
-  instance.value?.layout()
-})
+let shown: (() => void) | undefined
 function onReady(reveal: RevealApi) {
   instance.value = reveal
   labelRevealArrows(reveal, t)
@@ -112,26 +133,14 @@ function onReady(reveal: RevealApi) {
   reveal.on('slidechanged', follow)
   if (!speakerViewFrame.value)
     reveal.addKeyBinding({ keyCode: 69, key: 'E', description: t('site.sandbox.presenter.editSlide') }, edit)
+  shown?.()
 }
 const reload = () => window.location.reload()
-
-const warning = useTemplateRef<{ confirm: (format: 'pdf' | 'pptx') => Promise<boolean> }>('warning')
-const warningOpen = ref(false)
-const errors = shallowRef<Pick<EditorIssue, 'line' | 'short' | 'message'>[]>([])
-// The sentences of the editor come with the code of its source: the page loads
-// them for a deck that holds errors alone, and gives the lines until it has them.
-watch(data, async () => {
-  const found = blockingProblems(checkDeck(text.value!))
-  if (!found.length)
-    return
-  errors.value = found.map(({ line }) => ({ line, short: t('site.sandbox.export.line', { line }), message: '' }))
-  const { editorIssues } = await import('@vignettes/editor/editor-issues')
-  errors.value = editorIssues(text.value!, { overflow: null, brokenImages: [], frontmatter: [], unknown: [], deck: found, rendering: [] }, t, locale.value, () => undefined)
-})
-const confirmExport = (format: 'pdf' | 'pptx') => warning.value!.confirm(format)
-
-// Reveal reads the keys of the whole page: those typed in the warning stay there.
-const config = computed(() => ({ ...data.value?.metadata.reveal, keyboardCondition: () => !warningOpen.value }))
+/** Counts an export that the browser can make: elsewhere, the print view names the browsers that export. */
+function onExported(format: 'pdf' | 'pptx') {
+  if (format === 'pptx' || printsDecks(navigator.userAgent))
+    track('sandbox-exported', { format })
+}
 
 /** What the page says in place of the deck, when it shows none. */
 const stopped = computed(() => {
@@ -139,19 +148,107 @@ const stopped = computed(() => {
   if (printView.value && !printsDecks(navigator.userAgent))
     return { icon: 'i-lucide-printer', title: deckMessages(locale.value).printUnsupported, description: t('site.sandbox.presenter.printElsewhere') }
   if (printOlder.value)
-    return { icon: 'i-lucide-triangle-alert', title: t('site.sandbox.presenter.printOlder'), description: t('site.sandbox.presenter.printOlderHelp') }
+    return { icon: 'i-lucide-triangle-alert', title: t('site.sandbox.presenter.exportOlder'), description: t('site.sandbox.presenter.exportOlderHelp') }
   if (failed.value)
     return { icon: 'i-lucide-triangle-alert', title: t('site.sandbox.presenter.failed'), description: t('site.sandbox.presenter.failedHelp') }
   if (data.value && !data.value.slides.length)
     return { icon: 'i-lucide-presentation', title: t('site.sandbox.presenter.empty'), description: t('site.sandbox.presenter.emptyHelp') }
   return undefined
 })
+
+const warning = useTemplateRef<{ confirm: (format: 'pdf' | 'pptx') => Promise<boolean> }>('warning')
+const warningOpen = ref(false)
+const errors = shallowRef<Pick<EditorIssue, 'line' | 'short' | 'message'>[]>([])
+// The sentences of the editor come with the code of its source: the page loads
+// them for a deck that holds errors alone, and gives the lines until it has them.
+watch(data, async (judged) => {
+  const raw = text.value!
+  const found = blockingProblems(checkDeck(raw))
+  errors.value = found.map(({ line }) => ({ line, short: t('site.sandbox.export.line', { line }), message: '' }))
+  if (!found.length)
+    return
+  const { editorIssues } = await import('@vignettes/editor/editor-issues')
+  if (data.value === judged)
+    errors.value = editorIssues(raw, { overflow: null, brokenImages: [], frontmatter: [], unknown: [], deck: found, rendering: [] }, t, locale.value, () => undefined)
+})
+
+const missing = computed(() => data.value ? media.missing(text.value!) : [])
+const missingClosed = ref(false)
+const missingNotice = computed(() => ({
+  title: t('site.sandbox.presenter.imagesMissing', { count: missing.value.length }, missing.value.length),
+  description: t('site.sandbox.presenter.imagesMissingHelp', missing.value.length),
+}))
+/** What the person confirms before an export: the errors of the deck, and the images it shows without. */
+const reservations = computed(() => missing.value.length
+  ? [...errors.value, { line: 0, short: missingNotice.value.title, message: missingNotice.value.description }]
+  : errors.value)
+
+/** Says why no export leaves while the browser refuses the text of the editor, and tells whether it does. */
+async function refusesExport(): Promise<boolean> {
+  if (!await deck.holdsBack())
+    return false
+  toast.add({ id: 'export-older', title: t('site.sandbox.presenter.exportOlder'), description: t('site.sandbox.presenter.exportOlderHelp'), icon: 'i-lucide-triangle-alert', color: 'warning', duration: 0 })
+  return true
+}
+
+/**
+ * An export holds the last text that the editor saved, and the person confirms
+ * its errors. The print view reads the text when it loads; the PowerPoint file
+ * takes the slides on the page, which starts over with that text first.
+ */
+let starting = false
+async function confirmExport(format: 'pdf' | 'pptx'): Promise<boolean> {
+  if (starting || await refusesExport())
+    return false
+  if (deck.kept() === text.value) {
+    if (!await warning.value!.confirm(format) || await refusesExport())
+      return false
+    // The person may have gone back to the editor before the answer.
+    if (deck.kept() === text.value)
+      return true
+  }
+  starting = true
+  deck.read()
+  await media.load()
+  const ready = new Promise<void>(resolve => shown = resolve)
+  await show()
+  if (!stopped.value)
+    await ready
+  starting = false
+  presentation.value?.exportDeck(format)
+  return false
+}
+
+// Reveal reads the keys of the whole page: those typed in the warning stay there.
+const config = computed(() => ({ ...data.value?.metadata.reveal, keyboardCondition: () => !warningOpen.value }))
+
+/** The one notice over the slides: the older text first, then the images. */
+const notice = computed(() => {
+  if (stopped.value || speakerViewFrame.value || printView.value || !data.value)
+    return undefined
+  if (older.value) {
+    return {
+      title: t('site.sandbox.presenter.older'),
+      actions: [{ label: t('site.sandbox.presenter.openEditor'), icon: 'i-lucide-pencil', color: 'neutral' as const, variant: 'outline' as const, onClick: edit }],
+      close: (): void => {
+        older.value = false
+      },
+    }
+  }
+  return missing.value.length && !missingClosed.value ? { title: missingNotice.value.title, actions: undefined, close: (): void => void (missingClosed.value = true) } : undefined
+})
+// The notice leaves its room to the slides, which Reveal scales on a window resize alone.
+watch(notice, async () => {
+  await nextTick()
+  instance.value?.layout()
+})
 </script>
 
 <template>
   <div
     class="sandbox-presenter"
-    :class="{ 'sandbox-presenter--stopped': stopped, 'sandbox-presenter--noticed': older && !stopped && !speakerViewFrame }"
+    :class="{ 'sandbox-presenter--stopped': stopped, 'sandbox-presenter--noticed': notice }"
+    :style="{ '--deck-veil-delay': veilDelay }"
   >
     <UEmpty
       v-if="stopped"
@@ -165,19 +262,21 @@ const stopped = computed(() => {
     />
     <template v-else-if="data">
       <UAlert
-        v-if="older && !speakerViewFrame"
+        v-if="notice"
         color="warning"
         variant="soft"
         icon="i-lucide-triangle-alert"
-        :title="t('site.sandbox.presenter.older')"
-        :actions="[{ label: t('site.sandbox.presenter.openEditor'), icon: 'i-lucide-pencil', color: 'neutral', variant: 'outline', onClick: edit }]"
+        :title="notice.title"
+        :actions="notice.actions"
         close
         orientation="horizontal"
         :ui="{ wrapper: 'max-md:basis-3/4', title: 'text-highlighted' }"
         class="sandbox-presenter__notice rounded-none max-md:flex-wrap"
-        @update:open="older = false"
+        @update:open="notice.close()"
       />
       <RevealPresentation
+        ref="presentation"
+        :key="reading"
         :theme="data.metadata.theme"
         :config="config"
         :lang="data.metadata.lang"
@@ -186,6 +285,7 @@ const stopped = computed(() => {
         :confirm-export="confirmExport"
         :copies-link="false"
         @ready="onReady"
+        @exported="onExported"
       >
         <RevealSlides :presentation-data="data" />
         <template #controls-before>
@@ -219,20 +319,20 @@ const stopped = computed(() => {
       <SandboxExportWarning
         ref="warning"
         v-model:open="warningOpen"
-        :errors="errors"
+        :errors="reservations"
       />
     </template>
-    <span
+    <DeckVeil
       v-else
-      class="sr-only"
-      role="status"
-    >{{ deckMessages(locale).loading }}</span>
+      :label="deckMessages(locale).loading"
+    />
   </div>
 </template>
 
 <style scoped>
 /* The surface of the veil of a deck, which follows. */
 .sandbox-presenter {
+  position: relative;
   height: 100vh;
   overflow: hidden;
   background: #fff;

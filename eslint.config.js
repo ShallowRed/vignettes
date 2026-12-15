@@ -32,9 +32,9 @@ const SDK_HOME = ['layers/studio/sentry.*.config.ts']
 const UMAMI_SENDER = {
   group: ['**/page-view', '**/page-view.ts'],
   importNames: ['sendToUmami'],
-  message: 'Send an event to Umami through track() of layers/studio/src/composables/useStudioEvent.ts, declared in layers/studio/shared/telemetry/events.ts.',
+  message: 'Send an event to Umami through track() of layers/studio/src/composables/useStudioEvent.ts, declared in layers/studio/shared/telemetry/events.ts, or, from the sandbox of the site, through track() of site/app/composables/useSandboxEvent.ts, declared in site/app/utils/sandbox-events.ts.',
 }
-const UMAMI_SENDER_HOME = ['layers/studio/src/composables/useStudioEvent.ts', 'site/app/plugins/page-views.client.ts']
+const UMAMI_SENDER_HOME = ['layers/studio/src/composables/useStudioEvent.ts', 'site/app/plugins/page-views.client.ts', 'site/app/composables/useSandboxEvent.ts']
 
 const STRUCTURED_YJS_BINDING = {
   name: withSubpaths(['@tiptap/extension-collaboration', '@tiptap/y-tiptap', 'y-prosemirror']),

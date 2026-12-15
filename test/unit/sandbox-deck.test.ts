@@ -437,6 +437,23 @@ describe('the page that presents the deck', () => {
     expect(state(page)).toEqual([EXAMPLE, false, true])
   })
 
+  it('reads the text kept in the place of its own, and waits for one the browser refused as long as its editor is open', async () => {
+    const tab = await openTab()
+    tab.text.value = '# One\n'
+    const page = await present()
+    tab.text.value = '# Two\n'
+    expect([page.kept(), await page.holdsBack()]).toEqual(['# Two\n', false])
+    page.read()
+    expect(state(page)).toEqual(['# Two\n', false, false])
+    full = true
+    tab.text.value = '# Three\n'
+    expect([page.kept(), await page.holdsBack()]).toEqual(['# Two\n', true])
+    tab.close()
+    const asked = page.holdsBack()
+    await vi.advanceTimersByTimeAsync(500)
+    expect([await asked, ...state(page)]).toEqual([false, '# Two\n', false, false])
+  })
+
   it('finds the editor that writes, and opens its slide there', async () => {
     const page = await (async () => {
       const opening = present()

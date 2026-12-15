@@ -21,6 +21,7 @@ const emit = defineEmits<{ open: [file: File], download: [], restart: [] }>()
 const { t } = useI18n()
 const localePath = useLocalePath()
 const { header } = useAppConfig()
+const { track } = useSandboxEvent()
 
 const fileInput = useTemplateRef('fileInput')
 function onFileChosen(event: Event) {
@@ -40,7 +41,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
   [{ label: t('site.sandbox.restart'), icon: 'i-lucide-rotate-ccw', disabled: !props.writable || props.restarted, onSelect: () => emit('restart') }],
   [
     { label: t('site.documentation'), icon: 'i-lucide-book-open', to: localePath('/docs'), target: '_blank' },
-    { label: t('site.sandbox.contact'), icon: 'i-lucide-mail', to: `mailto:${contactEmail}?subject=${encodeURIComponent(t('site.sandbox.contactSubject'))}` },
+    { label: t('site.sandbox.contact'), icon: 'i-lucide-mail', to: `mailto:${contactEmail}?subject=${encodeURIComponent(t('site.sandbox.contactSubject'))}`, onSelect: () => track('contact-opened', {}) },
   ],
 ])
 </script>

@@ -8,10 +8,8 @@ import { MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES } from '@vignettes/core/deck'
 import { docsAddress } from '@vignettes/editor/editor-reference'
 import { useImageInput } from '@vignettes/editor/image-input'
 import { imageRefusal } from '@vignettes/editor/image-refusal'
-import { DECK_IMAGE_URL } from '@vignettes/nuxt/injection-keys'
-import { isDeckFile } from '../../composables/useSandboxArchive'
-import exampleEn from '../../sandbox/example.en.md?raw'
-import exampleFr from '../../sandbox/exemple.fr.md?raw'
+import { DECK_IMAGE_URL, KNOWN_THEMES_ONLY } from '@vignettes/nuxt/injection-keys'
+import { deckFileFormat, isDeckFile } from '../../composables/useSandboxArchive'
 
 /**
  * The sandbox: a person writes a deck without an account, in the editor of the
@@ -32,28 +30,32 @@ definePageMeta({
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
-const route = useRoute()
 useSeo({
   title: () => t('site.sandbox.title'),
   description: () => t('site.sandbox.description'),
   type: 'website',
 })
 
-const example = locale.value === 'fr' ? exampleFr : exampleEn
+const example = sandboxExample(locale.value)
 const deck = useSandboxDeck(example)
 const { text, mode, unsaved, blocked, replacement, open, takeOver, writing } = deck
-const media = useSandboxMedia({ text: () => text.value, writing })
+const media = useSandboxMedia({ pictograms: PICTOGRAMS, text: () => text.value, writing })
 provide(DECK_IMAGE_URL, media.imageUrl)
+provide(KNOWN_THEMES_ONLY, true)
 const archive = useSandboxArchive({ deck, media, untitled: t('site.sandbox.untitled') })
 const notices = useSandboxFileNotices()
+const { track } = useSandboxEvent()
 const { load: loadIcons } = useSandboxIcons()
 
 const editor = useTemplateRef<{ view?: EditorView, openSlide: (slide: string) => void }>('editor')
 const ready = ref(false)
+// The slide that the presentation showed, in the fragment of the address, which no server receives.
+const shownSlide = ref<string>()
 onMounted(async () => {
-  // A generated page has no query, which may name a slide, until Nuxt has hydrated it.
+  // A generated page has no fragment until Nuxt has hydrated it.
   const hydrated = new Promise<void>(resolve => onNuxtReady(resolve))
   await Promise.all([loadIcons(), open(media.follow, slide => editor.value?.openSlide(slide)), media.load(), hydrated])
+  shownSlide.value = /^#\/(\d+\/\d+)$/.exec(window.location.hash)?.[1]
   ready.value = true
   archive.prepare()
 })
@@ -66,7 +68,6 @@ const fragmentSteps = useSandboxPreference('fragment-steps', false)
 
 // Declared here: the editor configures its source again when one of these functions changes.
 const pictograms = async () => PICTOGRAMS
-function track() {}
 const docsUrl = (docs?: string) => docsAddress(docs, `${window.location.origin}/{lang}/docs`, locale.value)
 
 const writable = computed(() => mode.value === 'writer')
@@ -92,6 +93,7 @@ const { inputHandlers, insertImages } = useImageInput({
   }),
   // The editor closes when another deck takes the place of this one.
   notInserted: file => ({ title: t('site.sandbox.image.notAdded', { name: file.name }), description: readerReason() }),
+  inserted: via => track('editor-inserted', { kind: 'image', source: 'file', via }),
 })
 function addChosenImages(files: File[], gesture: ImageGesture) {
   if (editor.value?.view && editable.value)
@@ -103,7 +105,15 @@ const next = shallowRef<{ file?: File }>({})
 const confirming = ref(false)
 const downloaded = ref<string>()
 /** The deck on the page is an example, in either language, and holds nothing of the person. */
-const untouched = computed(() => [exampleFr, exampleEn].includes(text.value) && !unsaved.value && media.empty() && !deck.origin())
+const untouched = computed(() => isSandboxExample(text.value) && !unsaved.value && media.empty() && !deck.origin())
+
+// The text is in this tab alone.
+function beforeUnload(event: BeforeUnloadEvent) {
+  if (unsaved.value || (blocked.value && !untouched.value))
+    event.preventDefault()
+}
+onMounted(() => window.addEventListener('beforeunload', beforeUnload))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
 
 function askToReplace(file?: File) {
   // Another tab may take the writing while the file chooser is open.
@@ -124,6 +134,7 @@ async function download() {
   try {
     const result = await archive.download()
     notices.downloaded(result)
+    track('sandbox-downloaded', { format: deckFileFormat(result.name) })
     return result.name
   }
   catch (error) {
@@ -137,10 +148,13 @@ async function replace() {
   notices.clear()
   try {
     const result = file ? await archive.open(file) : await archive.restart(example)
-    if (result && 'problem' in result)
+    if (result && 'problem' in result) {
       notices.refused(result, file?.name)
-    else if (result && file)
+    }
+    else if (result && file) {
       notices.opened(file.name, result.missing)
+      track('sandbox-opened', { format: deckFileFormat(file.name) })
+    }
   }
   catch (error) {
     console.error('[sandbox] replacement failed', error)
@@ -190,7 +204,7 @@ const downloadHere = computed<ButtonProps>(() => ({ label: t('site.sandbox.downl
       :input-handlers="inputHandlers"
       :docs-url="docsUrl"
       :pictograms="pictograms"
-      :initial-slide="replacement === 0 && typeof route.query.slide === 'string' ? route.query.slide : undefined"
+      :initial-slide="replacement === 0 ? shownSlide : undefined"
       layout-storage="local"
       :track="track"
       @upload-images="addChosenImages"

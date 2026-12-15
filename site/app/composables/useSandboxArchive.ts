@@ -23,6 +23,11 @@ export function isDeckFile({ name }: { name: string }): boolean {
   return DECK_FILE_EXTENSIONS.some(extension => name.toLowerCase().endsWith(extension))
 }
 
+/** The format of a deck file, by its name: the archive of a deck, or its text. */
+export function deckFileFormat(name: string): 'md' | 'zip' {
+  return name.toLowerCase().endsWith('.zip') ? 'zip' : 'md'
+}
+
 interface SandboxArchiveOptions {
   deck: Pick<ReturnType<typeof useSandboxDeck>, 'text' | 'origin' | 'replace'>
   media: Pick<ReturnType<typeof useSandboxMedia>, 'read' | 'holds' | 'replaceWith'>
@@ -90,7 +95,7 @@ export function useSandboxArchive({ deck, media, untitled }: SandboxArchiveOptio
   async function read(file: File): Promise<NextDeck | SandboxFileProblem> {
     if (!isDeckFile(file))
       return { problem: 'file-type' }
-    const zipped = file.name.toLowerCase().endsWith('.zip')
+    const zipped = deckFileFormat(file.name) === 'zip'
     if (file.size > (zipped ? MAX_ARCHIVE_BYTES : MAX_ARCHIVE_DECK_BYTES))
       return { problem: zipped ? 'archive-too-large' : 'deck-too-long' }
     const content = await file.arrayBuffer().catch(() => undefined)

@@ -879,6 +879,9 @@ importers:
       reveal.js:
         specifier: 'catalog:'
         version: 5.2.1
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@gouvfr/dsfr':
         specifier: 'catalog:'

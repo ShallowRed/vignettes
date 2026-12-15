@@ -61,13 +61,14 @@ const storedDeck = (page: Page) => page.evaluate(() => localStorage.getItem('vig
 /** Opens the sandbox once its preview has drawn the deck, on `deck` when the browser is to keep one already. */
 async function openSandbox(page: Page, { path = FRENCH, deck }: { path?: string, deck?: string } = {}) {
   // The presentation and its speaker view open in pages of their own.
-  await interceptPageViews(page.context())
+  const sent = await interceptPageViews(page.context())
   if (deck !== undefined) {
     await page.goto('/robots.txt')
     await page.evaluate(text => localStorage.setItem('vignettes:sandbox:deck', text), deck)
   }
   await page.goto(path)
   await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  return sent
 }
 
 /** Types at the end of the deck. */
@@ -304,6 +305,13 @@ test('a deck the browser does not keep stays in the editor, with a notice', asyn
   await typeAtEnd(page, 'Une ligne de plus')
   await expect(page.getByText('Ce navigateur n\'a pas enregistré')).toBeVisible()
   await expect(page.getByText('Cette présentation est enregistrée')).toHaveCount(0)
+  await expect(source(page)).toContainText('Une ligne de plus')
+  // The browser asks before the tab takes this text away.
+  const leaving = page.waitForEvent('dialog')
+  page.reload().catch(() => {})
+  const question = await leaving
+  expect(question.type()).toBe('beforeunload')
+  await question.dismiss()
   await expect(source(page)).toContainText('Une ligne de plus')
   const file = await downloadBy(page, page.getByRole('button', { name: 'Télécharger', exact: true }))
   expect([file.name, Buffer.from(file.bytes).toString()]).toEqual(['la-randonnee-de-lequipe.md', `${EXAMPLE}Une ligne de plus`])
@@ -736,7 +744,8 @@ test('the archive downloaded before « Recommencer » puts the deck back with it
   await drawn(page, 'data')
   await expect.poll(() => keptImages(page)).toEqual([SVG_SOURCE])
   expect(await readDeckArchive((await downloadByMenu(page)).bytes)).toMatchObject({ slug: 'presentation', description: { format: 1 } })
-  expect(faults.filter(fault => !fault.includes('404'))).toEqual([])
+  // The browser asks no one for the image the page has not.
+  expect(new Set(faults)).toEqual(new Set(['Not allowed to load local resource: blob:absent/photos/plage.jpg']))
 })
 
 test('a file opens at once in the place of an untouched example, and after a confirmation once something of the person is there', async ({ page }) => {
@@ -942,6 +951,26 @@ test('a deck downloaded without an image that the browser lost says so', async (
   await expect(notice(page, 'Une image manque dans « presentation.md »')).toContainText(PNG_SOURCE)
 })
 
+test('a download and an opening that fail say so, and leave the deck', async ({ page }) => {
+  const sent = await openSandbox(page, { deck: '# Un\n' })
+  await page.evaluate(() => {
+    URL.createObjectURL = () => {
+      throw new Error('no address')
+    }
+    Object.defineProperty(File.prototype, 'size', {
+      get() {
+        throw new Error('no size')
+      },
+    })
+  })
+  await menu(page).click()
+  await page.getByRole('menuitem', { name: 'Télécharger' }).click()
+  await expect(notice(page, 'La présentation n\'a pas été téléchargée')).toContainText('copiez le texte')
+  await openDeck(page, 'autre.md', '# Autre\n')
+  await expect(notice(page, '« autre.md » n\'a pas été ouvert')).toContainText('Une erreur inattendue s\'est produite. Votre présentation n\'a pas changé.')
+  expect([await storedDeck(page), sent.filter(({ payload }) => payload.name)]).toEqual(['# Un\n', []])
+})
+
 test('a deck file dropped on the text, the slide or the header opens after the same confirmation', async ({ page }, testInfo) => {
   await openSandbox(page, { deck: `${EXAMPLE}Ma ligne` })
   const file = testInfo.outputPath('notes.md')
@@ -967,8 +996,8 @@ test('an icon outside Remix in a deck of an unknown theme draws nothing and is r
   await expect(slide(page)).toContainText('Material')
   await expect(slide(page).locator('p svg')).toHaveCount(1)
   await expect(page.getByRole('list', { name: 'Problèmes dans le texte' })).toContainText('icône « mdi:home » hors du thème')
-  // The stylesheet of the theme, which the site does not hold.
-  expect(faults).toEqual([expect.stringContaining('404')])
+  // The page asks the site for no stylesheet of a theme it does not hold.
+  expect(faults).toEqual([])
 })
 
 test('a code block of each language takes the classes of its roles', async ({ page }) => {
@@ -1022,6 +1051,36 @@ test('entering or leaving the sandbox loads a new document', async ({ page }) =>
   await expect(policy).toHaveCount(1)
 })
 
+test('the header, the landing page and the first tutorial lead to the sandbox, and load nothing of it', async ({ page, baseURL }) => {
+  await interceptPageViews(page)
+  const loaded: Promise<string>[] = []
+  page.on('response', response => response.url().startsWith(`${baseURL}/_nuxt/`) && loaded.push(response.text().catch(() => '')))
+  const banner = page.getByRole('banner')
+  const tutorial = '/fr/docs/getting-started/first-presentation'
+  for (const [path, link] of [
+    ['/fr', () => banner.getByRole('link', { name: 'Bac à sable' })],
+    ['/fr', () => page.getByRole('main').getByRole('link', { name: 'Essayer' })],
+    [tutorial, () => page.getByRole('main').getByRole('link', { name: 'bac à sable', exact: true })],
+  ] as const) {
+    await page.goto(path)
+    await expect(link()).toBeInViewport()
+    await page.waitForLoadState('networkidle')
+    expect((await Promise.all(loaded.splice(0))).filter(text => text.includes('vignettes:sandbox')), path).toEqual([])
+    await link().click()
+    await expect(source(page)).toContainText('La randonnée')
+    await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1)
+    await page.waitForLoadState('networkidle')
+    loaded.length = 0
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/en')
+  await expect(banner.getByRole('link', { name: 'Playground' })).toBeHidden()
+  await banner.getByRole('button', { name: /menu/i }).click()
+  await page.getByRole('dialog').getByRole('link', { name: 'Playground' }).click()
+  await expect(source(page)).toContainText('The team hike')
+})
+
 /** Opens the presentation from the editor. */
 async function present(page: Page) {
   const opened = page.context().waitForEvent('page')
@@ -1071,10 +1130,34 @@ test('« Présenter » opens the slide under the caret with the last key typed, 
   expect(faults).toEqual([])
 })
 
+test('« Modifier » finds the slide in a text that gained one before it, and leaves the caret when the slide left', async ({ page }) => {
+  await openSandbox(page, { deck: '# Un\n\n---\n\n### Deux\n\nTexte\n\n---\n\n### Trois\n' })
+  for (const [change, shown, line] of [
+    ['# Avant\n\n---\n\n', 'Deux', 'Deux'],
+    ['x', 'Avant', undefined],
+  ] as const) {
+    await page.locator('.cm-line', { hasText: shown }).click()
+    await expect(slide(page)).toContainText(shown)
+    const presentation = await present(page)
+    await expect(slide(presentation)).toContainText(shown)
+    await source(page).click()
+    await page.keyboard.press('ControlOrMeta+Home')
+    await page.keyboard.type(change)
+    await expect(presentation.getByRole('button', { name: 'Recharger la présentation', includeHidden: true })).toBeAttached()
+    const closed = presentation.waitForEvent('close')
+    await presentation.keyboard.press('e').catch(() => {})
+    await closed
+    if (line)
+      await expect(page.locator('.cm-activeLine + .cm-line')).toContainText(line)
+    else
+      await expect(page.locator('.cm-activeLine')).toHaveText('x# Avant')
+  }
+})
+
 test('without an open editor, « Modifier » opens it in the same tab at the slide on screen', async ({ page }) => {
   await openSandbox(page, { path: `${PRESENTER}#/2` })
   await page.keyboard.press('e')
-  await expect(page).toHaveURL(`${FRENCH}?slide=2/0`)
+  await expect(page).toHaveURL(`${FRENCH}#/2/0`)
   await expect(notice(page, 'Ouvert sur la diapositive 3 sur 6')).toBeVisible()
   await expect(readOnly(page)).toHaveCount(0)
   expect(faults).toEqual([])
@@ -1173,10 +1256,19 @@ test('a text the browser refused to keep is told in the presentation, and not pr
   await expect(olderText(presentation)).toBeVisible()
   await expect(presentation.locator('.slides')).toContainText('Gardée')
   await expect(presentation.locator('.slides')).not.toContainText('Refusée')
-  await (await command(presentation, 'Imprimer ou exporter en PDF')).click()
-  await expect(presentation.getByText('Le PDF contiendrait un texte plus ancien')).toBeVisible()
+  const files: string[] = []
+  presentation.on('download', file => files.push(file.suggestedFilename()))
+  for (const name of ['Exporter en PowerPoint', 'Imprimer ou exporter en PDF']) {
+    await (await command(presentation, name)).click()
+    await expect(notice(presentation, 'n\'a pas enregistré vos dernières modifications')).toContainText('Le fichier contiendrait un texte plus ancien')
+    await notice(presentation, 'n\'a pas enregistré').getByRole('button', { name: 'Fermer' }).click()
+    await expect(notice(presentation, 'n\'a pas enregistré')).toHaveCount(0)
+  }
+  // The print view of an address kept, or opened by hand.
+  await presentation.goto(`${PRESENTER}?print-pdf`)
+  await expect(presentation.getByText('Le fichier contiendrait un texte plus ancien')).toBeVisible()
   await presentation.waitForTimeout(1000)
-  expect(await printed(presentation)).toBe(false)
+  expect([await printed(presentation), files]).toEqual([false, []])
   await presentation.getByRole('link', { name: 'Revenir à la présentation' }).click()
   await expect(olderText(presentation)).toBeVisible()
   await presentation.getByRole('button', { name: 'Fermer' }).click()
@@ -1214,6 +1306,64 @@ test('an export names the errors of the deck and waits for the confirmation', as
   expect(faults).toEqual([])
 })
 
+for (const [format, commandName] of [['pdf', 'Imprimer ou exporter en PDF'], ['pptx', 'Exporter en PowerPoint']] as const) {
+  test(`a ${format} export takes the last text of the editor, and the warning judges that one`, async ({ page }) => {
+    await notePrints(page.context())
+    await openSandbox(page, { deck: '---\ntitle: "Bilan"\nlang: fr\n---\n\n# Bilan\n' })
+    const presentation = await present(page)
+    const warning = presentation.getByRole('dialog', { name: 'Exporter la présentation malgré une erreur ?' })
+    await typeAtEnd(page, '\n---\n\n### Deux\n\n::::Columns\nUn\n')
+    await (await command(presentation, commandName)).click()
+    await expect(warning).toContainText('composant ::::Columns à fermer')
+    await expect(presentation.locator('.slides')).toContainText('Deux')
+    await warning.getByRole('button', { name: 'Annuler' }).click()
+    await expect(warning).toHaveCount(0)
+
+    // Corrected while the window waits for an answer, then exported without another question.
+    await (await command(presentation, commandName)).click()
+    await expect(warning).toBeVisible()
+    await typeAtEnd(page, '::::\n\n---\n\n### Trois\n')
+    const download = format === 'pptx' ? presentation.waitForEvent('download') : undefined
+    await warning.getByRole('button', { name: /^Exporter en/ }).click()
+    if (download) {
+      const slides = Buffer.from(readFileSync(await (await download).path())).toString('latin1').match(/ppt\/slides\/slide\d+\.xml/g)
+      expect(new Set(slides).size).toBe(3)
+    }
+    else {
+      await expect.poll(() => printed(presentation).catch(() => false)).toBe(true)
+      await expect(presentation.locator('.pdf-page')).toHaveCount(3)
+    }
+    await expect(presentation.getByRole('dialog')).toHaveCount(0)
+    expect(faults).toEqual([])
+  })
+}
+
+for (const [answer, refuse] of [['refuses', true], ['does not give', false]] as const) {
+  test(`the presentation shows without the images that the browser ${answer}, and says so`, async ({ page }) => {
+    await page.context().addInitScript((refuse) => {
+      IDBFactory.prototype.open = () => {
+        if (refuse)
+          throw new DOMException('refused', 'UnknownError')
+        return new EventTarget() as IDBOpenDBRequest
+      }
+    }, refuse)
+    await page.goto('/robots.txt')
+    await page.evaluate(text => localStorage.setItem('vignettes:sandbox:deck', text), `---\ntitle: "Bilan"\nlang: fr\n---\n\n# Un\n\n![](${PNG_SOURCE})\n`)
+    await interceptPageViews(page)
+    await page.goto(PRESENTER)
+    // Until then, the page says that it loads.
+    if (!refuse)
+      await expect(page.locator('.deck-veil__mark')).toBeVisible()
+    await expect(slide(page)).toContainText('Un')
+    const missing = page.getByText('Une image de la présentation ne s\'affiche pas')
+    await expect(missing).toBeVisible()
+    await page.getByRole('button', { name: 'Fermer' }).click()
+    await expect(missing).toHaveCount(0)
+    await (await command(page, 'Exporter en PowerPoint')).click()
+    await expect(page.getByRole('dialog').getByRole('listitem')).toContainText('Une image de la présentation ne s\'affiche pas')
+  })
+}
+
 test('a deck without a slide says so in the presentation', async ({ page }) => {
   await interceptPageViews(page)
   await page.goto('/robots.txt')
@@ -1225,9 +1375,42 @@ test('a deck without a slide says so in the presentation', async ({ page }) => {
   expect(faults).toEqual([])
 })
 
+test('a deck that the page cannot read says so in the presentation', async ({ page }) => {
+  await interceptPageViews(page)
+  // No text is known to stop the reading: the split of its lines fails here.
+  await page.addInitScript(() => {
+    const { split } = String.prototype
+    Object.assign(String.prototype, {
+      split(this: string, ...args: [string, number?]) {
+        if (this.includes('# Illisible'))
+          throw new Error('unreadable')
+        return split.apply(this, args)
+      },
+    })
+  })
+  await page.goto('/robots.txt')
+  await page.evaluate(() => localStorage.setItem('vignettes:sandbox:deck', '# Illisible\n'))
+  await page.goto(PRESENTER)
+  await expect(page.getByText('La présentation ne peut pas s\'afficher')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ouvrir l\'éditeur' })).toHaveAttribute('href', FRENCH)
+})
+
 test('an icon outside Remix in a deck of an unknown theme stays out of the presentation', async ({ page }) => {
   await openSandbox(page, { path: PRESENTER, deck: fixture('icones-theme-inconnu') })
   await expect(page.locator('.slides p svg')).toHaveCount(1)
+})
+
+test('on a phone, « Modifier » opens the slide that the presentation was opened on, then the one it is scrolled to', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const index of [0, 1, 2, 3, 4, 5]) {
+    await page.goto('/robots.txt')
+    await openSandbox(page, { path: `${PRESENTER}#/${index}` })
+    await expect(page.locator('.slides section').nth(index)).toBeInViewport()
+    await expect(page.getByRole('link', { name: 'Modifier', includeHidden: true })).toHaveAttribute('href', `${FRENCH}#/${index}/0`)
+  }
+  // Without a touch, as an assistive technology scrolls.
+  await page.locator('.reveal-viewport').evaluate(element => element.scrollTop = 0)
+  await expect(page.getByRole('link', { name: 'Modifier', includeHidden: true })).toHaveAttribute('href', `${FRENCH}#/0/0`)
 })
 
 test('a phone opens the presentation on the slide of its link, and shows the steps of the next one as it scrolls', async ({ page }) => {
@@ -1244,4 +1427,201 @@ test('a phone opens the presentation on the slide of its link, and shows the ste
   }).toPass({ timeout: 15_000 })
   await expect(steps.last()).toBeInViewport()
   expect(faults).toEqual([])
+})
+
+test('a file of the deck that the site has not is asked to no one, whatever names it', async ({ page }) => {
+  const asked: string[] = []
+  page.context().on('request', request => request.url().startsWith('http') && /salamandre/i.test(`${request.url()} ${JSON.stringify(request.headers())}`) && asked.push(request.url()))
+  await openSandbox(page, { deck: `---
+title: Essai
+lang: fr
+backgrounds:
+  default: fonds/salamandre.png
+brand:
+  operator: { src: salamandre.png, alt: Logo }
+code:
+  background: url(salamandre.png)
+---
+
+# Essai
+
+![](salamandre.png)
+
+---
+
+<video src="videos/salamandre.mp4" poster="salamandre.png" controls></video>
+
+<video><source src="/salamandre.mp4"></video>
+
+<audio src="salamandre.mp3"></audio>
+
+<img data-src="salamandre.png">
+
+<img srcset="salamandre.png 1x, salamandre-2.png 2x">
+
+<input type="image" src="salamandre.png">
+
+<span style="background-image:url(salamandre.png)">Fond</span>
+
+<span style="background-image:image-set('salamandre.png' 1x)">Fond</span>
+
+<svg width="50" height="50"><image href="salamandre.png" width="20" height="20"/><use href="/salamandre.svg#a"/><rect width="9" height="9" mask="url(salamandre.svg#a)"/></svg>
+
+::Image{src="salamandre.png" style="background:url(salamandre.png)" alt="" preview="salamandre.png"}
+::
+
+<span :style='{"backgroundImage":"url(salamandre.png)"}'>Fond</span>
+
+<img :srcset='["salamandre.png 1x"]'>
+
+<div style="background: url(/images/salamandre.png">Fond</div>
+
+<div style="background: image-set('salamandre.png' 1x">Fond</div>
+
+<svg width="50" height="50"><rect width="9" height="9" mask="url(/salamandre.svg#a"/></svg>
+
+[Fond]{style="background: url('/l\\'salamandre.png')"}
+
+![](http:salamandre.png)
+
+<section data-background="/salamandre.png">Fond</section>
+
+---
+
+::Mermaid
+\`\`\`mermaid
+%%{init: {"themeCSS": "@import 'salamandre.css'; .node { mask: url(salamandre.svg) }"}}%%
+flowchart LR
+  A["Un dessin"] --> B["<img src='salamandre.png' /> Un plan"]
+\`\`\`
+::
+
+---
+
+::Mermaid
+\`\`\`mermaid
+flowchart LR
+  A@{ img: "schemas/salamandre.png", label: "Plan", w: 60, h: 60 }
+\`\`\`
+::
+` })
+  await page.locator('.cm-line', { hasText: '<audio' }).click()
+  await expect(slide(page).locator('video')).toHaveCount(2)
+  await page.waitForTimeout(1000)
+  await openSandbox(page, { path: `${PRESENTER}#/1` })
+  await expect(slide(page).locator('audio')).toHaveAttribute('src', 'blob:absent/salamandre.mp3')
+  await page.keyboard.press('ArrowRight')
+  await expect(slide(page).locator('.mermaid-container svg')).toContainText('Un plan')
+  await page.keyboard.press('ArrowRight')
+  await page.waitForTimeout(1000)
+  expect(asked).toEqual([])
+})
+
+test('the address of a frame or of a link that the site has not goes to no page view', async ({ page }) => {
+  const sent = await openSandbox(page, { path: PRESENTER, deck: '# Un\n\n<iframe src="plans/salamandre.html"></iframe>\n\n[Annexe](annexe-salamandre.pdf)\n\n---\n\n:layout{media="right" src="photos/salamandre.mp4"}\n\n### Deux\n' })
+  const missing = (frame: string) => page.frameLocator(`iframe[src="${frame}"]`).locator('#__nuxt').getByText('404')
+  await expect(missing('plans/salamandre.html')).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(missing('photos/salamandre.mp4')).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
+  await page.getByRole('link', { name: 'Annexe' }).click()
+  await expect(page).toHaveURL(/annexe-salamandre\.pdf$/)
+  await expect(page.locator('#__nuxt').getByText('404')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  const { host } = await umamiOfBuild(page)
+  expect(sent.map(({ payload }) => payload.url)).toEqual(host ? [PRESENTER] : [])
+})
+
+test('an image of the person shows in a Mermaid diagram', async ({ page }) => {
+  await openSandbox(page, { deck: '# Un\n\nPremier\n' })
+  await page.locator('.cm-line', { hasText: 'Premier' }).click()
+  await chooseImages(page, PNG)
+  await drawn(page, 'blob')
+  await openSandbox(page, { path: PRESENTER, deck: `# Un\n\n::Mermaid\n\`\`\`mermaid\nflowchart LR\n  A@{ img: "${PNG_SOURCE}", label: "Photo", w: 60, h: 60 }\n\`\`\`\n::\n` })
+  await expect(slide(page).locator('.mermaid-container svg image')).toHaveAttribute('href', /^data:image\/png/)
+  expect(faults).toEqual([])
+})
+
+test('a session sends to Umami its page views and its gestures, and nothing of the deck leaves the browser', async ({ page, baseURL }, testInfo) => {
+  await notePrints(page.context())
+  const words = /zanzibar|quokka|flamant|marmotte|ornithorynque|gypaete|salamandre/i
+  const left: string[] = []
+  page.context().on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.protocol.startsWith('http'))
+      left.push([request.method(), request.url(), JSON.stringify(request.headers()), request.postData() ?? ''].join(' '))
+  })
+  const sent = await openSandbox(page)
+  const { host, websiteId } = await umamiOfBuild(page)
+
+  // The gestures of the editor.
+  await page.getByRole('button', { name: 'Plan', exact: true }).click()
+  await page.getByRole('button', { name: 'Aide', exact: true }).click()
+  await page.keyboard.press('Escape')
+  await page.locator('.cm-line', { hasText: 'huit' }).click()
+  await chooseImages(page, { ...PNG, name: 'marmotte.png' })
+  await drawn(page, 'blob')
+  await page.getByRole('button', { name: 'Insérer', exact: true }).click()
+  await page.getByPlaceholder('Rechercher par nom').fill('Quote')
+  await page.getByRole('option', { name: /Quote|Citation/ }).first().click()
+
+  // A file: cancelled, refused, then opened. Its words are those searched for.
+  const deck = '---\ntitle: Voyage à Zanzibar\ntheme: quokka\nlang: fr\n---\n\n# Zanzibar\n\n---\n\n### Le flamant\n\n![Une marmotte](photos/marmotte.png)\n\n---\n\n### Fin\n'
+  await chooseDeck(page, 'ornithorynque.md', deck)
+  await opening(page, 'ornithorynque.md').getByRole('button', { name: 'Annuler' }).click()
+  await openDeck(page, 'ornithorynque.zip', 'Des notes')
+  await expect(notice(page, '« ornithorynque.zip » n\'a pas été ouvert')).toBeVisible()
+  await openDeck(page, 'ornithorynque.md', deck)
+  await expect(source(page)).toContainText('Zanzibar')
+  await typeAtEnd(page, '\n---\n\n### Gypaete\n\n![](gypaete.png)\n')
+  // Pictograms that the site has not, as an image and in the two components that draw one.
+  await typeAtEnd(page, '\n---\n\n### Pictogrammes\n\n![](/pictograms/salamandre.svg)\n\n:::Diagram\n::Area{at="1,1" picto="salamandre" title="Zone"}\n::\n::Node{id="a" at="1,1" picto="salamandre" title="Carte"}\n::\n:::\n')
+  await expect(slide(page).locator('img[src="blob:absent//pictograms/salamandre.svg"]')).toHaveCount(3)
+  await page.keyboard.press('ControlOrMeta+Home')
+  expect((await downloadByMenu(page)).name).toBe('voyage-a-zanzibar.md')
+  await menu(page).click()
+  await page.evaluate(() => document.addEventListener('click', event => (event.target as Element).closest('a[href^="mailto:"]') && event.preventDefault(), true))
+  await page.getByRole('menuitem', { name: 'Nous écrire' }).click()
+
+  // One presentation: its speaker view, an export cancelled, one made, the print view and its way back, then a reload.
+  await page.locator('.cm-line', { hasText: 'Le flamant' }).click()
+  const presentation = await present(page)
+  await expect(presentation).toHaveURL(/#\/le-flamant$/)
+  const opened = page.context().waitForEvent('page')
+  await presentation.keyboard.press('s')
+  const speaker = await opened
+  await expect(speaker.frameLocator('#upcoming-slide iframe').locator('section.present')).toBeVisible()
+  await speaker.close()
+  const file = await downloadBy(presentation, await command(presentation, 'Exporter en PowerPoint'))
+  expect(file.name).toBe('voyage-a-zanzibar.pptx')
+  await (await command(presentation, 'Imprimer ou exporter en PDF')).click()
+  await expect.poll(() => printed(presentation).catch(() => false)).toBe(true)
+  await presentation.getByRole('link', { name: /Revenir|Retour/ }).click()
+  await expect(presentation.locator('.reveal')).toHaveClass(/\bready\b/)
+  await typeAtEnd(page, 'x')
+  await (await command(presentation, 'Recharger la présentation')).click()
+  await expect(presentation.getByRole('button', { name: 'Recharger la présentation', includeHidden: true })).toHaveCount(0)
+  await presentation.waitForLoadState('networkidle')
+
+  testInfo.attach('sent.json', { body: JSON.stringify(sent, null, 2), contentType: 'application/json' })
+  const counted = Boolean(host && websiteId)
+  expect(sent.map(({ payload }) => [payload.url, payload.name, payload.data])).toEqual(counted
+    ? [
+        [FRENCH, undefined, undefined],
+        [FRENCH, 'panel-opened', { panel: 'outline' }],
+        [FRENCH, 'panel-opened', { panel: 'help' }],
+        [FRENCH, 'editor-inserted', { kind: 'image', source: 'file', via: 'toolbar' }],
+        [FRENCH, 'editor-inserted', { kind: 'component', name: 'Quote', via: 'toolbar' }],
+        [FRENCH, 'sandbox-opened', { format: 'md' }],
+        [FRENCH, 'sandbox-downloaded', { format: 'md' }],
+        [FRENCH, 'contact-opened', {}],
+        [PRESENTER, undefined, undefined],
+        [PRESENTER, 'sandbox-exported', { format: 'pptx' }],
+        [PRESENTER, 'sandbox-exported', { format: 'pdf' }],
+      ]
+    : [])
+  for (const { payload } of sent)
+    expect(payload).toMatchObject({ website: websiteId, title: payload.url, referrer: '' })
+  expect(left.some(request => request.includes(`${baseURL}${PRESENTER}`))).toBe(true)
+  expect(left.filter(request => words.test(request))).toEqual([])
 })
