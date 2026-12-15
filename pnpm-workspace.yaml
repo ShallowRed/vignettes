@@ -203,12 +203,15 @@ catalog:
   nuxt: ~4.6.4
   nuxt-auth-utils: ^0.5.34
   nuxt-og-image: ~6.9.1
+  # The releases from 2.6 on ask for Node 24.
+  nuxt-security: ~2.5.1
   pg: ^8.23.1
   pinia: ^4.0.2
   pptx-embed-fonts: 0.0.6
   pptxgenjs: 4.0.1
   reveal.js: ^5.2.1
   sass: ^1.94.2
+  sirv: ^3.0.2
   slugify: ^1.6.6
   tailwindcss: ^4.1.17
   tsdown: 0.23.7

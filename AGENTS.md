@@ -4,7 +4,7 @@ Instructions for coding agents working in this repository. [CONTRIBUTING.md](CON
 
 ## Toolchain
 
-Node 22, pinned in `mise.toml`: `better-sqlite3` is built for that line. pnpm comes from `packageManager` through corepack. `mise run check` runs what the CI runs: `pnpm lint`, `pnpm exec nuxi typecheck`, `pnpm test`.
+Node 22, pinned in `mise.toml`: `better-sqlite3` is built for that line. pnpm comes from `packageManager` through corepack. `mise run check` runs what the CI runs: `pnpm lint`, `pnpm exec nuxi typecheck` for the studio and for the documentation site, `pnpm test`.
 
 ## Pushes
 

@@ -18,6 +18,7 @@
     "docus": "catalog:",
     "mermaid": "catalog:",
     "nuxt": "catalog:",
+    "nuxt-security": "catalog:",
     "reveal.js": "catalog:"
   },
   "devDependencies": {

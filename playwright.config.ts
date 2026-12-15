@@ -34,6 +34,9 @@ function server({ port, loopback, database }: { port: number, loopback: string, 
 export default defineConfig({
   testDir: 'test/e2e',
   testMatch: '*.e2e.ts',
+  // `playwright.site.config.ts` runs the tests of the documentation site. A
+  // project that sets its own `testIgnore` replaces this one.
+  testIgnore: 'site/**',
   // A text snapshot holds what several tests compare, whatever their file.
   snapshotPathTemplate: '{testDir}/__snapshots__/{arg}{ext}',
   expect: {
@@ -49,7 +52,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: ['origins.e2e.ts', 'telemetry.e2e.ts', 'cli.e2e.ts', 'editor.e2e.ts', 'heavy-deck.e2e.ts'] },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: ['site/**', 'origins.e2e.ts', 'telemetry.e2e.ts', 'cli.e2e.ts', 'editor.e2e.ts', 'heavy-deck.e2e.ts'] },
   ],
   webServer: [
     server(SERVERS.first, {

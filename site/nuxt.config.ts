@@ -16,7 +16,7 @@ import { referenceFolder, references } from './references'
 export default defineNuxtConfig({
   extends: ['docus'],
 
-  modules: ['@nuxt/fonts', '@nuxtjs/i18n', '@vignettes/nuxt', '@vignettes/charts', '@vignettes/schemas', '@vignettes/storybook'],
+  modules: ['@nuxt/fonts', '@nuxtjs/i18n', 'nuxt-security', '@vignettes/nuxt', '@vignettes/charts', '@vignettes/schemas', '@vignettes/storybook'],
 
   site: {
     name: 'Vignettes',
@@ -48,7 +48,7 @@ export default defineNuxtConfig({
       // The menu of the interface themes on trial, opened in the build made
       // from staging by `NUXT_PUBLIC_UI_TRIALS`.
       uiTrials: false,
-      // The Umami service of the site, off while empty: `checks.yml` sets it on a build from `main`.
+      // The Umami service of the site, off while empty: `checks.yml` sets it.
       umami: {
         host: '',
         websiteId: '',
@@ -87,6 +87,32 @@ export default defineNuxtConfig({
   },
 
   routeRules: Object.fromEntries(Object.entries(redirects).map(([from, to]) => [from, { redirect: { to, statusCode: 301 } }])),
+
+  // Nuxt Security writes its headers and runs its middlewares on every page by
+  // default. The documentation pages keep their own scripts and take none of
+  // them: a page that needs a content security policy names it in `routeRules`,
+  // and the generated page carries it in a meta element, with the hashes of its
+  // inline scripts. Caddy serves the files of the site and reads no header that
+  // Nitro would write.
+  security: {
+    headers: false,
+    allowedMethodsRestricter: false,
+    corsHandler: false,
+    hidePoweredBy: false,
+    nonce: false,
+    rateLimiter: false,
+    removeLoggers: false,
+    requestSizeLimiter: false,
+    sri: false,
+    xssValidator: false,
+    ssg: {
+      meta: true,
+      hashScripts: true,
+      hashStyles: false,
+      nitroHeaders: false,
+      exportToPresets: false,
+    },
+  },
 
   nitro: {
     prerender: {

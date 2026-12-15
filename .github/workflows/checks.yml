@@ -13,7 +13,7 @@ on:
   workflow_call:
     inputs:
       scope:
-        description: '`app` checks and builds the application, `build` builds it without checking it (staging), `site` generates the documentation site.'
+        description: '`app` checks and builds the application, `build` builds it without checking it (staging), `site` checks and generates the documentation site.'
         type: string
         default: app
 
@@ -27,10 +27,10 @@ jobs:
   # What to run: on a pull request, the test job when the change touches more
   # than the documentation (the site, `docs/` and the Markdown files at the
   # root; `docs/theme-system.md` counts as code, since the deck plugin test
-  # reads it), the site job when it touches what the site reads, the paths of
-  # `docs-site.yml` without `packages/cli/`, and the command line step of the
-  # test job when it touches `packages/cli/`, a package the built file holds or
-  # the dependencies.
+  # reads it), the site job when it touches what the site or its browser tests
+  # read, the paths of `docs-site.yml` without `packages/cli/`, and the command
+  # line step of the test job when it touches `packages/cli/`, a package the
+  # built file holds or the dependencies.
   # A call runs what its scope names. GitHub applies the
   # `paths` filter to a whole workflow, not to one of its jobs
   # (https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onpushpull_requestpull_request_targetpathspaths-ignore),
@@ -65,7 +65,7 @@ jobs:
             if printf '%s\n' "$files" | grep -vE '^(site/|docs/|[^/]+\.md$)' | grep -q . || printf '%s\n' "$files" | grep -qx docs/theme-system.md; then
               code=true
             fi
-            if printf '%s\n' "$files" | grep -v '^packages/cli/' | grep -qE '^(site/|packages/|themes/|examples/|public/pictograms/|layers/studio/src/utils/page-view\.ts$|layers/studio/shared/origins/routes\.ts$|docs/theme-system\.md$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$)'; then
+            if printf '%s\n' "$files" | grep -v '^packages/cli/' | grep -qE '^(site/|packages/|themes/|examples/|public/(pictograms|images)/|layers/studio/src/utils/(page-view|ui-themes)\.ts$|layers/studio/src/components/VignettesIcon\.vue$|layers/studio/src/assets/css/themes/|layers/studio/shared/origins/routes\.ts$|docs/theme-system\.md$|playwright\.site\.config\.ts$|test/e2e/site/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$)'; then
               site=true
             fi
             if printf '%s\n' "$files" | grep -qE '^(packages/(cli|core|schemas|storybook)/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$)'; then
@@ -78,6 +78,7 @@ jobs:
 
   # The documentation site installs the render module and publishes the package
   # READMEs: generating it checks both. Same command as `mise run site:generate`.
+  # The tests then read the generated pages in a browser, before the upload.
   site:
     needs: changes
     if: needs.changes.outputs.site == 'true'
@@ -101,16 +102,44 @@ jobs:
       # The repository variable DOCS_SITE_URL gives the public address of the
       # site, and DOCS_STAGING_SITE_URL the address a run on `staging` builds
       # for, with the menu of the interface themes on trial; a pull request may
-      # fall back on a placeholder, a published run may not.
+      # fall back on a placeholder, a published run may not. The site of a pull
+      # request, which no step uploads, names a Umami host that the browser tests
+      # intercept.
       - name: Generate the site
         env:
           NUXT_SITE_URL: ${{ github.ref == 'refs/heads/staging' && vars.DOCS_STAGING_SITE_URL || github.ref != 'refs/heads/staging' && (vars.DOCS_SITE_URL || (github.event_name == 'pull_request' && 'https://docs.example.com' || '')) || '' }}
           NUXT_PUBLIC_UI_TRIALS: ${{ github.ref == 'refs/heads/staging' }}
-          NUXT_PUBLIC_UMAMI_HOST: ${{ github.ref == 'refs/heads/main' && vars.UMAMI_HOST || '' }}
-          NUXT_PUBLIC_UMAMI_WEBSITE_ID: ${{ github.ref == 'refs/heads/main' && vars.UMAMI_DOCS_WEBSITE_ID || '' }}
+          NUXT_PUBLIC_UMAMI_HOST: ${{ github.event_name == 'pull_request' && 'https://stats.test' || github.ref == 'refs/heads/main' && vars.UMAMI_HOST || '' }}
+          NUXT_PUBLIC_UMAMI_WEBSITE_ID: ${{ github.event_name == 'pull_request' && 'e2e-site' || github.ref == 'refs/heads/main' && vars.UMAMI_DOCS_WEBSITE_ID || '' }}
           NODE_OPTIONS: --max-old-space-size=4096
           NUXT_TELEMETRY_DISABLED: 1
         run: pnpm --filter vignettes-site generate
+
+      # The test job runs the lint and the unit tests of a change that starts it.
+      - name: Lint
+        if: needs.changes.outputs.code != 'true'
+        run: pnpm lint
+
+      - name: Types of the site
+        run: pnpm --filter vignettes-site exec nuxi typecheck
+
+      - name: Unit tests
+        if: needs.changes.outputs.code != 'true'
+        run: pnpm test
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Browser tests of the site
+        run: pnpm exec playwright test -c playwright.site.config.ts
+
+      - name: Upload Playwright results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-site-results
+          path: test-results/
+          retention-days: 7
 
       # `docs-site.yml` publishes this tested site.
       - name: Upload the site

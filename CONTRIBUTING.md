@@ -5,13 +5,14 @@
 ## Checks
 
 ```bash
-mise run check        # eslint, vue-tsc and the unit tests
-mise run test:e2e     # playwright, on the production build
+mise run check         # eslint, vue-tsc and the unit tests
+mise run test:e2e      # playwright, on the production build
+mise run test:e2e:site # playwright, on the generated documentation site
 ```
 
 The end-to-end suite needs its browsers once: `pnpm exec playwright install chromium firefox`.
 
-`mise run setup` installs a git `pre-push` hook that runs `mise run check`. The CI checks a pull request into `main` once it leaves draft, with the end-to-end tests in Chromium; a pull request higher in a stack is checked when it targets `main`. A push to `staging` builds and deploys without checking, so run both commands above before it. `main` runs every check, Firefox included, before it deploys production.
+`mise run setup` installs a git `pre-push` hook that runs `mise run check`. The CI checks a pull request into `main` once it leaves draft, with the end-to-end tests in Chromium, those of the documentation site when the pull request touches what the site reads; a pull request higher in a stack is checked when it targets `main`. A push to `staging` builds and deploys the studio without checking, so run the commands above before it. `main` runs every check, Firefox included, before it deploys production.
 
 ## Local acceptance
 
