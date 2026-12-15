@@ -2,6 +2,7 @@
 import type { EditorView } from '@codemirror/view'
 import type { CommandPaletteGroup, CommandPaletteItem, DropdownMenuItem } from '@nuxt/ui'
 import type { ParserId } from '@vignettes/core/deck'
+import type { ImageGesture } from '../composables/useImageInput'
 import type { SketchShape } from '../config/editor-reference'
 import type { EditorTrack } from '../events'
 import { inLanguage } from '@vignettes/core/deck'
@@ -28,7 +29,7 @@ const props = defineProps<{
   /** The address of a documentation section, none when the host has no documentation. */
   docsUrl: (docs?: string) => string | undefined
   /** Takes the images a person picks; without it, the insert menu offers none. */
-  onUploadImages?: (files: File[]) => void
+  onUploadImages?: (files: File[], gesture: ImageGesture) => void
   track: EditorTrack
 }>()
 
@@ -64,7 +65,7 @@ function onImagesChosen() {
   const input = imageInput.value
   if (!input?.files?.length)
     return
-  props.onUploadImages?.([...input.files])
+  props.onUploadImages?.([...input.files], 'toolbar')
   // Choosing the same file again must fire `change` again.
   input.value = ''
 }

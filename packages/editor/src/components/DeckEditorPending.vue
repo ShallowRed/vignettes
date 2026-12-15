@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { useFileDrop } from '../composables/useFileDrop'
+
 /**
  * The frame of `DeckEditor` for a host that mounts it late: its two panes at
  * the place and the size of its first display, at the width of a source pane
  * that the person has not resized.
  */
 const { t } = useI18n()
+useFileDrop()
 </script>
 
 <template>

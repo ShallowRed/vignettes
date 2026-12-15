@@ -1,6 +1,8 @@
 import type { Locator, Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { dragFile } from './fixtures/file-drag.ts'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
 import { DECKS, openEditor, signInAsEditor, STUDIO } from './fixtures/servers.ts'
 
@@ -349,3 +351,26 @@ for (const [mode, query, text] of [['shared', '', 'Capture a snapshot of the dra
     await expect(help.getByText(text!, { exact: true })).toBeVisible()
   })
 }
+
+test('a file dropped outside the text leaves the page in place, and an image dropped on the slide is uploaded', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The drag of a file goes through the DevTools of Chromium.')
+  await openEditor(page, '/edit/composants?solo')
+  const image = fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url))
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  await page.evaluate(() => Object.assign(globalThis, { stayed: true }))
+  let uploads = 0
+  await page.route('**/api/media?*', (route) => {
+    uploads++
+    return route.fulfill({ json: { src: '/media/0123456789abcdef0123456789abcdef.svg' } })
+  })
+  for (const zone of [page.getByRole('navigation').first(), page.getByRole('button', { name: 'Layout' }), page.getByRole('button', { name: 'Outline' })])
+    await (await dragFile(page, zone, image)).drop()
+  await page.waitForTimeout(500)
+  // Chromium opens in another tab a file that the page leaves to it; other browsers replace the page.
+  expect([await page.evaluate(() => 'stayed' in globalThis), page.context().pages().length, uploads]).toEqual([true, 1, 0])
+
+  await page.locator('.cm-line', { hasText: '### Citation' }).click()
+  await (await dragFile(page, page.getByRole('group', { name: 'Slide' }), image)).drop()
+  await expect(page.locator('.cm-content')).toContainText('::Image{src="/media/0123456789abcdef0123456789abcdef.svg"')
+  expect(uploads).toBe(1)
+})

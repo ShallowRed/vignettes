@@ -40,6 +40,7 @@ on:
       - playwright.site.config.ts
       - 'test/e2e/site/**'
       - test/e2e/fixtures/slide-styles.ts
+      - test/e2e/fixtures/file-drag.ts
       - 'test/e2e/fixtures/decks/**'
       - 'test/e2e/__snapshots__/**'
       - pnpm-lock.yaml

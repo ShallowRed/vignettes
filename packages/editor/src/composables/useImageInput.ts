@@ -1,6 +1,6 @@
 import type { Extension } from '@codemirror/state'
 import type { Ref } from 'vue'
-import { EditorView } from '@codemirror/view'
+import { dropCursor, EditorView } from '@codemirror/view'
 import { imageDirectiveInsertion } from '../utils/editor-commands'
 
 /** The gesture that brings an image file into the deck. */
@@ -30,8 +30,9 @@ export function imageFilesFrom(list: Iterable<File> | null | undefined): File[] 
 /**
  * The image files a person brings into the text of a deck, by a drop, a paste
  * or the file chooser of the toolbar: the host keeps each one, and an `::Image`
- * directive cites it at the caret, or at the point of the drop. `inputHandlers` goes to the prop of `DeckEditor`,
- * and `insertImages` takes the files of its `upload-images`.
+ * directive cites it at the caret, or at the point of the drop, which a bar
+ * shows during the gesture. `inputHandlers` goes to the prop of `DeckEditor`,
+ * and `insertImages` takes the files of its `upload-images`, with their gesture.
  */
 export function useImageInput({ writable, keep, refused, notInserted, inserted }: ImageInputOptions) {
   const toast = useToast()
@@ -64,6 +65,9 @@ export function useImageInput({ writable, keep, refused, notInserted, inserted }
   }
 
   const inputHandlers: Extension = [
+    dropCursor(),
+    // A read-only text takes no file.
+    EditorView.theme({ '.cm-content[aria-readonly="true"] ~ .cm-dropCursor': { display: 'none' } }),
     EditorView.domEventHandlers({
       paste(event, view) {
         if (!writable.value)

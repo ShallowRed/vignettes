@@ -12,6 +12,7 @@ import type { KeyBinding } from '@codemirror/view'
 import type { SymbolKind } from '@vignettes/core/deck'
 import type { Ref } from 'vue'
 import type { PreviewInstance } from '../composables/useEditorPreview'
+import type { ImageGesture } from '../composables/useImageInput'
 import type { LayoutProbeInstance } from '../composables/useLayoutProbe'
 import type { Translate } from '../config/editor-reference'
 import type { EditorPanel, EditorTrack } from '../events'
@@ -24,6 +25,8 @@ import Codemirror from 'vue-codemirror6'
 import { useCompletionKeys } from '../composables/useCompletionKeys'
 import { useEditorHistory } from '../composables/useEditorHistory'
 import { useEditorPreview } from '../composables/useEditorPreview'
+import { useFileDrop } from '../composables/useFileDrop'
+import { imageFilesFrom } from '../composables/useImageInput'
 import { LAYOUT_PROBE, useLayoutProbe } from '../composables/useLayoutProbe'
 import { usePreviewSource } from '../composables/usePreviewSource'
 import { useSlideTarget } from '../composables/useSlideTarget'
@@ -75,8 +78,8 @@ const props = withDefaults(defineProps<{
   autosave?: boolean
   /** Where the width of the source pane is kept. */
   layoutStorage: 'cookie' | 'local'
-  /** Takes the images a person picks in the toolbar, which offers them only to a host that takes them. */
-  onUploadImages?: (files: File[]) => void
+  /** Takes the images a person picks in the toolbar or drops on the slide, which the editor offers only to a host that takes them. */
+  onUploadImages?: (files: File[], gesture: ImageGesture) => void
   track: EditorTrack
 }>(), {
   hostKeys: () => [],
@@ -192,6 +195,17 @@ const { onPreviewClick, onPreviewDoubleClick, sourceTracking } = usePreviewSourc
   holdPreview,
   parseRun,
   history: editorHistory,
+})
+
+// An image dropped on the slide goes in at the caret, as one picked in the toolbar.
+const { dragging: fileDragged, over: fileOverSlide } = useFileDrop({
+  zone: previewFrame,
+  accepts: types => Boolean(props.onUploadImages) && editorWritable.value && types.some(type => !type || type.startsWith('image/')),
+  take: (files) => {
+    const images = imageFilesFrom(files)
+    // The host says why it refuses a file whose type came at the drop.
+    props.onUploadImages?.(images.length ? images : files, 'drop')
+  },
 })
 
 // The layout panel measures each setting of a slide in a hidden render, drawn
@@ -522,7 +536,7 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine })
         <div
           ref="previewFrame"
           class="editor-stage__frame"
-          :class="{ 'editor-stage__frame--editable': editorWritable }"
+          :class="{ 'editor-stage__frame--editable': editorWritable, 'editor-stage__frame--dragged': fileDragged, 'editor-stage__frame--drop': fileOverSlide }"
           :aria-busy="previewPending"
           tabindex="0"
           role="group"
@@ -751,6 +765,12 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine })
   pointer-events: none;
 }
 
+/* A frame of the slide would open the file dragged over it. */
+.editor-stage__frame--dragged :deep(iframe) {
+  pointer-events: none;
+}
+
+.editor-stage__frame--drop,
 .editor-stage__frame:focus-visible {
   outline: 2px solid var(--ui-primary);
   outline-offset: 2px;
