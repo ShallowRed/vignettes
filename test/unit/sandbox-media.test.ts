@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { writeDeckArchive } from '@vignettes/archive'
 import { deckArchiveEntries, MAX_ARCHIVE_IMAGES } from '@vignettes/core/deck'
-import { MAX_MEDIA_BYTES } from '@vignettes/core/media'
+import { MAX_MEDIA_BYTES, mediaName } from '@vignettes/core/media'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { ARCHIVE_HEADERS_BYTES, useSandboxMedia } from '../../site/app/composables/useSandboxMedia.ts'
@@ -14,15 +14,15 @@ vi.mock('../../site/app/utils/sandbox-media-store.ts', () => {
       throw new DOMException('blocked', 'SecurityError')
   }
   return {
-    readSandboxMedia: async (known: ReadonlySet<string>) => {
+    readSandboxMedia: async (wanted: (name: string) => boolean) => {
       await open()
-      return { names: new Set(store.kept.keys()), images: new Map([...store.kept].filter(([name]) => !known.has(name))) }
+      return { names: new Set(store.kept.keys()), images: new Map([...store.kept].filter(([name]) => wanted(name))) }
     },
-    writeSandboxMedia: async (name: string, image: Blob) => {
+    writeSandboxMedia: async (images: ReadonlyMap<string, Blob>) => {
       await open()
-      if (store.full || new Set([...store.kept.keys(), name]).size > store.room)
+      if (store.full || new Set([...store.kept.keys(), ...images.keys()]).size > store.room)
         throw new DOMException('full', 'QuotaExceededError')
-      store.kept.set(name, image)
+      images.forEach((image, name) => store.kept.set(name, image))
     },
     deleteSandboxMedia: async (drop: (names: readonly string[]) => readonly string[]) => {
       await open()
@@ -194,29 +194,112 @@ describe('the bounds of the images of the sandbox', () => {
   })
 })
 
-describe('the images that the text does not cite', () => {
-  it('stay until « Recommencer », with those the kept text holds', async () => {
-    const { deck, media, add } = openPage()
-    const [first, second] = [await add(png(1)), await add(png(2))]
+describe('another deck', () => {
+  /** The image of an archive, as `deckFromArchive` gives it. */
+  async function imageOf(file: File) {
+    const data = new Uint8Array(await file.arrayBuffer())
+    const name = await mediaName(data, 'image/png')
+    return { path: `media/${name}`, name, type: 'image/png' as const, data }
+  }
+  /** Puts a deck that cites `images` in the place of the one of the page, as `useSandboxDeck` does. */
+  function replace({ deck, media }: ReturnType<typeof openPage>, images: Awaited<ReturnType<typeof imageOf>>[], act = () => {}) {
+    const text = ['# Next', ...images.map(({ name }) => `![](/media/${name})`)].join('\n\n')
+    return media.replaceWith({ text, images }, () => {
+      act()
+      if (!deck.writing)
+        return false
+      deck.text = text
+      return true
+    })
+  }
+
+  it('takes the place of the earlier one with its images, whose addresses the page has at once', async () => {
+    const page = openPage()
+    const first = await page.add(png(1))
+    const [second, third] = [await imageOf(png(2)), await imageOf(png(3))]
+    let addresses: unknown[] = []
+    const refused = await replace(page, [second, third, second], () => {
+      addresses = [first, `/media/${second.name}`, `/media/${third.name}`].map(page.media.imageUrl)
+    })
+    expect([refused, addresses, names()]).toEqual([undefined, ['blob:1', 'blob:2', 'blob:3'], [second.name, third.name]])
+    expect(page.media.imageUrl(first)).toBeUndefined()
+    expect(revoked).toEqual(['blob:1'])
+  })
+
+  it('keeps an image of the earlier deck that its text cites', async () => {
+    const page = openPage()
+    const src = await page.add(png(1))
+    await page.media.replaceWith({ text: `![](${src})`, images: [] }, () => {
+      page.deck.text = `![](${src})`
+      return true
+    })
+    expect([names(), typeof page.media.imageUrl(src)]).toEqual([[nameOf(src)], 'string'])
+  })
+
+  it('leaves out an image the browser cannot draw', async () => {
+    const page = openPage()
+    decodes = false
+    expect(await replace(page, [await imageOf(png(2))])).toBeUndefined()
+    expect([page.deck.text.startsWith('# Next'), names(), revoked]).toEqual([true, [], ['blob:1']])
+  })
+
+  it('leaves the earlier one whole when the browser refuses its images, or when the tab lost the writing', async () => {
+    const page = openPage()
+    const first = await page.add(png(1))
+    const { text } = page.deck
+    const next = [await imageOf(png(2))]
+    store.full = true
+    expect(await replace(page, next)).toEqual({ problem: 'storage' })
+    store.full = false
+    expect(await replace(page, next, () => {
+      page.deck.writing = false
+    })).toEqual({ problem: 'reader' })
+    expect(await replace(page, next)).toEqual({ problem: 'reader' })
+    expect([page.deck.text, names().includes(nameOf(first)), typeof page.media.imageUrl(first)]).toEqual([text, true, 'string'])
+  })
+
+  it('leaves no image behind when the browser refuses its text', async () => {
+    const page = openPage()
+    const first = await page.add(png(1))
+    const image = await imageOf(png(2))
+    expect(await page.media.replaceWith({ text: `![](/media/${image.name})`, images: [image] }, () => false)).toEqual({ problem: 'storage' })
+    expect(names()).toEqual([nameOf(first)])
+  })
+
+  it('counts the images of the earlier deck that its text cites in its bounds', async () => {
+    const page = openPage()
+    const sources = []
+    for (let i = 0; i < 10; i++)
+      sources.push(await page.add(png(i, MAX_MEDIA_BYTES - ARCHIVE_HEADERS_BYTES)))
+    const image = await imageOf(png(99, MAX_MEDIA_BYTES))
+    const text = [...sources, `/media/${image.name}`].map(src => `![](${src})`).join('\n\n')
+    expect(await page.media.replaceWith({ text, images: [image] }, () => true)).toEqual({ problem: 'archive-too-large' })
+    expect(names()).toHaveLength(10)
+  })
+
+  it('deletes no image when another tab takes the writing once the text is replaced', async () => {
+    const page = openPage()
+    const first = await page.add(png(1))
+    await page.media.replaceWith({ text: '# Next\n', images: [] }, () => {
+      Object.assign(page.deck, { text: '# Next\n', writing: false })
+      return true
+    })
+    expect(names()).toEqual([nameOf(first)])
+  })
+
+  it('keeps the images that the kept text holds', async () => {
+    const page = openPage()
+    const [first, second] = [await page.add(png(1)), await page.add(png(2))]
     stored.set('vignettes:sandbox:deck', `![](${second})`)
-    deck.text = '# Example\n'
-    await media.prune()
+    expect(await replace(page, [])).toBeUndefined()
     expect(names()).toEqual([nameOf(second)])
-    expect(media.imageUrl(first)).toBeUndefined()
+    expect(page.media.imageUrl(first)).toBeUndefined()
   })
 
-  it('stay when another tab took the writing', async () => {
-    const { deck, media, add } = openPage()
-    await add(png(1))
-    Object.assign(deck, { text: '# Example\n', writing: false })
-    await media.prune()
-    expect(names()).toHaveLength(1)
-  })
-
-  it('wait for the image being kept, which the text does not cite yet', async () => {
-    const { deck, media, add } = openPage()
-    const adding = Promise.all([add(png(1)), media.prune(), add(png(2))])
-    await adding
-    expect([names().length, deck.text.match(/\/media\//g)!.length]).toEqual([2, 2])
+  it('waits for the image being kept, which the text does not cite yet', async () => {
+    const page = openPage()
+    const [src] = await Promise.all([page.add(png(1)), page.media.replaceWith({ text: '# Next\n', images: [] }, () => true), page.add(png(2))])
+    expect(page.deck.text).toContain(src)
+    expect(names()).toHaveLength(2)
   })
 })

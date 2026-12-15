@@ -9,13 +9,15 @@ import { docsAddress } from '@vignettes/editor/editor-reference'
 import { useImageInput } from '@vignettes/editor/image-input'
 import { imageRefusal } from '@vignettes/editor/image-refusal'
 import { DECK_IMAGE_URL } from '@vignettes/nuxt/injection-keys'
+import { isDeckFile } from '../../composables/useSandboxArchive'
 import exampleEn from '../../sandbox/example.en.md?raw'
 import exampleFr from '../../sandbox/exemple.fr.md?raw'
 
 /**
  * The sandbox: a person writes a deck without an account, in the editor of the
  * studio (`DeckEditor`), and the browser keeps it (`useSandboxDeck`) with its
- * images (`useSandboxMedia`).
+ * images (`useSandboxMedia`). The person downloads it and opens another one as
+ * a file (`useSandboxArchive`).
  *
  * The page is generated with its header and the frame of the editor. The editor
  * mounts once the browser has read the deck, its images, the choices of the
@@ -36,15 +38,19 @@ useSeo({
 })
 
 const example = locale.value === 'fr' ? exampleFr : exampleEn
-const { text, mode, unsaved, blocked, replacement, open, takeOver, replace, writing } = useSandboxDeck(example)
+const deck = useSandboxDeck(example)
+const { text, mode, unsaved, blocked, replacement, open, takeOver, writing } = deck
 const media = useSandboxMedia({ text: () => text.value, writing })
 provide(DECK_IMAGE_URL, media.imageUrl)
+const archive = useSandboxArchive({ deck, media, untitled: t('site.sandbox.untitled') })
+const notices = useSandboxFileNotices()
 const { load: loadIcons } = useSandboxIcons()
 
 const ready = ref(false)
 onMounted(async () => {
   await Promise.all([loadIcons(), open(media.follow), media.load()])
   ready.value = true
+  archive.prepare()
 })
 // The tab that wrote until now may have deleted images.
 watch(mode, () => ready.value && media.load())
@@ -60,6 +66,9 @@ const docsUrl = (docs?: string) => docsAddress(docs, `${window.location.origin}/
 
 const editor = useTemplateRef<{ view?: EditorView }>('editor')
 const writable = computed(() => mode.value === 'writer')
+// The text takes nothing while another deck comes in its place.
+const replacing = ref(false)
+const editable = computed(() => writable.value && !replacing.value)
 const readerReason = () => t(writable.value ? 'site.sandbox.image.replaced' : 'site.sandbox.image.reader')
 function imageReason(file: File, reason: SandboxImageReason): string {
   if (reason === 'type' || reason === 'size' || reason === 'content')
@@ -71,35 +80,96 @@ function imageReason(file: File, reason: SandboxImageReason): string {
   return t(`site.sandbox.image.${reason}`)
 }
 const { inputHandlers, insertImages } = useImageInput({
-  writable,
+  writable: editable,
   keep: media.keep,
   refused: (file, error) => ({
     title: t('site.sandbox.image.notAdded', { name: file.name }),
     description: error instanceof SandboxImageRefusal ? imageReason(file, error.reason) : undefined,
   }),
+  // The editor closes when another deck takes the place of this one.
   notInserted: file => ({ title: t('site.sandbox.image.notAdded', { name: file.name }), description: readerReason() }),
 })
 function addChosenImages(files: File[], gesture: ImageGesture) {
-  if (editor.value?.view && writable.value)
+  if (editor.value?.view && editable.value)
     insertImages(editor.value.view, files, gesture)
 }
 
-function restart() {
-  replace(example)
-  media.prune()
+/** The deck that waits for the confirmation of the person: that of a file, or the example. */
+const next = shallowRef<{ file?: File }>({})
+const confirming = ref(false)
+const downloaded = ref<string>()
+/** The deck on the page is an example, in either language, and holds nothing of the person. */
+const untouched = computed(() => [exampleFr, exampleEn].includes(text.value) && !unsaved.value && media.empty() && !deck.origin())
+
+function askToReplace(file?: File) {
+  // Another tab may take the writing while the file chooser is open.
+  if (!writable.value)
+    return notices.refused({ problem: 'reader' }, file?.name)
+  if (file && !isDeckFile(file)) {
+    notices.clear()
+    return notices.refused({ problem: 'file-type' }, file.name)
+  }
+  next.value = { file }
+  if (untouched.value)
+    return replace()
+  downloaded.value = undefined
+  confirming.value = true
 }
+async function download() {
+  notices.clear()
+  try {
+    const result = await archive.download()
+    notices.downloaded(result)
+    return result.name
+  }
+  catch (error) {
+    console.error('[sandbox] download failed', error)
+    notices.notDownloaded()
+  }
+}
+async function replace() {
+  const { file } = next.value
+  replacing.value = true
+  notices.clear()
+  try {
+    const result = file ? await archive.open(file) : await archive.restart(example)
+    if (result && 'problem' in result)
+      notices.refused(result, file?.name)
+    else if (result && file)
+      notices.opened(file.name, result.missing)
+  }
+  catch (error) {
+    console.error('[sandbox] replacement failed', error)
+    notices.refused({ problem: 'unexpected' }, file?.name)
+  }
+  finally {
+    replacing.value = false
+    confirming.value = false
+  }
+}
+// The window asks about the deck on the page, which is that of the other tab from then on.
+watch(writable, (writes) => {
+  if (!writes && !replacing.value)
+    confirming.value = false
+})
+const { over: fileOver } = useSandboxFileDrop({
+  active: computed(() => ready.value && editable.value && !confirming.value),
+  take: askToReplace,
+})
 
 const writeHere = computed<ButtonProps>(() => ({ label: t('site.sandbox.writeHere'), icon: 'i-lucide-pencil', color: 'neutral', variant: 'outline', onClick: () => takeOver() }))
-
-const confirming = ref(false)
+const downloadHere = computed<ButtonProps>(() => ({ label: t('site.sandbox.download'), icon: 'i-lucide-download', color: 'neutral', variant: 'outline', onClick: () => download() }))
 </script>
 
 <template>
   <div class="h-dvh flex flex-col overflow-hidden bg-muted">
     <SandboxHeader
-      :writable="writable"
+      :writable="editable"
+      :restarted="untouched && text === example"
       :kept="!unsaved && !blocked"
-      @restart="confirming = true"
+      @open="askToReplace"
+      @download="download"
+      @restart="askToReplace()"
     />
 
     <DeckEditor
@@ -112,7 +182,7 @@ const confirming = ref(false)
       v-model:fragment-steps="fragmentSteps"
       document-sync="model"
       ready
-      :writable="writable"
+      :writable="editable"
       :input-handlers="inputHandlers"
       :docs-url="docsUrl"
       :pictograms="pictograms"
@@ -127,7 +197,7 @@ const confirming = ref(false)
           variant="soft"
           icon="i-lucide-triangle-alert"
           :title="blocked ? t('site.sandbox.blocked') : mode === 'reader' ? t('site.sandbox.refused') : t('site.sandbox.unsaved')"
-          :actions="mode === 'reader' ? [writeHere] : []"
+          :actions="mode === 'reader' ? [downloadHere, writeHere] : [downloadHere]"
           :ui="{ title: 'text-highlighted' }"
           class="rounded-none border-b border-default"
         />
@@ -146,7 +216,25 @@ const confirming = ref(false)
 
     <SandboxReplaceConfirm
       v-model:open="confirming"
-      @confirm="restart"
+      :file="next.file && shortName(next.file.name)"
+      :replacing="replacing"
+      :downloaded="downloaded"
+      @download="async () => downloaded = await download()"
+      @confirm="replace"
     />
+
+    <!-- The pointer goes through: the gesture keeps its target, and the editor sees it end. -->
+    <div
+      v-if="fileOver"
+      class="fixed inset-0 z-50 pointer-events-none grid place-items-center bg-default/80 outline-2 -outline-offset-8 outline-primary rounded-lg"
+    >
+      <p class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-default shadow-lg font-medium text-highlighted">
+        <UIcon
+          name="i-lucide-folder-open"
+          class="size-5"
+        />
+        {{ t('site.sandbox.dropToOpen') }}
+      </p>
+    </div>
   </div>
 </template>

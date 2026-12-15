@@ -59,6 +59,36 @@ describe('the messages of the editor', () => {
   })
 })
 
+describe('the files that a host refuses', () => {
+  const root = join(import.meta.dirname, '../..')
+  const codes = (type: string, file: string) => {
+    const [, union] = new RegExp(`export type ${type}\\s+= ([\\s\\S]+?)\\n\\n`).exec(readFileSync(join(root, file), 'utf8'))!
+    return [...union!.matchAll(/'([a-z][\w-]+)'/g)].map(match => match[1]!)
+  }
+  const archive = codes('ArchiveProblem', 'packages/core/src/deck/archive.ts')
+  const sandbox = [...codes('SandboxFileProblem', 'site/app/composables/useSandboxArchive.ts'), ...codes('ReplaceProblem', 'site/app/composables/useSandboxMedia.ts')]
+
+  it('have their codes in the types of the archive and of the sandbox', () => {
+    expect(archive).toContain('image-misnamed')
+    expect(sandbox).toEqual(expect.arrayContaining(['file-type', 'reader']))
+  })
+
+  it.each(['fr', 'en'])('have one sentence per code in the studio and on the site, in %s', (locale) => {
+    const { catalog } = messages(locale, 'catalog.json') as { catalog: { deckCreate: { archive: Record<string, string> } } }
+    expect(Object.keys(catalog.deckCreate.archive)).toEqual(expect.arrayContaining(archive))
+    const { site } = JSON.parse(readFileSync(join(root, `site/i18n/locales/${locale}.json`), 'utf8')) as { site: { sandbox: { file: { problems: Record<string, string> } } } }
+    expect(Object.keys(site.sandbox.file.problems).sort()).toEqual([...new Set([...archive, ...sandbox])].sort())
+  })
+})
+
+describe('the messages of the site', () => {
+  const site = (locale: string) => keysOf(JSON.parse(readFileSync(join(import.meta.dirname, `../../site/i18n/locales/${locale}.json`), 'utf8'))).sort()
+
+  it('have the same keys in every locale', () => {
+    expect(site('en')).toEqual(site('fr'))
+  })
+})
+
 describe('the refusals of a change of lifecycle', () => {
   it.each(['fr', 'en'])('have one sentence per code in %s/catalog.json', (locale) => {
     const { catalog } = messages(locale, 'catalog.json') as { catalog: { lifecycle: { refusals: Record<string, string> } } }

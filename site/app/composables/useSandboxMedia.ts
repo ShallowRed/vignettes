@@ -1,3 +1,4 @@
+import type { ArchiveOrigin, ArchiveProblem, LocalImage } from '@vignettes/core/deck'
 import type { MediaRefusal } from '@vignettes/core/media'
 import { archiveBoundsProblem, deckArchiveEntries, pulledImageNames } from '@vignettes/core/deck'
 import { acceptedImageType, imageExtFor, MAX_MEDIA_BYTES, mediaName, mediaNamesIn } from '@vignettes/core/media'
@@ -43,6 +44,16 @@ async function draw(image: Blob, address: string): Promise<void> {
     element.src = address
   })
 }
+
+/** A deck to put in the place of the one on the page: its text, and the images and the origin of its archive. */
+export interface NextDeck {
+  text: string
+  images: readonly LocalImage[]
+  origin?: ArchiveOrigin
+}
+
+/** Why another deck did not take the place of the one on the page. `reader`: the tab lost the writing; `storage`: the browser refused to keep the new deck. */
+export type ReplaceProblem = Extract<ArchiveProblem, { problem: 'too-many-images' | 'archive-too-large' }> | { problem: 'reader' | 'storage' }
 
 interface SandboxMediaOptions {
   /** The text of the deck on the page. */
@@ -91,7 +102,7 @@ export function useSandboxMedia({ text, writing }: SandboxMediaOptions) {
 
   /** Gives an address to each image kept, and takes it back from those another tab deleted. A browser that refuses its storage gives none. */
   const load = () => inTurn(async () => {
-    const kept = await readSandboxMedia(new Set(images.keys())).catch(() => undefined)
+    const kept = await readSandboxMedia(name => !images.has(name)).catch(() => undefined)
     if (!kept)
       return
     for (const name of [...images.keys()]) {
@@ -110,32 +121,37 @@ export function useSandboxMedia({ text, writing }: SandboxMediaOptions) {
     return [...mediaNamesIn(next)].some(name => !images.has(name)) ? load() : undefined
   }
 
-  /** Deletes the images that neither the text on the page nor the one kept holds. */
-  async function prune(): Promise<void> {
+  /** Deletes the images that `among` picks and that neither the text on the page nor the one kept holds. */
+  async function drop(among: (names: readonly string[]) => readonly string[]): Promise<void> {
     const dropped = await deleteSandboxMedia((names) => {
       // Read in the transaction: another tab may have taken the writing, and kept images of its own.
       if (!writing())
         return []
       const held = mediaNamesIn(`${text()}\n${readSandbox('deck') ?? ''}`)
-      return names.filter(name => !held.has(name))
+      return among(names).filter(name => !held.has(name))
     })
     dropped.forEach(hide)
+  }
+  const prune = () => drop(names => names)
+
+  /** The bound that the archive of a deck would pass with images of these sizes. */
+  function deckBound({ text: raw, origin }: Pick<NextDeck, 'text' | 'origin'>, sizes: readonly number[]) {
+    const texts = deckArchiveEntries({ slug: origin?.slug ?? 'deck', raw, images: [], origin })
+    const bytes = [...texts.map(entry => entry.data.length), ...sizes].reduce((sum, size) => sum + size, 0)
+    return archiveBoundsProblem({ images: sizes.length, bytes })
   }
 
   /** The bound that the archive of the deck would pass with these images. */
   function boundPassed(names: ReadonlySet<string>, added: { name: string, bytes: number }) {
-    const texts = deckArchiveEntries({ slug: 'deck', raw: text(), images: [] })
     const others = [...names].filter(name => name !== added.name && images.has(name))
-    const bytes = [...texts.map(entry => entry.data.length), ...others.map(name => images.get(name)!.bytes)]
-      .reduce((sum, size) => sum + size, added.bytes + ARCHIVE_HEADERS_BYTES)
-    return archiveBoundsProblem({ images: others.length + 1, bytes })?.problem
+    return deckBound({ text: text() }, [...others.map(name => images.get(name)!.bytes), added.bytes + ARCHIVE_HEADERS_BYTES])?.problem
   }
 
-  /** Writes an image; a browser short of room may find some in those that the text does not cite. */
-  async function write(name: string, image: Blob): Promise<void> {
-    await writeSandboxMedia(name, image).catch(async () => {
+  /** Writes images; a browser short of room may find some in those that the text does not cite. */
+  async function write(added: ReadonlyMap<string, Blob>): Promise<void> {
+    await writeSandboxMedia(added).catch(async () => {
       await prune()
-      await writeSandboxMedia(name, image)
+      await writeSandboxMedia(added)
     })
   }
 
@@ -165,7 +181,7 @@ export function useSandboxMedia({ text, writing }: SandboxMediaOptions) {
         refuse(passed)
       if (boundPassed(new Set(images.keys()), { name, bytes: image.size }))
         await prune().catch(() => refuse('storage'))
-      await write(name, image).catch(() => refuse('storage'))
+      await write(new Map([[name, image]])).catch(() => refuse('storage'))
     }
     catch (error) {
       URL.revokeObjectURL(address)
@@ -178,6 +194,59 @@ export function useSandboxMedia({ text, writing }: SandboxMediaOptions) {
     return `/media/${name}`
   })
 
+  /**
+   * Puts another deck in the place of the one on the page through `replace`,
+   * which keeps its text: the new images first, then the text, then the images
+   * of the earlier deck leave. Whatever refuses a step, the earlier deck keeps
+   * its text and its images. An image the browser cannot draw stays out.
+   */
+  const replaceWith = (next: NextDeck, replace: () => boolean) => inTurn(async (): Promise<ReplaceProblem | undefined> => {
+    const added = new Map<string, { image: Blob, address: string }>()
+    const earlier = new Set(images.keys())
+    for (const { name, data, type } of next.images) {
+      if (added.has(name))
+        continue
+      const image = new Blob([data as Uint8Array<ArrayBuffer>], { type })
+      const address = await addressOf(image)
+      if (await draw(image, address).then(() => true, () => false))
+        added.set(name, { image, address })
+      else
+        URL.revokeObjectURL(address)
+    }
+    const giveUp = (problem: ReplaceProblem) => {
+      for (const { address } of added.values())
+        URL.revokeObjectURL(address)
+      return problem
+    }
+
+    const sizes = pulledImageNames(next.text).flatMap(name => added.get(name)?.image.size ?? images.get(name)?.bytes ?? [])
+    const bound = deckBound(next, sizes)
+    if (bound)
+      return giveUp(bound)
+    if (!writing())
+      return giveUp({ problem: 'reader' })
+    if (added.size) {
+      try {
+        await write(new Map([...added].map(([name, { image }]) => [name, image])))
+      }
+      catch {
+        return giveUp({ problem: 'storage' })
+      }
+    }
+    for (const [name, { image, address }] of added)
+      show(name, image, address)
+
+    if (!replace()) {
+      const held = writing()
+      await drop(names => names.filter(name => added.has(name) && !earlier.has(name))).catch(() => {})
+      return { problem: held ? 'storage' : 'reader' }
+    }
+    await prune().catch(() => {})
+    if (added.size)
+      askToPersist().catch(() => {})
+    return undefined
+  })
+
   onScopeDispose(() => {
     closed = true
     for (const name of [...images.keys()])
@@ -188,7 +257,13 @@ export function useSandboxMedia({ text, writing }: SandboxMediaOptions) {
     load,
     follow,
     keep,
-    prune: () => inTurn(prune).catch(() => {}),
+    replaceWith,
+    /** The browser keeps no image of the person. */
+    empty: () => images.size === 0,
+    /** The page holds this image. */
+    holds: (name: string) => images.has(name),
+    /** The images kept under these names. */
+    read: async (names: ReadonlySet<string>) => (await readSandboxMedia(name => names.has(name))).images,
     /** The address of an image of the deck, undefined for any other source. The fragment of a source names a part of an SVG. */
     imageUrl: (src: string) => {
       const [, name, fragment = ''] = MEDIA_SOURCE_RE.exec(src) ?? []

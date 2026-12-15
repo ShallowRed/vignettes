@@ -1,26 +1,43 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { contactEmail } from '../../../contact'
+import { DECK_FILE_EXTENSIONS } from '../../composables/useSandboxArchive'
 
 /**
  * The header of the sandbox: the way back to the site, where the deck is kept,
  * and the menu of the page.
  */
 const props = defineProps<{
-  /** This tab writes the deck: the menu offers to start again. */
+  /** This tab writes the deck: the menu offers to put another one in its place. */
   writable: boolean
+  /** The deck is the example of the page, as « Recommencer » would put it back. */
+  restarted: boolean
   /** The browser keeps what the person writes. */
   kept: boolean
 }>()
 
-const emit = defineEmits<{ restart: [] }>()
+const emit = defineEmits<{ open: [file: File], download: [], restart: [] }>()
 
 const { t } = useI18n()
 const localePath = useLocalePath()
 const { header } = useAppConfig()
 
+const fileInput = useTemplateRef('fileInput')
+function onFileChosen(event: Event) {
+  const input = event.target as HTMLInputElement
+  const [file] = input.files ?? []
+  if (file)
+    emit('open', file)
+  // Choosing the same file again must fire `change` again.
+  input.value = ''
+}
+
 const items = computed<DropdownMenuItem[][]>(() => [
-  [{ label: t('site.sandbox.restart'), icon: 'i-lucide-rotate-ccw', disabled: !props.writable, onSelect: () => emit('restart') }],
+  [
+    { label: t('site.sandbox.open'), icon: 'i-lucide-folder-open', disabled: !props.writable, onSelect: () => fileInput.value?.click() },
+    { label: t('site.sandbox.download'), description: props.kept ? t('site.sandbox.erasable') : undefined, icon: 'i-lucide-download', onSelect: () => emit('download') },
+  ],
+  [{ label: t('site.sandbox.restart'), icon: 'i-lucide-rotate-ccw', disabled: !props.writable || props.restarted, onSelect: () => emit('restart') }],
   [
     { label: t('site.documentation'), icon: 'i-lucide-book-open', to: localePath('/docs'), target: '_blank' },
     { label: t('site.sandbox.contact'), icon: 'i-lucide-mail', to: `mailto:${contactEmail}?subject=${encodeURIComponent(t('site.sandbox.contactSubject'))}` },
@@ -68,12 +85,13 @@ const items = computed<DropdownMenuItem[][]>(() => [
     <UDropdownMenu
       :items="items"
       :content="{ align: 'end' }"
+      :ui="{ content: 'max-w-72', itemDescription: 'whitespace-normal' }"
     >
       <!-- Below the `md` width, the header leaves this sentence to the menu. -->
       <template #content-top>
         <p
           v-if="kept"
-          class="md:hidden max-w-56 px-2.5 py-2 text-xs text-muted border-b border-default"
+          class="md:hidden px-2.5 py-2 text-xs text-muted border-b border-default"
         >
           {{ t('site.sandbox.kept') }}
         </p>
@@ -86,5 +104,12 @@ const items = computed<DropdownMenuItem[][]>(() => [
         size="sm"
       />
     </UDropdownMenu>
+    <input
+      ref="fileInput"
+      type="file"
+      :accept="DECK_FILE_EXTENSIONS.join(',')"
+      class="hidden"
+      @change="onFileChosen"
+    >
   </header>
 </template>

@@ -33,26 +33,28 @@ async function inTransaction(mode: IDBTransactionMode, act: (store: IDBObjectSto
   }
 }
 
-/** The names of the images kept, and the images themselves but those of `known`. */
-export async function readSandboxMedia(known: ReadonlySet<string>): Promise<{ names: ReadonlySet<string>, images: ReadonlyMap<string, Blob> }> {
+/** The names of the images kept, and the images themselves for the names `wanted` picks; one the browser cannot read back stays out. */
+export async function readSandboxMedia(wanted: (name: string) => boolean): Promise<{ names: ReadonlySet<string>, images: ReadonlyMap<string, Blob> }> {
   let names: string[] = []
   const images = new Map<string, Blob>()
   await inTransaction('readonly', (store) => {
     const keys = store.getAllKeys()
     keys.onsuccess = () => {
       names = keys.result.map(String)
-      for (const name of names.filter(name => !known.has(name))) {
+      for (const name of names.filter(wanted)) {
         const image: IDBRequest<KeptImage> = store.get(name)
         image.onsuccess = () => images.set(name, new Blob([image.result.bytes], { type: image.result.type }))
+        image.onerror = event => event.preventDefault()
       }
     }
   })
   return { names: new Set(names), images }
 }
 
-export async function writeSandboxMedia(name: string, image: Blob): Promise<void> {
-  const kept: KeptImage = { type: image.type, bytes: await image.arrayBuffer() }
-  await inTransaction('readwrite', store => store.put(kept, name))
+/** Keeps images by their names: all of them, or none when the browser refuses one. */
+export async function writeSandboxMedia(images: ReadonlyMap<string, Blob>): Promise<void> {
+  const kept = await Promise.all([...images].map(async ([name, image]): Promise<[string, KeptImage]> => [name, { type: image.type, bytes: await image.arrayBuffer() }]))
+  await inTransaction('readwrite', store => kept.forEach(([name, image]) => store.put(image, name)))
 }
 
 /** Deletes the images `drop` picks among the names kept, read in the transaction that deletes them, and gives their names. */

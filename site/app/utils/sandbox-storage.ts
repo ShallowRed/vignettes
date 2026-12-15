@@ -23,10 +23,13 @@ export function hasSandboxStorage(): boolean {
   }
 }
 
-/** Keeps a value and tells whether the browser took it: a full or refused storage takes none. */
-export function writeSandbox(name: string, value: string): boolean {
+/** Keeps a value, or takes it out for `null`, and tells whether the browser did: a full or refused storage keeps the earlier one. */
+export function writeSandbox(name: string, value: string | null): boolean {
   try {
-    localStorage.setItem(sandboxKey(name), value)
+    if (value === null)
+      localStorage.removeItem(sandboxKey(name))
+    else
+      localStorage.setItem(sandboxKey(name), value)
     return true
   }
   catch {

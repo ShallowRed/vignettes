@@ -1,10 +1,12 @@
-import type { BrowserContext, Page } from '@playwright/test'
+import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect, test } from '@playwright/test'
+import { readDeckArchive, writeDeckArchive } from '@vignettes/archive'
+import { deckArchiveEntries } from '@vignettes/core/deck'
 import { pictogramNames } from '@vignettes/core/deck-assets'
 import { SPEAKER_VIEW_SCRIPT_HASHES } from '@vignettes/core/render'
 import { DECK_HIGHLIGHT } from '@vignettes/nuxt/build/highlight'
@@ -82,6 +84,33 @@ const SVG: ImageFile = { name: 'plan.svg', mimeType: 'image/svg+xml', buffer: Bu
 const sourceOf = ({ buffer }: ImageFile, extension: string) => `/media/${createHash('sha256').update(buffer).digest('hex').slice(0, 32)}.${extension}`
 const PNG_SOURCE = sourceOf(PNG, 'png')
 const SVG_SOURCE = sourceOf(SVG, 'svg')
+
+/** Picks a deck file in the menu of the sandbox. */
+async function chooseDeck(page: Page, name: string, content: string | Uint8Array) {
+  const chooser = page.waitForEvent('filechooser')
+  await menu(page).click()
+  await page.getByRole('menuitem', { name: 'Ouvrir un fichier' }).click()
+  await (await chooser).setFiles({ name, mimeType: name.endsWith('.zip') ? 'application/zip' : 'text/markdown', buffer: Buffer.from(content) })
+}
+const opening = (page: Page, name: string) => page.getByRole('dialog', { name: `Ouvrir « ${name} » ?` })
+/** Picks a deck file and confirms that it replaces the deck. */
+async function openDeck(page: Page, name: string, content: string | Uint8Array) {
+  await chooseDeck(page, name, content)
+  await opening(page, name).getByRole('button', { name: 'Ouvrir le fichier' }).click()
+  await expect(opening(page, name)).toHaveCount(0)
+}
+/** The file that the browser saves after a click. */
+async function downloadBy(page: Page, command: Locator) {
+  const download = page.waitForEvent('download')
+  await command.click()
+  const file = await download
+  return { name: file.suggestedFilename(), bytes: new Uint8Array(readFileSync(await file.path())) }
+}
+async function downloadByMenu(page: Page) {
+  await menu(page).click()
+  return downloadBy(page, page.getByRole('menuitem', { name: 'Télécharger' }))
+}
+const notice = (page: Page, text: string) => page.getByLabel(/^Notifications/).getByRole('listitem').filter({ hasText: text })
 
 /** The toast that says why an image stays out of the deck. */
 const notAdded = (page: Page, name: string) => page.getByLabel(/^Notifications/).getByRole('listitem').filter({ hasText: `L'image « ${name} » n'a pas été ajoutée` })
@@ -274,6 +303,14 @@ test('a deck the browser does not keep stays in the editor, with a notice', asyn
   await expect(page.getByText('Ce navigateur n\'a pas enregistré')).toBeVisible()
   await expect(page.getByText('Cette présentation est enregistrée')).toHaveCount(0)
   await expect(source(page)).toContainText('Une ligne de plus')
+  const file = await downloadBy(page, page.getByRole('button', { name: 'Télécharger', exact: true }))
+  expect([file.name, Buffer.from(file.bytes).toString()]).toEqual(['la-randonnee-de-lequipe.md', `${EXAMPLE}Une ligne de plus`])
+
+  // No other deck takes the place of this one, which is in this tab alone.
+  await openDeck(page, 'autre.md', '# Autre\n')
+  await expect(notice(page, '« autre.md » n\'a pas été ouvert')).toContainText('il n\'a plus assez de place')
+  await expect(source(page)).toContainText('Une ligne de plus')
+  await expect(page.getByText('Ce navigateur n\'a pas enregistré')).toBeVisible()
 })
 
 test('a browser that blocks the data of the site leaves the deck writable, and the page says that it keeps nothing', async ({ baseURL }, testInfo) => {
@@ -301,6 +338,10 @@ test('a browser that blocks the data of the site leaves the deck writable, and t
   await chooseImages(page, PNG)
   await expect(notAdded(page, PNG.name)).toContainText('il bloque les données de ce site')
   expect(await page.locator('.cm-content').textContent()).not.toContain('/media/')
+  await openDeck(page, 'autre.md', '# Autre\n')
+  await expect(source(page)).toHaveText('# Autre')
+  await expect(page.getByText('Ce navigateur bloque')).toBeVisible()
+  expect(Buffer.from((await downloadBy(page, page.getByRole('button', { name: 'Télécharger', exact: true }))).bytes).toString()).toBe('# Autre\n')
 
   // The rest of the site opens too.
   await page.goto('/fr')
@@ -344,7 +385,7 @@ test('an image picked, dropped or pasted shows on the slide, and after a reload 
 test('a file dropped outside the text leaves the page in place, and an image dropped on the slide goes in at the caret', async ({ page }) => {
   await openSandbox(page, { deck: '# Un\n\nPremier\n\n---\n\n### Deux\n\nDeuxième\n' })
   const image = fileURLToPath(new URL('../../../public/images/placeholder.svg', import.meta.url))
-  const text = fileURLToPath(new URL('../../../README.md', import.meta.url))
+  const text = fileURLToPath(new URL('../../../package.json', import.meta.url))
   const preview = page.getByRole('group', { name: 'Diapositive' })
   await page.locator('.cm-line', { hasText: 'Deuxième' }).click()
   await page.keyboard.press('End')
@@ -370,6 +411,7 @@ test('a file dropped outside the text leaves the page in place, and an image dro
   const refused = await dragFile(page, preview, text)
   await expect(preview).not.toHaveClass(/--drop\b/)
   await refused.drop()
+  await expect(notice(page, '« package.json » n\'a pas été ouvert').first()).toContainText('ouvre un fichier .md, .markdown ou .zip')
   const taken = await dragFile(page, preview, image)
   await expect(preview).toHaveClass(/--drop\b/)
   await taken.drop()
@@ -598,7 +640,7 @@ test('a text the browser refused stays on screen when another tab writes, and Mo
   })
   await typeAtEnd(first, 'X')
   await second.getByRole('button', { name: 'Écrire dans cet onglet' }).click()
-  const refused = first.getByText('Copiez-le avant d\'écrire ici')
+  const refused = first.getByText('Téléchargez-le avant d\'écrire ici')
   await expect(refused).toBeVisible()
   await typeAtEnd(second, 'Du second onglet.')
   await expect(first.locator('.cm-line').last()).toHaveText('X')
@@ -651,6 +693,269 @@ test('« Recommencer » puts the example back after a confirmation, with an empt
   await page.keyboard.press('ControlOrMeta+z')
   await expect(source(page)).not.toContainText('Mon texte')
   expect(await storedDeck(page)).toBe(EXAMPLE)
+})
+
+test('the archive downloaded before « Recommencer » puts the deck back with its images and its origin', async ({ page }) => {
+  await openSandbox(page, { deck: '# Un\n' })
+  const origin = { instance: 'https://slides.example', slug: 'randonnee', published: 'a'.repeat(64) }
+  const raw = `---\ntitle: "Sortie"\n---\n\n# Sortie\n\n![Photo](${PNG_SOURCE})\n\n---\n\n### Plan\n\n![Plan](${SVG_SOURCE})\n`
+  // As the studio writes it.
+  const images = [{ name: PNG_SOURCE.slice('/media/'.length), data: new Uint8Array(PNG.buffer) }, { name: SVG_SOURCE.slice('/media/'.length), data: new Uint8Array(SVG.buffer) }]
+  const archive = writeDeckArchive(deckArchiveEntries({ slug: 'randonnee', raw, images, origin }))
+  await openDeck(page, 'randonnee.zip', archive)
+  await expect(source(page)).toContainText('Sortie')
+  await drawn(page, 'blob')
+  expect([await storedDeck(page), await keptImages(page)]).toEqual([raw, [PNG_SOURCE, SVG_SOURCE].sort()])
+  // The undo history is that of the new deck.
+  await source(page).click()
+  await page.keyboard.press('ControlOrMeta+z')
+  expect(await storedDeck(page)).toBe(raw)
+
+  await page.reload()
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  await menu(page).click()
+  await page.getByRole('menuitem', { name: 'Recommencer' }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Remettre l\'exemple ?' })
+  const file = await downloadBy(page, confirmation.getByRole('button', { name: 'Télécharger ma présentation' }))
+  expect([file.name, await readDeckArchive(file.bytes)]).toEqual(['randonnee.zip', await readDeckArchive(archive)])
+  await expect(confirmation).toContainText('vérifiez que votre navigateur a enregistré « randonnee.zip »')
+  expect(await storedDeck(page)).toBe(raw)
+  await confirmation.getByRole('button', { name: 'Recommencer' }).click()
+  await expect.poll(() => keptImages(page)).toEqual([])
+  expect([await storedDeck(page), await page.evaluate(() => localStorage.getItem('vignettes:sandbox:origin'))]).toEqual([EXAMPLE, null])
+
+  await chooseDeck(page, file.name, file.bytes)
+  await drawn(page, 'blob')
+  expect(await readDeckArchive((await downloadByMenu(page)).bytes)).toMatchObject({ description: { origin } })
+  // A .md has no origin, and the earlier images leave with their deck.
+  await openDeck(page, 'notes.md', `# Notes\n\n![](${SVG_SOURCE})\n\n![](photos/plage.jpg)\n`)
+  await expect(notice(page, 'Une image de « notes.md » n\'a pas été trouvée')).toContainText('photos/plage.jpg')
+  await drawn(page, 'data')
+  await expect.poll(() => keptImages(page)).toEqual([SVG_SOURCE])
+  expect(await readDeckArchive((await downloadByMenu(page)).bytes)).toMatchObject({ slug: 'presentation', description: { format: 1 } })
+  expect(faults.filter(fault => !fault.includes('404'))).toEqual([])
+})
+
+test('a file opens at once in the place of an untouched example, and after a confirmation once something of the person is there', async ({ page }) => {
+  const restart = async () => {
+    await menu(page).click()
+    const entry = page.getByRole('menuitem', { name: 'Recommencer' })
+    const disabled = await entry.getAttribute('aria-disabled')
+    await page.keyboard.press('Escape')
+    return disabled === 'true' ? 'inactive' : 'active'
+  }
+  await openSandbox(page)
+  expect(await restart()).toBe('inactive')
+  await chooseDeck(page, 'notes.md', '# Notes\n')
+  await expect.poll(() => storedDeck(page)).toBe('# Notes\n')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // The example of the other language, kept by the browser.
+  await openSandbox(page, { deck: read('../../../site/app/sandbox/example.en.md') })
+  await menu(page).click()
+  await page.getByRole('menuitem', { name: 'Recommencer' }).click()
+  await expect.poll(() => storedDeck(page)).toBe(EXAMPLE)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // From the first change, until the text is the example again.
+  await typeAtEnd(page, 'X')
+  expect(await restart()).toBe('active')
+  await chooseDeck(page, 'autre.md', '# Autre\n')
+  await opening(page, 'autre.md').getByRole('button', { name: 'Annuler' }).click()
+  expect(await storedDeck(page)).toBe(`${EXAMPLE}X`)
+  await source(page).click()
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.press('Backspace')
+  await expect.poll(() => storedDeck(page)).toBe(EXAMPLE)
+  expect(await restart()).toBe('inactive')
+
+  // An image of the person stays for an undo when the text is the example again.
+  // The history joins the changes made within half a second.
+  await page.waitForTimeout(600)
+  await chooseImages(page, PNG)
+  await expect.poll(() => storedDeck(page)).toContain(PNG_SOURCE)
+  await source(page).click()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => storedDeck(page)).toBe(EXAMPLE)
+  expect(await restart()).toBe('active')
+  await chooseDeck(page, 'autre.md', '# Autre\n')
+  await opening(page, 'autre.md').getByRole('button', { name: 'Ouvrir le fichier' }).click()
+  await expect.poll(() => storedDeck(page)).toBe('# Autre\n')
+
+  // An example that came in an archive has an origin.
+  const origin = { instance: 'https://slides.example', slug: 'randonnee', published: null }
+  await openDeck(page, 'randonnee.zip', writeDeckArchive(deckArchiveEntries({ slug: 'randonnee', raw: EXAMPLE, images: [], origin })))
+  expect([await storedDeck(page), await restart()]).toEqual([EXAMPLE, 'active'])
+  await openDeck(page, 'autre.md', '# Autre\n')
+  await expect.poll(() => storedDeck(page)).toBe('# Autre\n')
+})
+
+test('a file asks before it replaces an example that the browser refused to keep', async ({ page }) => {
+  await openSandbox(page)
+  await typeAtEnd(page, 'X')
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError')
+    }
+  })
+  await page.keyboard.press('Backspace')
+  await expect(page.getByText('Ce navigateur n\'a pas enregistré')).toBeVisible()
+  await chooseDeck(page, 'autre.md', '# Autre\n')
+  await expect(opening(page, 'autre.md')).toBeVisible()
+})
+
+test('a file that opens at once takes the place of the text it found, with nothing typed meanwhile', async ({ page }) => {
+  await openSandbox(page)
+  await page.evaluate(() => {
+    const decode = globalThis.createImageBitmap
+    globalThis.createImageBitmap = (async (image: Blob) => {
+      await new Promise(resolve => Object.assign(globalThis, { goOn: resolve }))
+      return decode(image)
+    }) as typeof createImageBitmap
+  })
+  const raw = `![](${PNG_SOURCE})`
+  await chooseDeck(page, 'deux.zip', writeDeckArchive(deckArchiveEntries({ slug: 'deux', raw, images: [{ name: PNG_SOURCE.slice('/media/'.length), data: new Uint8Array(PNG.buffer) }] })))
+  await page.waitForFunction(() => 'goOn' in globalThis)
+  await typeAtEnd(page, 'Perdu')
+  expect([await storedDeck(page), await source(page).getAttribute('aria-readonly')]).toEqual([null, 'true'])
+  await page.evaluate(() => (globalThis as unknown as { goOn: () => void }).goOn())
+  await expect.poll(() => storedDeck(page)).toBe(raw)
+  await typeAtEnd(page, ' Écrit')
+  expect(await storedDeck(page)).toBe(`${raw} Écrit`)
+})
+
+test('a file that is not opened leaves the deck, its images and its undo history as they are', async ({ page }) => {
+  await openSandbox(page, { deck: '# Un\n\nPremier\n' })
+  await page.locator('.cm-line', { hasText: 'Premier' }).click()
+  await chooseImages(page, PNG)
+  await drawn(page, 'blob')
+  const deck = await storedDeck(page)
+  const kept = async () => [await storedDeck(page), await keptImages(page)]
+  const zip = (...entries: [string, string | Uint8Array][]) => writeDeckArchive(entries.map(([path, data]) => ({ path, data: typeof data === 'string' ? new TextEncoder().encode(data) : data })))
+  for (const [name, content, reason] of [
+    ['latin1.md', new Uint8Array([0x23, 0x20, 0xE9]), 'n\'est pas enregistrée en UTF-8'],
+    ['long.md', 'x'.repeat(100_001), 'dépasse 100\u202F000 caractères'],
+    ['faux.zip', 'Des notes', 'n\'est pas une archive .zip lisible'],
+    ['chemin.zip', zip(['../un.md', '# Deux']), 'Le nom « ../un.md » de l\'archive est refusé'],
+    ['bombe.zip', zip(['un.md', '\n'.repeat(80 * 2 ** 20)]), 'trop lourd une fois décompressé'],
+    ['image.zip', zip(['un.md', '# Deux'], ['vignettes.json', '{"format":1}'], [`media/${'0'.repeat(32)}.png`, 'x']), 'ne correspond pas à son nom'],
+  ] as [string, string | Uint8Array, string][]) {
+    await openDeck(page, name, content)
+    await expect(notice(page, `« ${name} » n'a pas été ouvert`)).toContainText(reason)
+  }
+  // A file of another type is refused before the question.
+  await chooseDeck(page, 'notes.pdf', '%PDF')
+  await expect(notice(page, '« notes.pdf » n\'a pas été ouvert')).toContainText('ouvre un fichier .md, .markdown ou .zip')
+  expect(await kept()).toEqual([deck, [PNG_SOURCE]])
+
+  // The person gives the opening up.
+  await chooseDeck(page, 'autre.md', '# Autre\n')
+  await opening(page, 'autre.md').getByRole('button', { name: 'Annuler' }).click()
+  expect(await kept()).toEqual([deck, [PNG_SOURCE]])
+
+  // The browser runs out of room once it has the new image, then at the image itself.
+  const archive = writeDeckArchive(deckArchiveEntries({ slug: 'deux', raw: `![](${SVG_SOURCE})`, images: [{ name: SVG_SOURCE.slice('/media/'.length), data: new Uint8Array(SVG.buffer) }] }))
+  await page.evaluate(() => {
+    const { setItem } = Storage.prototype
+    Storage.prototype.setItem = function (name, value) {
+      if (value.includes('.svg'))
+        throw new DOMException('full', 'QuotaExceededError')
+      setItem.call(this, name, value)
+    }
+  })
+  await openDeck(page, 'deux.zip', archive)
+  await expect(notice(page, '« deux.zip » n\'a pas été ouvert')).toContainText('il n\'a plus assez de place')
+  expect(await kept()).toEqual([deck, [PNG_SOURCE]])
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('full', 'QuotaExceededError')
+    }
+  })
+  await openDeck(page, 'deux.zip', archive)
+  await expect(notice(page, '« deux.zip » n\'a pas été ouvert')).toBeVisible()
+  expect(await kept()).toEqual([deck, [PNG_SOURCE]])
+  await source(page).click()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => storedDeck(page)).toBe('# Un\n\nPremier\n')
+  expect(faults).toEqual([])
+})
+
+test('a file being opened when another tab takes the writing leaves the deck of that tab', async ({ context }) => {
+  const { first, second } = await openTwoTabs(context)
+  await first.evaluate(() => {
+    const decode = globalThis.createImageBitmap
+    globalThis.createImageBitmap = (async (image: Blob) => {
+      await new Promise(resolve => Object.assign(globalThis, { goOn: resolve }))
+      return decode(image)
+    }) as typeof createImageBitmap
+  })
+  await typeAtEnd(first, 'Du premier onglet. ')
+  const archive = writeDeckArchive(deckArchiveEntries({ slug: 'deux', raw: `![](${PNG_SOURCE})`, images: [{ name: PNG_SOURCE.slice('/media/'.length), data: new Uint8Array(PNG.buffer) }] }))
+  await chooseDeck(first, 'deux.zip', archive)
+  await opening(first, 'deux.zip').getByRole('button', { name: 'Ouvrir le fichier' }).click()
+  await first.waitForFunction(() => 'goOn' in globalThis)
+  // The window stays while the file opens.
+  await first.keyboard.press('Escape')
+  await expect(opening(first, 'deux.zip').getByRole('button', { name: 'Annuler' })).toBeDisabled()
+  await second.getByRole('button', { name: 'Écrire dans cet onglet' }).click()
+  await typeAtEnd(second, 'Du second onglet.')
+  await first.evaluate(() => (globalThis as unknown as { goOn: () => void }).goOn())
+  await expect(notice(first, '« deux.zip » n\'a pas été ouvert')).toContainText('un autre onglet a repris la présentation')
+  await expect(readOnly(first)).toBeVisible()
+  expect([await storedDeck(second), await keptImages(second)]).toEqual([`${EXAMPLE}Du premier onglet. Du second onglet.`, []])
+
+  // A tab that reads downloads the deck, and opens none.
+  await menu(first).click()
+  await expect(first.getByRole('menuitem', { name: 'Ouvrir un fichier' })).toHaveAttribute('aria-disabled', 'true')
+  await first.keyboard.press('Escape')
+  expect(Buffer.from((await downloadByMenu(first)).bytes).toString()).toBe(`${EXAMPLE}Du premier onglet. Du second onglet.`)
+})
+
+test('the question about a file closes when another tab takes the writing', async ({ context }) => {
+  const { first, second } = await openTwoTabs(context)
+  await typeAtEnd(first, 'Du premier onglet. ')
+  // One more file, whose chooser stays open meanwhile.
+  const chooser = first.waitForEvent('filechooser')
+  await menu(first).click()
+  await first.getByRole('menuitem', { name: 'Ouvrir un fichier' }).click()
+  const later = await chooser
+  await chooseDeck(first, 'autre.md', '# Autre\n')
+  await expect(opening(first, 'autre.md')).toBeVisible()
+  await second.getByRole('button', { name: 'Écrire dans cet onglet' }).click()
+  await typeAtEnd(second, 'Du second onglet.')
+  await expect(opening(first, 'autre.md')).toHaveCount(0)
+  await later.setFiles({ name: 'plus-tard.md', mimeType: 'text/markdown', buffer: Buffer.from('# Plus tard\n') })
+  await expect(notice(first, '« plus-tard.md » n\'a pas été ouvert')).toContainText('lecture seule')
+  await second.close()
+  await expect(readOnly(first)).toHaveCount(0)
+  await expect(first.getByRole('dialog')).toHaveCount(0)
+  expect(await storedDeck(first)).toBe(`${EXAMPLE}Du premier onglet. Du second onglet.`)
+})
+
+test('a deck downloaded without an image that the browser lost says so', async ({ page }) => {
+  await openSandbox(page, { deck: `# Un\n\n![](${PNG_SOURCE})\n` })
+  const file = await downloadByMenu(page)
+  expect([file.name, Buffer.from(file.bytes).toString()]).toEqual(['presentation.md', `# Un\n\n![](${PNG_SOURCE})\n`])
+  await expect(notice(page, 'Une image manque dans « presentation.md »')).toContainText(PNG_SOURCE)
+})
+
+test('a deck file dropped on the text, the slide or the header opens after the same confirmation', async ({ page }, testInfo) => {
+  await openSandbox(page, { deck: `${EXAMPLE}Ma ligne` })
+  const file = testInfo.outputPath('notes.md')
+  writeFileSync(file, '# Notes\n')
+  const drop = page.getByText('Déposez le fichier pour l\'ouvrir')
+  for (const target of [page.locator('.cm-line', { hasText: 'La vue depuis' }), page.getByRole('group', { name: 'Diapositive' }), page.getByRole('heading', { name: 'Bac à sable' })]) {
+    const dragged = await dragFile(page, target, file)
+    await expect(drop).toBeVisible()
+    await dragged.drop()
+    await expect(drop).toHaveCount(0)
+    await opening(page, 'notes.md').getByRole('button', { name: 'Annuler' }).click()
+    expect(await storedDeck(page)).toBe(`${EXAMPLE}Ma ligne`)
+  }
+  await (await dragFile(page, page.locator('.cm-line', { hasText: 'La vue depuis' }), file)).drop()
+  await opening(page, 'notes.md').getByRole('button', { name: 'Ouvrir le fichier' }).click()
+  await expect.poll(() => storedDeck(page)).toBe('# Notes\n')
+  expect(page.context().pages()).toHaveLength(1)
 })
 
 test('an icon outside Remix in a deck of an unknown theme draws nothing and is reported', async ({ page }) => {

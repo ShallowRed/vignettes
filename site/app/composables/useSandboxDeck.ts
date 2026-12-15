@@ -1,11 +1,20 @@
-import { computed, onScopeDispose, ref } from 'vue'
+import type { ArchiveOrigin } from '@vignettes/core/deck'
+import { ARCHIVE_FORMAT, archiveDescription, isArchiveProblem } from '@vignettes/core/deck'
+import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { hasSandboxStorage, readSandbox, sandboxKey, writeSandbox } from '../utils/sandbox-storage'
 
 const LOCK = 'vignettes:sandbox'
 
+/** The origin kept with the deck, none when it does not read as the one of an archive. */
+function readOrigin(): ArchiveOrigin | undefined {
+  const kept = readSandbox('origin')
+  const description = kept === null ? undefined : archiveDescription(`{ "format": ${ARCHIVE_FORMAT}, "origin": ${kept} }`)
+  return isArchiveProblem(description) ? undefined : description?.origin
+}
+
 /**
  * The deck of the sandbox, the one a browser keeps in `localStorage`: its text,
- * and a number that grows with each write. `example` is the text of a first visit.
+ * the origin of the archive it was opened from, and a number that grows with each write. `example` is the text of a first visit.
  *
  * One tab writes at a time, the one that holds the Web Lock. The others follow
  * its writes, wait for the lock, and may take it with `takeOver`.
@@ -21,12 +30,15 @@ export function useSandboxDeck(example: string) {
   /** Grows when the editor must start from an empty undo history, as its key: at a replacement of the deck, and when the tab takes the writing over. */
   const replacement = ref(0)
 
+  // The origin of the text on the page: that of the text kept may be of another deck, when the browser refused this one.
+  const origin = shallowRef<ArchiveOrigin>()
   // The number of the last write this tab read or made.
   let revision = 0
   const storedRevision = () => Number(readSandbox('revision') ?? 0)
 
   function read() {
     text.value = readSandbox('deck') ?? example
+    origin.value = readOrigin()
     revision = storedRevision()
     unsaved.value = false
   }
@@ -164,14 +176,35 @@ export function useSandboxDeck(example: string) {
       startWriting(true)
   }
 
-  function replace(value: string) {
-    if (mode.value !== 'writer')
-      return
-    write(value)
-    if (mode.value !== 'writer')
-      return
+  /** This tab writes the deck, and no other took the writing since its last write. */
+  const writing = () => mode.value === 'writer' && storedRevision() <= revision
+
+  /**
+   * Puts another deck in the place of this one, and tells whether it did: a tab
+   * that lost the writing and a browser that refuses the new deck leave this one
+   * as it is. A browser that blocks its data keeps neither.
+   */
+  function replace(value: string, from?: ArchiveOrigin): boolean {
+    if (!writing()) {
+      stopWriting()
+      return false
+    }
+    if (!blocked.value) {
+      // The origin of a deck never stays with the text of another, whenever the
+      // tab stops: `vignettes push` would take one for a version of the other.
+      const put = (deck: string | null, from: string | null) => writeSandbox('origin', null) && writeSandbox('deck', deck) && writeSandbox('origin', from)
+      const earlier = [readSandbox('deck'), readSandbox('origin')] as const
+      if (!put(value, from ? JSON.stringify(from) : null) || !writeSandbox('revision', String(revision + 1))) {
+        put(...earlier)
+        return false
+      }
+      revision++
+      unsaved.value = false
+    }
     text.value = value
+    origin.value = from
     replacement.value++
+    return true
   }
 
   onScopeDispose(() => {
@@ -190,8 +223,9 @@ export function useSandboxDeck(example: string) {
     open,
     takeOver,
     replace,
-    /** This tab writes the deck, and no other took the writing since its last write. */
-    writing: () => mode.value === 'writer' && storedRevision() <= revision,
+    writing,
+    /** The origin of the archive the text on the page was opened from. */
+    origin: () => origin.value,
     /** The text of the editor, kept at each change the person makes. */
     text: computed({
       get: () => text.value,

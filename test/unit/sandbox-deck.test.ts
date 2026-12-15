@@ -5,6 +5,8 @@ import { useSandboxDeck } from '../../site/app/composables/useSandboxDeck.ts'
 const EXAMPLE = '# Example\n'
 const DECK = 'vignettes:sandbox:deck'
 const REVISION = 'vignettes:sandbox:revision'
+const ORIGIN = 'vignettes:sandbox:origin'
+const origin = { instance: 'https://slides.example', slug: 'bilan', published: 'a'.repeat(64) }
 
 interface Holder { give: () => void, lose: () => void }
 
@@ -57,21 +59,25 @@ function fakeLocks() {
 
 let stored: Map<string, string>
 let full: boolean
+// Whether the browser refuses one value.
+let refused: (key: string, value: string) => boolean
 let tabs: EventTarget
 
 beforeEach(() => {
   stored = new Map()
   full = false
+  refused = () => false
   tabs = new EventTarget()
   vi.stubGlobal('window', tabs)
   vi.stubGlobal('navigator', { locks: fakeLocks() })
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => {
-      if (full)
+      if (full || refused(key, value))
         throw new DOMException('full', 'QuotaExceededError')
       stored.set(key, value)
     },
+    removeItem: (key: string) => void stored.delete(key),
   })
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -124,6 +130,77 @@ describe('the deck of the sandbox', () => {
     tab.text.value = '# One\n'
     tab.replace(EXAMPLE)
     expect([tab.text.value, stored.get(DECK), tab.replacement.value]).toEqual([EXAMPLE, EXAMPLE, 1])
+  })
+})
+
+describe('the origin of the deck of the sandbox', () => {
+  it('stays with the text of its archive through the changes and a reload, and leaves with the deck', async () => {
+    const tab = await openTab()
+    tab.replace('# One\n', origin)
+    tab.text.value = '# One more\n'
+    expect([tab.origin(), JSON.parse(stored.get(ORIGIN)!)]).toEqual([origin, origin])
+    tab.close()
+    await settle()
+    const later = await openTab()
+    expect(later.origin()).toEqual(origin)
+    later.replace(EXAMPLE)
+    expect([later.origin(), stored.has(ORIGIN)]).toEqual([undefined, false])
+  })
+
+  it('is none when the one kept does not read as an origin', async () => {
+    for (const kept of ['{', '{"instance":"javascript:alert(1)"}', JSON.stringify({ ...origin, slug: '../x' }), 'null, "x": 1']) {
+      stored.set(ORIGIN, kept)
+      const tab = await openTab()
+      expect(tab.origin(), kept).toBeUndefined()
+      tab.close()
+      await settle()
+    }
+  })
+
+  it('is that of the text on the page, when another tab replaced the deck after the browser refused this text', async () => {
+    const first = await openTab()
+    const second = await openTab()
+    first.replace('# One\n', origin)
+    full = true
+    first.text.value = '# Refused\n'
+    full = false
+    await second.takeOver()
+    second.replace(EXAMPLE)
+    await settle()
+    announce()
+    expect([first.text.value, first.origin(), second.origin()]).toEqual(['# Refused\n', origin, undefined])
+  })
+})
+
+describe('a replacement the browser refuses', () => {
+  it.each([DECK, ORIGIN, REVISION])('for %s leaves the deck, its origin and its editor as they are', async (key) => {
+    const tab = await openTab()
+    tab.replace('# One\n', origin)
+    const before = Object.fromEntries(stored)
+    // The earlier values find their room again.
+    refused = (name, value) => name === key && value !== before[key]
+    expect(tab.replace('# Two\n', { ...origin, slug: 'autre' })).toBe(false)
+    expect([Object.fromEntries(stored), tab.text.value, tab.origin(), tab.replacement.value]).toEqual([before, '# One\n', origin, 1])
+  })
+
+  it('never leaves the origin of a deck with the text of another, at any of its writes', async () => {
+    const tab = await openTab()
+    tab.replace('# One\n', origin)
+    const states: unknown[] = []
+    const { setItem, removeItem } = localStorage
+    const note = () => states.push([stored.get(DECK), stored.has(ORIGIN) && JSON.parse(stored.get(ORIGIN)!).slug])
+    localStorage.setItem = (key, value) => [setItem(key, value), note()]
+    localStorage.removeItem = key => [removeItem(key), note()]
+    tab.replace('# Two\n', { ...origin, slug: 'autre' })
+    expect(states).toEqual([['# One\n', false], ['# Two\n', false], ['# Two\n', 'autre'], ['# Two\n', 'autre']])
+  })
+
+  it('because another tab took the writing turns this one to reading', async () => {
+    const tab = await openTab()
+    tab.text.value = '# One\n'
+    stored.set(DECK, '# Two\n')
+    stored.set(REVISION, '9')
+    expect([tab.replace(EXAMPLE), tab.mode.value, stored.get(DECK)]).toEqual([false, 'reader', '# Two\n'])
   })
 })
 
