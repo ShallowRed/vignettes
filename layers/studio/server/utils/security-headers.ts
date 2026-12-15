@@ -1,4 +1,5 @@
 import { LOCAL_HTTP_HOSTS } from '@vignettes/core/deck'
+import { SPEAKER_VIEW_SCRIPT_HASHES } from '@vignettes/core/render'
 import { BUILD_DIR, FONTS_DIR, PUBLIC_FONTS_DIR, staticBase } from '../../shared/storage/static-s3.ts'
 
 /**
@@ -30,17 +31,6 @@ export const SECURITY_HEADERS = {
 
 /** Two years, for the host and its subdomains: each of them must answer over https. */
 export const STRICT_TRANSPORT_SECURITY = 'max-age=63072000; includeSubDomains'
-
-/**
- * Reveal's speaker view writes its page, and its one inline script, into a
- * blank window that takes the policy of the deck. Each hash follows the speaker
- * view page held in `reveal.js/plugin/notes/notes.esm.js`, translated into a
- * language of the deck messages by `speakerViewPage`, which a test reads.
- */
-export const SPEAKER_VIEW_SCRIPT_HASHES: Record<string, string> = {
-  fr: 'sha256-OV40SV6RKT5PMWcQ59hRFAJGM7bEe3YS1PL8QfBjvTk=',
-  en: 'sha256-wfIuK29EeypgjqUn8q7eyMEpORwdgRkQMBVLzsJIzBY=',
-}
 
 /**
  * A deck may embed a page, an image or a video served on the presenter's

@@ -28,6 +28,18 @@ export function speakerViewPage(page: string, messages: DeckMessages): string {
   return SPEAKER_VIEW_TEXTS.reduce((result, [english, text]) => result.replace(english, () => text(messages)), page)
 }
 
+/**
+ * Reveal's speaker view writes its page, and its one inline script, into a
+ * blank window that takes the content security policy of the page of the deck.
+ * Each hash follows the speaker view page held in
+ * `reveal.js/plugin/notes/notes.esm.js`, translated into a language of the deck
+ * messages by `speakerViewPage`, which a test reads.
+ */
+export const SPEAKER_VIEW_SCRIPT_HASHES: Record<string, string> = {
+  fr: 'sha256-OV40SV6RKT5PMWcQ59hRFAJGM7bEe3YS1PL8QfBjvTk=',
+  en: 'sha256-wfIuK29EeypgjqUn8q7eyMEpORwdgRkQMBVLzsJIzBY=',
+}
+
 interface NotesDeck {
   addKeyBinding: (binding: { keyCode: number, key: string, description: string }, callback: () => void) => void
 }

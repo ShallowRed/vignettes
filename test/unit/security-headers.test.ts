@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { DECK_MESSAGES, speakerViewPage } from '@vignettes/core/render'
+import { DECK_MESSAGES, SPEAKER_VIEW_SCRIPT_HASHES, speakerViewPage } from '@vignettes/core/render'
 import { createEvent, getRequestProtocol, getResponseHeader, setResponseHeader } from 'h3'
 import { describe, expect, it, vi } from 'vitest'
 import { installedSpeakerView } from './helpers/fixtures'
@@ -117,7 +117,7 @@ describe('the security headers plugin', () => {
 
   it('keeps the policy of a page without a static origin', async () => {
     const { pagePolicy } = await import('../../layers/studio/server/utils/security-headers')
-    const hashes = Object.values((await import('../../layers/studio/server/utils/security-headers')).SPEAKER_VIEW_SCRIPT_HASHES).map(hash => `'${hash}'`).join(' ')
+    const hashes = Object.values(SPEAKER_VIEW_SCRIPT_HASHES).map(hash => `'${hash}'`).join(' ')
     const local = 'http://localhost:* http://127.0.0.1:*'
     expect(pagePolicy('n', [])).toBe([
       'default-src \'self\'',
@@ -153,8 +153,7 @@ describe('the security headers plugin', () => {
     expect(Object.values(directives).join(' ').match(/https:\/\/instance-static\S*/g)).toEqual([build, build, build, fonts, publicFonts, build])
   })
 
-  it('lets the inline script of the installed reveal.js speaker view run, in each deck language', async () => {
-    const { SPEAKER_VIEW_SCRIPT_HASHES } = await import('../../layers/studio/server/utils/security-headers')
+  it('lets the inline script of the installed reveal.js speaker view run, in each deck language', () => {
     const hashes = Object.fromEntries(Object.entries(DECK_MESSAGES).map(([lang, messages]) => {
       const script = /<script>([\s\S]*?)<\/script>/.exec(speakerViewPage(installedSpeakerView(), messages))![1]!
       return [lang, `sha256-${createHash('sha256').update(script).digest('base64')}`]

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { PresentationListItem } from '#shared/presentations'
-import { slugifyDeck } from '#shared/presentations'
 import { useMutation } from '@pinia/colada'
-import { isDeckSlug } from '@vignettes/core/deck'
+import { isDeckSlug, slugifyDeck } from '@vignettes/core/deck'
 import { deckApi } from '../api'
 import { useCatalogCache } from '../composables/useCatalog'
 import { useDerivedSlug } from '../composables/useDerivedSlug'
