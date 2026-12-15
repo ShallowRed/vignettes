@@ -2,14 +2,16 @@
 import type { RevealApi } from 'reveal.js'
 import type { PresentationData, RevealConfig } from '../types/presentation.ts'
 import { useRequestURL } from '#imports'
-import { buildPrintPdfUrl, buildPrintView, codeThemeStyle, deckLanguage, deckMessages, inSpeakerViewFrame, mergeRevealConfig, PRINT_PDF_QUERY, printsDecks } from '@vignettes/core/render'
+import { buildPrintPdfUrl, buildPrintView, codeThemeStyle, deckLanguage, deckMessages, inPrintView, inSpeakerViewFrame, mergeRevealConfig, PRINT_PDF_QUERY, printsDecks } from '@vignettes/core/render'
 import { deckThemeName, getThemeTokens } from '@vignettes/core/theme'
-import { computed, onMounted, onUnmounted, provide, ref } from 'vue'
+import { computed, inject, onMounted, onUnmounted, provide, ref } from 'vue'
 import { useDeckImageUrl } from '../composables/useDeckImageUrl.ts'
 import { useReveal } from '../composables/useReveal.ts'
 import { useTheme } from '../composables/useTheme.ts'
-import { DECK_MESSAGES_KEY, REVEAL_SYNC } from '../config/injection-keys.ts'
+import { DECK_IMAGE_URL, DECK_MESSAGES_KEY, REVEAL_SYNC } from '../config/injection-keys.ts'
+import { resolvedCss } from '../utils/embedded-addresses.ts'
 import DeckControls from './DeckControls.vue'
+import DeckVeil from './DeckVeil.vue'
 import 'reveal.js/dist/reveal.css'
 import '../assets/code-theme.css'
 // With `?print-pdf` in the URL, Reveal adds `reveal-print` to <html> and this
@@ -67,7 +69,11 @@ const revealContainer = ref<HTMLElement | null>(null)
 
 // The code theme sets CSS variables on the deck root, read by `code-theme.css`.
 // A deck that declares none takes the one its theme names in its manifest.
-const deckCodeStyle = computed(() => codeThemeStyle(props.code))
+const resolveAddress = inject(DECK_IMAGE_URL, undefined)
+const deckCodeStyle = computed(() => {
+  const style = codeThemeStyle(props.code)
+  return resolveAddress ? Object.fromEntries(Object.entries(style).map(([name, value]) => [name, resolvedCss(value, resolveAddress)])) : style
+})
 const codeStyle = computed(() => props.code == null
   ? codeThemeStyle(getThemeTokens(themeName.value)?.code)
   : deckCodeStyle.value)
@@ -86,7 +92,7 @@ const frenchTypography = computed(() => deckLanguage(props.lang).startsWith('fr'
 // A `?print-pdf` load is detected at setup, before Reveal initializes, so the
 // print config (full-page layout, one slide per page) applies from the start.
 const requestUrl = useRequestURL()
-const isPrintMode = new RegExp(PRINT_PDF_QUERY, 'i').test(requestUrl.search)
+const isPrintMode = inPrintView(requestUrl.search)
 // The speaker view sends its keys to the deck in its frames, so the deck shows no commands there.
 const speakerViewFrame = inSpeakerViewFrame(requestUrl.search)
 
@@ -192,8 +198,11 @@ const { initialize, destroy, getInstance, sync, slide, getIndices } = useReveal(
 // Let MDC components trigger a Reveal sync after dynamic content changes.
 provide(REVEAL_SYNC, sync)
 
+/** Exports the deck as the command of the bar does. */
+const exportDeck = (format: 'pdf' | 'pptx') => format === 'pdf' ? openPrintView() : exportPptxFile()
+
 // The integrated editor drives the preview to the slide under the cursor.
-defineExpose({ slide, getIndices, getInstance, sync })
+defineExpose({ slide, getIndices, getInstance, sync, exportDeck })
 
 // Translate markdown anchor clicks (href="#slug") into Reveal hash navigation (#/slug).
 function handleAnchorClick(event: MouseEvent) {
@@ -350,16 +359,15 @@ onUnmounted(() => {
     :lang="lang || undefined"
   >
     <!-- The veil precedes the slides so the browser paints it before them. -->
-    <div
-      class="deck-veil"
-      :class="{ 'deck-veil--lifted': ready && !preparingPrint, 'deck-veil--print': mounted && preparingPrint }"
-      role="status"
+    <DeckVeil
+      :label="messages.loading"
+      :lifted="ready && !preparingPrint"
+      :print="mounted && preparingPrint"
     >
-      <span
-        class="deck-veil__mark"
-        aria-hidden="true"
-      ><i /><i /><i /></span>
-      <template v-if="mounted && preparingPrint">
+      <template
+        v-if="mounted && preparingPrint"
+        #default
+      >
         <p class="deck-veil__title">
           {{ messages.printPreparing }}
         </p>
@@ -367,11 +375,7 @@ onUnmounted(() => {
           {{ messages.printHint }}
         </p>
       </template>
-      <span
-        v-else
-        class="deck-veil__label"
-      >{{ messages.loading }}</span>
-    </div>
+    </DeckVeil>
     <div class="slides">
       <slot />
     </div>
@@ -441,66 +445,6 @@ onUnmounted(() => {
   height: var(--vignettes-deck-height, 100vh);
 }
 
-.deck-veil {
-  position: absolute;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  padding: 2rem;
-  text-align: center;
-  background: var(--surface, #fff);
-  transition: opacity 150ms ease, visibility 0s linear 150ms;
-}
-
-/* Paging makes the print view as tall as its pages, and Reveal hides the page
-   while it pages. */
-.deck-veil--print {
-  position: fixed;
-  visibility: visible;
-}
-
-.deck-veil--lifted {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-/* Three panels that fill one after the other, shown only after a second so a
-   fast load shows a plain surface. */
-.deck-veil__mark {
-  display: grid;
-  grid-template-columns: 14fr 8fr 6fr;
-  gap: 4px;
-  width: 64px;
-  height: 36px;
-  opacity: 0;
-  animation: deck-veil-appear 200ms ease 1s forwards;
-}
-
-/* Until the theme stylesheet applies, --accent is unset: the fallback repeats
-   the default accent of theme-kit. */
-.deck-veil__mark i {
-  background: var(--accent, #1c4fd8);
-  opacity: 0.18;
-  animation: deck-veil-fill 1200ms ease-in-out infinite;
-}
-
-.deck-veil__mark i:nth-child(2) {
-  animation-delay: 200ms;
-}
-
-.deck-veil__mark i:nth-child(3) {
-  animation-delay: 400ms;
-}
-
-.deck-veil--lifted .deck-veil__mark i {
-  animation-play-state: paused;
-}
-
 .deck-veil__title,
 .deck-veil__hint {
   max-width: 32rem;
@@ -521,7 +465,6 @@ onUnmounted(() => {
 }
 
 /* Read out, not shown. */
-.deck-veil__label,
 .deck-status {
   position: absolute;
   width: 1px;
@@ -529,34 +472,6 @@ onUnmounted(() => {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-@keyframes deck-veil-fill {
-  30%,
-  60% {
-    opacity: 1;
-  }
-}
-
-@keyframes deck-veil-appear {
-  to {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .deck-veil {
-    transition: none;
-  }
-
-  .deck-veil__mark {
-    animation: deck-veil-appear 0s linear 1s forwards;
-  }
-
-  .deck-veil__mark i {
-    opacity: 1;
-    animation: none;
-  }
 }
 
 .print-overlay {
@@ -610,7 +525,6 @@ onUnmounted(() => {
    the last page, would open a blank one. */
 @media print {
   .print-overlay,
-  .deck-veil,
   .deck-status {
     display: none !important;
   }

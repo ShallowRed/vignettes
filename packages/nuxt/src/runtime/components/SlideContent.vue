@@ -7,7 +7,7 @@ import { behindMedia, resolveSlideMedia } from '@vignettes/core/render'
 import { computed, inject } from 'vue'
 import { useDeckImageUrl } from '../composables/useDeckImageUrl.ts'
 import { useFrameAttributes } from '../composables/useFrameAttributes.ts'
-import { UNKNOWN_COMPONENT_LABEL } from '../config/injection-keys.ts'
+import { DECK_IMAGE_URL, UNKNOWN_COMPONENT_LABEL } from '../config/injection-keys.ts'
 import { keepKnownComponents, quicklinkParts } from '../utils/slide-rendering.ts'
 
 const props = defineProps<{
@@ -23,7 +23,8 @@ const imageUrl = useDeckImageUrl()
 // renderer's types. This component is the renderer side, and names them once.
 const known = computed(() => Object.keys(props.mdcComponents))
 const label = inject(UNKNOWN_COMPONENT_LABEL, undefined)
-const rendered = (tree: unknown) => tree ? keepKnownComponents(tree as MDCRoot, known.value, { label }) : undefined
+const resolve = inject(DECK_IMAGE_URL, undefined)
+const rendered = (tree: unknown) => tree ? keepKnownComponents(tree as MDCRoot, known.value, { label, resolve }) : undefined
 const body = computed(() => rendered(props.slide.body) as MDCRoot)
 const header = computed(() => rendered(props.slide.header))
 const pretitle = computed(() => rendered(props.slide.pretitle))

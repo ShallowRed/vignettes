@@ -19,7 +19,7 @@ const props = defineProps<{
 const metadata = inject(DECK_METADATA, undefined)
 const lang = computed(() => {
   const written = metadata?.value.lang
-  return deckLanguage(typeof written === 'string' ? written : undefined)
+  return deckLanguage(written)
 })
 
 const message = (error: ChartError) => chartErrorMessage(error, lang.value)

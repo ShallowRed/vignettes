@@ -64,6 +64,19 @@ export function urlKindOf(tag: string, name: string): DeckUrlKind | undefined {
   return URL_ATTRIBUTES[key]
 }
 
+// The SVG elements that draw the address of their `href`.
+const DRAWN_REFERENCE_TAGS = new Set(['image', 'use', 'feimage'])
+// The attributes whose address opens in a frame.
+const FRAME_ATTRIBUTES = new Set(['datapreviewlink', 'databackgroundiframe'])
+
+/** Whether the browser loads the address that the attribute `name` of an HTML or SVG element `tag` gives, as an image, a sound or a video. */
+export function loadsAddress(tag: string, name: string): boolean {
+  const key = attributeKey(name)
+  if (key === 'href' || key === 'xlinkhref')
+    return DRAWN_REFERENCE_TAGS.has(tag.toLowerCase())
+  return key === 'background' || (key in URL_ATTRIBUTES && !LINK_ATTRIBUTES.has(key) && !FRAME_ATTRIBUTES.has(key))
+}
+
 /**
  * Whether the page of a deck refuses to load the address that the attribute
  * `name` of an element `tag` gives (`isRefusedEmbedUrl`). The deck keeps the

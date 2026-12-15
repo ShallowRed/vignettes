@@ -9,6 +9,11 @@ import { DEFAULT_SLIDE_HEIGHT, DEFAULT_SLIDE_WIDTH, mergeRevealConfig } from './
 /** Reveal.js print-pdf query flag — the native entry into its print stylesheet. */
 export const PRINT_PDF_QUERY = 'print-pdf'
 
+/** Whether the query of a page opens the print view. */
+export function inPrintView(search: string): boolean {
+  return new RegExp(PRINT_PDF_QUERY, 'i').test(search)
+}
+
 /** Whether a browser prints a deck: the print view of Reveal is made for Chromium browsers (revealjs.com/pdf-export). */
 export function printsDecks(userAgent: string): boolean {
   return /Chrome\//.test(userAgent)

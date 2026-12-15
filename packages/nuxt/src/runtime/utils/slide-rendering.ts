@@ -1,8 +1,10 @@
 import type { MDCElement, MDCNode, MDCRoot } from '@nuxtjs/mdc'
 import type { Slide } from '../types/presentation.ts'
+import type { ResolveAddress } from './embedded-addresses.ts'
 import htmlTags from '@nuxtjs/mdc/runtime/parser/utils/html-tags-list'
 import { bindingPath, buildComponentMap, componentKey, deckAttributes, surfaceLevel } from '@vignettes/core/deck'
 import { resolveSlideBackground } from '@vignettes/core/render'
+import { resolvedAttributes } from './embedded-addresses.ts'
 
 export { resolveSlideBackground }
 
@@ -116,9 +118,15 @@ function writtenName(tag: string): string {
  * keeps; the renderer applies it again to the tree it receives. With `label`,
  * the element that replaces a component names it for the author, as the editor
  * preview does: `data-unknown-component` on each, `data-unknown-label` on a block.
+ * With `resolve`, the elements load the addresses it gives.
  */
-export function keepKnownComponents(tree: MDCRoot, known: Iterable<string>, { label }: { label?: (name: string) => string } = {}): MDCRoot {
+export function keepKnownComponents(tree: MDCRoot, known: Iterable<string>, { label, resolve }: { label?: (name: string) => string, resolve?: ResolveAddress } = {}): MDCRoot {
   const keys = new Set([...known].map(componentKey))
+
+  function resolved(node: MDCElement, component = false): MDCElement {
+    return resolve ? { ...node, props: resolvedAttributes(node, resolve, component) } : node
+  }
+  const drawing = (node: MDCNode): MDCNode => node.type === 'element' ? { ...resolved(node), children: node.children.map(drawing) } : node
 
   function visit(unsafe: MDCNode, parentTag?: string): MDCNode[] {
     const node = safeNode(unsafe)
@@ -126,9 +134,9 @@ export function keepKnownComponents(tree: MDCRoot, known: Iterable<string>, { la
       return node ? [node] : []
     if (rendersAsIs(node, keys)) {
       if (node.tag === 'svg')
-        return [{ ...node, children: safeNodes(node.children) }]
+        return [drawing({ ...node, children: safeNodes(node.children) })]
       const children = visitAll(node.children, node.tag)
-      return [{ ...node, children: node.tag === 'pre' ? children : groupCodeWithPunctuation(children) }]
+      return [{ ...resolved(node, !htmlTags.has(node.tag)), children: node.tag === 'pre' ? children : groupCodeWithPunctuation(children) }]
     }
     const tag = INLINE_PARENTS.has(parentTag ?? '') ? 'span' : 'div'
     // The named slots of the component become plain content.

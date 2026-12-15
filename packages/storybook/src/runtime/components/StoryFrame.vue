@@ -114,7 +114,7 @@ const isIframe = computed(() =>
 
 const missingText = computed(() => {
   const lang = metadata?.value.lang
-  return inLanguage(STORY_MISSING, deckLanguage(typeof lang === 'string' ? lang : undefined))
+  return inLanguage(STORY_MISSING, deckLanguage(lang))
 })
 
 // An iframe has no height of its own: a frame that does not grow takes `wide`
