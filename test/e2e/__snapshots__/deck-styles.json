@@ -22,7 +22,7 @@
     "line-height": "36px",
     "border": "0px none rgb(58, 58, 58)",
     "border-bottom": "0px none rgb(58, 58, 58)",
-    "max-width": "864px",
+    "max-width": "60ch",
     "color": "rgb(58, 58, 58)"
   },
   "link": {
@@ -61,7 +61,7 @@
     "line-height": "24px",
     "border": "0px none rgb(58, 58, 58)",
     "border-bottom": "0px none rgb(58, 58, 58)",
-    "max-width": "864px",
+    "max-width": "60ch",
     "color": "rgb(58, 58, 58)"
   },
   "bulleted item": {
@@ -87,7 +87,7 @@
     "line-height": "24px",
     "border": "0px none rgb(58, 58, 58)",
     "border-bottom": "0px none rgb(58, 58, 58)",
-    "max-width": "864px",
+    "max-width": "60ch",
     "color": "rgb(58, 58, 58)"
   },
   "numbered item": {

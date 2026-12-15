@@ -208,6 +208,8 @@ test('a page of the sandbox carries its policy, with the hash of each of its inl
 })
 
 test('a full session of the editor calls no route, no other site and breaks no rule of the policy', async ({ page }) => {
+  // The trace of the thousands of icons on screen takes longer than the rest.
+  test.slow()
   const OTHER = 'https://images.example.com'
   await page.context().route(`${OTHER}/**`, route => route.fulfill(route.request().url().endsWith('.svg')
     ? { contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }
@@ -1021,7 +1023,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('a slide of the presentation takes the computed styles of the deck page', async ({ page }) => {
       await openSandbox(page, { path: `${PRESENTER}#/1`, deck: fixture('styles-du-deck') })
       await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${colorScheme}\\b`))
-      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.txt')
+      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.json')
     })
 
     test('a slide of the preview takes the computed styles of the deck page', async ({ page }) => {
@@ -1029,7 +1031,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${colorScheme}\\b`))
       await page.locator('.cm-line', { hasText: 'Un paragraphe avec' }).click()
       await expect(slide(page).locator('table')).toBeVisible()
-      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.txt')
+      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.json')
     })
   })
 }

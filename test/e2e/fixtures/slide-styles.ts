@@ -21,14 +21,26 @@ const STYLED_ELEMENTS = {
   'code line': 'pre .line',
 }
 
-/** The computed styles of the slide on screen in `deck`, a `.reveal` element, which the hosts of a deck compare to `deck-styles.txt`. */
+/** The computed styles of the slide on screen in `deck`, a `.reveal` element, which the hosts of a deck compare to `deck-styles.json`. */
 export function slideStyles(deck: Locator) {
   return deck.evaluate(async (reveal, { properties, elements }) => {
     // The arrow of Reveal changes color over a transition. Its bounce, a CSS
     // animation, lasts longer than a test.
     const transitions = reveal.querySelector('.controls .navigate-right')!.getAnimations().filter(animation => animation instanceof CSSTransition)
     await Promise.all(transitions.map(transition => transition.finished))
-    const read = (element: Element | null) => element && Object.fromEntries(properties.map(property => [property, getComputedStyle(element).getPropertyValue(property)]))
+    // A width in pixels follows the system font of the machine: `ch` counts the characters.
+    const inCharacters = (element: Element, width: string) => {
+      const ruler = document.createElement('span')
+      ruler.style.cssText = 'display: block; box-sizing: content-box; width: 100ch; max-width: none'
+      element.append(ruler)
+      const characters = Number.parseFloat(width) * 100 / Number.parseFloat(getComputedStyle(ruler).width)
+      ruler.remove()
+      return `${Math.round(characters * 10) / 10}ch`
+    }
+    const read = (element: Element | null) => element && Object.fromEntries(properties.map((property) => {
+      const value = getComputedStyle(element).getPropertyValue(property)
+      return [property, property === 'max-width' && value.endsWith('px') ? inCharacters(element, value) : value]
+    }))
     const slide = reveal.querySelector('.slides section.present')!
     const styles = {
       ...Object.fromEntries(Object.entries(elements).map(([name, selector]) => [name, read(slide.querySelector(selector))])),

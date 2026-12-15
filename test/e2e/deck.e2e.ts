@@ -497,7 +497,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
       await page.goto(`${STUDIO}/slides/styles-du-deck#/1`)
       await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
-      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.txt')
+      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.json')
     })
 
     test('in the preview of the editor', async ({ page, browserName }) => {
@@ -505,7 +505,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await openEditor(page, '/edit/styles-du-deck?solo')
       await page.locator('.cm-line', { hasText: 'Un paragraphe avec' }).click()
       await expect(page.locator('.reveal .slides section.present table')).toBeVisible()
-      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.txt')
+      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.json')
     })
   })
 }

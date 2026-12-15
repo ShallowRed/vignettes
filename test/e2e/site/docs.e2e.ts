@@ -64,7 +64,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       }).toPass()
       // The arrow takes another color under the pointer.
       await page.mouse.move(0, 0)
-      expect(await slideStyles(deck)).toMatchSnapshot('deck-styles.txt')
+      expect(await slideStyles(deck)).toMatchSnapshot('deck-styles.json')
     })
   })
 }
