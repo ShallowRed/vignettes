@@ -44,8 +44,10 @@ function readCss(css: string, property?: string): string {
     return style.cssText
   }
   const name = property.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
-  style.setProperty(name, css)
-  return style.getPropertyValue(name)
+  // `setProperty` takes the priority apart, and refuses it in the value.
+  const value = css.replace(/\s*!\s*important\s*$/i, '')
+  style.setProperty(name, value)
+  return style.getPropertyValue(name) + css.slice(value.length)
 }
 
 /** Each candidate of a `srcset`: its address, which ends at a space, then its width or its density. */
