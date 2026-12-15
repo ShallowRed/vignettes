@@ -36,6 +36,11 @@ interface Props {
    * has no PowerPoint command.
    */
   deck?: PresentationData
+  /**
+   * Asks the reader before an export: `false` exports nothing. Without it, the
+   * commands export at once.
+   */
+  confirmExport?: (format: 'pdf' | 'pptx') => Promise<boolean>
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -90,7 +95,16 @@ const printSupported = import.meta.client && isPrintMode && /Chrome\//.test(navi
 
 const preparingPrint = ref(printSupported)
 
-function openPrintView() {
+/** Whether the host lets the export go on, with the deck still on the page when it answers. */
+async function exportConfirmed(format: 'pdf' | 'pptx'): Promise<boolean> {
+  if (!props.confirmExport)
+    return true
+  return await props.confirmExport(format) && revealContainer.value !== null
+}
+
+async function openPrintView() {
+  if (!await exportConfirmed('pdf'))
+    return
   emit('exported', 'pdf')
   window.location.href = buildPrintPdfUrl(window.location.href)
 }
@@ -141,6 +155,9 @@ async function exportPptxFile() {
   // The server bundle leaves the writer out: the export runs in the browser only.
   // The file takes the look of the rendered deck: a click before Reveal lays it out does nothing.
   if (!import.meta.client || !props.deck || !revealContainer.value || !ready.value || exportingPptx.value)
+    return
+  // A second click asks again before the first answer, and one export runs at a time.
+  if (!await exportConfirmed('pptx') || exportingPptx.value)
     return
   exportingPptx.value = true
   pptxFailed.value = false

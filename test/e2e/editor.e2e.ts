@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
-import { openEditor, signInAsEditor, STUDIO } from './fixtures/servers.ts'
+import { DECKS, openEditor, signInAsEditor, STUDIO } from './fixtures/servers.ts'
 
 // The plugin `missing-messages.client.ts` of the editor writes each key a locale
 // lacks once the page carries its flag; a key of the messages of the editor fails the test.
@@ -185,6 +185,21 @@ test('the panel “Properties” keeps the attributes of the component under the
 test('the list of problems of a deck in fault keeps its entries', async ({ page }) => {
   await openEditor(page, '/edit/composant-en-faute')
   await expect(page.getByRole('list', { name: 'Problems in the text' })).toMatchAriaSnapshot({ name: 'problems.aria.yml' })
+})
+
+test('the studio exports a deck in fault as a PDF and as a PowerPoint file at once', async ({ page }) => {
+  await page.goto(`${DECKS}/slides/hostile`)
+  await expect(page.locator('.deck-veil')).toBeHidden()
+
+  await page.locator('.deck-controls').hover()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Exporter en PowerPoint' }).click()
+  expect((await download).suggestedFilename()).toBe('deck-hostile.pptx')
+
+  await page.locator('.deck-controls').hover()
+  await page.getByRole('button', { name: 'Imprimer ou exporter en PDF' }).click()
+  await expect(page).toHaveURL(url => url.search === '?print-pdf')
+  await expect(page.locator('html')).toHaveClass(/\breveal-print\b/)
 })
 
 // The gestures that write the text, on a deck that no case outside this group edits. Each case

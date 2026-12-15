@@ -43,6 +43,8 @@ const { presentationData } = usePresentation(useRoute().params.slug as string)
 
 `usePresentation(slug)` reads `{ content }`, the deck's markdown, from `/api/presentations/<slug>`, or from the URL given as its second argument. The deck fills the height of the window. A page that shows a deck among other content sets `--vignettes-deck-height` on the deck's container, for instance `100%` on a box with an aspect ratio.
 
+The commands bar of `RevealPresentation` opens the print view and, when the page passes the parsed deck as `deck`, writes a PowerPoint file. A page that asks its reader before an export passes `confirmExport`, a function that receives `'pdf'` or `'pptx'` and returns a promise: `false` exports nothing.
+
 ## The deck
 
 A deck is a markdown document with frontmatter:
