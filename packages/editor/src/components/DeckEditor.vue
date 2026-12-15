@@ -214,8 +214,8 @@ const layoutProbeInstance = useTemplateRef<LayoutProbeInstance>('layoutProbeInst
 const layoutProbe = useLayoutProbe({ preview, parserId, instance: layoutProbeInstance })
 provide(LAYOUT_PROBE, layoutProbe)
 
-useSlideTarget({
-  target: props.initialSlide,
+const { openSlide } = useSlideTarget({
+  initial: props.initialSlide,
   view: editorView,
   ready: editorReady,
   parser: parserId,
@@ -338,7 +338,7 @@ for (const [panel, opened] of Object.entries(PANELS) as [EditorPanel, Ref<boolea
   })
 }
 
-defineExpose({ view: editorView, writable: editorWritable, goToLine })
+defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide })
 </script>
 
 <template>

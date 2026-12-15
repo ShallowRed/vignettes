@@ -5,6 +5,31 @@ import { hasSandboxStorage, readSandbox, sandboxKey, writeSandbox } from '../uti
 
 const LOCK = 'vignettes:sandbox'
 
+/**
+ * What the tabs of the sandbox say to each other: the one that presents the
+ * deck asks for the number of the text in the editor, and may name the slide
+ * that the editor then opens (`h/v`); the tab that writes answers with it, and
+ * gives each new one.
+ */
+type TabMessage = { ask: true, slide?: string } | { revision: number }
+
+// An editor open in the same browser answers within this delay, in a tab of the background too.
+const ANSWER_MS = 500
+
+/** The channel of the tabs of the sandbox, none when the browser refuses it to the page. */
+function openChannel(receive: (message: TabMessage) => void): { send: (message: TabMessage) => void, close: () => void } | undefined {
+  try {
+    const channel = new BroadcastChannel('vignettes:sandbox')
+    channel.onmessage = event => receive(event.data)
+    return { send: message => channel.postMessage(message), close: () => channel.close() }
+  }
+  catch {
+    return undefined
+  }
+}
+
+const storedRevision = () => Number(readSandbox('revision') ?? 0)
+
 /** The origin kept with the deck, none when it does not read as the one of an archive. */
 function readOrigin(): ArchiveOrigin | undefined {
   const kept = readSandbox('origin')
@@ -34,7 +59,14 @@ export function useSandboxDeck(example: string) {
   const origin = shallowRef<ArchiveOrigin>()
   // The number of the last write this tab read or made.
   let revision = 0
-  const storedRevision = () => Number(readSandbox('revision') ?? 0)
+
+  let channel: ReturnType<typeof openChannel>
+  let openSlide: ((slide: string) => void) | undefined
+  /** Gives the number of the text on the page: past the one kept when the browser refused this text. */
+  function announce() {
+    if (mode.value === 'writer')
+      channel?.send({ revision: revision + Number(unsaved.value) })
+  }
 
   function read() {
     text.value = readSandbox('deck') ?? example
@@ -50,6 +82,7 @@ export function useSandboxDeck(example: string) {
     unsaved.value = !writeSandbox('deck', value) || !writeSandbox('revision', String(revision + 1))
     if (!unsaved.value)
       revision++
+    announce()
   }
 
   // A browser gives none outside a secure context, and may refuse the ones it
@@ -104,6 +137,8 @@ export function useSandboxDeck(example: string) {
     mode.value = 'writer'
     if (alone)
       write(text.value)
+    else
+      announce()
   }
 
   // A tab that loses the lock waits for it again, until the tab that took it closes.
@@ -143,9 +178,14 @@ export function useSandboxDeck(example: string) {
   // The number is written after the text: a tab that reads finds both.
   const onStorage = (event: StorageEvent) => event.key === sandboxKey('revision') ? readNext() : undefined
 
-  /** Opens the deck, in the browser alone. `images` loads those of a text of another tab, before this one shows it. */
-  async function open(images?: typeof followImages) {
+  /**
+   * Opens the deck, in the browser alone. `images` loads those of a text of
+   * another tab, before this one shows it; `slide` opens the one that the tab of
+   * the presentation names.
+   */
+  async function open(images?: typeof followImages, slide?: typeof openSlide) {
     followImages = images
+    openSlide = slide
     blocked.value = !hasSandboxStorage()
     if (blocked.value) {
       mode.value = 'writer'
@@ -153,6 +193,13 @@ export function useSandboxDeck(example: string) {
     }
     read()
     window.addEventListener('storage', onStorage)
+    channel = openChannel((message) => {
+      if (!('ask' in message) || mode.value !== 'writer')
+        return
+      announce()
+      if (message.slide !== undefined)
+        openSlide?.(message.slide)
+    })
     locks = navigator.locks
     if (locks && await acquire(locks, { ifAvailable: true }))
       return
@@ -204,11 +251,13 @@ export function useSandboxDeck(example: string) {
     text.value = value
     origin.value = from
     replacement.value++
+    announce()
     return true
   }
 
   onScopeDispose(() => {
     closed = true
+    channel?.close()
     release?.()
     waiting?.abort()
     if (import.meta.client)
@@ -239,4 +288,78 @@ export function useSandboxDeck(example: string) {
       },
     }),
   }
+}
+
+/**
+ * The deck of the sandbox for the page that presents it, which reads the text
+ * kept and never writes. `example` is the text of a first visit.
+ */
+export function usePresentedSandboxDeck(example: string) {
+  const kept = () => readSandbox('deck') ?? example
+  const text = ref<string>()
+  /** The editor holds a later text, which the browser refused to keep. */
+  const older = ref(false)
+  /** The text changed in the editor since this page read it. */
+  const changed = ref(false)
+
+  // The last number the editor gave.
+  let announced = 0
+  let opening = true
+  let answered: (() => void) | undefined
+  function compare() {
+    const refused = announced > storedRevision()
+    // A refusal that comes later stays off the slides: the page says it once the person loads the new text.
+    older.value = (opening || older.value) && refused
+    changed.value = !older.value && text.value !== undefined && (refused || kept() !== text.value)
+  }
+
+  let channel: ReturnType<typeof openChannel>
+  function hear(message: TabMessage) {
+    if (!('revision' in message))
+      return
+    announced = message.revision
+    compare()
+    opening = false
+    answered?.()
+  }
+
+  /** Tells whether a tab of the editor is open, and opens there the slide named. */
+  function askEditor(slide?: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      const silent = setTimeout(resolve, ANSWER_MS, false)
+      answered = () => {
+        clearTimeout(silent)
+        resolve(true)
+      }
+      channel?.send({ ask: true, slide })
+    })
+  }
+
+  // The number may come before the text it counts, and the browser may bring the
+  // page back as it left it, when the person returns from the editor.
+  const onStorage = (event: StorageEvent) => event.key === sandboxKey('revision') ? compare() : undefined
+  const onPageShow = (event: PageTransitionEvent) => event.persisted ? compare() : undefined
+
+  /** Reads the deck, in the browser alone. With `settled`, once the editor has had the time to say that it holds a later text. */
+  async function open({ settled }: { settled: boolean }) {
+    channel = openChannel(hear)
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('pageshow', onPageShow)
+    if (!settled)
+      text.value = kept()
+    await askEditor()
+    opening = false
+    if (settled)
+      text.value = kept()
+  }
+
+  onScopeDispose(() => {
+    channel?.close()
+    if (import.meta.client) {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('pageshow', onPageShow)
+    }
+  })
+
+  return { text, older, changed, open, askEditor }
 }

@@ -18,6 +18,7 @@ import { interceptPageViews, umamiOfBuild } from './umami.ts'
 // by the browser, under the policy its pages carry.
 
 const FRENCH = '/fr/bac-a-sable'
+const PRESENTER = `${FRENCH}/presenter`
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const EXAMPLE = read('../../../site/app/sandbox/exemple.fr.md')
@@ -59,7 +60,8 @@ const storedDeck = (page: Page) => page.evaluate(() => localStorage.getItem('vig
 
 /** Opens the sandbox once its preview has drawn the deck, on `deck` when the browser is to keep one already. */
 async function openSandbox(page: Page, { path = FRENCH, deck }: { path?: string, deck?: string } = {}) {
-  await interceptPageViews(page)
+  // The presentation and its speaker view open in pages of their own.
+  await interceptPageViews(page.context())
   if (deck !== undefined) {
     await page.goto('/robots.txt')
     await page.evaluate(text => localStorage.setItem('vignettes:sandbox:deck', text), deck)
@@ -179,7 +181,7 @@ test('the short address leads to the French sandbox', async ({ page }) => {
 })
 
 test('a page of the sandbox carries its policy, with the hash of each of its inline scripts', async ({ page }) => {
-  for (const path of [FRENCH, '/en/playground']) {
+  for (const path of [FRENCH, '/en/playground', PRESENTER, '/en/playground/presenter']) {
     const html = await (await page.request.get(path)).text()
     await openSandbox(page, { path })
     const { policy, inline, handlers } = await page.evaluate((html) => {
@@ -333,6 +335,7 @@ test('a browser that blocks the data of the site leaves the deck writable, and t
   await expect(page.getByText('Ce navigateur bloque l\'enregistrement des données de ce site.')).toBeVisible()
   await expect(readOnly(page)).toHaveCount(0)
   await expect(page.getByText('Cette présentation est enregistrée')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Présenter' })).toBeDisabled()
   await typeAtEnd(page, 'Une ligne de plus')
   await expect(source(page)).toContainText('Une ligne de plus')
   await chooseImages(page, PNG)
@@ -340,7 +343,7 @@ test('a browser that blocks the data of the site leaves the deck writable, and t
   expect(await page.locator('.cm-content').textContent()).not.toContain('/media/')
   await openDeck(page, 'autre.md', '# Autre\n')
   await expect(source(page)).toHaveText('# Autre')
-  await expect(page.getByText('Ce navigateur bloque')).toBeVisible()
+  await expect(page.getByText('Ce navigateur bloque l\'enregistrement')).toBeVisible()
   expect(Buffer.from((await downloadBy(page, page.getByRole('button', { name: 'Télécharger', exact: true }))).bytes).toString()).toBe('# Autre\n')
 
   // The rest of the site opens too.
@@ -986,6 +989,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`in ${colorScheme} mode`, () => {
     test.use({ colorScheme })
 
+    test('a slide of the presentation takes the computed styles of the deck page', async ({ page }) => {
+      await openSandbox(page, { path: `${PRESENTER}#/1`, deck: fixture('styles-du-deck') })
+      await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${colorScheme}\\b`))
+      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.txt')
+    })
+
     test('a slide of the preview takes the computed styles of the deck page', async ({ page }) => {
       await openSandbox(page, { deck: fixture('styles-du-deck') })
       await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${colorScheme}\\b`))
@@ -1011,4 +1020,228 @@ test('entering or leaving the sandbox loads a new document', async ({ page }) =>
   })
   await expect(source(page)).toContainText('La randonnée')
   await expect(policy).toHaveCount(1)
+})
+
+/** Opens the presentation from the editor. */
+async function present(page: Page) {
+  const opened = page.context().waitForEvent('page')
+  await page.getByRole('link', { name: 'Présenter' }).click()
+  const presentation = await opened
+  await expect(presentation.locator('.reveal')).toHaveClass(/\bready\b/)
+  return presentation
+}
+/** The commands of the presentation, unfolded. */
+async function command(page: Page, name: string) {
+  await page.getByRole('toolbar').hover()
+  return page.getByRole('toolbar').getByRole('button', { name })
+}
+/** Notes the print dialogs that a page opens, in place of showing them. */
+function notePrints(context: BrowserContext) {
+  return context.addInitScript(() => {
+    window.print = () => Object.assign(globalThis, { printed: true })
+  })
+}
+const printed = (page: Page) => page.evaluate(() => 'printed' in globalThis)
+/** Makes the browser refuse what this tab writes from then on. */
+function fillStorage(page: Page) {
+  return page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError')
+    }
+  })
+}
+const olderText = (page: Page) => page.getByText('cette présentation montre un texte plus ancien')
+
+test('« Présenter » opens the slide under the caret with the last key typed, and E goes back to the editor at the slide on screen', async ({ page }) => {
+  await openSandbox(page)
+  await typeAtEnd(page, '\n---\n\n### Écrit juste avant\n')
+  const presentation = await present(page)
+  await expect(presentation).toHaveTitle('La randonnée de l\'équipe')
+  await expect(slide(presentation)).toContainText('Écrit juste avant')
+  // Its address opens the deck of each person: the bar gives no link to send.
+  await expect(presentation.getByRole('button', { name: 'Copier le lien de cette diapositive', includeHidden: true })).toHaveCount(0)
+  await presentation.keyboard.press('ArrowLeft')
+  await expect(slide(presentation)).toContainText('À décider cette semaine')
+  const closed = presentation.waitForEvent('close')
+  await presentation.keyboard.press('e').catch(() => {})
+  await closed
+  await expect(slide(page)).toContainText('À décider cette semaine')
+  await expect(notice(page, 'Ouvert sur la diapositive 6 sur 7')).toBeVisible()
+  await expect(page.locator('.cm-activeLine + .cm-line')).toContainText('À décider cette semaine')
+  expect(faults).toEqual([])
+})
+
+test('without an open editor, « Modifier » opens it in the same tab at the slide on screen', async ({ page }) => {
+  await openSandbox(page, { path: `${PRESENTER}#/2` })
+  await page.keyboard.press('e')
+  await expect(page).toHaveURL(`${FRENCH}?slide=2/0`)
+  await expect(notice(page, 'Ouvert sur la diapositive 3 sur 6')).toBeVisible()
+  await expect(readOnly(page)).toHaveCount(0)
+  expect(faults).toEqual([])
+})
+
+test('the presentation opens on a first visit in each language, with a speaker view that breaks no rule of the policy', async ({ page }) => {
+  for (const [path, title, next, later] of [[PRESENTER, 'La randonnée', 'Le parcours', 'La journée'], ['/en/playground/presenter', 'The team hike', 'The route', 'The day']] as const) {
+    await openSandbox(page, { path })
+    await expect(slide(page)).toContainText(title)
+    const opened = page.context().waitForEvent('page')
+    await page.keyboard.press('s')
+    const speaker = await opened
+    const [current, upcoming] = [speaker.frameLocator('#current-slide iframe'), speaker.frameLocator('#upcoming-slide iframe')]
+    await expect(upcoming.locator('section.present')).toContainText(next)
+    await page.keyboard.press('ArrowRight')
+    await expect(current.locator('section.present')).toContainText(next)
+    await expect(upcoming.locator('section.present')).toContainText(later)
+    await expect(current.getByRole('toolbar')).toHaveCount(0)
+    await speaker.close()
+  }
+  expect(faults).toEqual([])
+})
+
+test('an editor that goes to the presentation in its own tab leaves the writing to another tab', async ({ context }) => {
+  const [first, second] = [await context.newPage(), await context.newPage()]
+  await openSandbox(first)
+  await openSandbox(second)
+  await expect(readOnly(second)).toBeVisible()
+  await first.evaluate((path) => {
+    const root = document.querySelector('#__nuxt') as unknown as { __vue_app__: { $nuxt: { $router: { push: (path: string) => void } } } }
+    root.__vue_app__.$nuxt.$router.push(path)
+  }, PRESENTER)
+  await expect(first.getByRole('toolbar')).toBeAttached()
+  await expect(readOnly(second)).toHaveCount(0)
+  await first.goBack()
+  await expect(readOnly(first)).toBeVisible()
+  await second.close()
+  await expect(readOnly(first)).toHaveCount(0)
+  expect(faults).toEqual([])
+})
+
+test('the images of the person show in the presentation, in the print view and in the PowerPoint file', async ({ page }) => {
+  await notePrints(page.context())
+  await openSandbox(page)
+  await page.locator('.cm-line', { hasText: 'huit' }).click()
+  await chooseImages(page, PNG, SVG)
+  await expect.poll(() => keptImages(page)).toHaveLength(2)
+  const asked: string[] = []
+  page.on('request', request => asked.push(new URL(request.url()).pathname))
+  await openSandbox(page, { path: PRESENTER, deck: fixture('images-du-bac-a-sable').replaceAll('/images/placeholder-dark.svg', SVG_SOURCE).replaceAll('/images/placeholder.svg', PNG_SOURCE) })
+  const { name, bytes } = await downloadBy(page, await command(page, 'Exporter en PowerPoint'))
+  expect(name).toBe('images-du-bac-a-sable.pptx')
+  // The zip names its entries in clear: an image of the deck by slide, six in all, the logo, the portrait and the shot of a frame apart.
+  const entries = new Set(Buffer.from(bytes).toString('latin1').match(/ppt\/media\/image-\d+-\d+\.png/g))
+  expect(entries.size).toBe(6)
+
+  await (await command(page, 'Imprimer ou exporter en PDF')).click()
+  await page.waitForURL(url => url.searchParams.has('print-pdf'))
+  await expect.poll(() => printed(page)).toBe(true)
+  for (const image of await page.locator('.pdf-page img[src^="blob:"], .pdf-page img[src^="data:"]').all())
+    await expect(image).toHaveJSProperty('complete', true)
+  const pages = await page.locator('.pdf-page').count()
+  const pdf = await page.pdf({ preferCSSPageSize: true })
+  expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(pages)
+  const backgrounds = await page.locator('.pdf-page .slide-background-content').evaluateAll(elements => elements.map(element => getComputedStyle(element).backgroundImage).filter(image => image !== 'none').map(image => image.slice(0, 10)))
+  expect(backgrounds.sort()).toEqual(['url("blob:', 'url("data:'])
+  expect(asked.filter(path => path.startsWith('/media/'))).toEqual([])
+  expect(faults).toEqual([])
+})
+
+test('a presentation left open keeps its slides while the editor changes, and offers to load the new text', async ({ page }) => {
+  await openSandbox(page)
+  const presentation = await present(page)
+  const reload = presentation.getByRole('button', { name: 'Recharger la présentation', includeHidden: true })
+  await typeAtEnd(page, '\n---\n\n### Ajoutée pendant\n')
+  await expect(reload).toBeAttached()
+  await expect(presentation.locator('.slides')).not.toContainText('Ajoutée pendant')
+  await (await command(presentation, 'Recharger la présentation')).click()
+  await expect(presentation.locator('.slides')).toContainText('Ajoutée pendant')
+  await expect(reload).toHaveCount(0)
+  expect(faults).toEqual([])
+})
+
+test('a text the browser refused to keep is told in the presentation, and not printed', async ({ page }) => {
+  await notePrints(page.context())
+  await openSandbox(page)
+  await typeAtEnd(page, 'Gardée')
+  const open = await present(page)
+  await fillStorage(page)
+  await typeAtEnd(page, 'Refusée')
+  // Nothing comes over the slides of a presentation under way.
+  await expect(open.getByRole('button', { name: 'Recharger la présentation', includeHidden: true })).toBeAttached()
+  await expect(olderText(open)).toHaveCount(0)
+
+  const presentation = await present(page)
+  await expect(olderText(presentation)).toBeVisible()
+  await expect(presentation.locator('.slides')).toContainText('Gardée')
+  await expect(presentation.locator('.slides')).not.toContainText('Refusée')
+  await (await command(presentation, 'Imprimer ou exporter en PDF')).click()
+  await expect(presentation.getByText('Le PDF contiendrait un texte plus ancien')).toBeVisible()
+  await presentation.waitForTimeout(1000)
+  expect(await printed(presentation)).toBe(false)
+  await presentation.getByRole('link', { name: 'Revenir à la présentation' }).click()
+  await expect(olderText(presentation)).toBeVisible()
+  await presentation.getByRole('button', { name: 'Fermer' }).click()
+  await expect(olderText(presentation)).toHaveCount(0)
+  expect(faults).toEqual([])
+})
+
+test('an export names the errors of the deck and waits for the confirmation', async ({ page }) => {
+  await notePrints(page.context())
+  const exported: string[] = []
+  page.on('download', file => exported.push(file.suggestedFilename()))
+  await openSandbox(page, { path: PRESENTER, deck: '---\ntitle: "Bilan"\nlang: fr\n---\n\n# Bilan\n\n---\n\n### Deux\n\n::::Columns\nUn\n' })
+  const warning = page.getByRole('dialog', { name: 'Exporter la présentation malgré une erreur ?' })
+  await (await command(page, 'Exporter en PowerPoint')).evaluate((button: HTMLElement) => [button.click(), button.click()])
+  await expect(warning.getByRole('listitem')).toHaveCount(1)
+  await expect(warning).toContainText('Ligne 12 : composant ::::Columns à fermer')
+  // The keys of the deck stay in the window.
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Escape')
+  await expect(warning).toHaveCount(0)
+  await expect(slide(page)).toContainText('Bilan')
+  await expect(page.locator('.reveal.overview')).toHaveCount(0)
+  await (await command(page, 'Exporter en PowerPoint')).click()
+  await warning.getByRole('button', { name: 'Exporter en PowerPoint' }).click()
+  await expect.poll(() => exported).toEqual(['bilan.pptx'])
+
+  await (await command(page, 'Imprimer ou exporter en PDF')).click()
+  await warning.getByRole('button', { name: 'Annuler' }).click()
+  await expect(warning).toHaveCount(0)
+  expect(page.url()).not.toContain('print-pdf')
+  await (await command(page, 'Imprimer ou exporter en PDF')).click()
+  await warning.getByRole('button', { name: 'Exporter en PDF' }).click()
+  await expect.poll(() => printed(page).catch(() => false)).toBe(true)
+  expect(exported).toEqual(['bilan.pptx'])
+  expect(faults).toEqual([])
+})
+
+test('a deck without a slide says so in the presentation', async ({ page }) => {
+  await interceptPageViews(page)
+  await page.goto('/robots.txt')
+  await page.evaluate(() => localStorage.setItem('vignettes:sandbox:deck', ''))
+  await page.goto(PRESENTER)
+  await expect(page.getByText('La présentation est vide')).toBeVisible()
+  await page.getByRole('link', { name: 'Ouvrir l\'éditeur' }).click()
+  await expect(page).toHaveURL(new RegExp(`${FRENCH}$`))
+  expect(faults).toEqual([])
+})
+
+test('an icon outside Remix in a deck of an unknown theme stays out of the presentation', async ({ page }) => {
+  await openSandbox(page, { path: PRESENTER, deck: fixture('icones-theme-inconnu') })
+  await expect(page.locator('.slides p svg')).toHaveCount(1)
+})
+
+test('a phone opens the presentation on the slide of its link, and shows the steps of the next one as it scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openSandbox(page, { path: `${PRESENTER}#/1` })
+  const steps = page.locator('.scheme-step')
+  await expect(steps).toHaveCount(3)
+  await expect(page.getByRole('heading', { name: 'Le parcours' })).toBeInViewport()
+  await expect(steps.last()).not.toHaveClass(/\bvisible\b/)
+  await page.locator('.reveal').hover()
+  await expect(async () => {
+    await page.mouse.wheel(0, 500)
+    await expect(steps.last()).toHaveClass(/\bvisible\b/, { timeout: 500 })
+  }).toPass({ timeout: 15_000 })
+  await expect(steps.last()).toBeInViewport()
+  expect(faults).toEqual([])
 })

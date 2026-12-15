@@ -10,6 +10,8 @@
       "home": "Accueil de Vignettes",
       "kept": "Cette présentation est enregistrée dans ce navigateur.",
       "menu": "Menu",
+      "present": "Présenter",
+      "presentBlocked": "Ce navigateur bloque les données de ce site\u00a0: la page de présentation ne peut pas lire votre texte.",
       "open": "Ouvrir un fichier",
       "download": "Télécharger",
       "erasable": "Le navigateur peut effacer la présentation : gardez-en une copie.",
@@ -62,6 +64,31 @@
           "reader": "Cet onglet est passé en lecture seule\u00a0: un autre onglet a repris la présentation.",
           "unexpected": "Une erreur inattendue s'est produite."
         }
+      },
+      "presenter": {
+        "edit": "Modifier",
+        "editSlide": "Modifier cette diapositive",
+        "openEditor": "Ouvrir l'éditeur",
+        "reload": "Recharger la présentation",
+        "reloadTip": "Le texte a changé dans l'éditeur\u00a0: recharger la présentation",
+        "older": "Ce navigateur n'a pas enregistré vos dernières modifications\u00a0: cette présentation montre un texte plus ancien.",
+        "printOlder": "Ce navigateur n'a pas enregistré vos dernières modifications",
+        "printOlderHelp": "Le PDF contiendrait un texte plus ancien que celui de l'éditeur. Téléchargez la présentation depuis l'éditeur avant de fermer son onglet.",
+        "printElsewhere": "Cette présentation est gardée dans ce navigateur\u00a0: téléchargez-la depuis l'éditeur, puis ouvrez le fichier dans le bac à sable avec l'un de ces navigateurs.",
+        "back": "Revenir à la présentation",
+        "empty": "La présentation est vide",
+        "emptyHelp": "Écrivez une diapositive dans l'éditeur pour la présenter.",
+        "failed": "La présentation ne peut pas s'afficher",
+        "failedHelp": "Une erreur dans le texte empêche de la lire. L'éditeur indique la ligne à corriger."
+      },
+      "export": {
+        "title": "Exporter la présentation malgré une erreur\u00a0? | Exporter la présentation malgré {count} erreurs\u00a0?",
+        "description": "Dans le fichier exporté, une diapositive peut être incomplète ou mal mise en page.",
+        "line": "Ligne {line}",
+        "errors": "Erreurs de la présentation",
+        "cancel": "Annuler",
+        "pdf": "Exporter en PDF",
+        "pptx": "Exporter en PowerPoint"
       },
       "otherTab": "Vous modifiez cette présentation dans un autre onglet. Celui-ci est en lecture seule.",
       "writeHere": "Écrire dans cet onglet",

@@ -1,13 +1,13 @@
-import type { Page } from '@playwright/test'
+import type { BrowserContext, Page } from '@playwright/test'
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' }
 
 interface PageView { address: string, website: string, url: string }
 
-/** Keeps the page views of the site away from the Umami service the build names, and lists them. */
-export async function interceptPageViews(page: Page): Promise<PageView[]> {
+/** Keeps the page views of the site, those of one page or of a whole browser, away from the Umami service the build names, and lists them. */
+export async function interceptPageViews(pages: Page | BrowserContext): Promise<PageView[]> {
   const sent: PageView[] = []
-  await page.route('**/api/send', (route) => {
+  await pages.route('**/api/send', (route) => {
     const request = route.request()
     if (request.method() === 'POST')
       sent.push({ address: request.url(), website: request.postDataJSON().payload.website, url: request.postDataJSON().payload.url })

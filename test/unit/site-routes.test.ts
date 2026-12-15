@@ -46,6 +46,8 @@ describe('the routes of the documentation site', () => {
   it('give the sandbox its address in each language', () => {
     expect(resolve('/fr/bac-a-sable')).toBe('bac-a-sable___fr')
     expect(resolve('/en/playground')).toBe('bac-a-sable___en')
+    expect(resolve('/fr/bac-a-sable/presenter')).toBe('bac-a-sable-presenter___fr')
+    expect(resolve('/en/playground/presenter')).toBe('bac-a-sable-presenter___en')
     expect(redirects['/bac-a-sable']).toBe('/fr/bac-a-sable')
   })
 })

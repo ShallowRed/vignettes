@@ -2,7 +2,7 @@
 import type { RevealApi } from 'reveal.js'
 import type { PresentationData, RevealConfig } from '../types/presentation.ts'
 import { useRequestURL } from '#imports'
-import { buildPrintPdfUrl, buildPrintView, codeThemeStyle, deckLanguage, deckMessages, inSpeakerViewFrame, mergeRevealConfig, PRINT_PDF_QUERY } from '@vignettes/core/render'
+import { buildPrintPdfUrl, buildPrintView, codeThemeStyle, deckLanguage, deckMessages, inSpeakerViewFrame, mergeRevealConfig, PRINT_PDF_QUERY, printsDecks } from '@vignettes/core/render'
 import { deckThemeName, getThemeTokens } from '@vignettes/core/theme'
 import { computed, onMounted, onUnmounted, provide, ref } from 'vue'
 import { useDeckImageUrl } from '../composables/useDeckImageUrl.ts'
@@ -33,6 +33,11 @@ interface Props {
    */
   controls?: boolean
   /**
+   * Show the command that copies the link to the slide. Off on a page whose
+   * address does not lead another person to this deck.
+   */
+  copiesLink?: boolean
+  /**
    * The deck the commands bar exports as a PowerPoint file. Without it, the bar
    * has no PowerPoint command.
    */
@@ -46,6 +51,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   controls: true,
+  copiesLink: true,
 })
 
 const emit = defineEmits<{
@@ -90,9 +96,8 @@ const effectiveConfig = isPrintMode
   }).reveal
   : (props.config || {})
 
-// Reveal's print view is made for Chromium browsers (revealjs.com/pdf-export); in
-// Firefox and Safari the print view names the browsers that export.
-const printSupported = import.meta.client && isPrintMode && /Chrome\//.test(navigator.userAgent)
+// In Firefox and Safari the print view names the browsers that export.
+const printSupported = import.meta.client && isPrintMode && printsDecks(navigator.userAgent)
 
 const preparingPrint = ref(printSupported)
 
@@ -410,6 +415,7 @@ onUnmounted(() => {
       v-if="mounted && controls && !isPrintMode && !speakerViewFrame"
       :get-instance="getInstance"
       :pptx-export="pptxExport"
+      :copies-link="copiesLink"
       @print="openPrintView"
       @export-pptx="exportPptxFile"
     >

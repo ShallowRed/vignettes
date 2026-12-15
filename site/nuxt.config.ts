@@ -160,7 +160,7 @@ export default defineNuxtConfig({
   nitro: {
     prerender: {
       // The crawler follows the links of the pages; none leads to these.
-      routes: [...Object.keys(redirects), ...SANDBOX_PAGES],
+      routes: [...Object.keys(redirects), ...SANDBOX_PAGES, ...SANDBOX_PAGES.map(page => `${page}/presenter`)],
     },
     // The pictograms of `Scheme` steps and the images of the example deck, served as the studio serves them.
     publicAssets: [

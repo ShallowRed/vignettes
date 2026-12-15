@@ -10,6 +10,8 @@
       "home": "Vignettes home page",
       "kept": "This deck is saved in this browser.",
       "menu": "Menu",
+      "present": "Present",
+      "presentBlocked": "This browser blocks the data of this site: the presentation page cannot read your text.",
       "open": "Open a file",
       "download": "Download",
       "erasable": "The browser may erase the deck: keep a copy.",
@@ -62,6 +64,31 @@
           "reader": "This tab became read-only: another tab took the deck over.",
           "unexpected": "An unexpected error happened."
         }
+      },
+      "presenter": {
+        "edit": "Edit",
+        "editSlide": "Edit this slide",
+        "openEditor": "Open the editor",
+        "reload": "Reload the deck",
+        "reloadTip": "The text changed in the editor: reload the deck",
+        "older": "This browser did not save your last changes: these slides show an older text.",
+        "printOlder": "This browser did not save your last changes",
+        "printOlderHelp": "The PDF would hold an older text than the editor. Download the deck from the editor before you close its tab.",
+        "printElsewhere": "This deck is kept in this browser: download it from the editor, then open the file in the playground with one of these browsers.",
+        "back": "Back to the deck",
+        "empty": "The deck is empty",
+        "emptyHelp": "Write a slide in the editor to present it.",
+        "failed": "The deck cannot be shown",
+        "failedHelp": "An error in the text keeps it from being read. The editor gives the line to fix."
+      },
+      "export": {
+        "title": "Export the deck despite an error? | Export the deck despite {count} errors?",
+        "description": "In the exported file, a slide may be incomplete or badly laid out.",
+        "line": "Line {line}",
+        "errors": "Errors of the deck",
+        "cancel": "Cancel",
+        "pdf": "Export to PDF",
+        "pptx": "Export to PowerPoint"
       },
       "otherTab": "You are editing this deck in another tab. This one is read-only.",
       "writeHere": "Write in this tab",

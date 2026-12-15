@@ -17,7 +17,7 @@ import exampleFr from '../../sandbox/exemple.fr.md?raw'
  * The sandbox: a person writes a deck without an account, in the editor of the
  * studio (`DeckEditor`), and the browser keeps it (`useSandboxDeck`) with its
  * images (`useSandboxMedia`). The person downloads it and opens another one as
- * a file (`useSandboxArchive`).
+ * a file (`useSandboxArchive`), and presents it in another tab (`presenter.vue`).
  *
  * The page is generated with its header and the frame of the editor. The editor
  * mounts once the browser has read the deck, its images, the choices of the
@@ -31,6 +31,8 @@ definePageMeta({
 })
 
 const { t, locale } = useI18n()
+const localePath = useLocalePath()
+const route = useRoute()
 useSeo({
   title: () => t('site.sandbox.title'),
   description: () => t('site.sandbox.description'),
@@ -46,9 +48,12 @@ const archive = useSandboxArchive({ deck, media, untitled: t('site.sandbox.untit
 const notices = useSandboxFileNotices()
 const { load: loadIcons } = useSandboxIcons()
 
+const editor = useTemplateRef<{ view?: EditorView, openSlide: (slide: string) => void }>('editor')
 const ready = ref(false)
 onMounted(async () => {
-  await Promise.all([loadIcons(), open(media.follow), media.load()])
+  // A generated page has no query, which may name a slide, until Nuxt has hydrated it.
+  const hydrated = new Promise<void>(resolve => onNuxtReady(resolve))
+  await Promise.all([loadIcons(), open(media.follow, slide => editor.value?.openSlide(slide)), media.load(), hydrated])
   ready.value = true
   archive.prepare()
 })
@@ -64,7 +69,6 @@ const pictograms = async () => PICTOGRAMS
 function track() {}
 const docsUrl = (docs?: string) => docsAddress(docs, `${window.location.origin}/{lang}/docs`, locale.value)
 
-const editor = useTemplateRef<{ view?: EditorView }>('editor')
 const writable = computed(() => mode.value === 'writer')
 // The text takes nothing while another deck comes in its place.
 const replacing = ref(false)
@@ -186,6 +190,7 @@ const downloadHere = computed<ButtonProps>(() => ({ label: t('site.sandbox.downl
       :input-handlers="inputHandlers"
       :docs-url="docsUrl"
       :pictograms="pictograms"
+      :initial-slide="replacement === 0 && typeof route.query.slide === 'string' ? route.query.slide : undefined"
       layout-storage="local"
       :track="track"
       @upload-images="addChosenImages"
@@ -210,6 +215,19 @@ const downloadHere = computed<ButtonProps>(() => ({ label: t('site.sandbox.downl
           :actions="[writeHere]"
           class="rounded-none border-b border-default"
         />
+      </template>
+      <template #commands="{ slideHash }">
+        <DeckControlButton
+          labelled
+          :label="t('site.sandbox.present')"
+          :tip="blocked ? t('site.sandbox.presentBlocked') : undefined"
+          :disabled="blocked"
+          :to="`${localePath('bac-a-sable-presenter')}${slideHash}`"
+          target="_blank"
+          rel="noopener"
+        >
+          <UIcon name="i-lucide-play" />
+        </DeckControlButton>
       </template>
     </DeckEditor>
     <DeckEditorPending v-else />

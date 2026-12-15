@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
-import { useSandboxDeck } from '../../site/app/composables/useSandboxDeck.ts'
+import { usePresentedSandboxDeck, useSandboxDeck } from '../../site/app/composables/useSandboxDeck.ts'
 
 const EXAMPLE = '# Example\n'
 const DECK = 'vignettes:sandbox:deck'
@@ -57,6 +57,25 @@ function fakeLocks() {
   }
 }
 
+/** The channel of one browser, which gives a message to its other ends at once. */
+function fakeChannels() {
+  const ends = new Set<{ onmessage?: (event: { data: unknown }) => void }>()
+  return class {
+    onmessage?: (event: { data: unknown }) => void
+    constructor() {
+      ends.add(this)
+    }
+
+    postMessage(data: unknown) {
+      ends.forEach(end => end !== this && end.onmessage?.({ data }))
+    }
+
+    close() {
+      ends.delete(this)
+    }
+  }
+}
+
 let stored: Map<string, string>
 let full: boolean
 // Whether the browser refuses one value.
@@ -70,6 +89,7 @@ beforeEach(() => {
   tabs = new EventTarget()
   vi.stubGlobal('window', tabs)
   vi.stubGlobal('navigator', { locks: fakeLocks() })
+  vi.stubGlobal('BroadcastChannel', fakeChannels())
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => {
@@ -358,5 +378,78 @@ describe('two tabs of the sandbox', () => {
     await settle()
     await first.takeOver()
     expect([first.text.value, first.unsaved.value, stored.get(DECK)]).toEqual(['# Refused\n', false, '# Refused\n'])
+  })
+})
+
+describe('the page that presents the deck', () => {
+  /** Opens the presentation, the print view with `settled`. */
+  async function present(settled = false) {
+    const deck = effectScope().run(() => usePresentedSandboxDeck(EXAMPLE))!
+    await deck.open({ settled })
+    return deck
+  }
+  const state = ({ text, older, changed }: ReturnType<typeof usePresentedSandboxDeck>) => [text.value, older.value, changed.value]
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+  afterEach(() => vi.useRealTimers())
+
+  it('shows the text kept, or the example, once no editor has answered', async () => {
+    for (const settled of [false, true]) {
+      const opening = present(settled)
+      await vi.advanceTimersByTimeAsync(499)
+      let opened = false
+      opening.then(() => opened = true)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(opened).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(state(await opening)).toEqual([EXAMPLE, false, false])
+    }
+  })
+
+  it('shows the text of an open editor, and says when it changes, then when the person undoes the change', async () => {
+    const tab = await openTab()
+    tab.text.value = '# One\n'
+    const page = await present()
+    expect(state(page)).toEqual(['# One\n', false, false])
+    tab.text.value = '# Two\n'
+    expect(state(page)).toEqual(['# One\n', false, true])
+    tab.text.value = '# One\n'
+    expect(state(page)).toEqual(['# One\n', false, false])
+  })
+
+  it('says that its text is older when the browser refused that of the editor, until the browser takes it', async () => {
+    const tab = await openTab()
+    tab.text.value = '# One\n'
+    full = true
+    tab.text.value = '# Two\n'
+    const [page, print] = [await present(), await present(true)]
+    expect([state(page), state(print)]).toEqual([['# One\n', true, false], ['# One\n', true, false]])
+    full = false
+    tab.text.value = '# Three\n'
+    expect(state(page)).toEqual(['# One\n', false, true])
+  })
+
+  it('keeps a refusal that comes during the presentation out of the notice', async () => {
+    const tab = await openTab()
+    const page = await present()
+    full = true
+    tab.text.value = '# One\n'
+    expect(state(page)).toEqual([EXAMPLE, false, true])
+  })
+
+  it('finds the editor that writes, and opens its slide there', async () => {
+    const page = await (async () => {
+      const opening = present()
+      await vi.advanceTimersByTimeAsync(500)
+      return opening
+    })()
+    const asked = page.askEditor('2/0')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(await asked).toBe(false)
+    const slides: string[] = []
+    const [writer, reader] = [effectScope().run(() => useSandboxDeck(EXAMPLE))!, effectScope().run(() => useSandboxDeck(EXAMPLE))!]
+    await writer.open(undefined, slide => slides.push(`writer ${slide}`))
+    await reader.open(undefined, slide => slides.push(`reader ${slide}`))
+    expect([await page.askEditor('2/0'), slides]).toEqual([true, ['writer 2/0']])
   })
 })
