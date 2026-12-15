@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { previewSourceReader } from '../../layers/studio/src/utils/preview-header'
+import { previewSourceReader } from '../../packages/editor/src/utils/preview-header'
 
 describe('previewSourceReader', () => {
   it('gives a text whose header parses as it is', () => {

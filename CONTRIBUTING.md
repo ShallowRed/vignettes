@@ -48,7 +48,7 @@ Once the author approves the recette, they remove the recette file and its trial
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope): subject`, lowercase after the colon, imperative present, in English.
 
-Code, code comments, commit messages and pull requests are written in English. The texts of the interface are in `layers/studio/i18n/locales/`, in French and English with the same keys.
+Code, code comments, commit messages and pull requests are written in English. The texts of the interface are in `layers/studio/i18n/locales/` and, for the editor, in `packages/editor/i18n/locales/`, in French and English with the same keys.
 
 ## Pull requests
 

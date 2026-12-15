@@ -1,5 +1,5 @@
 import type { MediaRefusal } from '@vignettes/core/media'
-import type { Translate } from '../config/editor-reference'
+import type { Translate } from '@vignettes/editor/editor-reference'
 import { IMAGE_FORMAT_NAMES, MAX_MEDIA_MEGABYTES } from '@vignettes/core/media'
 import { requestErrorMessage } from './request-error'
 

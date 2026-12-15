@@ -1,5 +1,5 @@
 import type { PresentationListItem } from '#shared/presentations'
-import type { Translate } from '../config/editor-reference'
+import type { Translate } from '@vignettes/editor/editor-reference'
 import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
 import { requestErrorMessage } from './request-error'
 

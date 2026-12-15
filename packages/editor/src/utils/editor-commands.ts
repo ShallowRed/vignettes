@@ -81,7 +81,7 @@ export function insertSnippet(view: EditorView, template: string): void {
 }
 
 /**
- * Clamp `pos` to never land inside the YAML frontmatter — a block dropped
+ * Clamp `pos` to never land inside the YAML frontmatter: a block dropped
  * between the `---` fences would corrupt the deck. Returns `pos` unchanged when
  * it already sits past the frontmatter (or when there is none).
  */

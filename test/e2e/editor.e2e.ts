@@ -1,7 +1,38 @@
+import type { Locator, Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
 import { signInAsEditor, STUDIO } from './fixtures/servers.ts'
+
+// The plugin `missing-messages.client.ts` of the editor writes each key a locale
+// lacks once the page carries its flag; a key of the messages of the editor fails the test.
+const EDITOR_MESSAGE_MISSING = /^\[i18n\] missing \S+ (?:editor|reference|auth\.viewer\.controls)\./
+let missingMessages: string[] = []
+
+test.beforeEach(async ({ context }) => {
+  missingMessages = []
+  await context.addInitScript(() => {
+    (globalThis as { __vignettesMissingMessages?: boolean }).__vignettesMissingMessages = true
+  })
+  context.on('console', (message) => {
+    if (message.type() === 'error' && EDITOR_MESSAGE_MISSING.test(message.text()))
+      missingMessages.push(message.text())
+  })
+})
+
+test.afterEach(() => {
+  expect(missingMessages).toEqual([])
+})
+
+test('the page writes a key of the editor that its locale lacks', async ({ page }) => {
+  await openEditor(page, '/edit/composants?solo')
+  await page.evaluate(() => {
+    const app = (document.querySelector('#__nuxt') as { __vue_app__?: { config: { globalProperties: { $t: (key: string) => string } } } } | null)!.__vue_app__!
+    app.config.globalProperties.$t('editor.zz-missing')
+  })
+  await expect.poll(() => missingMessages).toEqual(['[i18n] missing en editor.zz-missing'])
+  missingMessages = []
+})
 
 // The preview of the editor, which draws a slide again once its text changes.
 
@@ -117,3 +148,139 @@ test('a deck of the minimal theme offers the icons without the pictograms', asyn
   await expect(panel.getByRole('tab')).toHaveCount(0)
   await expect(panel.getByText('Pictograms')).toHaveCount(0)
 })
+
+// The edit page of the studio, as its accessibility tree reads it. The snapshot of
+// the bar of the preview reads the date of the last publication as a pattern.
+
+async function openEditor(page: Page, path: string) {
+  await signInAsEditor(page)
+  await page.goto(`${STUDIO}${path}`)
+  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+}
+
+for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
+  test(`the ${mode} edit page keeps its header and its source pane`, async ({ page }) => {
+    await openEditor(page, `/edit/composants${query}`)
+    await expect(page.getByRole('banner')).toMatchAriaSnapshot({ name: `${mode}-header.aria.yml` })
+    await expect(page.getByRole('region', { name: 'Presentation source' })).toMatchAriaSnapshot({ name: `${mode}-source.aria.yml` })
+    await expect(page.getByRole('toolbar', { name: 'Preview controls' })).toMatchAriaSnapshot({ name: `${mode}-preview-bar.aria.yml` })
+  })
+}
+
+test('the menu “Insert” keeps its entries', async ({ page }) => {
+  await openEditor(page, '/edit/composants?solo')
+  await page.getByRole('button', { name: 'Insert' }).click()
+  await expect(page.getByRole('dialog', { name: 'Insert' })).toMatchAriaSnapshot({ name: 'insert-menu.aria.yml' })
+})
+
+test('the panel “Properties” keeps the attributes of the component under the cursor', async ({ page }) => {
+  await openEditor(page, '/edit/composants?solo')
+  await page.locator('.cm-line', { hasText: '::Quote{' }).click()
+  await page.getByRole('button', { name: 'Properties' }).click()
+  await expect(page.getByRole('dialog', { name: 'Properties' })).toMatchAriaSnapshot({ name: 'properties-panel.aria.yml' })
+})
+
+test('the list of problems of a deck in fault keeps its entries', async ({ page }) => {
+  await openEditor(page, '/edit/composant-en-faute')
+  await expect(page.getByRole('list', { name: 'Problems in the text' })).toMatchAriaSnapshot({ name: 'problems.aria.yml' })
+})
+
+// The gestures that write the text, on a deck that no case outside this group edits. Each case
+// takes its mark away and compares the title to the text it found.
+
+async function titleLine(page: Page) {
+  const line = page.locator('.cm-line').filter({ hasText: /^# Écrans/ })
+  return { line, text: (await line.textContent())! }
+}
+
+// Another tab of the shared draft shows a text once the server holds it: a reload before
+// that point would lose it.
+async function expectHeldByServer(page: Page, text: string) {
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  await expect(other.getByText('Loading the editor…')).toHaveCount(0)
+  // The line of the other tab carries the caret of the first one, with its name.
+  const { line } = await titleLine(other)
+  await expect.poll(() => line.evaluate((node) => {
+    const copy = node.cloneNode(true) as Element
+    copy.querySelectorAll('.cm-ySelectionCaret').forEach(caret => caret.remove())
+    return copy.textContent
+  })).toBe(text)
+  await other.close()
+}
+
+async function eraseAtEnd(page: Page, line: Locator, count: number) {
+  await line.click()
+  await page.keyboard.press('End')
+  for (let erased = 0; erased < count; erased++)
+    await page.keyboard.press('Backspace')
+}
+
+test('a text typed in the shared draft comes back after a reload', async ({ page }) => {
+  await openEditor(page, '/edit/ecrans')
+  const { line, text } = await titleLine(page)
+  const mark = ` ${randomBytes(3).toString('hex')}`
+  await line.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(mark)
+  await expectHeldByServer(page, `${text}${mark}`)
+
+  await page.reload()
+  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+  await expect(line).toHaveText(`${text}${mark}`)
+
+  await eraseAtEnd(page, line, mark.length)
+  await expectHeldByServer(page, text)
+  await page.reload()
+  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+  await expect(line).toHaveText(text)
+})
+
+test('in solo, ⌘S saves the text, which the reload shows', async ({ page }) => {
+  await openEditor(page, '/edit/ecrans?solo')
+  const { line, text } = await titleLine(page)
+  const save = page.getByRole('button', { name: 'Save' })
+  const mark = ` ${randomBytes(3).toString('hex')}`
+  await line.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(mark)
+  await expect(save).toBeEnabled()
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(save).toBeDisabled()
+
+  await page.reload()
+  await expect(line).toHaveText(`${text}${mark}`)
+
+  await eraseAtEnd(page, line, mark.length)
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(save).toBeDisabled()
+  await page.reload()
+  await expect(line).toHaveText(text)
+})
+
+for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
+  test(`in the ${mode} mode, Mod-z undoes the last keystroke`, async ({ page }) => {
+    await openEditor(page, `/edit/ecrans${query}`)
+    const { line, text } = await titleLine(page)
+    await line.click()
+    await page.keyboard.press('End')
+    await page.keyboard.type('!')
+    await expect(line).toHaveText(`${text}!`)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(line).toHaveText(text)
+  })
+}
+
+for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
+  test(`in the ${mode} mode, the notice of a slide deleted in the outline brings it back`, async ({ page }) => {
+    await openEditor(page, `/edit/ecrans${query}`)
+    const title = 'Galerie sur un écran'
+    const heading = page.locator('.cm-line', { hasText: `## ${title}` })
+    await page.getByRole('button', { name: 'Outline' }).click()
+    await page.getByRole('button', { name: `Actions of “${title}”` }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await expect(heading).toHaveCount(0)
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(heading).toHaveCount(1)
+  })
+}

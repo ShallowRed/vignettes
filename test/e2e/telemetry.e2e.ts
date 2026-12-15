@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
+import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
-import { DECKS, STUDIO } from './fixtures/servers.ts'
+import { DECKS, signInAsEditor, STUDIO } from './fixtures/servers.ts'
 
 // The Umami host of the second server of `playwright.config.ts`.
 const UMAMI = 'https://stats.test'
@@ -11,8 +12,8 @@ interface SentPageView {
   payload: { website: string, url: string, title: string, referrer: string }
 }
 
-async function collectPageViews(page: Page): Promise<SentPageView[]> {
-  const sent: SentPageView[] = []
+async function collectPageViews<Sent = SentPageView>(page: Page): Promise<Sent[]> {
+  const sent: Sent[] = []
   await page.route(`${UMAMI}/api/send`, (route) => {
     if (route.request().method() === 'POST')
       sent.push(route.request().postDataJSON())
@@ -124,3 +125,91 @@ test('an error of a page reaches the error tracker without the query of the page
   expect(envelope).not.toContain('secret')
   expect(envelope).not.toContain('"breadcrumbs":[{')
 })
+
+// The gestures of the editor, in solo: the draft of the fixture deck stays as it is.
+
+interface SentEvent {
+  type: string
+  payload: { website: string, url: string, name?: string, data?: Record<string, string | boolean> }
+}
+
+async function openEditor(page: Page): Promise<SentEvent[]> {
+  const sent = await collectPageViews<SentEvent>(page)
+  await signInAsEditor(page)
+  await page.goto(`${STUDIO}/edit/composants?solo`)
+  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+  return sent
+}
+
+async function expectEvent(sent: SentEvent[], name: string, data: Record<string, string | boolean>) {
+  await expect.poll(() => sent.filter(event => event.payload.name)).toEqual([
+    { type: 'event', payload: expect.objectContaining({ website: 'studio-website', url: '/edit/:slug', name, data }) },
+  ])
+}
+
+test('a component inserted by the menu “Insert” sends its name', async ({ page }) => {
+  const sent = await openEditor(page)
+  await page.getByRole('button', { name: 'Insert' }).click()
+  await page.getByRole('option', { name: /^Quote/ }).click()
+  await expectEvent(sent, 'editor-inserted', { kind: 'component', name: 'Quote', via: 'toolbar' })
+})
+
+test('a slide inserted by the menu “Slide” sends its template', async ({ page }) => {
+  const sent = await openEditor(page)
+  await page.getByRole('button', { name: 'Slide', exact: true }).click()
+  await page.getByRole('button', { name: 'Empty slide' }).click()
+  await expectEvent(sent, 'editor-inserted', { kind: 'slide', template: 'empty', via: 'toolbar' })
+})
+
+test('a component inserted from the help sends its name', async ({ page }) => {
+  const sent = await openEditor(page)
+  await page.getByRole('button', { name: 'Help' }).click()
+  await page.getByRole('button', { name: 'Insert Quote' }).click()
+  await expect.poll(() => sent.filter(event => event.payload.name).map(event => [event.payload.name, event.payload.data])).toEqual([
+    ['panel-opened', { panel: 'help' }],
+    ['editor-inserted', { kind: 'component', name: 'Quote', via: 'help' }],
+  ])
+})
+
+test('the image of the toolbar sends a placeholder image', async ({ page }) => {
+  const sent = await openEditor(page)
+  await page.getByRole('button', { name: 'Image from an address' }).click()
+  await expectEvent(sent, 'editor-inserted', { kind: 'image', source: 'placeholder', via: 'toolbar' })
+})
+
+test('an image file chosen in the toolbar is uploaded, and sends a file image', async ({ page }) => {
+  const sent = await openEditor(page)
+  const uploaded = page.waitForResponse(response => response.url().includes('/api/media') && response.request().method() === 'POST')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Insert' }).click()
+  await page.getByRole('option', { name: 'Upload an image' }).click()
+  await (await chooser).setFiles({
+    name: 'point.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'),
+  })
+  expect((await uploaded).ok()).toBe(true)
+  await expectEvent(sent, 'editor-inserted', { kind: 'image', source: 'file', via: 'toolbar' })
+})
+
+test('a media placed by the panel “Layout” sends its placement', async ({ page }) => {
+  const sent = await openEditor(page)
+  await page.locator('.cm-line', { hasText: '### Citation' }).click()
+  await page.getByRole('button', { name: 'Layout' }).click()
+  await page.getByRole('dialog', { name: 'Layout' }).getByRole('button', { name: 'Right' }).click()
+  await expectEvent(sent, 'layout-applied', { via: 'placement' })
+})
+
+for (const [panel, open] of [
+  ['help', (page: Page) => page.getByRole('button', { name: 'Help' }).click()],
+  ['symbols', (page: Page) => page.getByRole('button', { name: 'Icons' }).click()],
+  ['outline', (page: Page) => page.getByRole('button', { name: 'Outline' }).click()],
+  ['history', (page: Page) => page.getByRole('button', { name: 'Versions' }).click()],
+  ['meta', (page: Page) => page.getByRole('button', { name: 'Settings' }).click()],
+] as const) {
+  test(`the ${panel} panel sends its opening`, async ({ page }) => {
+    const sent = await openEditor(page)
+    await open(page)
+    await expectEvent(sent, 'panel-opened', { panel })
+  })
+}

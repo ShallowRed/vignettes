@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { OVERFLOW_THRESHOLD, sectionOverflow } from '../../layers/studio/src/utils/preview-overflow'
+import { OVERFLOW_THRESHOLD, sectionOverflow } from '@vignettes/editor/preview-overflow'
 import { LAYOUT_DECKS } from './fixtures/layout-decks'
 
 /** The overflow of the slide at `h`, measured in the page by the editor's own function. */

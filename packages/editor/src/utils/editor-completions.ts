@@ -2,7 +2,8 @@ import type { Completion, CompletionResult, CompletionSource } from '@codemirror
 import type { EditorState, Extension } from '@codemirror/state'
 import type { DecorationSet, EditorView, ViewUpdate } from '@codemirror/view'
 import type { SymbolKind } from '@vignettes/core/deck'
-import type { ComponentAttributeEntry, FrontmatterKey, ReferenceEntry, Translate } from '../config/editor-reference'
+import type { ComponentAttributeEntry, FrontmatterKey, HasMessage, ReferenceEntry, Translate } from '../config/editor-reference'
+import type { PictogramList } from './editor-symbols'
 import { autocompletion, CompletionContext, completionStatus, snippet, snippetCompletion, startCompletion } from '@codemirror/autocomplete'
 import { Decoration, keymap, ViewPlugin, WidgetType } from '@codemirror/view'
 import { attributedDirective, blocksAround, codeLines, componentKey } from '@vignettes/core/deck'
@@ -25,8 +26,12 @@ export interface CompletionOptions {
   projects?: readonly string[]
   /** Interface language of the snippets and descriptions. */
   lang: string
-  /** Published themes compiled with other theme packages than the studio's, marked on `theme:`. */
+  /** Published themes compiled with other theme packages than those of the host page, marked on `theme:`. */
   staleThemes?: readonly string[]
+  /** Whether the interface has a message under a key. */
+  te: HasMessage
+  /** The names of the pictograms the completion of `picto` offers. */
+  pictograms: PictogramList
   /** Opens the panel of all the icons or all the pictograms, the first entry of the list of their values. */
   browseSymbols?: (kind: SymbolKind) => void
   /** The address of a documentation section, none when the instance has no documentation. */
@@ -109,7 +114,7 @@ function propsBlockKeys(state: EditorState, line: number): Set<string> {
 // Completions are built on each query so they follow a locale change and the
 // components registered since the editor opened.
 export function bodySource(options: CompletionOptions, t: Translate) {
-  const { lang, docsUrl, browseSymbols } = options
+  const { lang, docsUrl, browseSymbols, te, pictograms } = options
   const build = (entries: readonly ReferenceEntry[], type: string): Completion[] =>
     entries.map(entry => snippetCompletion(entry.snippet, {
       label: entry.syntax,
@@ -136,7 +141,7 @@ export function bodySource(options: CompletionOptions, t: Translate) {
       if (attribute && values)
         return { from: context.pos - typed.length, options: valueCompletions(values, attribute.default, quote ? '' : '"', t) }
       const symbol = attribute?.symbol
-      return symbol ? symbolCompletions(context.state, symbol, context.pos - typed.length, typed, quote ? '' : '"', { t, browse: browseSymbols }) : null
+      return symbol ? symbolCompletions(context.state, symbol, context.pos - typed.length, typed, quote ? '' : '"', { t, te, pictograms, browse: browseSymbols }) : null
     }
 
     // The attributes of a component or an annotation, after its brace or a
@@ -170,7 +175,7 @@ export function bodySource(options: CompletionOptions, t: Translate) {
         if (attribute && values)
           return { from: context.pos - yamlValue[2]!.length, options: valueCompletions(values, attribute.default, '', t), validFor: /^\S*$/ }
         const symbol = attribute?.symbol
-        return symbol ? symbolCompletions(context.state, symbol, context.pos - yamlValue[2]!.length, yamlValue[2]!, '', { t, browse: browseSymbols }) : null
+        return symbol ? symbolCompletions(context.state, symbol, context.pos - yamlValue[2]!.length, yamlValue[2]!, '', { t, te, pictograms, browse: browseSymbols }) : null
       }
       const yamlKey = /^\s*([\w-]*)$/.exec(before)
       if (!yamlKey)

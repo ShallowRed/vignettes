@@ -73,6 +73,10 @@ const DOMAIN_IO = [
   { name: ['@aws-sdk/**'], message: 'shared/ has no I/O: place the S3 access in server/utils/.' },
   { name: ['node:*', 'node:*/**'], message: 'shared/ runs on the client and the server: take the value as an argument from an entry point.' },
   { name: withSubpaths(['@vignettes/nuxt']), message: 'shared/ must not depend on the render module: use @vignettes/core.' },
+  {
+    name: [...withSubpaths(['@vignettes/editor']), '!@vignettes/editor/events', repo('./packages/editor/**'), `!${repo('./packages/editor/src/events.ts')}`],
+    message: 'shared/ reads the events of the editor through @vignettes/editor/events, a module without Vue or Nuxt; the rest of the editor runs in the browser.',
+  },
 ]
 
 const YJS = { name: withSubpaths(['yjs']), message: 'In shared/, yjs belongs to shared/collab/.' }
@@ -123,8 +127,16 @@ const SERVER_ENV = {
 
 const REQUEST_HOST_MESSAGE = 'The host a request reaches is read in server/utils/deck-origin.ts: use requestOrigin() or requestSide().'
 const HOST_HEADER = '/^(?:host|x-forwarded-host)$/i'
-// The selectors of @antfu/eslint-config, which a block that sets the rule replaces.
+// The entries of @antfu/eslint-config, which a block that sets the rule replaces.
 const ANTFU_RESTRICTED_SYNTAX = ['TSEnumDeclaration[const=true]', 'TSExportAssignment']
+const ANTFU_RESTRICTED_GLOBALS = ['global', 'self'].map(name => ({ name, message: 'Use `globalThis` instead.' }))
+const ANTFU_RESTRICTED_PROPERTIES = [
+  { property: '__proto__', message: 'Use `Object.getPrototypeOf` or `Object.setPrototypeOf` instead.' },
+  { property: '__defineGetter__', message: 'Use `Object.defineProperty` instead.' },
+  { property: '__defineSetter__', message: 'Use `Object.defineProperty` instead.' },
+  { property: '__lookupGetter__', message: 'Use `Object.getOwnPropertyDescriptor` instead.' },
+  { property: '__lookupSetter__', message: 'Use `Object.getOwnPropertyDescriptor` instead.' },
+]
 const REQUEST_HOST = [
   ...ANTFU_RESTRICTED_SYNTAX,
   { selector: 'CallExpression[callee.name=/^getRequest(?:URL|Host)$/]', message: REQUEST_HOST_MESSAGE },
@@ -153,6 +165,24 @@ const PPTX_WRITER_MESSAGE = '@vignettes/pptx writes a PPTX from the slides of a 
 
 // The archive of a deck runs in the browser and in Node, and reaches no resource itself.
 const ARCHIVE_MESSAGE = '@vignettes/archive reads and writes the zip of a deck: it imports @vignettes/core and fflate. Reading the file and the download belong to the command line and the studio.'
+const EDITOR_WITHOUT_SERVER_MESSAGE = 'The editor (packages/editor) reaches no route of its host: its host page passes what it reads from a server as a prop of DeckEditor (layers/studio/src/pages/edit/[slug].vue).'
+// The Nuxt composables are auto-imported: a call without an import reads a global
+// name, and an explicit import comes from `#imports`, `#app` or `nuxt/app`.
+const EDITOR_SERVER_CALLS = ['fetch', '$fetch', 'useFetch', 'useLazyFetch', 'useRequestFetch', 'useAsyncData', 'useLazyAsyncData', 'useQuery', 'useMutation', 'useCookie', 'useRuntimeConfig', 'useRequestEvent', 'WebSocket', 'EventSource', 'XMLHttpRequest']
+// The events of the editor, which the shared code of the studio reads.
+const EDITOR_EVENTS = 'packages/editor/src/events.ts'
+const EDITOR_EVENTS_PURE = {
+  name: ['**', ...['@vignettes/core/**', ...withSubpaths(['zod'])].map(name => `!${name}`)],
+  message: 'packages/editor/src/events.ts imports @vignettes/core and zod only: the shared code of the studio reads it without Vue or Nuxt.',
+}
+const EDITOR_WITHOUT_SERVER = {
+  'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, {
+    name: [repo('./layers/**'), '#*', '#*/**', '~/**', '~~/**', '@/**', '@@/**', ...withSubpaths(['nuxt/app', 'ofetch', '@pinia/colada', 'yjs', '@hocuspocus/provider', 'y-codemirror.next'])],
+    message: EDITOR_WITHOUT_SERVER_MESSAGE,
+  }]],
+  'no-restricted-globals': ['error', ...ANTFU_RESTRICTED_GLOBALS, ...EDITOR_SERVER_CALLS.map(name => ({ name, message: EDITOR_WITHOUT_SERVER_MESSAGE }))],
+  'no-restricted-properties': ['error', ...ANTFU_RESTRICTED_PROPERTIES, ...['globalThis', 'window'].flatMap(object => EDITOR_SERVER_CALLS.map(property => ({ object, property, message: EDITOR_WITHOUT_SERVER_MESSAGE })))],
+}
 
 // The command line: each resource has one module of packages/cli/src, and a
 // block per module lifts the rule of its own resource.
@@ -208,8 +238,9 @@ export default antfu({
   vue: true,
   // Drizzle rewrites these on every `drizzle-kit generate` (no trailing newline),
   // so linting them only invites `--fix` to churn generated files.
-  // `.claude/` holds the worktrees of the agent sessions.
-  ignores: ['layers/studio/server/db/sqlite/migrations/**', 'layers/studio/server/db/postgres/migrations/**', 'packages/core/src/theme/tokens.generated.ts', '.claude/**'],
+  // `.claude/` holds the worktrees of the agent sessions. Playwright writes the
+  // `.aria.yml` snapshots on `--update-snapshots`.
+  ignores: ['layers/studio/server/db/sqlite/migrations/**', 'layers/studio/server/db/postgres/migrations/**', 'packages/core/src/theme/tokens.generated.ts', '.claude/**', '**/*.aria.yml'],
   rules: {
     'no-console': 'off',
     'no-debugger': 'off',
@@ -359,6 +390,14 @@ export default antfu({
   files: SITE_HOME,
   rules: {
     'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, STUDIO_FOR_SITE]],
+  },
+}, {
+  files: ['packages/editor/**'],
+  rules: EDITOR_WITHOUT_SERVER,
+}, {
+  files: [EDITOR_EVENTS],
+  rules: {
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, EDITOR_EVENTS_PURE]],
   },
 }, {
   files: ['packages/cli/src/**'],

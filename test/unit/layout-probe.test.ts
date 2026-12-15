@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PROBE_REVEAL_CONFIG, probeRevealConfig } from '../../layers/studio/src/utils/layout-probe'
+import { PROBE_REVEAL_CONFIG, probeRevealConfig } from '../../packages/editor/src/utils/layout-probe'
 
 describe('probeRevealConfig', () => {
   it('keeps the hidden render off the keys, the address, the messages and the transitions', () => {

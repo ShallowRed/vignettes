@@ -2,8 +2,8 @@ import { readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import metadata from '@iconify-json/ri/metadata.json'
 import { describe, expect, it } from 'vitest'
-import { SYMBOL_WORDS } from '../../layers/studio/src/config/symbol-words'
-import { searchFold, searchTerms } from '../../layers/studio/src/utils/editor-symbols'
+import { SYMBOL_WORDS } from '../../packages/editor/src/config/symbol-words'
+import { searchFold, searchTerms } from '../../packages/editor/src/utils/editor-symbols'
 
 const icons = Object.values(metadata.categories as Record<string, string[]>).flat()
 const root = join(import.meta.dirname, '../../public/pictograms')

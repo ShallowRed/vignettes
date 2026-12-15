@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { referenceAt } from '../../layers/studio/src/utils/editor-hover'
+import { referenceAt } from '../../packages/editor/src/utils/editor-hover'
 
 const options = { lang: 'fr', docsUrl: (docs?: string) => docs && `https://docs.example.com${docs}` }
 

@@ -1,0 +1,13 @@
+- banner:
+  - link "Back to home":
+    - /url: /
+  - navigation "breadcrumb":
+    - list:
+      - listitem:
+        - link "Home":
+          - /url: /
+      - listitem: Composants
+  - button "Versions"
+  - button "Settings"
+  - separator
+  - button "recette-editeur"

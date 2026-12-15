@@ -1,9 +1,9 @@
-import type { PreviewFindings } from '../../layers/studio/src/utils/editor-issues'
+import type { PreviewFindings } from '../../packages/editor/src/utils/editor-issues'
 import { EditorState } from '@codemirror/state'
 import { blockingProblems, checkDeck, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
-import { listedFrontmatterProblems } from '../../layers/studio/src/utils/editor-frontmatter'
-import { editorIssues } from '../../layers/studio/src/utils/editor-issues'
+import { listedFrontmatterProblems } from '../../packages/editor/src/utils/editor-frontmatter'
+import { editorIssues } from '../../packages/editor/src/utils/editor-issues'
 
 const t = ((key: string, params?: Record<string, unknown>) => params?.keys || params?.date ? `${key} ${JSON.stringify({ keys: params.keys, description: params.description, date: params.date })}` : key) as Parameters<typeof editorIssues>[2]
 const none: PreviewFindings = { overflow: null, brokenImages: [], frontmatter: [], unknown: [], deck: [], rendering: [] }

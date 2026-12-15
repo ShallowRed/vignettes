@@ -4,6 +4,8 @@ import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
 import { describe, expect, it } from 'vitest'
 
 const LOCALES_DIR = join(import.meta.dirname, '../../layers/studio/i18n/locales')
+const EDITOR_DIR = join(import.meta.dirname, '../../packages/editor')
+const EDITOR_LOCALES_DIR = join(EDITOR_DIR, 'i18n/locales')
 
 function keysOf(value: unknown, prefix = ''): string[] {
   if (typeof value !== 'object' || value === null)
@@ -11,19 +13,49 @@ function keysOf(value: unknown, prefix = ''): string[] {
   return Object.entries(value).flatMap(([key, child]) => keysOf(child, prefix ? `${prefix}.${key}` : key))
 }
 
-function messages(locale: string, file: string): unknown {
-  return JSON.parse(readFileSync(join(LOCALES_DIR, locale, file), 'utf8'))
+function messages(locale: string, file: string, dir = LOCALES_DIR): unknown {
+  return JSON.parse(readFileSync(join(dir, locale, file), 'utf8'))
 }
 
-describe('the locale files', () => {
-  const files = readdirSync(join(LOCALES_DIR, 'fr'))
+describe.each([['studio', LOCALES_DIR], ['editor', EDITOR_LOCALES_DIR]])('the locale files of the %s', (_, dir) => {
+  const files = readdirSync(join(dir, 'fr'))
 
   it('exist for every locale', () => {
-    expect(readdirSync(join(LOCALES_DIR, 'en')).sort()).toEqual([...files].sort())
+    expect(readdirSync(join(dir, 'en')).sort()).toEqual([...files].sort())
   })
 
   it.each(files)('%s carries the same keys in every locale', (file) => {
-    expect(keysOf(messages('en', file)).sort()).toEqual(keysOf(messages('fr', file)).sort())
+    expect(keysOf(messages('en', file, dir)).sort()).toEqual(keysOf(messages('fr', file, dir)).sort())
+  })
+})
+
+describe('the messages of the editor', () => {
+  const editorKeys = (locale: string) => readdirSync(join(EDITOR_LOCALES_DIR, locale)).flatMap(file => keysOf(messages(locale, file, EDITOR_LOCALES_DIR)))
+  const studioKeys = (locale: string) => readdirSync(join(LOCALES_DIR, locale)).flatMap(file => keysOf(messages(locale, file)))
+
+  it.each(['fr', 'en'])('define each key once, in the editor or in the studio, in %s', (locale) => {
+    const keys = [...editorKeys(locale), ...studioKeys(locale)]
+    expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([])
+  })
+
+  // The keys written whole in the sources of the editor, and the families it
+  // builds at runtime that this test names; the end-to-end tests of the editor
+  // report the other keys built at runtime that a locale lacks.
+  const src = join(EDITOR_DIR, 'src')
+  const sources = (readdirSync(src, { recursive: true }) as string[])
+    .filter(file => /\.(?:ts|vue)$/.test(file))
+    .map(file => readFileSync(join(src, file), 'utf8'))
+  const written = sources.flatMap(source => [...source.matchAll(/(?:(?<![\w$])\$?t\(|labelKey: |descriptionKey: )'([a-z][\w.]*)'/gi)].map(match => match[1]!))
+  const families = ['previous', 'next', 'up', 'down'].map(direction => `auth.viewer.controls.${direction}`)
+  const used = [...new Set([...written, ...families])].sort()
+
+  it('finds the keys the editor writes', () => {
+    expect(used.length).toBeGreaterThan(100)
+  })
+
+  it.each(['fr', 'en'])('define in %s each key the editor reads', (locale) => {
+    const defined = new Set(editorKeys(locale))
+    expect(used.filter(key => !defined.has(key))).toEqual([])
   })
 })
 

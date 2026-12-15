@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { ParserId } from '@vignettes/core/deck'
 import { useCompletionKeys } from '../composables/useCompletionKeys'
-import { useDocsAddress } from '../composables/useDocsAddress'
 import {
   componentAttributeEntries,
   DOCS_SECTIONS,
@@ -20,6 +19,8 @@ const props = withDefaults(defineProps<{
   parser?: ParserId
   /** The shared draft saves itself, so the save shortcut does nothing. */
   autosave?: boolean
+  /** The address of a documentation section, none when the host has no documentation. */
+  docsUrl: (docs?: string) => string | undefined
 }>(), {
   parser: 'separator',
 })
@@ -31,8 +32,7 @@ const open = defineModel<boolean>('open', { required: true })
 const { t, locale } = useI18n()
 const completionKeys = useCompletionKeys()
 
-const docsUrl = useDocsAddress()
-const docsHome = computed(() => docsUrl(DOCS_SECTIONS.home))
+const docsHome = computed(() => props.docsUrl(DOCS_SECTIONS.home))
 
 type Tab = 'components' | 'slides' | 'frontmatter' | 'shortcuts'
 const tab = ref<Tab>('components')

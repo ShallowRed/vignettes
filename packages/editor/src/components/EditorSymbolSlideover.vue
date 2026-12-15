@@ -2,7 +2,7 @@
 import type { EditorView } from '@codemirror/view'
 import type { SymbolKind } from '@vignettes/core/deck'
 import type { Translate } from '../config/editor-reference'
-import type { SymbolOption } from '../utils/editor-symbols'
+import type { PictogramList, SymbolOption } from '../utils/editor-symbols'
 import { normalizeIconName } from '@vignettes/core/deck'
 import { EDITOR_TEXT } from '../utils/editor-layout'
 import { attributeValue } from '../utils/editor-properties'
@@ -20,12 +20,13 @@ const props = defineProps<{
   /** The caret, whose component a click writes into. */
   cursor: number
   disabled?: boolean
+  pictograms: PictogramList
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
 const kind = defineModel<SymbolKind>('kind', { default: 'icon' })
 
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const translate = t as Translate
 const text = inject(EDITOR_TEXT, undefined)
 
@@ -37,7 +38,7 @@ watch(open, async (opened) => {
     return
   status.value = 'loading'
   try {
-    const [icon, pictogram] = await Promise.all([symbolList('icon'), symbolList('pictogram'), loadIconDrawings()])
+    const [icon, pictogram] = await Promise.all([symbolList('icon', props.pictograms), symbolList('pictogram', props.pictograms), loadIconDrawings()])
     lists.value = { icon, pictogram }
     status.value = icon.length ? 'ready' : 'failed'
   }
@@ -60,7 +61,7 @@ const STYLE_SUFFIX = /-(?:line|fill)$/
 const indexed = computed(() => lists.value[kind.value].map(option => ({
   ...option,
   label: kind.value === 'icon' ? option.name.replace(STYLE_SUFFIX, '') : option.name.split('/').at(-1)!,
-  haystack: searchFold(`${option.name} ${option.category} ${categoryLabel(kind.value, option.category, translate)}`),
+  haystack: searchFold(`${option.name} ${option.category} ${categoryLabel(kind.value, option.category, translate, te)}`),
 })))
 
 const used = computed(() => symbolsInDeck(text?.value ?? ''))
@@ -81,7 +82,7 @@ const categories = computed(() => {
   return [
     { value: ALL, label: t('editor.symbols.all'), count: [...counts.values()].reduce((sum, count) => sum + count, 0) },
     { value: IN_DECK, label: t('editor.symbols.deck'), count: inDeck.value.length },
-    ...[...counts].map(([value, count]) => ({ value, label: categoryLabel(kind.value, value, translate), count })),
+    ...[...counts].map(([value, count]) => ({ value, label: categoryLabel(kind.value, value, translate, te), count })),
   ]
 })
 

@@ -11,7 +11,6 @@ import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
 import { mediaName } from '@vignettes/core/media'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import catalog from '../../layers/studio/i18n/locales/en/catalog.json' with { type: 'json' }
-import editor from '../../layers/studio/i18n/locales/en/editor.json' with { type: 'json' }
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
 import { ROUTE_REFUSED } from '../../packages/cli/src/api.ts'
 import { registerKnownComponents } from '../../packages/cli/src/components.ts'
@@ -20,6 +19,7 @@ import { createOutput, EXIT_CODES, exitCodeOf, isInteractive } from '../../packa
 import { PUSH_PROBLEM_CODES } from '../../packages/cli/src/push-plan.ts'
 import { readCheckAddresses } from '../../packages/cli/src/remote.ts'
 import { COMMANDS, COMMON_OPTIONS } from '../../packages/cli/src/usage.ts'
+import editor from '../../packages/editor/i18n/locales/en/editor.json' with { type: 'json' }
 import { runCommand } from './helpers/cli-run.ts'
 import { DEMO_CHECK_EXTENSION } from './helpers/demo-check.ts'
 

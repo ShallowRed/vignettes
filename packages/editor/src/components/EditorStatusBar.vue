@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { EditorView } from '@codemirror/view'
-import { useInstanceLinks } from '../composables/useInstanceLinks'
 import { formatJson, jsonFormatNotice } from '../utils/editor-json'
 import { foldOtherSlides, unfoldAll } from '../utils/editor-slides'
 
@@ -16,6 +15,8 @@ const props = defineProps<{
   inJson?: boolean
   /** The text cannot be changed yet, or any more. */
   disabled?: boolean
+  /** The links of the host, each shown by its icon. */
+  links: readonly { url: string, label: string, icon: string }[]
 }>()
 
 const wrap = defineModel<boolean>('wrap', { default: false })
@@ -30,8 +31,6 @@ function indentJson(view: EditorView) {
   if (notice)
     toast.add({ ...notice, icon: 'i-lucide-braces' })
 }
-
-const links = useInstanceLinks()
 
 // The buttons show their label from the `@xl` container width; below it they
 // keep their icon, with the padding of an icon button, and a tooltip names them.

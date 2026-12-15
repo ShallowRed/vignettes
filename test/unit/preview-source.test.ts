@@ -1,8 +1,8 @@
 import { EditorState } from '@codemirror/state'
 import { typedTextChange } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
-import { previewSourceReader } from '../../layers/studio/src/utils/preview-header'
-import { deckRange, followRange, textBlock } from '../../layers/studio/src/utils/preview-source'
+import { previewSourceReader } from '../../packages/editor/src/utils/preview-header'
+import { deckRange, followRange, textBlock } from '../../packages/editor/src/utils/preview-source'
 
 const DECK = '---\ntitle: Essai\n---\n\n## Un\n\nPremier texte.\n\n## Deux\n\nSecond texte.\n'
 // `Second texte.` in the text of the second slide, as `splitSlides` cuts it.

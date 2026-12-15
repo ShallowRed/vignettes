@@ -2,7 +2,7 @@ import { EditorState } from '@codemirror/state'
 import { moveStackEdit } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { dropPlace, outlineTransaction, undoNotices } from '../../layers/studio/src/utils/editor-outline'
+import { dropPlace, outlineTransaction, undoNotices } from '../../packages/editor/src/utils/editor-outline'
 
 const DECK = '## Un\n\nTexte un.\n\n## Deux\n\nTexte deux.\n\n## Trois\n\nTexte trois.\n'
 

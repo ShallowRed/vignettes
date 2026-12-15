@@ -1,0 +1,14 @@
+- toolbar "Preview controls":
+  - button "Follow the slide under the cursor" [pressed]:
+    - 'tooltip "Following the slide under the cursor: on"'
+  - link "Preview":
+    - /url: /slides/composants?draft#/0/0
+    - text: ""
+    - tooltip "The draft full screen, as it would be published"
+  - link "Present":
+    - /url: /slides/composants#/0/0
+    - text: ""
+    - tooltip "Present"
+  - button "Publish" [disabled]:
+    - text: ""
+    - tooltip /Visitors see this draft, published as version 1 on .+\./

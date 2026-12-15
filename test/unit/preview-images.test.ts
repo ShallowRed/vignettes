@@ -1,6 +1,6 @@
 import { valueMentions } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
-import { imageMention } from '../../layers/studio/src/utils/preview-images'
+import { imageMention } from '../../packages/editor/src/utils/preview-images'
 
 const DECK = '---\ntitle: T\n---\n\n## Un\n\n![Logo](/images/logo.png)\n\n---\n\n## Deux\n\n[Télécharger](/images/logo.png)\n::Image{src="/images/logo.png"}\n::\n\n```md\n![Logo](/images/code.png)\n```\n'
 const mentions = valueMentions(DECK)

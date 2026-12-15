@@ -6,12 +6,12 @@ import { EditorState } from '@codemirror/state'
 import { registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { bodySource, hintAt } from '../../layers/studio/src/utils/editor-completions'
-import { frontmatterGuide } from '../../layers/studio/src/utils/editor-frontmatter'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { bodySource, hintAt } from '../../packages/editor/src/utils/editor-completions'
+import { frontmatterGuide } from '../../packages/editor/src/utils/editor-frontmatter'
 
 const t = ((key: string, named?: Record<string, unknown>) => named ? `${key} ${JSON.stringify(named)}` : key) as Parameters<typeof bodySource>[1]
-const source = bodySource({ lang: 'fr', docsUrl: () => undefined }, t)
+const source = bodySource({ lang: 'fr', docsUrl: () => undefined, te: () => false, pictograms: async () => ['digital/coding', 'equipe/atelier'] }, t)
 
 // The completion at the end of `doc`.
 function complete(doc: string) {
@@ -67,7 +67,6 @@ describe('attribute completion cases', () => {
 })
 
 describe('symbol completion', () => {
-  vi.stubGlobal('$fetch', async () => ['digital/coding', 'equipe/atelier'])
   beforeAll(() => registerDeckComponents(SCHEMA_COMPONENTS))
   afterAll(() => resetDeckComponents())
   const dsfr = '---\ntheme: dsfr\n---\n'

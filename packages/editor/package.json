@@ -1,0 +1,47 @@
+{
+  "name": "@vignettes/editor",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nuxt layer of the deck editor: the CodeMirror source, its toolbar and panels, the list of problems and the preview, fed by its host page.",
+  "license": "MIT",
+  "exports": {
+    "./events": "./src/events.ts",
+    "./editor-theme": "./src/utils/editor-theme.ts",
+    "./editor-wrap": "./src/utils/editor-wrap.ts",
+    "./editor-reference": "./src/config/editor-reference.ts",
+    "./editor-commands": "./src/utils/editor-commands.ts",
+    "./editor-symbols": "./src/utils/editor-symbols.ts",
+    "./reveal-arrows": "./src/utils/reveal-arrows.ts",
+    "./preview-overflow": "./src/utils/preview-overflow.ts"
+  },
+  "files": [
+    "i18n",
+    "nuxt.config.ts",
+    "src"
+  ],
+  "peerDependencies": {
+    "@vignettes/core": "workspace:*",
+    "@vignettes/nuxt": "workspace:*",
+    "@vignettes/typographie": "workspace:*"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "catalog:",
+    "@codemirror/commands": "catalog:",
+    "@codemirror/lang-javascript": "catalog:",
+    "@codemirror/lang-json": "catalog:",
+    "@codemirror/lang-markdown": "catalog:",
+    "@codemirror/lang-yaml": "catalog:",
+    "@codemirror/language": "catalog:",
+    "@codemirror/search": "catalog:",
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
+    "@iconify-json/ri": "catalog:",
+    "@iconify/vue": "catalog:",
+    "@lezer/highlight": "catalog:",
+    "@lezer/markdown": "catalog:",
+    "reveal.js": "catalog:",
+    "vue-codemirror6": "catalog:",
+    "zod": "catalog:"
+  }
+}

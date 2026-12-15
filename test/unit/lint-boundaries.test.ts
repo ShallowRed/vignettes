@@ -4,7 +4,7 @@ import { ESLint } from 'eslint'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
-const BOUNDARY_RULES = new Set(['node/no-restricted-import', 'no-restricted-imports'])
+const BOUNDARY_RULES = new Set(['node/no-restricted-import', 'no-restricted-imports', 'no-restricted-globals', 'no-restricted-properties'])
 
 const CORE = '@vignettes/core is framework-free'
 const PPTX = '@vignettes/pptx writes a PPTX'
@@ -28,10 +28,16 @@ const CHARTS_PURE = 'The files of @vignettes/charts that the command line import
 const ARCHIVE_ZIP = 'fflate is read in packages/archive/src'
 const PPTX_ZIP = 'jszip is read in packages/pptx/src'
 const ARCHIVE = '@vignettes/archive reads and writes the zip of a deck'
+const EDITOR = 'The editor (packages/editor) reaches no route of its host'
+const EDITOR_EVENTS = 'packages/editor/src/events.ts imports @vignettes/core and zod only'
+const SHARED_EDITOR = 'shared/ reads the events of the editor through @vignettes/editor/events'
 
 function vue(script: string): string {
   return `<script setup lang="ts">\n${script}\n</script>\n\n<template>\n  <div />\n</template>\n`
 }
+
+const EDITOR_SCRIPT = 'packages/editor/src/zz.ts'
+const EDITOR_COMPONENT = 'packages/editor/src/components/Zz.vue'
 
 // [file the source is linted as, source, the message expected, or null for none]
 const CASES: Array<[string, string, string | null]> = [
@@ -60,6 +66,11 @@ const CASES: Array<[string, string, string | null]> = [
   ['layers/studio/shared/zz.ts', 'import * as Y from \'yjs\'\n\nexport const y = Y\n', SHARED_YJS],
   ['layers/studio/shared/collab/zz.ts', 'import * as Y from \'yjs\'\n\nexport const y = Y\n', null],
   ['layers/studio/shared/telemetry/zz.ts', 'import { z } from \'zod\'\nimport { decide } from \'../access/decide\'\n\nexport const y = [z, decide]\n', null],
+  ['layers/studio/shared/telemetry/zz.ts', 'import { editorInsertedSchema } from \'@vignettes/editor/events\'\n\nexport const y = editorInsertedSchema\n', null],
+  ['layers/studio/shared/telemetry/zz.ts', 'import { imageDirectiveInsertion } from \'@vignettes/editor/editor-commands\'\n\nexport const y = imageDirectiveInsertion\n', SHARED_EDITOR],
+  ['packages/editor/src/events.ts', 'import { computed } from \'vue\'\n\nexport const y = computed\n', EDITOR_EVENTS],
+  ['packages/editor/src/events.ts', 'export const load = () => import(\'@nuxtjs/mdc/runtime\')\n', MDC],
+  ['packages/editor/src/events.ts', 'import { z } from \'zod\'\nimport { BUILT_IN_COMPONENTS } from \'@vignettes/core/deck\'\n\nexport const y = [z, BUILT_IN_COMPONENTS]\n', null],
   ['layers/studio/src/zz.ts', 'export const load = () => import(\'@nuxtjs/mdc/runtime\')\n', MDC],
   ['layers/studio/src/zz.ts', 'import \'@sentry/nuxt/module\'\n', SDK],
   ['layers/studio/src/zz.ts', 'export const load = () => import(\'y-prosemirror\')\n', BINDING],
@@ -93,6 +104,41 @@ const CASES: Array<[string, string, string | null]> = [
   ['packages/cli/src/storage.ts', 'export const load = () => import(\'@napi-rs/keyring\')\n', null],
   ['packages/cli/src/files.ts', 'import { readFile } from \'node:fs/promises\'\n\nexport const y = readFile\n', null],
   ['packages/cli/src/cli.ts', 'import manifest from \'../package.json\' with { type: \'json\' }\n\nexport const y = manifest\n', null],
+  [EDITOR_SCRIPT, 'export const load = () => import(\'fflate\')\n', ARCHIVE_ZIP],
+  [EDITOR_SCRIPT, 'import { peerColor } from \'../../../layers/studio/src/utils/editor-peers\'\n\nexport const y = peerColor\n', EDITOR],
+  [EDITOR_SCRIPT, 'import { deckApi } from \'@@/layers/studio/src/api\'\n\nexport const y = deckApi\n', EDITOR],
+  [EDITOR_COMPONENT, vue('import { componentEventName } from \'#shared/telemetry/events\'\n\ncomponentEventName(\'Quote\')'), EDITOR],
+  [EDITOR_SCRIPT, 'import { useNuxtApp } from \'#imports\'\n\nexport const y = useNuxtApp\n', EDITOR],
+  [EDITOR_COMPONENT, vue('import { deckApi } from \'~/api\'\n\nconsole.log(deckApi)'), EDITOR],
+  [EDITOR_SCRIPT, 'import { useNuxtApp } from \'nuxt/app\'\n\nexport const y = useNuxtApp\n', EDITOR],
+  [EDITOR_SCRIPT, 'import { useNuxtApp } from \'#app\'\n\nexport const y = useNuxtApp\n', EDITOR],
+  [EDITOR_SCRIPT, 'export const load = () => import(\'ofetch\')\n', EDITOR],
+  [EDITOR_COMPONENT, vue('import { useQuery } from \'@pinia/colada\'\n\nuseQuery({ key: [\'zz\'], query: async () => 1 })'), EDITOR],
+  [EDITOR_SCRIPT, 'import * as Y from \'yjs\'\n\nexport const y = Y\n', EDITOR],
+  [EDITOR_SCRIPT, 'export const load = () => import(\'@hocuspocus/provider\')\n', EDITOR],
+  [EDITOR_COMPONENT, vue('import { yCollab } from \'y-codemirror.next\'\n\nconsole.log(yCollab)'), EDITOR],
+  [EDITOR_SCRIPT, 'export const load = () => import(\'@nuxtjs/mdc/runtime\')\n', MDC],
+  [EDITOR_SCRIPT, 'export const load = () => import(\'y-prosemirror\')\n', BINDING],
+  [EDITOR_SCRIPT, 'export const y = fetch(\'/api/presentations\')\n', EDITOR],
+  [EDITOR_COMPONENT, vue('fetch(\'/api/presentations\')'), EDITOR],
+  [EDITOR_SCRIPT, 'export const y = globalThis.fetch(\'/api/presentations\')\n', EDITOR],
+  [EDITOR_COMPONENT, vue('await $fetch(\'/api/presentations\')'), EDITOR],
+  [EDITOR_COMPONENT, vue('useFetch(\'/api/presentations\')'), EDITOR],
+  [EDITOR_COMPONENT, vue('useLazyFetch(\'/api/presentations\')'), EDITOR],
+  [EDITOR_SCRIPT, 'export const y = () => useRequestFetch()\n', EDITOR],
+  [EDITOR_COMPONENT, vue('useAsyncData(\'zz\', () => Promise.resolve(1))'), EDITOR],
+  [EDITOR_COMPONENT, vue('useLazyAsyncData(\'zz\', () => Promise.resolve(1))'), EDITOR],
+  [EDITOR_SCRIPT, 'export const y = () => useQuery({ key: [\'zz\'], query: async () => 1 })\n', EDITOR],
+  [EDITOR_COMPONENT, vue('useMutation({ mutation: async () => 1 })'), EDITOR],
+  [EDITOR_COMPONENT, vue('useCookie(\'editor_outline\')'), EDITOR],
+  [EDITOR_SCRIPT, 'export const y = () => useRuntimeConfig().public\n', EDITOR],
+  [EDITOR_SCRIPT, 'export const y = () => useRequestEvent()\n', EDITOR],
+  [EDITOR_SCRIPT, 'export const y = new WebSocket(\'ws://localhost/collab\')\n', EDITOR],
+  [EDITOR_COMPONENT, vue('const socket = new window.WebSocket(\'ws://localhost/collab\')\n\nsocket.close()'), EDITOR],
+  [EDITOR_SCRIPT, 'export const y = new EventSource(\'/api/events\')\n', EDITOR],
+  [EDITOR_COMPONENT, vue('new XMLHttpRequest().open(\'GET\', \'/api/presentations\')'), EDITOR],
+  [EDITOR_SCRIPT, 'import { EditorView } from \'@codemirror/view\'\nimport { splitSlides } from \'@vignettes/core/deck\'\n\nexport const y = [EditorView, splitSlides]\n', null],
+  [EDITOR_COMPONENT, vue('import { EditorView } from \'@codemirror/view\'\nimport { splitSlides } from \'@vignettes/core/deck\'\n\nconsole.log(EditorView, splitSlides)'), null],
 ]
 
 describe('the import boundaries of eslint.config.js', () => {

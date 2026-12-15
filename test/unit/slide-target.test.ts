@@ -3,7 +3,7 @@ import type { EditorView } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref, shallowRef } from 'vue'
-import { useSlideTarget } from '../../layers/studio/src/composables/useSlideTarget'
+import { useSlideTarget } from '../../packages/editor/src/composables/useSlideTarget'
 
 const DECK = '# Un\n\n---\n\n## Deux\n\n----\n\n## Verticale\n\n---\n\n## Trois\n'
 

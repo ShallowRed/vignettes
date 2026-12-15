@@ -1,9 +1,9 @@
 /* eslint-disable no-template-curly-in-string -- `${…}` is the CodeMirror snippet placeholder syntax, not an unbuilt template literal */
-import type { SlideTemplateKey } from '#shared/telemetry/events'
 import type { ComponentExample, DeckComponent, DeckComponentGroup, LocalizedText, SymbolKind } from '@vignettes/core/deck'
-import { PUBLICATION_STATUSES } from '#shared/access'
+import type { SlideTemplateKey } from '../events'
 import { annotationSource, attributedDirective, componentGroups, DECK_ANNOTATIONS, DECK_COMPONENT_GROUPS, DeckBrandSchema, deckComponentNamed, deckComponents, exampleOpening, exampleSource, headerKeys, inLanguage, ParserIdSchema, PLACEHOLDER_IMAGE } from '@vignettes/core/deck'
 import { CODE_THEMES, DEFAULT_BRAND_ON_DARK, DEFAULT_BRAND_SLIDES, DEFAULT_SLIDE_HEIGHT, DEFAULT_SLIDE_WIDTH } from '@vignettes/core/render'
+import { PUBLICATION_STATUSES } from '@vignettes/core/status'
 import { knownThemes } from '@vignettes/core/theme'
 
 /**
@@ -22,6 +22,9 @@ export interface Translate {
   (key: string, plural: number): string
   (key: string, named: Record<string, unknown>): string
 }
+
+/** Whether the interface has a message under a key, as `te` of vue-i18n tells. */
+export type HasMessage = (key: string) => boolean
 
 /** A component or an annotation, with its texts in the interface language. */
 export interface DirectiveEntry {
@@ -69,7 +72,7 @@ export interface SketchShape {
 }
 
 export interface SlideTemplate {
-  /** Its name in the events of the studio. */
+  /** Its name in the events of the editor. */
   key: SlideTemplateKey
   labelKey: string
   descriptionKey: string
@@ -90,7 +93,7 @@ export interface FrontmatterKey {
   values?: readonly string[]
   /** The value that applies when the key is absent. */
   default?: string
-  /** Message key of the default, when words describe it instead of a value. */
+  /** Message key of the words that describe the default, when it has no value to show. */
   defaultKey?: string
   /** A text per interface language when the snippet has words to translate. */
   snippet: string | LocalizedText

@@ -5,7 +5,6 @@ import type { RevealApi } from 'reveal.js'
 import type { Ref, ShallowRef } from 'vue'
 import type { Translate } from '../config/editor-reference'
 import type { LineProblem } from '../utils/editor-problems'
-import type { useDocsAddress } from './useDocsAddress'
 import { completionStatus } from '@codemirror/autocomplete'
 import { EditorView } from '@codemirror/view'
 import { checkDeck, componentMentions, deckOutline, fragmentAtLine, parserIdFor, slideRanges, splitFrontmatter, valueMentions } from '@vignettes/core/deck'
@@ -22,7 +21,6 @@ import { imageMention, missingImages } from '../utils/preview-images'
 import { OVERFLOW_THRESHOLD, slideOverflow, transitionsEnded } from '../utils/preview-overflow'
 import { renderFailureMentions } from '../utils/render-failures'
 import { labelRevealArrows } from '../utils/reveal-arrows'
-import { useTrial } from './useTrial'
 
 /** The Reveal component of the preview. */
 export interface PreviewInstance { slide: (h: number, v?: number, f?: number) => void, sync: () => void, getInstance: () => RevealApi | null }
@@ -36,17 +34,20 @@ interface EditorPreviewOptions {
   /** The text the page loaded, which gives the slide proportions before the first parse. */
   loadedText: string
   editorView: Ref<EditorView | undefined>
-  /** Themes compiled with other theme packages than this studio's. */
-  staleThemes: Ref<string[]>
-  docsUrl: ReturnType<typeof useDocsAddress>
+  /** Themes compiled with other theme packages than those of the host page. */
+  staleThemes: Readonly<Ref<readonly string[]>>
+  /** The address of a documentation section, none when the host has no documentation. */
+  docsUrl: (docs?: string) => string | undefined
+  /** The fragments of the slide are shown step by step, a choice the host keeps. */
+  fragmentSteps: Ref<boolean>
+  /** The preview carries the source positions that the click and the edit on the slide read. */
+  editOnSlide: Readonly<Ref<boolean>>
   t: Translate
   /** `t` with the shortcut of the suggestions, for the messages that name it. */
   tWithKeys: Translate
   /** The interface language, for the texts of the deck contract. */
   locale: Readonly<Ref<string>>
 }
-
-const FRAGMENT_STEPS_COOKIE = 'editor_fragment_steps'
 
 /**
  * The live preview of the editor: the text reparsed through the pipeline of the
@@ -55,7 +56,7 @@ const FRAGMENT_STEPS_COOKIE = 'editor_fragment_steps'
  * screen.
  */
 export function useEditorPreview(options: EditorPreviewOptions) {
-  const { raw, editorView, staleThemes, t, tWithKeys, locale } = options
+  const { raw, editorView, staleThemes, fragmentSteps, t, tWithKeys, locale } = options
 
   const { previewFrame, previewInstance: previewRef } = options
   const previewHasFocus = () => previewFrame.value?.matches(':focus-within') ?? false
@@ -76,9 +77,7 @@ export function useEditorPreview(options: EditorPreviewOptions) {
 
   // Fragments in the preview: the slide in its final state (every fragment shown),
   // or opened at the fragment under the caret and stepped with the preview's arrows
-  // as in the deck. The choice is kept per browser.
-  const fragmentSteps = useBrowserPreference(FRAGMENT_STEPS_COOKIE, false)
-
+  // as in the deck.
   function toggleFragmentSteps() {
     fragmentSteps.value = !fragmentSteps.value
   }
@@ -287,9 +286,8 @@ export function useEditorPreview(options: EditorPreviewOptions) {
   }, t, locale.value, options.docsUrl))
 
   const previewSource = previewSourceReader()
-  // The source positions, which the click and the edit on the slide read, are
-  // on trial: without them, no element of the preview answers.
-  const sourcePositions = useTrial('edit-on-slide')
+  // Without the source positions, no element of the preview answers a click.
+  const sourcePositions = options.editOnSlide
 
   async function reparse() {
     const text = raw.value
