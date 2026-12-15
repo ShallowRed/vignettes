@@ -44,7 +44,6 @@ const RULES: RouteRule[] = [
   { pattern: /^\/(?:themes|images|media|backgrounds|pictograms)\/./, side: 'both', methods: READ },
   { pattern: /^\/(?:_og|_i18n|__nuxt_island)\/./, side: 'both', methods: READ },
   { pattern: /^\/api\/_nuxt_icon\/./, side: 'both', methods: READ },
-  { pattern: /^\/api\/_mdc\/highlight$/, side: 'both', methods: READ },
   { pattern: /^\/__nuxt_error$/, side: 'both', methods: READ },
 ]
 

@@ -72,6 +72,8 @@ export default defineNuxtConfig({
       // role of each token, which the deck's code theme colors (frontmatter `code`).
       theme: { default: 'github-dark', [ROLES_THEME_KEY]: ROLES_THEME.name },
       langs: ['json', 'yaml', 'markdown', 'js', 'ts', 'bash', 'mermaid'],
+      // `parseSettled` gives MDC the highlighter, on the server and in the browser.
+      noApiRoute: true,
     },
   },
 

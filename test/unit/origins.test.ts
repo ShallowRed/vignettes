@@ -118,8 +118,6 @@ const SIDES: Record<string, RouteSide> = {
   'POST /_og/r/**': 'studio',
   'GET /_og/r': 'both',
   'POST /_og/r': 'studio',
-  'GET /api/_mdc/highlight': 'both',
-  'POST /api/_mdc/highlight': 'studio',
   'DELETE /api/_auth/session': 'studio',
   'GET /api/_auth/session': 'both',
   'GET /api/_nuxt_icon/:collection': 'both',

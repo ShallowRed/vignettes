@@ -1,8 +1,8 @@
-import type { MDCParserResult } from '@nuxtjs/mdc'
+import type { Highlighter, MDCParserResult } from '@nuxtjs/mdc'
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
 import { PARAGRAPH_BRACKET_LIMIT, slowParagraph } from '@vignettes/core/deck'
 
-type ParseOptions = Omit<NonNullable<Parameters<typeof parseMarkdown>[1]>, 'configs'>
+type ParseOptions = Omit<NonNullable<Parameters<typeof parseMarkdown>[1]>, 'configs' | 'highlight'>
 
 /** A compiled deck text, with the error that its compilation threw. */
 interface Compiled {
@@ -28,6 +28,24 @@ function keepCompilerError(this: any) {
 }
 
 /**
+ * Colors a code block in the process that reads the deck: the server for a
+ * page, the browser for the preview of the editor. A block that the highlighter
+ * cannot color keeps its text. MDC looks a language up, in lower case, among
+ * the keys of a plain object: a name that every object inherits, such as
+ * `constructor`, breaks its highlighter for the blocks that follow, so it reads
+ * as plain text.
+ */
+const highlighter: Highlighter = async (code, lang, theme, options) => {
+  try {
+    const { default: highlight } = await import('#mdc-highlighter')
+    return await highlight(code, String(lang).toLowerCase() in {} ? 'text' : lang, theme, options)
+  }
+  catch {
+    return { tree: [{ type: 'text', value: code }], className: '', style: '', inlineStyle: '' }
+  }
+}
+
+/**
  * `parseMarkdown` of MDC, whose promise always ends: an error of the compiler
  * rejects it. So does a text that holds, between two empty lines, more closing
  * brackets than `PARAGRAPH_BRACKET_LIMIT`: the parser would read it for
@@ -37,7 +55,7 @@ export async function parseSettled(markdown: string, options: ParseOptions = {})
   const slow = slowParagraph(markdown)
   if (slow)
     throw new Error(`The lines from line ${slow.line} to the next empty line hold more than ${PARAGRAPH_BRACKET_LIMIT} closing brackets: they cannot be read.`)
-  const parsed = await parseMarkdown(markdown, { ...options, configs: [{ unified: { post: processor => processor.use(keepCompilerError) } }] })
+  const parsed = await parseMarkdown(markdown, { ...options, highlight: { highlighter }, configs: [{ unified: { post: processor => processor.use(keepCompilerError) } }] })
   const { failure } = parsed.body as Compiled['body']
   if (failure)
     throw failure

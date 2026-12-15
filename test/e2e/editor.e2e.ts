@@ -139,6 +139,14 @@ test('the pane colors the names of the blocks and the keys of a YAML head, and d
   await expect(line('alt: Ventes')).toHaveCount(0)
 })
 
+test('the preview colors a code block without a request to the server', async ({ page }) => {
+  const requested: string[] = []
+  page.on('request', request => requested.push(new URL(request.url()).pathname))
+  await openEditor(page, '/edit/composants?solo')
+  await expect(page.locator('.reveal .code-key').first()).toBeAttached()
+  expect(requested.filter(path => path.startsWith('/api/_mdc'))).toEqual([])
+})
+
 test('a deck of the minimal theme offers the icons without the pictograms', async ({ page }) => {
   await signInAsEditor(page)
   await page.goto(`${STUDIO}/edit/mise-en-page-minimal`)
