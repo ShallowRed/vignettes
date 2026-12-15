@@ -600,10 +600,12 @@ onUnmounted(() => {
   background: transparent;
 }
 
-/* Never let on-screen controls bleed into the print/PDF render. */
+/* Never let on-screen controls bleed into the print/PDF render: the status, below
+   the last page, would open a blank one. */
 @media print {
   .print-overlay,
-  .deck-veil {
+  .deck-veil,
+  .deck-status {
     display: none !important;
   }
 }
