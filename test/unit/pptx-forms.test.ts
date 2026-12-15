@@ -71,6 +71,30 @@ describe('the frames of the media references', () => {
     expect(frame).toContain('https://sb.example/iframe.html?id=c--d&amp;viewMode=story')
   })
 
+  it('draws the image of a StoryFrame with its caption, and writes no link to an image', async () => {
+    registerDeckExtension(STORYBOOK_EXTENSION)
+    const frame = (props: Record<string, unknown>) => ({ type: 'element', tag: 'StoryFrame', props, children: [] })
+    const loaded: string[] = []
+    const bytes = await writePptx({ meta: { lang: 'fr', storybook: 'https://sb.example' }, slides: [
+      { headingLevel: 'h3', body: body(frame({ src: '/media/a.png', label: 'La plage' })) },
+      { headingLevel: 'h3', body: body(frame({ src: '/media/b', type: 'image' })) },
+      { headingLevel: 'h3', body: body({ type: 'element', tag: 'Screens', props: {}, children: [frame({ src: '/media/c.png' }), frame({ story: 'c--d' })] }) },
+    ] }, {
+      resolveUrl: url => new URL(url, 'https://slides.example').href,
+      resolveImageUrl: src => `blob:${src}`,
+      loadImage: async (url) => {
+        loaded.push(url)
+        return { data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', width: 1, height: 1 }
+      },
+    })
+    expect(loaded).toEqual(['blob:/media/a.png', 'blob:/media/b'])
+    const zip = await JSZip.loadAsync(bytes)
+    const all = (await Promise.all(Object.keys(zip.files).filter(path => path.startsWith('ppt/slides/')).map(path => zip.file(path)?.async('string')))).join('\n')
+    expect(all).toContain('La plage')
+    expect(all).not.toContain('slides.example')
+    expect(all).toContain('https://sb.example')
+  })
+
   it('writes no link to an address a scheme resolves that the page refuses', async () => {
     for (const address of ['javascript:alert(1)', 'http://example.com']) {
       registerDeckExtension({ name: 'demo', mediaSchemes: [demoScheme(() => address)] })

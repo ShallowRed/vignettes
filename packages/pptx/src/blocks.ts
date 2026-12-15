@@ -1,5 +1,5 @@
 import type { DeckComponent, MediaPlacement, MediaSize, Slide } from '@vignettes/core/deck'
-import { bindingPath, columnGroups, componentKey, deckComponentNamed, inLanguage, isDeckUrl, parseMediaReference, readLayout, surfaceLevel, urlKindOf } from '@vignettes/core/deck'
+import { bindingPath, columnGroups, componentKey, deckComponentNamed, inferMediaType, inLanguage, isDeckUrl, parseMediaReference, readLayout, surfaceLevel, urlKindOf } from '@vignettes/core/deck'
 import { behindMedia, deckLanguage, mediaSchemeComponent, resolveSlideMedia } from '@vignettes/core/render'
 
 /**
@@ -135,13 +135,29 @@ function referenceLink(node: Node, context: ReadContext): string | undefined {
   return undefined
 }
 
+/**
+ * The address of the image that a component shows in place of a page, as a
+ * StoryFrame does: `type` says so, or the extension of `src` without it.
+ */
+function shownImage(node: Node): string | undefined {
+  const { attributes = {}, references = {} } = componentOf(node)?.layout ?? {}
+  const sent = (name: string) => node.props?.[Object.keys(attributes).find(attribute => attributes[attribute] === name) ?? '']
+  const [src, type] = [sent('src'), sent('type')]
+  if (!Object.values(attributes).includes('type') || typeof src !== 'string' || Object.keys(references).some(name => node.props?.[name]))
+    return undefined
+  return inferMediaType(src, typeof type === 'string' ? type : undefined) === 'image' ? src : undefined
+}
+
 /** The page a component shows: its media reference, its `src` or `href`, or the page of the first component inside it that shows one. */
 function frameLink(node: Node, context: ReadContext): string | undefined {
   const reference = referenceLink(node, context)
   if (reference)
     return reference
+  const image = shownImage(node)
   for (const name of ['src', 'href']) {
     const value = node.props?.[name]
+    if (image !== undefined && value === image)
+      continue
     if (value !== undefined && urlKindOf(node.tag ?? '', name) === 'page') {
       const link = linkAddress(value, context)
       if (link)
@@ -247,6 +263,14 @@ function imageBlock(src: unknown, alt: unknown, caption: Paragraph[]): Block {
   return { kind: 'image', src, alt: text, caption }
 }
 
+/** The caption of a component that shows an image: its `label`, or the text written inside it. */
+function imageCaption(node: Node, context: ReadContext): Paragraph[] {
+  const { label } = node.props ?? {}
+  return typeof label === 'string' && label
+    ? [{ kind: 'caption', runs: [{ text: cleanText(context.transformText(label)) }] }]
+    : paragraphsAs('caption', node.children ?? [], context)
+}
+
 /** Keeps the text blocks together, so a run of paragraphs and lists is one text box. */
 function pushParagraphs(blocks: Block[], paragraphs: Paragraph[]): void {
   if (!paragraphs.length)
@@ -326,7 +350,10 @@ function readBlocks(nodes: readonly Node[], context: ReadContext, notes: string[
     const tag = tagOf(node)
     if (component) {
       const key = componentKey(component.name)
-      if (!isNative(component))
+      const image = isNative(component) ? undefined : shownImage(node)
+      if (image !== undefined)
+        blocks.push(imageBlock(image, node.props?.title || node.props?.label, imageCaption(node, context)))
+      else if (!isNative(component))
         blocks.push({ kind: 'frame', frame: frameOf(node, component, context) })
       else if (key === 'notes')
         notes.push(notesText(node.children ?? [], context))
