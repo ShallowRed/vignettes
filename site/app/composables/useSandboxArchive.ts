@@ -5,8 +5,15 @@ import { archiveImages, deckArchiveEntries, deckFromArchive, deckImageSources, i
 import { mediaNamesIn } from '@vignettes/core/media'
 import { saveFile } from '@vignettes/nuxt/save-file'
 
-/** Why the sandbox does not open a file. `archive-reader`: the page could not load the code that reads an archive. */
-export type SandboxFileProblem = ArchiveProblem | ReplaceProblem | { problem: 'file-type' | 'file-unreadable' | 'archive-reader' | 'deck-empty' | 'deck-too-long' | 'unexpected' }
+/** Why the sandbox does not open a file, besides what an archive refuses. `archive-reader`: the page could not load the code that reads an archive. */
+export const SANDBOX_FILE_PROBLEMS = ['file-type', 'file-unreadable', 'archive-reader', 'deck-empty', 'deck-too-long', 'reader', 'storage', 'unexpected'] as const
+export interface SandboxOwnProblem { problem: typeof SANDBOX_FILE_PROBLEMS[number] }
+export type SandboxFileProblem = ArchiveProblem | ReplaceProblem | SandboxOwnProblem
+
+/** Whether the site words the problem itself; the editor words those of an archive (`archiveRefusal`). */
+export function isSandboxProblem(problem: SandboxFileProblem): problem is SandboxOwnProblem {
+  return (SANDBOX_FILE_PROBLEMS as readonly string[]).includes(problem.problem)
+}
 
 /** The extensions of the files the sandbox opens, for the `accept` of a file chooser. */
 export const DECK_FILE_EXTENSIONS = ['.md', '.markdown', '.zip']

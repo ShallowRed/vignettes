@@ -1,5 +1,6 @@
 import type { SandboxFileProblem, useSandboxArchive } from './useSandboxArchive'
-import { MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, MAX_DECK_LENGTH } from '@vignettes/core/deck'
+import { MAX_DECK_LENGTH } from '@vignettes/core/deck'
+import { archiveRefusal } from '@vignettes/editor/archive-refusal'
 import { shortName } from '../utils/short-name'
 
 type Archive = ReturnType<typeof useSandboxArchive>
@@ -51,7 +52,9 @@ export function useSandboxFileNotices() {
     },
     /** `file` is the name of the file that was not opened, none for the example. */
     refused(problem: SandboxFileProblem, file?: string) {
-      const reason = t(`site.sandbox.file.problems.${problem.problem}`, { name: 'name' in problem ? shortName(problem.name) : '', length, megabytes: MAX_ARCHIVE_MEGABYTES, images: MAX_ARCHIVE_IMAGES })
+      const reason = isSandboxProblem(problem)
+        ? t(`site.sandbox.file.problems.${problem.problem}`, { length })
+        : archiveRefusal('name' in problem ? { ...problem, name: shortName(problem.name) } : problem, t)
       const title = file === undefined ? t('site.sandbox.file.notRestarted') : t('site.sandbox.file.notOpened', { name: shortName(file) })
       // The tab that lost the writing shows the deck of the other one.
       add('error', title, problem.problem === 'reader' ? reason : `${reason} ${t('site.sandbox.file.kept')}`)
