@@ -180,7 +180,7 @@ test('an image file chosen in the toolbar is uploaded, and sends a file image', 
   const uploaded = page.waitForResponse(response => response.url().includes('/api/media') && response.request().method() === 'POST')
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Insert' }).click()
-  await page.getByRole('option', { name: 'Upload an image' }).click()
+  await page.getByRole('option', { name: 'Add an image' }).click()
   await (await chooser).setFiles({
     name: 'point.svg',
     mimeType: 'image/svg+xml',
