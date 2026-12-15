@@ -119,7 +119,7 @@
       "refusedEmbedShort": "Line {line}: http:// address blocked",
       "overflow": "The content of slide {slide} is taller than the slide: the presentation and the PDF cut what reaches below. Shorten it or spread it over two slides.",
       "overflowShort": "Slide {slide}: content cut at the bottom",
-      "imageMissing": "Image not found at {src}: check the address, or paste the image into the text to upload it to the studio.",
+      "imageMissing": "Image not found at {src}: check the address, or paste the image into the text.",
       "imageMissingShort": "Line {line}: image not found",
       "malformedAttributes": {
         "brace": "Add the {'}'} brace that closes the attributes of “{name}”.",

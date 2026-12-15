@@ -21,6 +21,8 @@ const props = withDefaults(defineProps<{
   disabled?: boolean
   /** The shared draft saves itself, so the save shortcut does nothing. */
   autosave?: boolean
+  /** The host binds the shortcut that saves the draft. */
+  saves?: boolean
   /** The address of a documentation section, none when the host has no documentation. */
   docsUrl: (docs?: string) => string | undefined
 }>(), {
@@ -62,7 +64,7 @@ const layoutChoices = computed(() => componentAttributeEntries('layout', locale.
 
 const structure = computed(() => STRUCTURE_HELP[props.parser])
 const frontmatterKeys = computed(() => referenceFrontmatterKeys().filter(entry => !entry.advanced))
-const shortcuts = computed(() => EDITOR_SHORTCUTS.map(entry => ({
+const shortcuts = computed(() => EDITOR_SHORTCUTS.filter(entry => props.saves || entry.descriptionKey !== 'reference.shortcuts.saveDraft').map(entry => ({
   keys: entry.keys,
   descriptionKey: props.autosave ? entry.sharedDescriptionKey ?? entry.descriptionKey : entry.descriptionKey,
 })))

@@ -75,6 +75,8 @@ const props = withDefaults(defineProps<{
   autosave?: boolean
   /** Where the width of the source pane is kept. */
   layoutStorage: 'cookie' | 'local'
+  /** Takes the images a person picks in the toolbar, which offers them only to a host that takes them. */
+  onUploadImages?: (files: File[]) => void
   track: EditorTrack
 }>(), {
   hostKeys: () => [],
@@ -84,8 +86,6 @@ const props = withDefaults(defineProps<{
   staleThemes: () => [],
   folders: () => [],
 })
-
-const emit = defineEmits<{ uploadImages: [files: File[]] }>()
 
 defineSlots<{
   /** Above the source. */
@@ -370,7 +370,7 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine })
             :symbols-open="symbolsOpen"
             :docs-url="docsUrl"
             :track="track"
-            @upload-images="files => emit('uploadImages', files)"
+            @upload-images="onUploadImages"
             @help="helpOpen = !helpOpen"
             @symbols="symbolsOpen = !symbolsOpen"
           />
@@ -611,6 +611,7 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine })
     :parser="parserId"
     :disabled="!editorWritable"
     :autosave="autosave"
+    :saves="hostKeys.some(({ key }) => key === 'Mod-s')"
     :docs-url="docsUrl"
     @insert="insertFromHelp"
   />

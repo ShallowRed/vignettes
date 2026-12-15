@@ -27,10 +27,12 @@ const props = defineProps<{
   symbolsOpen?: boolean
   /** The address of a documentation section, none when the host has no documentation. */
   docsUrl: (docs?: string) => string | undefined
+  /** Takes the images a person picks; without it, the insert menu offers none. */
+  onUploadImages?: (files: File[]) => void
   track: EditorTrack
 }>()
 
-const emit = defineEmits<{ uploadImages: [files: File[]], help: [], symbols: [] }>()
+const emit = defineEmits<{ help: [], symbols: [] }>()
 
 function run(action: (view: EditorView) => void) {
   if (props.view)
@@ -62,7 +64,7 @@ function onImagesChosen() {
   const input = imageInput.value
   if (!input?.files?.length)
     return
-  emit('uploadImages', [...input.files])
+  props.onUploadImages?.([...input.files])
   // Choosing the same file again must fire `change` again.
   input.value = ''
 }
@@ -104,7 +106,7 @@ const slideChoices = computed<{ key: string, label: string, description?: string
 const insertGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
   const docs = props.docsUrl(DOCS_SECTIONS.components)
   return [
-    { id: 'upload', items: [{ label: t('editor.toolbar.uploadImage'), icon: 'i-lucide-image-up', onSelect: () => chooseImages() }] },
+    ...(props.onUploadImages ? [{ id: 'upload', items: [{ label: t('editor.toolbar.uploadImage'), icon: 'i-lucide-image-up', onSelect: () => chooseImages() }] }] : []),
     ...groupedEntries(t, locale.value).map(({ group, label, entries }) => ({
       id: group,
       label,

@@ -119,7 +119,7 @@
       "refusedEmbedShort": "Ligne {line} : adresse en http:// bloquée",
       "overflow": "Le contenu de la diapositive {slide} dépasse sa hauteur : la présentation et le PDF coupent la partie qui dépasse. Raccourcissez-le ou répartissez-le sur deux diapositives.",
       "overflowShort": "Diapositive {slide} : contenu coupé en bas",
-      "imageMissing": "Image introuvable à l'adresse {src} : vérifiez l'adresse, ou collez l'image dans le texte pour l'envoyer au studio.",
+      "imageMissing": "Image introuvable à l'adresse {src} : vérifiez l'adresse, ou collez l'image dans le texte.",
       "imageMissingShort": "Ligne {line} : image introuvable",
       "malformedAttributes": {
         "brace": "Ajoutez l'accolade {'}'} qui ferme les attributs de « {name} ».",

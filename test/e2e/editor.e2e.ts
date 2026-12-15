@@ -339,3 +339,13 @@ for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
     await expect(heading).toHaveCount(1)
   })
 }
+
+for (const [mode, query, text] of [['shared', '', 'Capture a snapshot of the draft'], ['solo', '?solo', 'Save the draft and capture a snapshot']]) {
+  test(`in the ${mode} mode, the help gives what Mod-s does`, async ({ page }) => {
+    await openEditor(page, `/edit/ecrans${query}`)
+    await page.getByRole('button', { name: 'Help', exact: true }).click()
+    const help = page.getByRole('dialog', { name: 'Help' })
+    await help.getByRole('tab', { name: 'Shortcuts' }).click()
+    await expect(help.getByText(text!, { exact: true })).toBeVisible()
+  })
+}
