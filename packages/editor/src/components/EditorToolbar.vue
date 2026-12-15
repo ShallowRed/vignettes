@@ -236,7 +236,7 @@ const groups = computed<{ tooltip: string, kbds?: string[], icon: string, action
             :groups="insertGroups"
             :placeholder="t('editor.toolbar.insertSearch')"
             :close="false"
-            class="max-h-[min(32rem,70vh)]"
+            class="max-h-[min(32rem,70vh,var(--reka-popover-content-available-height))]"
             :class="menuWidth"
             :ui="{ itemDescription: 'whitespace-normal', itemLabelSuffix: 'font-mono text-xs' }"
           />
