@@ -83,6 +83,41 @@ describe('the readings of the decks', () => {
     expect(threads.texts.slice(2)).toEqual(['first', 'quick', 'slow', 'draft'])
   })
 
+  it('reads for the catalog after the pages and the accounts, and keeps its time apart from that of the page', async () => {
+    const threads = fakeThreads()
+    const queue = createReadingQueue(threads.start)
+    void queue.read('present', 'first', page)
+    const outline = queue.read('outline', 'same', { for: 'catalog' })
+    void queue.read('check', 'draft', draftOf('1'))
+    void queue.read('present', 'page', page)
+    for (let i = 0; i < 3; i++)
+      await threads.answer()
+    expect(threads.texts).toEqual(['first', 'page', 'draft', 'same'])
+    await vi.advanceTimersByTimeAsync(READING_LIMITS.slowPageMs + 1)
+    await threads.answer()
+    await outline
+
+    void queue.read('present', 'before', page)
+    void queue.read('present', 'same', page)
+    void queue.read('present', 'after', page)
+    for (let i = 0; i < 3; i++)
+      await threads.answer()
+    expect(threads.texts.slice(4)).toEqual(['before', 'same', 'after'])
+  })
+
+  it('takes an answer that arrived while the server was busy past the limit of time', async () => {
+    const threads = fakeThreads()
+    const queue = createReadingQueue(threads.start)
+    const reading = queue.read('present', 'a', page)
+    await vi.advanceTimersByTimeAsync(0)
+    const { request, message } = threads.current()
+    // The timer runs first, then the message that waited beside it.
+    setTimeout(() => setImmediate(() => message({ id: request!.id, result: { reading: { slides: [], frontmatter: {} }, nodes: 1, ms: 1 } })), READING_LIMITS.timeMs - 1)
+    vi.advanceTimersByTime(READING_LIMITS.timeMs)
+    await vi.advanceTimersByTimeAsync(0)
+    await expect(reading).resolves.toBeDefined()
+  })
+
   it.each([
     ['takes too long', (threads: ReturnType<typeof fakeThreads>) => vi.advanceTimersByTimeAsync(READING_LIMITS.timeMs + threads.texts.length)],
     ['takes too much memory', (threads: ReturnType<typeof fakeThreads>) => threads.stop('ERR_WORKER_OUT_OF_MEMORY')],

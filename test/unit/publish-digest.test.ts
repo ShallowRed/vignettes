@@ -14,7 +14,8 @@ const { default: saveDraft } = await import('../../layers/studio/server/api/pres
 const { default: loadDeck } = await import('../../layers/studio/server/api/presentations/[slug].get')
 const { default: publishDeck } = await import('../../layers/studio/server/api/presentations/[slug]/publish.post')
 
-const editor = (over: Record<string, unknown>) => asUser(3, 'ed', over)
+// `getActor` keeps the actor in the `context` of a request.
+const editor = (over: Record<string, unknown>) => asUser(3, 'ed', { context: {}, ...over })
 const RAW = '---\ntitle: Deck\n---\n\n# Hello\n'
 const publish = (body?: unknown) => publishDeck(editor({ params: { slug: 'deck' }, ...(body === undefined ? {} : { body }) }))
 const published = async () => (await useDbContent().source.load('deck'))?.raw

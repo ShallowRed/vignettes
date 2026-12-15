@@ -1,3 +1,4 @@
+import type { TitleSlide } from '#shared/presentations'
 import type { PresentationReading } from '@vignettes/nuxt/presentation-data'
 import { createHash } from 'node:crypto'
 import { hitRateLimit, rateLimitReached } from './rate-limit'
@@ -15,6 +16,8 @@ export interface ReadingResults {
   present: { reading: PresentationReading, nodes: number, ms: number }
   /** The errors that block the publication of a text, and its slides when it holds none. */
   check: { problems: PublicationProblem[], present?: ReadingResults['present'] }
+  /** What the catalog and the preview image of a link show of a version. */
+  outline: { slideCount: number, titleSlide: TitleSlide }
 }
 export type ReadingKind = keyof ReadingResults
 
@@ -43,8 +46,8 @@ export class ReadingLateError extends Error { override name = 'ReadingLateError'
 /** The account already has its readings, or used up its time. */
 export class TooManyReadingsError extends Error { override name = 'TooManyReadingsError' }
 
-/** The order of the queue: a published page, a published page whose last reading was slow, the draft of an account. */
-const RANKS = { page: 0, slowPage: 1, account: 2 } as const
+/** The order of the queue: a published page, a published page whose last reading was slow, the draft or the publication of an account, the catalog. */
+const RANKS = { page: 0, slowPage: 1, account: 2, catalog: 3 } as const
 
 export const READING_LIMITS = {
   /** The time of one reading. */
@@ -70,7 +73,7 @@ export const READING_LIMITS = {
 } as const
 
 export interface ReadingOptions {
-  for: 'page' | 'account'
+  for: 'page' | 'account' | 'catalog'
   /** The account the reading counts for. */
   account?: string
   /** The readings of this account have no limit of time: the content token, which the administrator of the instance holds. */
@@ -160,19 +163,28 @@ export function createReadingQueue(start: () => Promise<ReadingThread>, limits: 
         thread = undefined
         void reader.terminate()
       }
+      let late: ReturnType<typeof setImmediate> | undefined
+      // A server busy past the limit runs this timer before it takes an answer
+      // already there: `setImmediate` lets that answer pass first.
       const timer = setTimeout(() => {
-        close()
-        reject(new DeckTooHeavyError('time'))
+        late = setImmediate(() => {
+          close()
+          reject(new DeckTooHeavyError('time'))
+        })
       }, limits.timeMs)
-      onStop = (error) => {
+      const end = () => {
         clearTimeout(timer)
+        clearImmediate(late)
+      }
+      onStop = (error) => {
+        end()
         close()
         reject(error.code === 'ERR_WORKER_OUT_OF_MEMORY' ? new DeckTooHeavyError('memory') : error)
       }
       onAnswer = (answer) => {
         if (answer.id !== job.id)
           return
-        clearTimeout(timer)
+        end()
         if ('unreadable' in answer)
           reject(answer.tooHeavy ? new DeckTooHeavyError(answer.unreadable) : new BrokenDeckError(answer.unreadable))
         else
@@ -203,7 +215,8 @@ export function createReadingQueue(start: () => Promise<ReadingThread>, limits: 
       settle(job, waiter => waiter.reject(error as Error))
     }
     const took = Date.now() - started
-    remember(job.digest, took)
+    if (job.kind !== 'outline')
+      remember(job.digest, took)
     if (job.account && !job.unlimited && took > limits.accountSlowMs)
       hitRateLimit(`reading:${job.account}`, limits.accountTimeMs, limits.accountWindowMs, Date.now(), took)
     running = undefined

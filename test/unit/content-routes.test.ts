@@ -4,10 +4,11 @@ import { MAX_DECK_LENGTH } from '@vignettes/core/deck'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 import { answerTo } from '../../layers/studio/server/reading/answer'
+import { servedText } from '../../layers/studio/server/reading/served-text'
 import { listVisiblePresentations } from '../../layers/studio/server/utils/catalog'
 import { hasRoom, useCollabServer, useDraftStore, useSnapshotStore, writeDraftText } from '../../layers/studio/server/utils/collab'
 import { useStores } from '../../layers/studio/server/utils/db'
-import { readInProcess } from '../../layers/studio/server/utils/deck-reading'
+import { readInProcess, readPage } from '../../layers/studio/server/utils/deck-reading'
 import { READING_LIMITS } from '../../layers/studio/server/utils/reading-queue'
 import { useDbContent, useMediaIndex, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { markdownToYDocUpdate, yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
@@ -131,6 +132,28 @@ describe('the content routes', () => {
     clock.mockRestore()
     readInProcess(answerTo)
     expect(await testRows().select('decks')).toEqual([])
+  })
+
+  it('push answers the 429 of an account that already has its readings', async () => {
+    await seedAccount(8, 'ed', 'editor')
+    readInProcess(() => new Promise(() => {}))
+    const send = (slug: string) => push(asUser(8, 'ed', { body: { stubs: [stub(slug, `${V1} ${slug}`)], apply: true } }))
+    void send('one').catch(() => {})
+    void send('two').catch(() => {})
+    await vi.waitFor(async () => expect(send('three')).rejects.toMatchObject({ statusCode: 429 }))
+    readInProcess(answerTo)
+  })
+
+  it('push keeps the slides it read for the first visit of the deck', async () => {
+    const kinds: string[] = []
+    readInProcess((request) => {
+      kinds.push(request.kind)
+      return answerTo(request)
+    })
+    await push(token({ body: { stubs: [stub('fresh', V1)], apply: true } }))
+    await readPage(anon(), servedText(V1), { slug: 'fresh', draft: false })
+    expect(kinds).toEqual(['check'])
+    readInProcess(answerTo)
   })
 
   it('push names the deck the server cannot read, without a line', async () => {

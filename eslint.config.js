@@ -49,9 +49,15 @@ const WORKER_THREADS = {
 }
 const DECK_CHECK = {
   name: '@vignettes/core/deck',
-  importNames: ['checkDeck'],
-  message: 'The server checks a deck in its reading thread: ask checkForPublication() of layers/studio/server/utils/deck-reading.ts.',
+  importNames: ['checkDeck', 'slideRanges'],
+  message: 'The server reads a deck in its thread: ask checkForPublication() of layers/studio/server/utils/deck-reading.ts, or deckOutlines() of deck-outlines.ts.',
 }
+const DECK_READERS = [
+  DECK_CHECK,
+  { ...DECK_CHECK, name: '#shared/presentations', importNames: ['readTitleSlide'] },
+  { ...DECK_CHECK, name: '#shared/presentations/title-slide', importNames: ['readTitleSlide'] },
+  { ...DECK_CHECK, name: '@vignettes/nuxt/presentation-data', importNames: ['buildPresentationData', 'readPresentationText'] },
+]
 const WORKER_HOME = ['layers/studio/server/utils/deck-reading.ts', 'layers/studio/server/reading/**', 'layers/studio/server/db/postgres/pglite-lock.ts']
 
 const SITE_HOME = ['site/**']
@@ -297,7 +303,7 @@ export default antfu({
   files: ['layers/studio/server/**'],
   ignores: WORKER_HOME,
   rules: {
-    'no-restricted-imports': ['error', { paths: [WORKER_THREADS, DECK_CHECK], patterns: [UMAMI_SENDER] }],
+    'no-restricted-imports': ['error', { paths: [WORKER_THREADS, ...DECK_READERS], patterns: [UMAMI_SENDER] }],
   },
 }, {
   files: ['**/*.{js,ts,vue}'],

@@ -266,6 +266,44 @@ test('in solo, ⌘S saves the text, which the reload shows', async ({ page }) =>
   await expect(line).toHaveText(text)
 })
 
+/** Opens in solo a deck that no one published. */
+async function openNewDeck(page: Page): Promise<string> {
+  await signInAsEditor(page)
+  const slug = `solo-${randomBytes(3).toString('hex')}`
+  await page.evaluate(slug => fetch('/api/presentations', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, raw: '---\ntitle: Solo\n---\n\n# Solo\n' }) }), slug)
+  await page.goto(`${STUDIO}/edit/${slug}?solo`)
+  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+  return slug
+}
+
+test('in solo, a text typed while the server publishes stays to publish', async ({ page }) => {
+  const slug = await openNewDeck(page)
+  const publish = page.getByRole('button', { name: 'Publish', exact: true })
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  await page.route(`**/api/presentations/${slug}/publish`, async (route) => {
+    await held
+    await route.continue()
+  })
+  await publish.click()
+  await expect(publish).toBeDisabled()
+  await page.locator('.cm-line', { hasText: '# Solo' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' typed')
+  answer()
+  await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
+  await expect(publish).toBeEnabled()
+})
+
+test('in solo, a publication whose save is refused speaks of the draft', async ({ page }) => {
+  const slug = await openNewDeck(page)
+  await page.evaluate(slug => fetch(`/api/presentations/${slug}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ raw: '---\ntitle: Solo\n---\n\n# Other\n' }) }), slug)
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByText('Someone saved this draft in the meantime').first()).toBeVisible()
+})
+
 for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
   test(`in the ${mode} mode, Mod-z undoes the last keystroke`, async ({ page }) => {
     await openEditor(page, `/edit/ecrans${query}`)

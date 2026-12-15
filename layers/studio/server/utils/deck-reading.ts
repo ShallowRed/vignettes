@@ -1,7 +1,7 @@
 import type { PresentationReading } from '@vignettes/nuxt/presentation-data'
 import type { H3Event } from 'h3'
 import type { Actor } from './actor'
-import type { PublicationProblem, ReadingAnswer, ReadingQueue, ReadingRequest, ReadingThread } from './reading-queue'
+import type { PublicationProblem, ReadingAnswer, ReadingQueue, ReadingRequest, ReadingResults, ReadingThread } from './reading-queue'
 import { join } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
@@ -139,4 +139,9 @@ export async function checkForPublication(event: H3Event, raw: string, actor: Ac
   finally {
     end()
   }
+}
+
+/** The outline of a published version, read after the pages and the accounts. */
+export function readOutline(raw: string): Promise<ReadingResults['outline']> {
+  return readings().read('outline', raw, { for: 'catalog' })
 }

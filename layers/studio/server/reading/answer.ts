@@ -1,6 +1,7 @@
 import type { ReadingAnswer, ReadingKind, ReadingRequest, ReadingResults } from '../utils/reading-queue'
-import { blockingProblems, checkDeck, problemCode, slowParagraph } from '@vignettes/core/deck'
+import { blockingProblems, checkDeck, parserIdFor, problemCode, slideRanges, slowParagraph, splitFrontmatter } from '@vignettes/core/deck'
 import { forgetParsedSlides, readPresentationText } from '@vignettes/nuxt/presentation-data'
+import { readTitleSlide } from '../../shared/presentations/title-slide'
 import { measureSlides } from './measure-slides'
 import { servedText } from './served-text'
 
@@ -26,6 +27,9 @@ const READERS: { [K in ReadingKind]: (raw: string, limits: Limits) => Promise<Re
   async check(raw, limits) {
     const problems = blockingProblems(checkDeck(raw)).map(problem => ({ code: problemCode(problem), line: problem.line, column: problem.column }))
     return problems.length ? { problems } : { problems, present: await present(servedText(raw), limits) }
+  },
+  async outline(raw) {
+    return { slideCount: slideRanges(raw, parserIdFor(splitFrontmatter(raw).data)).length, titleSlide: readTitleSlide(raw) }
   },
 }
 

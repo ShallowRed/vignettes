@@ -109,6 +109,17 @@ export function useDeckPublication(options: DeckPublicationOptions) {
     lastSaved.value = saved
   }
 
+  // A 409 means someone saved this draft after we loaded it.
+  function saveFailed(e: any) {
+    toast.add({
+      title: e?.statusCode === 409 || e?.data?.data?.conflict || e?.data?.conflict
+        ? t('editor.save.conflict')
+        : requestErrorMessage(e, e?.message || t('editor.save.failed')),
+      icon: 'i-lucide-triangle-alert',
+      color: 'error',
+    })
+  }
+
   // Guard re-entry: these use $fetch directly, without a mutation's own in-flight
   // lock, so a double-click would fire two PUTs and race the state.
   const saveState = ref<'idle' | 'saving' | 'error'>('idle')
@@ -123,14 +134,7 @@ export function useDeckPublication(options: DeckPublicationOptions) {
     }
     catch (e: any) {
       saveState.value = 'error'
-      // A 409 means someone saved this draft after we loaded it.
-      toast.add({
-        title: e?.statusCode === 409 || e?.data?.data?.conflict || e?.data?.conflict
-          ? t('editor.save.conflict')
-          : requestErrorMessage(e, e?.message || t('editor.save.failed')),
-        icon: 'i-lucide-triangle-alert',
-        color: 'error',
-      })
+      saveFailed(e)
     }
   }
 
@@ -139,13 +143,23 @@ export function useDeckPublication(options: DeckPublicationOptions) {
     if (publishState.value === 'publishing')
       return
     publishState.value = 'publishing'
-    try {
-      // Solo mode: make sure the draft carries the current text before deriving.
-      if (!collab.value)
+    // Solo mode: make sure the draft carries the current text before deriving.
+    if (!collab.value) {
+      try {
         await writeDraft()
+      }
+      catch (e) {
+        publishState.value = 'error'
+        saveFailed(e)
+        return
+      }
+    }
+    // What is typed while the server reads the deck is not published.
+    const sent = collab.value ? raw.value : lastSaved.value
+    try {
       await deckApi.publish($fetch, slug)
       track('deck-published', {})
-      publishedRaw.value = raw.value
+      publishedRaw.value = sent
       publishedAt.value = Date.now()
       publishState.value = 'idle'
       historyQ.refetch()
