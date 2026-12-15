@@ -100,6 +100,11 @@
       "emptyValueShort": "Ligne {line} : valeur de « {key} » vide",
       "refusedValue": "Valeur refusée : vérifiez la valeur de cette clé dans l'aide."
     },
+    "imageUpload": {
+      "type": "Les formats d'image acceptés sont {formats}.",
+      "size": "L'image pèse {size}\u00a0Mo, au-delà de la limite de {limit}\u00a0Mo.",
+      "content": "Le contenu du fichier ne correspond pas à son extension ou n'est pas une image lisible."
+    },
     "diagnostics": {
       "list": "Problèmes dans le texte",
       "unknownComponent": "Composant inconnu : vérifiez le nom « {name} » dans l'aide. L'aperçu affiche son contenu sans mise en forme.",

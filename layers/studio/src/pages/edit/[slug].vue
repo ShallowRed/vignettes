@@ -173,11 +173,11 @@ const hostKeys: KeyBinding[] = [
   },
 ]
 
-const { imageUploadHandlers, uploadImages } = useEditorImageUpload(editorWritable, slug)
+const { inputHandlers, insertImages } = useEditorImageUpload(editorWritable, slug)
 
 function uploadChosenImages(files: File[]) {
   if (editorView.value && editorWritable.value)
-    uploadImages(editorView.value, files, 'toolbar')
+    insertImages(editorView.value, files, 'toolbar')
 }
 
 // Folder paths feed the frontmatter completion. Shares the catalog's `projects`
@@ -328,7 +328,7 @@ async function onMetaSaved() {
       v-model:fragment-steps="fragmentSteps"
       :document-sync="collabEnabled ? 'extension' : 'model'"
       :host-keys="hostKeys"
-      :input-handlers="imageUploadHandlers"
+      :input-handlers="inputHandlers"
       :document-extensions="collab.extensions.value"
       :undo="collabEnabled ? collab : undefined"
       :ready="documentReady"

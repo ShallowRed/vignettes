@@ -100,6 +100,11 @@
       "emptyValueShort": "Line {line}: empty value of “{key}”",
       "refusedValue": "Value refused: check the value of this key in the help."
     },
+    "imageUpload": {
+      "type": "The accepted image formats are {formats}.",
+      "size": "The image weighs {size}\u00a0MB, over the {limit}\u00a0MB limit.",
+      "content": "The content of the file does not match its extension or is not a readable image."
+    },
     "diagnostics": {
       "list": "Problems in the text",
       "unknownComponent": "Unknown component: check the name “{name}” in the help. The preview shows its content without formatting.",
