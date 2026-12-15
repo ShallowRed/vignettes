@@ -111,14 +111,29 @@ export function useSandboxDeck(example: string) {
     acquire(locks, { signal: waiting.signal })
   }
 
-  // The number is written after the text: a tab that reads finds both.
-  function onStorage(event: StorageEvent) {
-    if (event.key === sandboxKey('revision') && mode.value === 'reader' && !unsaved.value)
-      read()
-  }
+  let followImages: ((text: string) => Promise<void> | undefined) | undefined
 
-  /** Opens the deck, in the browser alone. */
-  async function open() {
+  /** Shows the text another tab wrote, once the page has its images. */
+  async function readNext() {
+    const reads = () => mode.value === 'reader' && !unsaved.value
+    if (!reads())
+      return
+    const next = readSandbox('deck')
+    const images = next === null ? undefined : followImages?.(next)
+    if (images) {
+      await images
+      // A later write has its own event.
+      if (!reads() || readSandbox('deck') !== next)
+        return
+    }
+    read()
+  }
+  // The number is written after the text: a tab that reads finds both.
+  const onStorage = (event: StorageEvent) => event.key === sandboxKey('revision') ? readNext() : undefined
+
+  /** Opens the deck, in the browser alone. `images` loads those of a text of another tab, before this one shows it. */
+  async function open(images?: typeof followImages) {
+    followImages = images
     blocked.value = !hasSandboxStorage()
     if (blocked.value) {
       mode.value = 'writer'
@@ -135,6 +150,9 @@ export function useSandboxDeck(example: string) {
       follow()
     else
       mode.value = 'writer'
+    // Another tab may have written while this one asked for the lock.
+    if (storedRevision() > revision)
+      await (locks ? readNext() : read())
   }
 
   /** Writes in this tab; the one that wrote becomes a reader. */
@@ -172,6 +190,8 @@ export function useSandboxDeck(example: string) {
     open,
     takeOver,
     replace,
+    /** This tab writes the deck, and no other took the writing since its last write. */
+    writing: () => mode.value === 'writer' && storedRevision() <= revision,
     /** The text of the editor, kept at each change the person makes. */
     text: computed({
       get: () => text.value,

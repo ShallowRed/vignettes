@@ -18,6 +18,14 @@
         "description": "L'exemple remplace votre présentation. Vous ne pourrez pas la retrouver.",
         "cancel": "Annuler"
       },
+      "image": {
+        "notAdded": "L'image « {name} » n'a pas été ajoutée",
+        "storage": "Ce navigateur ne l'a pas enregistrée : il bloque les données de ce site, ou il n'a plus assez de place.",
+        "tooMany": "Une présentation contient {images} images au plus.",
+        "tooLarge": "Avec elle, la présentation et ses images pèseraient plus de {megabytes}\u00a0Mo.",
+        "reader": "Cet onglet est passé en lecture seule pendant l'ajout.",
+        "replaced": "La présentation a été remplacée pendant l'ajout."
+      },
       "otherTab": "Vous modifiez cette présentation dans un autre onglet. Celui-ci est en lecture seule.",
       "writeHere": "Écrire dans cet onglet",
       "blocked": "Ce navigateur bloque l'enregistrement des données de ce site. Copiez le texte avant de fermer ou de recharger l'onglet.",

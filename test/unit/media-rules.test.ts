@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { sha256Hex, textBase, textDigest } from '@vignettes/core/digest'
-import { acceptedImageType, IMAGE_EXTENSIONS, IMAGE_FORMAT_NAMES, IMAGE_MIME_TYPES, imageExtFor, MAX_MEDIA_BYTES, MAX_MEDIA_MEGABYTES, mediaName } from '@vignettes/core/media'
+import { acceptedImageType, IMAGE_EXTENSIONS, IMAGE_FORMAT_NAMES, IMAGE_MIME_TYPES, imageExtFor, MAX_MEDIA_BYTES, MAX_MEDIA_MEGABYTES, mediaName, mediaNamesIn } from '@vignettes/core/media'
 import { describe, expect, it } from 'vitest'
 
 const bytes = (...parts: (string | number[])[]) => Buffer.from(parts.flatMap(part => typeof part === 'string' ? [...Buffer.from(part)] : part))
@@ -51,6 +51,13 @@ describe('the rules of an uploaded image', () => {
     const hash = createHash('sha256').update(data).digest('hex').slice(0, 32)
     expect(await mediaName(data, 'image/png')).toBe(`${hash}.png`)
     expect(await mediaName(data, 'image/jpeg')).toBe(`${hash}.jpg`)
+  })
+})
+
+describe('the media names of a text', () => {
+  it('are found wherever the text writes them, each once', async () => {
+    const [png, svg] = [await mediaName(SAMPLES['image/png']!, 'image/png'), await mediaName(SAMPLES['image/svg+xml']!, 'image/svg+xml')]
+    expect([...mediaNamesIn(`![](/media/${png})\n<!-- /media/${svg}#part -->\n\`${png}\` /media/${'0'.repeat(32)}.bmp`)]).toEqual([png, svg])
   })
 })
 

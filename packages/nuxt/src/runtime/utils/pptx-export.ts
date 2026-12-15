@@ -8,19 +8,11 @@ import { slugify } from '@vignettes/core/slugify'
 import { writePptx } from '@vignettes/pptx'
 import { transformerTexte } from '@vignettes/typographie'
 import { measurePptxStyle } from './pptx-style.ts'
+import { readAsDataUrl } from './read-as-data-url.ts'
 import { saveFile } from './save-file.ts'
 
 const PPTX_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 const KEPT_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif'])
-
-function readAsDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(blob)
-  })
-}
 
 /**
  * An image of the site keeps its bytes: the page may fetch its own origin

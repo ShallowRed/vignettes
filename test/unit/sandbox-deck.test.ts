@@ -174,6 +174,39 @@ describe('two tabs of the sandbox', () => {
     expect([second.mode.value, second.text.value]).toEqual(['writer', '# One\n'])
   })
 
+  it('a tab waits for the images of a text before it shows it, and skips a text replaced meanwhile', async () => {
+    const first = await openTab()
+    const scope = effectScope()
+    const second = scope.run(() => useSandboxDeck(EXAMPLE))!
+    let loaded = () => {}
+    await second.open(() => new Promise<void>((resolve) => {
+      loaded = resolve
+    }))
+    first.text.value = '# One\n'
+    announce()
+    expect(second.text.value).toBe(EXAMPLE)
+    const earlier = loaded
+    first.text.value = '# Two\n'
+    announce()
+    earlier()
+    await settle()
+    expect(second.text.value).toBe(EXAMPLE)
+    loaded()
+    await settle()
+    expect(second.text.value).toBe('# Two\n')
+  })
+
+  it('a tab shows the text written while it asked for the lock', async () => {
+    const first = await openTab()
+    first.text.value = '# One\n'
+    const second = effectScope().run(() => useSandboxDeck(EXAMPLE))!
+    const opening = second.open()
+    first.text.value = '# Two\n'
+    announce()
+    await opening
+    expect([second.mode.value, second.text.value]).toEqual(['reader', '# Two\n'])
+  })
+
   it('a tab takes the lock, and the other gets it back once that one closes', async () => {
     const first = await openTab()
     const second = await openTab()

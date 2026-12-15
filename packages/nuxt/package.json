@@ -9,6 +9,7 @@
     "./types": "./src/runtime/types/presentation.ts",
     "./build/*": "./src/build/*.ts",
     "./slide-map": "./src/runtime/utils/slide-map.ts",
+    "./read-as-data-url": "./src/runtime/utils/read-as-data-url.ts",
     "./save-file": "./src/runtime/utils/save-file.ts",
     "./theme-icon": "./src/runtime/utils/theme-icon.ts",
     "./presentation-data": "./src/runtime/utils/presentation-data.ts",

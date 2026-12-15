@@ -18,6 +18,14 @@
         "description": "The example replaces your deck. You will not be able to get it back.",
         "cancel": "Cancel"
       },
+      "image": {
+        "notAdded": "The image “{name}” was not added",
+        "storage": "This browser did not save it: it blocks the data of this site, or it has run out of space.",
+        "tooMany": "A deck holds at most {images} images.",
+        "tooLarge": "With it, the deck and its images would weigh more than {megabytes}\u00a0MB.",
+        "reader": "This tab became read-only while the image was being added.",
+        "replaced": "The deck was replaced while the image was being added."
+      },
       "otherTab": "You are editing this deck in another tab. This one is read-only.",
       "writeHere": "Write in this tab",
       "blocked": "This browser blocks this site from saving data. Copy the text before you close or reload the tab.",

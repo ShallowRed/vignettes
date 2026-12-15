@@ -1,4 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test'
+import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -7,6 +8,7 @@ import { chromium, expect, test } from '@playwright/test'
 import { pictogramNames } from '@vignettes/core/deck-assets'
 import { SPEAKER_VIEW_SCRIPT_HASHES } from '@vignettes/core/render'
 import { DECK_HIGHLIGHT } from '@vignettes/nuxt/build/highlight'
+import { dragFile } from '../fixtures/file-drag.ts'
 import { slideDisplays, slideStyles } from '../fixtures/slide-styles.ts'
 import { interceptPageViews, umamiOfBuild } from './umami.ts'
 
@@ -70,6 +72,56 @@ async function typeAtEnd(page: Page, text: string) {
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type(text)
 }
+
+/** An image on the disk of the person. */
+interface ImageFile { name: string, mimeType: string, buffer: Buffer }
+// A PNG of one pixel, and an SVG of the repository.
+const PNG: ImageFile = { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }
+const SVG: ImageFile = { name: 'plan.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(read('../../../public/images/placeholder.svg')) }
+/** The address a deck cites an image by (`mediaName` of the core). */
+const sourceOf = ({ buffer }: ImageFile, extension: string) => `/media/${createHash('sha256').update(buffer).digest('hex').slice(0, 32)}.${extension}`
+const PNG_SOURCE = sourceOf(PNG, 'png')
+const SVG_SOURCE = sourceOf(SVG, 'svg')
+
+/** The toast that says why an image stays out of the deck. */
+const notAdded = (page: Page, name: string) => page.getByLabel(/^Notifications/).getByRole('listitem').filter({ hasText: `L'image « ${name} » n'a pas été ajoutée` })
+
+/** Picks image files in the « Insérer » menu. */
+async function chooseImages(page: Page, ...files: ImageFile[]) {
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Insérer', exact: true }).click()
+  await page.getByRole('option', { name: 'Ajouter une image' }).click()
+  await (await chooser).setFiles(files)
+}
+
+/** Brings a file into the text by a paste at the caret, or by a drop at the start of the line that holds `line`. */
+async function bringImage(page: Page, gesture: 'paste' | 'drop', { name, mimeType, buffer }: ImageFile, line = '') {
+  await source(page).evaluate((content, { gesture, name, mimeType, base64, line }) => {
+    const data = new DataTransfer()
+    data.items.add(new File([Uint8Array.from(atob(base64), char => char.charCodeAt(0))], name, { type: mimeType }))
+    const target = [...content.querySelectorAll('.cm-line')].find(element => element.textContent!.includes(line))!
+    const { left, top } = target.getBoundingClientRect()
+    const init = { bubbles: true, cancelable: true, clientX: left + 2, clientY: top + 4 }
+    target.dispatchEvent(gesture === 'paste' ? new ClipboardEvent('paste', { ...init, clipboardData: data }) : new DragEvent('drop', { ...init, dataTransfer: data }))
+  }, { gesture, name, mimeType, base64: buffer.toString('base64'), line })
+}
+
+/** The names of the images the browser keeps. */
+function keptImages(page: Page) {
+  return page.evaluate(() => new Promise<string[]>((resolve, reject) => {
+    const opening = indexedDB.open('vignettes-sandbox')
+    opening.onerror = () => reject(opening.error)
+    opening.onsuccess = () => {
+      if (!opening.result.objectStoreNames.contains('media'))
+        return resolve([])
+      const keys = opening.result.transaction('media').objectStore('media').getAllKeys()
+      keys.onsuccess = () => resolve(keys.result.map(name => `/media/${name}`).sort())
+    }
+  }))
+}
+
+/** Whether the browser draws the image of the slide on screen, from the address the page gave it. */
+const drawn = (page: Page, scheme: 'blob' | 'data') => expect(slide(page).locator(`img[src^="${scheme}:"]`)).toHaveJSProperty('complete', true)
 
 test('the sandbox opens the example deck in the language of the page, without the header of the site', async ({ page }) => {
   for (const { path, title, deck, docs, contact, subject } of [
@@ -161,7 +213,7 @@ test('a full session of the editor calls no route, no other site and breaks no r
   await expect(help).toHaveCount(0)
   await page.getByRole('button', { name: 'Insérer', exact: true }).click()
   await expect(page.getByPlaceholder('Rechercher par nom')).toBeVisible()
-  await expect(page.getByRole('option', { name: 'Téléverser une image' })).toHaveCount(0)
+  await expect(page.getByRole('option', { name: 'Ajouter une image' })).toBeVisible()
   await page.keyboard.press('Escape')
 
   // An image and a frame of another site.
@@ -246,7 +298,200 @@ test('a browser that blocks the data of the site leaves the deck writable, and t
   await expect(page.getByText('Cette présentation est enregistrée')).toHaveCount(0)
   await typeAtEnd(page, 'Une ligne de plus')
   await expect(source(page)).toContainText('Une ligne de plus')
+  await chooseImages(page, PNG)
+  await expect(notAdded(page, PNG.name)).toContainText('il bloque les données de ce site')
+  expect(await page.locator('.cm-content').textContent()).not.toContain('/media/')
+
+  // The rest of the site opens too.
+  await page.goto('/fr')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.goto('/fr/docs/writing/components')
+  await expect(page.locator('.reveal.ready').first()).toBeVisible()
+  expect(faults).toEqual([])
   await context.close()
+})
+
+test('an image picked, dropped or pasted shows on the slide, and after a reload that skips the cache', async ({ page }) => {
+  await openSandbox(page, { deck: '# Un\n\nPremier\n\n---\n\n### Deux\n\nDeuxième\n\n---\n\n### Trois\n\nTroisième\n' })
+  await page.locator('.cm-line', { hasText: 'Premier' }).click()
+  await chooseImages(page, SVG)
+  await drawn(page, 'data')
+  await bringImage(page, 'drop', PNG, 'Deuxième')
+  await expect(slide(page)).toContainText('Deuxième')
+  await drawn(page, 'blob')
+  await page.locator('.cm-line', { hasText: 'Troisième' }).click()
+  await page.keyboard.press('End')
+  await bringImage(page, 'paste', PNG)
+  await expect(slide(page)).toContainText('Troisième')
+  await drawn(page, 'blob')
+  expect((await storedDeck(page))!.match(/\/media\/[^"]+/g)).toEqual([SVG_SOURCE, PNG_SOURCE, PNG_SOURCE])
+  expect(await keptImages(page)).toEqual([PNG_SOURCE, SVG_SOURCE].sort())
+
+  for (const reload of [() => page.reload(), async () => {
+    const devtools = await page.context().newCDPSession(page)
+    const loaded = page.waitForEvent('load')
+    await devtools.send('Page.reload', { ignoreCache: true })
+    await loaded
+  }]) {
+    await reload()
+    await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+    await page.locator('.cm-line', { hasText: 'Troisième' }).click()
+    await drawn(page, 'blob')
+  }
+  expect(faults).toEqual([])
+})
+
+test('a file dropped outside the text leaves the page in place, and an image dropped on the slide goes in at the caret', async ({ page }) => {
+  await openSandbox(page, { deck: '# Un\n\nPremier\n\n---\n\n### Deux\n\nDeuxième\n' })
+  const image = fileURLToPath(new URL('../../../public/images/placeholder.svg', import.meta.url))
+  const text = fileURLToPath(new URL('../../../README.md', import.meta.url))
+  const preview = page.getByRole('group', { name: 'Diapositive' })
+  await page.locator('.cm-line', { hasText: 'Deuxième' }).click()
+  await page.keyboard.press('End')
+  await expect(slide(page)).toContainText('Deuxième')
+  await page.evaluate(() => Object.assign(globalThis, { stayed: true }))
+  const kept = await storedDeck(page)
+  for (const [zone, file] of [
+    [page.getByRole('heading', { name: 'Bac à sable' }), image],
+    [page.getByRole('button', { name: 'Mise en page' }), image],
+    [page.getByRole('button', { name: 'Plan', exact: true }), image],
+    [page.locator('.cm-lineNumbers .cm-gutterElement').nth(3), image],
+    [preview, text],
+  ] as const)
+    await (await dragFile(page, zone, file)).drop()
+  await page.getByRole('button', { name: 'Aide', exact: true }).click()
+  await (await dragFile(page, page.getByRole('dialog', { name: 'Aide' }), image)).drop()
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(500)
+  // Chromium opens in another tab a file that the page leaves to it; other browsers replace the page.
+  expect([await page.evaluate(() => 'stayed' in globalThis), page.context().pages().length]).toEqual([true, 1])
+  expect(await storedDeck(page)).toBe(kept)
+
+  const refused = await dragFile(page, preview, text)
+  await expect(preview).not.toHaveClass(/--drop\b/)
+  await refused.drop()
+  const taken = await dragFile(page, preview, image)
+  await expect(preview).toHaveClass(/--drop\b/)
+  await taken.drop()
+  await expect.poll(() => storedDeck(page)).toBe(`# Un\n\nPremier\n\n---\n\n### Deux\n\nDeuxième\n\n::Image{src="${SVG_SOURCE}" alt=""}\n::\n\n`)
+  await drawn(page, 'data')
+  expect(page.context().pages()).toHaveLength(1)
+})
+
+test('each attribute of a deck that takes an image has the address of the page', async ({ page }) => {
+  await openSandbox(page)
+  await page.locator('.cm-line', { hasText: 'huit' }).click()
+  await chooseImages(page, PNG, SVG)
+  await expect.poll(() => keptImages(page)).toHaveLength(2)
+  const asked: string[] = []
+  page.on('request', request => asked.push(new URL(request.url()).pathname))
+  await openSandbox(page, { deck: fixture('images-du-bac-a-sable').replaceAll('/images/placeholder-dark.svg', SVG_SOURCE).replaceAll('/images/placeholder.svg', PNG_SOURCE) })
+  for (const [name, [selector, ...attributes]] of Object.entries({
+    'Markdown image': ['article p > img', 'src'],
+    'Image and its preview': ['.image-figure img', 'src', 'data-preview-image'],
+    'Quote': ['.quote-avatar', 'src'],
+    'JsonTour': ['.json-tour__shot img', 'src'],
+    'StoryFrame and its preview': ['.story-frame__media img', 'src', 'data-preview-image'],
+    'media': ['.slide-media-pane img', 'src'],
+    'preview of a media': ['.slide-media-pane', 'data-preview-image'],
+    'media behind the text': ['section.layout-media-behind', 'data-background-image'],
+    'slide-background': ['section[data-background-image]:not(.layout-media-behind)', 'data-background-image'],
+    'logo of the operator': ['.slide-brand__operator', 'src'],
+  } as Record<string, [string, ...string[]]>)) {
+    for (const attribute of attributes)
+      await expect.soft(page.locator(`.reveal .slides ${selector}`), name).toHaveAttribute(attribute, name === 'media behind the text' ? /^data:image\/svg\+xml/ : /^blob:/)
+  }
+  expect(asked.filter(path => path.startsWith('/media/'))).toEqual([])
+  expect(faults).toEqual([])
+})
+
+test('the « Insérer » menu opens inside a phone screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openSandbox(page)
+  await page.getByRole('button', { name: 'Insérer', exact: true }).click()
+  await expect(page.getByPlaceholder('Rechercher par nom')).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Escape')
+  await chooseImages(page, PNG)
+  await expect.poll(() => storedDeck(page)).toContain(PNG_SOURCE)
+})
+
+test('a file dropped while the editor loads leaves the page in place', async ({ page }) => {
+  await interceptPageViews(page)
+  // The browser never answers the request of the lock, which the editor waits for.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'locks', { value: { request: () => new Promise(() => {}) } })
+  })
+  await page.goto(FRENCH, { waitUntil: 'networkidle' })
+  await (await dragFile(page, page.getByRole('status'), fileURLToPath(new URL('../../../README.md', import.meta.url)))).drop()
+  await page.waitForTimeout(500)
+  expect(page.context().pages()).toHaveLength(1)
+})
+
+test('an image the sandbox refuses leaves the text as it is, and says why', async ({ page }) => {
+  await openSandbox(page)
+  for (const [file, reason] of [
+    [{ ...PNG, name: 'photo.bmp', mimeType: 'image/bmp' }, 'Les formats d\'image acceptés sont PNG, JPG, WEBP, GIF, SVG, AVIF.'],
+    [{ ...PNG, name: 'affiche.png', buffer: Buffer.concat([PNG.buffer, Buffer.alloc(11 * 2 ** 20)]) }, 'L\'image pèse 11 Mo'],
+    [{ ...PNG, name: 'notes.png', buffer: Buffer.from('Des notes') }, 'n\'est pas une image lisible'],
+    [{ ...PNG, name: 'abimee.png', buffer: PNG.buffer.subarray(0, 40) }, 'n\'est pas une image lisible'],
+    [{ ...SVG, name: 'abimee.svg', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><g>') }, 'n\'est pas une image lisible'],
+  ] as [ImageFile, string][]) {
+    await chooseImages(page, file)
+    await expect(notAdded(page, file.name)).toContainText(reason)
+  }
+  expect([await storedDeck(page), await keptImages(page)]).toEqual([null, []])
+
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('full', 'QuotaExceededError')
+    }
+  })
+  await chooseImages(page, PNG)
+  await expect(notAdded(page, PNG.name)).toContainText('il n\'a plus assez de place')
+  expect([await storedDeck(page), await keptImages(page)]).toEqual([null, []])
+})
+
+test('the first image asks the browser once to keep the data of the site', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.storage.persisted = async () => false
+    navigator.storage.persist = async () => {
+      localStorage.setItem('asked', `${localStorage.getItem('asked') ?? ''}x`)
+      return false
+    }
+  })
+  await openSandbox(page)
+  expect(await page.evaluate(() => localStorage.getItem('asked'))).toBeNull()
+  await chooseImages(page, PNG, SVG)
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('asked'))).toBe('x')
+  await page.reload()
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  await chooseImages(page, PNG)
+  await expect.poll(async () => (await storedDeck(page))!.split(PNG_SOURCE).length).toBe(3)
+  expect(await page.evaluate(() => localStorage.getItem('asked'))).toBe('x')
+})
+
+test('an image taken out of the text comes back with Mod-z, and « Recommencer » deletes it', async ({ page }) => {
+  await openSandbox(page, { deck: '# Un\n\nPremier\n' })
+  await page.locator('.cm-line', { hasText: 'Premier' }).click()
+  await page.keyboard.press('End')
+  await chooseImages(page, PNG)
+  await drawn(page, 'blob')
+  await source(page).click()
+  // The history joins the changes made within half a second.
+  await page.waitForTimeout(600)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('Backspace')
+  await expect.poll(() => storedDeck(page)).toBe('')
+  expect(await keptImages(page)).toEqual([PNG_SOURCE])
+  await page.keyboard.press('ControlOrMeta+z')
+  await page.locator('.cm-line', { hasText: 'Premier' }).click()
+  await drawn(page, 'blob')
+
+  await menu(page).click()
+  await page.getByRole('menuitem', { name: 'Recommencer' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Recommencer' }).click()
+  await expect.poll(() => keptImages(page)).toEqual([])
+  expect(await storedDeck(page)).toBe(EXAMPLE)
 })
 
 /** Two tabs of one browser on the sandbox: the first one writes. */
@@ -295,6 +540,51 @@ test('a tab takes the writing from another, which gets it back once that tab clo
   await expect(readOnly(first)).toHaveCount(0)
   await typeAtEnd(first, 'Puis du premier.')
   expect(await storedDeck(first)).toBe(`${EXAMPLE}Du second onglet. Puis du premier.`)
+})
+
+test('a tab that reads shows the image another adds, as a slide background too, and takes none itself', async ({ context }) => {
+  const { first, second } = await openTwoTabs(context)
+  await second.evaluate(() => addEventListener('dragover', event => Object.assign(globalThis, { effect: event.dataTransfer!.dropEffect })))
+  const refused = await dragFile(second, second.locator('.cm-line', { hasText: 'Le parcours' }), fileURLToPath(new URL('../../../public/images/placeholder.svg', import.meta.url)))
+  await expect(second.locator('.cm-dropCursor')).toHaveCSS('display', 'none')
+  expect(await second.evaluate(() => (globalThis as unknown as { effect: string }).effect)).toBe('none')
+  await refused.drop()
+  await bringImage(second, 'paste', SVG)
+  await typeAtEnd(first, '\n---\n\n### Le fond\n\n')
+  await chooseImages(first, PNG)
+  await expect.poll(() => storedDeck(first)).toContain(PNG_SOURCE)
+  await typeAtEnd(first, `\n:slide-background{image="${PNG_SOURCE}"}\n`)
+  await second.locator('.cm-line', { hasText: 'Le fond' }).click()
+  await expect(slide(second)).toContainText('Le fond')
+  await expect(second.locator('.reveal .backgrounds .present .slide-background-content').last()).toHaveCSS('background-image', /^url\("blob:/)
+  expect(await keptImages(second)).toEqual([PNG_SOURCE])
+  expect(faults).toEqual([])
+})
+
+test('an image being added when another tab takes the writing stays out of the text, and says so', async ({ context }) => {
+  const { first, second } = await openTwoTabs(context)
+  // The decoding waits for the other tab.
+  await first.evaluate(() => {
+    const decode = globalThis.createImageBitmap
+    globalThis.createImageBitmap = (async (image: Blob) => {
+      await new Promise(resolve => Object.assign(globalThis, { goOn: resolve }))
+      return decode(image)
+    }) as typeof createImageBitmap
+  })
+  await chooseImages(first, PNG)
+  await first.waitForFunction(() => 'goOn' in globalThis)
+  await second.getByRole('button', { name: 'Écrire dans cet onglet' }).click()
+  await expect(readOnly(first)).toBeVisible()
+  await chooseImages(second, SVG)
+  await expect.poll(() => storedDeck(second)).toContain(SVG_SOURCE)
+  await first.evaluate(() => (globalThis as unknown as { goOn: () => void }).goOn())
+  await expect(notAdded(first, PNG.name)).toContainText('lecture seule')
+  const deck = await storedDeck(second)
+  expect(deck).not.toContain(PNG_SOURCE)
+  expect(await keptImages(second)).toContain(SVG_SOURCE)
+  // The tab that lost the writing shows the image of the other.
+  await first.locator('.cm-line', { hasText: SVG_SOURCE }).click()
+  await drawn(first, 'data')
 })
 
 test('a text the browser refused stays on screen when another tab writes, and Mod-z brings it back after this tab takes over', async ({ context }) => {
