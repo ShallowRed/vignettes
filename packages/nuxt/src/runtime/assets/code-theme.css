@@ -1,40 +1,46 @@
 /**
  * The code theme of a deck. `RevealPresentation` sets the `--code-*` variables
  * and the two classes on the deck root. A role without a variable keeps the
- * color of the highlight theme (`mdc.highlight.theme`).
+ * color of the highlight theme of the decks (`DECK_CODE_THEME`).
  */
 
-.reveal--code-theme pre.shiki span[style] {
-  color: var(--code-text, var(--shiki-default));
-}
+/* A host page colors `.shiki span` for its own code, Docus with an unlayered
+ * `!important` declaration in dark mode. An `!important` declaration in a layer
+ * wins over it, and over the neutral rule of `host-isolation.css`, which is in
+ * this layer with a lower specificity. */
+@layer vignettes {
+  .reveal--code-theme pre.shiki span[style] {
+    color: var(--code-text, var(--shiki-default)) !important;
+  }
 
-.reveal--code-theme pre.shiki span.code-key {
-  color: var(--code-key, var(--shiki-default));
-  font-weight: var(--code-key-weight, inherit);
-}
+  .reveal--code-theme pre.shiki span.code-key {
+    color: var(--code-key, var(--shiki-default)) !important;
+    font-weight: var(--code-key-weight, inherit) !important;
+  }
 
-.reveal--code-theme pre.shiki span.code-string {
-  color: var(--code-string, var(--shiki-default));
-}
+  .reveal--code-theme pre.shiki span.code-string {
+    color: var(--code-string, var(--shiki-default)) !important;
+  }
 
-.reveal--code-theme pre.shiki span.code-literal {
-  color: var(--code-literal, var(--shiki-default));
-}
+  .reveal--code-theme pre.shiki span.code-literal {
+    color: var(--code-literal, var(--shiki-default)) !important;
+  }
 
-.reveal--code-theme pre.shiki span.code-keyword {
-  color: var(--code-keyword, var(--shiki-default));
-}
+  .reveal--code-theme pre.shiki span.code-keyword {
+    color: var(--code-keyword, var(--shiki-default)) !important;
+  }
 
-.reveal--code-theme pre.shiki span.code-function {
-  color: var(--code-function, var(--shiki-default));
-}
+  .reveal--code-theme pre.shiki span.code-function {
+    color: var(--code-function, var(--shiki-default)) !important;
+  }
 
-.reveal--code-theme pre.shiki span.code-comment {
-  color: var(--code-comment, var(--shiki-default));
-}
+  .reveal--code-theme pre.shiki span.code-comment {
+    color: var(--code-comment, var(--shiki-default)) !important;
+  }
 
-.reveal--code-theme pre.shiki span.code-punctuation {
-  color: var(--code-punctuation, var(--shiki-default));
+  .reveal--code-theme pre.shiki span.code-punctuation {
+    color: var(--code-punctuation, var(--shiki-default)) !important;
+  }
 }
 
 /* Set when the code theme names a background. */

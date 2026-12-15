@@ -1,0 +1,49 @@
+/**
+ * Keeps the rules of the host page off the slides of a deck, so that a deck
+ * looks the same in the studio, its editor and the documentation site.
+ */
+
+/* A host resets every element of its page in the `base` layer: the Tailwind
+ * preflight that Nuxt UI sets on the documentation site, the one the studio
+ * scopes to `.tailwind-app`. Within a deck, each property rolls back to the
+ * layers before `base`: the unlayered styles of Reveal, of the theme and of the
+ * components apply, then those of the browser, from the user-agent origin, for a
+ * property that none of them sets. The doubled class outweighs a reset scoped
+ * to a class of the host page, such as `.tailwind-app h1`. */
+@layer base {
+  .reveal.reveal :where(*),
+  .reveal.reveal :where(*)::before,
+  .reveal.reveal :where(*)::after {
+    all: revert-layer;
+  }
+}
+
+/* A host page styles its own code blocks through `.shiki span`: MDC writes
+ * these rules for the code of a documentation page, and Docus adds unlayered
+ * `!important` declarations in dark mode. An `!important` declaration in a layer
+ * wins over them: a token of a deck, on which Shiki writes a `style`, inherits
+ * its style, and takes its color and its weight from `code-theme.css`. */
+@layer vignettes {
+  .reveal .shiki span[style] {
+    color: inherit !important;
+    background: none !important;
+    font-style: inherit !important;
+    font-weight: inherit !important;
+    text-decoration: none !important;
+  }
+
+  /* A line, or a word that a component wraps inside a token, has no `style`. The
+   * rules of the host page read these variables, which the word inherits from
+   * its token: with these values, the word keeps the color and the style of its
+   * token. */
+  .reveal .shiki span:not([style]) {
+    --shiki-light: currentcolor;
+    --shiki-light-font-style: initial;
+    --shiki-light-font-weight: initial;
+    --shiki-light-text-decoration: initial;
+    --shiki-dark: currentcolor;
+    --shiki-dark-font-style: initial;
+    --shiki-dark-font-weight: initial;
+    --shiki-dark-text-decoration: initial;
+  }
+}

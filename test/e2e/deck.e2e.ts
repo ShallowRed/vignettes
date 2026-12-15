@@ -446,3 +446,97 @@ test('a Markdown image of a deck draws its address in an img element', async ({ 
     true,
   ])
 })
+
+// The properties a host page reaches through the rules it sets on every
+// element, read on each element of the fixture deck `styles-du-deck`.
+const STYLE_PROPERTIES = ['display', 'list-style-type', 'margin', 'padding', 'font-size', 'font-weight', 'line-height', 'border', 'border-bottom', 'max-width', 'color']
+const STYLED_ELEMENTS = {
+  'heading': 'h2',
+  'paragraph': 'p',
+  'link': 'p a',
+  'inline code': 'p code',
+  'bulleted list': 'ul',
+  'bulleted item': 'ul > li',
+  'numbered list': 'ol',
+  'numbered item': 'ol > li',
+  'image': 'img',
+  'table': 'table',
+  'header cell': 'th',
+  'cell': 'td',
+  'code block': 'pre',
+  'code': 'pre code',
+  'code line': 'pre .line',
+}
+
+function slideStyles(page: Page) {
+  return page.locator('.reveal').evaluate(async (reveal, { properties, elements }) => {
+    // The arrow of Reveal changes color over a transition. Its bounce, a CSS
+    // animation, lasts longer than a test.
+    const transitions = reveal.querySelector('.controls .navigate-right')!.getAnimations().filter(animation => animation instanceof CSSTransition)
+    await Promise.all(transitions.map(transition => transition.finished))
+    const read = (element: Element | null) => element && Object.fromEntries(properties.map(property => [property, getComputedStyle(element).getPropertyValue(property)]))
+    const slide = reveal.querySelector('.slides section.present')!
+    const styles = {
+      ...Object.fromEntries(Object.entries(elements).map(([name, selector]) => [name, read(slide.querySelector(selector))])),
+      'code tokens': [...slide.querySelectorAll('pre .line span')].map(token => ({ token: token.textContent, ...read(token) })),
+      'command': read(reveal.querySelector('.controls .navigate-right')),
+    }
+    return `${JSON.stringify(styles, null, 2)}\n`
+  }, { properties: STYLE_PROPERTIES, elements: STYLED_ELEMENTS })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`in ${colorScheme} mode, a slide takes the computed styles of the deck page`, () => {
+    test.use({ colorScheme })
+
+    test('on the deck page', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
+      await page.goto(`${STUDIO}/slides/styles-du-deck#/1`)
+      await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+      expect(await slideStyles(page)).toMatchSnapshot('deck-styles.txt')
+    })
+
+    test('in the preview of the editor', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
+      await openEditor(page, '/edit/styles-du-deck?solo')
+      await page.locator('.cm-line', { hasText: 'Un paragraphe avec' }).click()
+      await expect(page.locator('.reveal .slides section.present table')).toBeVisible()
+      expect(await slideStyles(page)).toMatchSnapshot('deck-styles.txt')
+    })
+  })
+}
+
+// The rules that the documentation site sets on its own code blocks: those of
+// MDC in light mode, those of Docus in dark mode.
+const HOST_CODE_RULES = `
+  html.light .shiki span { color: var(--shiki-light); background: var(--shiki-light-bg); font-style: var(--shiki-light-font-style); font-weight: var(--shiki-light-font-weight); text-decoration: var(--shiki-light-text-decoration); }
+  html.dark .shiki span { color: var(--shiki-dark) !important; background-color: var(--shiki-dark-bg) !important; font-style: var(--shiki-dark-font-style) !important; font-weight: var(--shiki-dark-font-weight) !important; text-decoration: var(--shiki-dark-text-decoration) !important; }
+`
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`under the code rules of the documentation site in ${colorScheme} mode`, () => {
+    test.use({ colorScheme })
+
+    test('the current line and the marked words of a JsonTour keep their styles', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
+      await page.goto(`${STUDIO}/slides/styles-du-deck#/2`)
+      await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+      // Each host rule applies under the class of its color scheme.
+      await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${colorScheme}\\b`))
+      await page.keyboard.press('ArrowRight')
+      const line = page.locator('.json-tour__line--on')
+      await expect(line).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.08)')
+
+      const styles = () => line.evaluate(element => [element, ...element.querySelectorAll('.code-mark, .code-underline')].map((span) => {
+        const { color, backgroundColor, fontStyle, fontWeight, textDecorationLine } = getComputedStyle(span)
+        return { text: span.textContent, color, backgroundColor, fontStyle, fontWeight, textDecorationLine }
+      }))
+      const before = await styles()
+      expect(before.slice(1).map(({ text }) => text)).toEqual(['gras', 'italique', 'example'])
+      await page.addStyleTag({ content: HOST_CODE_RULES })
+      // The background of a line changes over a transition.
+      await line.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)))
+      expect(await styles()).toEqual(before)
+    })
+  })
+}

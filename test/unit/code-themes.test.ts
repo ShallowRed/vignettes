@@ -95,11 +95,11 @@ describe('the stylesheet of the renderer', () => {
 
   it('colors every role from its variable', () => {
     for (const role of CODE_ROLES)
-      expect(sheet).toContain(`.reveal--code-theme pre.shiki span.code-${role} {\n  color: var(--code-${role}, var(--shiki-default));`)
+      expect(sheet).toContain(`.reveal--code-theme pre.shiki span.code-${role} {\n    color: var(--code-${role}, var(--shiki-default)) !important;`)
   })
 
   it('applies only to a deck that declares a code theme', () => {
-    expect(sheet).not.toMatch(/^\.reveal pre/m)
+    expect(sheet).not.toMatch(/^\s*\.reveal pre/m)
   })
 })
 

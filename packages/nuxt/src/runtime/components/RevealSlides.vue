@@ -9,6 +9,7 @@ import { useSlideIds } from '../composables/useSlideIds.ts'
 import { DECK_METADATA } from '../config/injection-keys.ts'
 import { proseComponents } from '../utils/prose-components.ts'
 import { getSlideClasses, knownComponentNames, resolveSlideBackground, slideKeys } from '../utils/slide-rendering.ts'
+import '../assets/host-isolation.css'
 
 const props = defineProps<{ presentationData: PresentationData }>()
 

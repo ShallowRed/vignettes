@@ -34,6 +34,12 @@ function server({ port, loopback, database }: { port: number, loopback: string, 
 export default defineConfig({
   testDir: 'test/e2e',
   testMatch: '*.e2e.ts',
+  // A text snapshot holds what several tests compare, whatever their file.
+  snapshotPathTemplate: '{testDir}/__snapshots__/{arg}{ext}',
+  expect: {
+    // The default of Playwright, which `snapshotPathTemplate` would otherwise replace.
+    toMatchAriaSnapshot: { pathTemplate: '{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg}{ext}' },
+  },
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',

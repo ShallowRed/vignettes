@@ -483,7 +483,14 @@ onBeforeUnmount(() => {
 
 .json-tour :deep(pre .json-tour__line--on) {
   border-left-color: var(--code-active-bar, var(--accent-on-contrast));
-  background: var(--code-active-background, rgb(255 255 255 / 8%));
   opacity: 1;
+}
+
+/* Docus sets an unlayered `!important` background on each `span` of a code block
+   in dark mode: an `!important` declaration in a layer wins over it. */
+@layer vignettes {
+  .json-tour :deep(pre .json-tour__line--on) {
+    background: var(--code-active-background, rgb(255 255 255 / 8%)) !important;
+  }
 }
 </style>
