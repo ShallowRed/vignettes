@@ -18,6 +18,20 @@ test('the server-rendered page links the Reveal styles and the theme', async ({ 
   expect(css.some(sheet => sheet.includes('.reveal .slides'))).toBe(true)
 })
 
+test('the server colors the code of a deck and serves no route that colors code', async ({ request, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The answers of the server do not depend on the browser.')
+  expect(await (await request.get('/slides/composants')).text()).toContain('class="code-key"')
+  expect((await request.get('/api/_mdc/highlight?lang=json&code=1&theme=%22github-dark%22')).status()).toBe(404)
+})
+
+test('a code block whose language is the name of an inherited property keeps its text, and the next one its colors', async ({ request, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The answers of the server do not depend on the browser.')
+  const page = await (await request.get('/slides/code-langages')).text()
+  // No other fixture deck holds a `bash` block: its language loads after the two names.
+  for (const text of ['premier bloc', 'deuxième bloc', 'language-bash shiki'])
+    expect(page).toContain(text)
+})
+
 test('the build serves the iframe scaler of @vignettes/storybook', async ({ request, browserName }) => {
   test.skip(browserName !== 'chromium', 'The response does not depend on the browser.')
   const response = await request.get('/scaled-frame.js')
