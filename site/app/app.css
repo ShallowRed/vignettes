@@ -7,6 +7,9 @@
 @import "../../layers/studio/src/assets/css/themes/lasuite.css";
 @import "./landing.css";
 
+/* The classes of the editor, whose layer is outside the folder Tailwind reads. */
+@source "../../packages/editor/src";
+
 :root {
   --font-sans: var(--app-font-family);
 }
@@ -16,7 +19,7 @@
  * pages, hides such an element by an `!important` declaration of this layer,
  * which wins over the theme. A slide takes back the display of the theme kit
  * (`_slide-structure.scss`, `_media-layouts.scss`), and a stack the one Reveal
- * writes in its style. */
+ * writes in its style; `sandbox.e2e.ts` compares them to the slides of the studio. */
 @layer base {
   .reveal .slides section[hidden][style*="display: block"] {
     display: block !important;

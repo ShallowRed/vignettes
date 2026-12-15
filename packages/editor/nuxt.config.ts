@@ -2,9 +2,10 @@ import { fileURLToPath } from 'node:url'
 
 /**
  * The editor of a deck, a layer that the application of a host extends: the
- * studio mounts `DeckEditor` in its edit page. `DeckEditor` reaches no route of
- * its host: the host passes what it reads from a server through its props, and
- * receives its events through `track` (docs/decisions/0035-the-editor-reaches-no-route-of-its-host.md).
+ * studio mounts `DeckEditor` in its edit page, the documentation site in its
+ * sandbox. `DeckEditor` reaches no route of its host: the host passes what it
+ * reads from a server through its props, and receives its events through `track`
+ * (docs/decisions/0035-the-editor-reaches-no-route-of-its-host.md).
  *
  * The host installs `@nuxtjs/i18n` and `@nuxt/ui`. The layer registers its
  * messages as a module does, and the host merges them with its own: Nuxt would

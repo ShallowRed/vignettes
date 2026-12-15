@@ -2,6 +2,8 @@
 title: "Styles du deck"
 status: public
 lang: fr
+syntax:
+  split: heading
 ---
 
 # Styles du deck

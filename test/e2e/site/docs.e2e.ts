@@ -1,25 +1,12 @@
-import type { Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import process from 'node:process'
+import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { slideStyles } from '../fixtures/slide-styles.ts'
+import { interceptPageViews, umamiOfBuild } from './umami.ts'
 
 // The generated pages of the documentation, on which Nuxt Security writes
 // nothing: they load, search and draw their decks without a console error.
-
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' }
-
-interface PageView { address: string, website: string, url: string }
-
-/** Keeps the page views of the site away from the Umami service the build names, and lists them. */
-async function interceptPageViews(page: Page): Promise<PageView[]> {
-  const sent: PageView[] = []
-  await page.route('**/api/send', (route) => {
-    const request = route.request()
-    if (request.method() === 'POST')
-      sent.push({ address: request.url(), website: request.postDataJSON().payload.website, url: request.postDataJSON().payload.url })
-    return route.fulfill({ status: 200, headers: CORS, json: {} })
-  })
-  return sent
-}
 
 const PAGES = [
   { path: '/fr', decks: true, search: 'Rechercher', query: 'tableau', dark: 'Passer en mode sombre' },
@@ -52,16 +39,42 @@ for (const { path, decks, search, query, dark } of PAGES) {
   })
 }
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`in ${colorScheme} mode`, () => {
+    test.use({ colorScheme })
+
+    test('a deck of a documentation page takes the computed styles of the deck page', async ({ page }) => {
+      const fixture = readFileSync(fileURLToPath(new URL('../fixtures/decks/styles-du-deck.md', import.meta.url)), 'utf8')
+      await interceptPageViews(page)
+      // The page shows the fixture deck in place of its first example, whose text its payload holds.
+      await page.route('**/fr/docs/writing/components/_payload.json*', async (route) => {
+        const response = await route.fetch()
+        const payload = (await response.json() as unknown[]).map(value => typeof value === 'string' && value.startsWith('### ') && value.includes('::Quote{') ? fixture : value)
+        await route.fulfill({ response, json: payload })
+      })
+      await page.goto('/fr/docs/writing/components')
+      await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${colorScheme}\\b`))
+      const deck = page.locator('.reveal').first()
+      const slide = deck.locator('.slides section.present')
+      // The deck draws its first slide again when its page has parsed it, and drops an earlier move.
+      await expect(async () => {
+        if (await slide.locator('h1').count())
+          await deck.locator('.controls .navigate-right').click()
+        await expect(slide.locator('table')).toBeVisible({ timeout: 500 })
+      }).toPass()
+      // The arrow takes another color under the pointer.
+      await page.mouse.move(0, 0)
+      expect(await slideStyles(deck)).toMatchSnapshot('deck-styles.txt')
+    })
+  })
+}
+
 test('a page sends its page view to the Umami service of the build, and none to a build without one', async ({ page }) => {
   const sent = await interceptPageViews(page)
   await page.goto('/en/docs/privacy')
   await expect(page.getByRole('banner').getByRole('button', { name: 'Switch to dark mode' })).toBeVisible()
   await page.waitForLoadState('networkidle')
-  const { host, websiteId } = await page.evaluate(() => {
-    const root = document.querySelector('#__nuxt') as unknown as { __vue_app__: { $nuxt: { $config: { public: { umami: { host: string, websiteId: string } } } } } }
-    const { host, websiteId } = root.__vue_app__.$nuxt.$config.public.umami
-    return { host, websiteId }
-  })
+  const { host, websiteId } = await umamiOfBuild(page)
   if (process.env.GITHUB_EVENT_NAME === 'pull_request')
     expect({ host, websiteId }).toEqual({ host: 'https://stats.test', websiteId: 'e2e-site' })
   expect(sent).toEqual(host && websiteId

@@ -1,12 +1,9 @@
 <script setup lang="ts">
+import { PICTOGRAMS } from '#build/pictograms'
+
 // `::pictogram-list` shows the pictograms the studio serves under
 // `/pictograms`, each with the name a `Step` takes in `picto`.
-const files = Object.keys(import.meta.glob('../../../../public/pictograms/**/*.svg'))
-
-const names = files
-  .map(file => file.replace(/^.*\/pictograms\//, '').replace(/\.svg$/, ''))
-  .sort()
-  .map(name => ({ name, folder: name.split('/')[0], file: name.split('/')[1] }))
+const names = PICTOGRAMS.map(name => ({ name, folder: name.split('/')[0], file: name.split('/')[1] }))
 </script>
 
 <template>

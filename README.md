@@ -163,6 +163,7 @@ On Scalingo, the Node.js buildpack builds the app from the repository and the `P
 mise run check        # lint, types and tests, what the CI checks
 mise run test         # vitest: unit and golden tests
 mise run test:e2e     # playwright: the production build renders a fixture deck
+mise run test:e2e:site # playwright: the generated site, its documentation and its sandbox
 mise run lint         # eslint
 mise run build        # themes, then Nuxt
 ```

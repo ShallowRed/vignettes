@@ -184,7 +184,7 @@ const PPTX_WRITER_MESSAGE = '@vignettes/pptx writes a PPTX from the slides of a 
 
 // The archive of a deck runs in the browser and in Node, and reaches no resource itself.
 const ARCHIVE_MESSAGE = '@vignettes/archive reads and writes the zip of a deck: it imports @vignettes/core and fflate. Reading the file and the download belong to the command line and the studio.'
-const EDITOR_WITHOUT_SERVER_MESSAGE = 'The editor (packages/editor) reaches no route of its host: its host page passes what it reads from a server as a prop of DeckEditor (layers/studio/src/pages/edit/[slug].vue).'
+const EDITOR_WITHOUT_SERVER_MESSAGE = 'The editor (packages/editor) reaches no route of its host: its host page passes what it reads from a server as a prop of DeckEditor (layers/studio/src/pages/edit/[slug].vue, site/app/pages/bac-a-sable/index.vue).'
 // The Nuxt composables are auto-imported: a call without an import reads a global
 // name, and an explicit import comes from `#imports`, `#app` or `nuxt/app`.
 const EDITOR_SERVER_CALLS = ['fetch', '$fetch', 'useFetch', 'useLazyFetch', 'useRequestFetch', 'useAsyncData', 'useLazyAsyncData', 'useQuery', 'useMutation', 'useCookie', 'useRuntimeConfig', 'useRequestEvent', 'WebSocket', 'EventSource', 'XMLHttpRequest']

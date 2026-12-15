@@ -18,7 +18,7 @@ A Nuxt 4 application that turns MDC markdown into reveal.js slides. Ports and ad
 ## Directory Structure
 The repository holds three kinds of code. `packages/` holds the units that know nothing about this instance. Most are published: the deck core, the Nuxt render module, the three extension modules, the themes and the orthotypography. The editor of a deck and the archive of a deck are private packages of the repository, not published to npm. `layers/studio/` is the application a tenant extends: catalog, access, accounts, edit page, collaboration, trash, acceptance kit, with its own `src/`, `server/` and `shared/`. The repository root is one such tenant: it extends the layer, installs the modules, and adds its themes, its brand component and its deployment.
 
-`site/` holds the site of the project, its home page and its documentation under `/docs`: a Docus application, generated as static files, that installs the render module and its three extension modules so its pages show live decks.
+`site/` holds the site of the project, its home page, its documentation under `/docs` and its sandbox, where a person writes a deck without an account: a Docus application, generated as static files, that installs the render module and its three extension modules so its pages show live decks, and extends the layer of the editor for the sandbox.
 
 Inside the layer, files import each other by relative path, since `~` resolves to the application's source directory and never to a layer's. The layer redeclares `#shared` so it keeps pointing at the domain it carries.
 
@@ -33,7 +33,7 @@ packages/
   freeze/        the static bundle of one deck, and the build toggles it reads
   pptx/          the PowerPoint file of a deck, with editable text
   archive/       the zip archive of a deck and its images, read and written through fflate
-  editor/        the editor of a deck, a Nuxt layer that the studio extends: CodeMirror source, panels, problems, preview
+  editor/        the editor of a deck, a Nuxt layer that the studio and the site extend: CodeMirror source, panels, problems, preview
   cli/           the command line `vignettes`, built into one file with the packages it reads
   vignettes/     the package that `npx vignettes` runs: it depends on @vignettes/cli
   theme-kit/     engine CSS: semantic tokens, Reveal patches, layouts, scale presets
@@ -46,7 +46,7 @@ layers/studio/
 
 themes/          this instance's themes, compiled to public/themes/
 presentations/   this instance's content space, ignored by git: deck stubs, registry.yml, projects.yml
-site/            the home page and the documentation of the project, a Docus application
+site/            the home page, the documentation and the sandbox of the project, a Docus application
 scripts/         content and build commands, run through mise
 test/            unit and golden suites
 ```

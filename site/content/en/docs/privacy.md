@@ -10,4 +10,4 @@ This measure sets no cookie, serves only to know the traffic of the site and fol
 
 The site sets one cookie, `i18n_redirected`, which keeps the language of the site you read last, so that the address `vignettes.io` opens in that language. It is kept for one year.
 
-For any question about your data, write to [contact@vignettes.io](mailto:contact@vignettes.io).
+For any question about your data, write to %contact%.

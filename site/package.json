@@ -11,6 +11,7 @@
   "dependencies": {
     "@nuxtjs/i18n": "catalog:",
     "@vignettes/core": "workspace:*",
+    "@vignettes/editor": "workspace:*",
     "@vignettes/nuxt": "workspace:*",
     "@vignettes/schemas": "workspace:*",
     "@vignettes/storybook": "workspace:*",

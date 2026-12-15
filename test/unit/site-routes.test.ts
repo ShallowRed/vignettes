@@ -4,6 +4,7 @@ import { buildNuxt, loadNuxt } from 'nuxt/kit'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { locales } from '../../site/locales.ts'
+import { redirects } from '../../site/redirects.ts'
 
 const SITE = fileURLToPath(new URL('../../site', import.meta.url))
 
@@ -41,5 +42,10 @@ describe('the routes of the documentation site', () => {
       expect(resolve(`/${code}/docs`), code).toMatch(/^lang-slug___/)
       expect(resolve(`/${code}/docs/writing/syntax`), code).toMatch(/^lang-slug___/)
     }
+  })
+  it('give the sandbox its address in each language', () => {
+    expect(resolve('/fr/bac-a-sable')).toBe('bac-a-sable___fr')
+    expect(resolve('/en/playground')).toBe('bac-a-sable___en')
+    expect(redirects['/bac-a-sable']).toBe('/fr/bac-a-sable')
   })
 })

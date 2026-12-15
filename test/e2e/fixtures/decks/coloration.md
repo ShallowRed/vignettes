@@ -2,6 +2,8 @@
 title: "Coloration"
 status: public
 lang: fr
+syntax:
+  split: heading
 ---
 
 # Coloration

@@ -4,7 +4,7 @@ import type { ComponentAttribute, SymbolKind } from '@vignettes/core/deck'
 import type { HasMessage, Translate } from '../config/editor-reference'
 import type { ComponentAtCursor } from './editor-properties'
 import { insertCompletionText, pickedCompletion } from '@codemirror/autocomplete'
-import { addCollection, buildIcon, loadIcon } from '@iconify/vue'
+import { _api, addCollection, buildIcon, loadIcon } from '@iconify/vue'
 import { attributedDirective, attributeNamed, normalizeIconName, splitFrontmatter, valueMentions } from '@vignettes/core/deck'
 import { deckThemeName, iconCollection, themeIconCollections, themeLineage } from '@vignettes/core/theme'
 import { SYMBOL_WORDS } from '../config/symbol-words'
@@ -76,6 +76,15 @@ export function loadIconDrawings(): Promise<void> {
     throw error
   })
   return drawings
+}
+
+/**
+ * Keeps the icons of the page to those in its memory, for a host without an icon
+ * server: an icon outside them draws nothing, and the page asks no other site
+ * for it. `@nuxt/icon` does the same for its `none` provider.
+ */
+export function drawIconsFromMemory(): void {
+  _api.setFetch(async () => new Response(null, { status: 404 }))
 }
 
 /**

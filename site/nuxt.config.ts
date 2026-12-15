@@ -1,20 +1,51 @@
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { SPEAKER_VIEW_SCRIPT_HASHES } from '@vignettes/core/render'
 import { DECK_HIGHLIGHT, DECK_HIGHLIGHT_ALIAS } from '@vignettes/nuxt/build/highlight'
 import { UI_FONT_FAMILIES } from '../layers/studio/src/utils/ui-themes'
 import { COMPONENT_BLOCK, COMPONENT_REFERENCE_FR } from './component-reference'
+import { contactEmail } from './contact'
 import headingId from './heading-id'
 import { defaultLocale, locales } from './locales'
 import { redirects } from './redirects'
 import { referenceFolder, references } from './references'
 
+// The Umami service of the build, which `checks.yml` sets: a page of the sandbox
+// reaches its origin, which its policy names.
+const umamiHost = process.env.NUXT_PUBLIC_UMAMI_HOST ?? ''
+
+/**
+ * The policy of the pages of the sandbox, which show a deck anyone may have
+ * written: the scripts of the site and its inline ones, whose hashes
+ * `ssg.hashScripts` adds, and requests to the site and to Umami alone. The speaker
+ * view inherits it, and Reveal writes its inline script there. The highlighter
+ * and the search compile WebAssembly, and zod tries `new Function`, as in the
+ * studio (`pagePolicy` of `layers/studio/server/utils/security-headers.ts`). The
+ * images and the frames of a deck come from any site.
+ */
+const SANDBOX_POLICY = {
+  'script-src': ['\'self\'', ...Object.values(SPEAKER_VIEW_SCRIPT_HASHES).map(hash => `'${hash}'` as const), '\'wasm-unsafe-eval\'' as const, '\'unsafe-eval\'' as const],
+  'connect-src': ['\'self\'', 'blob:', ...(umamiHost ? [new URL(umamiHost).origin] : [])],
+  'worker-src': ['\'self\'', 'blob:'],
+  'base-uri': ['\'none\''],
+  'object-src': ['\'none\''],
+}
+
+/** The address of the sandbox in each language, which `app/pages/bac-a-sable` declares. */
+const SANDBOX_PAGES = ['/fr/bac-a-sable', '/en/playground']
+const SANDBOX_RULE = { security: { headers: { contentSecurityPolicy: SANDBOX_POLICY } } }
+
 // The documentation site: a Docus application that installs the render module
 // and its three extension modules, so the pages show live decks, in the
-// languages of `locales.ts`.
+// languages of `locales.ts`, and the sandbox mounts the editor of the studio.
 //
 // `themes` links to the themes of the repository: the render module compiles
 // the themes of `<rootDir>/themes` and has no option for another directory.
 export default defineNuxtConfig({
-  extends: ['docus'],
+  extends: ['docus', '../packages/editor'],
+
+  // Nuxt would take the `srcDir` of the editor layer for the site too.
+  srcDir: 'app/',
 
   modules: ['@nuxt/fonts', '@nuxtjs/i18n', 'nuxt-security', '@vignettes/nuxt', '@vignettes/charts', '@vignettes/schemas', '@vignettes/storybook'],
 
@@ -30,6 +61,8 @@ export default defineNuxtConfig({
   // The messages of `i18n/locales` add the texts of the site to those of Docus.
   i18n: {
     defaultLocale,
+    // The pages of `app/pages` name their path in each language in their meta.
+    customRoutes: 'meta',
     locales: locales.map(locale => ({ ...locale, file: `${locale.code}.json` })),
     detectBrowserLanguage: {
       useCookie: true,
@@ -50,7 +83,7 @@ export default defineNuxtConfig({
       uiTrials: false,
       // The Umami service of the site, off while empty: `checks.yml` sets it.
       umami: {
-        host: '',
+        host: umamiHost,
         websiteId: '',
       },
     },
@@ -86,7 +119,17 @@ export default defineNuxtConfig({
     highlight: DECK_HIGHLIGHT,
   },
 
-  routeRules: Object.fromEntries(Object.entries(redirects).map(([from, to]) => [from, { redirect: { to, statusCode: 301 } }])),
+  routeRules: {
+    ...Object.fromEntries(Object.entries(redirects).map(([from, to]) => [from, { redirect: { to, statusCode: 301 as const } }])),
+    ...Object.fromEntries(SANDBOX_PAGES.map(page => [`${page}/**`, SANDBOX_RULE])),
+  },
+
+  // The icons the editor names in `.ts` files, which the scan of @nuxt/icon leaves out.
+  icon: {
+    clientBundle: {
+      icons: ['lucide:arrow-down-to-line', 'lucide:arrow-up-to-line', 'lucide:clipboard-check', 'lucide:columns-2', 'lucide:copy', 'lucide:globe', 'lucide:highlighter', 'lucide:image', 'lucide:layout-panel-left', 'lucide:link', 'lucide:list-start', 'lucide:network', 'lucide:notebook-pen', 'lucide:presentation', 'lucide:quote', 'lucide:shapes', 'lucide:smile', 'lucide:triangle-alert', 'lucide:type', 'lucide:wallpaper', 'lucide:workflow'],
+    },
+  },
 
   // Nuxt Security writes its headers and runs its middlewares on every page by
   // default. The documentation pages keep their own scripts and take none of
@@ -116,7 +159,8 @@ export default defineNuxtConfig({
 
   nitro: {
     prerender: {
-      routes: Object.keys(redirects),
+      // The crawler follows the links of the pages; none leads to these.
+      routes: [...Object.keys(redirects), ...SANDBOX_PAGES],
     },
     // The pictograms of `Scheme` steps and the images of the example deck, served as the studio serves them.
     publicAssets: [
@@ -126,10 +170,14 @@ export default defineNuxtConfig({
   },
 
   hooks: {
+    // `%contact%` in a page stands for the address of the site, written as a link
+    // before the parse: the Markdown that the site serves to agents gives it too.
+    //
     // The README of a package of components gives the reference of each one in
     // English between `<!-- component: Name -->` and `<!-- /component -->`:
     // the French site publishes the French reference of `component-reference.ts` there.
     'content:file:beforeParse': ({ file, collection }) => {
+      file.body = file.body.replaceAll('%contact%', `[${contactEmail}](mailto:${contactEmail})`)
       if (collection.name !== 'docs_fr')
         return
       file.body = file.body.replace(COMPONENT_BLOCK, (_, name: string) => {

@@ -846,6 +846,9 @@ importers:
       '@vignettes/core':
         specifier: workspace:*
         version: link:../packages/core
+      '@vignettes/editor':
+        specifier: workspace:*
+        version: link:../packages/editor
       '@vignettes/nuxt':
         specifier: workspace:*
         version: link:../packages/nuxt

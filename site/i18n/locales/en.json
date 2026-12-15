@@ -4,6 +4,26 @@
     "uiTheme": "Interface theme",
     "license": "MIT license",
     "privacy": "Privacy",
+    "sandbox": {
+      "title": "Playground",
+      "description": "Write a deck without an account, and see each slide as you type.",
+      "home": "Vignettes home page",
+      "kept": "This deck is saved in this browser.",
+      "menu": "Menu",
+      "restart": "Start over",
+      "contact": "Write to us",
+      "contactSubject": "Vignettes: message from the playground",
+      "replace": {
+        "title": "Bring back the example?",
+        "description": "The example replaces your deck. You will not be able to get it back.",
+        "cancel": "Cancel"
+      },
+      "otherTab": "You are editing this deck in another tab. This one is read-only.",
+      "writeHere": "Write in this tab",
+      "blocked": "This browser blocks this site from saving data. Copy the text before you close or reload the tab.",
+      "unsaved": "This browser did not save your last changes. Copy the text before you close the tab.",
+      "refused": "This browser did not save this text, and another tab took the deck over. Copy it before you write here: the saved text will replace it."
+    },
     "landing": {
       "pause": "Pause the animations",
       "play": "Play the animations",

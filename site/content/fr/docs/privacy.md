@@ -10,4 +10,4 @@ Cette mesure ne dépose aucun cookie, sert seulement à connaître la fréquenta
 
 Le site dépose un seul cookie, `i18n_redirected`, qui garde la langue du site que vous avez lue en dernier, pour que l'adresse `vignettes.io` s'ouvre dans cette langue. Il est conservé un an.
 
-Pour toute question sur vos données, écrivez à [contact@vignettes.io](mailto:contact@vignettes.io).
+Pour toute question sur vos données, écrivez à %contact%.

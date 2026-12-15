@@ -4,6 +4,26 @@
     "uiTheme": "Thème d'interface",
     "license": "licence MIT",
     "privacy": "Confidentialité",
+    "sandbox": {
+      "title": "Bac à sable",
+      "description": "Écrivez une présentation sans compte, et voyez chaque diapositive pendant que vous tapez.",
+      "home": "Accueil de Vignettes",
+      "kept": "Cette présentation est enregistrée dans ce navigateur.",
+      "menu": "Menu",
+      "restart": "Recommencer",
+      "contact": "Nous écrire",
+      "contactSubject": "Vignettes : message depuis le bac à sable",
+      "replace": {
+        "title": "Remettre l'exemple ?",
+        "description": "L'exemple remplace votre présentation. Vous ne pourrez pas la retrouver.",
+        "cancel": "Annuler"
+      },
+      "otherTab": "Vous modifiez cette présentation dans un autre onglet. Celui-ci est en lecture seule.",
+      "writeHere": "Écrire dans cet onglet",
+      "blocked": "Ce navigateur bloque l'enregistrement des données de ce site. Copiez le texte avant de fermer ou de recharger l'onglet.",
+      "unsaved": "Ce navigateur n'a pas enregistré vos dernières modifications. Copiez le texte avant de fermer l'onglet.",
+      "refused": "Ce navigateur n'a pas enregistré ce texte, et un autre onglet a repris la présentation. Copiez-le avant d'écrire ici : le texte enregistré le remplacera."
+    },
     "landing": {
       "pause": "Mettre les animations en pause",
       "play": "Relancer les animations",
