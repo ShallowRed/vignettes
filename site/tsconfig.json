@@ -1,0 +1,7 @@
+{
+  "extends": "./.nuxt/tsconfig.json",
+  "compilerOptions": {
+    // The sources of `packages/` name their imports with the `.ts` extension, as in the root configuration.
+    "allowImportingTsExtensions": true
+  }
+}

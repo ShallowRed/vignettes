@@ -26,6 +26,19 @@ index bd5d1ff1d33f95df51f0b635bdd4204ef6e0b5d7..e04e0ff79bf0d7ec24bf58214fc7caa3
    >
      <svg
        xmlns="http://www.w3.org/2000/svg"
+diff --git a/modules/config.ts b/modules/config.ts
+index fcafb06d960e7a6ac527f9c92fa6774651556646..f7f442d1797f0cf9fb4ee88fd946545f4500a219 100644
+--- a/modules/config.ts
++++ b/modules/config.ts
+@@ -173,7 +173,7 @@ export default defineNuxtModule({
+       typedNuxtOptions.i18n = {
+         ...i18nOptions,
+         locales: normalizedLocales,
+-        defaultLocale: i18nOptions.defaultLocale && normalizeLocale(i18nOptions.defaultLocale),
++        defaultLocale: i18nOptions.defaultLocale && normalizeLocale(i18nOptions.defaultLocale) as typeof i18nOptions.defaultLocale,
+         strategy: 'prefix',
+       }
+ 
 diff --git a/modules/routing.ts b/modules/routing.ts
 index 5b05bf13aab88f9c820552f7a197802e0bccbd26..a779f3f18f6c48b60ed2483bc322fa6d2d75932a 100644
 --- a/modules/routing.ts
