@@ -129,6 +129,9 @@ overrides:
 # place of the docs page.
 # The patch also keeps the type of the default language that docus normalizes,
 # which the type check of the site compares with its languages.
+# It reads the state of the assistant through `useStorage`, which catches the
+# refusal of a browser that blocks the data of the site: `useLocalStorage`
+# throws it, and stops every page.
 patchedDependencies:
   docus@5.14.0: patches/docus@5.14.0.patch
   flat@6.0.1: patches/flat@6.0.1.patch

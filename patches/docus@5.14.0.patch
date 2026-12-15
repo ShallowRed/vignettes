@@ -26,6 +26,30 @@ index bd5d1ff1d33f95df51f0b635bdd4204ef6e0b5d7..e04e0ff79bf0d7ec24bf58214fc7caa3
    >
      <svg
        xmlns="http://www.w3.org/2000/svg"
+diff --git a/modules/assistant/runtime/composables/useAssistant.ts b/modules/assistant/runtime/composables/useAssistant.ts
+index e8b01d0aad1b8ea9998553ce59b9c7f4e551231b..c22ff982a9dbe9f6ff696d9a0abaec5b957f4bd6 100644
+--- a/modules/assistant/runtime/composables/useAssistant.ts
++++ b/modules/assistant/runtime/composables/useAssistant.ts
+@@ -1,6 +1,6 @@
+ import type { UIMessage } from 'ai'
+ import { useAppConfig, useRuntimeConfig } from '#imports'
+-import { createSharedComposable, useLocalStorage } from '@vueuse/core'
++import { createSharedComposable, useStorage } from '@vueuse/core'
+ import { computed, ref, watch } from 'vue'
+ import type { FaqCategory, FaqQuestions, LocalizedFaqQuestions } from '../types'
+ 
+@@ -27,9 +27,9 @@ export const useAssistant = createSharedComposable(() => {
+   const docusRuntimeConfig = appConfig.docus as { locale?: string } | undefined
+   const isEnabled = computed(() => assistantRuntimeConfig?.enabled ?? false)
+ 
+-  const storageOpen = useLocalStorage('assistant-open', false)
++  const storageOpen = useStorage('assistant-open', false)
+   // Avoid cross-tab regenerate loops (#1441)
+-  const messages = useLocalStorage<UIMessage[]>('assistant-messages', [], { listenToStorageChanges: false })
++  const messages = useStorage<UIMessage[]>('assistant-messages', [], undefined, { listenToStorageChanges: false })
+ 
+   const isOpen = ref(false)
+   const isStudioExpanded = ref(false)
 diff --git a/modules/config.ts b/modules/config.ts
 index fcafb06d960e7a6ac527f9c92fa6774651556646..f7f442d1797f0cf9fb4ee88fd946545f4500a219 100644
 --- a/modules/config.ts
