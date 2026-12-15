@@ -245,6 +245,11 @@ async function parseSourceSlide(text: string, definitions?: string, options?: Pa
 const SLIDE_CACHE_SIZE = 500
 const parsedSlides = new Map<string, Promise<{ children: any[], slide: Slide }>>()
 
+/** Empties the cache of the parsed slides. */
+export function forgetParsedSlides(): void {
+  parsedSlides.clear()
+}
+
 function sourceSlide(source: SlideSource, definitions = '', options: ParseOptions = {}): Promise<{ children: any[], slide: Slide }> {
   const key = `${source.text}\u0000${definitions}\u0000${options.sourcePositions ? 'positions' : ''}`
   const cached = parsedSlides.get(key)

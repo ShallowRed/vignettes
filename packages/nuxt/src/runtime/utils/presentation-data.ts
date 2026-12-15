@@ -6,12 +6,17 @@ import { defaultMetadata } from '../config/presentation.ts'
 import { parseSettled } from './settled-parse.ts'
 import { PARSERS } from './slide-ast.ts'
 
+export { forgetParsedSlides } from './slide-ast.ts'
+
 /** What the text of a deck says by itself, whatever the themes of the application that draws it. */
 export interface PresentationReading {
   slides: Slide[]
   /** The frontmatter, with the title MDC finds in the body when the frontmatter names none. */
   frontmatter: Record<string, unknown>
 }
+
+/** Reads the text of a deck for the server render in place of the process that draws it, when the host provides it. */
+export type ReadPresentation = (raw: string, page: { slug: string, draft: boolean }) => Promise<PresentationReading>
 
 /** Reads the text of a deck. Some texts take seconds to read, or exhaust the memory. */
 export async function readPresentationText(raw: string, options?: ParseOptions): Promise<PresentationReading> {
@@ -43,10 +48,5 @@ export async function buildPresentationData(raw: string, options?: ParseOptions)
   return presentationOf(await readPresentationText(raw, options))
 }
 
-/**
- * The `data.reason` of the error by which the server render refuses a draft
- * whose tables hold more cells than `TABLE_CELL_LIMIT`, which keep the server
- * busy or stop its process. The browser reads such a draft. `parseSettled`
- * rejects the lines over `PARAGRAPH_BRACKET_LIMIT` before parsing them.
- */
-export const COSTLY_DRAFT = 'costly-draft'
+/** The `data.reason` of the error by which a host refuses to read a text that takes too much time or memory. */
+export const TOO_HEAVY_DECK = 'deck-too-heavy'

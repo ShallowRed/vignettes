@@ -24,7 +24,7 @@ const { user } = useAppSession()
 
 const error = computed(() => resolveError.value || loadError.value)
 const unlockPath = `/unlock/${alias}?api=${encodeURIComponent(`/api/p/${alias}`)}&return=${encodeURIComponent(`/p/${alias}`)}`
-const { needsLogin, notFound, errorShown } = useClosedDeck(error, unlockPath)
+const { needsLogin, notFound, tooHeavy, errorShown } = useClosedDeck(error, unlockPath)
 </script>
 
 <template>
@@ -46,6 +46,10 @@ const { needsLogin, notFound, errorShown } = useClosedDeck(error, unlockPath)
       :title="t('auth.deckError.privateTitle')"
       :message="t('auth.deckError.privateMessage')"
       :login-redirect="`/p/${alias}`"
+    />
+    <TooHeavyDeck
+      v-else-if="tooHeavy"
+      :slug="resolved?.slug"
     />
     <DeckError
       v-else

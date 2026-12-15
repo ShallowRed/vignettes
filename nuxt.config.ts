@@ -41,6 +41,7 @@ export default defineNuxtConfig({
   // `pnpm build:themes` compiles the themes and generates their tokens before Nuxt starts.
   vignettes: {
     compileThemes: false,
+    hostReading: !bundle.enabled,
   },
 
   // Workspace packages ship TypeScript sources: transpiled by Vite, inlined by Nitro.
@@ -233,6 +234,10 @@ export default defineNuxtConfig({
         catch (error) {
           console.error(`❌ Failed to copy ${srcDir}:`, (error as Error).message)
         }
+      }
+      if (!bundle.enabled) {
+        const { buildReadingThread } = await import('./layers/studio/build/reading-thread.ts')
+        await buildReadingThread(nitro.options.output.serverDir, nitro.options.alias)
       }
     },
   },

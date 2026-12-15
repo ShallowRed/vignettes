@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { COSTLY_DRAFT } from '@vignettes/nuxt/presentation-data'
-
 // The layout follows what the page shows: the deck in `presentation`, an error
 // screen in `default` (https://nuxt.com/docs/guide/directory-structure/layouts).
 definePageMeta({
@@ -16,17 +14,13 @@ const draftPreview = 'draft' in route.query
 const { presentationData, error } = usePresentation(slug, undefined, { draft: draftPreview })
 const { user } = useAppSession()
 
-const { needsLogin, notFound, errorShown } = useClosedDeck(error, `/unlock/${slug}?return=/slides/${slug}`)
+const { needsLogin, notFound, tooHeavy, errorShown } = useClosedDeck(error, `/unlock/${slug}?return=/slides/${slug}`)
 
 // Whoever may edit a deck that has no published version learns so, with the
 // way to its editor and its draft. The viewer route tells the others nothing
 // about the deck.
 const { data: viewer } = useDeckViewer(slug)
 const unpublished = computed(() => notFound.value && viewer.value.canEdit && viewer.value.published === false)
-
-// A draft over the limit of table cells, opened in a new page: the server
-// render refuses it, and the page links to the editor, which names the line.
-const costlyDraft = computed(() => (error.value as { data?: { reason?: string } } | undefined)?.data?.reason === COSTLY_DRAFT)
 </script>
 
 <template>
@@ -61,13 +55,9 @@ const costlyDraft = computed(() => (error.value as { data?: { reason?: string } 
       ]"
       :back="{ to: '/' }"
     />
-    <ErrorState
-      v-else-if="costlyDraft"
-      icon="i-lucide-file-warning"
-      :title="t('auth.deckError.costlyDraftTitle')"
-      :description="t('auth.deckError.costlyDraftMessage')"
-      :actions="[{ label: t('auth.viewer.openEditor'), icon: 'i-lucide-pencil', to: `/edit/${slug}` }]"
-      :back="{ to: '/' }"
+    <TooHeavyDeck
+      v-else-if="tooHeavy"
+      :slug="slug"
     />
     <DeckError
       v-else

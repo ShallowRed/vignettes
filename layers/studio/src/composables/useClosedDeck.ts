@@ -1,4 +1,5 @@
 import type { MaybeRefOrGetter } from 'vue'
+import { TOO_HEAVY_DECK } from '@vignettes/nuxt/presentation-data'
 
 /**
  * How a deck page reads the error of a closed deck. The server answers three
@@ -20,6 +21,7 @@ export function useClosedDeck(error: MaybeRefOrGetter<unknown>, unlockPath: stri
   // one screen covers both: naming either case would confirm the address. The
   // raw message of the failed request is left out for the same reason.
   const notFound = computed(() => failure.value?.statusCode === 404)
+  const tooHeavy = computed(() => failure.value?.data?.reason === TOO_HEAVY_DECK)
   const errorShown = computed(() => Boolean(failure.value) && !requiresPassword.value)
 
   watch(requiresPassword, (needsPassword) => {
@@ -27,5 +29,5 @@ export function useClosedDeck(error: MaybeRefOrGetter<unknown>, unlockPath: stri
       navigateTo(unlockPath, { replace: true })
   }, { immediate: true })
 
-  return { needsLogin, notFound, errorShown }
+  return { needsLogin, notFound, tooHeavy, errorShown }
 }
