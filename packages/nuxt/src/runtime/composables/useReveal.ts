@@ -3,7 +3,7 @@ import type { RevealApi } from 'reveal.js'
 import type { Ref } from 'vue'
 import type { RevealConfig } from '../types/presentation.ts'
 import { isDeckUrl } from '@vignettes/core/deck'
-import { deckMessages, EMBED_REFERRER_POLICY, embedSandbox, frameFocus, localizedNotes, mergeRevealConfig, scrollViewFrames, scrollViewLinks } from '@vignettes/core/render'
+import { deckMessages, EMBED_REFERRER_POLICY, embedSandbox, frameFocus, inSpeakerViewFrame, localizedNotes, mergeRevealConfig, scrollViewFrames, scrollViewLinks } from '@vignettes/core/render'
 
 /**
  * Reveal calls its API for the message of any window, and its overlay writes the
@@ -14,6 +14,18 @@ import { deckMessages, EMBED_REFERRER_POLICY, embedSandbox, frameFocus, localize
 function refuseForeignMessage(event: MessageEvent) {
   if (event.origin !== window.location.origin)
     event.stopImmediatePropagation()
+}
+
+/**
+ * The speaker view gives the slide on screen to its two frames once the first
+ * one says that it is ready. The frame of the next slide may be ready later, on
+ * a page that draws its deck in the browser, and would stay on its first slide:
+ * it says so too, as Reveal does in the first one, and the speaker view gives
+ * the slide again.
+ */
+function tellSpeakerView() {
+  if (window.parent !== window && inSpeakerViewFrame(window.location.search))
+    window.parent.postMessage(JSON.stringify({ namespace: 'reveal', eventName: 'ready' }), window.location.origin)
 }
 
 export function useReveal(
@@ -125,6 +137,7 @@ export function useReveal(
 
     observeOverlays()
     observeLateContent()
+    tellSpeakerView()
 
     return revealInstance
   }
