@@ -1,4 +1,4 @@
-import { rehypeHighlight } from '@nuxtjs/mdc/runtime'
+import { parseMarkdown, rehypeHighlight } from '@nuxtjs/mdc/runtime'
 import { DECK_CODE_THEME } from '@vignettes/core/render'
 import { describe, expect, it, vi } from 'vitest'
 import { parseSettled } from '../../packages/nuxt/src/runtime/utils/settled-parse.ts'
@@ -28,5 +28,14 @@ describe('the parse of a deck', () => {
     } }
     await parseSettled('```ts\nconst a = 1\n```', { rehype: { plugins: { highlight } } })
     expect(theme).toEqual(DECK_CODE_THEME)
+  })
+
+  it('keeps the paragraph of a component whatever the host sets for its own pages', async () => {
+    // `::Image`, under the tag the parser of a deck gives it.
+    const text = '::deck-image\nA caption\n::'
+    const host = { remark: { plugins: { 'remark-mdc': { options: { autoUnwrap: true } } } } }
+    const caption = { type: 'text', value: 'A caption' }
+    expect((await parseMarkdown(text, host)).body.children).toMatchObject([{ tag: 'deck-image', children: [caption] }])
+    expect((await parseSettled(text, host)).body.children).toMatchObject([{ tag: 'deck-image', children: [{ tag: 'p', children: [caption] }] }])
   })
 })

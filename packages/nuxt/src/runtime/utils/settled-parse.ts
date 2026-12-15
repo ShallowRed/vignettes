@@ -55,12 +55,16 @@ const highlighter: Highlighter = async (code, lang, theme, options) => {
  * MDC merges `DECK_CODE_THEME` over the `mdc.highlight.theme` of the host: its
  * keys replace those of the host, and the other keys of the host stay. The
  * highlighter loads its themes with `DECK_HIGHLIGHT` (`build/highlight.ts`).
+ * The text of a component keeps its paragraph, which the components and the
+ * themes draw: Docus sets `autoUnwrap` for its pages, which MDC would read here.
  */
 export async function parseSettled(markdown: string, options: ParseOptions = {}): Promise<MDCParserResult> {
   const slow = slowParagraph(markdown)
   if (slow)
     throw new Error(`The lines from line ${slow.line} to the next empty line hold more than ${PARAGRAPH_BRACKET_LIMIT} closing brackets: they cannot be read.`)
-  const parsed = await parseMarkdown(markdown, { ...options, highlight: { theme: DECK_CODE_THEME, highlighter }, configs: [{ unified: { post: processor => processor.use(keepCompilerError) } }] })
+  const plugins = options.remark?.plugins
+  const remark = { ...options.remark, plugins: { ...plugins, 'remark-mdc': { ...plugins?.['remark-mdc'], options: { autoUnwrap: false } } } }
+  const parsed = await parseMarkdown(markdown, { ...options, remark, highlight: { theme: DECK_CODE_THEME, highlighter }, configs: [{ unified: { post: processor => processor.use(keepCompilerError) } }] })
   const { failure } = parsed.body as Compiled['body']
   if (failure)
     throw failure
