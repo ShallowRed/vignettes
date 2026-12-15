@@ -17,6 +17,8 @@ import {
  */
 const props = withDefaults(defineProps<{
   parser?: ParserId
+  /** The person may not write: the panel inserts nothing. */
+  disabled?: boolean
   /** The shared draft saves itself, so the save shortcut does nothing. */
   autosave?: boolean
   /** The address of a documentation section, none when the host has no documentation. */
@@ -155,6 +157,7 @@ const shortcuts = computed(() => EDITOR_SHORTCUTS.map(entry => ({
                     color="neutral"
                     variant="ghost"
                     size="xs"
+                    :disabled="disabled"
                     :aria-label="t('reference.help.insert', { name: entry.label })"
                     @click="emit('insert', entry.snippet, entry.name)"
                   />

@@ -309,7 +309,7 @@ watch(helpOpen, (opened) => {
 
 // The help stays open beside the text, for the next insertion.
 function insertFromHelp(snippet: string, name: string) {
-  if (!editorView.value)
+  if (!editorView.value || !editorWritable.value)
     return
   insertSnippet(editorView.value, snippet)
   props.track('editor-inserted', { kind: 'component', name: componentEventName(name), via: 'help' })
@@ -394,6 +394,7 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine })
                 v-model="text"
                 class="flex-1 min-h-0 overflow-hidden"
                 :extensions="extensions"
+                :readonly="!writable"
                 :tab-size="2"
               />
             </ClientOnly>
@@ -608,6 +609,7 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine })
   <EditorHelpSlideover
     v-model:open="helpOpen"
     :parser="parserId"
+    :disabled="!editorWritable"
     :autosave="autosave"
     :docs-url="docsUrl"
     @insert="insertFromHelp"
