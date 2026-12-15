@@ -437,6 +437,30 @@ test('a code block of each language takes the classes of its roles alike on the 
   expect(await markup(page)).toEqual(onDeckPage)
 })
 
+test('each image of a deck keeps the address the deck writes', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The addresses do not depend on the browser.')
+  await page.goto('/slides/images-du-bac-a-sable')
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  const slides = page.locator('.reveal .slides')
+  const images: Record<string, [selector: string, attributes: Record<string, string>]> = {
+    'Markdown image': ['article p > img', { src: '/images/placeholder.svg' }],
+    'Image and its preview': ['.image-figure img', { 'src': '/images/placeholder.svg', 'data-preview-image': '/images/placeholder.svg' }],
+    'Quote': ['.quote-avatar', { src: '/images/placeholder.svg' }],
+    'JsonTour': ['.json-tour__shot img', { src: '/images/placeholder.svg' }],
+    'StoryFrame and its preview': ['.story-frame__media img', { 'src': '/images/placeholder.svg', 'data-preview-image': '/images/placeholder.svg' }],
+    'media': ['.slide-media-pane img', { src: '/images/placeholder.svg' }],
+    'preview of a media': ['.slide-media-pane', { 'data-preview-image': '/images/placeholder.svg' }],
+    'media behind the text': ['section.layout-media-behind', { 'data-background-image': '/images/placeholder-dark.svg' }],
+    'slide-background': ['section[data-background-image="/images/placeholder.svg"]', {}],
+    'logo of the operator': ['.slide-brand__operator', { src: '/images/placeholder.svg' }],
+  }
+  for (const [name, [selector, attributes]] of Object.entries(images)) {
+    await expect.soft(slides.locator(selector), name).toHaveCount(1)
+    for (const [attribute, value] of Object.entries(attributes))
+      await expect.soft(slides.locator(selector), name).toHaveAttribute(attribute, value)
+  }
+})
+
 test('a Markdown image of a deck draws its address in an img element', async ({ page }) => {
   await page.goto('/slides/images#/1')
   const image = page.locator('.reveal .slides section.present img')

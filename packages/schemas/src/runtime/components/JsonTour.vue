@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { JsonTourZoneRegistration } from '../injection-keys.ts'
+import { useDeckImageUrl } from '@vignettes/nuxt/deck-image-url'
 import { nextTick, onBeforeUnmount, onMounted, provide, ref, useId } from 'vue'
 import { JSON_TOUR } from '../injection-keys.ts'
 
@@ -74,6 +75,8 @@ defineSlots<{
    */
   default?: () => unknown
 }>()
+
+const imageUrl = useDeckImageUrl()
 
 const root = ref<HTMLElement | null>(null)
 const tourId = useId()
@@ -318,7 +321,7 @@ onBeforeUnmount(() => {
       class="json-tour__shot"
     >
       <img
-        :src="image"
+        :src="imageUrl(image)"
         :alt="alt ?? ''"
       >
       <div

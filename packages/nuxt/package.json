@@ -13,6 +13,7 @@
     "./theme-icon": "./src/runtime/utils/theme-icon.ts",
     "./presentation-data": "./src/runtime/utils/presentation-data.ts",
     "./deck-messages": "./src/runtime/composables/useDeckMessages.ts",
+    "./deck-image-url": "./src/runtime/composables/useDeckImageUrl.ts",
     "./frame-attributes": "./src/runtime/composables/useFrameAttributes.ts",
     "./injection-keys": "./src/runtime/config/injection-keys.ts"
   },

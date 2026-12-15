@@ -23,6 +23,8 @@ export interface WritePptxOptions {
   loadImage: (url: string, options: { maxWidth: number }) => Promise<PptxImage | undefined>
   /** The absolute address of an address of the deck. */
   resolveUrl: (url: string) => string
+  /** The absolute address an image source of the deck is loaded from, `resolveUrl` without it. */
+  resolveImageUrl?: (src: string) => string
   /** The French orthotypography, for a French deck. */
   transformText?: (text: string) => string
   /** The look of the deck, measured on its rendered slides; a fixed master without it. */
@@ -341,7 +343,7 @@ export async function writePptx(deck: PptxDeck, options: WritePptxOptions): Prom
   for (const src of new Set([...roleImages, ...plans.flatMap(imageSources)])) {
     let url: string | undefined
     try {
-      url = options.resolveUrl(src)
+      url = (options.resolveImageUrl ?? options.resolveUrl)(src)
       writer.images.set(src, { url, image: await options.loadImage(url, { maxWidth: master.width * 2 }) })
     }
     catch {

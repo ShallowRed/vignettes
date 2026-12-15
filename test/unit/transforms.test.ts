@@ -115,4 +115,9 @@ describe('resolveSlideBackground (precedence preserved)', () => {
   it('returns undefined for a theme with no backgrounds', () => {
     expect(resolveSlideBackground({ headingLevel: 'h1' }, 'minimal')).toBeUndefined()
   })
+
+  it('leaves out a background of the frontmatter that is not a string', () => {
+    expect(resolveSlideBackground({ headingLevel: 'h1' }, 'brand', { h1: 3, default: '/custom.png' } as never)).toBe('/custom.png')
+    expect(resolveSlideBackground({ headingLevel: 'h1' }, 'brand', { default: 3 } as never)).toBeUndefined()
+  })
 })

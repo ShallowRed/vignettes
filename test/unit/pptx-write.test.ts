@@ -156,6 +156,22 @@ describe('writePptx', () => {
       expect(await zip.file(path)!.async('base64'), path).toBe(PIXEL_BASE64)
   })
 
+  it('loads an image from the address the host gives it, and keeps the address of a link', async () => {
+    const { meta, slides } = await parse('# Deck\n\n![Capture](/media/a.png)\n\n[La capture](/media/a.png)\n')
+    const loaded: string[] = []
+    const zip = await JSZip.loadAsync(await writePptx({ slides, meta }, {
+      resolveUrl: url => new URL(url, 'https://studio.example').href,
+      resolveImageUrl: () => 'blob:https://studio.example/1',
+      loadImage: async (url) => {
+        loaded.push(url)
+        return PIXEL
+      },
+    }))
+    expect(loaded).toEqual(['blob:https://studio.example/1'])
+    const links = await Promise.all(zip.file(/slides\/_rels\/.*\.rels$/).map(file => file.async('string')))
+    expect(links.join('')).toContain('https://studio.example/media/a.png')
+  })
+
   it('writes one set of properties per paragraph, before its runs, and the notes masters before the slides', async () => {
     const { zip } = await write(readFileSync(join(ROOT, EXPORT_DECK), 'utf8'))
     const parts = Object.keys(zip.files).filter(path => /^ppt\/(?:slides|slideLayouts|slideMasters|notesSlides)\/[^/]+\.xml$/.test(path))

@@ -45,6 +45,8 @@ const { presentationData } = usePresentation(useRoute().params.slug as string)
 
 The commands bar of `RevealPresentation` opens the print view and, when the page passes the parsed deck as `deck`, writes a PowerPoint file. A page that asks its reader before an export passes `confirmExport`, a function that receives `'pdf'` or `'pptx'` and returns a promise: `false` exports nothing.
 
+A page that keeps images of the deck itself, in the storage of the browser for instance, provides `DECK_IMAGE_URL` of `@vignettes/nuxt/injection-keys` above the presentation: a function that receives each image source of the deck and returns the address to load, such as a `blob:` address. The slides, their backgrounds and the PowerPoint export read it, and a source for which it returns `undefined` keeps its own address. The addresses are ready before `RevealPresentation` mounts: Reveal draws the backgrounds of the print view once. The PowerPoint export fetches a `blob:` address, which a page with a content security policy allows with `blob:` in `connect-src`.
+
 ## The deck
 
 A deck is a markdown document with frontmatter:

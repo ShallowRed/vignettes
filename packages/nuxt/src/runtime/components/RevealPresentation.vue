@@ -5,6 +5,7 @@ import { useRequestURL } from '#imports'
 import { buildPrintPdfUrl, buildPrintView, codeThemeStyle, deckMessages, inSpeakerViewFrame, mergeRevealConfig, PRINT_PDF_QUERY } from '@vignettes/core/render'
 import { deckThemeName, getThemeTokens } from '@vignettes/core/theme'
 import { computed, onMounted, onUnmounted, provide, ref } from 'vue'
+import { useDeckImageUrl } from '../composables/useDeckImageUrl.ts'
 import { useReveal } from '../composables/useReveal.ts'
 import { useTheme } from '../composables/useTheme.ts'
 import { DECK_MESSAGES_KEY, REVEAL_SYNC } from '../config/injection-keys.ts'
@@ -151,6 +152,8 @@ const pptxStatus = computed(() => exportingPptx.value
   : pptxFailed.value ? messages.value.exportPptxFailed : '')
 const pptxExport = computed(() => props.deck && !inFrame.value ? { status: pptxStatus.value } : undefined)
 
+const imageUrl = useDeckImageUrl()
+
 async function exportPptxFile() {
   // The server bundle leaves the writer out: the export runs in the browser only.
   // The file takes the look of the rendered deck: a click before Reveal lays it out does nothing.
@@ -166,6 +169,7 @@ async function exportPptxFile() {
     await exportPptx(props.deck, revealContainer.value, {
       frenchTypography: frenchTypography.value,
       font: getThemeTokens(themeName.value)?.pptx?.font,
+      imageUrl,
     })
     emit('exported', 'pptx')
   }

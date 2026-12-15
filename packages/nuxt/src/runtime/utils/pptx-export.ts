@@ -107,12 +107,14 @@ async function loadFont(font: ThemePptx['font']): Promise<PptxFont | undefined> 
 /**
  * Writes the deck as a PowerPoint file in the look of its slides rendered in
  * `root`, with the font the theme embeds, and downloads it, named after its title.
+ * `imageUrl` gives the address of an image source of the deck.
  */
-export async function exportPptx(deck: PresentationData, root: HTMLElement, options: { frenchTypography: boolean, font?: ThemePptx['font'] }): Promise<void> {
+export async function exportPptx(deck: PresentationData, root: HTMLElement, options: { frenchTypography: boolean, font?: ThemePptx['font'], imageUrl: (src: string) => string }): Promise<void> {
   const bytes = await writePptx({ slides: deck.slides, meta: deck.metadata }, {
     style: measurePptxStyle(root),
     font: await loadFont(options.font),
     resolveUrl: url => new URL(url, window.location.href).href,
+    resolveImageUrl: src => new URL(options.imageUrl(src), window.location.href).href,
     loadImage,
     transformText: options.frenchTypography ? transformerTexte : undefined,
   })

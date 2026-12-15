@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useDeckImageUrl } from '../../composables/useDeckImageUrl.ts'
+
 interface Props {
   /**
    * Name of the person quoted.
@@ -26,6 +28,8 @@ defineSlots<{
    */
   default?: () => unknown
 }>()
+
+const imageUrl = useDeckImageUrl()
 </script>
 
 <template>
@@ -39,7 +43,7 @@ defineSlots<{
     >
       <img
         v-if="props.avatar"
-        :src="props.avatar"
+        :src="imageUrl(props.avatar)"
         :alt="props.author"
         class="quote-avatar"
       >

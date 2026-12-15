@@ -105,8 +105,7 @@ export function resolveSlideBackground(
   if (!backgrounds)
     return undefined
   const level = surfaceLevel(slide) as keyof ThemeBackgrounds | undefined
-  // The schema accepts keys it does not name, so a value read by level is not a
-  // string by construction.
-  const named = level ? backgrounds[level] : undefined
-  return typeof named === 'string' ? named : backgrounds.default
+  // A frontmatter the schema refuses is drawn as it is written, and the schema
+  // accepts keys it does not name: a value is not a string by construction.
+  return [level && backgrounds[level], backgrounds.default].find(value => typeof value === 'string')
 }
