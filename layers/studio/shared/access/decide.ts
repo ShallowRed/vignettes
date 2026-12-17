@@ -173,3 +173,61 @@ export function mayGrantUntil(limit: Date | null, requested: GrantTerm, current?
   const raises = current?.role === 'viewer' && requested.role === 'editor'
   return current !== undefined && !raises && notAfter(end(requested), end(current))
 }
+
+/**
+ * Whether the actor belongs to the explicit circle of a deck: a signed-in
+ * global editor or owner, or a signed-in holder of a live deck or folder grant.
+ */
+export function inDeckCircle(role: Role, grant?: DeckGrant): boolean {
+  return role !== 'anonymous' && (isPrivileged(role) || grant !== undefined)
+}
+
+/** Whether the actor may read comments on a deck. */
+export function canReadComments(role: Role, grant?: DeckGrant): boolean {
+  return inDeckCircle(role, grant)
+}
+
+/** Whether the actor may post comments or replies on a deck. Frozen and archived decks refuse writes. */
+export function canComment(role: Role, grant?: DeckGrant, lifecycle?: Lifecycle): boolean {
+  return !isFrozen({ lifecycle }) && inDeckCircle(role, grant)
+}
+
+/** Whether the actor may resolve or reopen a comment thread: anyone who may edit the deck, or the thread author while in the deck circle. */
+export function canResolveComment(
+  actor: { id?: number, role: Role },
+  threadAuthorId: number | null,
+  grant?: DeckGrant,
+  lifecycle?: Lifecycle,
+): boolean {
+  if (!canComment(actor.role, grant, lifecycle))
+    return false
+  if (mayEdit(actor.role, grant, lifecycle))
+    return true
+  return actor.id !== undefined
+    && threadAuthorId !== null
+    && actor.id === threadAuthorId
+}
+
+/** Whether the actor may edit a comment message: its author while in the deck circle on an editable lifecycle. */
+export function canEditCommentMessage(
+  actor: { id?: number, role: Role },
+  messageAuthorId: number | null,
+  grant?: DeckGrant,
+  lifecycle?: Lifecycle,
+): boolean {
+  return canComment(actor.role, grant, lifecycle)
+    && actor.id !== undefined
+    && messageAuthorId !== null
+    && actor.id === messageAuthorId
+}
+
+/** Whether the actor may delete a comment message: its author (as for edit) or a global owner for moderation. */
+export function canDeleteCommentMessage(
+  actor: { id?: number, role: Role },
+  messageAuthorId: number | null,
+  grant?: DeckGrant,
+  lifecycle?: Lifecycle,
+): boolean {
+  return canEditCommentMessage(actor, messageAuthorId, grant, lifecycle)
+    || (!isFrozen({ lifecycle }) && actor.role === 'owner')
+}
