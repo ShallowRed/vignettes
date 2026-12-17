@@ -10,8 +10,8 @@ export interface OptionUsage {
 
 export interface CommandUsage {
   summary: string
-  /** The operands after the command, in the help; `required` gives the fewest the command takes. */
-  operands?: { name: string, required: number, multiple: boolean }
+  /** The operands after the command, in the help; `required` gives the fewest the command takes, and `list` names fixed positional operands in order. */
+  operands?: { name: string, required: number, multiple: boolean, list?: readonly string[] }
   options: Record<string, OptionUsage>
 }
 
@@ -130,6 +130,28 @@ export const COMMANDS = {
     operands: { name: 'slug', required: 1, multiple: false },
     options: { instance: INSTANCE_OPTION },
   },
+  'comments': {
+    summary: 'List the comments of a published deck, grouped by slide and frame.',
+    operands: { name: 'slug', required: 1, multiple: false },
+    options: {
+      status: { type: 'string', value: 'open|resolved|all', description: 'Filter threads by status; open by default.' },
+      instance: INSTANCE_OPTION,
+    },
+  },
+  'comments reply': {
+    summary: 'Post a reply to a comment thread on a published deck, with a token of the scope write.',
+    operands: { name: 'slug', required: 3, multiple: false, list: ['slug', 'id', 'message'] },
+    options: { instance: INSTANCE_OPTION },
+  },
+  'comments resolve': {
+    summary: 'Resolve or reopen a comment thread on a published deck, optionally posting a reply first, with a token of the scope write.',
+    operands: { name: 'slug', required: 2, multiple: false, list: ['slug', 'id'] },
+    options: {
+      reply: { type: 'string', value: 'message', description: 'Post this reply before changing the thread status.' },
+      reopen: { type: 'boolean', description: 'Reopen a resolved thread.' },
+      instance: INSTANCE_OPTION,
+    },
+  },
 } as const satisfies Record<string, CommandUsage>
 
 export type CommandName = keyof typeof COMMANDS
@@ -170,6 +192,8 @@ function optionLines(options: Record<string, OptionUsage>): string[] {
 function operandText(operands: CommandUsage['operands']): string {
   if (!operands)
     return ''
+  if (operands.list)
+    return ` ${operands.list.map(name => `<${name}>`).join(' ')}`
   const name = `<${operands.name}${operands.multiple ? '…' : ''}>`
   return ` ${operands.required > 0 ? name : `[${name}]`}`
 }

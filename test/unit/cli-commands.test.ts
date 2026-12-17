@@ -64,6 +64,9 @@ describe('the options of the command line (packages/cli/src/usage.ts)', () => {
       'freeze': ['bundle', 'archive', 'instance'],
       'unfreeze': ['instance'],
       'set': ['folder', 'no-folder', 'alias', 'no-alias', 'family', 'no-family', 'variant', 'no-variant', 'replaced-by', 'no-replaced-by', 'dry-run', 'instance'],
+      'comments': ['status', 'instance'],
+      'comments reply': ['instance'],
+      'comments resolve': ['reply', 'reopen', 'instance'],
     })
   })
 
@@ -71,7 +74,7 @@ describe('the options of the command line (packages/cli/src/usage.ts)', () => {
     const options = Object.values(COMMANDS).flatMap(command => Object.entries(command.options) as [string, OptionUsage][])
     expect(options.filter(([name]) => /token|secret|password|key/i.test(name))).toEqual([['token-stdin', expect.objectContaining({ type: 'boolean' })]])
     for (const [name, option] of options)
-      expect(option.type === 'boolean' || ['instance', 'name', 'slug', 'folder', 'alias', 'out', 'title', 'bundle', 'family', 'variant', 'replaced-by'].includes(name), name).toBe(true)
+      expect(option.type === 'boolean' || ['instance', 'name', 'slug', 'folder', 'alias', 'out', 'title', 'bundle', 'family', 'variant', 'replaced-by', 'status', 'reply'].includes(name), name).toBe(true)
   })
 
   it('names each command and each option in the README, which the documentation site publishes', () => {
@@ -96,6 +99,22 @@ describe('the entry point (packages/cli/src/cli.ts)', () => {
       expect(help.stdout).toContain(`  ${name} `)
     expect(vignettes(['check', '--help']).stdout).toMatch(/^Usage: vignettes check <file…> \[options\]/)
     expect(vignettes(['login', '--help']).stdout).toMatch(/^Usage: vignettes login \[options\][\s\S]*--instance <origin or name>[\s\S]*--token-stdin /)
+    expect(vignettes(['comments', '--help']).stdout).toMatch(/^Usage: vignettes comments <slug> \[options\][\s\S]*--status <open\|resolved\|all>/)
+    expect(vignettes(['comments', 'reply', '--help']).stdout).toMatch(/^Usage: vignettes comments reply <slug> <id> <message> \[options\]/)
+    expect(vignettes(['comments', 'resolve', '--help']).stdout).toMatch(/^Usage: vignettes comments resolve <slug> <id> \[options\][\s\S]*--reply <message>[\s\S]*--reopen/)
+  })
+
+  it('disambiguates comments subcommands from a single deck slug named reply or resolve', () => {
+    expect(JSON.parse(vignettes(['comments', 'reply', '--json']).stdout)).toMatchObject({ command: 'comments', error: { code: 'missing-instance' } })
+    expect(JSON.parse(vignettes(['comments', 'reply', '--json', '--']).stdout)).toMatchObject({ command: 'comments', error: { code: 'missing-instance' } })
+    expect(JSON.parse(vignettes(['comments', 'resolve', '--status', 'all', '--json']).stdout)).toMatchObject({ command: 'comments', error: { code: 'missing-instance' } })
+    expect(JSON.parse(vignettes(['comments', '--json', 'resolve', '--', 'talk', '42']).stdout)).toMatchObject({ command: 'comments resolve', error: { code: 'missing-instance' } })
+    expect(JSON.parse(vignettes(['comments', '--json', 'reply', '--', 'talk', '42', 'hello']).stdout)).toMatchObject({ command: 'comments reply', error: { code: 'missing-instance' } })
+    expect(JSON.parse(vignettes(['comments', '--json', 'reply', '--', '--help']).stdout)).toMatchObject({ command: 'comments reply', error: { code: 'missing-operand', message: expect.stringContaining('<id>') } })
+    expect(JSON.parse(vignettes(['comments', 'reply', 'talk', '42', '--json']).stdout)).toMatchObject({ command: 'comments reply', error: { code: 'missing-operand', message: expect.stringContaining('<message>') } })
+    expect(JSON.parse(vignettes(['comments', 'resolve', '--reopen', '--json']).stdout)).toMatchObject({ command: 'comments resolve', error: { code: 'missing-operand', message: expect.stringContaining('<slug>') } })
+    expect(JSON.parse(vignettes(['comments', 'reply', 'talk', '42', 'ok', 'extra', '--json']).stdout)).toMatchObject({ command: 'comments reply', error: { code: 'unexpected-operand' } })
+    expect(JSON.parse(vignettes(['comments reply', 'talk', '42', 'ok', '--json']).stdout)).toMatchObject({ command: null, error: { code: 'unknown-command' } })
   })
 
   it.each([

@@ -399,6 +399,15 @@ export type CliErrorCode
     | 'conflicting-options'
     | 'set-read-scope'
     | 'setting-refused'
+    | 'invalid-comment-status'
+    | 'invalid-comment-id'
+    | 'empty-comment-body'
+    | 'comment-read-scope'
+    | 'deck-not-found'
+    | 'comment-not-found'
+    | 'comment-forbidden'
+    | 'comment-limit-reached'
+    | 'comment-refused'
     | 'internal'
     | 'interrupted'
 
@@ -468,6 +477,15 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'conflicting-options': (option, negation) => `${option} and ${negation} contradict each other: give one of the two.`,
   'set-read-scope': origin => `The token sent to “${origin}” has the scope read, which changes no setting: create a token of the scope write in the studio.`,
   'setting-refused': (origin, detail) => `The instance “${origin}” refuses this setting to a token (${detail}): it runs an earlier version of Vignettes. Update the instance, or ask the people who run it.`,
+  'invalid-comment-status': value => `Unknown comment status “${value}”: write open, resolved or all.`,
+  'invalid-comment-id': value => `“${value}” is not a comment thread id: write a positive integer.`,
+  'empty-comment-body': () => 'The comment message is empty: write a non-empty text.',
+  'comment-read-scope': origin => `The token sent to “${origin}” has the scope read, which cannot reply to or resolve comments: create a token of the scope write in the studio.`,
+  'deck-not-found': (origin, slug) => `The instance “${origin}” has no published deck “${slug}” whose comments this account may read.`,
+  'comment-not-found': (origin, slug, id) => `The deck “${slug}” on “${origin}” has no comment thread #${id}.`,
+  'comment-forbidden': (origin, slug, detail) => `The instance “${origin}” refuses this comment action on ${slug}: ${detail}.`,
+  'comment-limit-reached': (origin, slug, id) => `Thread #${id} of ${slug} on “${origin}” has reached its reply limit.`,
+  'comment-refused': (origin, detail) => `The instance “${origin}” refused the comment request: ${detail}.`,
   'internal': detail => `Internal error of the command line: ${detail}`,
   'interrupted': () => 'Stopped by Ctrl+C.',
 }
