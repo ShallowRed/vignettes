@@ -39,3 +39,4 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0034](0034-carry-a-deck-and-its-images-in-one-archive.md) A deck and its images travel in one archive.
 - [0035](0035-the-editor-reaches-no-route-of-its-host.md) The editor of a deck is a layer that reaches no route of its host.
 - [0036](0036-the-server-reads-the-decks-in-a-thread.md) One thread of the process reads the decks the server draws.
+- [0037](0037-comments-on-deck-pages.md) We comment on deck pages with the view pass and read comments from the command line.

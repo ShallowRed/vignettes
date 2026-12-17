@@ -74,9 +74,17 @@ An invited account holding only an `editor` grant (deck or folder) must be able 
 A personal token acts as its account. `getActor` reads the role in `users` at every request, and the guards read the account's grants, so a lowered role or a removed grant applies to the token from the next request. The rules are in `shared/access/tokens.ts`.
 
 - The role of a token is the role of its account, capped at `editor` (`tokenRole`): a token of the owner acts as a global editor, and the accounts, the folder grants and the trash stay with an owner's session. On an instance that opens the acceptance kit, the token of an owner opens through `POST /auth/recette` the session of a persona whose role is below the owner.
-- The scope `read` reads the decks and the folders; `write` also creates, saves and publishes a deck, uploads its images, and, for an account of the owner or editor role, creates a folder and files a deck: its folder, its alias, its family, its variant label and its replacement (`scopeAllows`, [0032](decisions/0032-a-token-files-a-deck-a-person-opens-its-access.md)).
-- A token reaches the routes listed in `TOKEN_ROUTES` (`server/utils/personal-token.ts`), and [api-routes.md](api-routes.md#personal-tokens) lists them. Sharing a deck and changing its status or its password are left to a person in the studio. The real-time session reads the session cookie.
+- The scope `read` reads the decks, the folders and the comments of a deck; `write` also creates, saves and publishes a deck, uploads its images, replies to and resolves comments, and, for an account of the owner or editor role, creates a folder and files a deck: its folder, its alias, its family, its variant label and its replacement (`scopeAllows`, [0032](decisions/0032-a-token-files-a-deck-a-person-opens-its-access.md)).
+- A token reaches the routes listed in `TOKEN_ROUTES` (`server/utils/personal-token.ts`), and [api-routes.md](api-routes.md#personal-tokens) lists them. Sharing a deck, creating, editing or deleting comments, and changing a deck's status or its password stay with a person in the browser. The real-time session reads the session cookie.
 - Any signed-in account creates its own tokens, an invited collaborator included. A token lasts 90 days by default and 365 days at most. The database keeps the SHA-256 of the secret, and the holder or the owner revokes a token in the studio.
+
+## Comments
+
+Comments follow [0037](decisions/0037-comments-on-deck-pages.md), with pure rules in `layers/studio/shared/access/decide.ts` (`canReadComments`, `canComment`, `canResolveComment`, `canEditCommentMessage`, `canDeleteCommentMessage`).
+
+- Every comment action stays inside the explicit circle of a deck: signed-in accounts with a global `owner` or `editor` role, or a live `viewer` or `editor` grant on the deck or its top-level folder. Anonymous visitors receive 401 and signed-in accounts outside that circle receive 404, even on a `public` or `semi-private` deck.
+- Resolving or reopening a thread is open to anyone who may edit the deck (`mayEdit`) and to the author of the thread. Editing or deleting a message is open to its author, and a global `owner` may delete any message.
+- Frozen, archived, trashed and unpublished decks refuse every comment write (403 on frozen or archived, 404 on trashed or unpublished). Trashed and unpublished decks answer 404 to comment reads as well.
 
 ## Concurrent editing
 
