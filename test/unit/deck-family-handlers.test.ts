@@ -154,19 +154,19 @@ describe('the guards of PATCH /api/admin/decks/:slug for a token and a session',
   it('answers a token the slug and the fields a token changes, and a session the row', async () => {
     await useDeckMeta().update('talk', { alias: 'talk-v2', accessPasswordHash: await hashAccessPassword('open-sesame') })
     const answer = await viaToken('talk', { family: 'Conf', variantLabel: 'FR' })
-    expect(answer).toEqual({ slug: 'talk', project: 'client', family: 'Conf', variantLabel: 'FR' })
+    expect(answer).toEqual({ slug: 'talk', project: 'client', alias: 'talk-v2', family: 'Conf', variantLabel: 'FR' })
     await expect(patch('talk', { variantLabel: 'EN' })).resolves.toMatchObject({ alias: 'talk-v2', status: 'public', managed: true, accessPasswordHash: expect.any(String) })
   })
 
   it('names the session or the token in the catalog and the security lines, never the secret', async () => {
     await patch('talk', { status: 'private', alias: 'talk-v2' })
-    await viaToken('other', { project: 'client', family: 'Conf', supersededBy: 'talk' })
+    await viaToken('other', { project: 'client', alias: 'other-v2', family: 'Conf', supersededBy: 'talk' })
     const prefix = secret.slice(0, 12)
     expect(lines).toEqual([
       '[security] deck-status-change deck=talk from=public to=private by boss from 127.0.0.1',
       '[catalog] boss set talk: alias=talk-v2',
       `[security] deck-folder-change deck=other from=autre to=client by "boss via ${prefix}" from 203.0.113.7`,
-      `[catalog] boss via ${prefix} set other: family=Conf supersededBy=talk`,
+      `[catalog] boss via ${prefix} set other: alias=other-v2 family=Conf supersededBy=talk`,
     ])
     expect(lines.join('\n')).not.toContain(secret)
   })

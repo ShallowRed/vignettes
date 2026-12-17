@@ -1,6 +1,6 @@
 import type { DeckMetaPatch } from '#shared/presentations'
 import type { DeckMetaRecord } from '../../../db/ports'
-import { aliasClash, bundleNameClash, DeckMetaPatchSchema, familyFolder, isFrozen, replacementLoops, SESSION_META_FIELDS, tokenDeckMeta, TokenDeckMetaPatchSchema } from '#shared/presentations'
+import { aliasClash, bundleNameClash, DeckMetaPatchSchema, familyFolder, isFrozen, replacementLoops, SESSION_META_FIELDS, TOKEN_FIELD_REFUSED_PREFIX, tokenDeckMeta, TokenDeckMetaPatchSchema } from '#shared/presentations'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { assertPrivileged } from '../../../utils/access'
 import { actorLabel } from '../../../utils/actor'
@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
   if (actor.token && typeof body === 'object' && body !== null && !Array.isArray(body)) {
     const refused = SESSION_META_FIELDS.filter(key => Object.hasOwn(body, key))
     if (refused.length)
-      throw createError({ statusCode: 403, statusMessage: `A personal token cannot change ${refused.join(', ')}` })
+      throw createError({ statusCode: 403, statusMessage: `${TOKEN_FIELD_REFUSED_PREFIX}${refused.join(', ')}` })
   }
 
   // A row that is not managed takes its status and its password from the

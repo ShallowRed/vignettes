@@ -61,7 +61,7 @@ export interface PresentationListItem {
 }
 
 /** The fields of a deck of the catalog that a personal token receives, the ones the command line reads. */
-export const TOKEN_LIST_FIELDS = ['slug', 'title', 'status', 'project', 'lifecycle', 'published', 'canEdit', 'unpublishedChanges', 'theme', 'family', 'variantLabel', 'supersededBy', 'updatedAt'] as const satisfies readonly (keyof PresentationListItem)[]
+export const TOKEN_LIST_FIELDS = ['slug', 'title', 'status', 'project', 'alias', 'lifecycle', 'published', 'canEdit', 'unpublishedChanges', 'theme', 'family', 'variantLabel', 'supersededBy', 'updatedAt'] as const satisfies readonly (keyof PresentationListItem)[]
 
 /** A deck of the catalog as a personal token receives it. */
 export type TokenListItem = Pick<PresentationListItem, typeof TOKEN_LIST_FIELDS[number]>

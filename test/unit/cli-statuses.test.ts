@@ -605,7 +605,7 @@ describe('the answers of an instance to set (packages/cli/src/commands/set.ts)',
     const run = await runCommand('set', { operands: slugs, fetch: instance.fetch, options: { instance: ORIGIN, json: true, ...options }, environment: { token: SECRET, configHome: folder } })
     return { ...run, calls: instance.calls, bodies: instance.bodies, document: JSON.parse(run.stdout) }
   }
-  const refusal = (status: number, statusMessage: string) => Response.json({ statusCode: status, statusMessage }, { status })
+  const refusal = (status: number, statusMessage: string, data?: unknown) => Response.json({ statusCode: status, statusMessage, ...(data !== undefined && { data }) }, { status })
 
   it('reads the token, then sends one request per deck in the order of the operands with the settings given alone, null for a --no- option, and gives the settings after the command', async () => {
     const run = await setDecks(['first', 'second'], { 'folder': 'vrac/drafts', 'no-family': true, 'variant': 'FR' })
@@ -616,26 +616,35 @@ describe('the answers of an instance to set (packages/cli/src/commands/set.ts)',
       slug,
       action: 'set',
       folder: 'vrac/drafts',
+      alias: null,
       family: null,
       variant: 'FR',
       replacedBy: null,
-      message: `Set ${slug}: folder vrac/drafts, family none, variant FR, replaced by none.`,
+      message: `Set ${slug}: folder vrac/drafts, alias none, family none, variant FR, replaced by none.`,
     })))
   })
 
   it('sends ?dry-run under --dry-run, and gives the settings each deck would have with would-set', async () => {
-    const run = await setDecks(['first'], { 'replaced-by': 'second', 'dry-run': true })
+    const run = await setDecks(['first'], { 'alias': 'first-stable', 'replaced-by': 'second', 'dry-run': true })
     expect(run.calls).toEqual(['GET /api/tokens/current', 'PATCH /api/admin/decks/first?dry-run'])
-    expect(run.document.results).toEqual([{ slug: 'first', action: 'would-set', folder: 'atelier', family: 'Old', variant: null, replacedBy: 'second', message: 'Would set first: folder atelier, family Old, variant none, replaced by second.' }])
+    expect(run.document.results).toEqual([{ slug: 'first', action: 'would-set', folder: 'atelier', alias: 'first-stable', family: 'Old', variant: null, replacedBy: 'second', message: 'Would set first: folder atelier, alias first-stable, family Old, variant none, replaced by second.' }])
   })
 
-  it('refuses a deck on a 400 with the message of the server and with forbidden on a 403 or a 404, sends the next decks, and exits with the code of the first refusal', async () => {
-    const answers: Record<string, Response> = { first: refusal(400, 'The family "Conf" belongs to another folder'), second: refusal(404, 'Not found'), third: refusal(403, 'Owner or editor role required') }
-    const run = await setDecks(['first', 'second', 'third', 'fourth'], { family: 'Conf' }, filing(slug => answers[slug]))
-    expect(run.document.results.map((result: { action: string }) => result.action)).toEqual(['refused', 'forbidden', 'forbidden', 'set'])
+  it('refuses a deck on a 400 or a lifecycle 409 with the message of the server and with forbidden on a 403 or a 404, sends the next decks, and exits with the code of the first refusal', async () => {
+    const answers: Record<string, Response> = {
+      first: refusal(400, 'The family "Conf" belongs to another folder'),
+      second: refusal(409, 'The deck is frozen', { reason: 'frozen' }),
+      third: refusal(409, 'Another deck answers to this name, by its slug, its alias or its bundle', { reason: 'name-taken' }),
+      fourth: refusal(404, 'Not found'),
+      fifth: refusal(403, 'Owner or editor role required'),
+    }
+    const run = await setDecks(['first', 'second', 'third', 'fourth', 'fifth', 'sixth'], { 'no-alias': true }, filing(slug => answers[slug]))
+    expect(run.document.results.map((result: { action: string }) => result.action)).toEqual(['refused', 'refused', 'refused', 'forbidden', 'forbidden', 'set'])
     expect(run.document.results[0]).toEqual({ slug: 'first', action: 'refused', message: 'The instance refused the settings of first: The family "Conf" belongs to another folder.' })
+    expect(run.document.results[1]).toEqual({ slug: 'second', action: 'refused', message: 'The instance refused the settings of second: The deck is frozen.' })
+    expect(run.document.results[2]).toEqual({ slug: 'third', action: 'refused', message: 'The instance refused the settings of third: Another deck answers to this name, by its slug, its alias or its bundle.' })
     expect(run.code).toBe(EXIT_CODES.deckError)
-    expect(run.calls).toHaveLength(5)
+    expect(run.calls).toHaveLength(7)
   })
 
   it.each([
@@ -654,11 +663,16 @@ describe('the answers of an instance to set (packages/cli/src/commands/set.ts)',
     expect(run.stdout + run.stderr).not.toContain(SECRET)
   })
 
-  it('stops with route-refused and the code 4 on an instance that does not open the route to a token', async () => {
-    const run = await setDecks(['first', 'second'], { family: 'Conf' }, filing(() => refusal(403, 'This route does not accept a personal token')))
-    expect(run.document).toMatchObject({ ok: false, error: { code: 'route-refused' } })
-    expect(run.code).toBe(EXIT_CODES.permission)
-    expect(run.calls).toEqual(['GET /api/tokens/current', 'PATCH /api/admin/decks/first'])
+  it('stops with route-refused or setting-refused and the code 4 on an instance of an earlier version', async () => {
+    const route = await setDecks(['first', 'second'], { family: 'Conf' }, filing(() => refusal(403, 'This route does not accept a personal token')))
+    expect(route.document).toMatchObject({ ok: false, error: { code: 'route-refused' } })
+    expect(route.code).toBe(EXIT_CODES.permission)
+    expect(route.calls).toEqual(['GET /api/tokens/current', 'PATCH /api/admin/decks/first'])
+
+    const setting = await setDecks(['first', 'second'], { 'no-alias': true }, filing(() => refusal(403, 'A personal token cannot change alias')))
+    expect(setting.document).toMatchObject({ ok: false, error: { code: 'setting-refused', message: expect.stringContaining('Update the instance') } })
+    expect(setting.code).toBe(EXIT_CODES.permission)
+    expect(setting.calls).toEqual(['GET /api/tokens/current', 'PATCH /api/admin/decks/first'])
   })
 
   it('stops after the read of the token with set-read-scope for a read token, and token-forbidden for an account without a global role, both with the code 4', async () => {
@@ -674,7 +688,7 @@ describe('the answers of an instance to set (packages/cli/src/commands/set.ts)',
 
   it('writes a line per deck in the text output', async () => {
     const run = await runCommand('set', { operands: ['first'], fetch: filing().fetch, options: { instance: ORIGIN, family: 'Conf' }, environment: { token: SECRET, configHome: folder } })
-    expect(run.stdout).toBe('first  set  Set first: folder atelier, family Conf, variant none, replaced by none.\n')
+    expect(run.stdout).toBe('first  set  Set first: folder atelier, alias none, family Conf, variant none, replaced by none.\n')
   })
 })
 

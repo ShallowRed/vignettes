@@ -377,7 +377,7 @@ test.describe('vignettes push', () => {
       const before = c.relay.requests.length
       const listed = await c.list()
       expect(listed.status).toBe(0)
-      expect(listed.document.results).toContainEqual({ slug, title: 'Listed', folder: 'cli', status: 'private', lifecycle: 'live', published: null, editable: true, unpublishedChanges: false, theme: expect.any(String), family: null, variant: null, replacedBy: null, updatedAt: expect.any(String) })
+      expect(listed.document.results).toContainEqual({ slug, title: 'Listed', folder: 'cli', alias: null, status: 'private', lifecycle: 'live', published: null, editable: true, unpublishedChanges: false, theme: expect.any(String), family: null, variant: null, replacedBy: null, updatedAt: expect.any(String) })
       expect(c.relay.requests.slice(before).map(request => `${request.method} ${request.path}`)).toEqual(['GET /api/presentations'])
     }
     finally {
@@ -537,18 +537,18 @@ test.describe('vignettes set', () => {
       c.write(`${slug}.md`, deck('Filed', 'In a folder.'))
       expect((await c.push([`${slug}.md`])).document.results[0]!.action).toBe('created')
       expect((await c.command(['create-folder', folder])).status).toBe(0)
-      const settings = { folder, family, variant: null, replacedBy: null }
-      const dryRun = await c.command(['set', slug, '--folder', folder, '--family', family, '--dry-run'])
+      const settings = { folder, alias: slug, family, variant: null, replacedBy: null }
+      const dryRun = await c.command(['set', slug, '--folder', folder, '--alias', slug, '--family', family, '--dry-run'])
       expect(dryRun.document.results).toEqual([{ slug, action: 'would-set', ...settings, message: expect.any(String) }])
-      expect((await c.list()).document.results).toContainEqual(expect.objectContaining({ slug, folder: CLI_FOLDER, family: null }))
+      expect((await c.list()).document.results).toContainEqual(expect.objectContaining({ slug, folder: CLI_FOLDER, alias: null, family: null }))
       const before = c.relay.requests.length
-      const filed = await c.command(['set', slug, '--folder', folder, '--family', family])
+      const filed = await c.command(['set', slug, '--folder', folder, '--alias', slug, '--family', family])
       expect(filed.status).toBe(0)
       expect(filed.document.results).toEqual([{ slug, action: 'set', ...settings, message: expect.any(String) }])
       expect(writesOf(c.relay, before)).toEqual([`PATCH /api/admin/decks/${slug}`])
-      expect((await c.list()).document.results).toContainEqual(expect.objectContaining({ slug, folder, family }))
-      const back = await c.command(['set', slug, '--folder', CLI_FOLDER, '--no-family'])
-      expect(back.document.results).toEqual([{ slug, action: 'set', folder: CLI_FOLDER, family: null, variant: null, replacedBy: null, message: expect.any(String) }])
+      expect((await c.list()).document.results).toContainEqual(expect.objectContaining({ slug, folder, alias: slug, family }))
+      const back = await c.command(['set', slug, '--folder', CLI_FOLDER, '--no-alias', '--no-family'])
+      expect(back.document.results).toEqual([{ slug, action: 'set', folder: CLI_FOLDER, alias: null, family: null, variant: null, replacedBy: null, message: expect.any(String) }])
     }
     finally {
       await c.close()

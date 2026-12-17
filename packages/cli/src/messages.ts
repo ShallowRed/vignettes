@@ -271,7 +271,7 @@ export interface LifecycleContext {
 }
 
 const LIFECYCLE_REFUSAL_MESSAGES: Record<LifecycleRefusal, (deck: LifecycleContext) => string> = {
-  'no-alias': ({ slug }) => `${slug} has no alias, and /p/<alias> is the address that serves its bundle: give it an alias in the studio, then run the command again.`,
+  'no-alias': ({ slug }) => `${slug} has no alias, and /p/<alias> is the address that serves its bundle: give it an alias with vignettes set ${slug} --alias <alias> or in the studio, then run the command again.`,
   'no-bundle': ({ slug }) => `No bundle of the instance holds the page of ${slug}: ask the people who run the instance to build and publish it with mise run freeze -- --pull ${slug}, or name the bundle with --bundle <name>.`,
   'unpublished': ({ slug }) => `The bundle of ${slug} is not published in the static bucket of the instance: ask the people who run the instance to publish it with mise run freeze -- --pull ${slug}, then run the command again.`,
   'stale': ({ slug }) => `The bundle of ${slug} holds another text than its published version, or the deck has no published version: ask the people who run the instance to build and publish the bundle again with mise run freeze -- --pull ${slug}, then run the command again.`,
@@ -300,6 +300,7 @@ export type SetAction = 'set' | 'would-set' | 'refused' | 'forbidden' | 'stopped
 function settingsText(settings: DeckSettings) {
   return [
     `folder ${settings.folder ?? 'none'}`,
+    `alias ${settings.alias ?? 'none'}`,
     `family ${settings.family ?? 'none'}`,
     `variant ${settings.variant ?? 'none'}`,
     `replaced by ${settings.replacedBy ?? 'none'}`,
@@ -394,8 +395,10 @@ export type CliErrorCode
     | 'media-name-differs'
     | 'lifecycle-forbidden'
     | 'nothing-to-set'
+    | 'alias-with-decks'
     | 'conflicting-options'
     | 'set-read-scope'
+    | 'setting-refused'
     | 'internal'
     | 'interrupted'
 
@@ -440,7 +443,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'instance-error': (origin, status) => `The instance “${origin}” answered with the status ${status}.`,
   'instance-answer': (origin, path) => `The answer of “${origin}” to ${path} has a form the command line does not read: the instance may run another version of Vignettes.`,
   'invalid-slug': (file, slug) => `“${slug}” cannot be the slug of ${file}: a slug holds letters, digits, dashes and underscores, and starts with a letter or a digit. Rename the file, or give --slug <slug> for a single file.`,
-  'invalid-deck-name': name => `“${name}” cannot be the slug of a deck or the name of a bundle: a slug holds letters, digits, dashes and underscores, and starts with a letter or a digit.`,
+  'invalid-deck-name': name => `“${name}” cannot be the slug of a deck, an alias or the name of a bundle: a slug holds letters, digits, dashes and underscores, and starts with a letter or a digit.`,
   'duplicate-slug': slug => `Two files have the slug “${slug}”, letter case aside: push them under different names.`,
   'slug-with-files': () => '--slug names the deck of a single file: give one file with it.',
   'folder-differs': (file, folder, project) => `--folder names “${folder}” and the front matter of ${file} names “${project}”: give one folder.`,
@@ -460,9 +463,11 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'digest-unchecked': (origin, slug) => `The instance ${origin} did not confirm the digest of the text this command sent, so it may run a version without this check: update the instance before pushing. The draft of ${slug} may hold the sent text, and its published version may differ from it; run vignettes pull ${slug} to read the published version, and vignettes pull ${slug} --draft to read the draft.`,
   'media-name-differs': () => 'The instance names images differently from this version of the command line; update it.',
   'lifecycle-forbidden': (origin, slug) => `The instance “${origin}” refuses to change the state of ${slug}: the deck does not exist or is in the trash, or the token has the scope read, or its account has no global role.`,
-  'nothing-to-set': () => 'Name a setting to change: --folder, --family, --variant or --replaced-by, or their --no- form to clear it.',
+  'nothing-to-set': () => 'Name a setting to change: --folder, --alias, --family, --variant or --replaced-by, or their --no- form to clear it.',
+  'alias-with-decks': () => '--alias sets the stable address of a single deck: give one slug with it.',
   'conflicting-options': (option, negation) => `${option} and ${negation} contradict each other: give one of the two.`,
   'set-read-scope': origin => `The token sent to “${origin}” has the scope read, which changes no setting: create a token of the scope write in the studio.`,
+  'setting-refused': (origin, detail) => `The instance “${origin}” refuses this setting to a token (${detail}): it runs an earlier version of Vignettes. Update the instance, or ask the people who run it.`,
   'internal': detail => `Internal error of the command line: ${detail}`,
   'interrupted': () => 'Stopped by Ctrl+C.',
 }
