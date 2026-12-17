@@ -122,7 +122,8 @@ export interface DeckVariant {
 
 /**
  * What `GET /api/presentations/:slug/viewer` answers: the variants the visitor
- * may open and, to whoever may edit the deck, its publication and its folder.
+ * may open, comment rights on the deck circle and, to whoever may edit the
+ * deck, its publication and its folder.
  */
 export interface DeckViewer {
   canEdit: boolean
@@ -131,6 +132,14 @@ export interface DeckViewer {
   variants: DeckVariant[]
   /** Whether anyone may read the published deck, which its page views depend on. */
   publicDeck: boolean
+  /** Whether the visitor belongs to the deck circle and may read comments on the published deck. */
+  canReadComments: boolean
+  /** Whether the visitor may create or answer comments on the published deck. */
+  canComment: boolean
+  /** Signed-in account id on this deck, or null for an anonymous visitor. */
+  currentUserId: number | null
+  /** Published version id, populated when `canReadComments || canEdit` is true, null otherwise. */
+  versionId: number | null
   published?: boolean
   unpublishedChanges?: boolean
   project?: string | null

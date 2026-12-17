@@ -125,6 +125,8 @@ export async function getDeckActor(event: H3Event, slug: string): Promise<Actor>
  * `session-activity` middleware calls it on each `GET` request.
  */
 export async function keepSessionActive(event: H3Event): Promise<void> {
+  if (requestSide(event) === 'decks')
+    return
   // A request made with a personal token leaves the session as it is, and its
   // route is checked once the router has matched it.
   if (await authenticatePersonalToken(event))

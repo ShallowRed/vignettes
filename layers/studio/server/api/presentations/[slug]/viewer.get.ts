@@ -1,6 +1,7 @@
 import type { DeckVariant, DeckViewer } from '#shared/presentations'
+import { canComment, canReadComments, mayEdit } from '#shared/access'
 import { variantsOf } from '#shared/presentations'
-import { canActorEditDeck } from '../../../utils/access'
+import { resolveGrant } from '../../../utils/access'
 import { getDeckActor } from '../../../utils/actor'
 import { listVisiblePresentations, unpublishedChanges } from '../../../utils/catalog'
 import { useDbContent, useDeckMeta } from '../../../utils/sources'
@@ -30,18 +31,41 @@ export default defineEventHandler(async (event): Promise<DeckViewer> => {
   const meta = await useDeckMeta().get(slug)
   const variants = meta?.family ? await familyVariants(event, slug) : []
   const actor = await getDeckActor(event, slug)
+  const grant = await resolveGrant(actor, slug)
   const signedIn = Boolean(actor.id)
-  const publicDeck = Boolean(meta?.managed && meta.published && meta.status === 'public')
-  if (!meta || !await canActorEditDeck(actor, slug))
-    return { canEdit: false as const, signedIn, variants, publicDeck }
+  const currentUserId = actor.id ?? null
+  const published = Boolean(meta?.published)
+  const publicDeck = Boolean(meta?.managed && published && meta.status === 'public')
+  const allowReadComments = published && canReadComments(actor.role, grant)
+  const allowComment = published && canComment(actor.role, grant, meta?.lifecycle)
+  const canEdit = Boolean(meta && mayEdit(actor.role, grant, meta.lifecycle))
+  const versionId = published && (allowReadComments || canEdit)
+    ? await useDbContent().publishedVersion(slug)
+    : null
 
-  const versionId = meta.published ? await useDbContent().publishedVersion(slug) : null
+  if (!meta || !canEdit) {
+    return {
+      canEdit: false as const,
+      signedIn,
+      variants,
+      publicDeck,
+      canReadComments: allowReadComments,
+      canComment: allowComment,
+      currentUserId,
+      versionId,
+    }
+  }
+
   return {
     canEdit: true as const,
     signedIn,
     variants,
     publicDeck,
-    published: Boolean(meta.published),
+    canReadComments: allowReadComments,
+    canComment: allowComment,
+    currentUserId,
+    versionId,
+    published,
     unpublishedChanges: versionId !== null && (await unpublishedChanges(new Map([[slug, versionId]]))).has(slug),
     project: meta.project ?? null,
   }

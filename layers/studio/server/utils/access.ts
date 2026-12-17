@@ -1,7 +1,8 @@
 import type { AccessDecision, DeckGrant, GrantTerm, Lifecycle, PublicationStatus } from '#shared/access'
 import type { H3Event } from 'h3'
+import type { DeckMetaRecord } from '../db/ports'
 import type { Actor } from './actor'
-import { canShare, decideAccess, isPrivileged, mayEdit, sharingLimit } from '#shared/access'
+import { canComment, canDeleteCommentMessage, canEditCommentMessage, canReadComments, canResolveComment, canShare, decideAccess, isPrivileged, mayEdit, sharingLimit } from '#shared/access'
 import { isFolderPath } from '#shared/projects'
 import { isDeckSlug, parentOf, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
 import { accessCookieName, mintAccessPass, verifyAccessPass } from './access-pass'
@@ -65,7 +66,7 @@ export async function gateOptionsOf(slug: string, hints: { lifecycle?: Lifecycle
  * grant on the deck's project (a project grant opens every deck in the project).
  * A permission-store failure never grants anything.
  */
-async function resolveGrant(actor: Actor, slug: string): Promise<DeckGrant | undefined> {
+export async function resolveGrant(actor: Actor, slug: string): Promise<DeckGrant | undefined> {
   if (!actor.id)
     return undefined
   return await useGrants().get(slug, actor.id).catch(() => undefined) ?? undefined
@@ -268,6 +269,63 @@ export function folderGrantSlug(event: H3Event): string {
   if (!slug || !isDeckSlug(slug))
     throw createError({ statusCode: 400, statusMessage: 'Invalid folder slug' })
   return slug
+}
+
+/** Resolved actor, grant and live deck metadata for a comment route. */
+export interface CommentContext {
+  actor: Actor & { id: number, login: string }
+  grant: DeckGrant | undefined
+  meta: DeckMetaRecord
+}
+
+/**
+ * Resolves the actor, grant and published deck row for a comment route without
+ * acting as an existence oracle: anonymous callers read 401, signed-in callers
+ * outside the deck circle read 404, and absent, trashed or unpublished decks
+ * read 404.
+ */
+export async function resolveCommentContext(event: H3Event, slug: string): Promise<CommentContext> {
+  const actor = await getDeckActor(event, slug)
+  if (actor.role === 'anonymous' || actor.id === undefined || !actor.login)
+    throw createError({ statusCode: 401, statusMessage: 'Authentication required' })
+  const grant = await resolveGrant(actor, slug)
+  if (!canReadComments(actor.role, grant))
+    throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  const meta = await useDeckMeta().get(slug)
+  if (!meta || !meta.published)
+    throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  return { actor: { ...actor, id: actor.id, login: actor.login }, grant, meta }
+}
+
+/** Refuses unless the caller is in the deck circle of a published deck. */
+export async function assertCanReadComments(event: H3Event, slug: string): Promise<CommentContext> {
+  return await resolveCommentContext(event, slug)
+}
+
+/** Refuses unless the caller may post or mutate comments on a live published deck. */
+export async function assertCanComment(event: H3Event, slug: string): Promise<CommentContext> {
+  const ctx = await resolveCommentContext(event, slug)
+  if (!canComment(ctx.actor.role, ctx.grant, ctx.meta.lifecycle))
+    throw createError({ statusCode: 403, statusMessage: 'Comments are closed on a frozen or archived deck' })
+  return ctx
+}
+
+/** Refuses unless the caller may resolve or reopen the thread. */
+export function assertCanResolveComment(ctx: CommentContext, threadAuthorId: number | null): void {
+  if (!canResolveComment(ctx.actor, threadAuthorId, ctx.grant, ctx.meta.lifecycle))
+    throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
+}
+
+/** Refuses unless the caller may edit the comment message. */
+export function assertCanEditCommentMessage(ctx: CommentContext, messageAuthorId: number | null): void {
+  if (!canEditCommentMessage(ctx.actor, messageAuthorId, ctx.grant, ctx.meta.lifecycle))
+    throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
+}
+
+/** Refuses unless the caller may delete the comment message. */
+export function assertCanDeleteCommentMessage(ctx: CommentContext, messageAuthorId: number | null): void {
+  if (!canDeleteCommentMessage(ctx.actor, messageAuthorId, ctx.grant, ctx.meta.lifecycle))
+    throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
 }
 
 /** 401 unless a signed-in account makes the request. */

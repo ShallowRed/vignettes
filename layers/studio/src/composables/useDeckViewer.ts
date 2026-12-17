@@ -1,6 +1,15 @@
 import type { DeckViewer } from '#shared/presentations'
 
-const NO_VIEWER: DeckViewer = { canEdit: false, signedIn: false, variants: [], publicDeck: false }
+const NO_VIEWER: DeckViewer = {
+  canEdit: false,
+  signedIn: false,
+  variants: [],
+  publicDeck: false,
+  canReadComments: false,
+  canComment: false,
+  currentUserId: null,
+  versionId: null,
+}
 
 /**
  * What the deck page and the editor offer the visitor beside the deck
