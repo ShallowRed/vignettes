@@ -43,6 +43,7 @@
     "@codemirror/view": "catalog:",
     "@iconify-json/ri": "catalog:",
     "@iconify/vue": "catalog:",
+    "@lezer/common": "catalog:",
     "@lezer/highlight": "catalog:",
     "@lezer/markdown": "catalog:",
     "reveal.js": "catalog:",
