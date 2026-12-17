@@ -15,7 +15,7 @@ La syntaxe, les composants, les stories Storybook, l'image à côté du texte, l
 :::
 
 :::card{title="Studio" icon="i-lucide-layout-grid" to="/fr/docs/studio/roles-and-sharing"}
-Les rôles et le partage, les versions et le brouillon, le catalogue, les jetons d'accès et les problèmes fréquents.
+Les rôles et le partage, les versions et le brouillon, le catalogue, les jetons d'accès, les commentaires et les problèmes fréquents.
 :::
 
 :::card{title="Thèmes" icon="i-lucide-palette" to="/fr/docs/themes/dsfr-theme"}

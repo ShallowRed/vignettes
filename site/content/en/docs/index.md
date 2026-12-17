@@ -15,7 +15,7 @@ The syntax, the components, the Storybook stories, the image beside the text, pr
 :::
 
 :::card{title="Studio" icon="i-lucide-layout-grid" to="/en/docs/studio/roles-and-sharing"}
-Roles and sharing, versions and the draft, the catalog, access tokens and common problems.
+Roles and sharing, versions and the draft, the catalog, access tokens, comments and common problems.
 :::
 
 :::card{title="Themes" icon="i-lucide-palette" to="/en/docs/themes/dsfr-theme"}
