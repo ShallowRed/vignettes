@@ -98,11 +98,12 @@ export const FREEZE_DECK: Route<LifecycleChange> = { method: 'POST', path: '/api
 export const UNFREEZE_DECK: Route<LifecycleChange> = { method: 'POST', path: '/api/presentations/:slug/unfreeze', answer: LifecycleChangeSchema }
 
 /** The settings of a deck that `set` sends, a copy of `TOKEN_META_FIELDS` of `layers/studio/shared/presentations/requests.ts`. */
-export const SET_DECK_META_FIELDS = ['project', 'family', 'variantLabel', 'supersededBy'] as const
+export const SET_DECK_META_FIELDS = ['project', 'alias', 'family', 'variantLabel', 'supersededBy'] as const
 
 export const DeckMetaAnswerSchema = z.object({
   slug: z.string(),
   project: z.string().optional(),
+  alias: z.string().optional(),
   family: z.string().optional(),
   variantLabel: z.string().optional(),
   supersededBy: z.string().optional(),
@@ -115,6 +116,8 @@ export type DeckMetaAnswer = z.infer<typeof DeckMetaAnswerSchema>
 export interface DeckSettings {
   /** The folder of the deck, its `project`. */
   folder: string | null
+  /** The stable address (`/p/<alias>`) of the deck. */
+  alias: string | null
   family: string | null
   /** The label of the deck among the variants of its family. */
   variant: string | null
@@ -126,6 +129,7 @@ export interface DeckSettings {
 export function settingsOf(answer: Omit<DeckMetaAnswer, 'slug'>): DeckSettings {
   return {
     folder: answer.project ?? null,
+    alias: answer.alias ?? null,
     family: answer.family ?? null,
     variant: answer.variantLabel ?? null,
     replacedBy: answer.supersededBy ?? null,
@@ -152,6 +156,7 @@ export const ListedDeckSchema = z.object({
   title: z.string(),
   status: z.string(),
   project: z.string().optional(),
+  alias: z.string().optional(),
   lifecycle: z.string().optional(),
   published: z.boolean().optional(),
   canEdit: z.boolean().optional(),
@@ -175,6 +180,12 @@ export const MEDIA_FILE = { method: 'GET', path: '/media/**:path' } as const sat
  * `callInstance` reads; test/unit/cli-routes.test.ts compares it.
  */
 export const ROUTE_REFUSED = 'This route does not accept a personal token'
+
+/**
+ * The prefix of the 403 refusal when an instance refuses a setting of `set` to
+ * a token, of `requests.ts`; test/unit/cli-routes.test.ts compares it.
+ */
+export const TOKEN_FIELD_REFUSED_PREFIX = 'A personal token cannot change '
 
 /** The JSON error of a route, as Nitro writes it. */
 export const ErrorBodySchema = z.object({

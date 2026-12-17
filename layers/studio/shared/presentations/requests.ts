@@ -64,11 +64,14 @@ export type DeckMetaPatch = z.input<typeof DeckMetaPatchSchema>
  * The settings of a deck that a personal token changes: where the deck is
  * filed. `vignettes set` of the command line copies these names.
  */
-export const TOKEN_META_FIELDS = ['project', 'family', 'variantLabel', 'supersededBy'] as const satisfies readonly (keyof DeckMetaPatch)[]
+export const TOKEN_META_FIELDS = ['project', 'alias', 'family', 'variantLabel', 'supersededBy'] as const satisfies readonly (keyof DeckMetaPatch)[]
 export type TokenMetaField = typeof TOKEN_META_FIELDS[number]
 
 /** The settings of a deck that open or close it, which a person changes in the studio. */
-export const SESSION_META_FIELDS = ['status', 'alias', 'unlisted', 'accessPassword'] as const satisfies readonly (keyof DeckMetaPatch)[]
+export const SESSION_META_FIELDS = ['status', 'unlisted', 'accessPassword'] as const satisfies readonly (keyof DeckMetaPatch)[]
+
+/** The prefix of the 403 message when a personal token sends a field of `SESSION_META_FIELDS`. */
+export const TOKEN_FIELD_REFUSED_PREFIX = 'A personal token cannot change '
 
 /** What `PATCH /api/admin/decks/:slug` accepts from a personal token. */
 export const TokenDeckMetaPatchSchema = DeckMetaPatchSchema

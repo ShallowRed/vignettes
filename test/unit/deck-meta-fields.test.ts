@@ -13,6 +13,7 @@ const LISTED_KEY_OF = {
   title: 'title',
   status: 'status',
   project: 'folder',
+  alias: 'alias',
   lifecycle: 'lifecycle',
   published: 'published',
   canEdit: 'editable',
@@ -33,7 +34,7 @@ describe('the deck fields open to a personal token', () => {
 
   it('gives a token in the catalog the fields that vignettes list shows', async () => {
     expect(Object.keys(LISTED_KEY_OF).sort()).toEqual([...TOKEN_LIST_FIELDS].sort())
-    const deck = { slug: 'talk', title: 'Talk', status: 'public', project: 'client', lifecycle: 'live', published: true, canEdit: true, unpublishedChanges: false, theme: 'dsfr', family: 'Conf', variantLabel: 'FR', supersededBy: 'talk-2027', updatedAt: 0 }
+    const deck = { slug: 'talk', title: 'Talk', status: 'public', project: 'client', alias: 'talk', lifecycle: 'live', published: true, canEdit: true, unpublishedChanges: false, theme: 'dsfr', family: 'Conf', variantLabel: 'FR', supersededBy: 'talk-2027', updatedAt: 0 }
     const home = mkdtempSync(join(tmpdir(), 'vignettes-fields-'))
     try {
       const listed = await runCommand('list', {

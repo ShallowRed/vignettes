@@ -10,9 +10,9 @@ import { REQUESTS_PER_TOKEN, ROUTE_NOT_FOR_TOKENS, TOO_MANY_INVALID_TOKENS as SE
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDeckMeta, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
-import { TOKEN_META_FIELDS } from '../../layers/studio/shared/presentations/requests'
+import { TOKEN_FIELD_REFUSED_PREFIX as SERVER_FIELD_REFUSED_PREFIX, TOKEN_META_FIELDS } from '../../layers/studio/shared/presentations/requests'
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
-import { CREATE_DECK, CREATE_FOLDER, CURRENT_TOKEN, DECK_DRAFT, DeckMetaAnswerSchema, FREEZE_DECK, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, SET_DECK_META, SET_DECK_META_FIELDS, UNFREEZE_DECK, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
+import { CREATE_DECK, CREATE_FOLDER, CURRENT_TOKEN, DECK_DRAFT, DeckMetaAnswerSchema, FREEZE_DECK, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, SET_DECK_META, SET_DECK_META_FIELDS, TOKEN_FIELD_REFUSED_PREFIX, UNFREEZE_DECK, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
 import { TOKEN_REQUEST_LIMIT, TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
 import { createStorage } from '../../packages/cli/src/storage.ts'
@@ -173,20 +173,21 @@ describe('the routes of the command line (packages/cli/src/api.ts)', () => {
     expect(PROJECTS.answer.parse(await listProjects(event('GET', '/api/projects')))).toContainEqual({ slug: 'vrac/drafts', parent: 'vrac', title: 'Drafts', canCreateDeck: true })
   })
 
-  it('copies the request limit, the two 429 messages and the refusal of a route of personal-token.ts', () => {
+  it('copies the request limit, the two 429 messages, the refusal of a route and the prefix of a refused setting', () => {
     expect(TOKEN_REQUEST_LIMIT).toBe(REQUESTS_PER_TOKEN)
     expect(TOO_MANY_TOKEN_REQUESTS).toBe(SERVER_TOKEN_REQUESTS)
     expect(TOO_MANY_INVALID_TOKENS).toBe(SERVER_INVALID_TOKENS)
     expect(ROUTE_REFUSED).toBe(ROUTE_NOT_FOR_TOKENS)
+    expect(TOKEN_FIELD_REFUSED_PREFIX).toBe(SERVER_FIELD_REFUSED_PREFIX)
   })
 
   it('reads the catalog the handler gives a token, its theme, family, variant label, replacement and date included, whose fields are the ones the command line reads', async () => {
     await createDeck(asUser(1, 'ann', { method: 'POST', body: { slug: 'listed', raw: '---\ntitle: Listed\n---\n\n# One\n' } }))
-    await useDeckMeta().update('listed', { family: 'Conf', variantLabel: 'FR', supersededBy: 'listed-2027' })
+    await useDeckMeta().update('listed', { alias: 'listed-alias', family: 'Conf', variantLabel: 'FR', supersededBy: 'listed-2027' })
     const secret = await createdSecret()
     const answer = await listDecks(anon({ method: 'GET', path: '/api/presentations', headers: { authorization: `Bearer ${secret}` }, context: {} }))
     expect(LIST_DECKS.answer.parse(answer)).toEqual(answer)
-    expect(LIST_DECKS.answer.parse(answer)).toEqual([expect.objectContaining({ slug: 'listed', theme: expect.any(String), family: 'Conf', variantLabel: 'FR', supersededBy: 'listed-2027', updatedAt: expect.any(Number) })])
+    expect(LIST_DECKS.answer.parse(answer)).toEqual([expect.objectContaining({ slug: 'listed', alias: 'listed-alias', theme: expect.any(String), family: 'Conf', variantLabel: 'FR', supersededBy: 'listed-2027', updatedAt: expect.any(Number) })])
     expect(Object.keys(ListedDeckSchema.shape).sort()).toEqual([...TOKEN_LIST_FIELDS].sort())
   })
 
@@ -197,9 +198,9 @@ describe('the routes of the command line (packages/cli/src/api.ts)', () => {
     await createDeck(asUser(1, 'ann', { method: 'POST', body: { slug: 'filed', raw: '---\ntitle: Filed\n---\n\n# One\n' } }))
     const secret = await createdSecret('write')
     const patch = (body: unknown, query: Record<string, string> = {}) => patchDeckMeta(anon({ method: 'PATCH', path: '/api/admin/decks/filed', params: { slug: 'filed' }, headers: { authorization: `Bearer ${secret}` }, body, query, context: {} }))
-    expect(SET_DECK_META.answer.parse(await patch({ project: 'vrac', family: 'Conf' }, { 'dry-run': '' }))).toEqual({ slug: 'filed', project: 'vrac', family: 'Conf' })
-    expect(SET_DECK_META.answer.parse(await patch({ project: 'vrac', family: 'Conf', variantLabel: 'FR' }))).toEqual({ slug: 'filed', project: 'vrac', family: 'Conf', variantLabel: 'FR' })
-    expect(SET_DECK_META.answer.parse(await patch({ family: null }))).toEqual({ slug: 'filed', project: 'vrac', variantLabel: 'FR' })
+    expect(SET_DECK_META.answer.parse(await patch({ project: 'vrac', alias: 'filed-v2', family: 'Conf' }, { 'dry-run': '' }))).toEqual({ slug: 'filed', project: 'vrac', alias: 'filed-v2', family: 'Conf' })
+    expect(SET_DECK_META.answer.parse(await patch({ project: 'vrac', alias: 'filed-v2', family: 'Conf', variantLabel: 'FR' }))).toEqual({ slug: 'filed', project: 'vrac', alias: 'filed-v2', family: 'Conf', variantLabel: 'FR' })
+    expect(SET_DECK_META.answer.parse(await patch({ alias: null, family: null }))).toEqual({ slug: 'filed', project: 'vrac', variantLabel: 'FR' })
   })
 
   it('reads the answers of the two handlers of /api/tokens/current', async () => {
@@ -388,14 +389,14 @@ describe('list against an instance (packages/cli/src/commands/list.ts)', () => {
 
   it('lists the decks in the order of the catalog with their theme, family, variant, replacement and date, null for a field the instance leaves out, and the changes for a deck the account edits alone', async () => {
     const { fetch, calls } = answering([
-      { slug: 'mine', title: 'Mine', status: 'private', project: 'cli', canEdit: true, unpublishedChanges: true, published: true, theme: 'dsfr', family: 'Conf', variantLabel: 'FR', supersededBy: 'mine-2027', updatedAt: Date.UTC(2026, 11, 11, 9, 30) },
-      // A deck as an instance of an earlier version gives it: no theme, family, variant label, replacement nor date.
+      { slug: 'mine', title: 'Mine', status: 'private', project: 'cli', alias: 'mine-v2', canEdit: true, unpublishedChanges: true, published: true, theme: 'dsfr', family: 'Conf', variantLabel: 'FR', supersededBy: 'mine-2027', updatedAt: Date.UTC(2026, 11, 11, 9, 30) },
+      // A deck as an instance of an earlier version gives it: no alias, theme, family, variant label, replacement nor date.
       { slug: 'theirs', title: 'Theirs', status: 'public', lifecycle: 'archived' },
     ])
     const listed = await run(fetch)
     expect(JSON.parse(listed.stdout).results).toEqual([
-      { slug: 'mine', title: 'Mine', folder: 'cli', status: 'private', lifecycle: null, published: true, editable: true, unpublishedChanges: true, theme: 'dsfr', family: 'Conf', variant: 'FR', replacedBy: 'mine-2027', updatedAt: '2026-12-11T09:30:00.000Z' },
-      { slug: 'theirs', title: 'Theirs', folder: null, status: 'public', lifecycle: 'archived', published: null, editable: false, unpublishedChanges: null, theme: null, family: null, variant: null, replacedBy: null, updatedAt: null },
+      { slug: 'mine', title: 'Mine', folder: 'cli', alias: 'mine-v2', status: 'private', lifecycle: null, published: true, editable: true, unpublishedChanges: true, theme: 'dsfr', family: 'Conf', variant: 'FR', replacedBy: 'mine-2027', updatedAt: '2026-12-11T09:30:00.000Z' },
+      { slug: 'theirs', title: 'Theirs', folder: null, alias: null, status: 'public', lifecycle: 'archived', published: null, editable: false, unpublishedChanges: null, theme: null, family: null, variant: null, replacedBy: null, updatedAt: null },
     ])
     expect(calls).toEqual(['GET /api/presentations'])
     expect((await run(fetch, false)).stdout).toBe('mine  private  cli  2026-12-11  Mine\ntheirs  public  -  -  Theirs\n')

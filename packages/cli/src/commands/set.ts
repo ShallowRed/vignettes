@@ -3,10 +3,11 @@ import type { SetAction } from '../messages.ts'
 import type { ExitCode } from '../output.ts'
 import type { CommandRun } from '../usage.ts'
 import { folderSegments, isDeckSlug } from '@vignettes/core/deck'
-import { CURRENT_TOKEN, ROUTE_REFUSED, SET_DECK_META, settingsOf } from '../api.ts'
+import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
+import { CURRENT_TOKEN, ROUTE_REFUSED, SET_DECK_META, settingsOf, TOKEN_FIELD_REFUSED_PREFIX } from '../api.ts'
 import { CliError, setActionMessage } from '../messages.ts'
 import { EXIT_CODES } from '../output.ts'
-import { asStop, deckOutcome, outcomeExit, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
+import { asStop, deckOutcome, outcomeExit, refusalReason, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
 import { callDeckRoute, callInstance } from '../remote.ts'
 import { resolveTarget } from '../target.ts'
 
@@ -21,6 +22,7 @@ export interface SetResult extends Partial<DeckSettings> {
 /** Each option of `set`, the field of the instance it sends and the option that clears it. */
 const SETTINGS: { option: string, negation: string, field: typeof SET_DECK_META_FIELDS[number] }[] = [
   { option: 'folder', negation: 'no-folder', field: 'project' },
+  { option: 'alias', negation: 'no-alias', field: 'alias' },
   { option: 'family', negation: 'no-family', field: 'family' },
   { option: 'variant', negation: 'no-variant', field: 'variantLabel' },
   { option: 'replaced-by', negation: 'no-replaced-by', field: 'supersededBy' },
@@ -36,13 +38,15 @@ const ACTION_EXIT: Record<SetAction, ExitCode> = {
 }
 
 /**
- * Sets the folder, the family, the variant label or the replacement of each
- * deck of the operands, in their order, with one request per deck; a `--no-`
- * option clears its setting, and a setting left out keeps its value. A deck
- * the instance refuses lets the next ones go.
+ * Sets the folder, the alias, the family, the variant label or the replacement
+ * of each deck of the operands, in their order, with one request per deck; a
+ * `--no-` option clears its setting, and a setting left out keeps its value. A
+ * deck the instance refuses lets the next ones go.
  */
 export const set: CommandRun = async ({ operands, options, environment, output, keyring, fetch }) => {
-  for (const slug of [...operands, options['replaced-by']]) {
+  if (options.alias !== undefined && operands.length > 1)
+    throw new CliError('alias-with-decks')
+  for (const slug of [...operands, options['replaced-by'], options.alias]) {
     if (typeof slug === 'string' && !isDeckSlug(slug))
       throw new CliError('invalid-deck-name', slug)
   }
@@ -99,8 +103,10 @@ export const set: CommandRun = async ({ operands, options, environment, output, 
     const { failure } = answered
     if (failure.kind === 'status' && failure.status === 403 && failure.statusMessage === ROUTE_REFUSED)
       throw new CliError('route-refused', origin, SET_DECK_META.path)
+    if (failure.kind === 'status' && failure.status === 403 && failure.statusMessage?.startsWith(TOKEN_FIELD_REFUSED_PREFIX))
+      throw new CliError('setting-refused', origin, failure.statusMessage)
     const outcome = deckOutcome('meta', failure)
-    if (outcome.action === 'refused') {
+    if (outcome.action === 'refused' || (failure.kind === 'status' && failure.status === 409 && refusalReason(failure, LIFECYCLE_REFUSALS))) {
       end('refused', { refusal: answered.detail })
       continue
     }

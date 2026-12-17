@@ -415,27 +415,33 @@ describe('filing a deck with a token (PATCH /api/admin/decks/:slug)', () => {
   })
 
   it('changes each field a token may change with the write token of an owner or an editor, clears it with null, and keeps a field left out', async () => {
-    const values = { project: 'client', family: 'Conf', variantLabel: 'FR', supersededBy: 'other' }
+    const values = { project: 'client', alias: 'deck-v2', family: 'Conf', variantLabel: 'FR', supersededBy: 'other' }
     expect(Object.keys(values)).toEqual([...TOKEN_META_FIELDS])
     for (const user of [OWNER, EDITOR]) {
       const secret = await tokenOf(user)
-      await useDeckMeta().update('deck', { project: null, family: null, variantLabel: null, supersededBy: null })
+      await useDeckMeta().update('deck', { project: null, alias: null, family: null, variantLabel: null, supersededBy: null })
       for (const [key, value] of Object.entries(values))
         await file(secret, { [key]: value })
       expect(await useDeckMeta().get('deck')).toMatchObject(values)
-      await file(secret, { family: null, variantLabel: null })
-      expect(await useDeckMeta().get('deck')).toMatchObject({ project: 'client', family: undefined, variantLabel: undefined, supersededBy: 'other' })
+      await file(secret, { alias: null, family: null, variantLabel: null })
+      expect(await useDeckMeta().get('deck')).toMatchObject({ project: 'client', alias: undefined, family: undefined, variantLabel: undefined, supersededBy: 'other' })
     }
   })
 
-  it('refuses the status, the alias and the password to a token (403), an unknown field and an empty folder (400), and leaves the row as it is', async () => {
+  it('refuses the status and the password to a token (403), an alias conflict or frozen deck (409), an unknown field and an empty folder (400), and leaves the row as it is', async () => {
     const secret = await tokenOf(OWNER)
     const before = await useDeckMeta().get('deck')
-    for (const body of [{ status: 'public' }, { alias: 'deck-v2' }, { accessPassword: 'open-sesame' }, { project: 'client', status: 'public' }])
+    for (const body of [{ status: 'public' }, { accessPassword: 'open-sesame' }, { project: 'client', status: 'public' }])
       await expect(file(secret, body)).rejects.toMatchObject({ statusCode: 403, statusMessage: `A personal token cannot change ${Object.keys(body).filter(key => key !== 'project').join(', ')}` })
+    await expect(file(secret, { alias: 'other' })).rejects.toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
     await expect(file(secret, { project: 'client', unknown: 1 })).rejects.toMatchObject({ statusCode: 400 })
     await expect(file(secret, { project: '' })).rejects.toMatchObject({ statusCode: 400 })
     expect(await useDeckMeta().get('deck')).toEqual(before)
+
+    await useDeckMeta().update('deck', { alias: 'deck', lifecycle: 'frozen', frozenBundle: 'deck' })
+    for (const alias of ['deck-v2', null])
+      await expect(file(secret, { alias })).rejects.toMatchObject({ statusCode: 409, data: { reason: 'frozen' } })
+    expect((await useDeckMeta().get('deck'))?.alias).toBe('deck')
   })
 
   it('refuses a read token, and the write token of a viewer who holds an editor grant on the deck or its folder (403)', async () => {

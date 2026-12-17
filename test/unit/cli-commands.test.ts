@@ -63,7 +63,7 @@ describe('the options of the command line (packages/cli/src/usage.ts)', () => {
       'pull': ['draft', 'out', 'force', 'instance'],
       'freeze': ['bundle', 'archive', 'instance'],
       'unfreeze': ['instance'],
-      'set': ['folder', 'no-folder', 'family', 'no-family', 'variant', 'no-variant', 'replaced-by', 'no-replaced-by', 'dry-run', 'instance'],
+      'set': ['folder', 'no-folder', 'alias', 'no-alias', 'family', 'no-family', 'variant', 'no-variant', 'replaced-by', 'no-replaced-by', 'dry-run', 'instance'],
     })
   })
 
@@ -71,7 +71,7 @@ describe('the options of the command line (packages/cli/src/usage.ts)', () => {
     const options = Object.values(COMMANDS).flatMap(command => Object.entries(command.options) as [string, OptionUsage][])
     expect(options.filter(([name]) => /token|secret|password|key/i.test(name))).toEqual([['token-stdin', expect.objectContaining({ type: 'boolean' })]])
     for (const [name, option] of options)
-      expect(option.type === 'boolean' || ['instance', 'name', 'slug', 'folder', 'out', 'title', 'bundle', 'family', 'variant', 'replaced-by'].includes(name), name).toBe(true)
+      expect(option.type === 'boolean' || ['instance', 'name', 'slug', 'folder', 'alias', 'out', 'title', 'bundle', 'family', 'variant', 'replaced-by'].includes(name), name).toBe(true)
   })
 
   it('names each command and each option in the README, which the documentation site publishes', () => {
@@ -133,12 +133,15 @@ describe('the entry point (packages/cli/src/cli.ts)', () => {
     [['--json=yes'], '“--json”'],
     [['check'], '<file>'],
     [['set', '--no-family'], '<slug>'],
-    [['set', 'talk'], '--folder, --family, --variant or --replaced-by'],
+    [['set', 'talk'], '--folder, --alias, --family, --variant or --replaced-by'],
     [['set', 'talk', '--folder', 'vrac', '--no-folder'], '--folder and --no-folder'],
+    [['set', 'talk', '--alias', 'talk', '--no-alias'], '--alias and --no-alias'],
     [['set', 'talk', '--family', 'Conf', '--no-family'], '--family and --no-family'],
     [['set', 'talk', '--variant', 'FR', '--no-variant'], '--variant and --no-variant'],
     [['set', 'talk', '--replaced-by', 'talk-2027', '--no-replaced-by'], '--replaced-by and --no-replaced-by'],
     [['set', 'talk', '../other', '--no-family'], '“../other”'],
+    [['set', 'first', 'second', '--alias', 'shared'], '--alias sets the stable address of a single deck'],
+    [['set', 'talk', '--alias', 'talk 2027'], '“talk 2027”'],
     [['set', 'talk', '--replaced-by', 'talk 2027'], '“talk 2027”'],
     [['set', 'talk', '--folder', '../vrac'], '“../vrac” cannot name a folder'],
     [['set', 'talk', '--no-folders'], '“--no-folders”'],

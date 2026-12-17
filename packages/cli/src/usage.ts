@@ -108,11 +108,13 @@ export const COMMANDS = {
     },
   },
   'set': {
-    summary: 'Set the folder, the family, the variant label or the replacement of decks, with an account of a global role and a token of the scope write.',
+    summary: 'Set the folder, the alias, the family, the variant label or the replacement of decks, with an account of a global role and a token of the scope write.',
     operands: { name: 'slug', required: 1, multiple: true },
     options: {
       'folder': { type: 'string', value: 'path', description: 'Move the decks to this folder or subfolder.' },
       'no-folder': { type: 'boolean', description: 'Take the decks out of their folder.' },
+      'alias': { type: 'string', value: 'slug', description: 'Set the stable address (/p/<alias>) of the deck.' },
+      'no-alias': { type: 'boolean', description: 'Remove the stable address of the decks.' },
       'family': { type: 'string', value: 'name', description: 'Put the decks in this family, whose decks share a card in their folder.' },
       'no-family': { type: 'boolean', description: 'Take the decks out of their family.' },
       'variant': { type: 'string', value: 'label', description: 'The label of the decks among the variants of their family: FR, EN, Video.' },
