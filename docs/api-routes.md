@@ -2,7 +2,7 @@
 
 The Nitro server lives in `server/` at the repository root (`srcDir` is `src/`). `server/api/**` answers under `/api/**`, `server/routes/**` under `/`, `server/middleware/**` runs on every request, and `server/utils/**` holds the adapters (session, access gate, stores, collaboration).
 
-Every route resolves the actor from the session cookie, and the routes listed under [Personal tokens](#personal-tokens) also from a personal token. Roles are `anonymous | viewer | editor | owner`; `owner` and `editor` are privileged. Deck statuses are `public | private | semi-private | draft`. One gate, `gateDeckAccess` in `server/utils/access.ts`, decides reads on a deck; `assertCanEditDeck`, `assertCanShareDeck`, `assertPrivileged`, `assertOwner`, and `assertCanCreateInProject` decide writes. The pure decision functions are in `shared/access`, documented in [access-matrix.md](access-matrix.md). A `sharer` of a deck is whoever may edit it (`canShare`).
+Every route resolves the actor from the session cookie, from the view pass on the deck origin where `shared/origins/routes.ts` marks the route `both`, and from a personal token on the routes listed under [Personal tokens](#personal-tokens). Roles are `anonymous | viewer | editor | owner`; `owner` and `editor` are privileged. Deck statuses are `public | private | semi-private | draft`. One gate, `gateDeckAccess` in `server/utils/access.ts`, decides reads on a deck; `assertCanEditDeck`, `assertCanShareDeck`, `assertPrivileged`, `assertOwner`, `assertCanCreateInProject` and the comment guards decide writes and deck-circle reads. The pure decision functions are in `shared/access`, documented in [access-matrix.md](access-matrix.md). A `sharer` of a deck is whoever may edit it (`canShare`).
 
 ## Catalog
 
@@ -51,6 +51,19 @@ The freeze, the unfreeze and the metadata patch answer a refusal with a `409` wh
 - `frozen`: the change of the alias of a frozen or archived deck by the metadata patch.
 
 Each accepted freeze and unfreeze writes a `[security] deck-lifecycle-change` line with the actor, the deck, the lifecycle before and after, and the bundle. [0027](decisions/0027-freezing-a-deck-in-two-gestures.md) records why the lifecycle of a deck changes through these two routes.
+
+## Comments
+
+Every comment route answers on both the studio origin and the deck origin (`__Host-view_pass`), and never reveals a deck outside its explicit circle: an anonymous request receives 401, a signed-in account outside the circle receives 404, and an absent, trashed or unpublished deck receives 404. A frozen or archived deck allows reads and refuses writes with 403. Comment writes are limited to 60 actions per account every 10 minutes (429).
+
+| Route | Access | Effect |
+|-------|--------|--------|
+| `GET /api/presentations/:slug/comments` | deck circle, a `read` token included | List comment threads of the published deck (`?status=open\|resolved\|all`, default `all`), with `currentVersionId`, `currentVersionNumber` and server-computed `canResolve`, `canEdit` and `canDelete` flags |
+| `POST /api/presentations/:slug/comments` | deck circle on a live published deck | Create a thread anchored to a published version (default current), slide and optional `StoryFrame` or point; refuses coordinates on an iframe frame and unsafe `frameSrc` values with 400, and answers 409 (`limit-reached`) at 500 threads |
+| `PATCH /api/presentations/:slug/comments/:id` | deck editor or thread author on a live published deck, a `write` token included | Set thread status to `open` or `resolved` |
+| `POST /api/presentations/:slug/comments/:id/replies` | deck circle on a live published deck, a `write` token included | Append a reply to a thread; answers 409 (`limit-reached`) at 100 messages |
+| `PATCH /api/presentations/:slug/comments/:id/replies/:messageId` | message author on a live published deck | Edit a message body |
+| `DELETE /api/presentations/:slug/comments/:id/replies/:messageId` | message author or global `owner` on a live published deck | Delete a message; deleting the root message (`min(id)`) deletes the whole thread (`{ deleted: true, deletedThread }`) |
 
 ## Projects
 
@@ -155,8 +168,8 @@ A personal token lets the command line and the scripts act as an account without
 
 The routes that accept a token, with the scope each one requires:
 
-- `read`: `GET /api/tokens/current`, `DELETE /api/tokens/current`, `GET /api/projects`, `GET /api/presentations`, which gives a token the fields of `TOKEN_LIST_FIELDS` of each deck, `GET /api/presentations/:slug` (`?draft` included), `GET /api/presentations/:slug/markdown`, `GET /api/content/decks`, `GET /media/**`, which serves an uploaded image to a token whose account reads a deck the media index keys it to.
-- `write`, which includes `read`: `POST /api/presentations`, `PUT /api/presentations/:slug`, `POST /api/presentations/:slug/publish`, `POST /api/media`, `POST /api/presentations/:slug/freeze`, `POST /api/presentations/:slug/unfreeze`, `POST /api/content/push`, `POST /api/content/theme-rename`, `POST /api/admin/projects`, which creates a folder for an account of the owner or editor role, `PATCH /api/admin/decks/:slug`, which files a deck for an account of the owner or editor role.
+- `read`: `GET /api/tokens/current`, `DELETE /api/tokens/current`, `GET /api/projects`, `GET /api/presentations`, which gives a token the fields of `TOKEN_LIST_FIELDS` of each deck, `GET /api/presentations/:slug` (`?draft` included), `GET /api/presentations/:slug/comments`, `GET /api/presentations/:slug/markdown`, `GET /api/content/decks`, `GET /media/**`, which serves an uploaded image to a token whose account reads a deck the media index keys it to.
+- `write`, which includes `read`: `POST /api/presentations`, `PUT /api/presentations/:slug`, `POST /api/presentations/:slug/comments/:id/replies`, `PATCH /api/presentations/:slug/comments/:id`, `POST /api/presentations/:slug/publish`, `POST /api/media`, `POST /api/presentations/:slug/freeze`, `POST /api/presentations/:slug/unfreeze`, `POST /api/content/push`, `POST /api/content/theme-rename`, `POST /api/admin/projects`, which creates a folder for an account of the owner or editor role, `PATCH /api/admin/decks/:slug`, which files a deck for an account of the owner or editor role.
 
 The server answers 429 after 20 invalid tokens from one client address in 10 minutes, the address that `clientAddress` (`server/utils/client-address.ts`) reads, and after 300 requests with one token in 5 minutes. The security log records each creation and revocation on a `[security] token-creation` or `token-revocation` line, a `[token]` line records each refused token, and each of these lines names the token by its prefix. The `[api]`, `[content]` and `[catalog]` lines add that prefix to the login.
 

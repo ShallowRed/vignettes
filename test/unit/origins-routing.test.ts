@@ -54,13 +54,22 @@ describe('the deck origin', () => {
     expect(upper.redirectedTo).toBe('http://app.example/Slides/secret')
   })
 
-  it('refuses every write of the studio (404), and lets the two unlock routes through', async () => {
+  it('refuses every write of the studio (404), and lets unlock and comment writes through', async () => {
+    const allowedWrites = new Set([
+      'POST /api/p/:alias/unlock',
+      'POST /api/presentations/:slug/unlock',
+      'POST /api/presentations/:slug/comments',
+      'PATCH /api/presentations/:slug/comments/:id',
+      'POST /api/presentations/:slug/comments/:id/replies',
+      'PATCH /api/presentations/:slug/comments/:id/replies/:messageId',
+      'DELETE /api/presentations/:slug/comments/:id/replies/:messageId',
+    ])
     const writes = nitroRoutes().filter(route => !/^(?:GET|HEAD) /.test(route))
     expect(writes.length).toBeGreaterThan(30)
     for (const route of writes) {
       const [method, pattern] = route.split(' ') as [string, string]
       const answer = origins(anon({ context: {}, method, path: samplePath(pattern), headers: DECKS }))
-      if (/\/unlock$/.test(pattern) && method === 'POST')
+      if (allowedWrites.has(route))
         await expect(answer, route).resolves.toBeUndefined()
       else
         await expect(answer, route).rejects.toMatchObject({ statusCode: 404 })

@@ -1,4 +1,4 @@
-import { boolean, customType, index, integer, json, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { boolean, customType, doublePrecision, index, integer, json, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 /**
  * The PostgreSQL tables, with the names, columns and TypeScript keys of the
@@ -132,3 +132,42 @@ export const personalTokens = pgTable('personal_tokens', {
   lastUsedAt: date('last_used_at'),
   revokedAt: date('revoked_at'),
 }, table => [index('personal_tokens_user_id_idx').on(table.userId)])
+
+export const commentThreads = pgTable('comment_threads', {
+  id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
+  deckSlug: text('deck_slug').notNull().references(() => decks.slug),
+  versionId: integer('version_id').notNull().references(() => deckVersions.id),
+  versionNumber: integer('version_number').notNull(),
+  slideIndexH: integer('slide_index_h').notNull(),
+  slideIndexV: integer('slide_index_v').notNull().default(0),
+  slideSlug: text('slide_slug'),
+  slideTitle: text('slide_title'),
+  frameIndex: integer('frame_index'),
+  frameKind: text('frame_kind'),
+  frameSrc: text('frame_src'),
+  frameLabel: text('frame_label'),
+  xRatio: doublePrecision('x_ratio'),
+  yRatio: doublePrecision('y_ratio'),
+  status: text('status').notNull().default('open'),
+  authorUserId: integer('author_user_id').references(() => users.id),
+  authorLogin: text('author_login'),
+  resolvedByUserId: integer('resolved_by_user_id').references(() => users.id),
+  resolvedByLogin: text('resolved_by_login'),
+  resolvedAt: date('resolved_at'),
+  createdAt: date('created_at').notNull(),
+  updatedAt: date('updated_at').notNull(),
+}, table => [
+  index('comment_threads_deck_status_idx').on(table.deckSlug, table.status),
+  index('comment_threads_deck_created_idx').on(table.deckSlug, table.createdAt),
+])
+
+export const commentMessages = pgTable('comment_messages', {
+  id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
+  threadId: integer('thread_id').notNull().references(() => commentThreads.id),
+  body: text('body').notNull(),
+  authorUserId: integer('author_user_id').references(() => users.id),
+  authorLogin: text('author_login'),
+  createdAt: date('created_at').notNull(),
+  updatedAt: date('updated_at').notNull(),
+  editedAt: date('edited_at'),
+}, table => [index('comment_messages_thread_id_idx').on(table.threadId, table.id)])

@@ -1,20 +1,24 @@
 import type { Lifecycle } from '#shared/access'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { DeckMetaPatch, DeckMetaRecord, DeckMetaStore } from '../ports.ts'
-import { and, eq, isNotNull, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { readStatus } from '../stored-values.ts'
-import { deckAliases, deckDrafts, deckDraftSnapshots, deckMedia, deckPermissions, decks, deckVersions } from './schema.ts'
+import { commentMessages, commentThreads, deckAliases, deckDrafts, deckDraftSnapshots, deckMedia, deckPermissions, decks, deckVersions } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
 /** The transaction handle drizzle hands the `db.transaction` callback. */
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /**
- * Hard-delete one deck's rows (grants, redirect aliases, draft, media keys, snapshots, versions, row)
+ * Hard-delete one deck's rows (comments, grants, redirect aliases, draft, media keys, snapshots, versions, row)
  * inside the caller's transaction. Shared by deck purge and project purge so the
  * cascade stays defined once.
  */
 export function purgeDeckRows(tx: Tx, slug: string): void {
+  const threadIds = tx.select({ id: commentThreads.id }).from(commentThreads).where(eq(commentThreads.deckSlug, slug)).all().map(row => row.id)
+  if (threadIds.length > 0)
+    tx.delete(commentMessages).where(inArray(commentMessages.threadId, threadIds)).run()
+  tx.delete(commentThreads).where(eq(commentThreads.deckSlug, slug)).run()
   tx.delete(deckPermissions).where(eq(deckPermissions.deckSlug, slug)).run()
   tx.delete(deckAliases).where(eq(deckAliases.deckSlug, slug)).run()
   tx.delete(deckDrafts).where(eq(deckDrafts.deckSlug, slug)).run()

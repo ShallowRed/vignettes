@@ -1,4 +1,5 @@
 import type { DeckGrant, Lifecycle, PublicationStatus, Role, TokenScope, UserStore } from '#shared/access'
+import type { CommentFrameKind, CommentStatus } from '#shared/comments'
 import type { PublishedEntry, PublishedEntryDetail } from '#shared/presentations'
 import type { Project, ProjectDirectory } from '#shared/projects'
 import type { ContentSource, ContentWriter, DeckDirectory, DeckWriteInput, DeckWriteResult, DraftStore } from '@vignettes/core/deck'
@@ -484,6 +485,97 @@ export interface TokenStore {
   activeCounts: (at: Date) => Promise<Map<number, number>>
 }
 
+export interface StoredCommentMessage {
+  id: number
+  threadId: number
+  body: string
+  authorUserId: number | null
+  authorLogin: string | null
+  authorName: string | null
+  authorAvatarUrl: string | null
+  createdAt: Date
+  updatedAt: Date
+  editedAt: Date | null
+}
+
+export interface StoredCommentThread {
+  id: number
+  deckSlug: string
+  versionId: number
+  versionNumber: number
+  slideIndexH: number
+  slideIndexV: number
+  slideSlug: string | null
+  slideTitle: string | null
+  frameIndex: number | null
+  frameKind: CommentFrameKind | null
+  frameSrc: string | null
+  frameLabel: string | null
+  xRatio: number | null
+  yRatio: number | null
+  status: CommentStatus
+  authorUserId: number | null
+  authorLogin: string | null
+  resolvedByUserId: number | null
+  resolvedByLogin: string | null
+  resolvedAt: Date | null
+  createdAt: Date
+  updatedAt: Date
+  messages: StoredCommentMessage[]
+}
+
+export interface CreateCommentThreadInput {
+  deckSlug: string
+  versionId: number
+  versionNumber: number
+  slideIndexH: number
+  slideIndexV: number
+  slideSlug: string | null
+  slideTitle: string | null
+  frameIndex: number | null
+  frameKind: CommentFrameKind | null
+  frameSrc: string | null
+  frameLabel: string | null
+  xRatio: number | null
+  yRatio: number | null
+  body: string
+  authorUserId: number
+  authorLogin: string
+  at: Date
+}
+
+export interface AddCommentMessageInput {
+  body: string
+  authorUserId: number
+  authorLogin: string
+  at: Date
+}
+
+/** Persistent comment threads and messages attached to published deck versions. */
+export interface CommentStore {
+  listForDeck: (slug: string, filter?: { status?: CommentStatus }) => Promise<StoredCommentThread[]>
+  getThread: (slug: string, threadId: number) => Promise<StoredCommentThread | null>
+  createThread: (input: CreateCommentThreadInput, limit: number) => Promise<{ ok: true, thread: StoredCommentThread } | { ok: false, reason: 'limit-reached' }>
+  setThreadStatus: (
+    slug: string,
+    threadId: number,
+    status: CommentStatus,
+    resolvedBy: { userId: number, login: string } | null,
+    at: Date,
+  ) => Promise<StoredCommentThread | null>
+  addMessage: (
+    slug: string,
+    threadId: number,
+    input: AddCommentMessageInput,
+    limit: number,
+  ) => Promise<{ ok: true, message: StoredCommentMessage } | { ok: false, reason: 'not-found' | 'limit-reached' }>
+  editMessage: (slug: string, threadId: number, messageId: number, body: string, at: Date) => Promise<StoredCommentMessage | null>
+  /** Deletes a message; deleting the root message (`min(id)`) deletes the whole thread. */
+  deleteMessage: (slug: string, threadId: number, messageId: number) => Promise<{ deletedThread: boolean } | null>
+  /** 1-based ordinal number of `versionId` among the published versions of `slug`, or null if absent. */
+  versionNumberOf: (slug: string, versionId: number) => Promise<number | null>
+}
+
 /** What an adapter provides: every store, over one database. */
 export interface Stores {
   content: DeckContent
@@ -496,6 +588,7 @@ export interface Stores {
   projectGrants: ProjectGrantStore
   users: UserStore
   tokens: TokenStore
+  comments: CommentStore
   drafts: DraftStore
   snapshots: SnapshotStore
   mediaIndex: MediaIndex

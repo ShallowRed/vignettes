@@ -1,9 +1,8 @@
 import type { AddressRead, CheckFinding, DeckCheck, LocalizedText, PlacedMediaReference } from '@vignettes/core/deck'
 import { isRefusedEmbedUrl } from '@vignettes/core/deck'
-import { deckStorybook, storybookRoot } from './story-url.ts'
+import { deckStorybook, STORY_SCHEME, storybookRoot } from './story-url.ts'
 
-/** The media scheme of a story of the deck's Storybook: `src="story:<id>"`. */
-export const STORY_SCHEME = 'story'
+export { STORY_SCHEME }
 
 /** Why the index of the Storybook was not read. */
 type UncheckedReason = Extract<AddressRead, { state: 'failed' }>['reason'] | 'relative' | 'http' | 'no-entries'

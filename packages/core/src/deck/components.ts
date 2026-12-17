@@ -181,6 +181,8 @@ export interface DeckComponent {
   description?: LocalizedText
   /** The props that take the address of an image, which may be a `data:image` URL (see `isDeckUrl`). */
   images?: readonly string[]
+  /** The props that take a page link and also accept a media reference (`<scheme>:<id>`), without counting as a body media image. */
+  mediaLinks?: readonly string[]
   /** Its attributes, which `scripts/component-reference.ts` reads from its Vue file. */
   attributes?: readonly ComponentAttribute[]
   /** The component it is written in: an editor offers it inside that one, in place of the others, and nowhere else. */

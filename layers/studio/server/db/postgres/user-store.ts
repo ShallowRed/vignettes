@@ -3,7 +3,7 @@ import type { PostgresDb } from './index.ts'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { handleKey, invitedPlaceholder, isInvitedPlaceholder } from '../identities.ts'
 import { readRole } from '../stored-values.ts'
-import { deckPermissions, personalTokens, projectPermissions, users } from './schema.ts'
+import { commentMessages, commentThreads, deckPermissions, personalTokens, projectPermissions, users } from './schema.ts'
 
 type NewUser = Omit<typeof users.$inferInsert, 'id'>
 
@@ -159,6 +159,9 @@ export function createUserStore(db: PostgresDb): UserStore {
         const [row] = await tx.select({ id: users.id }).from(users).where(eq(users.id, id))
         if (!row)
           return false
+        await tx.update(commentMessages).set({ authorUserId: null, authorLogin: null }).where(eq(commentMessages.authorUserId, id))
+        await tx.update(commentThreads).set({ authorUserId: null, authorLogin: null }).where(eq(commentThreads.authorUserId, id))
+        await tx.update(commentThreads).set({ resolvedByUserId: null, resolvedByLogin: null }).where(eq(commentThreads.resolvedByUserId, id))
         await tx.delete(deckPermissions).where(eq(deckPermissions.userId, id))
         await tx.delete(projectPermissions).where(eq(projectPermissions.userId, id))
         await tx.delete(personalTokens).where(eq(personalTokens.userId, id))

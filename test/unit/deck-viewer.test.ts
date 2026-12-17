@@ -32,8 +32,9 @@ describe('the publicDeck field of the viewer route', () => {
   it('answers the same for a deck in the trash and for a slug that does not exist', async () => {
     await save('deck', 'public')
     await useDeckMeta().softDelete('deck')
-    await expect(read('deck')).resolves.toEqual({ canEdit: false, signedIn: false, publicDeck: false, variants: [] })
-    await expect(read('nowhere')).resolves.toEqual({ canEdit: false, signedIn: false, publicDeck: false, variants: [] })
+    const empty = { canEdit: false, signedIn: false, publicDeck: false, variants: [], canReadComments: false, canComment: false, currentUserId: null, versionId: null }
+    await expect(read('deck')).resolves.toEqual(empty)
+    await expect(read('nowhere')).resolves.toEqual(empty)
   })
 
   it('answers false for a public deck without a published version', async () => {

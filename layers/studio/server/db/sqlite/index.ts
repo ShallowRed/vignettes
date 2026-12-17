@@ -7,6 +7,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { createContentArchive } from './archive.ts'
 import { createCatalogStore } from './catalog.ts'
+import { createCommentStore } from './comment-store.ts'
 import { createContentRewrites } from './content-rewrites.ts'
 import { createDbContent } from './content-store.ts'
 import { createDeckMeta } from './deck-meta.ts'
@@ -106,6 +107,7 @@ export function createSqliteStores(db: SqliteDb): Stores {
     projectGrants: createProjectPermissionStore(db),
     users: createUserStore(db),
     tokens: createTokenStore(db),
+    comments: createCommentStore(db),
     drafts: createDraftStore(db),
     snapshots: createSnapshotStore(db),
     mediaIndex: createMediaIndex(db),

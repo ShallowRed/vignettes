@@ -6,7 +6,7 @@ import { useDeckMessages } from '@vignettes/nuxt/deck-messages'
 import { useFrameAttributes } from '@vignettes/nuxt/frame-attributes'
 import { DECK_METADATA } from '@vignettes/nuxt/injection-keys'
 import { computed, inject } from 'vue'
-import { buildStoryUrl, deckStorybook, resolveAspectRatio, STORY_MISSING } from '../../story-url.ts'
+import { buildStoryUrl, deckStorybook, FRAME_LINK_LABEL, resolveAspectRatio, resolveFrameHref, STORY_LINK_LABEL, STORY_MISSING, storyFrameAnchorAttributes } from '../../story-url.ts'
 
 // Embeds a Storybook story (by id, resolved against the deck's `storybook` root) or an
 // arbitrary iframe/image. Iframes render at a logical width (`viewport`) and scale down
@@ -77,6 +77,11 @@ interface Props {
    * @fr Texte affiché à côté du cadre pour inviter à l'utiliser.
    */
   hint?: string
+  /**
+   * Optional link shown under the frame to open the live story or page in a new tab; accepts a URL or `story:<id>`.
+   * @fr Lien optionnel sous le cadre pour ouvrir la story ou la page dans un nouvel onglet ; accepte une adresse web ou `story:<id>`.
+   */
+  href?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -100,11 +105,10 @@ const imageUrl = useDeckImageUrl()
 
 const metadata = inject(DECK_METADATA, undefined)
 
-const resolvedSrc = computed(() => {
-  if (props.story)
-    return buildStoryUrl(deckStorybook(metadata?.value ?? {}), props.story) ?? props.src
-  return props.src
-})
+const storyUrl = computed(() =>
+  props.story ? buildStoryUrl(deckStorybook(metadata?.value ?? {}), props.story) : undefined)
+
+const resolvedSrc = computed(() => storyUrl.value ?? props.src)
 
 const imageSrc = computed(() => resolvedSrc.value && imageUrl(resolvedSrc.value))
 
@@ -112,15 +116,29 @@ const imageSrc = computed(() => resolvedSrc.value && imageUrl(resolvedSrc.value)
 const isIframe = computed(() =>
   inferMediaType(resolvedSrc.value ?? '', props.type ?? (props.story ? 'iframe' : undefined)) === 'iframe')
 
-const missingText = computed(() => {
-  const lang = metadata?.value.lang
-  return inLanguage(STORY_MISSING, deckLanguage(lang))
-})
+const language = computed(() => deckLanguage(metadata?.value.lang))
+const missingText = computed(() => inLanguage(STORY_MISSING, language.value))
+
+const frameLink = computed(() => resolveFrameHref(props.href, metadata?.value ?? {}))
+const resolvedHref = computed(() => frameLink.value?.url)
+const linkText = computed(() =>
+  inLanguage(frameLink.value?.isStory ? STORY_LINK_LABEL : FRAME_LINK_LABEL, language.value))
 
 // An iframe has no height of its own: a frame that does not grow takes `wide`
 // without a ratio (the default of `.story-frame__media`).
 const aspect = computed(() => resolveAspectRatio(props.ratio))
 const missing = computed(() => !resolvedSrc.value)
+
+const frameAnchorAttributes = computed(() => storyFrameAnchorAttributes({
+  missing: missing.value,
+  isIframe: isIframe.value,
+  story: props.story,
+  storyResolved: Boolean(storyUrl.value),
+  src: props.src,
+  fit: props.fit,
+  label: props.label,
+  title: props.title,
+}))
 
 // Width exposed as `--preview-width`; scaled-frame.js reads it to size the iframe
 // (cross-browser, unlike CSS cqh in Firefox — see _media-layouts.scss).
@@ -137,12 +155,13 @@ const scaledFrameStyle = computed(() =>
 <template>
   <figure
     class="story-frame"
-    :class="[`fit-${props.fit}`, { 'grow': props.grow, 'has-lightbox': props.lightbox, 'has-ratio': aspect, 'has-caption': props.label || $slots.default, 'has-hint': props.hint }]"
+    :class="[`fit-${props.fit}`, { 'grow': props.grow, 'has-lightbox': props.lightbox, 'has-ratio': aspect, 'has-caption': props.label || $slots.default || resolvedHref, 'has-hint': props.hint }]"
   >
     <div
       class="story-frame__media"
       :class="{ 'is-scaled': scalingEnabled }"
       :style="[aspect ? { '--frame-ratio': aspect } : {}, scaledFrameStyle || {}]"
+      v-bind="frameAnchorAttributes"
     >
       <p
         v-if="missing"
@@ -190,13 +209,27 @@ const scaledFrameStyle = computed(() =>
     </p>
 
     <figcaption
-      v-if="props.label || $slots.default"
+      v-if="props.label || $slots.default || resolvedHref"
       class="story-frame__caption"
     >
-      <template v-if="props.label">
-        {{ props.label }}
-      </template>
-      <slot v-else />
+      <div
+        v-if="props.label || $slots.default"
+        class="story-frame__caption-text"
+      >
+        <template v-if="props.label">
+          {{ props.label }}
+        </template>
+        <slot v-else />
+      </div>
+      <a
+        v-if="resolvedHref"
+        :href="resolvedHref"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="story-frame__link"
+      >
+        {{ linkText }}
+      </a>
     </figcaption>
   </figure>
 </template>
@@ -345,10 +378,26 @@ const scaledFrameStyle = computed(() =>
 }
 
 .story-frame__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.45em;
   font-size: var(--caption-size);
   line-height: var(--caption-leading);
   color: var(--text-mention);
   text-align: center;
+}
+
+.story-frame__caption :deep(p) {
+  margin: 0;
+  text-align: inherit;
+}
+
+.story-frame__link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 
 .story-frame__hint-beside {

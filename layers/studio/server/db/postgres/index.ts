@@ -13,6 +13,7 @@ import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator'
 import pg from 'pg'
 import { createContentArchive } from './archive.ts'
 import { createCatalogStore } from './catalog.ts'
+import { createCommentStore } from './comment-store.ts'
 import { createContentRewrites } from './content-rewrites.ts'
 import { createDbContent } from './content-store.ts'
 import { createDeckMeta } from './deck-meta.ts'
@@ -146,6 +147,7 @@ export function createPostgresStores(db: PostgresDb): Stores {
     projectGrants: createProjectPermissionStore(db),
     users: createUserStore(db),
     tokens: createTokenStore(db),
+    comments: createCommentStore(db),
     drafts: createDraftStore(db),
     snapshots: createSnapshotStore(db),
     mediaIndex: createMediaIndex(db),

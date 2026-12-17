@@ -1,5 +1,5 @@
 import { contentTokenActor } from '../utils/content-token'
-import { requestOrigin } from '../utils/deck-origin'
+import { requestOrigin, requestSide } from '../utils/deck-origin'
 import { authenticatePersonalToken } from '../utils/personal-token'
 import { crossOriginRefusal } from '../utils/same-origin'
 
@@ -23,7 +23,7 @@ const FORM_TYPE_RE = /^\s*(?:application\/x-www-form-urlencoded|multipart\/form-
 export default defineEventHandler(async (event) => {
   if (SAFE_METHODS.has(event.method))
     return
-  if (contentTokenActor(event) || await authenticatePersonalToken(event))
+  if (requestSide(event) !== 'decks' && (contentTokenActor(event) || await authenticatePersonalToken(event)))
     return
   const headers = { get: (name: string) => getRequestHeader(event, name) }
   const refusal = crossOriginRefusal(headers, requestOrigin(event))

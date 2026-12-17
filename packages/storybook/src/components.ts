@@ -16,6 +16,7 @@ export const STORYBOOK_COMPONENTS: readonly DeckComponent[] = withAttributes([
       fr: 'Écran d\'une story Storybook, à partir de son identifiant',
       en: 'Screen of a Storybook story, from its id',
     },
+    mediaLinks: ['href'],
     docs: '/reference/storybook#storyframe',
     layout: { attributes: { src: 'src', type: 'type', fit: 'fit', viewport: 'viewport', previewWidth: 'viewport', lightbox: 'lightbox', title: 'alt', hint: 'hint' }, references: { story: STORY_SCHEME } },
   },

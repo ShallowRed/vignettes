@@ -122,6 +122,7 @@ Attributes:
 - `title` (`string`): Accessible title of the frame, or the text alternative of an image.
 - `grow` (`boolean`, default `false`): Lets the frame grow to fill the available height, in a gallery.
 - `hint` (`string`): Incentive text shown beside the frame to invite interaction.
+- `href` (`string`): Optional link shown under the frame to open the live story or page in a new tab; accepts a URL or `story:<id>`.
 
 Content: The caption under the frame, in markdown.
 
@@ -129,7 +130,7 @@ Content: The caption under the frame, in markdown.
 
 ## Checking the stories
 
-`vignettes check` and `vignettes push` read `<storybook>/index.json` and check each story the deck cites, in a `src="story:<id>"` of `:layout` or in the `story` of a `StoryFrame`. The reference of `@vignettes/cli` describes the three codes they report, `story-unknown`, `story-storybook-missing` and `story-unchecked`, with their severity. A warning lets `vignettes push` publish the deck.
+`vignettes check` and `vignettes push` read `<storybook>/index.json` and check each story the deck cites, in a `src="story:<id>"` of `:layout`, in the `story` of a `StoryFrame`, or in a `href="story:<id>"` link on a `StoryFrame`. The reference of `@vignettes/cli` describes the three codes they report, `story-unknown`, `story-storybook-missing` and `story-unchecked`, with their severity. A warning lets `vignettes push` publish the deck.
 
 ## Frozen decks
 

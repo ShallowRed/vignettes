@@ -8,8 +8,9 @@ export type RequestSide = 'studio' | 'decks' | 'single'
 /**
  * Where a route answers on an instance that serves its decks from an origin of
  * their own: `deck` for the pages of a deck, which the studio redirects to the
- * deck origin; `both` for what a deck page reads, on either origin; `studio`
- * for every other route, which the deck origin redirects to the studio.
+ * deck origin; `both` for what a deck page reads and for deck comments
+ * authenticated by the view pass, on either origin; `studio` for every other
+ * route, which the deck origin redirects to the studio.
  */
 export type RouteSide = 'deck' | 'both' | 'studio'
 
@@ -38,6 +39,11 @@ const RULES: RouteRule[] = [
   { pattern: new RegExp(`^/api/presentations/${SEGMENT}(?:/viewer)?$`), side: 'both', methods: READ },
   { pattern: new RegExp(`^/api/p/${SEGMENT}$`), side: 'both', methods: READ },
   { pattern: new RegExp(`^/api/(?:presentations|p)/${SEGMENT}/unlock$`), side: 'both', methods: ['POST'] },
+  // Deck comments, authenticated by the view pass on the deck origin.
+  { pattern: new RegExp(`^/api/presentations/${SEGMENT}/comments$`), side: 'both', methods: [...READ, 'POST'] },
+  { pattern: new RegExp(`^/api/presentations/${SEGMENT}/comments/${SEGMENT}$`), side: 'both', methods: ['PATCH'] },
+  { pattern: new RegExp(`^/api/presentations/${SEGMENT}/comments/${SEGMENT}/replies$`), side: 'both', methods: ['POST'] },
+  { pattern: new RegExp(`^/api/presentations/${SEGMENT}/comments/${SEGMENT}/replies/${SEGMENT}$`), side: 'both', methods: ['PATCH', 'DELETE'] },
   // The session a page shows, which the deck origin answers as signed out.
   { pattern: /^\/api\/_?auth\/session$/, side: 'both', methods: READ },
   // The files and the module routes a deck page loads.
