@@ -1,16 +1,20 @@
 import type { Lifecycle } from '#shared/access'
 import type { DeckMetaPatch, DeckMetaRecord, DeckMetaStore } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
-import { and, eq, isNotNull, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { readStatus } from '../stored-values.ts'
-import { deckAliases, deckDrafts, deckDraftSnapshots, deckMedia, deckPermissions, decks, deckVersions } from './schema.ts'
+import { commentMessages, commentThreads, deckAliases, deckDrafts, deckDraftSnapshots, deckMedia, deckPermissions, decks, deckVersions } from './schema.ts'
 
 /**
- * Hard-delete one deck's rows (grants, redirect aliases, draft, media keys,
+ * Hard-delete one deck's rows (comments, grants, redirect aliases, draft, media keys,
  * snapshots, versions, row) inside the caller's transaction. Shared by deck
  * purge and project purge so the cascade stays defined once.
  */
 export async function purgeDeckRows(tx: PostgresDb, slug: string): Promise<void> {
+  const threadIds = (await tx.select({ id: commentThreads.id }).from(commentThreads).where(eq(commentThreads.deckSlug, slug))).map(row => row.id)
+  if (threadIds.length > 0)
+    await tx.delete(commentMessages).where(inArray(commentMessages.threadId, threadIds))
+  await tx.delete(commentThreads).where(eq(commentThreads.deckSlug, slug))
   await tx.delete(deckPermissions).where(eq(deckPermissions.deckSlug, slug))
   await tx.delete(deckAliases).where(eq(deckAliases.deckSlug, slug))
   await tx.delete(deckDrafts).where(eq(deckDrafts.deckSlug, slug))

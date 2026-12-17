@@ -29,6 +29,13 @@
       "when": 1792591337301,
       "tag": "0003_personal_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797512835655,
+      "tag": "0004_comments",
+      "breakpoints": true
     }
   ]
 }
