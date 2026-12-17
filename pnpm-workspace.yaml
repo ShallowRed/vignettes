@@ -111,7 +111,8 @@ overrides:
   # See '@unhead/vue@3' above.
   unhead@3: ^3.4.3
   uuid@11: ^11.1.1
-  vite@8: ^8.3.3
+  # Fix GHSA-p4f5-76q4-ffq7 on 8.3.x: Vite 8.4 pulls rolldown 1.5, which breaks the Nuxt 4.6 server build.
+  vite@8: ~8.3.7
   vue-i18n@11: ^11.4.19
   ws@8: ^8.23.0
   yaml@2: ^2.8.3
