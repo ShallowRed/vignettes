@@ -21,5 +21,6 @@ export const STORYBOOK_ATTRIBUTES: Readonly<Record<string, readonly ComponentAtt
     { name: 'title', description: { fr: 'Titre du cadre lu par les lecteurs d\'écran, ou texte de remplacement d\'une image.', en: 'Accessible title of the frame, or the text alternative of an image.' } },
     { name: 'grow', boolean: true, default: 'false', description: { fr: 'Laisse le cadre prendre toute la hauteur disponible, dans une galerie.', en: 'Lets the frame grow to fill the available height, in a gallery.' } },
     { name: 'hint', description: { fr: 'Texte affiché à côté du cadre pour inviter à l\'utiliser.', en: 'Incentive text shown beside the frame to invite interaction.' } },
+    { name: 'href', description: { fr: 'Lien optionnel sous le cadre pour ouvrir la story ou la page dans un nouvel onglet ; accepte une adresse web ou `story:<id>`.', en: 'Optional link shown under the frame to open the live story or page in a new tab; accepts a URL or `story:<id>`.' } },
   ],
 }

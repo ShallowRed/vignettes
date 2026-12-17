@@ -749,9 +749,9 @@ function referencePlace(lines: readonly string[], mention: ValueMention, scheme:
 /**
  * The media references of a deck, placed on their id: the `src` of each
  * `:layout` that holds one, the attributes of the earlier format that wrote
- * one (`LEGACY_REFERENCE_ATTRIBUTES`), and the attributes that the
- * `references` of a component's `layout` key name, wherever the component is
- * written.
+ * one (`LEGACY_REFERENCE_ATTRIBUTES`), the attributes that the `references` of
+ * a component's `layout` key name, and the `mediaLinks` attributes holding a
+ * `<scheme>:<id>` reference, wherever the component is written.
  */
 export function mediaReferences(raw: string): PlacedMediaReference[] {
   const lines = raw.split('\n')
@@ -765,10 +765,19 @@ export function mediaReferences(raw: string): PlacedMediaReference[] {
         references.push(referencePlace(lines, mention, LEGACY_REFERENCE_ATTRIBUTES[mention.name]!, mention.value))
       continue
     }
-    const named = Object.entries(deckComponentNamed(mention.tag)?.layout?.references ?? {})
-    const scheme = named.find(([name]) => attributeKey(name) === attributeKey(mention.name))?.[1]
-    if (scheme && mention.value)
+    const component = deckComponentNamed(mention.tag)
+    const key = attributeKey(mention.name)
+    const named = Object.entries(component?.layout?.references ?? {})
+    const scheme = named.find(([name]) => attributeKey(name) === key)?.[1]
+    if (scheme && mention.value) {
       references.push(referencePlace(lines, mention, scheme, mention.value))
+      continue
+    }
+    if (component?.mediaLinks?.some(name => attributeKey(name) === key)) {
+      const reference = parseMediaReference(mention.value)
+      if (reference)
+        references.push(referencePlace(lines, mention, reference.scheme, reference.id))
+    }
   }
   return references
 }
