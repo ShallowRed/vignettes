@@ -1,4 +1,5 @@
 export * from './catalog'
+export * from './comments'
 export * from './decks'
 export * from './history'
 export * from './http'

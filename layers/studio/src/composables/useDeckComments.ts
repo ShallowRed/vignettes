@@ -1,0 +1,505 @@
+import type {
+  CommentAnchorSlide,
+  CommentFrameKind,
+  CommentStatus,
+  CommentThreadDto,
+  ResolvedThreadPlacement,
+} from '#shared/comments'
+import type { Slide } from '@vignettes/nuxt/types'
+import { resolveThreadPlacement } from '#shared/comments'
+import { getTextContent } from '@vignettes/core/slugify'
+import { useSlideIds } from '@vignettes/nuxt/slide-ids'
+import { commentsApi } from '../api'
+import { requestErrorMessage } from '../utils/request-error'
+import { readFramesFromSection, sectionElementAt } from '../utils/reveal-comment-dom'
+import { useStudioEvent } from './useStudioEvent'
+
+export type CommentFilter = 'open' | 'resolved' | 'all'
+
+export interface PendingCommentAnchor {
+  slideIndexH: number
+  slideIndexV: number
+  slideSlug: string | null
+  slideTitle: string | null
+  frameIndex: number | null
+  frameKind: CommentFrameKind | null
+  frameSrc: string | null
+  frameLabel: string | null
+  xRatio: number | null
+  yRatio: number | null
+}
+
+export interface PlacedCommentThread {
+  thread: CommentThreadDto
+  placement: ResolvedThreadPlacement
+  pinNumber: number | null
+  targetIndices: { h: number, v: number } | null
+}
+
+interface HttpErrorLike {
+  statusCode?: number
+  status?: number
+  response?: { status?: number }
+  data?: { statusCode?: number, data?: { reason?: string } }
+}
+
+function errorStatus(error: unknown): number | undefined {
+  const e = error as HttpErrorLike | null | undefined
+  return e?.statusCode ?? e?.status ?? e?.response?.status ?? e?.data?.statusCode
+}
+
+export function slideTitleAt(slides: readonly Slide[], indexH: number, indexV: number): string | null {
+  const section = slides[indexH]
+  if (!section)
+    return null
+  const slide = section.verticalSlides?.length ? section.verticalSlides[indexV] : (indexV === 0 ? section : undefined)
+  if (!slide?.header)
+    return null
+  const text = getTextContent(slide.header).trim()
+  return text || null
+}
+
+export function buildAnchorSlides(
+  slides: readonly Slide[],
+  ownSlideSlug: (sectionIndex: number, vIndex?: number) => string | undefined,
+  revealRoot: HTMLElement | null,
+): CommentAnchorSlide[] {
+  const result: CommentAnchorSlide[] = []
+  slides.forEach((section, indexH) => {
+    if (section.verticalSlides?.length) {
+      section.verticalSlides.forEach((_vertical, indexV) => {
+        result.push({
+          key: `${indexH}/${indexV}`,
+          indexH,
+          indexV,
+          ownSlug: ownSlideSlug(indexH, indexV) ?? null,
+          frames: readFramesFromSection(sectionElementAt(revealRoot, indexH, indexV)),
+        })
+      })
+      return
+    }
+    result.push({
+      key: `${indexH}/0`,
+      indexH,
+      indexV: 0,
+      ownSlug: ownSlideSlug(indexH, 0) ?? null,
+      frames: readFramesFromSection(sectionElementAt(revealRoot, indexH, 0)),
+    })
+  })
+  return result
+}
+
+export interface UseDeckCommentsOptions {
+  slug: ComputedRef<string | undefined>
+  slides: ComputedRef<Slide[]>
+  enabled: ComputedRef<boolean>
+  canComment: ComputedRef<boolean>
+  viewerVersionId: ComputedRef<number | null>
+  currentIndices: Ref<{ h: number, v: number }>
+  revealRoot: Ref<HTMLElement | null>
+}
+
+/**
+ * State, placement and mutations of comments on a published presentation page.
+ */
+export function useDeckComments(options: UseDeckCommentsOptions) {
+  const { t } = useI18n()
+  const { track } = useStudioEvent()
+  const { ownSlideSlug } = useSlideIds(options.slides)
+
+  const threads = ref<CommentThreadDto[]>([])
+  const currentVersionId = ref<number | null>(null)
+  const currentVersionNumber = ref<number | null>(null)
+  const loading = ref(false)
+  const busy = ref(false)
+  const error = ref<string | null>(null)
+
+  const filter = ref<CommentFilter>('open')
+  const sidebarOpen = ref(false)
+  const pinning = ref(false)
+  const selectedThreadId = ref<number | null>(null)
+  const pendingAnchor = ref<PendingCommentAnchor | null>(null)
+  const clippedThreadIds = ref<Set<number>>(new Set())
+
+  // Incremented when Reveal finishes mounting or laying out frames so anchorSlides recomputes from the DOM.
+  const domRevision = ref(0)
+  function refreshAnchorSlides() {
+    domRevision.value++
+  }
+
+  const anchorSlides = computed<CommentAnchorSlide[]>(() => {
+    void domRevision.value
+    return buildAnchorSlides(options.slides.value, ownSlideSlug, options.revealRoot.value)
+  })
+
+  const slidesByKey = computed(() => new Map(anchorSlides.value.map(slide => [slide.key, slide])))
+  const activeVersionId = computed(() => currentVersionId.value ?? options.viewerVersionId.value)
+  const currentSlideKey = computed(() => `${options.currentIndices.value.h}/${options.currentIndices.value.v}`)
+
+  const openCount = computed(() => threads.value.filter(thread => thread.status === 'open').length)
+  const resolvedCount = computed(() => threads.value.filter(thread => thread.status === 'resolved').length)
+  const totalCount = computed(() => threads.value.length)
+
+  const placedThreads = computed<PlacedCommentThread[]>(() => {
+    let nextPin = 1
+    return threads.value.map((thread) => {
+      const placement = resolveThreadPlacement(thread, anchorSlides.value, activeVersionId.value)
+      const slide = placement.slideKey ? slidesByKey.value.get(placement.slideKey) ?? null : null
+      const pinNumber = placement.pinState === 'exact' ? nextPin++ : null
+      return {
+        thread,
+        placement,
+        pinNumber,
+        targetIndices: slide ? { h: slide.indexH, v: slide.indexV } : null,
+      }
+    })
+  })
+
+  const filteredPlacedThreads = computed(() => {
+    if (filter.value === 'all')
+      return placedThreads.value
+    return placedThreads.value.filter(item => item.thread.status === filter.value)
+  })
+
+  const currentSlideThreads = computed(() =>
+    filteredPlacedThreads.value.filter(item => !item.placement.orphaned && item.placement.slideKey === currentSlideKey.value))
+
+  const otherSlideThreads = computed(() =>
+    filteredPlacedThreads.value.filter(item => !item.placement.orphaned && item.placement.slideKey !== currentSlideKey.value))
+
+  const orphanedThreads = computed(() =>
+    filteredPlacedThreads.value.filter(item => item.placement.orphaned))
+
+  const currentSlidePins = computed(() =>
+    currentSlideThreads.value.filter(item => item.placement.pinState === 'exact'))
+
+  function describeMutationError(err: unknown, fallbackKey: string): string {
+    const status = errorStatus(err)
+    if (status === 401)
+      return t('deck.comments.errors.unauthorized')
+    if (status === 403)
+      return t('deck.comments.errors.forbidden')
+    if (status === 409)
+      return t('deck.comments.errors.conflict')
+    if (status === 429)
+      return t('deck.comments.errors.rateLimited')
+    return requestErrorMessage(err, t(fallbackKey))
+  }
+
+  function clearError() {
+    error.value = null
+  }
+
+  async function load(loadOptions?: { preserveError?: boolean }) {
+    const slug = options.slug.value
+    if (!import.meta.client || !options.enabled.value || !slug)
+      return
+    loading.value = true
+    if (!loadOptions?.preserveError)
+      error.value = null
+    try {
+      const data = await commentsApi.list($fetch, slug, 'all')
+      threads.value = data.threads
+      currentVersionId.value = data.currentVersionId
+      currentVersionNumber.value = data.currentVersionNumber
+    }
+    catch (err) {
+      error.value = describeMutationError(err, 'deck.comments.errors.loadFailed')
+    }
+    finally {
+      loading.value = false
+    }
+  }
+
+  watch([options.enabled, options.slug], ([enabled]) => {
+    if (enabled) {
+      void load()
+    }
+    else {
+      threads.value = []
+      sidebarOpen.value = false
+      pinning.value = false
+      pendingAnchor.value = null
+      selectedThreadId.value = null
+    }
+  }, { immediate: true })
+
+  watch(options.canComment, (allowed) => {
+    if (!allowed) {
+      pinning.value = false
+      pendingAnchor.value = null
+    }
+  })
+
+  function openSidebar() {
+    if (!options.enabled.value)
+      return
+    sidebarOpen.value = true
+    refreshAnchorSlides()
+  }
+
+  function closeSidebar() {
+    sidebarOpen.value = false
+    pinning.value = false
+    pendingAnchor.value = null
+  }
+
+  function toggleSidebar() {
+    if (sidebarOpen.value)
+      closeSidebar()
+    else
+      openSidebar()
+  }
+
+  function startPinning() {
+    if (!options.canComment.value)
+      return
+    sidebarOpen.value = true
+    pinning.value = true
+    pendingAnchor.value = null
+    error.value = null
+    refreshAnchorSlides()
+  }
+
+  function cancelPinning() {
+    pinning.value = false
+    pendingAnchor.value = null
+  }
+
+  function selectThread(threadId: number | null) {
+    selectedThreadId.value = threadId
+    if (threadId !== null)
+      sidebarOpen.value = true
+  }
+
+  function setPendingAnchor(anchor: PendingCommentAnchor) {
+    if (!options.canComment.value)
+      return
+    pendingAnchor.value = anchor
+    pinning.value = false
+    sidebarOpen.value = true
+    error.value = null
+  }
+
+  function clearPendingAnchor() {
+    pendingAnchor.value = null
+  }
+
+  function setClippedThreadIds(ids: Set<number>) {
+    clippedThreadIds.value = ids
+  }
+
+  function currentSlideAnchor(): PendingCommentAnchor {
+    const { h, v } = options.currentIndices.value
+    return {
+      slideIndexH: h,
+      slideIndexV: v,
+      slideSlug: ownSlideSlug(h, v) ?? null,
+      slideTitle: slideTitleAt(options.slides.value, h, v),
+      frameIndex: null,
+      frameKind: null,
+      frameSrc: null,
+      frameLabel: null,
+      xRatio: null,
+      yRatio: null,
+    }
+  }
+
+  async function createThread(anchor: PendingCommentAnchor, body: string): Promise<CommentThreadDto | null> {
+    const slug = options.slug.value
+    if (!slug || !options.canComment.value || busy.value)
+      return null
+    busy.value = true
+    error.value = null
+    try {
+      const created = await commentsApi.createThread($fetch, slug, {
+        ...(activeVersionId.value !== null ? { versionId: activeVersionId.value } : {}),
+        slideIndexH: anchor.slideIndexH,
+        slideIndexV: anchor.slideIndexV,
+        slideSlug: anchor.slideSlug,
+        slideTitle: anchor.slideTitle,
+        ...(anchor.frameIndex !== null && anchor.frameKind && anchor.frameSrc
+          ? {
+              frameIndex: anchor.frameIndex,
+              frameKind: anchor.frameKind,
+              frameSrc: anchor.frameSrc,
+              ...(anchor.frameLabel ? { frameLabel: anchor.frameLabel } : {}),
+            }
+          : {}),
+        ...(anchor.xRatio !== null && anchor.yRatio !== null
+          ? { xRatio: anchor.xRatio, yRatio: anchor.yRatio }
+          : {}),
+        body,
+      })
+      threads.value = [...threads.value, created]
+      pendingAnchor.value = null
+      pinning.value = false
+      selectedThreadId.value = created.id
+      if (filter.value === 'resolved')
+        filter.value = 'open'
+      track('comment-posted', { kind: 'thread', target: anchor.frameKind ?? 'slide' })
+      return created
+    }
+    catch (err) {
+      error.value = describeMutationError(err, 'deck.comments.errors.createFailed')
+      if (errorStatus(err) === 409)
+        void load({ preserveError: true })
+      return null
+    }
+    finally {
+      busy.value = false
+    }
+  }
+
+  async function replyToThread(threadId: number, body: string): Promise<boolean> {
+    const slug = options.slug.value
+    const thread = threads.value.find(item => item.id === threadId)
+    if (!slug || !thread || !options.canComment.value || busy.value)
+      return false
+    busy.value = true
+    error.value = null
+    try {
+      const message = await commentsApi.reply($fetch, slug, threadId, body)
+      threads.value = threads.value.map(item =>
+        item.id === threadId
+          ? { ...item, updatedAt: message.createdAt, messages: [...item.messages, message] }
+          : item,
+      )
+      track('comment-posted', { kind: 'reply', target: thread.frameKind ?? 'slide' })
+      return true
+    }
+    catch (err) {
+      error.value = describeMutationError(err, 'deck.comments.errors.replyFailed')
+      if (errorStatus(err) === 409)
+        void load({ preserveError: true })
+      return false
+    }
+    finally {
+      busy.value = false
+    }
+  }
+
+  async function toggleThreadStatus(threadId: number): Promise<boolean> {
+    const slug = options.slug.value
+    const thread = threads.value.find(item => item.id === threadId)
+    if (!slug || !thread || !options.canComment.value || !thread.canResolve || busy.value)
+      return false
+    const nextStatus: CommentStatus = thread.status === 'open' ? 'resolved' : 'open'
+    busy.value = true
+    error.value = null
+    try {
+      const updated = await commentsApi.setStatus($fetch, slug, threadId, nextStatus)
+      threads.value = threads.value.map(item => item.id === threadId ? updated : item)
+      track('comment-resolved', { status: nextStatus })
+      return true
+    }
+    catch (err) {
+      error.value = describeMutationError(err, 'deck.comments.errors.statusFailed')
+      return false
+    }
+    finally {
+      busy.value = false
+    }
+  }
+
+  async function editMessage(threadId: number, messageId: number, body: string): Promise<boolean> {
+    const slug = options.slug.value
+    if (!slug || !options.canComment.value || busy.value)
+      return false
+    busy.value = true
+    error.value = null
+    try {
+      const updated = await commentsApi.editMessage($fetch, slug, threadId, messageId, body)
+      threads.value = threads.value.map(item =>
+        item.id === threadId
+          ? {
+              ...item,
+              updatedAt: updated.updatedAt,
+              messages: item.messages.map(msg => msg.id === messageId ? updated : msg),
+            }
+          : item,
+      )
+      return true
+    }
+    catch (err) {
+      error.value = describeMutationError(err, 'deck.comments.errors.editFailed')
+      return false
+    }
+    finally {
+      busy.value = false
+    }
+  }
+
+  async function deleteMessage(threadId: number, messageId: number): Promise<boolean> {
+    const slug = options.slug.value
+    if (!slug || !options.canComment.value || busy.value)
+      return false
+    busy.value = true
+    error.value = null
+    try {
+      const result = await commentsApi.deleteMessage($fetch, slug, threadId, messageId)
+      if (result.deletedThread) {
+        threads.value = threads.value.filter(item => item.id !== threadId)
+        if (selectedThreadId.value === threadId)
+          selectedThreadId.value = null
+      }
+      else {
+        threads.value = threads.value.map(item =>
+          item.id === threadId
+            ? { ...item, messages: item.messages.filter(msg => msg.id !== messageId) }
+            : item,
+        )
+      }
+      return true
+    }
+    catch (err) {
+      error.value = describeMutationError(err, 'deck.comments.errors.deleteFailed')
+      return false
+    }
+    finally {
+      busy.value = false
+    }
+  }
+
+  return {
+    ownSlideSlug,
+    threads,
+    currentVersionId,
+    currentVersionNumber,
+    loading,
+    busy,
+    error,
+    clearError,
+    filter,
+    sidebarOpen,
+    pinning,
+    selectedThreadId,
+    pendingAnchor,
+    clippedThreadIds,
+    openCount,
+    resolvedCount,
+    totalCount,
+    placedThreads,
+    currentSlideThreads,
+    otherSlideThreads,
+    orphanedThreads,
+    currentSlidePins,
+    load,
+    refreshAnchorSlides,
+    openSidebar,
+    closeSidebar,
+    toggleSidebar,
+    startPinning,
+    cancelPinning,
+    selectThread,
+    setPendingAnchor,
+    clearPendingAnchor,
+    setClippedThreadIds,
+    currentSlideAnchor,
+    createThread,
+    replyToThread,
+    toggleThreadStatus,
+    editMessage,
+    deleteMessage,
+  }
+}

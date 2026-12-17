@@ -16,6 +16,7 @@
     "./deck-messages": "./src/runtime/composables/useDeckMessages.ts",
     "./deck-image-url": "./src/runtime/composables/useDeckImageUrl.ts",
     "./frame-attributes": "./src/runtime/composables/useFrameAttributes.ts",
+    "./slide-ids": "./src/runtime/composables/useSlideIds.ts",
     "./injection-keys": "./src/runtime/config/injection-keys.ts"
   },
   "main": "./src/module.ts",

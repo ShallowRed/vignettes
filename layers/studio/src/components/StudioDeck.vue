@@ -4,16 +4,17 @@ import type { PresentationData } from '@vignettes/nuxt/types'
 import type { RevealApi } from 'reveal.js'
 import { loginHref } from '#shared/access'
 import { deckPath, parsedTitleSlide, titleSlidePreview } from '#shared/presentations'
-import { inSpeakerViewFrame } from '@vignettes/core/render'
+import { inPrintView, inSpeakerViewFrame } from '@vignettes/core/render'
 import { deckThemeName, resolveThemeName } from '@vignettes/core/theme'
 import { labelRevealArrows } from '@vignettes/editor/reveal-arrows'
+import { useDeckComments } from '../composables/useDeckComments'
 import { useStudioEvent } from '../composables/useStudioEvent'
 import { deckViewCounts, trackDeckView } from '../utils/page-view'
 
 // A deck as the studio shows it: the Reveal presentation with the other
 // variants of its family the visitor may open, the commands of whoever may edit
 // it (editing the current slide, the draft, the folder), the sign-in of a
-// visitor without a session, and the draft banner.
+// visitor without a session, the draft banner, and the presentation comments.
 const props = defineProps<{
   slug?: string
   presentationData: PresentationData
@@ -24,9 +25,11 @@ const props = defineProps<{
 const { t } = useI18n()
 const route = useRoute()
 const { loggedIn } = useAppSession()
+const requestSearch = useRequestURL().search
 // The speaker view shows the deck in frames and sends its keys to them, so these
 // frames get neither the draft banner nor the E key of the editor.
-const speakerViewFrame = inSpeakerViewFrame(useRequestURL().search)
+const speakerViewFrame = inSpeakerViewFrame(requestSearch)
+const isPrintMode = inPrintView(requestSearch)
 const draftBanner = computed(() => props.draft && !speakerViewFrame)
 
 useHead({ title: () => props.presentationData.metadata.title || props.slug })
@@ -60,12 +63,33 @@ onMounted(() => {
 const variants = computed(() => (viewer.value.variants?.length ?? 0) > 1 ? viewer.value.variants! : [])
 const variantHref = (variant: DeckVariant) => `${deckPath({ slug: variant.slug, alias: variant.alias ?? undefined })}${props.draft ? '?draft' : ''}`
 
+const stageRef = useTemplateRef<HTMLElement>('stage')
+const commentLayerRef = useTemplateRef<{ recompute: () => void, openFrameLightbox: (frameIndex: number) => void }>('commentLayer')
+
 const reveal = shallowRef<RevealApi | null>(null)
+const revealRoot = shallowRef<HTMLElement | null>(null)
 const indices = ref({ h: 0, v: 0 })
+
+const commentsEnabled = computed(() =>
+  Boolean(props.slug) && !props.draft && !speakerViewFrame && !isPrintMode && viewer.value.canReadComments)
+const canComment = computed(() => commentsEnabled.value && viewer.value.canComment)
+
+const comments = useDeckComments({
+  slug: computed(() => props.slug),
+  slides: computed(() => props.presentationData.slides),
+  enabled: commentsEnabled,
+  canComment,
+  viewerVersionId: computed(() => viewer.value.versionId),
+  currentIndices: indices,
+  revealRoot,
+})
+
 function onReady(instance: RevealApi) {
   reveal.value = instance
+  revealRoot.value = instance.getRevealElement()
   labelRevealArrows(instance, t)
   indices.value = instance.getIndices()
+  comments.refreshAnchorSlides()
   instance.on('slidechanged', (event: { indexh: number, indexv: number }) => {
     indices.value = { h: event.indexh, v: event.indexv }
   })
@@ -83,6 +107,28 @@ watch([reveal, () => viewer.value.canEdit], ([instance, canEdit]) => {
   if (instance && canEdit && !speakerViewFrame)
     instance.addKeyBinding({ keyCode: 69, key: 'E', description: t('auth.viewer.editSlideShortcut') }, () => navigateTo(editHref.value))
 })
+
+watch([reveal, commentsEnabled], ([instance, enabled]) => {
+  if (instance && enabled)
+    instance.addKeyBinding({ keyCode: 67, key: 'C', description: t('deck.comments.shortcut') }, () => comments.toggleSidebar())
+})
+
+watch(() => comments.sidebarOpen.value, () => {
+  nextTick(() => {
+    if (!reveal.value?.isScrollView?.())
+      reveal.value?.layout()
+    commentLayerRef.value?.recompute()
+  })
+})
+
+function navigateToThreadSlide(target: { h: number, v: number }, threadId: number) {
+  reveal.value?.slide(target.h, target.v)
+  comments.selectThread(threadId)
+}
+
+function commentCurrentSlide() {
+  comments.setPendingAnchor(comments.currentSlideAnchor())
+}
 </script>
 
 <template>
@@ -102,91 +148,221 @@ watch([reveal, () => viewer.value.canEdit], ([instance, canEdit]) => {
       {{ t('auth.viewer.openEditor') }}
     </NuxtLink>
   </div>
-  <RevealPresentation
-    :class="{ 'has-draft-banner': draftBanner }"
-    :theme="presentationData.metadata.theme"
-    :config="presentationData.metadata.reveal"
-    :lang="presentationData.metadata.lang"
-    :code="presentationData.metadata.code"
-    :deck="pptxExport ? presentationData : undefined"
-    @ready="onReady"
-    @exported="format => track('deck-exported', { format })"
+  <div
+    class="studio-deck-shell"
+    :class="{
+      'is-print-mode': isPrintMode,
+      'has-comment-sidebar': commentsEnabled && comments.sidebarOpen.value,
+      'is-comment-pinning': commentsEnabled && comments.pinning.value,
+    }"
   >
-    <RevealSlides :presentation-data="presentationData" />
-    <template
-      v-if="viewer.canEdit || variants.length"
-      #controls-before
+    <div
+      ref="stage"
+      class="studio-deck-stage"
     >
-      <span
-        v-if="variants.length"
-        class="deck-variants"
-        role="group"
-        :aria-label="t('auth.viewer.variants')"
+      <RevealPresentation
+        :class="{ 'has-draft-banner': draftBanner }"
+        :theme="presentationData.metadata.theme"
+        :config="presentationData.metadata.reveal"
+        :lang="presentationData.metadata.lang"
+        :code="presentationData.metadata.code"
+        :deck="pptxExport ? presentationData : undefined"
+        @ready="onReady"
+        @exported="format => track('deck-exported', { format })"
       >
+        <RevealSlides :presentation-data="presentationData" />
         <template
-          v-for="variant in variants"
-          :key="variant.slug"
+          v-if="viewer.canEdit || variants.length || commentsEnabled"
+          #controls-before
         >
           <span
-            v-if="variant.slug === slug"
-            class="deck-variants__current"
-            aria-current="page"
-          >{{ variant.variantLabel }}</span>
-          <DeckControlButton
-            v-else
-            :label="variant.title"
-            :to="variantHref(variant)"
+            v-if="variants.length"
+            class="deck-variants"
+            role="group"
+            :aria-label="t('auth.viewer.variants')"
           >
-            <span class="deck-variants__label">{{ variant.variantLabel }}</span>
+            <template
+              v-for="variant in variants"
+              :key="variant.slug"
+            >
+              <span
+                v-if="variant.slug === slug"
+                class="deck-variants__current"
+                aria-current="page"
+              >{{ variant.variantLabel }}</span>
+              <DeckControlButton
+                v-else
+                :label="variant.title"
+                :to="variantHref(variant)"
+              >
+                <span class="deck-variants__label">{{ variant.variantLabel }}</span>
+              </DeckControlButton>
+            </template>
+          </span>
+          <DeckControlButton
+            v-if="commentsEnabled"
+            :label="t('deck.comments.title')"
+            shortcut="C"
+            :pressed="comments.sidebarOpen.value"
+            :badge="comments.openCount.value > 0"
+            @click="comments.toggleSidebar()"
+          >
+            <UIcon name="i-lucide-message-square" />
+          </DeckControlButton>
+          <DeckControlButton
+            v-if="viewer.canEdit"
+            :label="t('common.actions.edit')"
+            shortcut="E"
+            :to="editHref"
+            primary
+          >
+            <UIcon name="i-lucide-pencil" />
+          </DeckControlButton>
+          <!-- A deck never published has no other version to open. -->
+          <DeckControlButton
+            v-if="viewer.canEdit && !(draft && viewer.published === false)"
+            :label="draft ? t('auth.viewer.viewPublished') : t('auth.viewer.viewDraft')"
+            :to="draftHref"
+            :badge="!draft && viewer.unpublishedChanges"
+          >
+            <UIcon :name="draft ? 'i-lucide-eye' : 'i-lucide-file-pen-line'" />
           </DeckControlButton>
         </template>
-      </span>
-      <DeckControlButton
-        v-if="viewer.canEdit"
-        :label="t('common.actions.edit')"
-        shortcut="E"
-        :to="editHref"
-        primary
-      >
-        <UIcon name="i-lucide-pencil" />
-      </DeckControlButton>
-      <!-- A deck never published has no other version to open. -->
-      <DeckControlButton
-        v-if="viewer.canEdit && !(draft && viewer.published === false)"
-        :label="draft ? t('auth.viewer.viewPublished') : t('auth.viewer.viewDraft')"
-        :to="draftHref"
-        :badge="!draft && viewer.unpublishedChanges"
-      >
-        <UIcon :name="draft ? 'i-lucide-eye' : 'i-lucide-file-pen-line'" />
-      </DeckControlButton>
-    </template>
-    <template
-      v-if="viewer.canEdit || !(loggedIn || viewer.signedIn)"
-      #controls-after
-    >
-      <DeckControlButton
-        v-if="viewer.canEdit"
-        :label="t('auth.viewer.backToFolder')"
-        :to="folderHref"
-      >
-        <UIcon name="i-lucide-folder-open" />
-      </DeckControlButton>
-      <DeckControlButton
-        v-else
-        :label="t('common.actions.signIn')"
-        :to="signInHref"
-        labelled
-      >
-        <UIcon name="i-lucide-log-in" />
-      </DeckControlButton>
-    </template>
-  </RevealPresentation>
+        <template
+          v-if="viewer.canEdit || !(loggedIn || viewer.signedIn)"
+          #controls-after
+        >
+          <DeckControlButton
+            v-if="viewer.canEdit"
+            :label="t('auth.viewer.backToFolder')"
+            :to="folderHref"
+          >
+            <UIcon name="i-lucide-folder-open" />
+          </DeckControlButton>
+          <DeckControlButton
+            v-else
+            :label="t('common.actions.signIn')"
+            :to="signInHref"
+            labelled
+          >
+            <UIcon name="i-lucide-log-in" />
+          </DeckControlButton>
+        </template>
+      </RevealPresentation>
+
+      <DeckCommentLayer
+        v-if="commentsEnabled"
+        ref="commentLayer"
+        :reveal="reveal"
+        :reveal-root="revealRoot"
+        :stage-root="stageRef"
+        :slides="presentationData.slides"
+        :own-slide-slug="comments.ownSlideSlug"
+        :visible="comments.sidebarOpen.value || comments.pinning.value"
+        :pinning="comments.pinning.value"
+        :can-comment="canComment"
+        :pins="comments.currentSlidePins.value"
+        :selected-thread-id="comments.selectedThreadId.value"
+        :pending-anchor="comments.pendingAnchor.value"
+        :current-indices="indices"
+        @select-thread="comments.selectThread"
+        @pick-anchor="comments.setPendingAnchor"
+        @cancel-pinning="comments.cancelPinning"
+        @clipped-change="comments.setClippedThreadIds"
+        @dom-layout-change="comments.refreshAnchorSlides"
+      />
+    </div>
+
+    <DeckCommentSidebar
+      v-if="commentsEnabled"
+      :open="comments.sidebarOpen.value"
+      :can-comment="canComment"
+      :pinning="comments.pinning.value"
+      :loading="comments.loading.value"
+      :busy="comments.busy.value"
+      :error="comments.error.value"
+      :filter="comments.filter.value"
+      :open-count="comments.openCount.value"
+      :resolved-count="comments.resolvedCount.value"
+      :total-count="comments.totalCount.value"
+      :current-slide-threads="comments.currentSlideThreads.value"
+      :other-slide-threads="comments.otherSlideThreads.value"
+      :orphaned-threads="comments.orphanedThreads.value"
+      :selected-thread-id="comments.selectedThreadId.value"
+      :pending-anchor="comments.pendingAnchor.value"
+      :clipped-thread-ids="comments.clippedThreadIds.value"
+      @close="comments.closeSidebar()"
+      @update:filter="value => comments.filter.value = value"
+      @start-pinning="comments.startPinning()"
+      @cancel-pinning="comments.cancelPinning()"
+      @comment-current-slide="commentCurrentSlide"
+      @clear-pending="comments.clearPendingAnchor()"
+      @clear-error="comments.clearError()"
+      @select-thread="comments.selectThread"
+      @navigate-slide="navigateToThreadSlide"
+      @open-frame-lightbox="index => commentLayerRef?.openFrameLightbox(index)"
+      @create-thread="comments.createThread"
+      @reply="(threadId, body, done) => comments.replyToThread(threadId, body).then(done)"
+      @toggle-status="comments.toggleThreadStatus"
+      @edit-message="(threadId, messageId, body, done) => comments.editMessage(threadId, messageId, body).then(done)"
+      @delete-message="comments.deleteMessage"
+    />
+  </div>
 </template>
 
 <style scoped>
+.studio-deck-shell {
+  display: flex;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.studio-deck-shell.is-print-mode {
+  display: block;
+  height: auto;
+  overflow: visible;
+}
+
+.studio-deck-stage {
+  --vignettes-deck-height: 100%;
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}
+
+.studio-deck-shell.is-print-mode .studio-deck-stage {
+  --vignettes-deck-height: auto;
+  height: auto;
+}
+
 /* The draft banner takes the top of the window, so the commands sit below it. */
 .has-draft-banner :deep(.deck-controls) {
   top: 44px;
+}
+
+@media (min-width: 768px) {
+  .has-comment-sidebar :deep(.deck-controls) {
+    right: calc(360px + 12px);
+  }
+}
+
+.is-comment-pinning :deep(.reveal .slides) {
+  cursor: crosshair;
+}
+
+.is-comment-pinning :deep(.reveal .slides iframe) {
+  pointer-events: none !important;
+}
+
+@media print {
+  .studio-deck-shell {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
 }
 </style>
 
