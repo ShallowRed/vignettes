@@ -12,7 +12,7 @@ import { useDeckMeta, useProjectStore } from '../../layers/studio/server/utils/s
 import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
 import { TOKEN_FIELD_REFUSED_PREFIX as SERVER_FIELD_REFUSED_PREFIX, TOKEN_META_FIELDS } from '../../layers/studio/shared/presentations/requests'
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
-import { CREATE_DECK, CREATE_FOLDER, CURRENT_TOKEN, DECK_DRAFT, DeckMetaAnswerSchema, FREEZE_DECK, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, SET_DECK_META, SET_DECK_META_FIELDS, TOKEN_FIELD_REFUSED_PREFIX, UNFREEZE_DECK, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
+import { CREATE_DECK, CREATE_FOLDER, CURRENT_TOKEN, DECK_DRAFT, DeckMetaAnswerSchema, FREEZE_DECK, LIST_COMMENTS, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REPLY_COMMENT, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, SET_DECK_META, SET_DECK_META_FIELDS, TOKEN_FIELD_REFUSED_PREFIX, UNFREEZE_DECK, UPDATE_COMMENT_STATUS, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
 import { TOKEN_REQUEST_LIMIT, TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
 import { createStorage } from '../../packages/cli/src/storage.ts'
@@ -49,6 +49,10 @@ const { default: createProject } = await import('../../layers/studio/server/api/
 const { default: freezeDeck } = await import('../../layers/studio/server/api/presentations/[slug]/freeze.post')
 const { default: unfreezeDeck } = await import('../../layers/studio/server/api/presentations/[slug]/unfreeze.post')
 const { default: patchDeckMeta } = await import('../../layers/studio/server/api/admin/decks/[slug].patch')
+const { default: listComments } = await import('../../layers/studio/server/api/presentations/[slug]/comments/index.get')
+const { default: createCommentThread } = await import('../../layers/studio/server/api/presentations/[slug]/comments/index.post')
+const { default: replyComment } = await import('../../layers/studio/server/api/presentations/[slug]/comments/[id]/replies.post')
+const { default: patchCommentThread } = await import('../../layers/studio/server/api/presentations/[slug]/comments/[id].patch')
 
 const ORIGIN = 'https://studio.example.test'
 const HANDLERS: Record<string, (event: unknown) => Promise<unknown>> = {
@@ -210,6 +214,30 @@ describe('the routes of the command line (packages/cli/src/api.ts)', () => {
     expect(CURRENT_TOKEN.answer.parse(answer)).toEqual(answer)
     expect(CURRENT_TOKEN.answer.parse({ ...answer, more: 1 })).toEqual(answer)
     expect(REVOKE_TOKEN.answer.parse(await revokeToken(event('DELETE')))).toEqual({ action: 'revoked' })
+  })
+
+  it('reads the answers of the comment handlers that accept a personal token', async () => {
+    await createDeck(asUser(1, 'ann', { method: 'POST', body: { slug: 'review', raw: '---\ntitle: Review\n---\n\n# One\n' } }))
+    await publishDeck(asUser(1, 'ann', { method: 'POST', params: { slug: 'review' }, body: {} }))
+    const created = await createCommentThread(asUser(1, 'ann', {
+      method: 'POST',
+      path: '/api/presentations/review/comments',
+      params: { slug: 'review' },
+      body: { slideIndexH: 0, slideIndexV: 0, slideSlug: 'one', slideTitle: 'One', xRatio: 0.4, yRatio: 0.5, body: 'Tighten title' },
+    })) as { id: number }
+    const secret = await createdSecret('write')
+    const tokenEvent = (method: string, path: string, params: Record<string, string>, over: Record<string, unknown> = {}) =>
+      anon({ method, path, params, headers: { authorization: `Bearer ${secret}` }, context: {}, ...over })
+
+    const listed = await listComments(tokenEvent('GET', '/api/presentations/review/comments', { slug: 'review' }, { query: { status: 'open' } }))
+    expect(LIST_COMMENTS.answer.parse(listed)).toEqual(listed)
+    expect(LIST_COMMENTS.answer.parse({ ...listed as object, more: 1 })).toEqual(listed)
+
+    const replied = await replyComment(tokenEvent('POST', `/api/presentations/review/comments/${created.id}/replies`, { slug: 'review', id: String(created.id) }, { body: { body: 'Done' } }))
+    expect(REPLY_COMMENT.answer.parse(replied)).toEqual(replied)
+
+    const updated = await patchCommentThread(tokenEvent('PATCH', `/api/presentations/review/comments/${created.id}`, { slug: 'review', id: String(created.id) }, { body: { status: 'resolved' } }))
+    expect(UPDATE_COMMENT_STATUS.answer.parse(updated)).toEqual(updated)
   })
 })
 

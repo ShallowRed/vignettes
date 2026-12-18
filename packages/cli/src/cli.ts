@@ -5,6 +5,7 @@ import process from 'node:process'
 import { parseArgs } from 'node:util'
 import manifest from '../package.json' with { type: 'json' }
 import { check } from './commands/check.ts'
+import { comments, replyComment, resolveComment } from './commands/comments.ts'
 import { createFolder } from './commands/create-folder.ts'
 import { defaultFolder } from './commands/default-folder.ts'
 import { folders } from './commands/folders.ts'
@@ -20,7 +21,28 @@ import { CliError } from './messages.ts'
 import { createOutput, isInteractive, printText } from './output.ts'
 import { commandHelp, COMMANDS, COMMON_OPTIONS, isCommandName, mainHelp } from './usage.ts'
 
-const RUNS: Record<CommandName, CommandRun> = { check, login, logout, whoami, list, 'folders': folders, 'create-folder': createFolder, 'default-folder': defaultFolder, push, pull, freeze, unfreeze, set }
+const RUNS: Record<CommandName, CommandRun> = {
+  'check': check,
+  'login': login,
+  'logout': logout,
+  'whoami': whoami,
+  'list': list,
+  'folders': folders,
+  'create-folder': createFolder,
+  'default-folder': defaultFolder,
+  'push': push,
+  'pull': pull,
+  'freeze': freeze,
+  'unfreeze': unfreeze,
+  'set': set,
+  'comments': comments,
+  'comments reply': replyComment,
+  'comments resolve': resolveComment,
+}
+
+const SUBCOMMANDS: Partial<Record<CommandName, readonly string[]>> = {
+  comments: ['reply', 'resolve'],
+}
 
 function parseConfig(options: Record<string, OptionUsage>): ParseArgsOptionsConfig {
   return Object.fromEntries(Object.entries(options).map(([name, { type }]) => [name, { type }]))
@@ -57,9 +79,10 @@ const VALUED_OPTIONS = new Set(Object.values(COMMANDS as Record<string, CommandU
   Object.entries(options).filter(([, option]) => option.type === 'string').map(([name]) => `--${name}`)))
 
 /** The index of the first argument that is neither an option nor the value of one, before `--`. */
-function commandIndex(args: string[]): number {
+function commandIndex(args: string[], start = 0): number {
   let value = false
-  for (const [index, arg] of args.entries()) {
+  for (let index = start; index < args.length; index++) {
+    const arg = args[index]!
     if (arg === '--')
       break
     if (!value && !arg.startsWith('-'))
@@ -69,18 +92,56 @@ function commandIndex(args: string[]): number {
   return -1
 }
 
-async function main(args: string[], environment: CliEnvironment): Promise<void> {
+function hasSubcommandTrigger(parent: CommandName, subKey: CommandName, rest: string[], subAt: number): boolean {
+  const separator = rest.indexOf('--')
+  const beforeSeparator = separator === -1 ? rest : rest.slice(0, separator)
+  if (beforeSeparator.includes('--help'))
+    return true
+  if (commandIndex(rest, subAt + 1) !== -1)
+    return true
+  if (separator > subAt && separator < rest.length - 1)
+    return true
+  const parentOptions = COMMANDS[parent].options as Record<string, OptionUsage>
+  const subOptions = COMMANDS[subKey].options as Record<string, OptionUsage>
+  return beforeSeparator.some((arg) => {
+    if (!arg.startsWith('--'))
+      return false
+    const flag = arg.slice(2).split('=')[0]!
+    return Object.hasOwn(subOptions, flag) && !Object.hasOwn(parentOptions, flag)
+  })
+}
+
+function resolveCommand(args: string[]): { command: CommandName | null, rest: string[], unknownName?: string } {
   const at = commandIndex(args)
   const name = at === -1 ? undefined : args[at]
-  const command = name && isCommandName(name) ? name : null
+  const top = name && !name.includes(' ') && isCommandName(name) ? name : null
+  if (name && !top)
+    return { command: null, rest: args, unknownName: name }
+  if (!top)
+    return { command: null, rest: args }
+  const rest = args.toSpliced(at, 1)
+  const subNames = SUBCOMMANDS[top]
+  if (subNames) {
+    const subAt = commandIndex(rest)
+    const sub = subAt === -1 ? undefined : rest[subAt]
+    if (sub && subNames.includes(sub)) {
+      const subKey = `${top} ${sub}` as CommandName
+      if (isCommandName(subKey) && hasSubcommandTrigger(top, subKey, rest, subAt))
+        return { command: subKey, rest: rest.toSpliced(subAt, 1) }
+    }
+  }
+  return { command: top, rest }
+}
+
+async function main(args: string[], environment: CliEnvironment): Promise<void> {
+  const { command, rest, unknownName } = resolveCommand(args)
   const output = createOutput({ cli: manifest.version, json: args.includes('--json'), command })
   process.once('SIGINT', () => output.interrupt())
   try {
-    if (name && !command)
-      throw new CliError('unknown-command', name)
+    if (unknownName)
+      throw new CliError('unknown-command', unknownName)
     const usage: CommandUsage = command ? COMMANDS[command] : { summary: '', options: {} }
     const options = parseConfig({ ...usage.options, ...COMMON_OPTIONS })
-    const rest = command ? args.toSpliced(at, 1) : args
     let parsed
     try {
       parsed = parseArgs({ args: rest, options, strict: true, allowPositionals: Boolean(usage.operands) })
@@ -97,10 +158,13 @@ async function main(args: string[], environment: CliEnvironment): Promise<void> 
       return printText(command ? commandHelp(command) : mainHelp())
     if (!command)
       throw new CliError('missing-command')
-    if (usage.operands && positionals.length < usage.operands.required)
-      throw new CliError('missing-operand', usage.operands.name)
-    if (usage.operands && !usage.operands.multiple && positionals.length > 1)
-      throw new CliError('unexpected-operand', positionals[1]!)
+    if (usage.operands && positionals.length < usage.operands.required) {
+      const missingName = usage.operands.list?.[positionals.length] ?? usage.operands.name
+      throw new CliError('missing-operand', missingName)
+    }
+    const maxOperands = usage.operands?.list ? usage.operands.list.length : 1
+    if (usage.operands && !usage.operands.multiple && positionals.length > maxOperands)
+      throw new CliError('unexpected-operand', positionals[maxOperands]!)
     await RUNS[command]({
       operands: positionals,
       // No option takes several values.

@@ -3,6 +3,7 @@ import process from 'node:process'
 import { vi } from 'vitest'
 import manifest from '../../../packages/cli/package.json' with { type: 'json' }
 import { check } from '../../../packages/cli/src/commands/check.ts'
+import { comments, replyComment, resolveComment } from '../../../packages/cli/src/commands/comments.ts'
 import { createFolder } from '../../../packages/cli/src/commands/create-folder.ts'
 import { defaultFolder } from '../../../packages/cli/src/commands/default-folder.ts'
 import { folders } from '../../../packages/cli/src/commands/folders.ts'
@@ -16,7 +17,24 @@ import { set } from '../../../packages/cli/src/commands/set.ts'
 import { whoami } from '../../../packages/cli/src/commands/whoami.ts'
 import { createOutput } from '../../../packages/cli/src/output.ts'
 
-const RUNS: Record<CommandName, CommandRun> = { check, login, logout, whoami, list, 'folders': folders, 'create-folder': createFolder, 'default-folder': defaultFolder, push, pull, freeze, unfreeze, set }
+const RUNS: Record<CommandName, CommandRun> = {
+  'check': check,
+  'login': login,
+  'logout': logout,
+  'whoami': whoami,
+  'list': list,
+  'folders': folders,
+  'create-folder': createFolder,
+  'default-folder': defaultFolder,
+  'push': push,
+  'pull': pull,
+  'freeze': freeze,
+  'unfreeze': unfreeze,
+  'set': set,
+  'comments': comments,
+  'comments reply': replyComment,
+  'comments resolve': resolveComment,
+}
 
 export type RunInput = Partial<Omit<CommandInput, 'output' | 'environment'>> & { environment?: Partial<CommandInput['environment']> }
 

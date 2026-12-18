@@ -172,6 +172,80 @@ export const ListedDeckSchema = z.object({
 /** The decks the account of the token sees in the catalog, from `api/presentations.get.ts`. */
 export const LIST_DECKS: Route<z.infer<typeof ListedDeckSchema>[]> = { method: 'GET', path: '/api/presentations', answer: z.array(ListedDeckSchema) }
 
+export const CommentMessageAnswerSchema = z.object({
+  id: z.number(),
+  threadId: z.number(),
+  body: z.string(),
+  authorLogin: z.string().nullable(),
+  authorName: z.string().nullable(),
+  authorAvatarUrl: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  editedAt: z.string().nullable(),
+  canEdit: z.boolean(),
+  canDelete: z.boolean(),
+})
+
+/** A comment message in the answers of the comment routes. */
+export type CommentMessageAnswer = z.infer<typeof CommentMessageAnswerSchema>
+
+export const CommentThreadAnswerSchema = z.object({
+  id: z.number(),
+  deckSlug: z.string(),
+  versionId: z.number(),
+  versionNumber: z.number(),
+  slideIndexH: z.number(),
+  slideIndexV: z.number(),
+  slideSlug: z.string().nullable(),
+  slideTitle: z.string().nullable(),
+  frameIndex: z.number().nullable(),
+  frameKind: z.enum(['image', 'iframe']).nullable(),
+  frameSrc: z.string().nullable(),
+  frameLabel: z.string().nullable(),
+  xRatio: z.number().nullable(),
+  yRatio: z.number().nullable(),
+  status: z.enum(['open', 'resolved']),
+  authorLogin: z.string().nullable(),
+  resolvedByLogin: z.string().nullable(),
+  resolvedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  canResolve: z.boolean(),
+  messages: z.array(CommentMessageAnswerSchema),
+})
+
+/** A comment thread in the answers of the comment routes. */
+export type CommentThreadAnswer = z.infer<typeof CommentThreadAnswerSchema>
+
+export const DeckCommentsAnswerSchema = z.object({
+  currentVersionId: z.number().nullable(),
+  currentVersionNumber: z.number().nullable(),
+  threads: z.array(CommentThreadAnswerSchema),
+})
+
+export type DeckCommentsAnswer = z.infer<typeof DeckCommentsAnswerSchema>
+
+/** The comment threads of a published deck, from `api/presentations/[slug]/comments/index.get.ts`. */
+export const LIST_COMMENTS: Route<DeckCommentsAnswer> = {
+  method: 'GET',
+  path: '/api/presentations/:slug/comments',
+  answer: DeckCommentsAnswerSchema,
+}
+
+/** A posted reply on a comment thread, from `api/presentations/[slug]/comments/[id]/replies.post.ts`. */
+export const REPLY_COMMENT: Route<CommentMessageAnswer> = {
+  method: 'POST',
+  path: '/api/presentations/:slug/comments/:id/replies',
+  answer: CommentMessageAnswerSchema,
+}
+
+/** A comment thread whose status changed, from `api/presentations/[slug]/comments/[id].patch.ts`. */
+export const UPDATE_COMMENT_STATUS: Route<CommentThreadAnswer> = {
+  method: 'PATCH',
+  path: '/api/presentations/:slug/comments/:id',
+  answer: CommentThreadAnswerSchema,
+}
+
 /** An uploaded image, from `routes/media/[...path].ts`: its bytes, which `callMedia` reads. */
 export const MEDIA_FILE = { method: 'GET', path: '/media/**:path' } as const satisfies Omit<Route<unknown>, 'answer'>
 
@@ -195,4 +269,4 @@ export const ErrorBodySchema = z.object({
 })
 
 /** Every route the command line calls. */
-export const ROUTES: Omit<Route<unknown>, 'answer'>[] = [CURRENT_TOKEN, REVOKE_TOKEN, PROJECTS, CREATE_FOLDER, LIST_DECKS, DECK_DRAFT, DECK_MARKDOWN, CREATE_DECK, SAVE_DRAFT, PUBLISH_DECK, UPLOAD_MEDIA, MEDIA_FILE, FREEZE_DECK, UNFREEZE_DECK, SET_DECK_META]
+export const ROUTES: Omit<Route<unknown>, 'answer'>[] = [CURRENT_TOKEN, REVOKE_TOKEN, PROJECTS, CREATE_FOLDER, LIST_DECKS, LIST_COMMENTS, REPLY_COMMENT, UPDATE_COMMENT_STATUS, DECK_DRAFT, DECK_MARKDOWN, CREATE_DECK, SAVE_DRAFT, PUBLISH_DECK, UPLOAD_MEDIA, MEDIA_FILE, FREEZE_DECK, UNFREEZE_DECK, SET_DECK_META]

@@ -14,9 +14,11 @@ export interface RemoteCall {
   fetch?: typeof fetch
 }
 
-/** What a request sends besides its route: the slug of its path, a query, and a JSON or multipart body. */
+/** What a request sends besides its route: the slug and id of its path, a query, and a JSON or multipart body. */
 export interface RouteRequest {
   slug?: string
+  /** The numeric identifier of a route whose path holds `:id`, such as a comment thread. */
+  id?: number | string
   /** The rest of the path of a route whose last segment is `**:path`, such as the name of an image. */
   path?: string
   query?: string
@@ -50,7 +52,10 @@ function repeats(value: unknown, token: string): boolean {
 
 /** The address of a route at the origin of the instance, and nowhere else. */
 function routeUrl(route: Omit<Route<unknown>, 'answer'>, call: RemoteCall, request: RouteRequest): URL {
-  const path = route.path.replace(':slug', encodeURIComponent(request.slug ?? '')).replace('**:path', (request.path ?? '').split('/').map(encodeURIComponent).join('/'))
+  const path = route.path
+    .replace(':slug', encodeURIComponent(request.slug ?? ''))
+    .replace(':id', encodeURIComponent(request.id === undefined ? '' : String(request.id)))
+    .replace('**:path', (request.path ?? '').split('/').map(encodeURIComponent).join('/'))
   const url = new URL(`${path}${request.query ? `?${request.query}` : ''}`, call.origin)
   if (url.origin !== call.origin)
     throw new CliError('internal', 'a route left the origin of the instance.')
