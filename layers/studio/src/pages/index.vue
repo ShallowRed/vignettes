@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
-import { buildSubfolders, subtreeDeckCount } from '#shared/presentations'
 import { useAppSession } from '../composables/useAppSession'
 import { useCatalog } from '../composables/useCatalog'
 import { useCatalogFilters } from '../composables/useCatalogFilters'
 import { useModalTarget } from '../composables/useModalTarget'
+import { useProjectModals } from '../composables/useProjectModals'
 
 // Catalog home. Everyone lands on the project folders (the primary entry point);
 // privileged users can flip to the flat management console for cross-project work.
@@ -51,28 +51,7 @@ const { target, metaOpen, metaFocus, deleteOpen, duplicateOpen, duplicateMode, o
 
 // Folder management from the cards (owner), mirroring the deck pattern: one
 // modal instance each, targeted per project by the grid's menu events.
-const projectTarget = ref<Project | null>(null)
-const editProjectOpen = ref(false)
-const accessProjectOpen = ref(false)
-const deleteProjectOpen = ref(false)
-
-function openProjectEdit(project: Project) {
-  projectTarget.value = project
-  editProjectOpen.value = true
-}
-function openProjectAccess(project: Project) {
-  projectTarget.value = project
-  accessProjectOpen.value = true
-}
-function openProjectDelete(project: Project) {
-  projectTarget.value = project
-  deleteProjectOpen.value = true
-}
-
-const projectDeckCount = computed(() =>
-  projectTarget.value ? subtreeDeckCount(presentations.value, projectTarget.value.slug) : 0)
-const projectSubfolderCount = computed(() =>
-  projectTarget.value ? buildSubfolders(projectTarget.value.slug, presentations.value, projects.value).length : 0)
+const { projectTarget, projectDeckCount, projectSubfolderCount, editProjectOpen, accessProjectOpen, deleteProjectOpen, openProjectEdit, openProjectAccess, openProjectDelete } = useProjectModals(presentations, projects)
 </script>
 
 <template>

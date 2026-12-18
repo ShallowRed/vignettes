@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 import { gotoHydrated } from './fixtures/hydration.ts'
 import { signInAsOwner } from './fixtures/servers.ts'
 
-async function createFolder(page: Page, folder: { slug: string, title: string }) {
+async function createFolder(page: Page, folder: { slug: string, title: string, parent?: string }) {
   const created = await page.evaluate(body => fetch('/api/admin/projects', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -105,4 +105,74 @@ test('the page of a folder follows the folder to its new address', async ({ page
   await edit.getByRole('button', { name: 'Save' }).click()
   await expect(page).toHaveURL(new RegExp(`/projects/${folder.slug}-moved$`))
   await expect(page.getByRole('heading', { name: folder.title, level: 1 })).toBeVisible()
+  // The address the folder left is out of the history.
+  await page.goBack()
+  await expect(page).toHaveURL(/\/$/)
+})
+
+test('the trash modal names the folder until the server answers, and Back skips its address', async ({ page }) => {
+  const mark = randomBytes(3).toString('hex')
+  const folder = { slug: `e2e-trash-${mark}`, title: `Trash ${mark}` }
+  await signInAsOwner(page)
+  await gotoHydrated(page, '/')
+  await createFolder(page, folder)
+  await createFolder(page, { slug: 'inside', title: `Inside ${mark}`, parent: folder.slug })
+
+  await gotoHydrated(page, '/trash')
+  await gotoHydrated(page, `/projects/${folder.slug}`)
+  let answer = () => {}
+  const held = new Promise<void>(resolve => answer = resolve)
+  await page.route(url => url.pathname.startsWith('/api/admin/projects/'), async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.getByRole('button', { name: `Actions for the folder “${folder.title}”` }).click()
+  await page.getByRole('menuitem', { name: 'Move to trash…' }).click()
+  const trash = page.getByRole('dialog', { name: 'Move the folder to the trash?' })
+  await trash.getByRole('button', { name: 'Move to trash' }).click()
+  // The page behind already shows the folder without its row.
+  await expect(page.locator('h1')).toHaveText(folder.slug)
+  await expect(trash).toContainText(folder.title)
+  await expect(trash).toContainText('This folder and its subfolder will be moved to the trash.')
+  answer()
+
+  await expect(page.getByText('Folder moved to the trash', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/trash$/)
+})
+
+test('on a phone, the notice of a trashed folder fits the screen and names the folder of the request', async ({ page }) => {
+  const mark = randomBytes(3).toString('hex')
+  const trashed = { slug: `e2e-notice-${mark}`, title: `Notice ${mark}` }
+  const other = { slug: `e2e-other-${mark}`, title: `Other ${mark}` }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signInAsOwner(page)
+  await gotoHydrated(page, '/')
+  await createFolder(page, trashed)
+  await createFolder(page, other)
+  await gotoHydrated(page, '/')
+  let answer = () => {}
+  const held = new Promise<void>(resolve => answer = resolve)
+  await page.route(url => url.pathname.startsWith('/api/admin/projects/'), async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.getByRole('button', { name: `Actions for the folder “${trashed.title}”` }).click()
+  await page.getByRole('menuitem', { name: 'Move to trash…' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: `Actions for the folder “${other.title}”` }).click()
+  await page.getByRole('menuitem', { name: 'Edit…' }).click()
+  await expect(page.getByRole('dialog', { name: 'Edit the folder' })).toBeVisible()
+  answer()
+  // The open modal hides the rest of the page from assistive technologies.
+  await page.waitForResponse(response => response.request().method() === 'DELETE')
+  await page.getByRole('dialog', { name: 'Edit the folder' }).getByRole('button', { name: 'Cancel' }).click()
+
+  const notice = page.getByLabel(/^Notifications/).getByRole('listitem')
+  await expect(notice).toContainText(trashed.title)
+  const box = (await notice.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(390)
 })

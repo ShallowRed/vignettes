@@ -8,6 +8,7 @@ import { useAppSession } from '../../../composables/useAppSession'
 import { useCatalog } from '../../../composables/useCatalog'
 import { useModalTarget } from '../../../composables/useModalTarget'
 import { useProjectActions } from '../../../composables/useProjectActions'
+import { useProjectModals } from '../../../composables/useProjectModals'
 import { projectColorStyle } from '../../../utils/project-colors'
 
 definePageMeta({ layout: false })
@@ -69,41 +70,16 @@ useHead(() => ({ title: projectTitle.value }))
 // The owner's folder menu, as on the folder cards: edit the folder, manage its
 // access (a master-key grant over every deck in it, top-level folders only), or
 // trash it whole. The menu of a subfolder card opens the same modals on it.
-const accessOpen = ref(false)
-const editProjectOpen = ref(false)
-const deleteProjectOpen = ref(false)
+const { projectTarget, projectDeckCount, projectSubfolderCount, editProjectOpen, accessProjectOpen, deleteProjectOpen, openProjectEdit, openProjectAccess, openProjectDelete } = useProjectModals(presentations, projects)
 const currentProject = computed(() => projects.value.find(p => p.slug === projectKey.value))
-const currentRef = computed(() => ({ slug: projectKey.value, title: projectTitle.value, color: currentProject.value?.color ?? null, icon: currentProject.value?.icon ?? null }))
-const subfolderTarget = ref<Project | null>(null)
-const projectRef = computed(() => subfolderTarget.value
-  ? { slug: subfolderTarget.value.slug, title: subfolderTarget.value.title ?? subfolderTarget.value.slug, color: subfolderTarget.value.color ?? null, icon: subfolderTarget.value.icon ?? null }
-  : currentRef.value)
-const targetDeckCount = computed(() => subfolderTarget.value
-  ? subtreeDeckCount(presentations.value, subfolderTarget.value.slug)
-  : deckCount.value)
-const targetSubfolderCount = computed(() => subfolderTarget.value ? 0 : subfolders.value.length)
 // Divers and a folder slug left on decks without its project row have nothing to manage.
 const canManageProject = computed(() => isOwner.value && Boolean(currentProject.value))
 const projectActions = useProjectActions()
-function onCurrent(modal: Ref<boolean>) {
-  return () => {
-    subfolderTarget.value = null
-    modal.value = true
-  }
-}
 const folderActions = computed(() => projectActions({
-  edit: onCurrent(editProjectOpen),
-  ...(!routeSub.value && { manageAccess: onCurrent(accessOpen) }),
-  remove: onCurrent(deleteProjectOpen),
+  edit: () => openProjectEdit(currentProject.value!),
+  ...(!routeSub.value && { manageAccess: () => openProjectAccess(currentProject.value!) }),
+  remove: () => openProjectDelete(currentProject.value!),
 }))
-function editSubfolder(project: Project) {
-  subfolderTarget.value = project
-  editProjectOpen.value = true
-}
-function removeSubfolder(project: Project) {
-  subfolderTarget.value = project
-  deleteProjectOpen.value = true
-}
 
 // A subfolder is created inside a top-level folder, by a privileged account.
 const createSubfolderOpen = ref(false)
@@ -119,17 +95,19 @@ const canCreateHere = computed(() =>
 const creatableProjects = computed(() =>
   projects.value.filter(p => mayEdit(role.value, p.myGrant)))
 
+// After a new address or a move to the trash, the old address shows an empty
+// folder: the next page replaces it in the history.
 function onProjectSaved(project: Project) {
   // The edit mutation invalidated the folders query already; a slug change of
   // the folder shown also moves it to a new URL.
-  if (!subfolderTarget.value && project.slug !== folderPath.value)
-    navigateTo(`/projects/${project.slug}`)
+  if (projectTarget.value?.slug === folderPath.value && project.slug !== folderPath.value)
+    navigateTo(`/projects/${project.slug}`, { replace: true })
 }
 function onProjectDeleted() {
   // The delete mutation optimistically dropped the folder + its subtree and
   // invalidated the caches; leave the (now-gone) folder page for its parent.
-  if (!subfolderTarget.value)
-    navigateTo(routeSub.value ? `/projects/${routeSlug.value}` : '/')
+  if (projectTarget.value?.slug === folderPath.value)
+    navigateTo(routeSub.value ? `/projects/${routeSlug.value}` : '/', { replace: true })
 }
 
 // Management modals (privileged), mirroring the home console.
@@ -195,8 +173,8 @@ const { target, metaOpen, metaFocus, deleteOpen, duplicateOpen, duplicateMode, o
         :parent="folderPath"
         :owner="isOwner"
         size="sm"
-        @edit-project="editSubfolder"
-        @remove-project="removeSubfolder"
+        @edit-project="openProjectEdit"
+        @remove-project="openProjectDelete"
       />
 
       <p
@@ -291,25 +269,22 @@ const { target, metaOpen, metaFocus, deleteOpen, duplicateOpen, duplicateMode, o
         :mode="duplicateMode"
       />
       <ProjectAccessSlideover
-        v-if="canManageProject && !routeSub"
-        v-model:open="accessOpen"
-        :project="projectRef"
+        v-if="projectTarget"
+        v-model:open="accessProjectOpen"
+        :project="projectTarget"
       />
-      <!-- These two modals stay mounted for the owner whatever the folder shown:
-           a new address or the trash drops the folder from the catalog before
-           the modal emits `saved` or `deleted`. -->
       <ProjectEditModal
-        v-if="isOwner"
+        v-if="projectTarget"
         v-model:open="editProjectOpen"
-        :project="projectRef"
+        :project="projectTarget"
         @saved="onProjectSaved"
       />
       <ProjectDeleteModal
-        v-if="isOwner"
+        v-if="projectTarget"
         v-model:open="deleteProjectOpen"
-        :project="projectRef"
-        :deck-count="targetDeckCount"
-        :subfolder-count="targetSubfolderCount"
+        :project="projectTarget"
+        :deck-count="projectDeckCount"
+        :subfolder-count="projectSubfolderCount"
         @deleted="onProjectDeleted"
       />
       <ProjectCreateModal
