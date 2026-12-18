@@ -183,7 +183,7 @@ describe('the readings of the decks', () => {
     expect(opened).toHaveLength(2)
     // A stopped thread has no id.
     await expect.poll(() => opened[0]!.threadId).toBe(-1)
-  }, 20_000)
+  })
 
   it('refuses at once a text whose slides the thread cannot send', async () => {
     const threads = fakeThreads()
