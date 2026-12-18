@@ -294,7 +294,9 @@
       "removed": "Diapositive supprimée",
       "removedStack": "Pile supprimée",
       "undo": "Annuler",
-      "refused": "Cette opération changerait le découpage de la présentation"
+      "refused": "Cette opération changerait le découpage de la présentation",
+      "showThumbnails": "Afficher les miniatures",
+      "showTitles": "Afficher les titres"
     },
     "symbols": {
       "title": "Icônes et pictogrammes",

@@ -2,6 +2,8 @@
 import type { EditorView } from '@codemirror/view'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { OutlineEdit, OutlineSlide, ParserId } from '@vignettes/core/deck'
+import type { PresentationData, Slide } from '@vignettes/nuxt/types'
+import type { ObjectDirective } from 'vue'
 import type { EditorHistory } from '../composables/useEditorHistory'
 import { runScopeHandlers } from '@codemirror/view'
 import { deckOutline, duplicateEdit, moveStackEdit, parserIdFor, removeEdit, renameChange, splitFrontmatter } from '@vignettes/core/deck'
@@ -18,9 +20,16 @@ const props = defineProps<{
   cursorSlide: { h: number, v: number }
   writable: boolean
   history: EditorHistory
+  /** The deck the preview draws, from which the thumbnails take their slides. */
+  preview?: PresentationData | null
+  /** The size of a slide of the deck, in pixels. */
+  slideSize: { width: number, height: number }
 }>()
 
 const emit = defineEmits<{ close: [] }>()
+
+/** The rows show a thumbnail of their slide above their title. */
+const thumbnails = defineModel<boolean>('thumbnails', { default: false })
 
 const { t, locale } = useI18n()
 const toast = useToast()
@@ -51,6 +60,68 @@ const latest = (row: Row) => rows.value.find(other => other.h === row.h && other
 const isCurrent = (row: Row) => row.h === props.cursorSlide.h && row.v === props.cursorSlide.v
 // One row takes the focus at a time; the arrows move it.
 const focused = ref<{ h: number, v: number } | null>(null)
+const list = useTemplateRef<HTMLElement>('list')
+
+// ── Thumbnails ───────────────────────────────────────────────────────────────
+
+// The parse keeps the object of a slide whose text is unchanged, and of the
+// metadata whose content is unchanged: a thumbnail whose slide and metadata
+// keep their object is left as it is.
+const metadata = computed(() => props.preview?.metadata)
+
+function slideOf(row: Row): Slide | undefined {
+  const section = props.preview?.slides[row.h]
+  return section?.verticalSlides?.length ? section.verticalSlides[row.v] : row.v === 0 ? section : undefined
+}
+
+// The rows in view, with a margin, by their place: the others keep an empty frame.
+const inView = ref(new Set<string>())
+const shown = (row: Row) => inView.value.has(`${row.h}.${row.v}`)
+// The rows of the list, each added when it mounts and removed when it unmounts.
+const rowElements = new Set<HTMLElement>()
+let viewObserver: IntersectionObserver | undefined
+
+function observeRows() {
+  viewObserver?.disconnect()
+  viewObserver = undefined
+  inView.value = new Set()
+  if (!thumbnails.value || !list.value)
+    return
+  viewObserver = new IntersectionObserver((entries) => {
+    const next = new Set(inView.value)
+    for (const entry of entries) {
+      const key = (entry.target as HTMLElement).dataset.row!
+      if (entry.isIntersecting)
+        next.add(key)
+      else
+        next.delete(key)
+    }
+    inView.value = next
+  }, { root: list.value, rootMargin: '200px 0px' })
+  rowElements.forEach(element => viewObserver!.observe(element))
+}
+
+const vObserveRow: ObjectDirective<HTMLElement> = {
+  mounted(element) {
+    rowElements.add(element)
+    viewObserver?.observe(element)
+  },
+  beforeUnmount(element) {
+    rowElements.delete(element)
+    viewObserver?.unobserve(element)
+  },
+}
+
+// The list is created again when the deck goes from no slide to one.
+watch([thumbnails, list], observeRows, { flush: 'post' })
+onBeforeUnmount(() => viewObserver?.disconnect())
+
+// The row of the caret stays in view while the person writes.
+watch(() => [props.cursorSlide.h, props.cursorSlide.v, thumbnails.value], () => {
+  if (!thumbnails.value)
+    return
+  nextTick(() => list.value?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }))
+})
 
 // ── Edits ────────────────────────────────────────────────────────────────────
 
@@ -166,7 +237,6 @@ function cancelRename() {
 
 // ── Keyboard ─────────────────────────────────────────────────────────────────
 
-const list = useTemplateRef<HTMLElement>('list')
 const tabStop = (row: Row) => focused.value ? row.h === focused.value.h && row.v === focused.value.v : isCurrent(row)
 
 function focusLater(h: number, v: number) {
@@ -286,7 +356,7 @@ function keepRenameFocus(event: Event) {
 function rowMemo(row: Row, index: number): unknown[] {
   const editing = renaming.value?.h === row.h && renaming.value?.v === row.v
   const drops = dropClass(row)
-  return [index, row.h, row.v, row.label, row.stack, Boolean(row.title), isCurrent(row), tabStop(row), dragged.value === row.h, drops['is-drop-before'], drops['is-drop-after'], Boolean(renaming.value), editing && renaming.value?.value, openMenu.value === rowKey(row), props.writable, stackCount.value, locale.value]
+  return [index, row.h, row.v, row.label, row.stack, Boolean(row.title), isCurrent(row), tabStop(row), dragged.value === row.h, drops['is-drop-before'], drops['is-drop-after'], Boolean(renaming.value), editing && renaming.value?.value, openMenu.value === rowKey(row), props.writable, stackCount.value, locale.value, thumbnails.value, shown(row), slideOf(row), metadata.value, props.slideSize.width, props.slideSize.height]
 }
 </script>
 
@@ -297,6 +367,16 @@ function rowMemo(row: Row, index: number): unknown[] {
   >
     <div class="flex items-center gap-1 h-10 ps-3 pe-1 shrink-0 border-b border-default">
       <span class="flex-1 text-sm font-medium text-highlighted">{{ t('editor.outline.title') }}</span>
+      <UTooltip :text="t(thumbnails ? 'editor.outline.showTitles' : 'editor.outline.showThumbnails')">
+        <UButton
+          :icon="thumbnails ? 'i-lucide-list' : 'i-lucide-gallery-vertical'"
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          :aria-label="t(thumbnails ? 'editor.outline.showTitles' : 'editor.outline.showThumbnails')"
+          @click="thumbnails = !thumbnails"
+        />
+      </UTooltip>
       <UButton
         icon="i-lucide-x"
         color="neutral"
@@ -321,11 +401,14 @@ function rowMemo(row: Row, index: number): unknown[] {
       <li
         v-for="(row, index) in rows"
         :key="`${row.h}.${row.v}`"
+        v-observe-row
         v-memo="rowMemo(row, index)"
+        :data-row="`${row.h}.${row.v}`"
       >
         <div
-          class="editor-outline__row relative flex items-center h-8 pe-1 rounded-md text-sm"
+          class="editor-outline__row relative flex rounded-md text-sm"
           :class="[
+            thumbnails ? 'items-start py-1.5 pe-1.5' : 'items-center h-8 pe-1',
             isCurrent(row) ? 'bg-elevated text-highlighted font-medium' : 'text-default hover:bg-elevated/60',
             { 'opacity-50': dragged === row.h },
             dropClass(row),
@@ -338,27 +421,36 @@ function rowMemo(row: Row, index: number): unknown[] {
         >
           <div
             v-if="renaming && renaming.h === row.h && renaming.v === row.v"
-            class="flex flex-1 min-w-0 items-center gap-2"
-            :class="row.v > 0 ? 'ps-7' : 'ps-1.5'"
+            class="flex flex-1 min-w-0 gap-2"
+            :class="[row.v > 0 ? 'ps-7' : 'ps-1.5', thumbnails ? 'items-start' : 'items-center']"
           >
             <span class="w-5 shrink-0 text-xs text-muted tabular-nums text-end">{{ row.number }}</span>
-            <UInput
-              ref="renameInput"
-              v-model="renaming.value"
-              size="xs"
-              class="flex-1 min-w-0"
-              :aria-label="t('editor.outline.renameLabel')"
-              @keydown.enter.prevent="commitRename(true)"
-              @keydown.escape.prevent="cancelRename"
-              @blur="onRenameBlur"
-            />
+            <span class="flex flex-col flex-1 min-w-0 gap-1">
+              <OutlineThumbnail
+                v-if="thumbnails"
+                :slide="slideOf(row)"
+                :metadata="metadata"
+                :size="slideSize"
+                current
+              />
+              <UInput
+                ref="renameInput"
+                v-model="renaming.value"
+                size="xs"
+                class="min-w-0"
+                :aria-label="t('editor.outline.renameLabel')"
+                @keydown.enter.prevent="commitRename(true)"
+                @keydown.escape.prevent="cancelRename"
+                @blur="onRenameBlur"
+              />
+            </span>
           </div>
           <button
             v-else
             type="button"
             :data-slide="`${row.h}.${row.v}`"
-            class="editor-outline__slide flex flex-1 min-w-0 h-full items-center gap-2 text-start cursor-pointer focus:outline-none"
-            :class="row.v > 0 ? 'ps-7' : 'ps-1.5'"
+            class="editor-outline__slide flex flex-1 min-w-0 h-full gap-2 text-start cursor-pointer focus:outline-none"
+            :class="[row.v > 0 ? 'ps-7' : 'ps-1.5', thumbnails ? 'items-start' : 'items-center']"
             :tabindex="tabStop(row) ? 0 : -1"
             :aria-current="isCurrent(row) ? 'true' : undefined"
             :aria-label="t('editor.outline.slide', { number: row.number, title: row.label })"
@@ -366,8 +458,27 @@ function rowMemo(row: Row, index: number): unknown[] {
             @dblclick="startRename(row)"
             @keydown="onKeydown($event, row, index)"
           >
-            <span class="w-5 shrink-0 text-xs text-muted tabular-nums text-end">{{ row.number }}</span>
             <span
+              class="w-5 shrink-0 text-xs text-muted tabular-nums text-end"
+              :class="{ 'self-start': thumbnails }"
+            >{{ row.number }}</span>
+            <span
+              v-if="thumbnails"
+              class="flex flex-col flex-1 min-w-0 gap-1"
+            >
+              <OutlineThumbnail
+                :slide="shown(row) ? slideOf(row) : undefined"
+                :metadata="metadata"
+                :size="slideSize"
+                :current="isCurrent(row)"
+              />
+              <span
+                class="truncate text-xs"
+                :class="{ 'text-muted italic': !row.title }"
+              >{{ row.label }}</span>
+            </span>
+            <span
+              v-else
               class="flex-1 min-w-0 truncate"
               :class="{ 'text-muted italic': !row.title }"
             >{{ row.label }}</span>
@@ -385,6 +496,7 @@ function rowMemo(row: Row, index: number): unknown[] {
               variant="ghost"
               size="xs"
               class="editor-outline__menu"
+              :class="{ 'absolute top-3 end-3 bg-default': thumbnails }"
               :tabindex="tabStop(row) ? 0 : -1"
               :aria-label="t('editor.outline.actions', { title: row.label })"
             />

@@ -102,6 +102,8 @@ const text = defineModel<string>({ required: true })
 const wrap = defineModel<boolean>('wrap', { default: true })
 /** The outline of the slides is open beside the source. */
 const outline = defineModel<boolean>('outline', { default: false })
+/** The outline shows a thumbnail of each slide above its title. */
+const outlineThumbnails = defineModel<boolean>('outlineThumbnails', { default: false })
 /** The preview shows the fragments of the slide step by step. */
 const fragmentSteps = defineModel<boolean>('fragmentSteps', { default: false })
 
@@ -136,6 +138,7 @@ const {
   parserId,
   previewHasFocus,
   previewRatio,
+  previewSize,
   previewPending,
   previewParsed,
   previewIssues,
@@ -367,11 +370,14 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
       <div class="relative flex flex-1 min-h-0">
         <EditorOutline
           v-if="outline"
+          v-model:thumbnails="outlineThumbnails"
           class="w-56 shrink-0 border-e border-default max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full"
           :view="editorView"
           :cursor-slide="cursorSlide"
           :writable="editorWritable"
           :history="editorHistory"
+          :preview="preview"
+          :slide-size="previewSize"
           @close="outline = false"
         />
         <div class="flex flex-1 min-w-0 flex-col">

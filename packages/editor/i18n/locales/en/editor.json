@@ -294,7 +294,9 @@
       "removed": "Slide deleted",
       "removedStack": "Stack deleted",
       "undo": "Undo",
-      "refused": "This would change how the deck splits into slides"
+      "refused": "This would change how the deck splits into slides",
+      "showThumbnails": "Show thumbnails",
+      "showTitles": "Show titles"
     },
     "symbols": {
       "title": "Icons and pictograms",
