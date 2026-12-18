@@ -29,8 +29,8 @@ function close() {
   open.value = false
 }
 
-// The folder is read when the request starts: its optimistic removal changes
-// what the page passes as `project`.
+// The folder is the variable of the request: the page may open this modal, or
+// another, on a second folder before the server answers.
 const { mutate: confirm, isLoading: pending } = useMutation({
   mutation: (project: { slug: string, title: string }) => projectApi.trash($fetch, project.slug),
   onMutate: project => removeProjectOptimistic(project.slug),

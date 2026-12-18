@@ -77,15 +77,17 @@
     }
   }
 
-  /* Nuxt UI overlays (dropdown, select, popover, tooltip, modal, slideover)
-   * teleport to <body>, OUTSIDE .tailwind-app, so the scoped resets above never
-   * reach them: native <a> underlines and <button> chrome leak into menu/dialog
-   * content (e.g. underlined "Ouvrir" / "Se déconnecter" items). Re-apply the
-   * safe, non-box-model resets on the teleport roots. */
+  /* Nuxt UI overlays (dropdown, select, popover, tooltip, modal, slideover,
+   * toast) teleport to <body>, OUTSIDE .tailwind-app, so the scoped resets above
+   * never reach them: native <a> underlines and <button> chrome leak into
+   * menu/dialog content (e.g. underlined "Ouvrir" / "Se déconnecter" items).
+   * Re-apply the safe, non-box-model resets on the teleport roots. The list of
+   * the toasts is the `ol` of the "viewport" slot. */
   [data-reka-popper-content-wrapper],
   [role="menu"],
   [role="dialog"],
-  [role="listbox"] {
+  [role="listbox"],
+  ol[data-slot="viewport"] {
     /* Mirror the .tailwind-app box-model reset: without it, native <button>
      * chrome leaks — the thick 2-tone bevel border on menu items and the
      * horizontal overflow it causes. */
@@ -102,6 +104,11 @@
     a {
       color: inherit;
       text-decoration: inherit;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
     }
 
     button, [type="button"], [type="reset"], [type="submit"] {
