@@ -1,7 +1,7 @@
 import type { ArchiveOrigin, DeckCheckRequest, DeckProblem, LocalImage, LocalImages } from '@vignettes/core/deck'
 import { basename } from 'node:path'
 import { readDeckArchive } from '@vignettes/archive'
-import { checkDeck, checkDeckFiles, checkDeckWrite, deckCheckProblems, deckCheckRequests, deckFromArchive, isArchiveProblem, withLocalImages } from '@vignettes/core/deck'
+import { checkDeck, checkDeckFiles, checkDeckWrite, deckCheckProblems, deckCheckRequests, deckFileSlug, deckFromArchive, isArchiveFileName, isArchiveProblem, withLocalImages } from '@vignettes/core/deck'
 import { deckFolder, readArchive, readDeck, readImage } from './files.ts'
 import { archiveProblemMessage, CliError } from './messages.ts'
 import { readCheckAddresses } from './remote.ts'
@@ -25,14 +25,9 @@ export interface LocalDeck {
   requests: DeckCheckRequest[]
 }
 
-/** The slug of a deck file: its name without `.md`. */
-export function deckFileSlug(file: string): string {
-  return basename(file).replace(/\.md$/, '')
-}
-
-/** Whether a file given to the command is the archive of a deck, by its extension. */
-export function isArchiveFile(file: string): boolean {
-  return /\.zip$/i.test(file)
+/** The slug of a deck file given to the command. */
+export function localDeckSlug(file: string): string {
+  return deckFileSlug(basename(file))
 }
 
 /**
@@ -43,11 +38,11 @@ export function isArchiveFile(file: string): boolean {
  * the deck.
  */
 export async function readLocalDeck(file: string): Promise<LocalDeck> {
-  if (isArchiveFile(file))
+  if (isArchiveFileName(file))
     return readArchiveDeck(file)
   const raw = await readDeck(file)
   const folder = await deckFolder(file)
-  return checkedDeck({ file, slug: deckFileSlug(file), archive: false, raw }, await withLocalImages(raw, path => readImage(folder, path)))
+  return checkedDeck({ file, slug: localDeckSlug(file), archive: false, raw }, await withLocalImages(raw, path => readImage(folder, path)))
 }
 
 async function readArchiveDeck(file: string): Promise<LocalDeck> {

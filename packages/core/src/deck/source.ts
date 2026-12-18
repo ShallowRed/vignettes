@@ -86,6 +86,11 @@ export function isDeckSlug(name: string): boolean {
   return typeof name === 'string' && SLUG_RE.test(name)
 }
 
+/** The slug of a deck file, by its name without its folders: the name without `.md`. */
+export function deckFileSlug(name: string): string {
+  return name.replace(/\.md$/, '')
+}
+
 /** The deck slug a free text gives: lower case, accents and other signs dropped. */
 export function slugifyDeck(value: string): string {
   return slugify(value, { lower: true, strict: true })
