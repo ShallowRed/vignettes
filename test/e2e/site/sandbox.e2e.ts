@@ -27,7 +27,7 @@ const fixture = (name: string) => read(`../fixtures/decks/${name}.md`)
 
 // A key of the messages of the editor that a locale lacks, which the plugin
 // `missing-messages.client.ts` of the editor writes once the page carries its flag.
-const EDITOR_MESSAGE_MISSING = /^\[i18n\] missing \S+ (?:editor|reference|auth\.viewer\.controls)\./
+const EDITOR_MESSAGE_MISSING = /^\[i18n\] missing \S+ (?:editor|reference)\./
 
 // What a page must not do: report an error or a refusal of its policy, call a
 // route of the site, or reach another site by a script.

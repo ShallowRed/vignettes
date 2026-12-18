@@ -8,6 +8,12 @@
     "preview": {
       "pane": "Aperçu",
       "controls": "Commandes de l'aperçu",
+      "arrows": {
+        "previous": "Diapositive précédente",
+        "next": "Diapositive suivante",
+        "up": "Diapositive au-dessus",
+        "down": "Diapositive en dessous"
+      },
       "placeholder": "Écrivez un titre précédé de # pour voir la première diapositive.",
       "fragmentSteps": "Afficher les éléments un par un",
       "fragmentStepsActive": "Éléments un par un : l'aperçu montre les éléments jusqu'à celui sous le curseur",
@@ -362,16 +368,6 @@
         "leisure": "Loisirs",
         "map": "Cartes",
         "system": "Système"
-      }
-    }
-  },
-  "auth": {
-    "viewer": {
-      "controls": {
-        "previous": "Diapositive précédente",
-        "next": "Diapositive suivante",
-        "up": "Diapositive au-dessus",
-        "down": "Diapositive en dessous"
       }
     }
   }
