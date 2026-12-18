@@ -2,9 +2,10 @@ import type { CommentThreadDto } from '#shared/comments'
 import { UpdateCommentThreadSchema } from '#shared/comments'
 import { assertCanComment, assertCanResolveComment } from '../../../../utils/access'
 import { assertCommentWriteRateLimit, requireCommentDeckSlug, requirePositiveIntParam, toCommentThreadDto, useCommentStore } from '../../../../utils/comments'
+import { useDbContent } from '../../../../utils/sources'
 
 /**
- * Resolve or reopen a comment thread.
+ * Update a comment thread: resolve/reopen (`status`) and/or reposition its anchor (`anchor`).
  * PATCH /api/presentations/:slug/comments/:id
  */
 export default defineEventHandler(async (event): Promise<CommentThreadDto> => {
@@ -14,7 +15,10 @@ export default defineEventHandler(async (event): Promise<CommentThreadDto> => {
 
   const parsed = UpdateCommentThreadSchema.safeParse(await readBody(event))
   if (!parsed.success)
-    throw createError({ statusCode: 400, statusMessage: 'Body must be { status: open | resolved }' })
+    throw createError({ statusCode: 400, statusMessage: 'Body must provide status and/or a valid anchor' })
+
+  if (parsed.data.anchor && ctx.actor.token)
+    throw createError({ statusCode: 403, statusMessage: 'Personal tokens can only change comment status' })
 
   assertCommentWriteRateLimit(ctx.actor.id)
 
@@ -25,12 +29,50 @@ export default defineEventHandler(async (event): Promise<CommentThreadDto> => {
 
   assertCanResolveComment(ctx, thread.authorUserId)
 
-  const resolvedBy = parsed.data.status === 'resolved'
-    ? { userId: ctx.actor.id, login: ctx.actor.login }
-    : null
-  const updated = await store.setThreadStatus(slug, threadId, parsed.data.status, resolvedBy, new Date())
-  if (!updated)
-    throw createError({ statusCode: 404, statusMessage: 'Comment thread not found' })
+  const now = new Date()
+  let updated = thread
+
+  if (parsed.data.anchor) {
+    let versionId = parsed.data.versionId
+    if (versionId === undefined) {
+      const currentVersionId = await useDbContent().publishedVersion(slug)
+      if (currentVersionId === null)
+        throw createError({ statusCode: 404, statusMessage: 'Not found' })
+      versionId = currentVersionId
+    }
+    const versionNumber = await store.versionNumberOf(slug, versionId)
+    if (versionNumber === null)
+      throw createError({ statusCode: 400, statusMessage: 'Unknown published version for this deck' })
+
+    const moved = await store.moveThread(slug, threadId, {
+      versionId,
+      versionNumber,
+      slideIndexH: parsed.data.anchor.slideIndexH,
+      slideIndexV: parsed.data.anchor.slideIndexV,
+      slideSlug: parsed.data.anchor.slideSlug ?? null,
+      slideTitle: parsed.data.anchor.slideTitle ?? null,
+      frameIndex: parsed.data.anchor.frameIndex ?? null,
+      frameKind: parsed.data.anchor.frameKind ?? null,
+      frameSrc: parsed.data.anchor.frameSrc ?? null,
+      frameLabel: parsed.data.anchor.frameLabel ?? null,
+      xRatio: parsed.data.anchor.xRatio ?? null,
+      yRatio: parsed.data.anchor.yRatio ?? null,
+      at: now,
+    })
+    if (!moved)
+      throw createError({ statusCode: 404, statusMessage: 'Comment thread not found' })
+    updated = moved
+  }
+
+  if (parsed.data.status !== undefined) {
+    const resolvedBy = parsed.data.status === 'resolved'
+      ? { userId: ctx.actor.id, login: ctx.actor.login }
+      : null
+    const toggled = await store.setThreadStatus(slug, threadId, parsed.data.status, resolvedBy, now)
+    if (!toggled)
+      throw createError({ statusCode: 404, statusMessage: 'Comment thread not found' })
+    updated = toggled
+  }
 
   return toCommentThreadDto(updated, ctx)
 })

@@ -379,6 +379,109 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     }
   }
 
+  async function replyAndResolveThread(threadId: number, body: string): Promise<boolean> {
+    const slug = options.slug.value
+    const thread = threads.value.find(item => item.id === threadId)
+    if (!slug || !thread || !options.canComment.value || !thread.canResolve || busy.value)
+      return false
+    busy.value = true
+    error.value = null
+    let postedReply = false
+    try {
+      const message = await commentsApi.reply($fetch, slug, threadId, body)
+      postedReply = true
+      threads.value = threads.value.map(item =>
+        item.id === threadId
+          ? { ...item, updatedAt: message.createdAt, messages: [...item.messages, message] }
+          : item,
+      )
+      track('comment-posted', { kind: 'reply', target: thread.frameKind ?? 'slide' })
+
+      const updated = await commentsApi.setStatus($fetch, slug, threadId, 'resolved')
+      threads.value = threads.value.map(item => item.id === threadId ? updated : item)
+      track('comment-resolved', { status: 'resolved' })
+      return true
+    }
+    catch (err) {
+      error.value = postedReply
+        ? t('deck.comments.errors.replyResolveFailed')
+        : describeMutationError(err, 'deck.comments.errors.replyFailed')
+      if (errorStatus(err) === 409)
+        void load({ preserveError: true })
+      return postedReply
+    }
+    finally {
+      busy.value = false
+    }
+  }
+
+  async function moveThread(threadId: number, anchor: PendingCommentAnchor): Promise<boolean> {
+    const slug = options.slug.value
+    const previous = threads.value.find(item => item.id === threadId)
+    if (!slug || !previous || !options.canComment.value || !previous.canResolve || busy.value)
+      return false
+
+    const versionId = currentVersionId.value ?? options.viewerVersionId.value ?? previous.versionId
+    const versionNumber = currentVersionNumber.value ?? previous.versionNumber
+    const optimistic: CommentThreadDto = {
+      ...previous,
+      versionId,
+      versionNumber,
+      slideIndexH: anchor.slideIndexH,
+      slideIndexV: anchor.slideIndexV,
+      slideSlug: anchor.slideSlug,
+      slideTitle: anchor.slideTitle,
+      frameIndex: anchor.frameIndex,
+      frameKind: anchor.frameKind,
+      frameSrc: anchor.frameSrc,
+      frameLabel: anchor.frameLabel,
+      xRatio: anchor.xRatio,
+      yRatio: anchor.yRatio,
+    }
+
+    threads.value = threads.value.map(item => item.id === threadId ? optimistic : item)
+    selectedThreadId.value = threadId
+    busy.value = true
+    error.value = null
+    try {
+      const updated = await commentsApi.moveThread($fetch, slug, threadId, {
+        ...(versionId ? { versionId } : {}),
+        anchor: {
+          slideIndexH: anchor.slideIndexH,
+          slideIndexV: anchor.slideIndexV,
+          slideSlug: anchor.slideSlug,
+          slideTitle: anchor.slideTitle,
+          ...(anchor.frameIndex !== null && anchor.frameKind && anchor.frameSrc
+            ? {
+                frameIndex: anchor.frameIndex,
+                frameKind: anchor.frameKind,
+                frameSrc: anchor.frameSrc,
+                frameLabel: anchor.frameLabel,
+              }
+            : {
+                frameIndex: null,
+                frameKind: null,
+                frameSrc: null,
+                frameLabel: null,
+              }),
+          ...(anchor.xRatio !== null && anchor.yRatio !== null
+            ? { xRatio: anchor.xRatio, yRatio: anchor.yRatio }
+            : { xRatio: null, yRatio: null }),
+        },
+      })
+      threads.value = threads.value.map(item => item.id === threadId ? updated : item)
+      return true
+    }
+    catch (err) {
+      threads.value = threads.value.map(item => item.id === threadId ? previous : item)
+      error.value = describeMutationError(err, 'deck.comments.errors.moveFailed')
+      return false
+    }
+    finally {
+      busy.value = false
+    }
+  }
+
   async function toggleThreadStatus(threadId: number): Promise<boolean> {
     const slug = options.slug.value
     const thread = threads.value.find(item => item.id === threadId)
@@ -498,6 +601,8 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     currentSlideAnchor,
     createThread,
     replyToThread,
+    replyAndResolveThread,
+    moveThread,
     toggleThreadStatus,
     editMessage,
     deleteMessage,

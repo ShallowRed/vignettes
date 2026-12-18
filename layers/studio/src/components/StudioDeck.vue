@@ -69,6 +69,7 @@ const commentLayerRef = useTemplateRef<{ recompute: () => void, openFrameLightbo
 const reveal = shallowRef<RevealApi | null>(null)
 const revealRoot = shallowRef<HTMLElement | null>(null)
 const indices = ref({ h: 0, v: 0 })
+const draggingPin = ref(false)
 
 const commentsEnabled = computed(() =>
   Boolean(props.slug) && !props.draft && !speakerViewFrame && !isPrintMode && viewer.value.canReadComments)
@@ -154,6 +155,7 @@ function commentCurrentSlide() {
       'is-print-mode': isPrintMode,
       'has-comment-sidebar': commentsEnabled && comments.sidebarOpen.value,
       'is-comment-pinning': commentsEnabled && comments.pinning.value,
+      'is-comment-dragging': draggingPin,
     }"
   >
     <div
@@ -267,6 +269,9 @@ function commentCurrentSlide() {
         :current-indices="indices"
         @select-thread="comments.selectThread"
         @pick-anchor="comments.setPendingAnchor"
+        @move-pin="comments.moveThread"
+        @dragging-change="draggingPin = $event"
+        @comment-slide="commentCurrentSlide"
         @cancel-pinning="comments.cancelPinning"
         @clipped-change="comments.setClippedThreadIds"
         @dom-layout-change="comments.refreshAnchorSlides"
@@ -303,6 +308,7 @@ function commentCurrentSlide() {
       @open-frame-lightbox="index => commentLayerRef?.openFrameLightbox(index)"
       @create-thread="comments.createThread"
       @reply="(threadId, body, done) => comments.replyToThread(threadId, body).then(done)"
+      @reply-and-resolve="(threadId, body, done) => comments.replyAndResolveThread(threadId, body).then(done)"
       @toggle-status="comments.toggleThreadStatus"
       @edit-message="(threadId, messageId, body, done) => comments.editMessage(threadId, messageId, body).then(done)"
       @delete-message="comments.deleteMessage"
@@ -353,7 +359,12 @@ function commentCurrentSlide() {
   cursor: crosshair;
 }
 
-.is-comment-pinning :deep(.reveal .slides iframe) {
+.is-comment-dragging {
+  user-select: none;
+}
+
+.is-comment-pinning :deep(.reveal .slides iframe),
+.is-comment-dragging :deep(.reveal .slides iframe) {
   pointer-events: none !important;
 }
 

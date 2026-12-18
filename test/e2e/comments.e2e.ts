@@ -112,8 +112,8 @@ test('pins on slide, contain/cover images, vertical stack, overview, lightbox, s
   expect(sidebarBox).not.toBeNull()
   expect(controlsBox!.x + controlsBox!.width).toBeLessThanOrEqual(sidebarBox!.x)
 
-  // Enter pin mode and click the StoryFrame image at (0.35, 0.45); lightbox must not open.
-  await sidebar.getByRole('button', { name: 'Pin', exact: true }).click()
+  // Enter comment placement mode and click the StoryFrame image at (0.35, 0.45); lightbox must not open.
+  await sidebar.locator('header').getByRole('button', { name: 'Add comment', exact: true }).click()
   const image = page.locator('.reveal .slides section#capture-principale .story-frame__media[data-story-frame-kind="image"] img')
   await expect(image).toBeVisible()
   const imgBox = await image.boundingBox()
@@ -166,6 +166,76 @@ test('pins on slide, contain/cover images, vertical stack, overview, lightbox, s
   expect(Math.abs(reopenedPos.rx - initialPos.rx)).toBeLessThan(0.03)
   expect(Math.abs(reopenedPos.ry - initialPos.ry)).toBeLessThan(0.03)
 
+  // Slide transition settles cleanly: pins stay hidden mid-transition and never jump after appearing.
+  await page.locator('.reveal').click({ position: { x: 10, y: 10 } })
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('[data-comment-pin]')).toHaveCount(0)
+  await page.waitForTimeout(950)
+  const transitionReport = await page.evaluate(async () => {
+    const samples: { t: number, count: number, left?: number, top?: number }[] = []
+    const start = performance.now()
+    document.querySelector<HTMLButtonElement>('.reveal .controls .navigate-right')?.click()
+    await new Promise<void>((resolve) => {
+      function tick() {
+        const now = performance.now() - start
+        const el = document.querySelector<HTMLElement>('[data-comment-pin]')
+        if (el) {
+          const rect = el.getBoundingClientRect()
+          samples.push({ t: now, count: 1, left: rect.left, top: rect.top })
+        }
+        else {
+          samples.push({ t: now, count: 0 })
+        }
+        if (now >= 1350)
+          resolve()
+        else
+          requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    const visible = samples.filter(s => s.count > 0)
+    const hiddenMidTransition = samples.some(s => s.t >= 200 && s.t <= 500 && s.count === 0)
+    const first = visible[0]
+    const maxDrift = first
+      ? Math.max(...visible.map(s => Math.hypot((s.left ?? 0) - (first.left ?? 0), (s.top ?? 0) - (first.top ?? 0))))
+      : Infinity
+    return { visibleCount: visible.length, hiddenMidTransition, maxDrift }
+  })
+  expect(transitionReport.hiddenMidTransition).toBe(true)
+  expect(transitionReport.visibleCount).toBeGreaterThan(0)
+  expect(transitionReport.maxDrift).toBeLessThan(1.5)
+
+  // Drag the pin to a new position on the image and verify persistence across reload.
+  const currentImgBox = await image.boundingBox()
+  const currentPinBox = await pin.boundingBox()
+  expect(currentImgBox).not.toBeNull()
+  expect(currentPinBox).not.toBeNull()
+  const grabX = currentPinBox!.x + currentPinBox!.width / 2
+  const grabY = currentPinBox!.y + currentPinBox!.height / 2
+  const tipOffsetY = (currentPinBox!.y + currentPinBox!.height) - grabY
+  const targetTipX = currentImgBox!.x + currentImgBox!.width * 0.68
+  const targetTipY = currentImgBox!.y + currentImgBox!.height * 0.3
+  const movePromise = page.waitForResponse(res => res.url().includes('/comments/') && res.request().method() === 'PATCH')
+  await page.mouse.move(grabX, grabY)
+  await page.mouse.down()
+  await page.mouse.move(targetTipX, targetTipY - tipOffsetY, { steps: 10 })
+  await page.mouse.up()
+  expect((await movePromise).ok()).toBe(true)
+  const movedPos = await pinTipRelativeToImage()
+  expect(Math.abs(movedPos.rx - 0.68)).toBeLessThan(0.04)
+  expect(Math.abs(movedPos.ry - 0.3)).toBeLessThan(0.04)
+
+  // Dragging outside the slide snaps the pin back without moving it.
+  const movedPinBox = await pin.boundingBox()
+  expect(movedPinBox).not.toBeNull()
+  await page.mouse.move(movedPinBox!.x + movedPinBox!.width / 2, movedPinBox!.y + movedPinBox!.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(4, 4, { steps: 6 })
+  await page.mouse.up()
+  const snappedBackPos = await pinTipRelativeToImage()
+  expect(Math.abs(snappedBackPos.rx - movedPos.rx)).toBeLessThan(0.02)
+  expect(Math.abs(snappedBackPos.ry - movedPos.ry)).toBeLessThan(0.02)
+
   // Overview mode hides pins and restores them on exit.
   await page.locator('.reveal').click({ position: { x: 10, y: 10 } })
   await page.keyboard.press('o')
@@ -182,8 +252,9 @@ test('pins on slide, contain/cover images, vertical stack, overview, lightbox, s
   await page.keyboard.press('Escape')
   await expect(page.locator('.r-overlay')).toHaveCount(0)
 
-  // Pin directly on the slide canvas outside the StoryFrame.
-  await sidebar.getByRole('button', { name: 'Pin', exact: true }).click()
+  // Pin directly on the slide canvas outside the StoryFrame, after verifying Without pin in the banner.
+  await sidebar.locator('header').getByRole('button', { name: 'Add comment', exact: true }).click()
+  await expect(page.locator('.deck-comment-pin-banner').getByRole('button', { name: 'Without pin' })).toBeVisible()
   const headingBox = await page.locator('.reveal .slides section.present h2').boundingBox()
   expect(headingBox).not.toBeNull()
   await page.mouse.click(headingBox!.x + 20, headingBox!.y + headingBox!.height / 2)
@@ -191,28 +262,34 @@ test('pins on slide, contain/cover images, vertical stack, overview, lightbox, s
   await composer.getByRole('button', { name: 'Post' }).click()
   await expect(page.locator('[data-comment-pin]')).toHaveCount(2)
 
-  // Reply, edit the reply, delete the reply, resolve, filter resolved and reopen.
+  // Reply, edit and delete via the message actions menu, then reply-and-resolve and reopen.
   await threadCard.getByRole('button', { name: 'Reply' }).click()
   await threadCard.locator('textarea').fill('First reply')
-  await threadCard.getByRole('button', { name: 'Reply' }).click()
+  await threadCard.getByRole('button', { name: 'Reply', exact: true }).click()
   await expect(threadCard).toContainText('First reply')
 
-  const editButtons = threadCard.getByRole('button', { name: 'Edit' })
-  await editButtons.nth(1).click()
+  const replyItem = threadCard.locator('ol > li').nth(1)
+  await replyItem.hover()
+  await replyItem.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
   await threadCard.locator('textarea').fill('Updated reply')
   await threadCard.getByRole('button', { name: 'Save' }).click()
   await expect(threadCard).toContainText('Updated reply')
 
-  const replyItem = threadCard.locator('ol > li').nth(1)
-  await replyItem.getByRole('button', { name: 'Delete' }).click()
+  await replyItem.hover()
+  await replyItem.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
   await replyItem.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(threadCard).not.toContainText('Updated reply')
   await expect(threadCard).toContainText(rawHtmlBody)
 
-  await threadCard.getByRole('button', { name: 'Resolve' }).click()
+  await threadCard.getByRole('button', { name: 'Reply' }).click()
+  await threadCard.locator('textarea').fill('Fixed spacing, closing now')
+  await threadCard.getByRole('button', { name: 'Reply and resolve' }).click()
   await sidebar.getByRole('tab', { name: /Resolved/ }).click()
-  await expect(sidebar.locator('[data-comment-thread]')).toHaveCount(1)
-  await sidebar.locator('[data-comment-thread]').first().getByRole('button', { name: 'Reopen' }).click()
+  const resolvedCard = sidebar.locator('[data-comment-thread]').first()
+  await expect(resolvedCard).toContainText('Fixed spacing, closing now')
+  await resolvedCard.getByRole('button', { name: 'Reopen' }).click()
   await sidebar.getByRole('tab', { name: /Open/ }).click()
 
   // Navigate to vertical stack v=0 (iframe StoryFrame) and post a whole-frame comment without spatial pin.
@@ -220,7 +297,7 @@ test('pins on slide, contain/cover images, vertical stack, overview, lightbox, s
   const iframeFrame = page.locator('.reveal .slides section.present .story-frame__media[data-story-frame-kind="iframe"]')
   await expect(iframeFrame).toBeVisible()
   await page.waitForTimeout(450)
-  await sidebar.getByRole('button', { name: 'Pin', exact: true }).click()
+  await sidebar.locator('header').getByRole('button', { name: 'Add comment', exact: true }).click()
   const iframeBox = await iframeFrame.boundingBox()
   expect(iframeBox).not.toBeNull()
   await page.mouse.click(iframeBox!.x + iframeBox!.width * 0.5, iframeBox!.y + iframeBox!.height * 0.5)
@@ -280,15 +357,15 @@ test('pins on slide, contain/cover images, vertical stack, overview, lightbox, s
   expect(mobileSidebarBox).not.toBeNull()
   expect(mobileSidebarBox!.width).toBeGreaterThanOrEqual(380)
 
-  await sidebar.getByRole('button', { name: 'Pin', exact: true }).click()
+  await sidebar.locator('header').getByRole('button', { name: 'Add comment', exact: true }).click()
   await expect(sidebar).toBeHidden()
   await expect(page.locator('.scroll-page').first()).toBeVisible()
   await expect(page.locator('.deck-comment-pin-banner')).toBeVisible()
   await expect(pin).toBeVisible()
   await page.waitForTimeout(200)
   const mobilePos = await pinTipRelativeToImage()
-  expect(Math.abs(mobilePos.rx - initialPos.rx)).toBeLessThan(0.03)
-  expect(Math.abs(mobilePos.ry - initialPos.ry)).toBeLessThan(0.03)
+  expect(Math.abs(mobilePos.rx - movedPos.rx)).toBeLessThan(0.04)
+  expect(Math.abs(mobilePos.ry - movedPos.ry)).toBeLessThan(0.04)
   await page.locator('.deck-comment-pin-banner').getByRole('button', { name: 'Cancel' }).click()
   await expect(sidebar).toBeVisible()
   await sidebar.getByRole('button', { name: 'Close' }).first().click()
@@ -362,7 +439,8 @@ test('editor posts comments on deck origin without studio session cookie and own
   const ownerSidebar = ownerPage.locator('.deck-comment-sidebar')
   await expect(ownerSidebar).toContainText('Comment from deck origin')
   const ownerCard = ownerSidebar.locator('[data-comment-thread]').first()
-  await ownerCard.getByRole('button', { name: 'Delete' }).click()
+  await ownerCard.getByRole('button', { name: 'More actions' }).click()
+  await ownerPage.getByRole('menuitem', { name: 'Delete' }).click()
   await ownerCard.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(ownerSidebar).not.toContainText('Comment from deck origin')
   await ownerContext.close()

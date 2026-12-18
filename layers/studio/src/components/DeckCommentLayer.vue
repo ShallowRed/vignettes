@@ -14,7 +14,26 @@ interface ProjectedPin {
   top: number
   status: 'open' | 'resolved'
   selected: boolean
+  movable: boolean
   label: string
+}
+
+interface DragState {
+  threadId: number
+  pointerId: number
+  startClientX: number
+  startClientY: number
+  originLeft: number
+  originTop: number
+  currentLeft: number
+  currentTop: number
+  moved: boolean
+}
+
+interface SlideChangedEvent {
+  currentSlide?: HTMLElement
+  indexh?: number
+  indexv?: number
 }
 
 interface LightboxTarget {
@@ -46,6 +65,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   selectThread: [threadId: number]
   pickAnchor: [anchor: PendingCommentAnchor]
+  movePin: [threadId: number, anchor: PendingCommentAnchor]
+  draggingChange: [dragging: boolean]
+  commentSlide: []
   cancelPinning: []
   clippedChange: [ids: Set<number>]
   domLayoutChange: []
@@ -53,17 +75,44 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const layerRef = useTemplateRef<HTMLElement>('layer')
+const DRAG_THRESHOLD_PX = 5
 
 const transitioning = ref(false)
 const inOverview = ref(false)
 const projectedPins = ref<ProjectedPin[]>([])
 const pendingPin = ref<{ left: number, top: number } | null>(null)
+const activeDrag = ref<DragState | null>(null)
 
 const lightboxTarget = ref<LightboxTarget | null>(null)
 const lightboxPins = ref<ProjectedPin[]>([])
 
-let transitionFallbackTimer: ReturnType<typeof setTimeout> | undefined
+let transitionToken = 0
 let rafId: number | undefined
+let observedSection: HTMLElement | null = null
+let dragButtonEl: HTMLElement | null = null
+let suppressNextClickThreadId: number | null = null
+
+function nextFrame(): Promise<void> {
+  return new Promise(resolve => requestAnimationFrame(() => resolve()))
+}
+
+function runningFiniteAnimations(targets: Element[]): Animation[] {
+  const seen = new Set<Element>()
+  const animations: Animation[] = []
+  for (const target of targets) {
+    if (seen.has(target) || typeof target.getAnimations !== 'function')
+      continue
+    seen.add(target)
+    for (const anim of target.getAnimations()) {
+      if (anim.playState !== 'running')
+        continue
+      const endTime = anim.effect?.getComputedTiming().endTime
+      if (typeof endTime === 'number' && Number.isFinite(endTime))
+        animations.push(anim)
+    }
+  }
+  return animations
+}
 
 function clampRatio(value: number): number {
   return Math.min(1, Math.max(0, value))
@@ -141,6 +190,7 @@ function recomputeLightboxPins() {
       top: rect.top + projected.top,
       status: thread.status,
       selected: thread.id === props.selectedThreadId,
+      movable: false,
       label: t('deck.comments.pinLabel', { number: pinNumber }),
     })
   }
@@ -164,6 +214,7 @@ function recomputeNow() {
     pendingPin.value = null
     return
   }
+  syncObservedSection(section)
 
   const layerRect = layerEl.getBoundingClientRect()
   const sectionRect = section.getBoundingClientRect()
@@ -175,6 +226,7 @@ function recomputeNow() {
     const { thread, placement, pinNumber } = item
     if (pinNumber === null || placement.pinState !== 'exact' || thread.xRatio === null || thread.yRatio === null)
       continue
+    const movable = props.canComment && thread.canResolve
 
     if (thread.frameIndex !== null) {
       const frameEl = placement.matchedFrameIndex !== null ? frames[placement.matchedFrameIndex] : undefined
@@ -194,6 +246,7 @@ function recomputeNow() {
         top: projected.top,
         status: thread.status,
         selected: thread.id === props.selectedThreadId,
+        movable,
         label: t('deck.comments.pinLabel', { number: pinNumber }),
       })
       continue
@@ -208,6 +261,7 @@ function recomputeNow() {
       top: (sectionRect.top - layerRect.top) + thread.yRatio * sectionRect.height,
       status: thread.status,
       selected: thread.id === props.selectedThreadId,
+      movable,
       label: t('deck.comments.pinLabel', { number: pinNumber }),
     })
   }
@@ -254,6 +308,104 @@ function scheduleRecompute() {
   })
 }
 
+function resolveAnchorAtPoint(
+  clientX: number,
+  clientY: number,
+  target: Element | null,
+  options: { allowIframe: boolean, requireInsideSection: boolean },
+): PendingCommentAnchor | null {
+  const clickedSection = target?.closest<HTMLElement>('.reveal .slides section')
+  const section = clickedSection && !clickedSection.querySelector(':scope > section')
+    ? clickedSection
+    : (sectionElementAt(props.revealRoot, props.currentIndices.h, props.currentIndices.v)
+      ?? (props.reveal?.getCurrentSlide() as HTMLElement | null))
+  if (!section)
+    return null
+
+  const sectionRect = section.getBoundingClientRect()
+  if (sectionRect.width <= 0 || sectionRect.height <= 0)
+    return null
+  if (
+    options.requireInsideSection
+    && (clientX < sectionRect.left || clientX > sectionRect.right || clientY < sectionRect.top || clientY > sectionRect.bottom)
+  ) {
+    return null
+  }
+
+  const indices = leafSectionIndices(props.revealRoot, section) ?? props.currentIndices
+  const slideSlug = props.ownSlideSlug(indices.h, indices.v) ?? null
+  const slideTitle = slideTitleAt(props.slides, indices.h, indices.v)
+
+  const frameEl = target?.closest<HTMLElement>('.story-frame__media[data-story-frame-kind][data-story-frame-src]')
+  if (frameEl && section.contains(frameEl)) {
+    const frames = frameElementsIn(section)
+    const frameIndex = frames.indexOf(frameEl)
+    const frameKind = frameEl.dataset.storyFrameKind
+    const frameSrc = frameEl.dataset.storyFrameSrc ?? null
+    const frameLabel = frameEl.dataset.storyFrameLabel?.trim() || null
+
+    if (frameIndex >= 0 && frameKind === 'iframe' && frameSrc) {
+      if (!options.allowIframe)
+        return null
+      return {
+        slideIndexH: indices.h,
+        slideIndexV: indices.v,
+        slideSlug,
+        slideTitle,
+        frameIndex,
+        frameKind: 'iframe',
+        frameSrc,
+        frameLabel,
+        xRatio: null,
+        yRatio: null,
+      }
+    }
+
+    if (frameIndex >= 0 && frameKind === 'image' && frameSrc) {
+      const img = frameEl.querySelector<HTMLImageElement>('img')
+      if (img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+        const imgRect = img.getBoundingClientRect()
+        const ratio = boxPointToImageRatio(
+          clientX - imgRect.left,
+          clientY - imgRect.top,
+          imgRect.width,
+          imgRect.height,
+          img.naturalWidth,
+          img.naturalHeight,
+          frameFitOf(frameEl),
+        )
+        if (ratio) {
+          return {
+            slideIndexH: indices.h,
+            slideIndexV: indices.v,
+            slideSlug,
+            slideTitle,
+            frameIndex,
+            frameKind: 'image',
+            frameSrc,
+            frameLabel,
+            xRatio: ratio.xRatio,
+            yRatio: ratio.yRatio,
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    slideIndexH: indices.h,
+    slideIndexV: indices.v,
+    slideSlug,
+    slideTitle,
+    frameIndex: null,
+    frameKind: null,
+    frameSrc: null,
+    frameLabel: null,
+    xRatio: clampRatio((clientX - sectionRect.left) / sectionRect.width),
+    yRatio: clampRatio((clientY - sectionRect.top) / sectionRect.height),
+  }
+}
+
 function handleStageClickCapture(event: MouseEvent) {
   const target = event.target as Element | null
   if (!target)
@@ -280,97 +432,177 @@ function handleStageClickCapture(event: MouseEvent) {
   if (!props.canComment)
     return
 
-  const clickedSection = target.closest<HTMLElement>('.reveal .slides section')
-  const section = clickedSection && !clickedSection.querySelector(':scope > section')
-    ? clickedSection
-    : (props.reveal?.getCurrentSlide() as HTMLElement | null)
-  if (!section)
-    return
-
-  const sectionRect = section.getBoundingClientRect()
-  if (sectionRect.width <= 0 || sectionRect.height <= 0)
+  const anchor = resolveAnchorAtPoint(event.clientX, event.clientY, target, {
+    allowIframe: true,
+    requireInsideSection: false,
+  })
+  if (!anchor)
     return
 
   // Intercept before Reveal's `[data-preview-image]` lightbox and iframe activation handlers.
   event.preventDefault()
   event.stopPropagation()
+  emit('pickAnchor', anchor)
+}
 
-  const indices = leafSectionIndices(props.revealRoot, section) ?? props.currentIndices
-  const slideSlug = props.ownSlideSlug(indices.h, indices.v) ?? null
-  const slideTitle = slideTitleAt(props.slides, indices.h, indices.v)
+function pinStyle(pin: ProjectedPin) {
+  const drag = activeDrag.value
+  const left = drag && drag.threadId === pin.id && drag.moved ? drag.currentLeft : pin.left
+  const top = drag && drag.threadId === pin.id && drag.moved ? drag.currentTop : pin.top
+  return { transform: `translate(${left}px, ${top}px) translate(-50%, -100%)` }
+}
 
-  const frameEl = target.closest<HTMLElement>('.story-frame__media[data-story-frame-kind][data-story-frame-src]')
-  if (frameEl && section.contains(frameEl)) {
-    const frames = frameElementsIn(section)
-    const frameIndex = frames.indexOf(frameEl)
-    const frameKind = frameEl.dataset.storyFrameKind
-    const frameSrc = frameEl.dataset.storyFrameSrc ?? null
-    const frameLabel = frameEl.dataset.storyFrameLabel?.trim() || null
+function detachDragListeners() {
+  window.removeEventListener('pointermove', onDragPointerMove)
+  window.removeEventListener('pointerup', onDragPointerUp)
+  window.removeEventListener('pointercancel', onDragPointerCancel)
+}
 
-    if (frameIndex >= 0 && frameKind === 'iframe' && frameSrc) {
-      emit('pickAnchor', {
-        slideIndexH: indices.h,
-        slideIndexV: indices.v,
-        slideSlug,
-        slideTitle,
-        frameIndex,
-        frameKind: 'iframe',
-        frameSrc,
-        frameLabel,
-        xRatio: null,
-        yRatio: null,
-      })
+function cancelDrag() {
+  const drag = activeDrag.value
+  const buttonEl = dragButtonEl
+  dragButtonEl = null
+  if (!drag)
+    return
+  detachDragListeners()
+  try {
+    if (buttonEl?.hasPointerCapture?.(drag.pointerId))
+      buttonEl.releasePointerCapture(drag.pointerId)
+  }
+  catch {
+    // Pointer capture can already be released when the element unmounts.
+  }
+  const wasMoved = drag.moved
+  activeDrag.value = null
+  if (wasMoved)
+    emit('draggingChange', false)
+}
+
+function onDragPointerMove(event: PointerEvent) {
+  const drag = activeDrag.value
+  if (!drag || event.pointerId !== drag.pointerId)
+    return
+  const dx = event.clientX - drag.startClientX
+  const dy = event.clientY - drag.startClientY
+  if (!drag.moved) {
+    if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX)
       return
+    drag.moved = true
+    emit('draggingChange', true)
+    try {
+      dragButtonEl?.setPointerCapture?.(event.pointerId)
     }
-
-    if (frameIndex >= 0 && frameKind === 'image' && frameSrc) {
-      const img = frameEl.querySelector<HTMLImageElement>('img')
-      if (img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
-        const imgRect = img.getBoundingClientRect()
-        const ratio = boxPointToImageRatio(
-          event.clientX - imgRect.left,
-          event.clientY - imgRect.top,
-          imgRect.width,
-          imgRect.height,
-          img.naturalWidth,
-          img.naturalHeight,
-          frameFitOf(frameEl),
-        )
-        if (ratio) {
-          emit('pickAnchor', {
-            slideIndexH: indices.h,
-            slideIndexV: indices.v,
-            slideSlug,
-            slideTitle,
-            frameIndex,
-            frameKind: 'image',
-            frameSrc,
-            frameLabel,
-            xRatio: ratio.xRatio,
-            yRatio: ratio.yRatio,
-          })
-          return
-        }
-      }
+    catch {
+      // Synthetic pointer events in tests do not register active pointer IDs.
     }
   }
+  drag.currentLeft = drag.originLeft + dx
+  drag.currentTop = drag.originTop + dy
+}
 
-  emit('pickAnchor', {
-    slideIndexH: indices.h,
-    slideIndexV: indices.v,
-    slideSlug,
-    slideTitle,
-    frameIndex: null,
-    frameKind: null,
-    frameSrc: null,
-    frameLabel: null,
-    xRatio: clampRatio((event.clientX - sectionRect.left) / sectionRect.width),
-    yRatio: clampRatio((event.clientY - sectionRect.top) / sectionRect.height),
+function dropTargetAt(clientX: number, clientY: number): Element | null {
+  const elements = document.elementsFromPoint(clientX, clientY)
+  for (const el of elements) {
+    if (el.closest('.deck-comment-layer, .deck-comment-pin, .deck-comment-pin-banner, .deck-comment-sidebar, .deck-controls'))
+      continue
+    return el
+  }
+  return null
+}
+
+function onDragPointerUp(event: PointerEvent) {
+  const drag = activeDrag.value
+  if (!drag || event.pointerId !== drag.pointerId)
+    return
+  const buttonEl = dragButtonEl
+  dragButtonEl = null
+  detachDragListeners()
+  try {
+    if (buttonEl?.hasPointerCapture?.(drag.pointerId))
+      buttonEl.releasePointerCapture(drag.pointerId)
+  }
+  catch {
+    // Ignore already released capture.
+  }
+
+  activeDrag.value = null
+  if (!drag.moved)
+    return
+
+  suppressNextClickThreadId = drag.threadId
+  requestAnimationFrame(() => {
+    if (suppressNextClickThreadId === drag.threadId)
+      suppressNextClickThreadId = null
   })
+  emit('draggingChange', false)
+
+  const layerRect = layerRef.value?.getBoundingClientRect()
+  if (!layerRect) {
+    scheduleRecompute()
+    return
+  }
+
+  // Project from the pin tip (origin + delta), not the pointer grab point on the pin head.
+  const tipClientX = layerRect.left + drag.currentLeft
+  const tipClientY = layerRect.top + drag.currentTop
+  const target = dropTargetAt(tipClientX, tipClientY)
+  const anchor = resolveAnchorAtPoint(tipClientX, tipClientY, target, {
+    allowIframe: false,
+    requireInsideSection: true,
+  })
+  if (anchor)
+    emit('movePin', drag.threadId, anchor)
+  scheduleRecompute()
+}
+
+function onDragPointerCancel(event: PointerEvent) {
+  if (activeDrag.value?.pointerId === event.pointerId)
+    cancelDrag()
+}
+
+function onPinPointerDown(event: PointerEvent, pin: ProjectedPin) {
+  if (!pin.movable || props.pinning)
+    return
+  if (event.pointerType === 'mouse' && event.button !== 0)
+    return
+  // Prevent native drag/selection gestures that fire pointercancel on the first move.
+  event.preventDefault()
+  cancelDrag()
+  dragButtonEl = event.currentTarget as HTMLElement
+  activeDrag.value = {
+    threadId: pin.id,
+    pointerId: event.pointerId,
+    startClientX: event.clientX,
+    startClientY: event.clientY,
+    originLeft: pin.left,
+    originTop: pin.top,
+    currentLeft: pin.left,
+    currentTop: pin.top,
+    moved: false,
+  }
+  window.addEventListener('pointermove', onDragPointerMove)
+  window.addEventListener('pointerup', onDragPointerUp)
+  window.addEventListener('pointercancel', onDragPointerCancel)
+}
+
+function onPinClick(pinId: number) {
+  if (suppressNextClickThreadId === pinId) {
+    suppressNextClickThreadId = null
+    return
+  }
+  emit('selectThread', pinId)
 }
 
 function handleEscape(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || !props.pinning)
+  if (event.key !== 'Escape')
+    return
+  if (activeDrag.value?.moved) {
+    event.preventDefault()
+    event.stopPropagation()
+    cancelDrag()
+    return
+  }
+  if (!props.pinning)
     return
   event.preventDefault()
   event.stopPropagation()
@@ -414,30 +646,76 @@ let resizeObserver: ResizeObserver | null = null
 let overlayObserver: MutationObserver | null = null
 let scrollViewport: HTMLElement | null = null
 
-function onSlideChanged() {
-  const isScroll = props.reveal?.isScrollView?.() ?? false
-  const configTransition = props.reveal?.getConfig?.().transition
-  if (isScroll || configTransition === 'none') {
+function syncObservedSection(section: HTMLElement | null) {
+  if (!resizeObserver || observedSection === section)
+    return
+  if (observedSection)
+    resizeObserver.unobserve(observedSection)
+  observedSection = section
+  if (observedSection)
+    resizeObserver.observe(observedSection)
+}
+
+async function waitForSlideSettle(token: number, slideEl: HTMLElement | null) {
+  // Wait two frames so the browser commits the incoming slide's classes, starts CSS transitions,
+  // and lets Reveal's post-slidechanged auto-animate hook run.
+  await nextFrame()
+  if (token !== transitionToken)
+    return
+  await nextFrame()
+  if (token !== transitionToken)
+    return
+
+  const section = slideEl
+    ?? sectionElementAt(props.revealRoot, props.currentIndices.h, props.currentIndices.v)
+    ?? (props.reveal?.getCurrentSlide() as HTMLElement | null)
+  const targets: Element[] = []
+  if (section) {
+    targets.push(section)
+    const parent = section.parentElement
+    if (parent?.tagName === 'SECTION')
+      targets.push(parent)
+    const slidesContainer = section.closest('.slides')
+    if (slidesContainer)
+      targets.push(slidesContainer)
+    targets.push(...section.querySelectorAll('[data-auto-animate-target]'))
+  }
+
+  for (let pass = 0; pass < 4; pass++) {
+    const running = runningFiniteAnimations(targets)
+    if (running.length === 0)
+      break
+    await Promise.allSettled(running.map(anim => anim.finished))
+    if (token !== transitionToken)
+      return
+  }
+
+  await nextFrame()
+  if (token !== transitionToken)
+    return
+
+  transitioning.value = false
+  syncObservedSection(section)
+  recomputeNow()
+}
+
+function onSlideChanged(event?: SlideChangedEvent) {
+  cancelDrag()
+  if (props.reveal?.isScrollView?.()) {
+    transitionToken++
     transitioning.value = false
     scheduleRecompute()
     return
   }
+  const token = ++transitionToken
   transitioning.value = true
-  clearTimeout(transitionFallbackTimer)
-  // Fallback when reduced motion or same-slide updates skip slidetransitionend.
-  transitionFallbackTimer = setTimeout(() => {
-    transitioning.value = false
-    scheduleRecompute()
-  }, 450)
-}
-
-function onSlideTransitionEnd() {
-  clearTimeout(transitionFallbackTimer)
-  transitioning.value = false
-  scheduleRecompute()
+  projectedPins.value = []
+  pendingPin.value = null
+  void waitForSlideSettle(token, event?.currentSlide ?? null)
 }
 
 function onOverviewShown() {
+  cancelDrag()
   inOverview.value = true
   projectedPins.value = []
   pendingPin.value = null
@@ -460,7 +738,6 @@ function onScroll() {
 watch(() => props.reveal, (instance, previous) => {
   if (previous) {
     previous.off('slidechanged', onSlideChanged)
-    previous.off('slidetransitionend', onSlideTransitionEnd)
     previous.off('overviewshown', onOverviewShown)
     previous.off('overviewhidden', onOverviewHidden)
     previous.off('resize', onRevealResize)
@@ -470,7 +747,6 @@ watch(() => props.reveal, (instance, previous) => {
 
   if (instance) {
     instance.on('slidechanged', onSlideChanged)
-    instance.on('slidetransitionend', onSlideTransitionEnd)
     instance.on('overviewshown', onOverviewShown)
     instance.on('overviewhidden', onOverviewHidden)
     instance.on('resize', onRevealResize)
@@ -489,6 +765,8 @@ watch(() => props.stageRoot, (stage, previous) => {
   previous?.removeEventListener('click', handleStageClickCapture, true)
   previous?.removeEventListener('load', handleImageLoad, true)
   resizeObserver?.disconnect()
+  resizeObserver = null
+  observedSection = null
   if (stage) {
     stage.addEventListener('click', handleStageClickCapture, true)
     stage.addEventListener('load', handleImageLoad, true)
@@ -527,7 +805,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  clearTimeout(transitionFallbackTimer)
+  transitionToken++
+  cancelDrag()
   if (rafId !== undefined)
     cancelAnimationFrame(rafId)
   window.removeEventListener('keydown', handleEscape, true)
@@ -536,10 +815,10 @@ onBeforeUnmount(() => {
   props.stageRoot?.removeEventListener('load', handleImageLoad, true)
   scrollViewport?.removeEventListener('scroll', onScroll)
   resizeObserver?.disconnect()
+  observedSection = null
   overlayObserver?.disconnect()
   if (props.reveal) {
     props.reveal.off('slidechanged', onSlideChanged)
-    props.reveal.off('slidetransitionend', onSlideTransitionEnd)
     props.reveal.off('overviewshown', onOverviewShown)
     props.reveal.off('overviewhidden', onOverviewHidden)
     props.reveal.off('resize', onRevealResize)
@@ -555,7 +834,7 @@ onBeforeUnmount(() => {
   >
     <div
       v-if="pinning"
-      class="tailwind-app deck-comment-pin-banner pointer-events-auto absolute top-3 left-1/2 z-40 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2.5 rounded-lg border border-default bg-default/95 px-3 py-1.5 text-sm text-default shadow-md backdrop-blur-sm"
+      class="tailwind-app deck-comment-pin-banner pointer-events-auto absolute top-3 left-1/2 z-40 flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-lg border border-default bg-default/95 px-3 py-1.5 text-sm text-default shadow-md backdrop-blur-sm"
       role="status"
     >
       <UIcon
@@ -563,6 +842,14 @@ onBeforeUnmount(() => {
         class="size-4 shrink-0 text-primary"
       />
       <span>{{ t('deck.comments.pinModeHint') }}</span>
+      <UButton
+        size="xs"
+        color="neutral"
+        variant="soft"
+        @click="emit('commentSlide')"
+      >
+        {{ t('deck.comments.commentWithoutPin') }}
+      </UButton>
       <UButton
         size="xs"
         color="neutral"
@@ -581,12 +868,18 @@ onBeforeUnmount(() => {
       :class="{
         'is-resolved': pin.status === 'resolved',
         'is-selected': pin.selected,
+        'is-movable': pin.movable,
+        'is-dragging': activeDrag?.threadId === pin.id && activeDrag.moved,
       }"
-      :style="{ transform: `translate(${pin.left}px, ${pin.top}px) translate(-50%, -100%)` }"
+      :style="pinStyle(pin)"
       :aria-label="pin.label"
       :aria-pressed="pin.selected"
+      :title="pin.movable ? t('deck.comments.movePinHint') : undefined"
       :data-comment-pin="pin.id"
-      @click.stop="emit('selectThread', pin.id)"
+      :data-comment-pin-movable="pin.movable ? 'true' : undefined"
+      @pointerdown="event => onPinPointerDown(event, pin)"
+      @dragstart.prevent
+      @click.stop="onPinClick(pin.id)"
     >
       <span class="deck-comment-pin__head">
         <span class="deck-comment-pin__label">{{ pin.pinNumber }}</span>
@@ -664,6 +957,26 @@ onBeforeUnmount(() => {
   outline: none;
 }
 
+@keyframes deck-comment-pin-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.deck-comment-pin.is-movable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.deck-comment-pin.is-dragging {
+  z-index: 5;
+  cursor: grabbing;
+}
+
 .deck-comment-pin__head {
   box-sizing: border-box;
   display: inline-flex;
@@ -680,6 +993,18 @@ onBeforeUnmount(() => {
   box-shadow: 0 3px 10px rgba(15, 23, 42, 0.28);
   transform: rotate(-45deg);
   transition: background-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+  animation: deck-comment-pin-in 120ms ease-out;
+}
+
+.deck-comment-pin.is-dragging .deck-comment-pin__head {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary, #2563eb) 45%, transparent), 0 8px 18px rgba(15, 23, 42, 0.36);
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-comment-pin__head {
+    animation: none;
+  }
 }
 
 .deck-comment-pin__label {

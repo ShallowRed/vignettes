@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CommentMessageDto, CommentThreadDto } from '#shared/comments'
+import type { DropdownMenuItem } from '@nuxt/ui'
 import type { CommentFilter, PendingCommentAnchor, PlacedCommentThread } from '../composables/useDeckComments'
 import { isClickableFrameSrc } from '#shared/comments'
 import { shortDate } from '../utils/short-date'
@@ -37,6 +38,7 @@ const emit = defineEmits<{
   'openFrameLightbox': [frameIndex: number]
   'createThread': [anchor: PendingCommentAnchor, body: string]
   'reply': [threadId: number, body: string, done: (ok: boolean) => void]
+  'replyAndResolve': [threadId: number, body: string, done: (ok: boolean) => void]
   'toggleStatus': [threadId: number]
   'editMessage': [threadId: number, messageId: number, body: string, done: (ok: boolean) => void]
   'deleteMessage': [threadId: number, messageId: number]
@@ -130,6 +132,38 @@ function submitReply(threadId: number, body: string) {
   })
 }
 
+function submitReplyAndResolve(threadId: number, body: string) {
+  emit('replyAndResolve', threadId, body, (ok) => {
+    if (ok && replyingThreadId.value === threadId)
+      replyingThreadId.value = null
+  })
+}
+
+function messageMenuItems(threadId: number, message: CommentMessageDto | undefined): DropdownMenuItem[][] {
+  if (!props.canComment || !message)
+    return []
+  const items: DropdownMenuItem[] = []
+  if (message.canEdit) {
+    items.push({
+      label: t('common.actions.edit'),
+      icon: 'i-lucide-pencil',
+      onSelect: () => startEdit(threadId, message),
+    })
+  }
+  if (message.canDelete) {
+    items.push({
+      label: t('deck.comments.delete'),
+      icon: 'i-lucide-trash-2',
+      color: 'error',
+      onSelect: () => {
+        editingMessage.value = null
+        confirmingDeleteId.value = message.id
+      },
+    })
+  }
+  return items.length ? [items] : []
+}
+
 function confirmDelete(threadId: number, messageId: number) {
   confirmingDeleteId.value = null
   emit('deleteMessage', threadId, messageId)
@@ -178,9 +212,9 @@ const sections = computed(() => [
           <UButton
             v-if="canComment"
             size="xs"
-            :color="pinning ? 'primary' : 'neutral'"
-            :variant="pinning ? 'solid' : 'soft'"
-            icon="i-lucide-map-pin"
+            :color="pinning ? 'neutral' : 'primary'"
+            :variant="pinning ? 'soft' : 'solid'"
+            :icon="pinning ? 'i-lucide-x' : 'i-lucide-message-square-plus'"
             @click="pinning ? emit('cancelPinning') : emit('startPinning')"
           >
             {{ pinning ? t('deck.comments.pinningActive') : t('deck.comments.pinAction') }}
@@ -292,10 +326,10 @@ const sections = computed(() => [
           <UButton
             size="xs"
             color="primary"
-            icon="i-lucide-map-pin"
+            icon="i-lucide-message-square-plus"
             @click="emit('startPinning')"
           >
-            {{ t('deck.comments.pinOnSlide') }}
+            {{ t('deck.comments.pinAction') }}
           </UButton>
           <UButton
             size="xs"
@@ -368,18 +402,39 @@ const sections = computed(() => [
                 </span>
               </div>
 
-              <UButton
-                v-if="canComment && item.thread.canResolve"
-                size="xs"
-                color="neutral"
-                variant="ghost"
-                class="text-dimmed hover:text-highlighted"
-                :icon="item.thread.status === 'resolved' ? 'i-lucide-rotate-ccw' : 'i-lucide-check'"
-                :aria-label="item.thread.status === 'resolved' ? t('deck.comments.reopen') : t('deck.comments.resolve')"
-                :title="item.thread.status === 'resolved' ? t('deck.comments.reopen') : t('deck.comments.resolve')"
-                :disabled="busy"
-                @click.stop="emit('toggleStatus', item.thread.id)"
-              />
+              <div
+                v-if="canComment && (item.thread.canResolve || messageMenuItems(item.thread.id, item.thread.messages[0]).length)"
+                class="flex shrink-0 items-center gap-0.5"
+                @click.stop
+              >
+                <UButton
+                  v-if="item.thread.canResolve"
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  class="text-dimmed hover:text-highlighted"
+                  :icon="item.thread.status === 'resolved' ? 'i-lucide-rotate-ccw' : 'i-lucide-check'"
+                  :aria-label="item.thread.status === 'resolved' ? t('deck.comments.reopen') : t('deck.comments.resolve')"
+                  :title="item.thread.status === 'resolved' ? t('deck.comments.reopen') : t('deck.comments.resolve')"
+                  :disabled="busy"
+                  @click="emit('toggleStatus', item.thread.id)"
+                />
+                <UDropdownMenu
+                  v-if="messageMenuItems(item.thread.id, item.thread.messages[0]).length"
+                  :items="messageMenuItems(item.thread.id, item.thread.messages[0])"
+                  :content="{ align: 'end' }"
+                >
+                  <UButton
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    class="text-dimmed hover:text-highlighted data-[state=open]:text-highlighted"
+                    icon="i-lucide-ellipsis"
+                    :aria-label="t('deck.comments.moreActions')"
+                    :disabled="busy"
+                  />
+                </UDropdownMenu>
+              </div>
             </div>
 
             <div
@@ -414,9 +469,9 @@ const sections = computed(() => [
 
             <ol class="space-y-2.5">
               <li
-                v-for="message in item.thread.messages"
+                v-for="(message, index) in item.thread.messages"
                 :key="message.id"
-                class="space-y-1"
+                class="group/msg space-y-1"
               >
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex min-w-0 items-center gap-1.5">
@@ -443,51 +498,24 @@ const sections = computed(() => [
                   </div>
 
                   <div
-                    v-if="canComment && (message.canEdit || message.canDelete)"
-                    class="flex shrink-0 items-center gap-0.5 text-dimmed opacity-65 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
+                    v-if="index > 0 && messageMenuItems(item.thread.id, message).length"
+                    class="shrink-0"
                     @click.stop
                   >
-                    <template v-if="confirmingDeleteId === message.id">
-                      <UButton
-                        size="xs"
-                        color="error"
-                        variant="soft"
-                        :disabled="busy"
-                        @click="confirmDelete(item.thread.id, message.id)"
-                      >
-                        {{ t('deck.comments.delete') }}
-                      </UButton>
+                    <UDropdownMenu
+                      :items="messageMenuItems(item.thread.id, message)"
+                      :content="{ align: 'end' }"
+                    >
                       <UButton
                         size="xs"
                         color="neutral"
                         variant="ghost"
-                        @click="confirmingDeleteId = null"
-                      >
-                        {{ t('common.actions.cancel') }}
-                      </UButton>
-                    </template>
-                    <template v-else>
-                      <UButton
-                        v-if="message.canEdit"
-                        size="xs"
-                        color="neutral"
-                        variant="ghost"
-                        icon="i-lucide-pencil"
-                        :aria-label="t('common.actions.edit')"
+                        class="text-dimmed opacity-0 transition-opacity hover:text-highlighted group-hover/msg:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 data-[state=open]:text-highlighted [@media(hover:none)]:opacity-100"
+                        icon="i-lucide-ellipsis"
+                        :aria-label="t('deck.comments.moreActions')"
                         :disabled="busy"
-                        @click="startEdit(item.thread.id, message)"
                       />
-                      <UButton
-                        v-if="message.canDelete"
-                        size="xs"
-                        color="neutral"
-                        variant="ghost"
-                        icon="i-lucide-trash-2"
-                        :aria-label="t('deck.comments.delete')"
-                        :disabled="busy"
-                        @click="confirmingDeleteId = message.id"
-                      />
-                    </template>
+                    </UDropdownMenu>
                   </div>
                 </div>
 
@@ -510,6 +538,30 @@ const sections = computed(() => [
                 >
                   {{ message.body }}
                 </p>
+
+                <div
+                  v-if="confirmingDeleteId === message.id"
+                  class="flex items-center justify-end gap-1.5 pl-6.5 pt-1"
+                  @click.stop
+                >
+                  <UButton
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    @click="confirmingDeleteId = null"
+                  >
+                    {{ t('common.actions.cancel') }}
+                  </UButton>
+                  <UButton
+                    size="xs"
+                    color="error"
+                    variant="soft"
+                    :disabled="busy"
+                    @click="confirmDelete(item.thread.id, message.id)"
+                  >
+                    {{ t('deck.comments.delete') }}
+                  </UButton>
+                </div>
               </li>
             </ol>
 
@@ -522,11 +574,13 @@ const sections = computed(() => [
                 v-if="replyingThreadId === item.thread.id"
                 :placeholder="t('deck.comments.replyPlaceholder')"
                 :submit-label="t('deck.comments.reply')"
+                :secondary-submit-label="item.thread.canResolve && item.thread.status === 'open' ? t('deck.comments.replyAndResolve') : undefined"
                 :cancel-label="t('common.actions.cancel')"
                 :busy="busy"
                 :rows="2"
                 autofocus
                 @submit="body => submitReply(item.thread.id, body)"
+                @submit-secondary="body => submitReplyAndResolve(item.thread.id, body)"
                 @cancel="replyingThreadId = null"
               />
               <button

@@ -5,6 +5,7 @@ const props = withDefaults(defineProps<{
   modelValue?: string
   placeholder: string
   submitLabel: string
+  secondarySubmitLabel?: string
   cancelLabel?: string
   busy?: boolean
   autofocus?: boolean
@@ -18,6 +19,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   submit: [body: string]
+  submitSecondary: [body: string]
   cancel: []
 }>()
 
@@ -43,6 +45,12 @@ function onSubmit() {
   if (!canSubmit.value)
     return
   emit('submit', trimmed.value)
+}
+
+function onSubmitSecondary() {
+  if (!canSubmit.value)
+    return
+  emit('submitSecondary', trimmed.value)
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -82,7 +90,7 @@ defineExpose({
       class="w-full resize-y rounded-md border border-default bg-default px-2.5 py-2 text-sm text-default placeholder:text-dimmed focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
       @keydown="onKeydown"
     />
-    <div class="flex items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <span
         v-if="body.length > MAX_COMMENT_BODY_LENGTH - 400"
         class="text-xs tabular-nums"
@@ -91,12 +99,15 @@ defineExpose({
         {{ body.length }} / {{ MAX_COMMENT_BODY_LENGTH }}
       </span>
       <span
-        v-else
+        v-else-if="!secondarySubmitLabel"
         class="text-xs text-dimmed"
       >
         {{ t('deck.comments.submitShortcut') }}
       </span>
-      <div class="flex items-center gap-1.5">
+      <div
+        class="flex flex-wrap items-center justify-end gap-1.5"
+        :class="{ 'ml-auto': secondarySubmitLabel }"
+      >
         <UButton
           v-if="cancelLabel"
           size="xs"
@@ -106,6 +117,17 @@ defineExpose({
           @click="emit('cancel')"
         >
           {{ cancelLabel }}
+        </UButton>
+        <UButton
+          v-if="secondarySubmitLabel"
+          type="button"
+          size="xs"
+          color="neutral"
+          variant="soft"
+          :disabled="!canSubmit"
+          @click="onSubmitSecondary"
+        >
+          {{ secondarySubmitLabel }}
         </UButton>
         <UButton
           type="submit"

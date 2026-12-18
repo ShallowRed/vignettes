@@ -1,4 +1,5 @@
 import type {
+  CommentAnchorSchema,
   CommentMessageDto,
   CommentStatus,
   CommentThreadDto,
@@ -9,6 +10,10 @@ import type { z } from 'zod'
 import type { Fetcher } from './http'
 
 export type CreateCommentThreadPayload = z.input<typeof CreateCommentThreadSchema>
+export interface MoveCommentThreadPayload {
+  anchor: z.input<typeof CommentAnchorSchema>
+  versionId?: number
+}
 
 function commentsPath(slug: string): string {
   return `/api/presentations/${encodeURIComponent(slug)}/comments`
@@ -24,6 +29,8 @@ export const commentsApi = {
     fetch<CommentMessageDto>(`${commentsPath(slug)}/${threadId}/replies`, { method: 'POST', body: { body } }),
   setStatus: (fetch: Fetcher, slug: string, threadId: number, status: CommentStatus) =>
     fetch<CommentThreadDto>(`${commentsPath(slug)}/${threadId}`, { method: 'PATCH', body: { status } }),
+  moveThread: (fetch: Fetcher, slug: string, threadId: number, body: MoveCommentThreadPayload) =>
+    fetch<CommentThreadDto>(`${commentsPath(slug)}/${threadId}`, { method: 'PATCH', body }),
   editMessage: (fetch: Fetcher, slug: string, threadId: number, messageId: number, body: string) =>
     fetch<CommentMessageDto>(`${commentsPath(slug)}/${threadId}/replies/${messageId}`, { method: 'PATCH', body: { body } }),
   deleteMessage: (fetch: Fetcher, slug: string, threadId: number, messageId: number) =>

@@ -513,6 +513,11 @@ describe('personal tokens and retained media after republication', () => {
     }))
     expect(resolved.status).toBe('resolved')
 
+    await expect(patchComment(withToken(writeEditorSecret, 'PATCH', `/api/presentations/talk/comments/${thread.id}`, {
+      params: { slug: 'talk', id: String(thread.id) },
+      body: { anchor: { slideIndexH: 0, xRatio: 0.5, yRatio: 0.5 } },
+    }))).rejects.toMatchObject({ statusCode: 403 })
+
     // Browser-only comment routes refuse even a write token with ROUTE_NOT_FOR_TOKENS.
     await expect(createComment(withToken(writeEditorSecret, 'POST', '/api/presentations/talk/comments', {
       params: { slug: 'talk' },
@@ -544,5 +549,85 @@ describe('personal tokens and retained media after republication', () => {
 
     const denied = await decideMediaAccess(studioAs(VIEWER_OUT, { path: `/media/${oldImage}` }), oldImage)
     expect(denied.allowed).toBe(false)
+  })
+
+  it('repositions a thread anchor for author and editor on both origins and refuses peer viewer or invalid anchor', async () => {
+    const created = await createComment(studioAs(VIEWER_IN, {
+      params: { slug: 'talk' },
+      body: { slideIndexH: 0, xRatio: 0.2, yRatio: 0.3, body: 'Repositionable pin' },
+    }))
+
+    // Peer viewer cannot move another user's thread.
+    await expect(patchComment(studioAs(VIEWER_PEER, {
+      params: { slug: 'talk', id: String(created.id) },
+      body: { anchor: { slideIndexH: 0, xRatio: 0.5, yRatio: 0.5 } },
+    }))).rejects.toMatchObject({ statusCode: 403 })
+
+    // Author moves their pin on the decks origin via view pass.
+    const movedByAuthor = await patchComment(await deckWithPass(VIEWER_IN, 'talk', {
+      params: { slug: 'talk', id: String(created.id) },
+      body: {
+        anchor: {
+          slideIndexH: 0,
+          slideIndexV: 0,
+          frameIndex: 0,
+          frameKind: 'image',
+          frameSrc: '/images/placeholder.svg',
+          frameLabel: 'Capture',
+          xRatio: 0.65,
+          yRatio: 0.42,
+        },
+      },
+    }))
+    expect(movedByAuthor).toMatchObject({
+      id: created.id,
+      frameIndex: 0,
+      frameKind: 'image',
+      frameSrc: '/images/placeholder.svg',
+      xRatio: 0.65,
+      yRatio: 0.42,
+    })
+
+    // Editor moves the thread back onto the slide canvas.
+    const movedByEditor = await patchComment(studioAs(EDITOR, {
+      params: { slug: 'talk', id: String(created.id) },
+      body: {
+        anchor: {
+          slideIndexH: 0,
+          slideIndexV: 0,
+          slideSlug: 'slide-1',
+          slideTitle: 'Slide 1',
+          frameIndex: null,
+          frameKind: null,
+          frameSrc: null,
+          frameLabel: null,
+          xRatio: 0.8,
+          yRatio: 0.2,
+        },
+      },
+    }))
+    expect(movedByEditor).toMatchObject({
+      id: created.id,
+      frameIndex: null,
+      frameKind: null,
+      frameSrc: null,
+      xRatio: 0.8,
+      yRatio: 0.2,
+    })
+
+    // Invalid anchor (iframe with coords) is refused with 400.
+    await expect(patchComment(studioAs(EDITOR, {
+      params: { slug: 'talk', id: String(created.id) },
+      body: {
+        anchor: {
+          slideIndexH: 0,
+          frameIndex: 0,
+          frameKind: 'iframe',
+          frameSrc: 'story:btn--default',
+          xRatio: 0.5,
+          yRatio: 0.5,
+        },
+      },
+    }))).rejects.toMatchObject({ statusCode: 400 })
   })
 })
