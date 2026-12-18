@@ -279,10 +279,10 @@ test('in solo, ⌘S saves the text, which the reload shows', async ({ page }) =>
 })
 
 /** Opens in solo a deck that no one published. */
-async function openNewDeck(page: Page): Promise<string> {
+async function openNewDeck(page: Page, raw = '---\ntitle: Solo\n---\n\n# Solo\n'): Promise<string> {
   await signInAsEditor(page)
   const slug = `solo-${randomBytes(3).toString('hex')}`
-  await page.evaluate(slug => fetch('/api/presentations', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, raw: '---\ntitle: Solo\n---\n\n# Solo\n' }) }), slug)
+  await page.evaluate(([slug, raw]) => fetch('/api/presentations', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, raw }) }), [slug, raw])
   await page.goto(`${STUDIO}/edit/${slug}?solo`)
   await expect(page.getByText('Loading the editor…')).toHaveCount(0)
   return slug
@@ -342,6 +342,25 @@ for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
     await expect(heading).toHaveCount(1)
   })
 }
+
+// A row of the outline renders again only when what it shows changes: a click
+// and F2 still reach its slide once a text typed above it has moved the slide.
+test('a click and F2 on a row of the outline reach its slide after a text typed above it', async ({ page }) => {
+  await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\nIntro.\n\n---\n\n## Deux\n\n---\n\n## Trois\n')
+  await page.getByRole('button', { name: 'Outline' }).click()
+  await page.locator('.cm-line', { hasText: 'Intro.' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('abcdef')
+  await page.getByLabel('Slide 3: Trois', { exact: true }).click()
+  await expect(page.getByLabel('Slide 3: Trois', { exact: true })).toHaveAttribute('aria-current', 'true')
+
+  await page.locator('.cm-line', { hasText: 'Intro.' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('gh')
+  await page.getByLabel('Slide 3: Trois', { exact: true }).focus()
+  await page.keyboard.press('F2')
+  await expect(page.getByRole('textbox', { name: 'Title of the slide' })).toHaveValue('Trois')
+})
 
 for (const [mode, query, text] of [['shared', '', 'Capture a snapshot of the draft'], ['solo', '?solo', 'Save the draft and capture a snapshot']]) {
   test(`in the ${mode} mode, the help gives what Mod-s does`, async ({ page }) => {

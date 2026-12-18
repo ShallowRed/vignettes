@@ -22,7 +22,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ close: [] }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toast = useToast()
 const { refused } = useRefusedText()
 const text = inject(EDITOR_TEXT, ref(''))
@@ -44,6 +44,10 @@ const rows = computed<Row[]>(() => outline.value.map((slide, index) => ({
   label: slide.title?.text || t('editor.outline.untitled'),
   stack: slide.v === 0 && outline.value.some(other => other.h === slide.h && other.v > 0),
 })))
+// A row renders again only when what it shows changes (`rowMemo`). The offsets
+// of its slide in the text move at each key typed above it, so a handler that
+// reads an offset looks the row up again in `rows`.
+const latest = (row: Row) => rows.value.find(other => other.h === row.h && other.v === row.v) ?? row
 const isCurrent = (row: Row) => row.h === props.cursorSlide.h && row.v === props.cursorSlide.v
 // One row takes the focus at a time; the arrows move it.
 const focused = ref<{ h: number, v: number } | null>(null)
@@ -94,7 +98,8 @@ watch(() => props.writable, (writable) => {
     notices.close()
 })
 
-function select(row: Row) {
+function select(stale: Row) {
+  const row = latest(stale)
   focused.value = { h: row.h, v: row.v }
   props.view?.dispatch({ selection: { anchor: row.contentFrom }, scrollIntoView: true })
 }
@@ -117,7 +122,8 @@ interface Renaming {
 const renaming = ref<Renaming | null>(null)
 const renameInput = useTemplateRef<{ inputRef?: HTMLInputElement }[]>('renameInput')
 
-function startRename(row: Row) {
+function startRename(stale: Row) {
+  const row = latest(stale)
   if (!props.writable || !row.title)
     return
   const written = text.value.slice(row.title.from, row.title.to)
@@ -275,6 +281,13 @@ function keepRenameFocus(event: Event) {
   if (renaming.value)
     event.preventDefault()
 }
+
+// What a row shows and what its handlers read, apart from the offsets in the text.
+function rowMemo(row: Row, index: number): unknown[] {
+  const editing = renaming.value?.h === row.h && renaming.value?.v === row.v
+  const drops = dropClass(row)
+  return [index, row.h, row.v, row.label, row.stack, Boolean(row.title), isCurrent(row), tabStop(row), dragged.value === row.h, drops['is-drop-before'], drops['is-drop-after'], Boolean(renaming.value), editing && renaming.value?.value, openMenu.value === rowKey(row), props.writable, stackCount.value, locale.value]
+}
 </script>
 
 <template>
@@ -308,6 +321,7 @@ function keepRenameFocus(event: Event) {
       <li
         v-for="(row, index) in rows"
         :key="`${row.h}.${row.v}`"
+        v-memo="rowMemo(row, index)"
       >
         <div
           class="editor-outline__row relative flex items-center h-8 pe-1 rounded-md text-sm"
