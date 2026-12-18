@@ -34,7 +34,7 @@ import type { ArchiveWrite } from '../layers/studio/server/db/ports.ts'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
-import { isDeckSlug, LEGACY_FORMS, legacyMentions, parentOf, splitFrontmatter } from '@vignettes/core/deck'
+import { deckFileSlug, isDeckSlug, LEGACY_FORMS, legacyMentions, parentOf, splitFrontmatter } from '@vignettes/core/deck'
 import { isFrozen } from '@vignettes/core/status'
 import { contentDir } from '@vignettes/nuxt/build/theme-registry'
 import { load as parseYaml } from 'js-yaml'
@@ -76,7 +76,7 @@ function listStubs(dir: string): { slug: string, path: string }[] {
   }
   return names
     .filter(n => n.endsWith('.md') && n !== 'README.md')
-    .map(n => ({ slug: n.slice(0, -3), path: join(dir, n) }))
+    .map(n => ({ slug: deckFileSlug(n), path: join(dir, n) }))
     .filter(e => statSync(e.path).isFile())
 }
 
