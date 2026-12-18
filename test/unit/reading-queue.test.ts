@@ -1,5 +1,12 @@
+import type { Worker } from 'node:worker_threads'
 import type { ReadingAnswer, ReadingRequest, ReadingThread } from '../../layers/studio/server/utils/reading-queue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { deckFormat } from '../../layers/studio/server/reading/deck-format'
+import { openThread } from '../../layers/studio/server/utils/deck-reading'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { createReadingQueue, DeckTooHeavyError, READING_LIMITS, ReadingLateError, TooManyReadingsError } from '../../layers/studio/server/utils/reading-queue'
 
@@ -40,6 +47,29 @@ function fakeThreads() {
       await settled()
     },
   }
+}
+
+/**
+ * A thread the server opens, written for the test: the text "heavy" takes
+ * 400 MB, more than the limit of the thread, "endless" never ends, and any other
+ * text is read at once.
+ */
+function testThread(): URL {
+  const folder = mkdtempSync(join(tmpdir(), 'reading-thread-'))
+  onTestFinished(() => rmSync(folder, { recursive: true }))
+  const file = join(folder, 'thread.mjs')
+  writeFileSync(file, `import { getHeapStatistics } from 'node:v8'
+import { parentPort } from 'node:worker_threads'
+parentPort.postMessage({ format: ${JSON.stringify(deckFormat())}, heapLimit: getHeapStatistics().heap_size_limit })
+parentPort.on('message', ({ id, raw }) => {
+  const kept = []
+  for (let index = 0; raw === 'heavy' && index < 400; index++)
+    kept.push(new Array(131072).fill(index))
+  while (raw === 'endless') {}
+  parentPort.postMessage({ id, result: { reading: { slides: [], frontmatter: { title: raw } }, nodes: kept.length, ms: 0 } })
+})
+`)
+  return pathToFileURL(file)
 }
 
 beforeEach(() => vi.useFakeTimers())
@@ -135,6 +165,25 @@ describe('the readings of the decks', () => {
     expect(threads.texts).toEqual(['heavy', 'next'])
     expect(threads.opened()).toBe(2)
   })
+
+  it.each([
+    ['memory', 'heavy', READING_LIMITS],
+    ['time', 'endless', { ...READING_LIMITS, timeMs: 500 }],
+  ] as const)('stops the thread the server opens on a text that passes its %s, and reads the next one in another', async (cause, raw, limits) => {
+    vi.useRealTimers()
+    const file = testThread()
+    const opened: Worker[] = []
+    const queue = createReadingQueue(async () => {
+      const thread = await openThread(file)
+      opened.push(thread as Worker)
+      return thread
+    }, limits)
+    await expect(queue.read('present', raw, page)).rejects.toThrow(new DeckTooHeavyError(cause))
+    await expect(queue.read('present', 'next', page)).resolves.toMatchObject({ reading: { frontmatter: { title: 'next' } } })
+    expect(opened).toHaveLength(2)
+    // A stopped thread has no id.
+    await expect.poll(() => opened[0]!.threadId).toBe(-1)
+  }, 20_000)
 
   it('refuses at once a text whose slides the thread cannot send', async () => {
     const threads = fakeThreads()
