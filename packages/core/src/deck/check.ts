@@ -16,7 +16,7 @@ import { frontmatterKeyLines, splitFrontmatter, unclosedFrontmatterLine } from '
 import { deckImageSources, leftImagePaths, unreadImagePaths } from './images.ts'
 import { layoutMentions, mediaReferences } from './layout.ts'
 import { legacyMentions } from './legacy-forms.ts'
-import { attributedDirective, attributeMentions, componentAttributeIssues, componentMentions, malformedAttributeMentions, unclosedBlocks, valueMentions, valuePlace, writtenComponentNames } from './mentions.ts'
+import { attributedDirective, attributeMentions, blocksInItems, componentAttributeIssues, componentMentions, malformedAttributeMentions, unclosedBlocks, valueMentions, valuePlace, writtenComponentNames } from './mentions.ts'
 import { longTable, slowParagraph } from './reading-cost.ts'
 import { readDeckFile } from './schema.ts'
 import { DeckWriteError, isDeckSlug, prepareDeckWrite } from './source.ts'
@@ -60,6 +60,7 @@ export type DeckProblem
   = | (MalformedAttributes & { check: 'malformed', severity: DeckProblemSeverity })
     | (ComponentAttributeIssue & { check: 'component-attribute', severity: DeckProblemSeverity })
     | (OpenBlock & { check: 'unclosed', severity: DeckProblemSeverity })
+    | (OpenBlock & { check: 'block-in-item', severity: DeckProblemSeverity })
     | (AttributeMention & { check: 'refused', severity: DeckProblemSeverity })
     | (LayoutMention & { check: 'layout', severity: DeckProblemSeverity })
     | (LegacyMention & { check: 'legacy', severity: DeckProblemSeverity })
@@ -108,6 +109,7 @@ const TEXT_SEVERITIES: Record<TextCheck, DeckProblemSeverity> = {
   'malformed': 'error',
   'component-attribute': 'warning',
   'unclosed': 'error',
+  'block-in-item': 'warning',
   'refused': 'error',
   'legacy': 'info',
   'unknown-component': 'warning',
@@ -120,6 +122,7 @@ export const PROBLEM_CODES: Record<Exclude<DeckProblem['check'], 'layout' | 'ext
   'malformed': 'malformed',
   'component-attribute': 'component-attribute',
   'unclosed': 'unclosed',
+  'block-in-item': 'block-in-item',
   'refused': 'refused',
   'layout': {
     'unknown-attribute': 'layout-unknown-attribute',
@@ -256,6 +259,7 @@ export function checkDeck(raw: string): DeckProblem[] {
     ...malformedAttributeMentions(raw).map(mention => ({ ...mention, check: 'malformed' as const, severity: TEXT_SEVERITIES.malformed })),
     ...componentAttributeIssues(raw).map(issue => ({ ...issue, check: 'component-attribute' as const, severity: TEXT_SEVERITIES['component-attribute'] })),
     ...unclosedBlocks(raw).map(block => ({ ...block, check: 'unclosed' as const, severity: TEXT_SEVERITIES.unclosed })),
+    ...blocksInItems(raw).map(block => ({ ...block, check: 'block-in-item' as const, severity: TEXT_SEVERITIES['block-in-item'] })),
     ...attributeMentions(raw).map(mention => ({ ...mention, check: 'refused' as const, severity: TEXT_SEVERITIES.refused })),
     ...layoutMentions(raw).map(mention => ({ ...mention, check: 'layout' as const, severity: LAYOUT_SEVERITIES[mention.kind] })),
     ...legacyMentions(raw).map(mention => ({ ...mention, check: 'legacy' as const, severity: TEXT_SEVERITIES.legacy })),

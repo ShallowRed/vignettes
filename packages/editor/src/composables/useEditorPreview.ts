@@ -244,6 +244,8 @@ export function useEditorPreview(options: EditorPreviewOptions) {
   const unknownMentions = ref<ComponentMention[]>([])
   const deckProblems = ref<DeckProblem[]>([])
   const parseFailed = ref(false)
+  // A check names the lines that may stop the parse: its errors, and a block written under a list item.
+  const parseCausePlaced = computed(() => deckProblems.value.some(problem => problem.severity === 'error' || problem.check === 'block-in-item'))
   // The editor text of the last parse applied, before `previewSource` reads it.
   const parsedText = ref('')
   // The parses that ended, applied or failed, and the return of the text the
@@ -420,6 +422,7 @@ export function useEditorPreview(options: EditorPreviewOptions) {
     previewParsed,
     previewIssues,
     parseFailed,
+    parseCausePlaced,
     previewFragments,
     fragmentSteps,
     toggleFragmentSteps,

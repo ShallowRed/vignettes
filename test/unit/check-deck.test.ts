@@ -156,11 +156,27 @@ describe('checkDeck', () => {
     expect(checkDeck(deck.replaceAll('> |', '  |').replace('  | n |', '- | n |')).map(problemCode)).toContain('too-many-table-cells')
   })
 
+  it('reports a block opened right under a list item or a quote as a warning, on its line', () => {
+    const slide = (body: string) => `---\ntitle: A\n---\n\n## Un\n\n${body}\n`
+    const found = (body: string) => checkDeck(slide(body)).map(problem => [problemCode(problem), problem.severity, problem.line])
+    expect(found('- un\n- deux\n::Notes\nTexte\n::')).toEqual([['block-in-item', 'warning', 9]])
+    expect(found('1. un\n   suite\n::Highlight\nTexte\n::')).toEqual([['block-in-item', 'warning', 9]])
+    expect(found('> cite\n::Notes\nTexte\n::')).toEqual([['block-in-item', 'warning', 8]])
+    expect(found('::::Columns\n:::Column\n- un\n:::Column\nB\n:::\n::::')).toEqual([['block-in-item', 'warning', 10]])
+    expect(found('- un\n\n::Notes\nTexte\n::')).toEqual([])
+    expect(found('- un\n  ::Highlight\n  Texte\n  ::')).toEqual([])
+    expect(found('::Highlight\n- un\n::\n::Notes\nTexte\n::')).toEqual([])
+    expect(found('Texte\n::Notes\nTexte\n::')).toEqual([])
+    expect(found('- un\n<!-- c -->\n::Notes\nTexte\n::')).toEqual([])
+    expect(found('```md\n- un\n::Notes\n```')).toEqual([])
+  })
+
   it('names one public code for each problem', () => {
     expect(Object.values(PROBLEM_CODES).flatMap(code => typeof code === 'string' ? [code] : Object.values(code))).toEqual([
       'malformed',
       'component-attribute',
       'unclosed',
+      'block-in-item',
       'refused',
       'layout-unknown-attribute',
       'layout-invalid-value',

@@ -8,7 +8,7 @@ import { ANNOTATION_TAGS, attributeNamed, componentKey, DECK_ANNOTATIONS, deckCo
 import { frontmatterLineCount } from './frontmatter.ts'
 import { HTML_TAGS } from './html-tags.ts'
 import { LAYOUT_ATTRIBUTES, legacyComponentLayout } from './layout.ts'
-import { blockAttributes, LIST_MARKER, proseLines, walk } from './scan.ts'
+import { ATX_RE, BLOCK_CLOSE_RE, BLOCK_OPEN_RE, blockAttributes, fromColumn, LIST_MARKER, proseLines, THEMATIC_BREAK_RE, walk } from './scan.ts'
 import { slideIndexAt } from './split.ts'
 import { yamlHeads } from './yaml-attributes.ts'
 
@@ -42,6 +42,35 @@ export function unclosedBlocks(raw: string): OpenBlock[] {
   for (const line of walk(raw.split('\n'), frontmatterLineCount(raw)))
     open = line.open
   return [...open]
+}
+
+// An html comment ends the paragraph of an item, as any html block that interrupts a paragraph.
+const HTML_COMMENT_RE = /^ {0,3}<!--/
+const ITEM_RE = new RegExp(`^( {0,3})(?:(${LIST_MARKER})[ \\t]+\\S|>)`)
+
+/**
+ * The blocks whose opening line follows the text of a list item or a quote
+ * without a blank line, less indented than the text of the item: MDC reads
+ * them into that item, at the end of its last line. The development build of
+ * micromark, which the studio of `mise run dev` loads, stops on them instead.
+ */
+export function blocksInItems(raw: string): OpenBlock[] {
+  const found: OpenBlock[] = []
+  // The column of the text of the item whose paragraph runs on, while it does;
+  // any line that does not start with `>` continues a quote.
+  let item: number | undefined
+  for (const { index, text, code, yaml, open } of walk(raw.split('\n'), frontmatterLineCount(raw))) {
+    const opened = open.at(-1)
+    if (!code && !yaml && opened?.line === index + 1 && item !== undefined && opened.column < item)
+      found.push(opened)
+    const content = fromColumn(text, open.at(-1)?.column ?? 0)
+    const marker = code || yaml ? undefined : ITEM_RE.exec(content)
+    if (marker)
+      item = marker[2] ? marker[1]!.length + marker[2].length + 1 : Infinity
+    else if (code || yaml || !text.trim() || HTML_COMMENT_RE.test(text) || BLOCK_OPEN_RE.test(text) || BLOCK_CLOSE_RE.test(text) || ATX_RE.test(text) || THEMATIC_BREAK_RE.test(text))
+      item = undefined
+  }
+  return found
 }
 
 /**
