@@ -81,8 +81,7 @@ const ratio = z.number().finite().min(0).max(1)
 export const CommentStatusSchema = z.enum(['open', 'resolved'])
 export const CommentFrameKindSchema = z.enum(['image', 'iframe'])
 
-export const CreateCommentThreadSchema = z.object({
-  versionId: z.number().int().min(1).max(MAX_PG_INT).optional(),
+const commentAnchorFields = {
   slideIndexH: z.number().int().min(0).max(MAX_SLIDE_INDEX),
   slideIndexV: z.number().int().min(0).max(MAX_SLIDE_INDEX).default(0),
   slideSlug: optionalAnchorText,
@@ -93,8 +92,18 @@ export const CreateCommentThreadSchema = z.object({
   frameLabel: optionalAnchorText,
   xRatio: ratio.nullable().optional(),
   yRatio: ratio.nullable().optional(),
-  body: commentBody,
-}).strict().superRefine((data, ctx) => {
+}
+
+interface AnchorValidationInput {
+  frameIndex?: number | null
+  frameKind?: 'image' | 'iframe' | null
+  frameSrc?: string | null
+  frameLabel?: string | null
+  xRatio?: number | null
+  yRatio?: number | null
+}
+
+function validateCommentAnchor(data: AnchorValidationInput, ctx: z.RefinementCtx) {
   const hasFrameIndex = data.frameIndex !== undefined && data.frameIndex !== null
   const hasFrameKind = data.frameKind !== undefined && data.frameKind !== null
   const hasFrameSrc = data.frameSrc !== undefined && data.frameSrc !== null
@@ -138,11 +147,36 @@ export const CreateCommentThreadSchema = z.object({
       message: 'Coordinates are not accepted on live iframe frames',
     })
   }
-})
+}
+
+export const CommentAnchorSchema = z.object(commentAnchorFields).strict().superRefine(validateCommentAnchor)
+
+export const CreateCommentThreadSchema = z.object({
+  versionId: z.number().int().min(1).max(MAX_PG_INT).optional(),
+  ...commentAnchorFields,
+  body: commentBody,
+}).strict().superRefine(validateCommentAnchor)
 
 export const UpdateCommentThreadSchema = z.object({
-  status: CommentStatusSchema,
-}).strict()
+  status: CommentStatusSchema.optional(),
+  anchor: CommentAnchorSchema.optional(),
+  versionId: z.number().int().min(1).max(MAX_PG_INT).optional(),
+}).strict().superRefine((data, ctx) => {
+  if (data.status === undefined && data.anchor === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['status'],
+      message: 'Provide status or anchor to update a comment thread',
+    })
+  }
+  if (data.versionId !== undefined && data.anchor === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['versionId'],
+      message: 'versionId requires anchor',
+    })
+  }
+})
 
 export const CommentReplySchema = z.object({
   body: commentBody,

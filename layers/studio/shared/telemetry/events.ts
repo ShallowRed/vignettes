@@ -50,6 +50,13 @@ export const STUDIO_EVENTS = {
   'layout-applied': LayoutAppliedSchema,
   'panel-opened': panelOpenedSchema(STUDIO_PANELS),
   'deck-exported': z.object({ format: z.enum(['pdf', 'pptx']) }).strict(),
+  'comment-posted': z.object({
+    kind: z.enum(['thread', 'reply']),
+    target: z.enum(['slide', 'image', 'iframe']),
+  }).strict(),
+  'comment-resolved': z.object({
+    status: z.enum(['resolved', 'open']),
+  }).strict(),
 } as const
 
 export type StudioEventName = keyof typeof STUDIO_EVENTS

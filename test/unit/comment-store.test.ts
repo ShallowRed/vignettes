@@ -223,6 +223,61 @@ describe.each(ADAPTERS)('comment store ($name)', (adapter) => {
     await db.stores.projects.purge('demos')
     expect(await store().listForDeck('offres')).toEqual([])
   })
+
+  it('moves a thread anchor across slide, frame and version, and returns null for unknown deck or thread', async () => {
+    const { v1, v2 } = await seedDeckWithVersions()
+    const created = await store().createThread(threadInput(v1, { xRatio: 0.2, yRatio: 0.3 }), 500)
+    expect(created.ok).toBe(true)
+    if (!created.ok)
+      return
+
+    const moved = await store().moveThread('offres', created.thread.id, {
+      versionId: v2,
+      versionNumber: 2,
+      slideIndexH: 1,
+      slideIndexV: 0,
+      slideSlug: 'details',
+      slideTitle: 'Détails',
+      frameIndex: null,
+      frameKind: null,
+      frameSrc: null,
+      frameLabel: null,
+      xRatio: 0.72,
+      yRatio: 0.44,
+      at: LATER,
+    })
+    expect(moved).toMatchObject({
+      id: created.thread.id,
+      versionId: v2,
+      versionNumber: 2,
+      slideIndexH: 1,
+      slideIndexV: 0,
+      slideSlug: 'details',
+      slideTitle: 'Détails',
+      frameIndex: null,
+      frameKind: null,
+      frameSrc: null,
+      frameLabel: null,
+      xRatio: 0.72,
+      yRatio: 0.44,
+    })
+    expect(moved?.messages).toHaveLength(1)
+    expect(await store().moveThread('autre', created.thread.id, {
+      versionId: v2,
+      versionNumber: 2,
+      slideIndexH: 0,
+      slideIndexV: 0,
+      slideSlug: null,
+      slideTitle: null,
+      frameIndex: null,
+      frameKind: null,
+      frameSrc: null,
+      frameLabel: null,
+      xRatio: 0.5,
+      yRatio: 0.5,
+      at: LATER,
+    })).toBeNull()
+  })
 })
 
 describe('copySqliteToPostgres for comments', () => {

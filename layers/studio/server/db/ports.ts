@@ -544,6 +544,22 @@ export interface CreateCommentThreadInput {
   at: Date
 }
 
+export interface MoveCommentThreadInput {
+  versionId: number
+  versionNumber: number
+  slideIndexH: number
+  slideIndexV: number
+  slideSlug: string | null
+  slideTitle: string | null
+  frameIndex: number | null
+  frameKind: CommentFrameKind | null
+  frameSrc: string | null
+  frameLabel: string | null
+  xRatio: number | null
+  yRatio: number | null
+  at: Date
+}
+
 export interface AddCommentMessageInput {
   body: string
   authorUserId: number
@@ -563,6 +579,7 @@ export interface CommentStore {
     resolvedBy: { userId: number, login: string } | null,
     at: Date,
   ) => Promise<StoredCommentThread | null>
+  moveThread: (slug: string, threadId: number, input: MoveCommentThreadInput) => Promise<StoredCommentThread | null>
   addMessage: (
     slug: string,
     threadId: number,

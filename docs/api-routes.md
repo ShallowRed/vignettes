@@ -60,7 +60,7 @@ Every comment route answers on both the studio origin and the deck origin (`__Ho
 |-------|--------|--------|
 | `GET /api/presentations/:slug/comments` | deck circle, a `read` token included | List comment threads of the published deck (`?status=open\|resolved\|all`, default `all`), with `currentVersionId`, `currentVersionNumber` and server-computed `canResolve`, `canEdit` and `canDelete` flags |
 | `POST /api/presentations/:slug/comments` | deck circle on a live published deck | Create a thread anchored to a published version (default current), slide and optional `StoryFrame` or point; refuses coordinates on an iframe frame and unsafe `frameSrc` values with 400, and answers 409 (`limit-reached`) at 500 threads |
-| `PATCH /api/presentations/:slug/comments/:id` | deck editor or thread author on a live published deck, a `write` token included | Set thread status to `open` or `resolved` |
+| `PATCH /api/presentations/:slug/comments/:id` | deck editor or thread author on a live published deck, a `write` token included (status only) | Set thread status (`open` or `resolved`), or reposition its anchor (`anchor`, optional `versionId`) from a browser session |
 | `POST /api/presentations/:slug/comments/:id/replies` | deck circle on a live published deck, a `write` token included | Append a reply to a thread; answers 409 (`limit-reached`) at 100 messages |
 | `PATCH /api/presentations/:slug/comments/:id/replies/:messageId` | message author on a live published deck | Edit a message body |
 | `DELETE /api/presentations/:slug/comments/:id/replies/:messageId` | message author or global `owner` on a live published deck | Delete a message; deleting the root message (`min(id)`) deletes the whole thread (`{ deleted: true, deletedThread }`) |

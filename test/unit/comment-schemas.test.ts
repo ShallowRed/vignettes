@@ -170,9 +170,25 @@ describe('comment schemas and input validation', () => {
   })
 
   describe('other schemas and route params', () => {
-    it('validates status updates, replies, edits and list query', () => {
+    it('validates status updates, anchor moves, replies, edits and list query', () => {
       expect(UpdateCommentThreadSchema.safeParse({ status: 'resolved' }).success).toBe(true)
       expect(UpdateCommentThreadSchema.safeParse({ status: 'closed' }).success).toBe(false)
+      expect(UpdateCommentThreadSchema.safeParse({}).success).toBe(false)
+      expect(UpdateCommentThreadSchema.safeParse({ versionId: 2 }).success).toBe(false)
+      expect(UpdateCommentThreadSchema.safeParse({
+        anchor: { slideIndexH: 1, slideIndexV: 0, frameIndex: 0, frameKind: 'image', frameSrc: VALID_MEDIA, xRatio: 0.4, yRatio: 0.6 },
+      }).success).toBe(true)
+      expect(UpdateCommentThreadSchema.safeParse({
+        status: 'open',
+        versionId: 2,
+        anchor: { slideIndexH: 1, slideIndexV: 0, xRatio: 0.25, yRatio: 0.75 },
+      }).success).toBe(true)
+      expect(UpdateCommentThreadSchema.safeParse({
+        anchor: { slideIndexH: 0, frameIndex: 0, frameKind: 'iframe', frameSrc: 'story:offres--creation', xRatio: 0.5, yRatio: 0.5 },
+      }).success).toBe(false)
+      expect(UpdateCommentThreadSchema.safeParse({
+        anchor: { slideIndexH: 0, frameIndex: 0, frameKind: 'image', frameSrc: 'javascript:alert(1)', xRatio: 0.5, yRatio: 0.5 },
+      }).success).toBe(false)
       expect(CommentReplySchema.safeParse({ body: 'Fait dans le commit abc.' }).success).toBe(true)
       expect(EditCommentMessageSchema.safeParse({ body: '' }).success).toBe(false)
       expect(CommentListQuerySchema.parse({})).toEqual({ status: 'all' })

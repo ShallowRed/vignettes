@@ -1,3 +1,4 @@
+import type { Ref } from 'vue'
 import type { Slide } from '../types/presentation.ts'
 import { getTextContent, slugify } from '@vignettes/core/slugify'
 import { computed } from 'vue'
@@ -40,5 +41,19 @@ export function useSlideIds(slides: Ref<Slide[]>) {
     return slideIdMap.value[sectionIndex]?.verticalIds?.[vIndex]
   }
 
-  return { slideIdMap, getVerticalId }
+  /**
+   * Own deduplicated slug of the slide at `(sectionIndex, vIndex)`:
+   * every slide of a vertical stack keeps its own slug, unlike `getVerticalId`
+   * which omits `v = 0` and moves its slug onto `v = 1`.
+   */
+  function ownSlideSlug(sectionIndex: number, vIndex = 0): string | undefined {
+    const entry = slideIdMap.value[sectionIndex]
+    if (!entry)
+      return undefined
+    if (entry.verticalIds)
+      return entry.verticalIds[vIndex]
+    return vIndex === 0 ? entry.sectionId : undefined
+  }
+
+  return { slideIdMap, getVerticalId, ownSlideSlug }
 }

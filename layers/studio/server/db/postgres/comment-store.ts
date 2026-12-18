@@ -108,6 +108,25 @@ export function createCommentStore(db: PostgresDb): CommentStore {
       return updated ? await hydrateThread(db, updated) : null
     },
 
+    async moveThread(slug, threadId, input) {
+      const [updated] = await db.update(commentThreads).set({
+        versionId: input.versionId,
+        versionNumber: input.versionNumber,
+        slideIndexH: input.slideIndexH,
+        slideIndexV: input.slideIndexV,
+        slideSlug: input.slideSlug,
+        slideTitle: input.slideTitle,
+        frameIndex: input.frameIndex,
+        frameKind: input.frameKind,
+        frameSrc: input.frameSrc,
+        frameLabel: input.frameLabel,
+        xRatio: input.xRatio,
+        yRatio: input.yRatio,
+        updatedAt: input.at,
+      }).where(and(eq(commentThreads.deckSlug, slug), eq(commentThreads.id, threadId))).returning()
+      return updated ? await hydrateThread(db, updated) : null
+    },
+
     async addMessage(slug, threadId, input, limit) {
       return db.transaction(async (tx) => {
         const [thread] = await tx.select({ id: commentThreads.id }).from(commentThreads).where(and(eq(commentThreads.deckSlug, slug), eq(commentThreads.id, threadId))).for('update')

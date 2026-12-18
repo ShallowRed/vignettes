@@ -58,10 +58,10 @@ export async function openEditor(page: Page, path: string) {
  * build has no route that signs an owner in, and a token opens no owner session:
  * the test seals the session cookie a sign-in of that account would set.
  */
-export async function signInAsOwner(page: Page) {
+export async function signInAsOwner(page: Page, baseUrl = `http://${SERVERS.first.host}`) {
   const { id, login } = CLI_ACCOUNTS.owner
   const session = { id: randomUUID(), createdAt: Date.now(), data: { user: { id, login }, activeAt: Date.now() } }
   const event = { context: { sessions: { 'nuxt-session': session } } } as unknown as Parameters<typeof sealSession>[0]
   const sealed = await sealSession(event, { name: 'nuxt-session', password: SESSION_PASSWORD })
-  await page.context().addCookies([{ name: 'nuxt-session', value: encodeURIComponent(sealed), url: `http://${SERVERS.first.host}` }])
+  await page.context().addCookies([{ name: 'nuxt-session', value: encodeURIComponent(sealed), url: baseUrl }])
 }
