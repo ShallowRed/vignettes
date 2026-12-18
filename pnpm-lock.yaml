@@ -75,6 +75,9 @@ catalogs:
     '@iconify/vue':
       specifier: ^5.0.0
       version: 5.0.0
+    '@lezer/common':
+      specifier: ^1.5.2
+      version: 1.5.2
     '@lezer/highlight':
       specifier: ^1.2.3
       version: 1.2.3
@@ -703,6 +706,9 @@ importers:
       '@iconify/vue':
         specifier: 'catalog:'
         version: 5.0.0(vue@3.5.46(typescript@7.0.2))
+      '@lezer/common':
+        specifier: 'catalog:'
+        version: 1.5.2
       '@lezer/highlight':
         specifier: 'catalog:'
         version: 1.2.3

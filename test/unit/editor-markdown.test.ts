@@ -1,3 +1,6 @@
+import { toggleComment } from '@codemirror/commands'
+import { EditorState } from '@codemirror/state'
+import { frontmatterLineCount } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
 import { deckLanguage } from '../../packages/editor/src/utils/editor-markdown'
 
@@ -8,7 +11,7 @@ function nodes(lines: string[]): string[] {
   const found: string[] = []
   parser.parse(text).iterate({
     enter: (node) => {
-      if (node.type.isTop)
+      if (node.type.isTop || node.name === 'Body')
         return
       found.push(`${node.name} ${text.slice(node.from, node.to).split('\n')[0]}`)
     },
@@ -80,5 +83,47 @@ describe('the markdown of the deck pane', () => {
 
   it('reads the dashes after a block without a head as a thematic break', () => {
     expect(nodes(['::Note', 'Texte', '::', '', '---'])).toContain('HorizontalRule ---')
+  })
+
+  /** The lines of the frontmatter that the pane reads, its `---` lines included; 0 without one. */
+  function frontmatterLines(text: string): number {
+    let lines = 0
+    parser.parse(text).iterate({
+      enter: (node) => {
+        if (node.name === 'Frontmatter')
+          lines = text.slice(0, node.to).split('\n').length
+      },
+    })
+    return lines
+  }
+
+  it.each([
+    ['a closed frontmatter', ['---', 'title: Cadres', 'syntax:', '  split: heading', '---', '', '# Cadres']],
+    ['a frontmatter left open', ['---', 'title: Cadres', '', '# Cadres']],
+    ['a frontmatter closed by a line that starts with three dashes', ['---', 'title: Cadres', '--- ', '# Cadres']],
+    ['a frontmatter without any line inside', ['---', '---', '# Cadres']],
+  ])('reads %s on the lines where the core reads it', (_case, lines) => {
+    const text = lines.join('\n')
+    expect(frontmatterLines(text)).toBe(frontmatterLineCount(text))
+    expect(nodes(lines)).toContain('ATXHeading1 # Cadres')
+  })
+
+  it('reads the keys of a closed frontmatter in YAML and its closing line as a separator, without a setext heading', () => {
+    const found = nodes(['---', 'title: Cadres', 'theme: dsfr', '---', '', 'Texte'])
+    expect(found.filter(node => /^(?:Frontmatter|Key|Setext)/.test(node))).toEqual([
+      'Frontmatter ---',
+      'FrontmatterEdge ---',
+      'Key title',
+      'Key theme',
+      'FrontmatterEdge ---',
+    ])
+    expect(found).toContain('Paragraph Texte')
+  })
+
+  it('comments a line of the frontmatter as YAML', () => {
+    const doc = '---\ntitle: Cadres\n---\n\nTexte'
+    let state = EditorState.create({ doc, selection: { anchor: 5 }, extensions: deckLanguage() })
+    toggleComment({ state, dispatch: transaction => state = transaction.state })
+    expect(state.doc.line(2).text).toBe('# title: Cadres')
   })
 })

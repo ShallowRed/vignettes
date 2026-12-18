@@ -298,9 +298,7 @@ const componentHighlight = ViewPlugin.fromClass(class {
 
 // ── YAML lines ──────────────────────────────────────────────────────────────
 
-// The lines of the frontmatter and of the YAML head of a block. Markdown reads a
-// frontmatter line followed by the closing `---` as a heading; the line mark
-// cancels that styling.
+// The lines of the frontmatter and of the YAML head of a block.
 const yamlLine = Decoration.mark({ class: 'cm-yaml-line' })
 const yamlKey = Decoration.mark({ class: 'cm-yaml-key' })
 const yamlString = Decoration.mark({ class: 'cm-yaml-string' })

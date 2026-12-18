@@ -126,12 +126,13 @@ test('the pane colors the names of the blocks and the keys of a YAML head, and d
   const line = (text: string) => page.locator('.cm-line').filter({ hasText: new RegExp(`^${text}$`) })
   await expect(line('::::Columns').locator('.cm-mdc-name')).toHaveText('::::Columns')
   await expect(line('alt: Ventes').locator('.cm-yaml-key')).toHaveText('alt')
-  // The first line of the deck is the `---` that opens the frontmatter; the last two are those of the head.
+  // The first two are the `---` of the frontmatter; the last two are those of the head.
   const dashes = line('---')
   await expect(dashes).toHaveCount(4)
   const separator = await dashes.first().locator('span').evaluate(node => getComputedStyle(node).color)
-  for (const index of [2, 3])
+  for (const index of [1, 2, 3])
     await expect(dashes.nth(index).locator('span')).toHaveCSS('color', separator)
+  await expect(dashes.nth(1).locator('span')).toHaveCSS('font-weight', '400')
 
   // The deck the other cases open stays as it was.
   for (let row = 0; row < typed.length; row++)

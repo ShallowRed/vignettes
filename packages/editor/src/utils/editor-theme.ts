@@ -68,7 +68,7 @@ function markdownHighlight(palette: Palette): Extension {
     { tag: tags.monospace, backgroundColor: palette.codeBackground, borderRadius: '3px' },
     { tag: tags.quote, color: palette.dimmed, fontStyle: 'italic' },
     { tag: tags.contentSeparator, color: palette.dimmed },
-    // Syntax marks (#, *, >, ```) and frontmatter fences recede behind the prose.
+    // Syntax marks (#, *, >, ```) recede behind the prose.
     { tag: [tags.processingInstruction, tags.meta, tags.punctuation], color: palette.dimmed },
     { tag: tags.comment, color: palette.dimmed, fontStyle: 'italic' },
     // Code blocks, in the colors of the frontmatter: keys, strings, literals.
@@ -161,7 +161,7 @@ function baseTheme(palette: Palette, dark: boolean): Extension {
     '.cm-completionInfo': { padding: '8px 10px', fontFamily: 'ui-sans-serif, system-ui, sans-serif', fontSize: '12.5px', maxWidth: '320px' },
     '.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: palette.selection, color: palette.heading },
     '.cm-completionDetail': { color: palette.dimmed, fontStyle: 'normal', marginLeft: '12px' },
-    '.cm-yaml-line, .cm-yaml-line *': { fontWeight: '400', color: palette.text },
+    '.cm-yaml-line, .cm-yaml-line *': { color: palette.text },
     '.cm-yaml-line .cm-yaml-key, .cm-yaml-line .cm-yaml-key *': { color: palette.accent },
     '.cm-yaml-line .cm-yaml-string, .cm-yaml-line .cm-yaml-string *': { color: palette.value },
     '.cm-yaml-line .cm-yaml-literal, .cm-yaml-line .cm-yaml-literal *': { color: palette.literal },
