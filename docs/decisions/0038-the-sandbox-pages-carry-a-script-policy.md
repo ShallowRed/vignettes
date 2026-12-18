@@ -18,7 +18,7 @@ Which scripts and requests may the pages of the sandbox run? They show, on the o
 
 ## Decision
 
-The pages of the sandbox, `/fr/bac-a-sable/**` and `/en/playground/**`, carry a content security policy in a meta element, which [Nuxt Security](https://nuxt-security.vercel.app/) writes from `routeRules` of `site/nuxt.config.ts` with the hashes of their inline scripts (`ssg.hashScripts`). `script-src` allows the files of the site, these hashes, those of the speaker view of Reveal, the compilation of WebAssembly and `'unsafe-eval'`; `connect-src` allows the site, the `blob:` addresses of the page and the host of Umami; `img-src` and `frame-src` are left out. The other pages of the site carry no policy, and every other function of Nuxt Security is off on the whole site.
+The pages of the sandbox, `/fr/bac-a-sable/**` and `/en/playground/**`, carry a content security policy in a meta element, which [Nuxt Security](https://nuxt-security.vercel.app/) writes from `routeRules` of `site/nuxt.config.ts` with the hashes of their inline scripts (`ssg.hashScripts`). `script-src` allows the files of the site, these hashes, those of the speaker view of Reveal, the compilation of WebAssembly and `'unsafe-eval'`; `connect-src` allows the site, the `blob:` addresses of the page and the host of Umami; `worker-src` allows the site and the `blob:` addresses; `base-uri` and `object-src` allow nothing; `img-src` and `frame-src` are left out. `SANDBOX_POLICY` of `site/nuxt.config.ts` holds the directives. The other pages of the site carry no policy, and every other function of Nuxt Security is off on the whole site.
 
 We use Nuxt Security for one thing: the meta element of a policy, and the hashes of the inline scripts of a generated page.
 
