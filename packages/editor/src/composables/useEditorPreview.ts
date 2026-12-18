@@ -223,14 +223,15 @@ export function useEditorPreview(options: EditorPreviewOptions) {
     })
   }
 
-  // The slide proportions, so the preview frame matches the deck. Before the first
-  // parse, the server render included, they come from the loaded text: its theme's
-  // Reveal settings, then its own `reveal:`.
+  // The size of a slide, so the preview frame and the thumbnails match the deck.
+  // Before the first parse, the server render included, it comes from the loaded
+  // text: its theme's Reveal settings, then its own `reveal:`.
   const loadedReveal = computed(() => themedReveal(splitFrontmatter(options.loadedText).data))
-  const previewRatio = computed(() => {
+  const previewSize = computed(() => {
     const reveal = (preview.value?.metadata?.reveal ?? loadedReveal.value) as { width?: number, height?: number }
-    return (reveal.width ?? DEFAULT_SLIDE_WIDTH) / (reveal.height ?? DEFAULT_SLIDE_HEIGHT)
+    return { width: reveal.width ?? DEFAULT_SLIDE_WIDTH, height: reveal.height ?? DEFAULT_SLIDE_HEIGHT }
   })
+  const previewRatio = computed(() => previewSize.value.width / previewSize.value.height)
 
   // ── Reparse ────────────────────────────────────────────────────────────────
   // The same parse path as the live routes guarantees fidelity.
@@ -307,6 +308,9 @@ export function useEditorPreview(options: EditorPreviewOptions) {
       deckProblems.value = checkDeck(text)
       frontmatterIssues.value = listedFrontmatterProblems(text, tWithKeys, staleThemes.value)
       if (data) {
+        // Metadata whose content is unchanged keep their object: what reads them draws again only when they change.
+        if (preview.value && JSON.stringify(preview.value.metadata) === JSON.stringify(data.metadata))
+          data.metadata = preview.value.metadata
         preview.value = data
         renderedText.value = source
         unknownMentions.value = componentMentions(text, unknownDeckComponents(data))
@@ -411,6 +415,7 @@ export function useEditorPreview(options: EditorPreviewOptions) {
     parserId,
     previewHasFocus,
     previewRatio,
+    previewSize,
     previewPending,
     previewParsed,
     previewIssues,

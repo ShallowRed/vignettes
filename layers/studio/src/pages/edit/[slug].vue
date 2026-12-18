@@ -204,6 +204,8 @@ const wrapLines = useBrowserPreference('editor_wrap_lines', true)
 
 // The outline of the slides beside the source, kept open or closed per browser.
 const outlineOpen = useBrowserPreference('editor_outline', false)
+// The outline shows its slides as thumbnails or as titles, kept per browser.
+const outlineThumbnails = useBrowserPreference('editor_outline_thumbnails', false)
 
 // The fragments of the preview step by step, or the slide in its final state.
 const fragmentSteps = useBrowserPreference('editor_fragment_steps', false)
@@ -326,6 +328,7 @@ async function onMetaSaved() {
       v-model="raw"
       v-model:wrap="wrapLines"
       v-model:outline="outlineOpen"
+      v-model:outline-thumbnails="outlineThumbnails"
       v-model:fragment-steps="fragmentSteps"
       :document-sync="collabEnabled ? 'extension' : 'model'"
       :host-keys="hostKeys"

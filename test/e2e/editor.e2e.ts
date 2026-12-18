@@ -362,6 +362,51 @@ test('a click and F2 on a row of the outline reach its slide after a text typed 
   await expect(page.getByRole('textbox', { name: 'Title of the slide' })).toHaveValue('Trois')
 })
 
+test('the outline shows its slides as thumbnails that follow the text, and keeps the choice after a reload', async ({ page }) => {
+  await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\nIntro.\n\n---\n\n## Deux\n\n---\n\n## Trois\n')
+  await page.getByRole('button', { name: 'Outline' }).click()
+  await page.getByRole('button', { name: 'Show thumbnails' }).click()
+  const thumbnail = (title: string) => page.getByLabel(`Slide ${title}`, { exact: true }).locator('.outline-thumbnail')
+  await expect(thumbnail('2: Deux')).toContainText('Deux')
+  await expect(thumbnail('3: Trois')).toContainText('Trois')
+
+  await page.locator('.cm-line', { hasText: '## Deux' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' et demi')
+  await expect(thumbnail('2: Deux et demi')).toContainText('Deux et demi')
+  // The copies of the slides leave the ids of the preview to the preview.
+  await expect(page.locator('.outline-thumbnail [id]')).toHaveCount(0)
+
+  await page.reload()
+  await expect(thumbnail('3: Trois')).toContainText('Trois')
+  await page.getByRole('button', { name: 'Show titles' }).click()
+  await expect(page.locator('.outline-thumbnail')).toHaveCount(0)
+  await expect(page.getByLabel('Slide 3: Trois', { exact: true })).toBeVisible()
+})
+
+// A row whose place changes is a new row of the list: it draws its thumbnail too.
+test('a slide that moves under the one before it keeps a thumbnail in the outline', async ({ page }) => {
+  await openNewDeck(page, '---\ntitle: Solo\nsyntax:\n  split: heading\n---\n\n# Solo\n\n## Deux\n\nTexte.\n\n## Trois\n\nFin.\n')
+  await page.getByRole('button', { name: 'Outline' }).click()
+  await page.getByRole('button', { name: 'Show thumbnails' }).click()
+  await expect(page.locator('[data-row="2.0"] .outline-thumbnail')).toContainText('Trois')
+
+  await page.locator('.cm-line', { hasText: '## Trois' }).click()
+  await page.keyboard.press('Home')
+  await page.keyboard.type('#')
+  await expect(page.locator('[data-row="1.1"] .outline-thumbnail')).toContainText('Trois')
+})
+
+test('the first slide written in an empty deck draws its thumbnail in the outline', async ({ page }) => {
+  await openNewDeck(page, '---\ntitle: Vide\n---\n\n')
+  await page.getByRole('button', { name: 'Outline' }).click()
+  await page.getByRole('button', { name: 'Show thumbnails' }).click()
+  await page.locator('.cm-content').click()
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.type('# Premier')
+  await expect(page.locator('[data-row="0.0"] .outline-thumbnail')).toContainText('Premier')
+})
+
 for (const [mode, query, text] of [['shared', '', 'Capture a snapshot of the draft'], ['solo', '?solo', 'Save the draft and capture a snapshot']]) {
   test(`in the ${mode} mode, the help gives what Mod-s does`, async ({ page }) => {
     await openEditor(page, `/edit/ecrans${query}`)
