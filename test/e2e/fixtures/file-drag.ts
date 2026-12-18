@@ -15,3 +15,19 @@ export async function dragFile(page: Page, target: Locator, file: string) {
   await devtools.send('Input.dispatchDragEvent', { type: 'dragOver', ...at })
   return { drop: () => devtools.send('Input.dispatchDragEvent', { type: 'drop', ...at }) }
 }
+
+/**
+ * Keeps, for each event of a file dragged over the page from now on, whether
+ * the page handled it, which keeps the file from the browser (see `dragFile`).
+ * The browser sends several while the file stays in place.
+ */
+export async function recordDrags(page: Page): Promise<() => Promise<boolean[]>> {
+  await page.evaluate(() => {
+    const handledDrags: boolean[] = []
+    Object.assign(globalThis, { handledDrags })
+    // Caught before the listeners of the page, which may stop it, and read once
+    // it has reached them.
+    addEventListener('dragover', event => setTimeout(() => handledDrags.push(event.defaultPrevented)), true)
+  })
+  return () => page.evaluate(() => (globalThis as unknown as { handledDrags: boolean[] }).handledDrags)
+}
