@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { deflateRawSync } from 'node:zlib'
 import { readDeckArchive, writeDeckArchive } from '@vignettes/archive'
-import { deckArchiveEntries, MAX_ARCHIVE_BYTES } from '@vignettes/core/deck'
+import { deckArchiveEntries, isArchiveFileName, MAX_ARCHIVE_BYTES } from '@vignettes/core/deck'
 import { mediaName } from '@vignettes/core/media'
 import { describe, expect, it } from 'vitest'
 
@@ -61,6 +61,10 @@ function handZip(entries: readonly HandEntry[]): Uint8Array {
   end.writeUInt32LE(offset, 16)
   return new Uint8Array(Buffer.concat([...parts, directory, end]))
 }
+
+it('recognizes the file of an archive by its extension, whatever its case', () => {
+  expect(['bilan.zip', 'BILAN.ZIP', 'bilan.md', 'bilan.zip.md'].map(isArchiveFileName)).toEqual([true, true, false, false])
+})
 
 describe('the archive of a deck written then read', () => {
   it('gives back the text of the archive, its description and its images', async () => {
