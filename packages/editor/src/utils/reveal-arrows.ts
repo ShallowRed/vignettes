@@ -1,10 +1,15 @@
 import type { RevealApi } from 'reveal.js'
 
-// Reveal names its arrows in English.
-const ARROW_LABELS = { left: 'previous', right: 'next', up: 'up', down: 'down' } as const
+/** The key of the message that names each arrow of a Reveal deck, whose own labels are in English. */
+export const REVEAL_ARROW_KEYS = {
+  left: 'editor.preview.arrows.previous',
+  right: 'editor.preview.arrows.next',
+  up: 'editor.preview.arrows.up',
+  down: 'editor.preview.arrows.down',
+} as const
 
 /** Names the arrows of a Reveal deck in the language of the interface. */
 export function labelRevealArrows(reveal: RevealApi, t: (key: string) => string) {
-  for (const [direction, label] of Object.entries(ARROW_LABELS))
-    reveal.getRevealElement()?.querySelector(`.controls .navigate-${direction}`)?.setAttribute('aria-label', t(`auth.viewer.controls.${label}`))
+  for (const [direction, key] of Object.entries(REVEAL_ARROW_KEYS))
+    reveal.getRevealElement()?.querySelector(`.controls .navigate-${direction}`)?.setAttribute('aria-label', t(key))
 }

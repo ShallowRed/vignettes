@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
 import { describe, expect, it } from 'vitest'
+import { REVEAL_ARROW_KEYS } from '../../packages/editor/src/utils/reveal-arrows.ts'
 import { SANDBOX_FILE_PROBLEMS } from '../../site/app/composables/useSandboxArchive.ts'
 
 const LOCALES_DIR = join(import.meta.dirname, '../../layers/studio/i18n/locales')
@@ -39,16 +40,17 @@ describe('the messages of the editor', () => {
     expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([])
   })
 
-  // The keys written whole in the sources of the editor, and the families it
-  // builds at runtime that this test names; the end-to-end tests of the editor
-  // report the other keys built at runtime that a locale lacks.
+  // The keys written whole in the calls of the sources of the editor, and the
+  // keys of the arrows of a Reveal deck, which the editor holds in a table; the
+  // end-to-end tests of the editor report the keys built at runtime that a
+  // locale lacks.
   const src = join(EDITOR_DIR, 'src')
   const sources = (readdirSync(src, { recursive: true }) as string[])
     .filter(file => /\.(?:ts|vue)$/.test(file))
     .map(file => readFileSync(join(src, file), 'utf8'))
   const written = sources.flatMap(source => [...source.matchAll(/(?:(?<![\w$])\$?t\(|labelKey: |descriptionKey: )'([a-z][\w.]*)'/gi)].map(match => match[1]!))
-  const families = ['previous', 'next', 'up', 'down'].map(direction => `auth.viewer.controls.${direction}`)
-  const used = [...new Set([...written, ...families])].sort()
+  const revealArrowKeys = Object.values(REVEAL_ARROW_KEYS)
+  const used = [...new Set([...written, ...revealArrowKeys])].sort()
 
   it('finds the keys the editor writes', () => {
     expect(used.length).toBeGreaterThan(100)

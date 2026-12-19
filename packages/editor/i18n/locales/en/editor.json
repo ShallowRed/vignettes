@@ -8,6 +8,12 @@
     "preview": {
       "pane": "Preview",
       "controls": "Preview controls",
+      "arrows": {
+        "previous": "Previous slide",
+        "next": "Next slide",
+        "up": "Slide above",
+        "down": "Slide below"
+      },
       "placeholder": "Write a title after a # to see the first slide.",
       "fragmentSteps": "Show the items one by one",
       "fragmentStepsActive": "Items one by one: the preview shows the items up to the one under the cursor",
@@ -362,16 +368,6 @@
         "leisure": "Leisure",
         "map": "Maps",
         "system": "System"
-      }
-    }
-  },
-  "auth": {
-    "viewer": {
-      "controls": {
-        "previous": "Previous slide",
-        "next": "Next slide",
-        "up": "Slide above",
-        "down": "Slide below"
       }
     }
   }

@@ -8,7 +8,7 @@ import { DECKS, openEditor, signInAsEditor, STUDIO } from './fixtures/servers.ts
 
 // The plugin `missing-messages.client.ts` of the editor writes each key a locale
 // lacks once the page carries its flag; a key of the messages of the editor fails the test.
-const EDITOR_MESSAGE_MISSING = /^\[i18n\] missing \S+ (?:editor|reference|auth\.viewer\.controls)\./
+const EDITOR_MESSAGE_MISSING = /^\[i18n\] missing \S+ (?:editor|reference)\./
 let missingMessages: string[] = []
 
 test.beforeEach(async ({ context }) => {
