@@ -2,7 +2,7 @@ import type { MDCElement, MDCNode, MDCRoot } from '@nuxtjs/mdc'
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
 import { registerDeckComponents, resetDeckComponents } from '@vignettes/core/deck'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { keepKnownComponents, safeNodes, unknownComponents } from '../../packages/nuxt/src/runtime/utils/slide-rendering.ts'
+import { keepKnownComponents, safeNodes, unknownComponents, withoutHeadingId } from '../../packages/nuxt/src/runtime/utils/slide-rendering.ts'
 
 function el(tag: string, children: MDCNode[] = [], props: Record<string, unknown> = {}): MDCElement {
   return { type: 'element', tag, props, children }
@@ -104,5 +104,13 @@ describe('safeNodes, an object attribute', () => {
 
   it('leaves out an object given to a text attribute, and a text given to an object attribute', async () => {
     expect(await demoProps('::Demo\n---\nalt: { a: 1 }\nmarks: barX\n---\n::')).toEqual({})
+  })
+})
+
+describe('withoutHeadingId', () => {
+  it('leaves out the id of the heading and keeps its text', () => {
+    const header = { type: 'root', children: [{ type: 'element', tag: 'h2', props: { id: 'pile-verticale' }, children: [{ type: 'text', value: 'Pile verticale' }] }] }
+    const slide = withoutHeadingId({ header, body: { type: 'root', children: [] } })
+    expect(slide.header).toEqual({ type: 'root', children: [{ type: 'element', tag: 'h2', props: {}, children: [{ type: 'text', value: 'Pile verticale' }] }] })
   })
 })

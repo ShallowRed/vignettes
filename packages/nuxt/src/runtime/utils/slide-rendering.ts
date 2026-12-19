@@ -217,6 +217,19 @@ function uniqueKeys(slides: readonly Slide[], fallback: (index: number) => strin
 }
 
 /**
+ * The slide without the id that MDC gives its heading. Reveal opens the slide
+ * that holds the first element with the id of the address.
+ */
+export function withoutHeadingId(slide: Slide): Slide {
+  const header = slide.header as MDCRoot | undefined
+  const [heading, ...rest] = header?.children ?? []
+  if (!header || heading?.type !== 'element' || !heading.props?.id)
+    return slide
+  const { id: _id, ...props } = heading.props
+  return { ...slide, header: { ...header, children: [{ ...heading, props }, ...rest] } }
+}
+
+/**
  * The keys of the sections and of their vertical slides: a slide keeps its
  * components while its source text stays the same, and the second slide with
  * the same text takes the next key. Two slides of the same text share one

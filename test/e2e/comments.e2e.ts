@@ -332,6 +332,8 @@ test('pins on slide, contain/cover images, vertical stack, overview, lightbox, s
 
   await page.goto(`/slides/${slug}#/2/1`)
   await expect(page.locator('.reveal.ready')).toHaveCount(1)
+  // Reveal writes the id of the slide in the address, which the reload reads.
+  await expect(page).toHaveURL(/#\/pile-verticale$/)
   await page.reload()
   await expect(page.locator('.reveal.ready')).toHaveCount(1)
   await page.locator('.deck-controls').hover()
