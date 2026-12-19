@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { deflateRawSync } from 'node:zlib'
 import { readDeckArchive, writeDeckArchive } from '@vignettes/archive'
-import { deckArchiveEntries, MAX_ARCHIVE_BYTES } from '@vignettes/core/deck'
+import { deckArchiveEntries, isArchiveFileName, MAX_ARCHIVE_BYTES } from '@vignettes/core/deck'
 import { mediaName } from '@vignettes/core/media'
 import { describe, expect, it } from 'vitest'
 
@@ -62,6 +62,10 @@ function handZip(entries: readonly HandEntry[]): Uint8Array {
   return new Uint8Array(Buffer.concat([...parts, directory, end]))
 }
 
+it('recognizes the file of an archive by its extension, whatever its case', () => {
+  expect(['bilan.zip', 'BILAN.ZIP', 'bilan.md', 'bilan.zip.md'].map(isArchiveFileName)).toEqual([true, true, false, false])
+})
+
 describe('the archive of a deck written then read', () => {
   it('gives back the text of the archive, its description and its images', async () => {
     const png = await mediaName(PNG, 'image/png')
@@ -77,6 +81,14 @@ describe('the archive of a deck written then read', () => {
     expect(writeDeckArchive(entries)).toEqual(bytes)
     // The date of the first local header: 1 January 1980, 00:00.
     expect([...bytes.subarray(10, 14)]).toEqual([0, 0, 33, 0])
+  })
+
+  it('gives back each image of a deck of two images with its own bytes', async () => {
+    const other = new Uint8Array([...PNG.subarray(0, 8), 4, 5, 6])
+    const images = await Promise.all([PNG, other].map(async data => ({ name: await mediaName(data, 'image/png'), data })))
+    const raw = `# Bilan\n\n${images.map(({ name }) => `![a](/media/${name})`).join('\n\n')}\n`
+    const read = await readDeckArchive(writeDeckArchive(deckArchiveEntries({ slug: 'bilan', raw, images })))
+    expect(read).toMatchObject({ entries: expect.arrayContaining(images.map(({ name, data }) => ({ path: `media/${name}`, data }))) })
   })
 
   it('reads a hand-written archive under one root folder, with the files of the Finder', async () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PresentationListItem } from '#shared/presentations'
+import type { DuplicateDeckInput, PresentationListItem } from '#shared/presentations'
 import { useMutation } from '@pinia/colada'
 import { isDeckSlug, slugifyDeck } from '@vignettes/core/deck'
 import { deckApi } from '../api'
@@ -27,7 +27,7 @@ const { invalidatePresentations } = useCatalogCache()
 
 // The slug the server refused as taken.
 const takenSlug = ref('')
-const { state, errorMessage, runIfValid, onReset } = useFormModal(
+const { state, errorMessage, runIfValid, onReset, openSinceSent } = useFormModal(
   open,
   () => ({ title: props.item.title, slug: '', variantLabel: '', sourceVariantLabel: props.item.variantLabel ?? '' }),
 )
@@ -63,29 +63,28 @@ function close() {
 }
 
 const { track } = useStudioEvent()
+// The mutation receives the copy it sends: the window may close and open
+// again on another form before the server answers.
 const { mutate: runCopy, isLoading: pending } = useMutation({
-  mutation: () => deckApi.duplicate($fetch, props.item.slug, {
-    slug: state.slug,
-    mode: props.mode,
-    title: state.title.trim(),
-    ...(isVariant.value && state.variantLabel.trim() ? { variantLabel: state.variantLabel.trim() } : {}),
-    ...(askSourceLabel.value && state.sourceVariantLabel.trim() ? { sourceVariantLabel: state.sourceVariantLabel.trim() } : {}),
-  }),
-  async onSuccess() {
-    track('deck-created', { source: 'duplicate', mode: props.mode })
-    open.value = false
+  mutation: (copy: DuplicateDeckInput) => deckApi.duplicate($fetch, props.item.slug, copy),
+  async onSuccess(_data, { title, slug, mode }) {
+    track('deck-created', { source: 'duplicate', mode })
     toast.add({
-      title: isVariant.value ? t('deck.duplicate.variantCreated') : t('deck.duplicate.editionCreated'),
-      description: state.title.trim(),
+      title: mode === 'variant' ? t('deck.duplicate.variantCreated') : t('deck.duplicate.editionCreated'),
+      description: title,
       icon: 'i-lucide-copy-plus',
       color: 'success',
     })
     await invalidatePresentations()
-    await navigateTo(`/edit/${state.slug}`)
+    // The editor opens if the window stayed open since the form was sent.
+    if (!openSinceSent())
+      return
+    open.value = false
+    await navigateTo(`/edit/${slug}`)
   },
-  onError(e: any) {
+  onError(e: any, copy) {
     if (e?.statusCode === 409) {
-      takenSlug.value = state.slug
+      takenSlug.value = copy.slug
       return
     }
     errorMessage.value = requestErrorMessage(e, t('deck.duplicate.failed'))
@@ -111,7 +110,13 @@ const blockedReason = computed(() => {
 })
 
 function submit() {
-  runIfValid(!blockedReason.value && !pending.value, runCopy)
+  runIfValid(!blockedReason.value && !pending.value, () => runCopy({
+    slug: state.slug,
+    mode: props.mode,
+    title: state.title.trim(),
+    ...(isVariant.value && state.variantLabel.trim() ? { variantLabel: state.variantLabel.trim() } : {}),
+    ...(askSourceLabel.value && state.sourceVariantLabel.trim() ? { sourceVariantLabel: state.sourceVariantLabel.trim() } : {}),
+  }))
 }
 </script>
 

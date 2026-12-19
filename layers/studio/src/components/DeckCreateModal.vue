@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { CreateDeckInput } from '#shared/presentations'
 import type { Project } from '#shared/projects'
 import type { ArchiveProblem, DeckFileIssue } from '@vignettes/core/deck'
 import type { ArchiveImport, ImageNotSent } from '../composables/useDeckArchiveImport'
 import { folderChoices } from '#shared/projects'
 import { useMutation, useQuery } from '@pinia/colada'
-import { isArchiveProblem, isDeckSlug, onlyTitleMissing, readDeckFile, slugifyDeck } from '@vignettes/core/deck'
+import { isArchiveFileName, isArchiveProblem, isDeckSlug, onlyTitleMissing, readDeckFile, slugifyDeck } from '@vignettes/core/deck'
 import { getDefaultTheme, knownThemes } from '@vignettes/core/theme'
 import { archiveRefusal } from '@vignettes/editor/archive-refusal'
 import { deckApi } from '../api'
@@ -50,12 +51,13 @@ const archive = ref<ArchiveImport | null>(null)
 const archiveProblem = ref<ArchiveProblem | null>(null)
 // The deck created from an archive, while some of its images are not sent.
 const createdSlug = ref('')
+const createdTitle = ref('')
 const notSent = ref<ImageNotSent[]>([])
 const sending = ref(false)
 // The slug the server refused as taken, shown on its field until it changes.
 const takenSlug = ref('')
 
-const { state, errorMessage, runIfValid, onReset } = useFormModal(
+const { state, errorMessage, runIfValid, onReset, openSinceSent } = useFormModal(
   open,
   () => ({ start: templates.value?.[0] ?? '', title: '', slug: '', project: props.defaultProject ?? NONE, theme: getDefaultTheme() }),
 )
@@ -63,6 +65,8 @@ onReset(() => {
   file.value = null
   takenSlug.value = ''
   createdSlug.value = ''
+  createdTitle.value = ''
+  sending.value = false
   notSent.value = []
 })
 
@@ -73,6 +77,8 @@ watch(templates, (ids) => {
 })
 
 const fromFile = computed(() => state.start === FILE)
+// The archive of the chosen file, while the file is the starting point.
+const startArchive = computed(() => fromFile.value ? archive.value : null)
 // A file whose frontmatter lacks the title alone takes the title typed here.
 const fileTitleMissing = computed(() => onlyTitleMissing(fileIssues.value))
 const title = computed(() => (fromFile.value && !fileTitleMissing.value ? fileTitle.value : state.title).trim())
@@ -100,7 +106,7 @@ watch(file, async (chosen) => {
   archiveProblem.value = null
   if (!chosen)
     return
-  if (/\.zip$/i.test(chosen.name)) {
+  if (isArchiveFileName(chosen.name)) {
     const read = await archiveImport.read(chosen)
     if (file.value !== chosen)
       return
@@ -162,21 +168,29 @@ function close() {
 const project = computed(() => state.project !== NONE ? { project: state.project } : {})
 
 const { track } = useStudioEvent()
+/** What the form sent: the deck to create, its title, where it starts from, and the images of its archive. */
+interface SentDeck {
+  body: CreateDeckInput
+  title: string
+  source: 'archive' | 'file' | 'template'
+  images: ImageNotSent['image'][]
+}
+
+// The mutation receives the deck it sends: the window may close and open
+// again on another form before the server answers.
 const { mutate: runCreate, isLoading: pending } = useMutation({
-  mutation: () => deckApi.create($fetch, fromFile.value
-    ? { slug: state.slug, raw: fileRaw.value, ...(fileTitleMissing.value ? { title: title.value } : {}), ...project.value }
-    : { slug: state.slug, title: title.value, template: state.start, ...project.value, ...(state.theme ? { theme: state.theme } : {}) }),
-  async onSuccess() {
-    track('deck-created', { source: archive.value ? 'archive' : fromFile.value ? 'file' : 'template' })
+  mutation: (sent: SentDeck) => deckApi.create($fetch, sent.body),
+  async onSuccess(_data, sent) {
+    track('deck-created', { source: sent.source })
     await invalidatePresentations()
-    if (archive.value?.images.length)
-      await sendImages(state.slug, archive.value.images)
+    if (sent.images.length)
+      await sendImages(sent.body.slug, sent.images, sent.title)
     else
-      await openCreated(state.slug)
+      await openCreated(sent.body.slug, sent.title)
   },
-  onError(e: any) {
+  onError(e: any, sent) {
     if (e?.statusCode === 409) {
-      takenSlug.value = state.slug
+      takenSlug.value = sent.body.slug
       return
     }
     const issues = e?.data?.data?.issues as DeckFileIssue[] | undefined
@@ -186,15 +200,18 @@ const { mutate: runCreate, isLoading: pending } = useMutation({
   },
 })
 
-async function openCreated(slug: string) {
+// The deck exists. The editor opens if the window stayed open since the form was sent.
+async function openCreated(slug: string, title: string) {
+  toast.add({ title: t('catalog.deckCreate.created'), description: title, icon: 'i-lucide-file-plus-2', color: 'success' })
+  if (!openSinceSent())
+    return
   open.value = false
-  toast.add({ title: t('catalog.deckCreate.created'), description: title.value, icon: 'i-lucide-file-plus-2', color: 'success' })
   await navigateTo(`/edit/${slug}`)
 }
 
 // The images of an archive go once its deck exists; the window stays open on
 // those the instance did not store, which can be sent again.
-async function sendImages(slug: string, images: ImageNotSent['image'][]) {
+async function sendImages(slug: string, images: ImageNotSent['image'][], title: string) {
   sending.value = true
   let failed: ImageNotSent[]
   try {
@@ -203,9 +220,10 @@ async function sendImages(slug: string, images: ImageNotSent['image'][]) {
   finally {
     sending.value = false
   }
-  if (!failed.length)
-    return openCreated(slug)
+  if (!failed.length || !openSinceSent())
+    return openCreated(slug, title)
   createdSlug.value = slug
+  createdTitle.value = title
   notSent.value = failed
 }
 
@@ -237,7 +255,14 @@ const blockedReason = computed(() => {
 })
 
 function submit() {
-  runIfValid(!blockedReason.value && !pending.value, runCreate)
+  runIfValid(!blockedReason.value && !pending.value, () => runCreate({
+    body: fromFile.value
+      ? { slug: state.slug, raw: fileRaw.value, ...(fileTitleMissing.value ? { title: title.value } : {}), ...project.value }
+      : { slug: state.slug, title: title.value, template: state.start, ...project.value, ...(state.theme ? { theme: state.theme } : {}) },
+    title: title.value,
+    source: startArchive.value ? 'archive' : fromFile.value ? 'file' : 'template',
+    images: startArchive.value?.images ?? [],
+  }))
 }
 </script>
 
@@ -381,13 +406,13 @@ function submit() {
           color="neutral"
           variant="ghost"
           :disabled="sending"
-          @click="openCreated(createdSlug)"
+          @click="openCreated(createdSlug, createdTitle)"
         />
         <UButton
           :label="t('catalog.deckCreate.archive.sendAgain')"
           icon="i-lucide-refresh-cw"
           :loading="sending"
-          @click="sendImages(createdSlug, notSent.map(item => item.image))"
+          @click="sendImages(createdSlug, notSent.map(item => item.image), createdTitle)"
         />
       </div>
       <FormModalFooter

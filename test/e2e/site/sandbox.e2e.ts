@@ -10,7 +10,7 @@ import { deckArchiveEntries } from '@vignettes/core/deck'
 import { pictogramNames } from '@vignettes/core/deck-assets'
 import { SPEAKER_VIEW_SCRIPT_HASHES } from '@vignettes/core/render'
 import { DECK_HIGHLIGHT } from '@vignettes/nuxt/build/highlight'
-import { dragFile } from '../fixtures/file-drag.ts'
+import { dragFile, recordDrags } from '../fixtures/file-drag.ts'
 import { slideDisplays, slideStyles } from '../fixtures/slide-styles.ts'
 import { interceptPageViews, umamiOfBuild } from './umami.ts'
 
@@ -405,6 +405,7 @@ test('a file dropped outside the text leaves the page in place, and an image dro
   await expect(slide(page)).toContainText('Deuxième')
   await page.evaluate(() => Object.assign(globalThis, { stayed: true }))
   const kept = await storedDeck(page)
+  const drags = await recordDrags(page)
   for (const [zone, file] of [
     [page.getByRole('heading', { name: 'Bac à sable' }), image],
     [page.getByRole('button', { name: 'Mise en page' }), image],
@@ -416,8 +417,8 @@ test('a file dropped outside the text leaves the page in place, and an image dro
   await page.getByRole('button', { name: 'Aide', exact: true }).click()
   await (await dragFile(page, page.getByRole('dialog', { name: 'Aide' }), image)).drop()
   await page.keyboard.press('Escape')
-  await page.waitForTimeout(500)
-  // Chromium opens in another tab a file that the page leaves to it; other browsers replace the page.
+  await expect.poll(async () => (await drags()).length).toBeGreaterThanOrEqual(6)
+  expect(await drags()).not.toContain(false)
   expect([await page.evaluate(() => 'stayed' in globalThis), page.context().pages().length]).toEqual([true, 1])
   expect(await storedDeck(page)).toBe(kept)
 
@@ -477,8 +478,10 @@ test('a file dropped while the editor loads leaves the page in place', async ({ 
     Object.defineProperty(navigator, 'locks', { value: { request: () => new Promise(() => {}) } })
   })
   await page.goto(FRENCH, { waitUntil: 'networkidle' })
+  const drags = await recordDrags(page)
   await (await dragFile(page, page.getByRole('status'), fileURLToPath(new URL('../../../README.md', import.meta.url)))).drop()
-  await page.waitForTimeout(500)
+  await expect.poll(async () => (await drags()).length).toBeGreaterThanOrEqual(1)
+  expect(await drags()).not.toContain(false)
   expect(page.context().pages()).toHaveLength(1)
 })
 
@@ -526,6 +529,7 @@ test('the first image asks the browser once to keep the data of the site', async
 })
 
 test('an image taken out of the text comes back with Mod-z, and « Recommencer » deletes it', async ({ page }) => {
+  await page.clock.install()
   await openSandbox(page, { deck: '# Un\n\nPremier\n' })
   await page.locator('.cm-line', { hasText: 'Premier' }).click()
   await page.keyboard.press('End')
@@ -533,7 +537,7 @@ test('an image taken out of the text comes back with Mod-z, and « Recommencer �
   await drawn(page, 'blob')
   await source(page).click()
   // The history joins the changes made within half a second.
-  await page.waitForTimeout(600)
+  await page.clock.fastForward(600)
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.press('Backspace')
   await expect.poll(() => storedDeck(page)).toBe('')
@@ -643,6 +647,7 @@ test('an image being added when another tab takes the writing stays out of the t
 })
 
 test('a text the browser refused stays on screen when another tab writes, and Mod-z brings it back after this tab takes over', async ({ context }) => {
+  await context.clock.install()
   const { first, second } = await openTwoTabs(context)
   await first.evaluate(() => {
     const kept = Storage.prototype.setItem
@@ -658,7 +663,7 @@ test('a text the browser refused stays on screen when another tab writes, and Mo
   await typeAtEnd(second, 'Du second onglet.')
   await expect(first.locator('.cm-line').last()).toHaveText('X')
   // The history joins the changes made within half a second.
-  await first.waitForTimeout(600)
+  await context.clock.fastForward(600)
   await second.close()
   await expect(refused).toBeVisible()
 
@@ -751,6 +756,7 @@ test('the archive downloaded before « Recommencer » puts the deck back with it
 })
 
 test('a file opens at once in the place of an untouched example, and after a confirmation once something of the person is there', async ({ page }) => {
+  await page.clock.install()
   const restart = async () => {
     await menu(page).click()
     const entry = page.getByRole('menuitem', { name: 'Recommencer' })
@@ -785,7 +791,7 @@ test('a file opens at once in the place of an untouched example, and after a con
 
   // An image of the person stays for an undo when the text is the example again.
   // The history joins the changes made within half a second.
-  await page.waitForTimeout(600)
+  await page.clock.fastForward(600)
   await chooseImages(page, PNG)
   await expect.poll(() => storedDeck(page)).toContain(PNG_SOURCE)
   await source(page).click()
@@ -1269,6 +1275,7 @@ test('a text the browser refused to keep is told in the presentation, and not pr
   // The print view of an address kept, or opened by hand.
   await presentation.goto(`${PRESENTER}?print-pdf`)
   await expect(presentation.getByText('Le fichier contiendrait un texte plus ancien')).toBeVisible()
+  // No state of the page says that the print dialog will not open: the test gives it a second.
   await presentation.waitForTimeout(1000)
   expect([await printed(presentation), files]).toEqual([false, []])
   await presentation.getByRole('link', { name: 'Revenir à la présentation' }).click()
@@ -1509,12 +1516,14 @@ flowchart LR
 ` })
   await page.locator('.cm-line', { hasText: '<audio' }).click()
   await expect(slide(page).locator('video')).toHaveCount(2)
+  // No state of the page says that the slide asks for no more files: the test gives it a second.
   await page.waitForTimeout(1000)
   await openSandbox(page, { path: `${PRESENTER}#/1` })
   await expect(slide(page).locator('audio')).toHaveAttribute('src', 'blob:absent/salamandre.mp3')
   await page.keyboard.press('ArrowRight')
   await expect(slide(page).locator('.mermaid-container svg')).toContainText('Un plan')
   await page.keyboard.press('ArrowRight')
+  // The same second for the files of the last slide.
   await page.waitForTimeout(1000)
   expect(asked).toEqual([])
 })

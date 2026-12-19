@@ -9,11 +9,15 @@ import type { Ref } from 'vue'
  * `initial` is called on each open, so a modal that edits an entity can read the
  * current props there. The callbacks given to `onReset` run after the reset, for
  * any extra per-open bookkeeping (e.g. a slug derived from the title).
+ * `openSinceSent` tells a request that ends whether the modal stayed open since
+ * the form was last sent.
  */
 export function useFormModal<T extends object>(open: Ref<boolean>, initial: () => T) {
   const state = reactive(initial()) as T
   const errorMessage = ref('')
   const resets: Array<() => void> = []
+  let closings = 0
+  let sentAt = -1
 
   watch(open, (now) => {
     if (now) {
@@ -21,6 +25,9 @@ export function useFormModal<T extends object>(open: Ref<boolean>, initial: () =
       errorMessage.value = ''
       for (const reset of resets)
         reset()
+    }
+    else {
+      closings++
     }
   })
 
@@ -34,8 +41,14 @@ export function useFormModal<T extends object>(open: Ref<boolean>, initial: () =
     if (!valid)
       return
     errorMessage.value = ''
+    sentAt = closings
     action()
   }
 
-  return { state, errorMessage, runIfValid, onReset }
+  /** Whether the modal is open and has not closed since the form was last sent. */
+  function openSinceSent() {
+    return open.value && sentAt === closings
+  }
+
+  return { state, errorMessage, runIfValid, onReset, openSinceSent }
 }
