@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { BaseSchema } from '../digest.ts'
 import { isImageNamed, isMediaName, MAX_MEDIA_BYTES, sniffImageType } from '../media.ts'
 import { PULLED_MEDIA_FOLDER, pulledImageNames, withLocalImages, withPulledImages } from './images.ts'
-import { isDeckSlug, MAX_DECK_LENGTH } from './source.ts'
+import { deckFileSlug, isDeckSlug, MAX_DECK_LENGTH } from './source.ts'
 
 /**
  * The archive of a deck (docs/decisions/0034-carry-a-deck-and-its-images-in-one-archive.md):
@@ -17,6 +17,12 @@ import { isDeckSlug, MAX_DECK_LENGTH } from './source.ts'
 export const ARCHIVE_FORMAT = 1
 /** The description of an archive, at its root. */
 export const ARCHIVE_DESCRIPTION = 'vignettes.json'
+
+/** Whether a file holds the archive of a deck, by the extension of its name. */
+export function isArchiveFileName(name: string): boolean {
+  return /\.zip$/i.test(name)
+}
+
 export const MAX_ARCHIVE_MEGABYTES = 100
 /** The largest archive file, and the largest sum of the bytes its entries decompress to. */
 export const MAX_ARCHIVE_BYTES = MAX_ARCHIVE_MEGABYTES * 1024 * 1024
@@ -213,7 +219,7 @@ function entryKind(path: string): ArchiveEntryKind | undefined {
   if (path.startsWith(MEDIA_FOLDER) && isMediaName(path.slice(MEDIA_FOLDER.length)))
     return { kind: 'image', path, name: path.slice(MEDIA_FOLDER.length) }
   if (!path.includes('/') && path.endsWith('.md'))
-    return { kind: 'deck', path, slug: path.slice(0, -'.md'.length) }
+    return { kind: 'deck', path, slug: deckFileSlug(path) }
   return undefined
 }
 

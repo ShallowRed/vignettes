@@ -4,7 +4,7 @@ import type { ArchiveProblem, DeckFileIssue } from '@vignettes/core/deck'
 import type { ArchiveImport, ImageNotSent } from '../composables/useDeckArchiveImport'
 import { folderChoices } from '#shared/projects'
 import { useMutation, useQuery } from '@pinia/colada'
-import { isArchiveProblem, isDeckSlug, onlyTitleMissing, readDeckFile, slugifyDeck } from '@vignettes/core/deck'
+import { isArchiveFileName, isArchiveProblem, isDeckSlug, onlyTitleMissing, readDeckFile, slugifyDeck } from '@vignettes/core/deck'
 import { getDefaultTheme, knownThemes } from '@vignettes/core/theme'
 import { archiveRefusal } from '@vignettes/editor/archive-refusal'
 import { deckApi } from '../api'
@@ -100,7 +100,7 @@ watch(file, async (chosen) => {
   archiveProblem.value = null
   if (!chosen)
     return
-  if (/\.zip$/i.test(chosen.name)) {
+  if (isArchiveFileName(chosen.name)) {
     const read = await archiveImport.read(chosen)
     if (file.value !== chosen)
       return
