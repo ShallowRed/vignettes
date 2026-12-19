@@ -1,7 +1,7 @@
 import type { ArchiveProblem, ImageSource } from '@vignettes/core/deck'
 import type { useSandboxDeck } from './useSandboxDeck'
 import type { NextDeck, ReplaceProblem, useSandboxMedia } from './useSandboxMedia'
-import { archiveImages, deckArchiveEntries, deckFromArchive, deckImageSources, isArchiveProblem, isDeckSlug, MAX_ARCHIVE_BYTES, MAX_ARCHIVE_DECK_BYTES, MAX_DECK_LENGTH, pulledImageNames, slugifyDeck, splitFrontmatter, writtenArchiveProblem } from '@vignettes/core/deck'
+import { archiveImages, deckArchiveEntries, deckFromArchive, deckImageSources, isArchiveFileName, isArchiveProblem, isDeckSlug, MAX_ARCHIVE_BYTES, MAX_ARCHIVE_DECK_BYTES, MAX_DECK_LENGTH, pulledImageNames, slugifyDeck, splitFrontmatter, writtenArchiveProblem } from '@vignettes/core/deck'
 import { mediaNamesIn } from '@vignettes/core/media'
 import { saveFile } from '@vignettes/nuxt/save-file'
 
@@ -25,7 +25,7 @@ export function isDeckFile({ name }: { name: string }): boolean {
 
 /** The format of a deck file, by its name: the archive of a deck, or its text. */
 export function deckFileFormat(name: string): 'md' | 'zip' {
-  return name.toLowerCase().endsWith('.zip') ? 'zip' : 'md'
+  return isArchiveFileName(name) ? 'zip' : 'md'
 }
 
 interface SandboxArchiveOptions {

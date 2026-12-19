@@ -386,6 +386,13 @@ describe('the text sent to an instance (withImageSources)', () => {
     expect(text).toContain(`:layout{media="right" src="/media/${names.get('./l.png')}" alt="L"}`)
   })
 
+  it('replaces an image written after inline code on its line at its place', () => {
+    const line = 'Voir `code` et ![x](./a.png)'
+    const text = `---\ntitle: T\n---\n\n# A\n\n${line}\n`
+    const names = namesOf(text)
+    expect(withImageSources(text, names).text).toContain(`Voir \`code\` et ![x](/media/${names.get('./a.png')})`)
+  })
+
   it('keeps the text as written outside the places of the local sources', () => {
     const names = namesOf(raw)
     const sentLines = withImageSources(raw, names).text.split('\n')

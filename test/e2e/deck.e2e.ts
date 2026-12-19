@@ -42,6 +42,13 @@ test('the build serves the iframe scaler of @vignettes/storybook', async ({ requ
   expect(response.headers()['content-type']).toMatch(/javascript/)
 })
 
+test('the viewer names the arrows of the deck in the language of the interface', async ({ page }) => {
+  await page.goto(DECK)
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  await expect(page.locator('.reveal .controls .navigate-right')).toHaveAttribute('aria-label', 'Next slide')
+  await expect(page.locator('.reveal .controls .navigate-left')).toHaveAttribute('aria-label', 'Previous slide')
+})
+
 test('the deck lifts its loading veil once Reveal is ready', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))

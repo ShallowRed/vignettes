@@ -3,7 +3,7 @@ import type { LifecycleRefusal } from '@vignettes/core/lifecycle-refusals'
 import type { DeckSettings, LifecycleChange } from './api.ts'
 import type { PushAction, PushProblemCode } from './push-plan.ts'
 import { basename, join } from 'node:path'
-import { inLanguage, LEGACY_FORMS, MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, MAX_DECK_LENGTH, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
+import { deckFileSlug, inLanguage, LEGACY_FORMS, MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, MAX_DECK_LENGTH, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
 import { IMAGE_FORMAT_NAMES, MAX_MEDIA_MEGABYTES } from '@vignettes/core/media'
 
 type Problem<Check extends DeckProblem['check']> = Extract<DeckProblem, { check: Check }>
@@ -216,7 +216,7 @@ function publishedAheadMessage(deck: DeckContext, ahead: AheadContext): string {
     ? `Someone published or unpublished ${deck.slug} on the instance since this file was pulled or pushed.`
     : `The folder "${ahead.folder}" keeps no record of the version ${deck.slug} comes from, and the published version on the instance differs from this file: the file may come from git, another clone or another machine.`
   const pulled = join(ahead.folder, `${deck.slug}.md`)
-  const slug = basename(ahead.file).replace(/\.md$/, '') === deck.slug ? '' : ` --slug ${deck.slug}`
+  const slug = deckFileSlug(basename(ahead.file)) === deck.slug ? '' : ` --slug ${deck.slug}`
   return `${cause} Run vignettes pull ${deck.slug} --draft --force --out "${ahead.folder}", which writes "${pulled}" after a copy of a file of that name beside itself, then make your change again in "${pulled}" and push it; or run vignettes push "${ahead.file}"${slug} --force to replace the published version, which the history of the studio keeps.`
 }
 
