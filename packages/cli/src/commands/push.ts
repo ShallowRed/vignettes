@@ -10,14 +10,14 @@ import type { Storage } from '../storage.ts'
 import type { CommandRun } from '../usage.ts'
 import type { CheckedProblem } from './check.ts'
 import { join } from 'node:path'
-import { blockingProblems, folderSegments, splitFrontmatter } from '@vignettes/core/deck'
+import { blockingProblems, folderSegments, isArchiveFileName, splitFrontmatter } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
 import { MEDIA_REFUSALS } from '@vignettes/core/media'
 import manifest from '../../package.json' with { type: 'json' }
 import { CREATE_DECK, CURRENT_TOKEN, DECK_DRAFT, PROJECTS, PUBLISH_DECK, SAVE_DRAFT, UPLOAD_MEDIA } from '../api.ts'
 import { registerKnownComponents } from '../components.ts'
 import { baseOf, deckFolder, readState, STATE_FILE, writeBase, writeReplacedCopy } from '../files.ts'
-import { deckFileSlug, isArchiveFile, readLocalDeck, withCheckProblems } from '../local-deck.ts'
+import { localDeckSlug, readLocalDeck, withCheckProblems } from '../local-deck.ts'
 import { CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
 import { ACTION_EXIT_CODES, archiveBase, canCreateDeckIn, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, refusalReason, requestBudget, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
@@ -85,7 +85,7 @@ function projectOf(raw: string) {
 function deckSlugs(files: string[], option: string | undefined, archiveSlugs: ReadonlyMap<string, string>): string[] {
   if (option !== undefined && files.length > 1)
     throw new CliError('slug-with-files')
-  const slugs = files.map(file => option ?? archiveSlugs.get(file) ?? deckFileSlug(file))
+  const slugs = files.map(file => option ?? archiveSlugs.get(file) ?? localDeckSlug(file))
   checkSlugs(slugs, files)
   return slugs
 }
@@ -130,7 +130,7 @@ export const push: CommandRun = async ({ operands, options, environment, output,
     throw new CliError('invalid-folder-slug', folderOption)
   // An archive gives its slug: it is read before the slugs are checked.
   const archives = new Map<string, LocalDeck>()
-  for (const file of operands.filter(isArchiveFile))
+  for (const file of operands.filter(isArchiveFileName))
     archives.set(file, await readLocalDeck(file))
   const slugs = deckSlugs(operands, options.slug as string | undefined, new Map([...archives].map(([file, local]) => [file, local.slug])))
   const decks: Deck[] = []

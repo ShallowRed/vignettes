@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
-import { dragFile } from './fixtures/file-drag.ts'
+import { dragFile, recordDrags } from './fixtures/file-drag.ts'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
 import { DECKS, openEditor, signInAsEditor, STUDIO } from './fixtures/servers.ts'
 
@@ -428,10 +428,11 @@ test('a file dropped outside the text leaves the page in place, and an image dro
     uploads++
     return route.fulfill({ json: { src: '/media/0123456789abcdef0123456789abcdef.svg' } })
   })
+  const drags = await recordDrags(page)
   for (const zone of [page.getByRole('navigation').first(), page.getByRole('button', { name: 'Layout' }), page.getByRole('button', { name: 'Outline' })])
     await (await dragFile(page, zone, image)).drop()
-  await page.waitForTimeout(500)
-  // Chromium opens in another tab a file that the page leaves to it; other browsers replace the page.
+  await expect.poll(async () => (await drags()).length).toBeGreaterThanOrEqual(3)
+  expect(await drags()).not.toContain(false)
   expect([await page.evaluate(() => 'stayed' in globalThis), page.context().pages().length, uploads]).toEqual([true, 1, 0])
 
   await page.locator('.cm-line', { hasText: '### Citation' }).click()

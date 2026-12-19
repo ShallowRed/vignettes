@@ -20,7 +20,9 @@ The repository holds three kinds of code. `packages/` holds the units that know 
 
 `site/` holds the site of the project, its home page, its documentation under `/docs` and its sandbox, where a person writes a deck without an account: a Docus application, generated as static files, that installs the render module and its three extension modules so its pages show live decks, and extends the layer of the editor for the sandbox.
 
-Inside the layer, files import each other by relative path, since `~` resolves to the application's source directory and never to a layer's. The layer redeclares `#shared` so it keeps pointing at the domain it carries.
+The sandbox keeps its deck in the browser of the person, and sends neither its text nor its images. In `localStorage`, under keys that start with `vignettes:sandbox:`, `site/app/composables/useSandboxDeck.ts` alone writes the text, its revision number and the origin of an opened archive, `useSandboxPreference.ts` writes the preferences of the editor, and `useSandboxMedia.ts` notes that it asked the browser to keep the data; Nuxt UI keeps the width of the panels under a key of its own. `useSandboxMedia.ts` alone reads and writes the images in IndexedDB, through `site/app/utils/sandbox-media-store.ts`, and reads the stored text to know the images it cites. One tab writes: the one that holds the Web Lock `vignettes:sandbox`. The other tabs open the deck read-only and follow its writes, until they take the lock. In a browser without Web Locks, each tab writes. The pages of the sandbox carry a content security policy that limits their scripts ([0038](decisions/0038-the-sandbox-pages-carry-a-script-policy.md)).
+
+Inside `layers/studio`, files import each other by relative path, since `~` resolves to the application's source directory and never to a layer's. The layer redeclares `#shared` so it keeps pointing at the domain it carries.
 
 ```
 packages/
