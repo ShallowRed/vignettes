@@ -9,7 +9,7 @@ import { useSlideErrorBoundary } from '../composables/useSlideErrorBoundary.ts'
 import { useSlideIds } from '../composables/useSlideIds.ts'
 import { DECK_METADATA } from '../config/injection-keys.ts'
 import { proseComponents } from '../utils/prose-components.ts'
-import { getSlideClasses, knownComponentNames, resolveSlideBackground, slideKeys } from '../utils/slide-rendering.ts'
+import { getSlideClasses, knownComponentNames, resolveSlideBackground, slideKeys, withoutHeadingId } from '../utils/slide-rendering.ts'
 import '../assets/host-isolation.css'
 
 const props = defineProps<{ presentationData: PresentationData }>()
@@ -25,6 +25,10 @@ provide(
 )
 
 const keys = computed(() => slideKeys(props.presentationData?.slides ?? []))
+// The first slide of a stack has no id, and the next one carries the id of the
+// stack (`useSlideIds`): the heading of the first slide gives up its own.
+const stackOpenings = computed(() => (props.presentationData?.slides ?? []).map(section =>
+  section.verticalSlides?.[0] && withoutHeadingId(section.verticalSlides[0])))
 
 const brand = computed(() => {
   const metadata = props.presentationData?.metadata ?? {}
@@ -99,7 +103,7 @@ function backgroundAttrs(slide: Pick<Slide, 'headingLevel' | 'section' | 'backgr
           :brand="brand"
         />
         <SlideContent
-          :slide="verticalSlide"
+          :slide="vIndex === 0 ? stackOpenings[index] ?? verticalSlide : verticalSlide"
           :metadata="presentationData.metadata"
           :mdc-components="mdcComponents"
         />
