@@ -99,7 +99,10 @@ test('the list of problems places on its line an alias of a YAML head, which the
   const lines = await page.locator('.cm-line').allTextContents()
   const alias = lines.indexOf('other: *a') + 1
   const issues = page.getByRole('list', { name: 'Problems in the text' })
-  await expect(issues).toContainText('The preview shows the last readable version')
+  await expect(issues).toContainText('Preview not updated')
+  await issues.locator('[tabindex="0"]').focus()
+  await expect(page.getByRole('tooltip').filter({ hasText: 'The preview shows the last readable version' })).toHaveText('The preview shows the last readable version: fix first the lines listed beside this message.')
+  await page.locator('.cm-content').focus()
   await expect(issues.getByRole('button', { name: `Line ${alias}: attributes of “Columns” to fix` })).toBeVisible()
 
   // The deck the other cases open stays readable.
@@ -107,7 +110,7 @@ test('the list of problems places on its line an alias of a YAML head, which the
     await page.keyboard.press('Shift+ArrowUp')
   await page.keyboard.press('Shift+End')
   await page.keyboard.press('Backspace')
-  await expect(page.getByText('The preview shows the last readable version')).toBeHidden()
+  await expect(page.getByText('Preview not updated')).toBeHidden()
 })
 
 test('the pane colors the names of the blocks and the keys of a YAML head, and dims its `---` like a separator', async ({ page }) => {
@@ -342,6 +345,18 @@ for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
     await expect(heading).toHaveCount(1)
   })
 }
+
+test('speaker notes inserted at the end of a list start after a blank line', async ({ page }) => {
+  await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\n- One\n- Two\n')
+  await page.locator('.cm-line', { hasText: '- Two' }).click()
+  await page.keyboard.press('End')
+  await page.getByRole('button', { name: 'Insert' }).click()
+  await page.getByRole('option', { name: /^Speaker notes/ }).click()
+  await expect.poll(async () => {
+    const lines = await page.locator('.cm-line').allTextContents()
+    return lines.slice(lines.indexOf('- Two'), lines.indexOf('- Two') + 3)
+  }).toEqual(['- Two', '', '::Notes'])
+})
 
 // A row of the outline renders again only when what it shows changes: a click
 // and F2 still reach its slide once a text typed above it has moved the slide.

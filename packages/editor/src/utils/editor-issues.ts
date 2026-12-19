@@ -121,6 +121,12 @@ function deckIssue(problem: ListedDeckProblem, t: Translate, lang: string, docsU
         short: t('editor.diagnostics.unclosedBlockShort', { line: problem.line, name: problem.name, colons: problem.colons }),
         message: t('editor.diagnostics.unclosedBlock', { name: problem.name, colons: problem.colons }),
       }
+    case 'block-in-item':
+      return {
+        ...place,
+        short: t('editor.diagnostics.blockInItemShort', { line: problem.line }),
+        message: t('editor.diagnostics.blockInItem', { name: problem.name, colons: problem.colons }),
+      }
     case 'icon-outside-theme':
       return {
         ...place,

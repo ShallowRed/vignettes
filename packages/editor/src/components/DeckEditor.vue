@@ -143,6 +143,7 @@ const {
   previewParsed,
   previewIssues,
   parseFailed,
+  parseCausePlaced,
   previewFragments,
   toggleFragmentSteps,
   slideSteps,
@@ -288,6 +289,8 @@ const SEVERITY_ICONS: Record<Severity, { icon: string, color: string }> = {
   info: { icon: 'i-lucide-info', color: 'text-dimmed' },
 }
 const MENTIONS_SHOWN = 3
+// A text that does not read sends the author to the lines a check places, when there are some.
+const parseFailedMessage = computed(() => t(parseCausePlaced.value ? 'editor.diagnostics.parseFailedAtLines' : 'editor.diagnostics.parseFailed'))
 
 function goToLine(line: number) {
   const view = editorView.value
@@ -464,16 +467,23 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
           class="editor-stage__issues"
           :aria-label="t('editor.diagnostics.list')"
         >
-          <li v-if="parseFailed">
-            <!-- The padding, text and icon of the `sm` buttons beside it. -->
-            <UBadge
-              :label="t('editor.diagnostics.parseFailed')"
-              icon="i-lucide-circle-alert"
-              color="neutral"
-              variant="outline"
-              class="max-w-full bg-default"
-              :ui="{ base: 'px-2.5 py-1.5 text-xs gap-1.5', label: 'truncate', leadingIcon: 'size-4 text-error' }"
-            />
+          <li
+            v-if="parseFailed"
+            class="max-w-full"
+          >
+            <UTooltip :text="parseFailedMessage">
+              <!-- The padding, text and icon of the `sm` buttons beside it; the
+                   focus opens its tooltip, as it does for the buttons. -->
+              <UBadge
+                :label="t('editor.diagnostics.parseFailedShort')"
+                tabindex="0"
+                icon="i-lucide-circle-alert"
+                color="neutral"
+                variant="outline"
+                class="max-w-full bg-default"
+                :ui="{ base: 'px-2.5 py-1.5 text-xs gap-1.5', label: 'truncate', leadingIcon: 'size-4 text-error' }"
+              />
+            </UTooltip>
           </li>
           <li
             v-for="issue in previewIssues.slice(0, MENTIONS_SHOWN)"
@@ -677,12 +687,15 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
   z-index: 10;
   padding: 12px 12px 0;
   display: flex;
+  /* A list that wraps goes below the commands: its row comes second from the top. */
+  flex-wrap: wrap-reverse;
   align-items: center;
   gap: 8px;
 }
 
 .editor-stage__issues {
-  flex: 1;
+  /* A list wider than the room beside the commands takes its own row below them. */
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
@@ -726,13 +739,8 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
 
 /* A narrow stage keeps the bar to itself and puts the list below it. */
 @container (max-width: 480px) {
-  .editor-stage__top {
-    flex-wrap: wrap;
-  }
-
   .editor-stage__issues {
     flex-basis: 100%;
-    order: 1;
   }
 
   /* The commands show their icon, and their tooltip names them. */

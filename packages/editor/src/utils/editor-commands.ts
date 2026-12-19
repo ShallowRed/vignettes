@@ -67,6 +67,15 @@ export function insertLink(view: EditorView, placeholder: string): void {
 }
 
 /**
+ * What goes before a block inserted at `pos` so that it starts its own
+ * paragraph: a blank line after text on that line. Without it, MDC reads a
+ * block written under a list item or a quote into that item.
+ */
+function paragraphLead(state: EditorState, pos: number): string {
+  return state.doc.lineAt(pos).text.trim().length > 0 ? '\n\n' : ''
+}
+
+/**
  * Insert a snippet template (tabbable `${…}` placeholders) at the cursor.
  * A multi-line block dropped mid-line gets its own paragraph first.
  */
@@ -74,9 +83,8 @@ export function insertSnippet(view: EditorView, template: string): void {
   if (view.state.readOnly)
     return
   const { from, to } = view.state.selection.main
-  const line = view.state.doc.lineAt(from)
-  const needsBreak = template.includes('\n') && line.text.trim().length > 0
-  snippet(needsBreak ? `\n${template}` : template)(view, null, from, to)
+  const lead = template.includes('\n') ? paragraphLead(view.state, from) : ''
+  snippet(`${lead}${template}`)(view, null, from, to)
   view.focus()
 }
 
@@ -93,8 +101,7 @@ function safeInsertPos(doc: Text, pos: number): number {
 /** An `::Image` directive for an uploaded image at `at`, on its own paragraph, the caret after it. */
 export function imageDirectiveInsertion(state: EditorState, at: number, src: string): TransactionSpec {
   const pos = safeInsertPos(state.doc, at)
-  const lead = state.doc.lineAt(pos).text.trim().length > 0 ? '\n\n' : ''
-  const insert = `${lead}::Image{src="${src}" alt=""}\n::\n`
+  const insert = `${paragraphLead(state, pos)}::Image{src="${src}" alt=""}\n::\n`
   return { changes: { from: pos, insert }, selection: { anchor: pos + insert.length } }
 }
 

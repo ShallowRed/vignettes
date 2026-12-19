@@ -67,6 +67,8 @@ export function problemMessage(problem: DeckProblem): string {
       return COMPONENT_ATTRIBUTE[problem.kind](problem)
     case 'unclosed':
       return `Component ${problem.colons}${problem.name} open to the end of the text: add a ${problem.colons} line after its content. Without it, the slides that follow go into this component.`
+    case 'block-in-item':
+      return `Component ${problem.colons}${problem.name} right under a list item or a quote: add a blank line above it. Without it, the component goes into the last item.`
     case 'refused':
       return REFUSED[problem.reason]
     case 'layout':
