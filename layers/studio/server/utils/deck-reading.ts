@@ -26,9 +26,10 @@ function threadFile(): URL {
   return pathToFileURL(join(process.cwd(), '.output/server/reading-thread/thread.mjs'))
 }
 
-function openThread(): Promise<ReadingThread> {
+/** Opens a reading thread, by default the one built beside the server. */
+export function openThread(file: URL = threadFile()): Promise<ReadingThread> {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(threadFile(), { resourceLimits: MEMORY })
+    const worker = new Worker(file, { resourceLimits: MEMORY })
     worker.unref()
     worker.once('error', reject)
     worker.once('message', ({ format, heapLimit }: { format: string, heapLimit: number }) => {
