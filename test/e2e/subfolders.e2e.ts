@@ -142,6 +142,26 @@ test('the trash modal names the folder until the server answers, and Back skips 
   await expect(page).toHaveURL(/\/trash$/)
 })
 
+test('a subfolder moved to the trash from its page opens the page of its folder', async ({ page }) => {
+  const mark = randomBytes(3).toString('hex')
+  const folder = { slug: `e2e-parent-${mark}`, title: `Parent ${mark}` }
+  const subfolder = { slug: `e2e-child-${mark}`, title: `Child ${mark}`, parent: folder.slug }
+  await signInAsOwner(page)
+  await gotoHydrated(page, '/')
+  await createFolder(page, folder)
+  await createFolder(page, subfolder)
+
+  await gotoHydrated(page, `/projects/${folder.slug}/${subfolder.slug}`)
+  await expect(page.getByRole('heading', { name: subfolder.title, level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: `Actions for the folder “${subfolder.title}”` }).click()
+  await page.getByRole('menuitem', { name: 'Move to trash…' }).click()
+  await page.getByRole('dialog', { name: 'Move the folder to the trash?' }).getByRole('button', { name: 'Move to trash' }).click()
+
+  await expect(page.getByText('Folder moved to the trash', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`/projects/${folder.slug}$`))
+  await expect(page.getByRole('heading', { name: folder.title, level: 1 })).toBeVisible()
+})
+
 test('on a phone, the notice of a trashed folder fits the screen and names the folder of the request', async ({ page }) => {
   const mark = randomBytes(3).toString('hex')
   const trashed = { slug: `e2e-notice-${mark}`, title: `Notice ${mark}` }
