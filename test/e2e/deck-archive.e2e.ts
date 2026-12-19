@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, Request } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -9,6 +9,7 @@ import { textDigest } from '@vignettes/core/digest'
 import { mediaName } from '@vignettes/core/media'
 import { gotoHydrated } from './fixtures/hydration.ts'
 import { signInAsEditor, STUDIO } from './fixtures/servers.ts'
+import { interceptPageViews } from './site/umami.ts'
 
 // A PNG of one pixel.
 const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'))
@@ -60,6 +61,88 @@ test('an image the instance refuses keeps the window open, and sending it again 
   await modal.getByRole('button', { name: 'Send the images again' }).click()
   await page.waitForURL(`${STUDIO}/edit/${file.slug}`)
   await expect(page.locator(`.reveal img[src="/media/${file.name}"]`).first()).toBeVisible()
+})
+
+test('a deck created from a template after an archive was chosen sends none of the images of the archive, and counts as a template', async ({ page }) => {
+  const sent = await interceptPageViews(page)
+  const modal = await openArchive(page, await archive())
+  const media: string[] = []
+  page.on('request', request => request.url().includes('/api/media') && media.push(request.url()))
+  await modal.getByText('Blank presentation').click()
+  await modal.getByRole('textbox', { name: 'Title' }).fill('From a template')
+  await modal.getByRole('button', { name: 'Create and edit' }).click()
+  await page.waitForURL(/\/edit\//)
+  expect(media).toEqual([])
+  await expect.poll(() => sent.filter(event => event.payload.name === 'deck-created').map(event => event.payload.data)).toEqual([{ source: 'template' }])
+})
+
+/** Holds the POST requests to the path `path` until `release` is called; `sent` resolves on the first one. */
+async function hold(page: Page, path: string) {
+  let release!: () => void
+  const released = new Promise<void>(resolve => release = resolve)
+  const held = (request: Request) => request.method() === 'POST' && new URL(request.url()).pathname === path
+  const sent = page.waitForRequest(held)
+  await page.route(url => url.pathname === path, async (route) => {
+    if (held(route.request()))
+      await released
+    await route.continue()
+  })
+  return { sent, release }
+}
+
+for (const [moment, path] of [['the deck is created', '/api/presentations'], ['the images are sent', '/api/media']] as const) {
+  test(`closing the window while ${moment} leaves the person on their page`, async ({ page }) => {
+    const modal = await openArchive(page, await archive())
+    const held = await hold(page, path)
+    await modal.getByRole('button', { name: 'Create and edit' }).click()
+    await held.sent
+    await modal.getByRole('button', { name: 'Cancel' }).click()
+    held.release()
+    await expect(page.getByText('Presentation created', { exact: true })).toBeVisible()
+    // The editor would open right after this notice: the page has two seconds to leave.
+    expect(await page.waitForURL(/\/edit\//, { timeout: 2_000 }).then(() => 'editor', () => 'home')).toBe('home')
+  })
+}
+
+test('a window closed and opened again while the deck is created sends the images of the archive the deck came from', async ({ page }) => {
+  const sent = await interceptPageViews(page)
+  const file = await archive()
+  const modal = await openArchive(page, file)
+  const held = await hold(page, '/api/presentations')
+  await modal.getByRole('button', { name: 'Create and edit' }).click()
+  await held.sent
+  await modal.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'New presentation' }).first().click()
+  const media = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/media')
+  held.release()
+  expect(new URL((await media).url()).searchParams.get('deck')).toBe(file.slug)
+  await expect.poll(() => sent.filter(event => event.payload.name === 'deck-created').map(event => event.payload.data)).toEqual([{ source: 'archive' }])
+  // The editor would open right after the notice: the page has two seconds to leave.
+  expect(await page.waitForURL(/\/edit\//, { timeout: 2_000 }).then(() => 'editor', () => 'home')).toBe('home')
+  await expect(page.getByRole('dialog', { name: 'New presentation' })).toBeVisible()
+})
+
+test('a new edition closed while the copy is created leaves the person on their page, and names the edition when a variant window opens meanwhile', async ({ page }) => {
+  const file = await archive()
+  const modal = await openArchive(page, file)
+  await modal.getByRole('button', { name: 'Create and edit' }).click()
+  await page.waitForURL(`${STUDIO}/edit/${file.slug}`)
+  await gotoHydrated(page, `${STUDIO}/projects/divers`)
+  await page.getByRole('button', { name: `Actions for “Archive ${file.slug}”` }).click()
+  await page.getByRole('menuitem', { name: 'New edition…' }).click()
+  const copy = page.getByRole('dialog')
+  const held = await hold(page, `/api/presentations/${file.slug}/duplicate`)
+  await copy.getByRole('button', { name: 'Create the edition' }).click()
+  await held.sent
+  await copy.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: `Actions for “Archive ${file.slug}”` }).click()
+  await page.getByRole('menuitem', { name: 'Create a variant…' }).click()
+  held.release()
+  await expect(page.getByText('New edition created', { exact: true })).toBeVisible()
+  // The editor would open right after this notice: the page has two seconds to leave.
+  expect(await page.waitForURL(/\/edit\//, { timeout: 2_000 }).then(() => 'editor', () => 'folder')).toBe('folder')
+  await expect(page.getByRole('dialog', { name: 'Create a variant' })).toBeVisible()
+  await expect(page.getByText('Variant created', { exact: true })).toHaveCount(0)
 })
 
 test('an archive the studio refuses names its reason and blocks the creation', async ({ page }) => {
