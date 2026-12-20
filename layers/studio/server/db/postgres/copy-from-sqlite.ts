@@ -1,11 +1,18 @@
 import type { SqliteDb } from '../sqlite/index.ts'
 import type { PostgresDb } from './index.ts'
 import { count, getTableName, sql } from 'drizzle-orm'
+import { TABLE_OWNERS } from '../ownership.ts'
 import * as sqlite from '../sqlite/schema.ts'
 import * as postgres from './schema.ts'
 
 /** The tables, each after the ones its foreign keys name. */
-const TABLES = ['users', 'projects', 'decks', 'deckVersions', 'commentThreads', 'commentMessages', 'deckDraftSnapshots', 'deckDrafts', 'deckAliases', 'deckPermissions', 'projectPermissions', 'deckMedia', 'personalTokens', 'dataMigrations'] as const
+const TABLES = TABLE_OWNERS.map(entry => entry.table)
+
+/**
+ * The tables the migrations fill: the space they create, and the membership
+ * of each account, which their triggers write as the copy inserts the accounts.
+ */
+const MIGRATION_ROWS: readonly string[] = ['spaces', 'spaceMembers']
 
 /** The tables whose id comes from a sequence. */
 const SEQUENCED = ['users', 'deckVersions', 'commentThreads', 'commentMessages', 'deckDraftSnapshots', 'personalTokens'] as const
@@ -19,12 +26,13 @@ const BATCH = 1000
  * never back. Both schemas name their columns alike, so a row passes from one
  * to the other as it is. A server that started on the target has recorded its
  * data migrations there: the copy replaces these rows with the ones of the
- * source. Returns the number of rows copied per table.
+ * source. The copy keeps the space the target holds, and gives each membership
+ * the role of the source. Returns the number of rows copied per table.
  */
 export async function copySqliteToPostgres(source: SqliteDb, target: PostgresDb): Promise<Record<string, number>> {
   const copied: Record<string, number> = {}
   await target.transaction(async (tx) => {
-    for (const name of TABLES.filter(name => name !== 'dataMigrations')) {
+    for (const name of TABLES.filter(name => name !== 'dataMigrations' && !MIGRATION_ROWS.includes(name))) {
       const [existing] = await tx.select({ n: count() }).from(postgres[name])
       if (existing!.n > 0)
         throw new Error(`The target database already holds rows in ${getTableName(postgres[name])}: copy into an empty database.`)
@@ -32,8 +40,15 @@ export async function copySqliteToPostgres(source: SqliteDb, target: PostgresDb)
     await tx.delete(postgres.dataMigrations)
     for (const name of TABLES) {
       const rows = source.select().from(sqlite[name]).all()
-      for (let from = 0; from < rows.length; from += BATCH)
-        await tx.insert(postgres[name]).values(rows.slice(from, from + BATCH) as any)
+      for (let from = 0; from < rows.length; from += BATCH) {
+        const insert = tx.insert(postgres[name]).values(rows.slice(from, from + BATCH) as any)
+        if (name === 'spaces')
+          await insert.onConflictDoNothing()
+        else if (name === 'spaceMembers')
+          await insert.onConflictDoUpdate({ target: [postgres.spaceMembers.spaceId, postgres.spaceMembers.userId], set: { role: sql`excluded.role` } })
+        else
+          await insert
+      }
       copied[getTableName(postgres[name])] = rows.length
     }
     for (const name of SEQUENCED) {

@@ -19,7 +19,7 @@ describe('copy of a SQLite database into PostgreSQL', () => {
   it('copies every row, then numbers the next version and the next account after the ids the source gave', async () => {
     const source = freshSqlite()
     const from = createSqliteStores(source)
-    await seedUser(sqliteRows(source), 101, 'alice')
+    await seedUser(sqliteRows(source), 101, 'alice', { role: 'editor' })
     await seedUser(sqliteRows(source), 202, 'bob')
     await from.users.remove(202)
     await from.projects.create({ title: 'Atelier' })
@@ -39,6 +39,8 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     expect(Object.keys(copied).sort()).toEqual(schemaTableNames(pgSchema))
     expect(Object.keys(copied).sort()).toEqual(schemaTableNames(sqliteSchema))
     expect(await target.db.select().from(pgSchema.dataMigrations)).toEqual([])
+    expect(await target.db.select().from(pgSchema.spaces)).toEqual(source.select().from(sqliteSchema.spaces).all())
+    expect(await target.db.select().from(pgSchema.spaceMembers)).toEqual([{ spaceId: 1, userId: 101, role: 'editor' }])
     const to = createPostgresStores(target.db)
     expect(await to.archive.decks()).toEqual(await from.archive.decks())
     expect(yDocUpdateToMarkdown((await to.drafts.load('deck'))!)).toBe('# Draft')

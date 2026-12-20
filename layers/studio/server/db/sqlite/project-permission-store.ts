@@ -52,12 +52,12 @@ export function createProjectPermissionStore(db: Db): ProjectGrantStore {
         // FK anchor: a grant may name a project row that only existed in the registry.
         tx.insert(projects)
           .values({ slug: projectSlug, title: projectSlug, createdAt: now, updatedAt: now })
-          .onConflictDoNothing()
+          .onConflictDoNothing({ target: [projects.spaceId, projects.slug] })
           .run()
         tx.insert(projectPermissions)
           .values({ projectSlug, userId, role, grantedBy, createdAt: now, expiresAt })
           .onConflictDoUpdate({
-            target: [projectPermissions.projectSlug, projectPermissions.userId],
+            target: [projectPermissions.spaceId, projectPermissions.projectSlug, projectPermissions.userId],
             set: { role, grantedBy, createdAt: now, expiresAt },
           })
           .run()

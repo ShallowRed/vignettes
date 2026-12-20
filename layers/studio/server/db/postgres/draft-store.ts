@@ -27,10 +27,10 @@ export function createDraftStore(db: PostgresDb): DraftStore {
       return db.transaction(async (tx) => {
         await tx.insert(decks)
           .values({ slug, title: slug, createdAt: now, updatedAt: now })
-          .onConflictDoNothing()
+          .onConflictDoNothing({ target: [decks.spaceId, decks.slug] })
         const written = await tx.insert(deckDrafts)
           .values({ deckSlug: slug, ydoc, updatedAt: now })
-          .onConflictDoNothing()
+          .onConflictDoNothing({ target: [deckDrafts.spaceId, deckDrafts.deckSlug] })
           .returning({ slug: deckDrafts.deckSlug })
         return written.length === 1
       })

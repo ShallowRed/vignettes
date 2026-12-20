@@ -22,8 +22,8 @@ export function recordDeckMedia(db: Writer, deckSlug: string, names: string[], {
   // An upload can follow the draft that already cites the image, so recording it
   // raises the flag on the row the reference left behind.
   const statement = origin
-    ? insert.onConflictDoUpdate({ target: [deckMedia.mediaName, deckMedia.deckSlug], set: { origin: true } })
-    : insert.onConflictDoNothing()
+    ? insert.onConflictDoUpdate({ target: [deckMedia.spaceId, deckMedia.mediaName, deckMedia.deckSlug], set: { origin: true } })
+    : insert.onConflictDoNothing({ target: [deckMedia.spaceId, deckMedia.mediaName, deckMedia.deckSlug] })
   statement.run()
 }
 

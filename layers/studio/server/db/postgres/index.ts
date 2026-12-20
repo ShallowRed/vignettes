@@ -11,6 +11,7 @@ import { migrate as migrateNodePostgres } from 'drizzle-orm/node-postgres/migrat
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
 import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator'
 import pg from 'pg'
+import { MIGRATION_STEPS, refuseJoinedSteps } from '../migration-steps.ts'
 import { createContentArchive } from './archive.ts'
 import { createCatalogStore } from './catalog.ts'
 import { createCommentStore } from './comment-store.ts'
@@ -74,6 +75,24 @@ function migrationsFolder(): string {
   return folder
 }
 
+/** The rows of a statement, which node-postgres and PGlite both return under `rows`. */
+async function rowsOf<T>(db: PostgresDb, statement: SQL): Promise<T[]> {
+  return ((await db.execute(statement)) as unknown as { rows: T[] }).rows
+}
+
+/**
+ * The migrations folder, once the pending migrations do not join a migration
+ * of `MIGRATION_STEPS` and the one before it on a database that has recorded a
+ * migration.
+ */
+async function folderToMigrate(db: PostgresDb): Promise<string> {
+  const folder = migrationsFolder()
+  const [table] = await rowsOf<{ recorded: boolean }>(db, sql`select to_regclass('drizzle.__drizzle_migrations') is not null as recorded`)
+  const [last] = table!.recorded ? await rowsOf<{ at: string | null }>(db, sql`select max(created_at)::text as at from drizzle.__drizzle_migrations`) : []
+  refuseJoinedSteps(folder, last?.at == null ? undefined : Number(last.at), MIGRATION_STEPS.postgres)
+  return folder
+}
+
 /**
  * Connections to a PostgreSQL server; the URL's `sslmode` sets TLS. Two
  * containers run together during a deployment, and the smallest managed plans
@@ -87,7 +106,7 @@ export function connectPostgres(url: string): PostgresConnection {
   const db = drizzleNodePostgres({ client: pool, schema })
   return {
     db,
-    migrate: () => migrateNodePostgres(db, { migrationsFolder: migrationsFolder() }),
+    migrate: async () => migrateNodePostgres(db, { migrationsFolder: await folderToMigrate(db) }),
     async exclusive(work) {
       // A session lock: one client of the pool holds it while the others migrate.
       const client = await pool.connect()
@@ -119,7 +138,7 @@ export async function openPglite(dir?: string, { create = true }: { create?: boo
     const db = drizzlePglite({ client, schema })
     return {
       db,
-      migrate: () => migratePglite(db, { migrationsFolder: migrationsFolder() }),
+      migrate: async () => migratePglite(db, { migrationsFolder: await folderToMigrate(db) }),
       exclusive: work => withMigrationLock(statement => db.execute(statement), work),
       async close() {
         await client.close()

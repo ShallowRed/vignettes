@@ -48,12 +48,12 @@ export function createPermissionStore(db: Db): DeckGrantStore {
         // FK anchor for decks not yet in the database (file-only decks are grantable too).
         tx.insert(decks)
           .values({ slug, title: slug, createdAt: now, updatedAt: now })
-          .onConflictDoNothing()
+          .onConflictDoNothing({ target: [decks.spaceId, decks.slug] })
           .run()
         tx.insert(deckPermissions)
           .values({ deckSlug: slug, userId, role, grantedBy, createdAt: now, expiresAt })
           .onConflictDoUpdate({
-            target: [deckPermissions.deckSlug, deckPermissions.userId],
+            target: [deckPermissions.spaceId, deckPermissions.deckSlug, deckPermissions.userId],
             set: { role, grantedBy, createdAt: now, expiresAt },
           })
           .run()

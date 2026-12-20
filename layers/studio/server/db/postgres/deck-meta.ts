@@ -72,7 +72,7 @@ export function createDeckMeta(db: PostgresDb): DeckMetaStore {
       const set = { ...patch, managed: true, updatedAt: now }
       const [row] = await db.insert(decks)
         .values({ slug, title: patch.title ?? slug, createdAt: now, ...set })
-        .onConflictDoUpdate({ target: decks.slug, set })
+        .onConflictDoUpdate({ target: [decks.spaceId, decks.slug], set })
         .returning()
       return toMeta(row!)
     },

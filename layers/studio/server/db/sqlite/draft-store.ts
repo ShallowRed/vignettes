@@ -31,11 +31,11 @@ export function createDraftStore(db: Db): DraftStore {
       return db.transaction((tx) => {
         tx.insert(decks)
           .values({ slug, title: slug, createdAt: now, updatedAt: now })
-          .onConflictDoNothing()
+          .onConflictDoNothing({ target: [decks.spaceId, decks.slug] })
           .run()
         return tx.insert(deckDrafts)
           .values({ deckSlug: slug, ydoc: Buffer.from(ydoc), updatedAt: now })
-          .onConflictDoNothing()
+          .onConflictDoNothing({ target: [deckDrafts.spaceId, deckDrafts.deckSlug] })
           .run()
           .changes === 1
       })

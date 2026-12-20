@@ -19,8 +19,8 @@ export async function recordDeckMedia(db: PostgresDb, deckSlug: string, names: s
   // An upload can follow the draft that already cites the image, so recording it
   // raises the flag on the row the reference left behind.
   await (origin
-    ? insert.onConflictDoUpdate({ target: [deckMedia.mediaName, deckMedia.deckSlug], set: { origin: true } })
-    : insert.onConflictDoNothing())
+    ? insert.onConflictDoUpdate({ target: [deckMedia.spaceId, deckMedia.mediaName, deckMedia.deckSlug], set: { origin: true } })
+    : insert.onConflictDoNothing({ target: [deckMedia.spaceId, deckMedia.mediaName, deckMedia.deckSlug] }))
 }
 
 export function createMediaIndex(db: PostgresDb): MediaIndex {

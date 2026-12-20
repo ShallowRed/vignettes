@@ -55,14 +55,14 @@ export function createContentArchive(db: Db): ContentArchive {
             const { slug, ...fields } = write.project
             tx.insert(projects)
               .values({ slug, ...fields, createdAt: at, updatedAt: at })
-              .onConflictDoUpdate({ target: projects.slug, set: { ...fields, updatedAt: at } })
+              .onConflictDoUpdate({ target: [projects.spaceId, projects.slug], set: { ...fields, updatedAt: at } })
               .run()
           }
           else if (write.kind === 'deck') {
             const set = { ...write.axes, managed: true, updatedAt: at }
             tx.insert(decks)
               .values({ slug: write.slug, title: write.axes.title ?? write.slug, createdAt: at, ...set })
-              .onConflictDoUpdate({ target: decks.slug, set })
+              .onConflictDoUpdate({ target: [decks.spaceId, decks.slug], set })
               .run()
           }
           else if (write.kind === 'version') {
@@ -79,7 +79,7 @@ export function createContentArchive(db: Db): ContentArchive {
             recordDeckMedia(tx, write.slug, referencedImages(write.raw))
           }
           else {
-            tx.insert(deckAliases).values({ alias: write.alias, deckSlug: write.slug }).onConflictDoNothing().run()
+            tx.insert(deckAliases).values({ alias: write.alias, deckSlug: write.slug }).onConflictDoNothing({ target: [deckAliases.spaceId, deckAliases.alias] }).run()
           }
         }
       })
