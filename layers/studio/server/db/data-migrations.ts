@@ -5,9 +5,9 @@ import { referencedImages } from '../../shared/storage/media-refs.ts'
 import { headingParserInsertion, insertHeadingParser } from './heading-parser.ts'
 
 /**
- * Rewrites of the stored content that SQL cannot express, run once each at boot
- * after the schema migrations, on every adapter. `data_migrations` records the
- * ones applied.
+ * Rewrites of the stored content that SQL cannot express, run once each in
+ * each space at boot after the schema migrations, on every adapter.
+ * `data_migrations` records the ones applied in a space.
  */
 interface DataMigration {
   name: string

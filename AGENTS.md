@@ -30,10 +30,11 @@ The code keeps these boundaries, and `eslint.config.js` checks them with message
 - `@nuxtjs/mdc` is read by the render module (`packages/nuxt`), the configuration files and the tests.
 - [0002](docs/decisions/0002-storage-behind-ports.md) sets which modules import drizzle-orm and the database drivers.
 
-Four more rules hold the entry points:
+Five more rules hold the entry points:
 
 - `layers/studio/server` reads its configuration through `serverConfig()` of `server/utils/config.ts`, the one server module that reads `process.env`.
 - `layers/studio/server` writes a draft through `useDraftStore()` and `writeDraftText()` of `server/utils/collab.ts`, the one server module that reads `useStores().drafts`: each write keeps the Yjs lineage of the stored draft. `ContentRewrites` of `server/db/ports.ts` rewrites a stored draft in its lineage too, for the theme rename, the data migrations and the content scripts.
+- `layers/studio/server` reads the current space through `server/utils/space.ts`, the one server module that imports `AsyncLocalStorage` or calls `useEvent`, and reaches the stores of that space through `useStores()`. `withSpace()` opens a space outside a request in the modules that `WITH_SPACE_HOME` of `eslint.config.js` lists; `server/db/` and the scripts open one through `Database.inSpace()` ([0040](docs/decisions/0040-the-database-filters-the-rows-of-a-space.md)).
 - [0003](docs/decisions/0003-separate-deck-origin.md) sets which module reads the host a request reaches.
 - `@vignettes/nuxt` exposes the entry points its `package.json` lists under `exports`; an import of anything else fails the type check. Its slide helpers stay out of the auto-imports.
 
