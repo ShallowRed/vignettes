@@ -41,3 +41,6 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0036](0036-the-server-reads-the-decks-in-a-thread.md) One thread of the process reads the decks the server draws.
 - [0037](0037-comments-on-deck-pages.md) We comment on deck pages with the view pass and read comments from the command line.
 - [0038](0038-the-sandbox-pages-carry-a-script-policy.md) The pages of the sandbox carry a content security policy that limits their scripts.
+- [0039](0039-an-instance-serves-several-spaces-from-one-database.md) An instance serves several spaces from one database.
+- [0040](0040-the-database-filters-the-rows-of-a-space.md) The database filters the rows of a space.
+- [0041](0041-an-account-belongs-to-the-instance-and-joins-spaces.md) An account belongs to the instance, and joins spaces.
