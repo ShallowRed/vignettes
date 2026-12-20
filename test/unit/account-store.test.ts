@@ -143,8 +143,8 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
 
     it('an unverified email cannot inherit the invitation (fail closed)', async () => {
       await store().invite({ provider: 'google', handle: 'dave@example.com' })
-      // Without claimInvited the insert path collides on the unique login:
-      // the login fails rather than silently minting a second account.
+      // Without claimInvited the insert collides on the unique login, and the
+      // login fails with no second account.
       await expect(store().upsertOAuthLogin({ provider: 'google', providerId: '111', login: 'dave@example.com' })).rejects.toThrow()
     })
 
