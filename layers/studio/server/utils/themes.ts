@@ -12,7 +12,7 @@ import { serverConfig } from './config'
 import { makeS3Client } from './s3-client'
 
 /**
- * Tenant themes at runtime. Two sources, merged: the content space on disk
+ * Tenant themes at runtime. Two sources, merged: the content directory on disk
  * (development, where `pnpm dev` also compiled them to `public/themes/`) and the
  * index the push script maintains beside the theme files, in the bucket or in
  * the local `.themes/` directory when a deployment has no bucket credentials.
@@ -62,7 +62,7 @@ async function resolveTenantThemes(): Promise<Partial<ThemeRegistry>> {
   const remote = await readPublishedIndex()
   publishedNames = Object.keys(remote.tokens ?? {})
   const local = registryOf(discoverThemes(process.cwd(), serverConfig().contentDir).filter(t => t.source === 'content'))
-  // A theme of the content space on disk compiles with this build, and wins over the published one.
+  // A theme of the content directory on disk compiles with this build, and wins over the published one.
   versionGaps = themeVersionGaps(remote, useRuntimeConfig().themePackages ?? {}).filter(gap => !local.tokens[gap.theme])
   reportVersionGaps(versionGaps)
   const registry: ThemeRegistry = {

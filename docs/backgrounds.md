@@ -34,7 +34,7 @@ Every field is optional: a level left out falls back to the theme; `backgrounds:
 ## Where the files live
 
 - Theme backgrounds: `themes/<name>/assets/` next to the manifest, served at `/themes/<name>/assets/...`.
-- Deck backgrounds: `assets/backgrounds/` of the content space, referenced as `/backgrounds/<file>`, served from object storage on a deployment and from `presentations/assets/` in development (`mise run assets:push --apply` publishes them).
+- Deck backgrounds: `assets/backgrounds/` of the content directory, referenced as `/backgrounds/<file>`, served from object storage on a deployment and from `presentations/assets/` in development (`mise run assets:push --apply` publishes them).
 - Absolute URLs (`https://...`) work as well.
 
 ## Reveal.js attributes

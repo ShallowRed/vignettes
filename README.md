@@ -94,7 +94,7 @@ Both are pure SCSS with no dependencies, and are usable on any Reveal.js deck. [
 
 ## Content model
 
-The database is the only runtime source of content. Each deck has a draft (a Yjs document), a list of published versions, and a pointer to the version readers see. `presentations/` holds the content space of an instance: deck stubs, brand themes and deck assets. Git ignores it; an instance that keeps its content in a repository clones it there, and the tasks below read it. A clone works without it.
+The database is the only runtime source of content. Each deck has a draft (a Yjs document), a list of published versions, and a pointer to the version readers see. `presentations/` holds the content directory of an instance: deck stubs, brand themes and deck assets. Git ignores it; an instance that keeps its content in a repository clones it there, and the tasks below read it. A clone works without it.
 
 | Task | Effect |
 |------|--------|
@@ -104,7 +104,7 @@ The database is the only runtime source of content. Each deck has a draft (a Yjs
 | `mise run content:push -- <slug> --apply` | Same, on a deployed instance with its content token; `--content <dir>` reads another content directory, `--folder <path>` creates it in a folder or a subfolder of the instance, `folder/subfolder` |
 | `mise run content:pull -- <slug> --apply` | The reverse: bring the published version of a deck from a deployed instance into the local database, for a deck that only exists there, before rebuilding its frozen bundle |
 | `mise run theme:rename -- <from> <to> --apply` | Rename the theme the decks of a deployed instance declare, in every published version, draft and snapshot; `--deck <slug>` limits it to named decks |
-| `mise run theme:push -- <name> --apply` | Publish a theme of the content space to the object storage the deployed instances serve it from |
+| `mise run theme:push -- <name> --apply` | Publish a theme of the content directory to the object storage the deployed instances serve it from |
 | `mise run assets:push --apply` | Mirror `presentations/assets/` (images, backgrounds, pictograms referenced by decks) to the same object storage |
 | `mise run freeze -- --pull <slug>` | Read the published version of a deck on a deployed instance, build its frozen bundle and publish it; `--storybook <dir>` embeds a built Storybook, `--no-upload` stops after the build |
 
@@ -136,7 +136,7 @@ On Scalingo, the Node.js buildpack builds the app from the repository and the `P
 | `NUXT_PGLITE_DIR` | Without `NUXT_DATABASE_URL`: the PGlite directory, `.data/pglite` by default |
 | `NUXT_DATABASE_DRIVER` | `sqlite`: the app runs on the SQLite file of `NUXT_DB_PATH` |
 | `NUXT_DB_PATH` | SQLite file, `.data/slides.db` by default |
-| `NUXT_CONTENT_DIR` | Content space: deck stubs and tenant themes, `presentations/` by default |
+| `NUXT_CONTENT_DIR` | Content directory: deck stubs and tenant themes, `presentations/` by default |
 | `NUXT_CONTENT_TOKEN` | Bearer token that lets `content:republish:prod`, `content:push`, `content:pull` and `theme:rename` reach the instance without a session |
 | `NUXT_FROZEN_S3_*` | Object storage for frozen bundles, uploaded media, and the database replica. The bucket name and the two keys are required together; without them the app serves `.frozen/`, `.media/` and `.themes/` from disk, and a production server on PostgreSQL stops at boot |
 | `NUXT_TRUSTED_PROXY_HOPS` | The number of proxies in front of the server that append the client address to `X-Forwarded-For`, which the rate limits read: `1` behind Caddy or the Scalingo router. Without it, the rate limits count by the address of the socket |

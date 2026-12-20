@@ -151,7 +151,7 @@ Each `exec` reads a setting where the instance reads it, with the Scalingo CLI, 
 
 With `INFISICAL_DISABLE = "1"`, `scripts/with-secrets.sh` runs each task on these variables. It refuses a task when `MISE_ENV` is set and `INFISICAL_DISABLE` is not, since Infisical would add the secrets of the production to the settings of the instance.
 
-`theme:push` uploads a tenant theme of the content space to the bucket, and the instance reads it within a minute:
+`theme:push` uploads a tenant theme of the content directory to the bucket, and the instance reads it within a minute:
 
 ```sh
 MISE_ENV=<env> mise run theme:push -- <theme> --apply
@@ -159,7 +159,7 @@ MISE_ENV=<env> mise run theme:push -- <theme> --apply
 
 `MISE_ENV=<env> mise run assets:push -- --apply` uploads the images of `presentations/assets` that the decks reference.
 
-`content:push` sends deck stubs of the content space to the instance through its content routes. Without `--apply`, it prints what it would do:
+`content:push` sends deck stubs of the content directory to the instance through its content routes. Without `--apply`, it prints what it would do:
 
 ```sh
 MISE_ENV=<env> mise run content:push -- <slug>[,<slug>] --apply

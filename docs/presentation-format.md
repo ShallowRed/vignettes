@@ -26,4 +26,4 @@ One idea per slide, and a heading that states it rather than naming a topic. A s
 
 Vertical slides are the place for the depth a question might call for, since the audience follows the horizontal line and the speaker steps down only if asked.
 
-Images referenced by path come from the content space, under `assets/images/`, `assets/backgrounds/` and `assets/pictograms/`; images pasted into the editor are uploaded and addressed by their content. Both keep working when the deck moves to another instance.
+Images referenced by path come from the content directory, under `assets/images/`, `assets/backgrounds/` and `assets/pictograms/`; images pasted into the editor are uploaded and addressed by their content. Both keep working when the deck moves to another instance.

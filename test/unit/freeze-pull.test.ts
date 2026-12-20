@@ -119,7 +119,7 @@ describe('freezeFromInstance', () => {
     ['an alias that is not a path segment', { ...deck, alias: '../bilan' }, /letters, digits/],
     ['a frozen bundle that is not a path segment', { ...deck, frozenBundle: 'bilan/v2' }, /letters, digits/],
     ['a theme this checkout does not know', { ...deck, theme: 'marque-absente' }, /unknown to this checkout/],
-    ['a deck asset the content space lacks', { ...deck, raw: `${raw}\n![](/images/absente.png)\n` }, /would miss \/images\/absente.png/],
+    ['a deck asset the content directory lacks', { ...deck, raw: `${raw}\n![](/images/absente.png)\n` }, /would miss \/images\/absente.png/],
   ])('refuses %s without building nor writing to a bucket', async (_, pulled, message) => {
     const priv = fakeBucket('private')
     const pub = fakeBucket('static')

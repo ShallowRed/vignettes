@@ -60,7 +60,7 @@ export interface ThemeRegistry {
 
 // The registry starts with the application's own themes (generated at build time
 // from their manifests). Tenant themes arrive at runtime: the server loads them
-// from the content space or the object storage, and the universal plugin seeds
+// from the content directory or the object storage, and the universal plugin seeds
 // the client with the same registry, so both sides resolve names identically.
 const BUILT_IN: ThemeRegistry = { tokens: BUILT_IN_TOKENS, aliases: BUILT_IN_ALIASES }
 let current: ThemeRegistry = BUILT_IN

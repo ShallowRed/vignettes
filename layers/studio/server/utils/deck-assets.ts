@@ -14,7 +14,7 @@ import { fileUnder, requestPathSegments } from './request-path'
 import { makeS3Client } from './s3-client'
 
 /**
- * Serve a deck asset of the content space (`presentations/assets/<prefix>/...`,
+ * Serve a deck asset of the content directory (`presentations/assets/<prefix>/...`,
  * referenced by decks as `/<prefix>/...`): from the bucket on a deployment,
  * from the content directory on disk otherwise. Files the application ships
  * under `public/` with the same prefix are static and never reach this.
@@ -66,7 +66,7 @@ export async function serveDeckAsset(event: H3Event, prefix: string, { gated = f
 }
 
 /**
- * The paths of the deck assets of the content space under `prefix`, relative to
+ * The paths of the deck assets of the content directory under `prefix`, relative to
  * it (`digital/coding.svg`): from the bucket on a deployment, from the content
  * directory on disk otherwise. An absent directory lists nothing.
  */

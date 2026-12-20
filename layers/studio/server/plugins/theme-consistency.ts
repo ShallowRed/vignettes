@@ -1,9 +1,9 @@
 /**
  * Boot-time warning for theme drift between the registry, the stylesheets a deck
  * can actually load (`public/themes/*.css` plus the published themes served by
- * `/themes/**`) and the theme directories (application and content space). Runs
+ * `/themes/**`) and the theme directories (application and content directory). Runs
  * after the tenant themes are registered, so a brand compiled from the content
- * space counts as known. Non-fatal: never throws, no-ops if the dirs are absent.
+ * directory counts as known. Non-fatal: never throws, no-ops if the dirs are absent.
  */
 
 import { existsSync, readdirSync } from 'node:fs'

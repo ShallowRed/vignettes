@@ -16,7 +16,7 @@ Where do the decks of an instance, their published versions and their drafts liv
 
 ## Decision
 
-The database of each instance holds its content: the deck rows, each published version in `deck_versions`, the draft of each deck in `deck_drafts` and its snapshots in `deck_draft_snapshots`. The editor writes the draft there, and a publication adds a version. The files a deck uses, uploaded media, published themes and frozen bundles, are in the bucket of the instance. The build and the image hold the code alone: `presentations/`, the content space of an instance, is ignored by git and left out of the Docker build context. `presentations/<slug>.md` is an archive exported from the database, and `mise run content:push` sends a stub from it to a deployed instance through its content routes. The test decks of the acceptance kit are code: an instance that sets `NUXT_RECETTE_ENABLED=1` writes them into its database at boot from `SEED_DECKS` of `layers/studio/server/utils/recette.ts`.
+The database of each instance holds its content: the deck rows, each published version in `deck_versions`, the draft of each deck in `deck_drafts` and its snapshots in `deck_draft_snapshots`. The editor writes the draft there, and a publication adds a version. The files a deck uses, uploaded media, published themes and frozen bundles, are in the bucket of the instance. The build and the image hold the code alone: `presentations/`, the content directory of an instance, is ignored by git and left out of the Docker build context. `presentations/<slug>.md` is an archive exported from the database, and `mise run content:push` sends a stub from it to a deployed instance through its content routes. The test decks of the acceptance kit are code: an instance that sets `NUXT_RECETTE_ENABLED=1` writes them into its database at boot from `SEED_DECKS` of `layers/studio/server/utils/recette.ts`.
 
 ## Consequences
 
@@ -27,5 +27,5 @@ The database of each instance holds its content: the deck rows, each published v
 
 ## Confirmation
 
-- `.gitignore` and `.dockerignore` leave out `presentations/`, so neither a build from the repository, as on Scalingo, nor the Docker build reads the content space; no test checks these two entries.
+- `.gitignore` and `.dockerignore` leave out `presentations/`, so neither a build from the repository, as on Scalingo, nor the Docker build reads the content directory; no test checks these two entries.
 - The reviewer checks by hand that a change adds no deck to the build.

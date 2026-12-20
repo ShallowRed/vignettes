@@ -20,7 +20,7 @@ A theme is a directory holding a `theme.json` manifest, an SCSS entry named afte
 
 ## Where a theme is written
 
-Writing and checking a theme needs a clone of the Vignettes repository (`ShallowRed/vignettes`, private), set up with `mise install` and `mise run setup`. A team theme goes in `presentations/themes/<name>/`, the content space of the instance, and takes a name other than `dsfr` and `minimal`. Start from a copy of `examples/themes/exemple-marque`, which sets the twelve tokens, paints the section slides and fills `preview`; rename its directory, its SCSS file and the `name` of its manifest.
+Writing and checking a theme needs a clone of the Vignettes repository (`ShallowRed/vignettes`, private), set up with `mise install` and `mise run setup`. A team theme goes in `presentations/themes/<name>/`, the content directory of the instance, and takes a name other than `dsfr` and `minimal`. Start from a copy of `examples/themes/exemple-marque`, which sets the twelve tokens, paints the section slides and fills `preview`; rename its directory, its SCSS file and the `name` of its manifest.
 
 The SCSS entry can `@use` the entries of `@vignettes/theme-kit` and `@vignettes/theme-dsfr` and the files of the theme directory: the operator of the instance compiles it in a clone of the repository. Fonts and images go in `assets/`, served at `/themes/<name>/assets/`.
 

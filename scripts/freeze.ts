@@ -285,8 +285,8 @@ export async function freezeFromDatabase(
 
 /**
  * The checks and the descriptor both paths share: the themes of the checkout
- * and of the content space, the theme of the deck or of the instance, refused
- * when the checkout lacks it, and the images of the content space the bundle
+ * and of the content directory, the theme of the deck or of the instance, refused
+ * when the checkout lacks it, and the images of the content directory the bundle
  * would miss. The bundle links one stylesheet and has no runtime to resolve
  * aliases, so the theme name is resolved here: a deck on `dsfr` aliased to a
  * brand freezes with the brand, as the live deck renders.
@@ -304,10 +304,10 @@ function prepareFreeze(
   setThemeRegistry(registryOf(themes))
   const named = themeOverride ?? deck.theme ?? frontmatter.theme ?? env.NUXT_PUBLIC_DEFAULT_THEME
   if (named && !isKnownTheme(named))
-    throw new Error(`the theme "${named}" of "${entry.slug}" is unknown to this checkout: update it, or set NUXT_CONTENT_DIR to the content space that holds it`)
+    throw new Error(`the theme "${named}" of "${entry.slug}" is unknown to this checkout: update it, or set NUXT_CONTENT_DIR to the content directory that holds it`)
   const missing = missingDeckAssets(root, deck.raw, env.NUXT_CONTENT_DIR)
   if (missing.length)
-    throw new Error(`the bundle would miss ${missing.join(', ')}: add them to ${env.NUXT_CONTENT_DIR || 'presentations'}/assets, or set NUXT_CONTENT_DIR to the content space that holds them`)
+    throw new Error(`the bundle would miss ${missing.join(', ')}: add them to ${env.NUXT_CONTENT_DIR || 'presentations'}/assets, or set NUXT_CONTENT_DIR to the content directory that holds them`)
   const descriptor = describeFreeze(root, entry, { theme: resolveThemeName(named), storybookDir, storybook: frontmatter.storybook }, log)
   return { descriptor, frontmatter }
 }

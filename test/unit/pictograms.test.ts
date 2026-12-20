@@ -33,12 +33,12 @@ describe('the pictograms a deck can name', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  it('lists those of the application and of the content space once each, by their path without the extension', async () => {
+  it('lists those of the application and of the content directory once each, by their path without the extension', async () => {
     process.env.NUXT_CONTENT_DIR = join(root, 'content')
     expect(await listPictograms()).toEqual(['buildings/house', 'digital/coding', 'equipe/atelier'])
   })
 
-  it('lists those of the application for a content space without pictograms', async () => {
+  it('lists those of the application for a content directory without pictograms', async () => {
     process.env.NUXT_CONTENT_DIR = join(root, 'empty')
     expect(await listPictograms()).toEqual(['buildings/house', 'digital/coding'])
   })

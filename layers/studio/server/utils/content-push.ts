@@ -8,7 +8,7 @@ import { PublishedVersionChangedError } from '../db/ports'
 import { lifecycleConflict } from './deck-lifecycle'
 import { PublicationRefusedError } from './publication'
 
-/** A stub of the content space, sent by `content:push`. */
+/** A stub of the content directory, sent by `content:push`. */
 export interface PushedStub {
   slug: string
   raw: string

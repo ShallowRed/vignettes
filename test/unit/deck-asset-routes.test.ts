@@ -5,7 +5,7 @@ import process from 'node:process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { anon, stubH3Globals } from './helpers/server-db'
 
-// The deck assets of the content space, read from `presentations/assets/` under
+// The deck assets of the content directory, read from `presentations/assets/` under
 // the working directory when no bucket is configured.
 stubH3Globals()
 
@@ -28,7 +28,7 @@ afterAll(() => {
 })
 
 describe('the deck asset routes', () => {
-  it('read a file of the content space from disk', async () => {
+  it('read a file of the content directory from disk', async () => {
     expect(String(await serveBackground(anon({ params: { path: 'plan.svg' } })))).toBe('<svg id="backgrounds"/>')
   })
 

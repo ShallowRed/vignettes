@@ -58,7 +58,7 @@ describe('bundle asset copying', () => {
     expect(existsSync(join(out, 'themes/brand/assets/bg.png'))).toBe(true)
   })
 
-  it('copies a referenced content-space asset into the bundle at its own path', () => {
+  it('copies a referenced content-directory asset into the bundle at its own path', () => {
     const result = copyDeckAssets(root, '::Image{src="/images/atlas/carte.svg"}', out)
     expect(result).toEqual({ copied: ['/images/atlas/carte.svg'], missing: [] })
     expect(existsSync(join(out, 'images/atlas/carte.svg'))).toBe(true)
@@ -70,7 +70,7 @@ describe('bundle asset copying', () => {
     expect(result.missing).toEqual([])
   })
 
-  it('reports an asset path out of the content space as missing, and copies nothing', () => {
+  it('reports an asset path out of the content directory as missing, and copies nothing', () => {
     const result = copyDeckAssets(root, '![](/images/../../.data/slides.db)', out)
     expect(result).toEqual({ copied: [], missing: ['/images/../../.data/slides.db'] })
   })
@@ -79,7 +79,7 @@ describe('bundle asset copying', () => {
     expect(copyDeckAssets(root, '![](/images/gone.png)', out).missing).toEqual(['/images/gone.png'])
   })
 
-  it('finds before the build the assets the copy would miss, in public/ and in the content space', () => {
+  it('finds before the build the assets the copy would miss, in public/ and in the content directory', () => {
     const markdown = [
       '::Image{src="/images/atlas/carte.svg"}',
       '![](/pictograms/digital/coding.svg)',

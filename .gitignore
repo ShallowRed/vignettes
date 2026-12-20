@@ -63,6 +63,6 @@ site/public/themes/
 test-results/
 playwright-report/
 
-# The content space of this instance (deck stubs, brand themes, deck assets),
+# The content directory of this instance (deck stubs, brand themes, deck assets),
 # cloned from its own repository: see README.md.
 /presentations/
