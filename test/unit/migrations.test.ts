@@ -10,7 +10,7 @@ import { migrate as migrateSqliteFolder } from 'drizzle-orm/better-sqlite3/migra
 import { drizzle } from 'drizzle-orm/pglite'
 import { migrate as migratePgliteFolder } from 'drizzle-orm/pglite/migrator'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { openPglite, MIGRATIONS_DIR as POSTGRES_MIGRATIONS, postgresInstanceStores, postgresStoresInSpace } from '../../layers/studio/server/db/postgres/index'
+import { openPglite, MIGRATIONS_DIR as POSTGRES_MIGRATIONS, postgresInstanceStores } from '../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../layers/studio/server/db/postgres/schema'
 import { createSqliteInstanceStores, migrateSqlite, openSqlite, MIGRATIONS_DIR as REPOSITORY_MIGRATIONS, sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
 import { freshSqlite, PGLITE_TIMEOUT } from './helpers/adapters'
@@ -435,7 +435,7 @@ describe('the migration that adds the spaces, on PostgreSQL', () => {
       { space_id: 1, user_id: 202, role: 'editor' },
       { space_id: 1, user_id: 303, role: 'viewer' },
     ])
-    await expectReadableInSpace(postgresStoresInSpace(connection.db, 1), connection.instance)
+    await expectReadableInSpace(connection.inSpace(1), connection.instance)
   }, PGLITE_TIMEOUT)
 
   it('copies a role written in users into the membership of space 1, and back, and removes it with the account', async () => {

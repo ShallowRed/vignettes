@@ -146,7 +146,7 @@ export function createAccountStore(db: PostgresDb): AccountStore {
         // The row security policies show the rows of the space set last in the
         // transaction: each space in turn.
         for (const space of await tx.select({ id: spaces.id }).from(spaces)) {
-          await enterSpace(tx, space.id)
+          await tx.execute(enterSpace(space.id))
           await tx.update(commentMessages).set({ authorUserId: null, authorLogin: null }).where(eq(commentMessages.authorUserId, id))
           await tx.update(commentThreads).set({ authorUserId: null, authorLogin: null }).where(eq(commentThreads.authorUserId, id))
           await tx.update(commentThreads).set({ resolvedByUserId: null, resolvedByLogin: null }).where(eq(commentThreads.resolvedByUserId, id))

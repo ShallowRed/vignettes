@@ -10,7 +10,7 @@ import { drizzle } from 'drizzle-orm/pglite'
 import { afterAll, beforeAll, beforeEach, inject } from 'vitest'
 import { runDataMigrations } from '../../../layers/studio/server/db/data-migrations'
 import { TABLE_OWNERS } from '../../../layers/studio/server/db/ownership'
-import { enterSpace, PGLITE_APP_ROLE, postgresInstanceStores, postgresStoresInSpace } from '../../../layers/studio/server/db/postgres/index'
+import { drizzleSpaceTransaction, enterSpace, PGLITE_APP_ROLE, postgresInstanceStores, postgresStoresInSpace } from '../../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../../layers/studio/server/db/postgres/schema'
 import { createSqliteInstanceStores, migrateSqlite, openSqlite, sqliteStoresInSpace } from '../../../layers/studio/server/db/sqlite/index'
 import * as schema from '../../../layers/studio/server/db/sqlite/schema'
@@ -144,7 +144,7 @@ const pgTable = (name: TableName) => pgSchema[name] as any
  */
 export function postgresRows(root: PostgresDb, spaceId = 1): Rows {
   const inSpace = <T>(work: (db: PostgresDb) => Promise<T>) => root.transaction(async (db) => {
-    await enterSpace(db, spaceId)
+    await db.execute(enterSpace(spaceId))
     return work(db)
   })
   const matching = (name: TableName, where: Record<string, unknown> = {}) =>
@@ -184,18 +184,20 @@ export const PGLITE_TIMEOUT = 60_000
  * (`pglite-template.ts`), under the role of the application, which the load
  * does not keep.
  */
-export async function freshPglite(): Promise<{ db: PostgresDb, close: () => Promise<void> }> {
+export async function freshPglite(): Promise<{ db: PostgresDb, inSpace: (spaceId: number) => SpaceStores, close: () => Promise<void> }> {
   const client = await PGlite.create({ loadDataDir: new Blob([readFileSync(inject('pgliteTemplate'))]) })
   await client.exec(`set role ${PGLITE_APP_ROLE}`)
-  return { db: drizzle({ client, schema: pgSchema }), close: () => client.close() }
+  const db = drizzle({ client, schema: pgSchema })
+  const transaction = drizzleSpaceTransaction(db)
+  return { db, inSpace: spaceId => postgresStoresInSpace(db, transaction, spaceId), close: () => client.close() }
 }
 
 async function setupPglite(): Promise<AdapterFixture> {
-  const { db, close } = await freshPglite()
-  const stores = postgresStoresInSpace(db, 1)
+  const { db, inSpace, close } = await freshPglite()
+  const stores = inSpace(1)
   return {
     stores,
-    inSpace: spaceId => postgresStoresInSpace(db, spaceId),
+    inSpace,
     instance: postgresInstanceStores(db),
     async addSpace() {
       await db.execute(sql`reset role`)

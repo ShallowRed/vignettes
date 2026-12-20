@@ -1,5 +1,7 @@
 import type { SpaceStores } from '../../layers/studio/server/db/ports'
-import { beforeEach, describe, expect, it } from 'vitest'
+import type { PostgresDb } from '../../layers/studio/server/db/postgres/index'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { drizzleSpaceTransaction, nodePostgresSpaceTransaction } from '../../layers/studio/server/db/postgres/index'
 import { markdownToYDocUpdate } from '../../layers/studio/shared/collab/ydoc'
 import { ADAPTERS, NOW, useAdapter } from './helpers/adapters'
 
@@ -111,6 +113,64 @@ describe('the stores of two spaces (pglite)', () => {
   it('answers isWritable without a promise', () => {
     expect(second.drafts.isWritable()).toBe(true)
     expect(second.content.writer.isWritable()).toBe(true)
+  })
+})
+
+describe('the transaction of a call in a space', () => {
+  const driver = vi.fn()
+  const transactions = [
+    nodePostgresSpaceTransaction({ connect: driver } as unknown as Parameters<typeof nodePostgresSpaceTransaction>[0], { _: {} } as PostgresDb),
+    drizzleSpaceTransaction({ transaction: driver } as unknown as PostgresDb),
+  ]
+
+  it.each([0, -1, 1.5, Number.NaN, 2 ** 53, '1\', true) --'])('refuses the space %s before it reaches the database', async (spaceId) => {
+    for (const transaction of transactions)
+      await expect(transaction(spaceId as number, async () => {})).rejects.toThrow(/needs the id of a space/)
+    expect(driver).not.toHaveBeenCalled()
+  })
+})
+
+describe('the transaction of a call in a space on node-postgres', () => {
+  const OPEN = 'begin; select set_config(\'vignettes.space\', \'2\', true)'
+
+  /** A pool of one client that logs its queries and its release, and fails the query `failing`. */
+  function poolLogging(failing?: string) {
+    const log: string[] = []
+    const client = {
+      async query(text: string) {
+        log.push(text)
+        if (text === failing)
+          throw new Error(`${text} failed`)
+        return { rows: [] }
+      },
+      release: () => log.push('release'),
+    }
+    const pool = { connect: async () => client } as unknown as Parameters<typeof nodePostgresSpaceTransaction>[0]
+    return { log, transaction: nodePostgresSpaceTransaction(pool, { _: {} } as PostgresDb) }
+  }
+
+  it('commits the work, then releases the client', async () => {
+    const { log, transaction } = poolLogging()
+    expect(await transaction(2, async () => {
+      log.push('work')
+      return 'result'
+    })).toBe('result')
+    expect(log).toEqual([OPEN, 'work', 'commit', 'release'])
+  })
+
+  it('rolls back a work that fails, then releases the client', async () => {
+    const { log, transaction } = poolLogging()
+    await expect(transaction(2, async () => {
+      log.push('work')
+      throw new Error('work failed')
+    })).rejects.toThrow('work failed')
+    expect(log).toEqual([OPEN, 'work', 'rollback', 'release'])
+  })
+
+  it('rolls back an opening query that fails, then releases the client', async () => {
+    const { log, transaction } = poolLogging(OPEN)
+    await expect(transaction(2, async () => log.push('work'))).rejects.toThrow(`${OPEN} failed`)
+    expect(log).toEqual([OPEN, 'rollback', 'release'])
   })
 })
 

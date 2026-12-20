@@ -50,7 +50,7 @@ export async function copySqliteToPostgres(source: SqliteDb, target: PostgresDb)
       copied[getTableName(postgres[name])] = (copied[getTableName(postgres[name])] ?? 0) + rows.length
     }
     for (const { id } of spaces) {
-      await enterSpace(tx, id)
+      await tx.execute(enterSpace(id))
       for (const name of [...INSTANCE_TABLES, ...SPACE_TABLES].filter(name => name !== 'dataMigrations' && !MIGRATION_ROWS.includes(name))) {
         const [existing] = await tx.select({ n: count() }).from(postgres[name])
         if (existing!.n > 0)
@@ -60,7 +60,7 @@ export async function copySqliteToPostgres(source: SqliteDb, target: PostgresDb)
     for (const name of INSTANCE_TABLES)
       await insert(name, source.select().from(sqlite[name]).all())
     for (const { id } of spaces) {
-      await enterSpace(tx, id)
+      await tx.execute(enterSpace(id))
       await tx.delete(postgres.dataMigrations)
       for (const name of SPACE_TABLES)
         await insert(name, source.select().from(sqlite[name]).all().filter(row => row.spaceId === id))

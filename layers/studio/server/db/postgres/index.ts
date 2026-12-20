@@ -6,8 +6,9 @@ import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { PGlite } from '@electric-sql/pglite'
 import { sql } from 'drizzle-orm'
-import { drizzle as drizzleNodePostgres } from 'drizzle-orm/node-postgres'
+import { drizzle as drizzleNodePostgres, NodePgSession, NodePgTransaction } from 'drizzle-orm/node-postgres'
 import { migrate as migrateNodePostgres } from 'drizzle-orm/node-postgres/migrator'
+import { PgDialect } from 'drizzle-orm/pg-core'
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
 import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator'
 import pg from 'pg'
@@ -120,10 +121,10 @@ export function postgresInstanceStores(db: PostgresDb): InstanceStores {
 }
 
 /** What a connection reads through its database, whatever the driver. */
-function overDb(db: PostgresDb): Pick<PostgresConnection, 'db' | 'inSpace' | 'instance' | 'role'> {
+function overDb(db: PostgresDb, transaction: SpaceTransaction): Pick<PostgresConnection, 'db' | 'inSpace' | 'instance' | 'role'> {
   return {
     db,
-    inSpace: spaceId => postgresStoresInSpace(db, spaceId),
+    inSpace: spaceId => postgresStoresInSpace(db, transaction, spaceId),
     instance: postgresInstanceStores(db),
     async role() {
       const [role] = await rowsOf<ConnectionRole>(db, sql`select rolname as name, rolsuper as superuser, rolbypassrls as "bypassRls" from pg_roles where rolname = current_user`)
@@ -137,7 +138,7 @@ export function connectPostgres(url: string): PostgresConnection {
   const pool = new pg.Pool({ connectionString: url, max: POOL_SIZE })
   const db = drizzleNodePostgres({ client: pool, schema })
   return {
-    ...overDb(db),
+    ...overDb(db, nodePostgresSpaceTransaction(pool, db)),
     migrate: async () => migrateNodePostgres(db, { migrationsFolder: await folderToMigrate(db) }),
     async exclusive(work) {
       // A session lock: one client of the pool holds it while the others migrate.
@@ -208,7 +209,7 @@ export async function openPglite(dir?: string, { create = true }: { create?: boo
     await runAsAppRole(client)
     const db = drizzlePglite({ client, schema })
     return {
-      ...overDb(db),
+      ...overDb(db, drizzleSpaceTransaction(db)),
       migrate: async () => migratePglite(db, { migrationsFolder: await folderToMigrate(db) }),
       exclusive: work => withMigrationLock(statement => db.execute(statement), work),
       async close() {
@@ -244,11 +245,63 @@ const STORES: { [K in keyof SpaceStores]: (db: PostgresDb) => SpaceStores[K] } =
 }
 
 /**
- * Sets, for the rest of the transaction `tx`, the space that the row security
- * policies and the `space_id` defaults read.
+ * The statement that sets, for the rest of the transaction, the space that the
+ * row security policies and the `space_id` defaults read. The id is a literal,
+ * so that the statement follows `begin` in a query without parameters.
  */
-export async function enterSpace(tx: PostgresDb, spaceId: number): Promise<void> {
-  await tx.execute(sql`select set_config('vignettes.space', ${String(spaceId)}, true)`)
+export function enterSpace(spaceId: number): SQL {
+  if (!Number.isSafeInteger(spaceId) || spaceId <= 0)
+    throw new Error(`The space setting needs the id of a space, and received ${String(spaceId)}`)
+  return sql.raw(`select set_config('vignettes.space', '${spaceId}', true)`)
+}
+
+/** Runs `work` in a transaction of one connection that sets the space. */
+export type SpaceTransaction = <T>(spaceId: number, work: (tx: PostgresDb) => Promise<T>) => Promise<T>
+
+const dialect = new PgDialect()
+
+/**
+ * Transactions on a client of `pool`, built as drizzle's own `transaction`
+ * builds them, opened by one query that begins the transaction and sets the
+ * space.
+ */
+export function nodePostgresSpaceTransaction(pool: pg.Pool, db: PostgresDb): SpaceTransaction {
+  const { fullSchema, schema: tables, tableNamesMap } = db._
+  const relations = tables && { fullSchema, schema: tables, tableNamesMap }
+  return async (spaceId, work) => {
+    const begin = `begin; ${dialect.sqlToQuery(enterSpace(spaceId)).sql}`
+    const client = await pool.connect()
+    try {
+      // In the `try`: a setting that fails after `begin` leaves the transaction
+      // open, and `rollback` ends it before the client goes back to the pool.
+      await client.query(begin)
+      const result = await work(new NodePgTransaction(dialect, new NodePgSession(client, dialect, relations), relations))
+      await client.query('commit')
+      return result
+    }
+    catch (error) {
+      await client.query('rollback')
+      throw error
+    }
+    finally {
+      client.release()
+    }
+  }
+}
+
+/**
+ * Transactions that drizzle opens, the space set by a second query: on PGlite,
+ * which runs in the process, `PGlite.transaction` sends `begin` itself, and
+ * the client holds its other queries until the transaction ends.
+ */
+export function drizzleSpaceTransaction(db: PostgresDb): SpaceTransaction {
+  return async (spaceId, work) => {
+    const setting = enterSpace(spaceId)
+    return db.transaction(async (tx) => {
+      await tx.execute(setting)
+      return work(tx)
+    })
+  }
 }
 
 /** The members of the ports that answer without a promise, so outside a transaction. */
@@ -274,16 +327,13 @@ function callAt(store: any, path: string[], args: unknown[]): Promise<unknown> {
 }
 
 /**
- * The stores of a space: each call opens a transaction, sets there the space
- * setting that the row security policies and the `space_id` defaults read,
- * and runs the store on that transaction.
+ * The stores of a space: each call runs the store in a `transaction` that sets
+ * the space setting that the row security policies and the `space_id`
+ * defaults read.
  */
-export function postgresStoresInSpace(db: PostgresDb, spaceId: number): SpaceStores {
+export function postgresStoresInSpace(db: PostgresDb, transaction: SpaceTransaction, spaceId: number): SpaceStores {
   return Object.fromEntries(Object.entries(STORES).map(([name, create]) => [
     name,
-    routeCalls(create(db), [], (path, args) => db.transaction(async (tx) => {
-      await enterSpace(tx, spaceId)
-      return callAt(create(tx), path, args)
-    })),
+    routeCalls(create(db), [], (path, args) => transaction(spaceId, tx => callAt(create(tx), path, args))),
   ])) as unknown as SpaceStores
 }

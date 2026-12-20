@@ -1,7 +1,6 @@
 import type { CreateCommentThreadInput } from '../../layers/studio/server/db/ports'
 import { describe, expect, it } from 'vitest'
 import { copySqliteToPostgres } from '../../layers/studio/server/db/postgres/copy-from-sqlite'
-import { postgresStoresInSpace } from '../../layers/studio/server/db/postgres/index'
 import { sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
 import { ADAPTERS, freshPglite, freshSqlite, NOW, seedDeck, seedUser, sqliteRows, useAdapter } from './helpers/adapters'
 
@@ -284,9 +283,9 @@ describe('copySqliteToPostgres for comments', () => {
   it('copies comment threads, messages and advances their sequences', async () => {
     const sqlite = freshSqlite()
     const sqliteStores = sqliteStoresInSpace(sqlite, 1)
-    const { db: pg, close } = await freshPglite()
+    const { db: pg, inSpace: pgInSpace, close } = await freshPglite()
     try {
-      const pgStores = postgresStoresInSpace(pg, 1)
+      const pgStores = pgInSpace(1)
       const rows = sqliteRows(sqlite)
       await seedUser(rows, 1, 'alice', { name: 'Alice' })
       await seedDeck(rows, 'offres', { title: 'Offres' })

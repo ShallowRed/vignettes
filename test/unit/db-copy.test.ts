@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { copySqliteToPostgres } from '../../layers/studio/server/db/postgres/copy-from-sqlite'
-import { postgresInstanceStores, postgresStoresInSpace } from '../../layers/studio/server/db/postgres/index'
+import { postgresInstanceStores } from '../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../layers/studio/server/db/postgres/schema'
 import { createSqliteInstanceStores, sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
 import * as sqliteSchema from '../../layers/studio/server/db/sqlite/schema'
@@ -43,7 +43,7 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     expect(await rows.select('dataMigrations')).toEqual([])
     expect(await target.db.select().from(pgSchema.spaces)).toEqual(source.select().from(sqliteSchema.spaces).all())
     expect(await rows.select('spaceMembers')).toEqual([{ spaceId: 1, userId: 101, role: 'editor' }])
-    const to = postgresStoresInSpace(target.db, 1)
+    const to = target.inSpace(1)
     const toInstance = postgresInstanceStores(target.db)
     expect(await to.archive.decks()).toEqual(await from.archive.decks())
     expect(yDocUpdateToMarkdown((await to.drafts.load('deck'))!)).toBe('# Draft')
