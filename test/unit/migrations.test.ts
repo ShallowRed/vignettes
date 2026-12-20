@@ -10,9 +10,9 @@ import { migrate as migrateSqliteFolder } from 'drizzle-orm/better-sqlite3/migra
 import { drizzle } from 'drizzle-orm/pglite'
 import { migrate as migratePgliteFolder } from 'drizzle-orm/pglite/migrator'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPostgresStores, openPglite, MIGRATIONS_DIR as POSTGRES_MIGRATIONS } from '../../layers/studio/server/db/postgres/index'
+import { openPglite, MIGRATIONS_DIR as POSTGRES_MIGRATIONS, postgresStoresInSpace } from '../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../layers/studio/server/db/postgres/schema'
-import { createSqliteStores, migrateSqlite, openSqlite, MIGRATIONS_DIR as REPOSITORY_MIGRATIONS } from '../../layers/studio/server/db/sqlite/index'
+import { migrateSqlite, openSqlite, MIGRATIONS_DIR as REPOSITORY_MIGRATIONS, sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
 import { freshSqlite, PGLITE_TIMEOUT } from './helpers/adapters'
 
 const MIGRATIONS_DIR = join(process.cwd(), REPOSITORY_MIGRATIONS)
@@ -88,7 +88,6 @@ describe('the account ids on a populated database', () => {
     const before = migrationsBefore(MIGRATIONS_DIR, '0019')
     migrateSqliteFolder(db, { migrationsFolder: before })
     rmSync(before, { recursive: true })
-    const stores = createSqliteStores(db)
     // The columns the tables had then: the schema module describes the last migration.
     const insert = db.$client.prepare('INSERT INTO users (id, provider_id, login, created_at, last_login_at) VALUES (?, ?, ?, 0, 0)')
     insert.run(101, '101', 'alice')
@@ -98,6 +97,7 @@ describe('the account ids on a populated database', () => {
 
     // The rebuild drops `users` while `deck_permissions` names it.
     migrateSqlite(db)
+    const stores = sqliteStoresInSpace(db, 1)
 
     expect(db.$client.pragma('foreign_keys', { simple: true })).toBe(1)
     expect((await stores.users.list()).map(account => account.id)).toEqual([101, 202])
@@ -119,7 +119,7 @@ describe('the account ids on a populated database', () => {
 
     await migratePgliteFolder(db, { migrationsFolder: folder })
 
-    const users = createPostgresStores(db).users
+    const users = postgresStoresInSpace(db, 1).users
     await users.upsertOnLogin({ id: 50, login: 'dev-owner' }, 'owner')
     const { id } = await users.upsertOAuthLogin(carol, 'viewer')
     expect(id).toBeGreaterThan(101)
@@ -348,7 +348,7 @@ describe('the migration that adds the spaces, on SQLite', () => {
       { space_id: 1, user_id: 202, role: 'editor' },
       { space_id: 1, user_id: 303, role: 'viewer' },
     ])
-    await expectReadableInSpace(createSqliteStores(db))
+    await expectReadableInSpace(sqliteStoresInSpace(db, 1))
     db.$client.close()
   })
 
@@ -429,7 +429,7 @@ describe('the migration that adds the spaces, on PostgreSQL', () => {
       { space_id: 1, user_id: 202, role: 'editor' },
       { space_id: 1, user_id: 303, role: 'viewer' },
     ])
-    await expectReadableInSpace(createPostgresStores(connection.db))
+    await expectReadableInSpace(postgresStoresInSpace(connection.db, 1))
   }, PGLITE_TIMEOUT)
 
   it('copies a role written in users into the membership of space 1, and back, and removes it with the account', async () => {
@@ -481,7 +481,7 @@ describe('a SQLite migration tried on a copy', () => {
     const path = join(dir, 'slides.db')
     const db = openSqlite(path)
     migrateSqlite(db)
-    await createSqliteStores(db).content.writer.save({ slug: 'deck', raw: '# One', actor: 'alice', accessFromText: true })
+    await sqliteStoresInSpace(db, 1).content.writer.save({ slug: 'deck', raw: '# One', actor: 'alice', accessFromText: true })
     const contents = () => ({
       decks: db.$client.prepare('select * from decks').all(),
       versions: db.$client.prepare('select * from deck_versions').all(),

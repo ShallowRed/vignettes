@@ -593,7 +593,25 @@ export interface CommentStore {
   versionNumberOf: (slug: string, versionId: number) => Promise<number | null>
 }
 
-/** What an adapter provides: every store, over one database. */
+/** A space of the instance. */
+export interface Space {
+  id: number
+  slug: string
+  name: string
+}
+
+/** The spaces of the instance. */
+export interface SpaceStore {
+  /** Every space, by id. */
+  list: () => Promise<Space[]>
+}
+
+/** The stores of the tables that belong to the instance (`ownership.ts`). */
+export interface InstanceStores {
+  spaces: SpaceStore
+}
+
+/** What an adapter provides in a space: every store, over one database. */
 export interface Stores {
   content: DeckContent
   versionHistory: VersionHistory

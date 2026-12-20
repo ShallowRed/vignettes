@@ -18,7 +18,7 @@ const MDC_READER = {
 
 const DATABASE_DRIVER = {
   name: withSubpaths(['drizzle-orm', 'better-sqlite3', 'pg', '@electric-sql/pglite']),
-  message: 'The adapters (server/db/sqlite/, server/db/postgres/) read and write the tables: add a method to a port of server/db/ports.ts, reached through useStores() or, in a script, openDatabaseFile().',
+  message: 'The adapters (server/db/sqlite/, server/db/postgres/) read and write the tables: add a method to a port of server/db/ports.ts, reached through useStores() or, in a script, the inSpace() stores of openDatabaseFile().',
 }
 
 const ERROR_TRACKING_SDK = {
@@ -152,8 +152,9 @@ const RENDER_MODULE = {
 
 const DRIVER_HOME = ['layers/studio/server/db/sqlite/**', 'layers/studio/server/db/postgres/**']
 // The test helpers open each adapter; migrations.test.ts applies the SQLite migrations by hand;
-// table-ownership.test.ts reads the tables of both schemas.
-const DRIVER_TESTS = ['test/unit/helpers/**', 'test/unit/migrations.test.ts', 'test/unit/table-ownership.test.ts']
+// table-ownership.test.ts reads the tables of both schemas; row-security.test.ts and
+// database-ready.test.ts read and change the database past the stores.
+const DRIVER_TESTS = ['test/unit/helpers/**', 'test/unit/migrations.test.ts', 'test/unit/table-ownership.test.ts', 'test/unit/row-security.test.ts', 'test/unit/database-ready.test.ts']
 
 const SERVER_ENV = {
   object: 'process',

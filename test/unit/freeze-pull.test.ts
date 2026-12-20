@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { openDatabase, openDatabaseFile } from '../../layers/studio/server/db/open'
+import { openDatabase, openDatabaseFile, singleSpace } from '../../layers/studio/server/db/open'
 import { freezeFromDatabase, freezeFromInstance, readFreezeArgs } from '../../scripts/freeze'
 import { writePulledDeck } from '../../scripts/lib/pulled-deck'
 import { fakeBucket } from './helpers/fake-bucket'
@@ -66,7 +66,7 @@ function options(extra: Partial<PullOptions> = {}): PullOptions {
 /** A build that lays out a bundle as `freezeDeck` does, after reading the deck from its database. */
 async function fakeBuild(run: FreezeRun) {
   const opened = await openDatabaseFile({ driver: 'sqlite', path: run.env!.NUXT_DB_PATH! }, { readonly: true })
-  const [row] = await opened.stores.archive.decks()
+  const [row] = await opened.inSpace(await singleSpace(opened)).archive.decks()
   await opened.close()
   const outDir = join(run.root, run.descriptor.hostDir)
   for (const [path, text] of [
@@ -282,7 +282,7 @@ describe('freezeFromDatabase', () => {
     const opened = await openDatabase({ driver: 'sqlite', path })
     await opened.migrateSchema()
     await opened.migrateData()
-    await writePulledDeck(opened.stores.archive, deck, { project: null, by: 'test', at: new Date() })
+    await writePulledDeck(opened.inSpace(await singleSpace(opened)).archive, deck, { project: null, by: 'test', at: new Date() })
     await opened.close()
     return path
   }

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 const ADAPTERS = ['postgres', 'sqlite']
 
-/** The files of an adapter that open, describe or copy the whole database. */
-const NOT_STORES = ['index.ts', 'schema.ts', 'copy-from-sqlite.ts', 'pglite-lock.ts']
+/** The files of an adapter that open, describe or copy the whole database, and the store of the spaces. */
+const NOT_STORES = ['index.ts', 'schema.ts', 'copy-from-sqlite.ts', 'pglite-lock.ts', 'space-store.ts']
 
 /** The stores of the accounts and the tokens, which write `users` and `personal_tokens`. */
 const ACCOUNT_STORES = ['user-store.ts', 'token-store.ts']

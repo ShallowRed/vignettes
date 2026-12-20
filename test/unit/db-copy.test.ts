@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { copySqliteToPostgres } from '../../layers/studio/server/db/postgres/copy-from-sqlite'
-import { createPostgresStores } from '../../layers/studio/server/db/postgres/index'
+import { postgresStoresInSpace } from '../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../layers/studio/server/db/postgres/schema'
-import { createSqliteStores } from '../../layers/studio/server/db/sqlite/index'
+import { sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
 import * as sqliteSchema from '../../layers/studio/server/db/sqlite/schema'
 import { markdownToYDocUpdate, yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
-import { freshPglite, freshSqlite, NOW, PGLITE_TIMEOUT, schemaTableNames, seedUser, sqliteRows } from './helpers/adapters'
+import { freshPglite, freshSqlite, NOW, PGLITE_TIMEOUT, postgresRows, schemaTableNames, seedUser, sqliteRows } from './helpers/adapters'
 
 describe('copy of a SQLite database into PostgreSQL', () => {
   let target: Awaited<ReturnType<typeof freshPglite>>
@@ -18,8 +18,9 @@ describe('copy of a SQLite database into PostgreSQL', () => {
 
   it('copies every row, then numbers the next version and the next account after the ids the source gave', async () => {
     const source = freshSqlite()
-    const from = createSqliteStores(source)
+    const from = sqliteStoresInSpace(source, 1)
     await seedUser(sqliteRows(source), 101, 'alice', { role: 'editor' })
+    await sqliteRows(source).insert('spaceMembers', { userId: 101, role: 'editor' })
     await seedUser(sqliteRows(source), 202, 'bob')
     await from.users.remove(202)
     await from.projects.create({ title: 'Atelier' })
@@ -31,17 +32,18 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     await from.tokens.create(101, { ...token, tokenHash: 'hash-1' }, NOW)
 
     // A server that started on the target recorded its data migrations there.
-    await target.db.insert(pgSchema.dataMigrations).values({ name: 'index-existing-deck-media', appliedAt: NOW })
+    const rows = postgresRows(target.db)
+    await rows.insert('dataMigrations', { name: 'index-existing-deck-media', appliedAt: NOW })
     const copied = await copySqliteToPostgres(source, target.db)
 
     expect(copied).toMatchObject({ users: 1, projects: 1, decks: 1, deck_versions: 1, deck_draft_snapshots: 1, deck_drafts: 1, deck_permissions: 1, personal_tokens: 1, data_migrations: 0 })
     // A table of either schema left out of the copy fails here.
     expect(Object.keys(copied).sort()).toEqual(schemaTableNames(pgSchema))
     expect(Object.keys(copied).sort()).toEqual(schemaTableNames(sqliteSchema))
-    expect(await target.db.select().from(pgSchema.dataMigrations)).toEqual([])
+    expect(await rows.select('dataMigrations')).toEqual([])
     expect(await target.db.select().from(pgSchema.spaces)).toEqual(source.select().from(sqliteSchema.spaces).all())
-    expect(await target.db.select().from(pgSchema.spaceMembers)).toEqual([{ spaceId: 1, userId: 101, role: 'editor' }])
-    const to = createPostgresStores(target.db)
+    expect(await rows.select('spaceMembers')).toEqual([{ spaceId: 1, userId: 101, role: 'editor' }])
+    const to = postgresStoresInSpace(target.db, 1)
     expect(await to.archive.decks()).toEqual(await from.archive.decks())
     expect(yDocUpdateToMarkdown((await to.drafts.load('deck'))!)).toBe('# Draft')
     expect(await to.snapshots.list('deck')).toEqual(await from.snapshots.list('deck'))

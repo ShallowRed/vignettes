@@ -1,12 +1,12 @@
 import type { DatabaseConfig } from './config.ts'
-import type { Stores } from './ports.ts'
-import type { PostgresConnection } from './postgres/index.ts'
+import type { InstanceStores, Stores } from './ports.ts'
+import type { ConnectionRole, PostgresConnection } from './postgres/index.ts'
 import type { SqliteDb } from './sqlite/index.ts'
 import { existsSync } from 'node:fs'
 import { DEFAULT_SQLITE_PATH } from './config.ts'
 import { runDataMigrations } from './data-migrations.ts'
-import { connectPostgres, createPostgresStores, openPglite } from './postgres/index.ts'
-import { createSqliteStores, migrateSqlite, openSqlite, openSqliteFile } from './sqlite/index.ts'
+import { connectPostgres, openPglite } from './postgres/index.ts'
+import { createSqliteInstanceStores, migrateSqlite, openSqlite, openSqliteFile, sqliteStoresInSpace } from './sqlite/index.ts'
 
 /**
  * Opens the database the configuration names and its stores, for the server
@@ -16,36 +16,81 @@ import { createSqliteStores, migrateSqlite, openSqlite, openSqliteFile } from '.
  */
 
 export interface Database {
-  stores: Stores
+  /** The stores of a space; throws without the id of a space. */
+  inSpace: (spaceId: number) => Stores
+  instance: InstanceStores
+  /** The role of the connection, on PostgreSQL. */
+  role: () => Promise<ConnectionRole | undefined>
   /** Applies the pending schema migrations. */
   migrateSchema: () => Promise<void>
-  /** Runs the data migrations not applied yet, once the schema is current. */
+  /** Runs the data migrations not applied yet in each space, once the schema is current. */
   migrateData: () => Promise<void>
   close: () => Promise<void>
 }
 
-function sqliteDatabase(db: SqliteDb): Database {
-  const stores = createSqliteStores(db)
+type Adapter = Omit<Database, 'migrateData'> & {
+  /** Runs `work` alone among the processes that open this database. */
+  exclusive: <T>(work: () => Promise<T>) => Promise<T>
+}
+
+function database(adapter: Adapter): Database {
+  const opened = new Map<number, Stores>()
+  const inSpace = (spaceId: number) => {
+    if (!Number.isInteger(spaceId) || spaceId < 1)
+      throw new Error(`The stores of a space need the id of a space, and received ${spaceId}`)
+    let stores = opened.get(spaceId)
+    if (!stores)
+      opened.set(spaceId, stores = adapter.inSpace(spaceId))
+    return stores
+  }
   return {
-    stores,
-    async migrateSchema() {
-      migrateSqlite(db)
-    },
-    migrateData: () => runDataMigrations(stores.rewrites),
-    async close() {
-      db.$client.close()
-    },
+    inSpace,
+    instance: adapter.instance,
+    role: adapter.role,
+    migrateSchema: adapter.migrateSchema,
+    migrateData: () => adapter.exclusive(async () => {
+      for (const space of await adapter.instance.spaces.list())
+        await runDataMigrations(inSpace(space.id).rewrites)
+    }),
+    close: adapter.close,
   }
 }
 
+function sqliteDatabase(db: SqliteDb): Database {
+  return database({
+    inSpace: spaceId => sqliteStoresInSpace(db, spaceId),
+    instance: createSqliteInstanceStores(db),
+    role: async () => undefined,
+    async migrateSchema() {
+      migrateSqlite(db)
+    },
+    exclusive: work => work(),
+    async close() {
+      db.$client.close()
+    },
+  })
+}
+
 function postgresDatabase(connection: PostgresConnection): Database {
-  const stores = createPostgresStores(connection.db)
-  return {
-    stores,
+  return database({
+    inSpace: connection.inSpace,
+    instance: connection.instance,
+    role: connection.role,
     migrateSchema: () => connection.exclusive(connection.migrate),
-    migrateData: () => connection.exclusive(() => runDataMigrations(stores.rewrites)),
+    exclusive: connection.exclusive,
     close: connection.close,
-  }
+  })
+}
+
+/**
+ * The id of the single space of the database, the one every request and every
+ * script reach; throws when the database holds another number of spaces.
+ */
+export async function singleSpace(database: Database): Promise<number> {
+  const spaces = await database.instance.spaces.list()
+  if (spaces.length !== 1)
+    throw new Error(`The database holds ${spaces.length} spaces, and this version serves a single one.`)
+  return spaces[0]!.id
 }
 
 /** The server's database, created when missing. */

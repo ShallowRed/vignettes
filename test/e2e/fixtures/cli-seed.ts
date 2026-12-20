@@ -20,7 +20,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { sha256Hex } from '@vignettes/core/digest'
 import { describeDatabase } from '../../../layers/studio/server/db/config.ts'
-import { openDatabaseFile } from '../../../layers/studio/server/db/open.ts'
+import { openDatabaseFile, singleSpace } from '../../../layers/studio/server/db/open.ts'
 import { scriptDatabaseConfig } from '../../../scripts/lib/database.ts'
 import { CLI_ACCOUNTS, CLI_CASES, CLI_FOLDER, tokensFile } from './cli-cases.ts'
 
@@ -40,7 +40,7 @@ async function seed() {
   // The directory checked above, whatever the current directory.
   const database = await openDatabaseFile({ ...config, dir: directory }, { readonly: false })
   try {
-    const { users, projects, projectGrants, tokens } = database.stores
+    const { users, projects, projectGrants, tokens } = database.inSpace(await singleSpace(database))
     for (const { id, login, role } of Object.values(CLI_ACCOUNTS))
       await users.upsertOnLogin({ id, login }, role)
     if (!await projects.slugExists(CLI_FOLDER))

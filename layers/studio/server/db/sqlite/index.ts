@@ -1,4 +1,4 @@
-import type { Stores } from '../ports.ts'
+import type { InstanceStores, Stores } from '../ports.ts'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
@@ -20,6 +20,7 @@ import { createProjectPermissionStore } from './project-permission-store.ts'
 import { createProjectStore } from './project-store.ts'
 import * as schema from './schema.ts'
 import { createSnapshotStore } from './snapshot-store.ts'
+import { createSpaceStore } from './space-store.ts'
 import { createTokenStore } from './token-store.ts'
 import { createUserStore } from './user-store.ts'
 import { createVersionHistory } from './version-history.ts'
@@ -125,7 +126,7 @@ export function migrateSqlite(db: SqliteDb): void {
 }
 
 /** The SQLite adapter of the storage ports. */
-export function createSqliteStores(db: SqliteDb): Stores {
+function createSqliteStores(db: SqliteDb): Stores {
   const directory = createDbDirectory(db)
   return {
     content: createDbContent(db),
@@ -146,4 +147,19 @@ export function createSqliteStores(db: SqliteDb): Stores {
     archive: createContentArchive(db),
     rewrites: createContentRewrites(db),
   }
+}
+
+/**
+ * The stores of a space. A SQLite database holds a single space, so its
+ * stores need no setting.
+ */
+export function sqliteStoresInSpace(db: SqliteDb, spaceId: number): Stores {
+  if (!db.$client.prepare('select 1 from spaces where id = ?').get(spaceId))
+    throw new Error(`The SQLite database holds no space ${spaceId}`)
+  return createSqliteStores(db)
+}
+
+/** The SQLite adapter of the stores of the instance. */
+export function createSqliteInstanceStores(db: SqliteDb): InstanceStores {
+  return { spaces: createSpaceStore(db) }
 }

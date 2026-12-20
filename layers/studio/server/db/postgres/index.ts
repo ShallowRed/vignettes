@@ -1,6 +1,6 @@
 import type { SQL } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
-import type { Stores } from '../ports.ts'
+import type { InstanceStores, Stores } from '../ports.ts'
 import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
@@ -27,6 +27,7 @@ import { createProjectPermissionStore } from './project-permission-store.ts'
 import { createProjectStore } from './project-store.ts'
 import * as schema from './schema.ts'
 import { createSnapshotStore } from './snapshot-store.ts'
+import { createSpaceStore } from './space-store.ts'
 import { createTokenStore } from './token-store.ts'
 import { createUserStore } from './user-store.ts'
 import { createVersionHistory } from './version-history.ts'
@@ -34,9 +35,21 @@ import { createVersionHistory } from './version-history.ts'
 /** A PostgreSQL database or transaction, through node-postgres or PGlite. */
 export type PostgresDb = PgDatabase<PgQueryResultHKT, typeof schema>
 
+/** The role a connection runs under, as `pg_roles` describes it. */
+export interface ConnectionRole {
+  name: string
+  superuser: boolean
+  bypassRls: boolean
+}
+
 /** An open PostgreSQL database and what its driver does for it. */
 export interface PostgresConnection {
   db: PostgresDb
+  /** The stores of a space, each call in its transaction (`postgresStoresInSpace`). */
+  inSpace: (spaceId: number) => Stores
+  instance: InstanceStores
+  /** The role of the connection: a superuser or a `BYPASSRLS` role escapes the row security policies. */
+  role: () => Promise<ConnectionRole>
   /** Applies the pending schema migrations. */
   migrate: () => Promise<void>
   /**
@@ -100,12 +113,25 @@ async function folderToMigrate(db: PostgresDb): Promise<string> {
  */
 const POOL_SIZE = 5
 
+/** What a connection reads through its database, whatever the driver. */
+function overDb(db: PostgresDb): Pick<PostgresConnection, 'db' | 'inSpace' | 'instance' | 'role'> {
+  return {
+    db,
+    inSpace: spaceId => postgresStoresInSpace(db, spaceId),
+    instance: { spaces: createSpaceStore(db) },
+    async role() {
+      const [role] = await rowsOf<ConnectionRole>(db, sql`select rolname as name, rolsuper as superuser, rolbypassrls as "bypassRls" from pg_roles where rolname = current_user`)
+      return role!
+    },
+  }
+}
+
 /** A PostgreSQL server, through a small pool of node-postgres connections. */
 export function connectPostgres(url: string): PostgresConnection {
   const pool = new pg.Pool({ connectionString: url, max: POOL_SIZE })
   const db = drizzleNodePostgres({ client: pool, schema })
   return {
-    db,
+    ...overDb(db),
     migrate: async () => migrateNodePostgres(db, { migrationsFolder: await folderToMigrate(db) }),
     async exclusive(work) {
       // A session lock: one client of the pool holds it while the others migrate.
@@ -121,9 +147,47 @@ export function connectPostgres(url: string): PostgresConnection {
   }
 }
 
+/** The role of the application on PGlite, whose default role is a superuser. */
+export const PGLITE_APP_ROLE = 'vignettes_app'
+
+/**
+ * Creates the application role of a PGlite database when it is missing, gives
+ * it the tables, sequences, functions and migration schema that the default
+ * role owns, and runs the session under it, so the row security policies hold
+ * it. Runs under the default role, before the migrations.
+ */
+export async function runAsAppRole(client: PGlite): Promise<void> {
+  await client.exec(`
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${PGLITE_APP_ROLE}') THEN
+    CREATE ROLE ${PGLITE_APP_ROLE} NOSUPERUSER NOBYPASSRLS;
+  END IF;
+  EXECUTE format('GRANT CREATE ON DATABASE %I TO ${PGLITE_APP_ROLE}', current_database());
+END $$;
+GRANT CREATE ON SCHEMA public TO ${PGLITE_APP_ROLE};
+DO $$ DECLARE target record; BEGIN
+  -- The tables first: an identity sequence follows its table.
+  FOR target IN SELECT format('TABLE %I.%I', n.nspname, c.relname) AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p') AND n.nspname IN ('public', 'drizzle') AND c.relowner = 'postgres'::regrole
+  UNION ALL SELECT format('FUNCTION %s', p.oid::regprocedure) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proowner = 'postgres'::regrole LOOP
+    EXECUTE format('ALTER %s OWNER TO ${PGLITE_APP_ROLE}', target.name);
+  END LOOP;
+  FOR target IN SELECT format('SEQUENCE %I.%I', n.nspname, c.relname) AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind = 'S' AND n.nspname IN ('public', 'drizzle') AND c.relowner = 'postgres'::regrole LOOP
+    EXECUTE format('ALTER %s OWNER TO ${PGLITE_APP_ROLE}', target.name);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'drizzle' AND nspowner = 'postgres'::regrole) THEN
+    ALTER SCHEMA drizzle OWNER TO ${PGLITE_APP_ROLE};
+  END IF;
+END $$;
+SET ROLE ${PGLITE_APP_ROLE};`)
+}
+
 /**
  * PGlite, PostgreSQL in the process: in memory without a directory, or in that
- * directory, locked for this process. `create` makes a missing directory.
+ * directory, locked for this process. `create` makes a missing directory. The
+ * session runs under {@link PGLITE_APP_ROLE}.
  */
 export async function openPglite(dir?: string, { create = true }: { create?: boolean } = {}): Promise<PostgresConnection> {
   let release = () => {}
@@ -135,9 +199,10 @@ export async function openPglite(dir?: string, { create = true }: { create?: boo
   }
   try {
     const client = await PGlite.create(dir)
+    await runAsAppRole(client)
     const db = drizzlePglite({ client, schema })
     return {
-      db,
+      ...overDb(db),
       migrate: async () => migratePglite(db, { migrationsFolder: await folderToMigrate(db) }),
       exclusive: work => withMigrationLock(statement => db.execute(statement), work),
       async close() {
@@ -152,26 +217,68 @@ export async function openPglite(dir?: string, { create = true }: { create?: boo
   }
 }
 
-/** The PostgreSQL adapter of the storage ports, over node-postgres or PGlite. */
-export function createPostgresStores(db: PostgresDb): Stores {
-  const directory = createDbDirectory(db)
-  return {
-    content: createDbContent(db),
-    versionHistory: createVersionHistory(db),
-    deckMeta: createDeckMeta(db),
-    deckDirectory: directory.decks,
-    projectDirectory: directory.projects,
-    projects: createProjectStore(db),
-    deckGrants: createPermissionStore(db),
-    projectGrants: createProjectPermissionStore(db),
-    users: createUserStore(db),
-    tokens: createTokenStore(db),
-    comments: createCommentStore(db),
-    drafts: createDraftStore(db),
-    snapshots: createSnapshotStore(db),
-    mediaIndex: createMediaIndex(db),
-    catalog: createCatalogStore(db),
-    archive: createContentArchive(db),
-    rewrites: createContentRewrites(db),
-  }
+/** Each store of a space, over a database or a transaction. */
+const STORES: { [K in keyof Stores]: (db: PostgresDb) => Stores[K] } = {
+  content: createDbContent,
+  versionHistory: createVersionHistory,
+  deckMeta: createDeckMeta,
+  deckDirectory: db => createDbDirectory(db).decks,
+  projectDirectory: db => createDbDirectory(db).projects,
+  projects: createProjectStore,
+  deckGrants: createPermissionStore,
+  projectGrants: createProjectPermissionStore,
+  users: createUserStore,
+  tokens: createTokenStore,
+  comments: createCommentStore,
+  drafts: createDraftStore,
+  snapshots: createSnapshotStore,
+  mediaIndex: createMediaIndex,
+  catalog: createCatalogStore,
+  archive: createContentArchive,
+  rewrites: createContentRewrites,
+}
+
+/**
+ * Sets, for the rest of the transaction `tx`, the space that the row security
+ * policies and the `space_id` defaults read.
+ */
+export async function enterSpace(tx: PostgresDb, spaceId: number): Promise<void> {
+  await tx.execute(sql`select set_config('vignettes.space', ${String(spaceId)}, true)`)
+}
+
+/** The members of the ports that answer without a promise, so outside a transaction. */
+const SYNCHRONOUS = new Set(['isWritable'])
+
+type Call = (path: string[], args: unknown[]) => Promise<unknown>
+
+/** `store` with each method, nested ones included, replaced by `call` of its path. */
+function routeCalls(store: object, path: string[], call: Call): object {
+  return Object.fromEntries(Object.entries(store).map(([name, member]) => {
+    if (typeof member === 'function' && !SYNCHRONOUS.has(name))
+      return [name, (...args: unknown[]) => call([...path, name], args)]
+    if (member !== null && typeof member === 'object')
+      return [name, routeCalls(member, [...path, name], call)]
+    return [name, member]
+  }))
+}
+
+/** Calls the method at `path` of `store`, on the object that holds it. */
+function callAt(store: any, path: string[], args: unknown[]): Promise<unknown> {
+  const holder = path.slice(0, -1).reduce((member, name) => member[name], store)
+  return holder[path.at(-1)!](...args)
+}
+
+/**
+ * The stores of a space: each call opens a transaction, sets there the space
+ * setting that the row security policies and the `space_id` defaults read,
+ * and runs the store on that transaction.
+ */
+export function postgresStoresInSpace(db: PostgresDb, spaceId: number): Stores {
+  return Object.fromEntries(Object.entries(STORES).map(([name, create]) => [
+    name,
+    routeCalls(create(db), [], (path, args) => db.transaction(async (tx) => {
+      await enterSpace(tx, spaceId)
+      return callAt(create(tx), path, args)
+    })),
+  ])) as unknown as Stores
 }
