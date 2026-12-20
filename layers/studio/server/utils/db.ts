@@ -1,5 +1,5 @@
 import type { Database } from '../db/open'
-import type { Stores } from '../db/ports'
+import type { InstanceStores, SpaceStores } from '../db/ports'
 import { openDatabase, singleSpace } from '../db/open'
 import { serverConfig } from './config'
 import { currentSpace } from './space'
@@ -63,8 +63,13 @@ export function servedSpace(): number {
  * The stores of the current space (`server/utils/space.ts`): the one way the
  * server reads and writes rows. Throws outside a space.
  */
-export function useStores(): Stores {
+export function useStores(): SpaceStores {
   return readyDatabase().database.inSpace(currentSpace())
+}
+
+/** The stores of the instance: the accounts, their tokens and the spaces. */
+export function useInstanceStores(): InstanceStores {
+  return readyDatabase().database.instance
 }
 
 /** Closes the server's database; the next `databaseReady()` opens it again. */

@@ -2,7 +2,7 @@ import { sealSession } from 'h3'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { getActor, getActorFromRequest, getAppSession, openUserSession } from '../../layers/studio/server/utils/actor'
 import { mintToken, useTokenStore } from '../../layers/studio/server/utils/personal-token'
-import { useUserStore } from '../../layers/studio/server/utils/users'
+import { useAccountStore } from '../../layers/studio/server/utils/users'
 import { asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 stubH3Globals()
@@ -92,7 +92,7 @@ describe('the lifetimes of a session', () => {
 
   it('reads the account once per request', async () => {
     await seedAccount(1, 'alice', 'editor')
-    const getAccount = vi.spyOn(useUserStore(), 'getAccount')
+    const getAccount = vi.spyOn(useAccountStore(), 'getAccount')
     const event = asUser(1, 'alice', { context: {} })
     await getActor(event)
     await getActor(event)
@@ -123,7 +123,7 @@ describe('the session version', () => {
     await seedAccount(1, 'alice', 'editor')
     const live = asUser(1, 'alice')
     await expect(hooks.fetch!(live.session, live)).resolves.toBeUndefined()
-    await useUserStore().endSessions(1)
+    await useAccountStore().endSessions(1)
     const ended = asUser(1, 'alice')
     await expect(hooks.fetch!(ended.session, ended)).rejects.toMatchObject({ statusCode: 401 })
   })
@@ -144,7 +144,7 @@ describe('the session version', () => {
 
   it('is sealed at login, so the next session of the account is valid', async () => {
     await seedAccount(1, 'alice', 'editor')
-    await useUserStore().endSessions(1)
+    await useAccountStore().endSessions(1)
     const login = asUser(1, 'alice')
     await openUserSession(login, { id: 1, login: 'alice', role: 'editor' })
 

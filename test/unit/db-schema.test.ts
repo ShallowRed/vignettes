@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import * as pgSchema from '../../layers/studio/server/db/postgres/schema'
+import * as sqliteSchema from '../../layers/studio/server/db/sqlite/schema'
 import { freshSqlite, NOW, seedDeck, seedUser, sqliteRows } from './helpers/adapters'
 
 // Constraints the migrations must define: the stores rely on them rather than
@@ -10,15 +12,13 @@ describe('db schema', () => {
     rows = sqliteRows(freshSqlite())
   })
 
-  it('defaults fail closed: a deck is private, live and unpublished; a user is a viewer', async () => {
+  it('defaults fail closed: a deck is private, live and unpublished', async () => {
     await seedDeck(rows, 'd')
-    await seedUser(rows, 1, 'alice')
     expect((await rows.select('decks', { slug: 'd' }))[0]).toMatchObject({
       status: 'private',
       lifecycle: 'live',
       publishedVersionId: null,
     })
-    expect((await rows.select('users', { id: 1 }))[0]!.role).toBe('viewer')
   })
 
   it('rejects a version or a historical alias for an unknown deck (fk)', async () => {
@@ -42,5 +42,20 @@ describe('db schema', () => {
     await expect(
       rows.insert('deckPermissions', { deckSlug: 'd', userId: 1, role: 'editor', grantedBy: 'lucas', createdAt: NOW }),
     ).rejects.toThrow(/UNIQUE|PRIMARY/i)
+  })
+})
+
+// The role of an account is its membership of a space. The `role` column of
+// `users` stays in the database for a server of a previous version, which the
+// triggers of the migration serve: a schema that declared it would make every
+// insert and select of the accounts name it.
+describe.each([
+  { name: 'postgres', users: pgSchema.users },
+  { name: 'sqlite', users: sqliteSchema.users },
+])('the $name schema', ({ users }) => {
+  it('declares no role on the accounts', () => {
+    // A drizzle table holds its columns as its own properties.
+    expect(Object.values(users).map(column => (column as { name: string }).name)).toEqual(expect.arrayContaining(['id', 'login']))
+    expect(Object.values(users).map(column => (column as { name: string }).name)).not.toContain('role')
   })
 })

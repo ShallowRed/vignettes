@@ -132,7 +132,7 @@ describe('the published version a publication expects (expectedPublished)', () =
   it('writes with the role the account has after the reading', async () => {
     const save = vi.spyOn(useDbContent().writer, 'save')
     readInProcess(async (request) => {
-      await testRows().update('users', { role: 'viewer' }, { id: 3 })
+      await testRows().update('spaceMembers', { role: 'viewer' }, { userId: 3 })
       return answerTo(request)
     })
     await expect(publish()).rejects.toMatchObject({ statusCode: 404 })

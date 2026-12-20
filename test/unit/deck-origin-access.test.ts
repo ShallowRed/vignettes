@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { getActor } from '../../layers/studio/server/utils/actor'
 import { mintDeckTicket, redeemDeckTicket } from '../../layers/studio/server/utils/deck-pass'
 import { useDbContent, useDeckMeta, usePermissionStore } from '../../layers/studio/server/utils/sources'
-import { useUserStore } from '../../layers/studio/server/utils/users'
+import { useAccountStore } from '../../layers/studio/server/utils/users'
 import { anon, asUser, bearer, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 // On the deck origin a request carries no session of the studio: a signed-in
@@ -64,7 +64,7 @@ describe('the deck origin', () => {
 
   it('ends a pass when its account logs out', async () => {
     const event = await withPass(2, 'ana', 'secret')
-    await useUserStore().endSessions(2)
+    await useAccountStore().endSessions(2)
     await expect(getDeck(event)).rejects.toMatchObject({ statusCode: 401 })
   })
 

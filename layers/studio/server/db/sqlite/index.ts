@@ -1,4 +1,4 @@
-import type { InstanceStores, Stores } from '../ports.ts'
+import type { InstanceStores, SpaceStores } from '../ports.ts'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
@@ -6,6 +6,7 @@ import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { MIGRATION_STEPS, pendingMigrations, refuseJoinedSteps } from '../migration-steps.ts'
+import { createAccountStore } from './account-store.ts'
 import { createContentArchive } from './archive.ts'
 import { createCatalogStore } from './catalog.ts'
 import { createCommentStore } from './comment-store.ts'
@@ -15,6 +16,7 @@ import { createDeckMeta } from './deck-meta.ts'
 import { createDbDirectory } from './directory.ts'
 import { createDraftStore } from './draft-store.ts'
 import { createMediaIndex } from './media-index.ts'
+import { createMemberStore } from './member-store.ts'
 import { createPermissionStore } from './permission-store.ts'
 import { createProjectPermissionStore } from './project-permission-store.ts'
 import { createProjectStore } from './project-store.ts'
@@ -22,7 +24,6 @@ import * as schema from './schema.ts'
 import { createSnapshotStore } from './snapshot-store.ts'
 import { createSpaceStore } from './space-store.ts'
 import { createTokenStore } from './token-store.ts'
-import { createUserStore } from './user-store.ts'
 import { createVersionHistory } from './version-history.ts'
 
 export type SqliteDb = ReturnType<typeof drizzle<typeof schema>>
@@ -126,7 +127,7 @@ export function migrateSqlite(db: SqliteDb): void {
 }
 
 /** The SQLite adapter of the storage ports. */
-function createSqliteStores(db: SqliteDb): Stores {
+function createSqliteStores(db: SqliteDb): SpaceStores {
   const directory = createDbDirectory(db)
   return {
     content: createDbContent(db),
@@ -137,8 +138,7 @@ function createSqliteStores(db: SqliteDb): Stores {
     projects: createProjectStore(db),
     deckGrants: createPermissionStore(db),
     projectGrants: createProjectPermissionStore(db),
-    users: createUserStore(db),
-    tokens: createTokenStore(db),
+    members: createMemberStore(db),
     comments: createCommentStore(db),
     drafts: createDraftStore(db),
     snapshots: createSnapshotStore(db),
@@ -153,7 +153,7 @@ function createSqliteStores(db: SqliteDb): Stores {
  * The stores of a space. A SQLite database holds a single space, so its
  * stores need no setting.
  */
-export function sqliteStoresInSpace(db: SqliteDb, spaceId: number): Stores {
+export function sqliteStoresInSpace(db: SqliteDb, spaceId: number): SpaceStores {
   if (!db.$client.prepare('select 1 from spaces where id = ?').get(spaceId))
     throw new Error(`The SQLite database holds no space ${spaceId}`)
   return createSqliteStores(db)
@@ -161,5 +161,5 @@ export function sqliteStoresInSpace(db: SqliteDb, spaceId: number): Stores {
 
 /** The SQLite adapter of the stores of the instance. */
 export function createSqliteInstanceStores(db: SqliteDb): InstanceStores {
-  return { spaces: createSpaceStore(db) }
+  return { accounts: createAccountStore(db), tokens: createTokenStore(db), spaces: createSpaceStore(db) }
 }

@@ -162,8 +162,8 @@ describe.each(ADAPTERS)('comment store ($name)', (adapter) => {
     expect(renamed?.messages[0]?.authorLogin).toBe('alice-renamed')
 
     // Removing user 1 and user 2 succeeds and clears identity fields to null
-    expect(await db.stores.users.remove(1)).toBe(true)
-    expect(await db.stores.users.remove(2)).toBe(true)
+    expect(await db.instance.accounts.remove(1)).toBe(true)
+    expect(await db.instance.accounts.remove(2)).toBe(true)
     const anonymized = await store().getThread('offres', created.thread.id)
     expect(anonymized?.authorUserId).toBeNull()
     expect(anonymized?.authorLogin).toBeNull()

@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest'
 
 const ADAPTERS = ['postgres', 'sqlite']
 
-/** The files of an adapter that open, describe or copy the whole database, and the store of the spaces. */
-const NOT_STORES = ['index.ts', 'schema.ts', 'copy-from-sqlite.ts', 'pglite-lock.ts', 'space-store.ts']
+/** The files of an adapter that open, describe or copy the whole database. */
+const NOT_STORES = ['index.ts', 'schema.ts', 'copy-from-sqlite.ts', 'pglite-lock.ts']
 
-/** The stores of the accounts and the tokens, which write `users` and `personal_tokens`. */
-const ACCOUNT_STORES = ['user-store.ts', 'token-store.ts']
+/** The stores of the instance (`InstanceStores`): the spaces, the accounts and their tokens. */
+const INSTANCE_STORES = ['space-store.ts', 'account-store.ts', 'token-store.ts']
 
 /** The stores that join the accounts from a row of the space. */
-const JOIN_ACCOUNTS = ['permission-store.ts', 'project-permission-store.ts', 'comment-store.ts']
+const JOIN_ACCOUNTS = ['member-store.ts', 'permission-store.ts', 'project-permission-store.ts', 'comment-store.ts']
 
 const SCHEMA_IMPORT = /import\s*(?:type\s*)?(\*\s*as\s+\w+|\{[^}]*\})\s*from\s*'\.\/schema(?:\.ts)?'/g
 
@@ -31,10 +31,16 @@ function schemaImports(source: string): { names: Map<string, string>, namespace:
   return { names, namespace }
 }
 
+const adapterDir = (adapter: string) => new URL(`../../layers/studio/server/db/${adapter}/`, import.meta.url)
+
+it.each(ADAPTERS)('lists the stores of the instance that the %s adapter holds', (adapter) => {
+  expect(readdirSync(adapterDir(adapter))).toEqual(expect.arrayContaining(INSTANCE_STORES))
+})
+
 const stores = ADAPTERS.flatMap((adapter) => {
-  const dir = new URL(`../../layers/studio/server/db/${adapter}/`, import.meta.url)
+  const dir = adapterDir(adapter)
   return readdirSync(dir)
-    .filter(file => file.endsWith('.ts') && !NOT_STORES.includes(file) && !ACCOUNT_STORES.includes(file))
+    .filter(file => file.endsWith('.ts') && !NOT_STORES.includes(file) && !INSTANCE_STORES.includes(file))
     .map(file => ({ path: `${adapter}/${file}`, file, source: readFileSync(new URL(file, dir), 'utf8') }))
 })
 

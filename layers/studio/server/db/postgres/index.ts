@@ -1,6 +1,6 @@
 import type { SQL } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
-import type { InstanceStores, Stores } from '../ports.ts'
+import type { InstanceStores, SpaceStores } from '../ports.ts'
 import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
@@ -12,6 +12,7 @@ import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
 import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator'
 import pg from 'pg'
 import { MIGRATION_STEPS, refuseJoinedSteps } from '../migration-steps.ts'
+import { createAccountStore } from './account-store.ts'
 import { createContentArchive } from './archive.ts'
 import { createCatalogStore } from './catalog.ts'
 import { createCommentStore } from './comment-store.ts'
@@ -21,6 +22,7 @@ import { createDeckMeta } from './deck-meta.ts'
 import { createDbDirectory } from './directory.ts'
 import { createDraftStore } from './draft-store.ts'
 import { createMediaIndex } from './media-index.ts'
+import { createMemberStore } from './member-store.ts'
 import { createPermissionStore } from './permission-store.ts'
 import { lockPgliteDir } from './pglite-lock.ts'
 import { createProjectPermissionStore } from './project-permission-store.ts'
@@ -29,7 +31,6 @@ import * as schema from './schema.ts'
 import { createSnapshotStore } from './snapshot-store.ts'
 import { createSpaceStore } from './space-store.ts'
 import { createTokenStore } from './token-store.ts'
-import { createUserStore } from './user-store.ts'
 import { createVersionHistory } from './version-history.ts'
 
 /** A PostgreSQL database or transaction, through node-postgres or PGlite. */
@@ -46,7 +47,7 @@ export interface ConnectionRole {
 export interface PostgresConnection {
   db: PostgresDb
   /** The stores of a space, each call in its transaction (`postgresStoresInSpace`). */
-  inSpace: (spaceId: number) => Stores
+  inSpace: (spaceId: number) => SpaceStores
   instance: InstanceStores
   /** The role of the connection: a superuser or a `BYPASSRLS` role escapes the row security policies. */
   role: () => Promise<ConnectionRole>
@@ -113,12 +114,17 @@ async function folderToMigrate(db: PostgresDb): Promise<string> {
  */
 const POOL_SIZE = 5
 
+/** The stores of the instance, whose tables have no row security policies. */
+export function postgresInstanceStores(db: PostgresDb): InstanceStores {
+  return { accounts: createAccountStore(db), tokens: createTokenStore(db), spaces: createSpaceStore(db) }
+}
+
 /** What a connection reads through its database, whatever the driver. */
 function overDb(db: PostgresDb): Pick<PostgresConnection, 'db' | 'inSpace' | 'instance' | 'role'> {
   return {
     db,
     inSpace: spaceId => postgresStoresInSpace(db, spaceId),
-    instance: { spaces: createSpaceStore(db) },
+    instance: postgresInstanceStores(db),
     async role() {
       const [role] = await rowsOf<ConnectionRole>(db, sql`select rolname as name, rolsuper as superuser, rolbypassrls as "bypassRls" from pg_roles where rolname = current_user`)
       return role!
@@ -218,7 +224,7 @@ export async function openPglite(dir?: string, { create = true }: { create?: boo
 }
 
 /** Each store of a space, over a database or a transaction. */
-const STORES: { [K in keyof Stores]: (db: PostgresDb) => Stores[K] } = {
+const STORES: { [K in keyof SpaceStores]: (db: PostgresDb) => SpaceStores[K] } = {
   content: createDbContent,
   versionHistory: createVersionHistory,
   deckMeta: createDeckMeta,
@@ -227,8 +233,7 @@ const STORES: { [K in keyof Stores]: (db: PostgresDb) => Stores[K] } = {
   projects: createProjectStore,
   deckGrants: createPermissionStore,
   projectGrants: createProjectPermissionStore,
-  users: createUserStore,
-  tokens: createTokenStore,
+  members: createMemberStore,
   comments: createCommentStore,
   drafts: createDraftStore,
   snapshots: createSnapshotStore,
@@ -273,12 +278,12 @@ function callAt(store: any, path: string[], args: unknown[]): Promise<unknown> {
  * setting that the row security policies and the `space_id` defaults read,
  * and runs the store on that transaction.
  */
-export function postgresStoresInSpace(db: PostgresDb, spaceId: number): Stores {
+export function postgresStoresInSpace(db: PostgresDb, spaceId: number): SpaceStores {
   return Object.fromEntries(Object.entries(STORES).map(([name, create]) => [
     name,
     routeCalls(create(db), [], (path, args) => db.transaction(async (tx) => {
       await enterSpace(tx, spaceId)
       return callAt(create(tx), path, args)
     })),
-  ])) as unknown as Stores
+  ])) as unknown as SpaceStores
 }

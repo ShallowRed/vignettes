@@ -1,6 +1,7 @@
-import type { Stores } from '../../../layers/studio/server/db/ports'
+import type { InstanceStores, SpaceStores } from '../../../layers/studio/server/db/ports'
 import type { PostgresDb } from '../../../layers/studio/server/db/postgres/index'
 import type { SqliteDb } from '../../../layers/studio/server/db/sqlite/index'
+import type { AccountRole } from '../../../layers/studio/shared/access/roles'
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { and, asc, eq, getTableName, is, isNull, sql, Table } from 'drizzle-orm'
@@ -9,9 +10,9 @@ import { drizzle } from 'drizzle-orm/pglite'
 import { afterAll, beforeAll, beforeEach, inject } from 'vitest'
 import { runDataMigrations } from '../../../layers/studio/server/db/data-migrations'
 import { TABLE_OWNERS } from '../../../layers/studio/server/db/ownership'
-import { enterSpace, PGLITE_APP_ROLE, postgresStoresInSpace } from '../../../layers/studio/server/db/postgres/index'
+import { enterSpace, PGLITE_APP_ROLE, postgresInstanceStores, postgresStoresInSpace } from '../../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../../layers/studio/server/db/postgres/schema'
-import { migrateSqlite, openSqlite, sqliteStoresInSpace } from '../../../layers/studio/server/db/sqlite/index'
+import { createSqliteInstanceStores, migrateSqlite, openSqlite, sqliteStoresInSpace } from '../../../layers/studio/server/db/sqlite/index'
 import * as schema from '../../../layers/studio/server/db/sqlite/schema'
 
 /**
@@ -39,8 +40,10 @@ export interface Rows {
 
 export interface AdapterFixture {
   /** The stores of space 1, the space the migrations create. */
-  stores: Stores
-  inSpace: (spaceId: number) => Stores
+  stores: SpaceStores
+  inSpace: (spaceId: number) => SpaceStores
+  /** The accounts, their tokens and the spaces. */
+  instance: InstanceStores
   /** Adds a space, through the superuser on PostgreSQL, and returns its id. */
   addSpace: () => Promise<number>
   /** The rows of space 1. */
@@ -113,6 +116,7 @@ async function setupSqlite(): Promise<AdapterFixture> {
   return {
     stores,
     inSpace: spaceId => sqliteStoresInSpace(db, spaceId),
+    instance: createSqliteInstanceStores(db),
     async addSpace() {
       const [space] = await rows.insert('spaces', { slug: 'second', name: 'Second' })
       return space!.id
@@ -192,6 +196,7 @@ async function setupPglite(): Promise<AdapterFixture> {
   return {
     stores,
     inSpace: spaceId => postgresStoresInSpace(db, spaceId),
+    instance: postgresInstanceStores(db),
     async addSpace() {
       await db.execute(sql`reset role`)
       try {
@@ -242,6 +247,9 @@ export function useAdapter(adapter: StoreAdapter): AdapterFixture {
       return open().stores
     },
     inSpace: spaceId => open().inSpace(spaceId),
+    get instance() {
+      return open().instance
+    },
     addSpace: () => open().addSpace(),
     get rows() {
       return open().rows
@@ -258,7 +266,12 @@ export async function seedDeck(rows: Rows, slug: string, over: Partial<NewRow<'d
   await rows.insert('decks', { slug, title: slug, createdAt: NOW, updatedAt: NOW, ...over })
 }
 
-/** A user row; `providerId` defaults to the id so the identity index stays unique. */
-export async function seedUser(rows: Rows, id: number, login: string, over: Partial<NewRow<'users'>> = {}): Promise<void> {
+/**
+ * A user row and its membership of the space of `rows`, a viewer unless `role`
+ * says otherwise; `providerId` defaults to the id so the identity index stays
+ * unique.
+ */
+export async function seedUser(rows: Rows, id: number, login: string, { role = 'viewer', ...over }: Partial<NewRow<'users'>> & { role?: AccountRole } = {}): Promise<void> {
   await rows.insert('users', { id, login, providerId: String(id), createdAt: NOW, lastLoginAt: NOW, ...over })
+  await rows.insert('spaceMembers', { userId: id, role })
 }

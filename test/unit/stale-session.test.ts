@@ -3,7 +3,7 @@ import { sealSession } from 'h3'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getActor, getAppSession } from '../../layers/studio/server/utils/actor'
 import { useDeckMeta, usePermissionStore } from '../../layers/studio/server/utils/sources'
-import { useUserStore } from '../../layers/studio/server/utils/users'
+import { useAccountStore, useMemberStore } from '../../layers/studio/server/utils/users'
 import { asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 // A sealed session names its account by id and login. Once the account is
@@ -29,9 +29,11 @@ const knock = async (cookie: string) => collab.upgrade!(new Request('http://loca
 /** Eve's account, removed by the owner, then Zoe's, created after, with an editor grant on `deck`. */
 async function removeEveThenAddZoe() {
   await seedAccount(1, 'boss', 'owner')
-  const eve = await useUserStore().upsertOAuthLogin(google('eve@example.com'), 'editor')
+  const eve = await useAccountStore().upsertOAuthLogin(google('eve@example.com'))
+  await useMemberStore().setRole(eve.id, 'editor')
   await removeUser(asUser(1, 'boss', { params: { id: String(eve.id) } }))
-  const zoe = await useUserStore().upsertOAuthLogin(google('zoe@example.com'), 'viewer')
+  const zoe = await useAccountStore().upsertOAuthLogin(google('zoe@example.com'))
+  await useMemberStore().setRole(zoe.id, 'viewer')
   await usePermissionStore().set('deck', zoe.id, 'editor', 'boss')
   return { eve, zoe }
 }
@@ -78,7 +80,7 @@ describe('a session while the database does not answer', () => {
   it('is anonymous, even for a login of the owners, and keeps its cookie', async () => {
     process.env.NUXT_OWNER_LOGINS = 'boss'
     await seedAccount(1, 'boss', 'viewer')
-    const getAccount = vi.spyOn(useUserStore(), 'getAccount').mockRejectedValue(new Error('database unreachable'))
+    const getAccount = vi.spyOn(useAccountStore(), 'getAccount').mockRejectedValue(new Error('database unreachable'))
     try {
       const event = asUser(1, 'boss')
       await expect(getActor(event)).resolves.toEqual({ role: 'anonymous' })

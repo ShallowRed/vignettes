@@ -79,7 +79,9 @@ export const deckDrafts = pgTable('deck_drafts', {
 /**
  * `id` takes the next value of its identity sequence, which only grows, as the
  * SQLite `AUTOINCREMENT`: an id is never given twice, historical GitHub ids
- * included.
+ * included. The table keeps a `role` column that this schema leaves
+ * undeclared, which the triggers of the migration hold equal to the membership
+ * of space 1 for a server of a previous version.
  */
 export const users = pgTable('users', {
   id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
@@ -88,7 +90,6 @@ export const users = pgTable('users', {
   login: text('login').notNull().unique(),
   name: text('name'),
   avatarUrl: text('avatar_url'),
-  role: text('role').notNull().default('viewer'),
   createdAt: date('created_at').notNull(),
   lastLoginAt: date('last_login_at').notNull(),
   sessionVersion: integer('session_version').notNull().default(0),

@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { copySqliteToPostgres } from '../../layers/studio/server/db/postgres/copy-from-sqlite'
-import { postgresStoresInSpace } from '../../layers/studio/server/db/postgres/index'
+import { postgresInstanceStores, postgresStoresInSpace } from '../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../layers/studio/server/db/postgres/schema'
-import { sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
+import { createSqliteInstanceStores, sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
 import * as sqliteSchema from '../../layers/studio/server/db/sqlite/schema'
 import { markdownToYDocUpdate, yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
 import { freshPglite, freshSqlite, NOW, PGLITE_TIMEOUT, postgresRows, schemaTableNames, seedUser, sqliteRows } from './helpers/adapters'
@@ -19,17 +19,17 @@ describe('copy of a SQLite database into PostgreSQL', () => {
   it('copies every row, then numbers the next version and the next account after the ids the source gave', async () => {
     const source = freshSqlite()
     const from = sqliteStoresInSpace(source, 1)
+    const fromInstance = createSqliteInstanceStores(source)
     await seedUser(sqliteRows(source), 101, 'alice', { role: 'editor' })
-    await sqliteRows(source).insert('spaceMembers', { userId: 101, role: 'editor' })
     await seedUser(sqliteRows(source), 202, 'bob')
-    await from.users.remove(202)
+    await fromInstance.accounts.remove(202)
     await from.projects.create({ title: 'Atelier' })
     await from.content.writer.save({ slug: 'deck', raw: '---\ntitle: Deck\nproject: atelier\n---\n\n# One', actor: 'alice', accessFromText: true })
     await from.drafts.create('deck', markdownToYDocUpdate('# Draft'))
     await from.snapshots.add('deck', { raw: '# Snapshot', authors: ['alice'], at: NOW })
     await from.deckGrants.set('deck', 101, 'editor', 'alice')
     const token = { name: 'CLI', scope: 'write' as const, prefix: 'vgt_00000000', expiresAt: NOW }
-    await from.tokens.create(101, { ...token, tokenHash: 'hash-1' }, NOW)
+    await fromInstance.tokens.create(101, { ...token, tokenHash: 'hash-1' }, NOW)
 
     // A server that started on the target recorded its data migrations there.
     const rows = postgresRows(target.db)
@@ -44,15 +44,16 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     expect(await target.db.select().from(pgSchema.spaces)).toEqual(source.select().from(sqliteSchema.spaces).all())
     expect(await rows.select('spaceMembers')).toEqual([{ spaceId: 1, userId: 101, role: 'editor' }])
     const to = postgresStoresInSpace(target.db, 1)
+    const toInstance = postgresInstanceStores(target.db)
     expect(await to.archive.decks()).toEqual(await from.archive.decks())
     expect(yDocUpdateToMarkdown((await to.drafts.load('deck'))!)).toBe('# Draft')
     expect(await to.snapshots.list('deck')).toEqual(await from.snapshots.list('deck'))
     expect(await to.deckGrants.listForDeck('deck')).toEqual(await from.deckGrants.listForDeck('deck'))
     await to.content.writer.save({ slug: 'deck', raw: '# Two', actor: 'alice', accessFromText: true })
     expect((await to.versionHistory.list('deck')).map(version => version.id)).toEqual([2, 1])
-    await expect(to.users.upsertOAuthLogin({ provider: 'google', providerId: 'sub-carol', login: 'carol@example.com' }, 'viewer')).resolves.toMatchObject({ id: 203 })
-    expect(await to.tokens.listForUser(101)).toEqual(await from.tokens.listForUser(101))
-    await expect(to.tokens.create(101, { ...token, tokenHash: 'hash-2' }, NOW)).resolves.toMatchObject({ id: 2 })
+    await expect(toInstance.accounts.upsertOAuthLogin({ provider: 'google', providerId: 'sub-carol', login: 'carol@example.com' })).resolves.toMatchObject({ id: 203 })
+    expect(await toInstance.tokens.listForUser(101)).toEqual(await fromInstance.tokens.listForUser(101))
+    await expect(toInstance.tokens.create(101, { ...token, tokenHash: 'hash-2' }, NOW)).resolves.toMatchObject({ id: 2 })
 
     await expect(copySqliteToPostgres(source, target.db)).rejects.toThrow(/already holds rows/)
   })

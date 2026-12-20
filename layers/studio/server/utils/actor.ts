@@ -1,12 +1,13 @@
 import type { AppSession, Role, TokenScope } from '#shared/access'
 import type { H3Event } from 'h3'
+import { tokenRole } from '#shared/access'
 import { unsealSession } from 'h3'
 import { measureActorRead } from './actor-read'
 import { sessionSettings } from './config'
 import { requestSide } from './deck-origin'
 import { viewPassIdentity } from './deck-pass'
 import { authenticatePersonalToken, personalTokenActor } from './personal-token'
-import { useUserStore } from './users'
+import { useAccountStore, useMemberStore } from './users'
 
 interface SessionUser {
   id?: number
@@ -48,26 +49,47 @@ export function actorLabel(actor: Actor | null | undefined): string {
 const ANONYMOUS: Actor = { role: 'anonymous' }
 
 /**
+ * The role of an account in the current space, read from its membership:
+ * `anonymous` for an account that is not a member.
+ */
+export async function roleInSpace(id: number): Promise<Role> {
+  return await useMemberStore().roleOf(id) ?? 'anonymous'
+}
+
+/**
+ * The actor of a request that carries a personal token, null for any other
+ * request: the account of the token, with its role in the space capped by
+ * `tokenRole`.
+ */
+async function tokenActor(event: H3Event): Promise<Actor | null> {
+  const account = await personalTokenActor(event)
+  if (!account)
+    return null
+  return { ...account, role: tokenRole(await measureActorRead(() => roleInSpace(account.id))) }
+}
+
+/**
  * The actor of a session identity, its role read from the database. `null` for
  * a stale session: its account is removed, or its id names another login, or
  * the account ended its sessions after this one opened (logout, role change).
- * Anonymous while the database does not answer, so that a lowered role cannot
- * come back from the env login map or the session; the cookie stays.
+ * Anonymous for an account that is not a member of the current space, and
+ * while the database does not answer, so that a lowered role cannot come back
+ * from the env login map or the session; the cookie stays.
  */
 async function resolveActor(user: SessionUser | undefined): Promise<Actor | null> {
   if (!user?.id)
     return ANONYMOUS
   const id = user.id
-  let account
+  let account, role
   try {
-    account = await measureActorRead(() => useUserStore().getAccount(id))
+    [account, role] = await measureActorRead(() => Promise.all([useAccountStore().getAccount(id), roleInSpace(id)]))
   }
   catch {
     return ANONYMOUS
   }
   if (!account || account.login !== user.login || account.sessionVersion !== (user.sessionVersion ?? 0))
     return null
-  return { id: user.id, login: user.login, role: account.role }
+  return role === 'anonymous' ? ANONYMOUS : { id: user.id, login: user.login, role }
 }
 
 /** The actor of a request read from its session cookie, which it clears when the session is stale or ended. */
@@ -94,7 +116,7 @@ export async function getActor(event: H3Event): Promise<Actor> {
     return event.context.actor as Actor
   const actor = requestSide(event) === 'decks'
     ? ANONYMOUS
-    : await personalTokenActor(event) ?? await readActor(event)
+    : await tokenActor(event) ?? await readActor(event)
   if (event.context)
     event.context.actor = actor
   return actor
@@ -154,7 +176,7 @@ interface LoginUser {
  * id and the `createdAt` of a session the request already carries.
  */
 export async function openUserSession(event: H3Event, user: LoginUser): Promise<void> {
-  const sessionVersion = (await useUserStore().getAccount(user.id))?.sessionVersion ?? 0
+  const sessionVersion = (await useAccountStore().getAccount(user.id))?.sessionVersion ?? 0
   await replaceUserSession(event, { user: { ...user, sessionVersion }, activeAt: Date.now() })
   delete event.context?.actor
 }

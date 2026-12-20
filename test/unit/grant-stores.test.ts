@@ -1,4 +1,4 @@
-import type { GrantRecord, GrantStore, Stores } from '../../layers/studio/server/db/ports'
+import type { GrantRecord, GrantStore, SpaceStores } from '../../layers/studio/server/db/ports'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ADAPTERS, seedUser, useAdapter } from './helpers/adapters'
 
@@ -8,7 +8,7 @@ interface ScopedGrants extends GrantStore {
   listForScope: (scope: string) => Promise<GrantRecord[]>
 }
 
-const STORES: { name: string, make: (stores: Stores) => ScopedGrants }[] = [
+const STORES: { name: string, make: (stores: SpaceStores) => ScopedGrants }[] = [
   { name: 'deck grants', make: ({ deckGrants: s }) => ({ ...s, listForScope: s.listForDeck }) },
   { name: 'folder master keys', make: ({ projectGrants: s }) => ({ ...s, listForScope: s.listForProject }) },
 ]

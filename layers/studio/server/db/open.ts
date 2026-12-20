@@ -1,5 +1,5 @@
 import type { DatabaseConfig } from './config.ts'
-import type { InstanceStores, Stores } from './ports.ts'
+import type { InstanceStores, SpaceStores } from './ports.ts'
 import type { ConnectionRole, PostgresConnection } from './postgres/index.ts'
 import type { SqliteDb } from './sqlite/index.ts'
 import { existsSync } from 'node:fs'
@@ -17,7 +17,7 @@ import { createSqliteInstanceStores, migrateSqlite, openSqlite, openSqliteFile, 
 
 export interface Database {
   /** The stores of a space; throws without the id of a space. */
-  inSpace: (spaceId: number) => Stores
+  inSpace: (spaceId: number) => SpaceStores
   instance: InstanceStores
   /** The role of the connection, on PostgreSQL. */
   role: () => Promise<ConnectionRole | undefined>
@@ -34,7 +34,7 @@ type Adapter = Omit<Database, 'migrateData'> & {
 }
 
 function database(adapter: Adapter): Database {
-  const opened = new Map<number, Stores>()
+  const opened = new Map<number, SpaceStores>()
   const inSpace = (spaceId: number) => {
     if (!Number.isInteger(spaceId) || spaceId < 1)
       throw new Error(`The stores of a space need the id of a space, and received ${spaceId}`)

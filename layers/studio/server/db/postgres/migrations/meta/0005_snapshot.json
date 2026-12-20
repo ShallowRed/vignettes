@@ -1877,13 +1877,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "role": {
-          "name": "role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'viewer'"
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp (3) with time zone",

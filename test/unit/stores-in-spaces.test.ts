@@ -1,7 +1,7 @@
-import type { Stores } from '../../layers/studio/server/db/ports'
+import type { SpaceStores } from '../../layers/studio/server/db/ports'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { markdownToYDocUpdate } from '../../layers/studio/shared/collab/ydoc'
-import { ADAPTERS, NOW, seedUser, useAdapter } from './helpers/adapters'
+import { ADAPTERS, NOW, useAdapter } from './helpers/adapters'
 
 const [SQLITE, PGLITE] = ['sqlite', 'pglite'].map(name => ADAPTERS.find(adapter => adapter.name === name)!)
 
@@ -9,7 +9,7 @@ const [SQLITE, PGLITE] = ['sqlite', 'pglite'].map(name => ADAPTERS.find(adapter 
  * Each case writes through the stores of a second space, then reads the row
  * there and misses it from the first space, the one the migrations create.
  */
-const CASES: { store: string, write: (stores: Stores) => Promise<unknown>, read: (stores: Stores) => Promise<unknown>, empty: unknown }[] = [
+const CASES: { store: string, write: (stores: SpaceStores) => Promise<unknown>, read: (stores: SpaceStores) => Promise<unknown>, empty: unknown }[] = [
   {
     store: 'content',
     write: stores => stores.content.writer.save({ slug: 'deck', raw: '# Deck', actor: 'alice', accessFromText: true }),
@@ -59,6 +59,7 @@ const CASES: { store: string, write: (stores: Stores) => Promise<unknown>, read:
     read: stores => stores.comments.listForDeck('deck'),
     empty: [],
   },
+  { store: 'members', write: stores => stores.members.setRole(1, 'editor'), read: stores => stores.members.list(), empty: [] },
   { store: 'drafts', write: stores => stores.drafts.create('deck', markdownToYDocUpdate('# Draft')), read: stores => stores.drafts.load('deck'), empty: null },
   {
     store: 'snapshots',
@@ -86,16 +87,17 @@ const CASES: { store: string, write: (stores: Stores) => Promise<unknown>, read:
   },
 ]
 
-function publish(stores: Stores) {
+function publish(stores: SpaceStores) {
   return stores.content.writer.save({ slug: 'deck', raw: '# Deck', actor: 'alice', accessFromText: true })
 }
 
 describe('the stores of two spaces (pglite)', () => {
   const db = useAdapter(PGLITE)
-  let second: Stores
+  let second: SpaceStores
 
   beforeEach(async () => {
-    await seedUser(db.rows, 1, 'alice')
+    // An account of the instance, member of no space.
+    await db.instance.accounts.upsertOnLogin({ id: 1, login: 'alice' })
     second = db.inSpace(await db.addSpace())
   })
 

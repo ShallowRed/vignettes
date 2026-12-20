@@ -1,4 +1,4 @@
-import type { Stores } from '../../layers/studio/server/db/ports'
+import type { InstanceStores, SpaceStores } from '../../layers/studio/server/db/ports'
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,9 +10,9 @@ import { migrate as migrateSqliteFolder } from 'drizzle-orm/better-sqlite3/migra
 import { drizzle } from 'drizzle-orm/pglite'
 import { migrate as migratePgliteFolder } from 'drizzle-orm/pglite/migrator'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { openPglite, MIGRATIONS_DIR as POSTGRES_MIGRATIONS, postgresStoresInSpace } from '../../layers/studio/server/db/postgres/index'
+import { openPglite, MIGRATIONS_DIR as POSTGRES_MIGRATIONS, postgresInstanceStores, postgresStoresInSpace } from '../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../layers/studio/server/db/postgres/schema'
-import { migrateSqlite, openSqlite, MIGRATIONS_DIR as REPOSITORY_MIGRATIONS, sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
+import { createSqliteInstanceStores, migrateSqlite, openSqlite, MIGRATIONS_DIR as REPOSITORY_MIGRATIONS, sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
 import { freshSqlite, PGLITE_TIMEOUT } from './helpers/adapters'
 
 const MIGRATIONS_DIR = join(process.cwd(), REPOSITORY_MIGRATIONS)
@@ -98,13 +98,15 @@ describe('the account ids on a populated database', () => {
     // The rebuild drops `users` while `deck_permissions` names it.
     migrateSqlite(db)
     const stores = sqliteStoresInSpace(db, 1)
+    const { accounts } = createSqliteInstanceStores(db)
 
     expect(db.$client.pragma('foreign_keys', { simple: true })).toBe(1)
-    expect((await stores.users.list()).map(account => account.id)).toEqual([101, 202])
+    expect((await stores.members.list()).map(account => account.id)).toEqual([101, 202])
     expect((await stores.deckGrants.listForDeck('deck')).map(grant => grant.userId)).toEqual([202])
-    await expect(stores.users.getAccount(101)).resolves.toEqual({ login: 'alice', role: 'viewer', sessionVersion: 0 })
-    await stores.users.remove(202)
-    await expect(stores.users.upsertOAuthLogin(carol, 'viewer')).resolves.toMatchObject({ id: 203 })
+    await expect(accounts.getAccount(101)).resolves.toEqual({ login: 'alice', sessionVersion: 0 })
+    await expect(stores.members.roleOf(101)).resolves.toBe('viewer')
+    await accounts.remove(202)
+    await expect(accounts.upsertOAuthLogin(carol)).resolves.toMatchObject({ id: 203 })
     db.$client.close()
   })
 
@@ -119,9 +121,9 @@ describe('the account ids on a populated database', () => {
 
     await migratePgliteFolder(db, { migrationsFolder: folder })
 
-    const users = postgresStoresInSpace(db, 1).users
-    await users.upsertOnLogin({ id: 50, login: 'dev-owner' }, 'owner')
-    const { id } = await users.upsertOAuthLogin(carol, 'viewer')
+    const { accounts } = postgresInstanceStores(db)
+    await accounts.upsertOnLogin({ id: 50, login: 'dev-owner' })
+    const { id } = await accounts.upsertOAuthLogin(carol)
     expect(id).toBeGreaterThan(101)
     await client.close()
   }, PGLITE_TIMEOUT)
@@ -259,7 +261,7 @@ const TABLES_BEFORE_SPACES = ['users', 'projects', 'decks', 'deck_versions', 'de
 const SPACE_TABLES_BEFORE_SPACES = TABLES_BEFORE_SPACES.filter(table => table !== 'users' && table !== 'personal_tokens')
 
 /** What every store reads of the rows of {@link rowsBeforeSpaces}. */
-async function expectReadableInSpace(stores: Stores): Promise<void> {
+async function expectReadableInSpace(stores: SpaceStores, instance: InstanceStores): Promise<void> {
   expect(await stores.archive.decks()).toEqual([expect.objectContaining({ slug: 'deck', alias: 'old-deck', title: 'Deck', project: 'atelier', raw: '# One', publishedVersionId: 1, managed: true })])
   expect(await stores.archive.projects()).toEqual([expect.objectContaining({ slug: 'atelier', title: 'Atelier' })])
   expect(await stores.archive.aliases()).toEqual([{ alias: 'older-deck', slug: 'deck' }])
@@ -271,12 +273,13 @@ async function expectReadableInSpace(stores: Stores): Promise<void> {
   expect(await stores.mediaIndex.decksFor('image.png')).toEqual(['deck'])
   expect(await stores.comments.listForDeck('deck')).toEqual([expect.objectContaining({ id: 1, authorLogin: 'bob', messages: [expect.objectContaining({ body: 'Hello' })] })])
   expect(await stores.rewrites.appliedMigrations()).toEqual(new Set(['index-existing-deck-media']))
-  expect(await stores.tokens.listForUser(101)).toEqual([expect.objectContaining({ name: 'CLI', prefix: 'vgt_00000000' })])
-  expect(await Promise.all([101, 202, 303].map(id => stores.users.getAccount(id)))).toEqual([
-    { login: 'alice', role: 'owner', sessionVersion: 0 },
-    { login: 'bob', role: 'editor', sessionVersion: 0 },
-    { login: 'carol', role: 'viewer', sessionVersion: 0 },
+  expect(await instance.tokens.listForUser(101)).toEqual([expect.objectContaining({ name: 'CLI', prefix: 'vgt_00000000' })])
+  expect(await Promise.all([101, 202, 303].map(id => instance.accounts.getAccount(id)))).toEqual([
+    { login: 'alice', sessionVersion: 0 },
+    { login: 'bob', sessionVersion: 0 },
+    { login: 'carol', sessionVersion: 0 },
   ])
+  expect(await Promise.all([101, 202, 303].map(id => stores.members.roleOf(id)))).toEqual(['owner', 'editor', 'viewer'])
 }
 
 /**
@@ -351,7 +354,7 @@ describe('the migration that adds the spaces, on SQLite', () => {
       { space_id: 1, user_id: 202, role: 'editor' },
       { space_id: 1, user_id: 303, role: 'viewer' },
     ])
-    await expectReadableInSpace(sqliteStoresInSpace(db, 1))
+    await expectReadableInSpace(sqliteStoresInSpace(db, 1), createSqliteInstanceStores(db))
     db.$client.close()
   })
 
@@ -432,7 +435,7 @@ describe('the migration that adds the spaces, on PostgreSQL', () => {
       { space_id: 1, user_id: 202, role: 'editor' },
       { space_id: 1, user_id: 303, role: 'viewer' },
     ])
-    await expectReadableInSpace(postgresStoresInSpace(connection.db, 1))
+    await expectReadableInSpace(postgresStoresInSpace(connection.db, 1), connection.instance)
   }, PGLITE_TIMEOUT)
 
   it('copies a role written in users into the membership of space 1, and back, and removes it with the account', async () => {

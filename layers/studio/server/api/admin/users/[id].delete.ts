@@ -1,6 +1,7 @@
 import { assertOwner } from '../../../utils/access'
+import { roleInSpace } from '../../../utils/actor'
 import { securityLog } from '../../../utils/security-log'
-import { useUserStore } from '../../../utils/users'
+import { useAccountStore } from '../../../utils/users'
 
 /**
  * DELETE /api/admin/users/:id — remove an account and every grant it holds
@@ -20,11 +21,10 @@ export default defineEventHandler(async (event) => {
   if (id === actor.id)
     throw createError({ statusCode: 400, statusMessage: 'You cannot remove your own account' })
 
-  const store = useUserStore()
-  const account = await store.getAccount(id)
-  if (!account)
+  const store = useAccountStore()
+  if (!await store.getAccount(id))
     throw createError({ statusCode: 404, statusMessage: 'Unknown user' })
-  if (account.role === 'owner')
+  if (await roleInSpace(id) === 'owner')
     throw createError({ statusCode: 400, statusMessage: 'Demote an owner before removing the account' })
 
   await store.remove(id)

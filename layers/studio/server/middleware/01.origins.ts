@@ -6,7 +6,7 @@ import { serverConfig } from '../utils/config'
 import { requestOrigin, requestSide } from '../utils/deck-origin'
 import { mintDeckTicket } from '../utils/deck-pass'
 import { deckOfPagePath } from '../utils/sources'
-import { useUserStore } from '../utils/users'
+import { useAccountStore } from '../utils/users'
 
 const READ = new Set(['GET', 'HEAD'])
 // The container health checks call the server by its loopback address.
@@ -72,6 +72,6 @@ async function ticketFor(event: H3Event): Promise<string | null> {
   const gate = slug ? await gateOptionsOf(slug) : null
   if (!slug || !gate || (await decideDeckAccess(event, gate)).outcome !== 'allow')
     return null
-  const account = await useUserStore().getAccount(actor.id)
+  const account = await useAccountStore().getAccount(actor.id)
   return account ? await mintDeckTicket({ id: actor.id, login: actor.login, sessionVersion: account.sessionVersion }, slug, endsAt) : null
 }

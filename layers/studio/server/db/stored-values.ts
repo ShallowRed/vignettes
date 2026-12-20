@@ -1,4 +1,4 @@
-import type { DeckGrant, PublicationStatus, Role, TokenScope } from '#shared/access'
+import type { AccountRole, DeckGrant, PublicationStatus, TokenScope } from '#shared/access'
 import type { CommentFrameKind, CommentStatus } from '#shared/comments'
 import { PublicationStatusSchema } from '@vignettes/core/status'
 import { DeckGrantSchema, RoleSchema } from '../../shared/access/roles.ts'
@@ -19,10 +19,16 @@ export function readGrant(value: string): DeckGrant {
   return parsed.success ? parsed.data : 'viewer'
 }
 
-/** A stored role that fails validation degrades to the least-privileged one. */
-export function readRole(value: string): Role {
+/**
+ * The stored role of a membership. `anonymous` grants nothing and reads as no
+ * membership (null); a role that fails validation degrades to the
+ * least-privileged one.
+ */
+export function readRole(value: string): AccountRole | null {
   const parsed = RoleSchema.safeParse(value)
-  return parsed.success ? parsed.data : 'viewer'
+  if (!parsed.success)
+    return 'viewer'
+  return parsed.data === 'anonymous' ? null : parsed.data
 }
 
 /** An invalid stored token scope degrades to reading. */

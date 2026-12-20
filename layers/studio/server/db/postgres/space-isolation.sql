@@ -6,6 +6,7 @@ DROP TRIGGER "space_member_role_to_users" ON "space_members";--> statement-break
 DROP FUNCTION "users_role_to_space_member"();--> statement-breakpoint
 DROP FUNCTION "users_delete_space_member"();--> statement-breakpoint
 DROP FUNCTION "space_member_role_to_users"();--> statement-breakpoint
+ALTER TABLE "users" DROP COLUMN "role";--> statement-breakpoint
 ALTER TABLE "space_members" ALTER COLUMN "space_id" SET DEFAULT nullif(current_setting('vignettes.space', true), '')::integer;--> statement-breakpoint
 ALTER TABLE "projects" ALTER COLUMN "space_id" SET DEFAULT nullif(current_setting('vignettes.space', true), '')::integer;--> statement-breakpoint
 ALTER TABLE "decks" ALTER COLUMN "space_id" SET DEFAULT nullif(current_setting('vignettes.space', true), '')::integer;--> statement-breakpoint

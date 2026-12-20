@@ -96,8 +96,10 @@ export const deckDrafts = sqliteTable('deck_drafts', {
  * GitHub numeric id, then an autoincrement above every id ever given, so the id
  * of a removed account is never given again. The external identity is
  * `(provider, providerId)`, kept as text because Google subs overflow JS numbers.
- * `role` is the runtime truth — the env login map only seeds it on first login.
- * Defaults to the least-privileged role. For Google accounts `login` is the email
+ * The role of an account is its membership of a space (`space_members`); the
+ * table keeps a `role` column that this schema leaves undeclared, which the
+ * triggers of the migration hold equal to the membership of space 1 for a
+ * server of a previous version. For Google accounts `login` is the email
  * (GitHub logins cannot contain `@`, so the namespaces cannot collide).
  * A session carries the `sessionVersion` of its login, and a session of an
  * older version is anonymous: raising it ends every session of the account.
@@ -109,7 +111,6 @@ export const users = sqliteTable('users', {
   login: text('login').notNull().unique(),
   name: text('name'),
   avatarUrl: text('avatar_url'),
-  role: text('role').notNull().default('viewer'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   lastLoginAt: integer('last_login_at', { mode: 'timestamp' }).notNull(),
   sessionVersion: integer('session_version').notNull().default(0),

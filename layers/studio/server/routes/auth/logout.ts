@@ -1,7 +1,7 @@
 import { getActor } from '../../utils/actor'
 import { clearRecettePass } from '../../utils/recette'
 import { securityLog } from '../../utils/security-log'
-import { useUserStore } from '../../utils/users'
+import { useAccountStore } from '../../utils/users'
 
 /**
  * POST /auth/logout: ends every session of the account, on every device, then
@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   assertMethod(event, 'POST')
   const actor = await getActor(event)
   if (actor.id) {
-    await useUserStore().endSessions(actor.id)
+    await useAccountStore().endSessions(actor.id)
     securityLog(event, 'logout', { account: actor.id }, actor.login)
   }
   await clearUserSession(event)

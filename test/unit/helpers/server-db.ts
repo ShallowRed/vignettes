@@ -11,7 +11,7 @@ import { openSqlite } from '../../../layers/studio/server/db/sqlite/index'
 import { closeDatabase, databaseReady } from '../../../layers/studio/server/utils/db'
 import { readInProcess } from '../../../layers/studio/server/utils/deck-reading'
 import { withSpace } from '../../../layers/studio/server/utils/space'
-import { useUserStore } from '../../../layers/studio/server/utils/users'
+import { useAccountStore, useMemberStore } from '../../../layers/studio/server/utils/users'
 import { emptySqlite, spaceIsolationSql, sqliteRows } from './adapters'
 
 let connection: SqliteDb | undefined
@@ -167,7 +167,8 @@ export function bearer(token: string, over: Record<string, unknown> = {}): any {
   return anon({ headers: { authorization: `Bearer ${token}` }, ...over })
 }
 
-/** An account the way a login creates it (role stored in the db). */
+/** An account the way a login creates it, and its membership of the space with this role. */
 export async function seedAccount(id: number, login: string, role: Exclude<Role, 'anonymous'>) {
-  await useUserStore().upsertOnLogin({ id, login }, role)
+  await useAccountStore().upsertOnLogin({ id, login })
+  await useMemberStore().setRole(id, role)
 }

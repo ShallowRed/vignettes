@@ -8,7 +8,7 @@ import { writeDraftText } from '../../layers/studio/server/utils/collab'
 import { hashToken, mintToken, TOKEN_ROUTES, useTokenStore } from '../../layers/studio/server/utils/personal-token'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDeckMeta, usePermissionStore, useProjectPermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
-import { useUserStore } from '../../layers/studio/server/utils/users'
+import { useAccountStore, useMemberStore } from '../../layers/studio/server/utils/users'
 import { scopeAllows, tokenRole, tokenState } from '../../layers/studio/shared/access/tokens'
 import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
 import { TOKEN_META_FIELDS } from '../../layers/studio/shared/presentations/requests'
@@ -174,7 +174,7 @@ describe('the tokens of one account', () => {
   })
 
   it('refuses the session of a removed account (401)', async () => {
-    await useUserStore().remove(VIEWER.id)
+    await useAccountStore().remove(VIEWER.id)
     await expect(tokenOf(VIEWER)).rejects.toMatchObject({ statusCode: 401 })
     expect(await testRows().select('personalTokens')).toEqual([])
   })
@@ -195,6 +195,20 @@ describe('a request with a token', () => {
     const owner = await tokenOf(OWNER)
     await expect(getActor(bearer(owner, { method: 'GET', path: '/api/projects' }))).resolves.toMatchObject({ id: OWNER.id, login: 'ann', role: 'editor' })
     await expect(assertOwner(bearer(owner, { method: 'GET', path: '/api/projects' }))).rejects.toMatchObject({ statusCode: 403 })
+  })
+
+  it('acts with the role of the membership of its account, and with none without one', async () => {
+    const secret = await tokenOf(VIEWER)
+    const actor = () => getActor(bearer(secret, { method: 'GET', path: '/api/projects' }))
+    await expect(actor()).resolves.toMatchObject({ id: VIEWER.id, role: 'viewer' })
+    await useMemberStore().setRole(VIEWER.id, 'editor')
+    await expect(actor()).resolves.toMatchObject({ id: VIEWER.id, role: 'editor' })
+
+    // An account of the instance that no membership names.
+    await useAccountStore().upsertOnLogin({ id: 4, login: 'nob' })
+    const { secret: outsider, tokenHash, prefix } = mintToken()
+    await useTokenStore().create(4, { name: 'CLI', scope: 'write', tokenHash, prefix, expiresAt: new Date(Date.now() + 86_400_000) }, new Date())
+    await expect(getActor(bearer(outsider, { method: 'GET', path: '/api/projects' }))).resolves.toMatchObject({ id: 4, role: 'anonymous' })
   })
 
   it('describes itself on /api/tokens/current, and revokes itself there', async () => {
@@ -233,7 +247,7 @@ describe('a request with a token', () => {
     const read = () => loadDeck(bearer(secret, { method: 'GET', path: '/api/presentations/deck', params: { slug: 'deck' }, query: { draft: '' } }))
     await saveDraft(bearer(secret, { method: 'PUT', path: '/api/presentations/deck', params: { slug: 'deck' }, body: { raw } }))
     await expect(read()).resolves.toMatchObject({ content: raw })
-    await useUserStore().setRole(EDITOR.id, 'viewer')
+    await useMemberStore().setRole(EDITOR.id, 'viewer')
     await expect(read()).rejects.toMatchObject({ statusCode: 404 })
   })
 

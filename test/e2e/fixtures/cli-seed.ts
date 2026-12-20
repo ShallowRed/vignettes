@@ -40,9 +40,16 @@ async function seed() {
   // The directory checked above, whatever the current directory.
   const database = await openDatabaseFile({ ...config, dir: directory }, { readonly: false })
   try {
-    const { users, projects, projectGrants, tokens } = database.inSpace(await singleSpace(database))
-    for (const { id, login, role } of Object.values(CLI_ACCOUNTS))
-      await users.upsertOnLogin({ id, login }, role)
+    const { accounts, tokens } = database.instance
+    const { members, projects, projectGrants } = database.inSpace(await singleSpace(database))
+    for (const { id, login, role } of Object.values(CLI_ACCOUNTS)) {
+      // The rule of `joinCurrentSpace` (layers/studio/server/utils/users.ts),
+      // which runs in the server: this script opens the database without it. A
+      // created account takes `role` over the membership a trigger may write;
+      // an existing account keeps the role it holds, as at a login.
+      const { created } = await accounts.upsertOnLogin({ id, login })
+      await (created ? members.setRole(id, role) : members.join(id, role))
+    }
     if (!await projects.slugExists(CLI_FOLDER))
       await projects.create({ title: 'Command line', slug: CLI_FOLDER })
     await projectGrants.set(CLI_FOLDER, CLI_ACCOUNTS.collaborator.id, 'editor', CLI_ACCOUNTS.owner.login)
