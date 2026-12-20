@@ -18,7 +18,7 @@ beforeAll(() => {
   process.env.NUXT_STUDIO_URL = 'http://app.example'
 })
 
-const { default: origins } = await import('../../layers/studio/server/middleware/00.origins')
+const { default: origins } = await import('../../layers/studio/server/middleware/01.origins')
 const { default: deckPass } = await import('../../layers/studio/server/routes/deck-pass.get')
 
 const DECKS = { host: 'decks.example' }

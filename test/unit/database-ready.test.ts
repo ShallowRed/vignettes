@@ -8,7 +8,8 @@ import { databaseEnv } from '../../layers/studio/server/db/config'
 import { openDatabase } from '../../layers/studio/server/db/open'
 import { openPglite, PGLITE_APP_ROLE } from '../../layers/studio/server/db/postgres/index'
 import { openSqlite } from '../../layers/studio/server/db/sqlite/index'
-import { closeDatabase, databaseReady, useStores } from '../../layers/studio/server/utils/db'
+import { closeDatabase, databaseReady, servedSpace, useStores } from '../../layers/studio/server/utils/db'
+import { withSpace } from '../../layers/studio/server/utils/space'
 import { PGLITE_TIMEOUT } from './helpers/adapters'
 
 /**
@@ -70,7 +71,7 @@ describe.each(DRIVERS)('the startup checks ($name)', (driver) => {
   it('serves the single space of the database', async () => {
     await databaseReady()
 
-    await expect(useStores().deckMeta.listManaged()).resolves.toEqual([])
+    await expect(withSpace(servedSpace(), () => useStores().deckMeta.listManaged())).resolves.toEqual([])
     expect(warn).not.toHaveBeenCalled()
   }, driver.timeout)
 
@@ -115,7 +116,7 @@ describe('the role of a PostgreSQL connection at startup', () => {
     await databaseReady()
 
     expect(warn).toHaveBeenCalledWith(`[database] The role ${PGLITE_APP_ROLE} is BYPASSRLS: the row security policies of the spaces do not hold it.`)
-    await expect(useStores().deckMeta.listManaged()).resolves.toEqual([])
+    await expect(withSpace(servedSpace(), () => useStores().deckMeta.listManaged())).resolves.toEqual([])
   }, PGLITE_TIMEOUT)
 })
 

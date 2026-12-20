@@ -185,12 +185,15 @@ describe.each(BOOT_DRIVERS)('boot migration plugin ($name)', (driver) => {
   it('holds the requests until the migrations end', async () => {
     const { default: plugin } = await import('../../layers/studio/server/plugins/migrations')
     const { useStores } = await import('../../layers/studio/server/utils/db')
+    const { withSpace } = await import('../../layers/studio/server/utils/space')
     const nitro = fakeNitroApp()
 
     plugin(nitro.app)
-    expect(() => useStores()).toThrow(/not ready/)
-    await nitro.call('request')
-    await expect(useStores().deckMeta.listManaged()).resolves.toEqual([])
+    await withSpace(1, async () => {
+      expect(() => useStores()).toThrow(/not ready/)
+      await nitro.call('request')
+      await expect(useStores().deckMeta.listManaged()).resolves.toEqual([])
+    })
   }, driver.timeout)
 
   it('stops the process when a migration fails', async () => {

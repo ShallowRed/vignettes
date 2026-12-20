@@ -1,8 +1,9 @@
 import process from 'node:process'
 import { serverConfig } from '../utils/config'
-import { databaseReady } from '../utils/db'
+import { databaseReady, servedSpace } from '../utils/db'
 import { hasRecetteData, isRecetteEnabled, isRecetteSeeded, resetRecette, seedRecette } from '../utils/recette'
 import { seedBranchDecks } from '../utils/recette-branch'
+import { withSpace } from '../utils/space'
 
 /**
  * An instance that sets `NUXT_RECETTE_ENABLED=1` gets the acceptance data set at
@@ -12,31 +13,36 @@ import { seedBranchDecks } from '../utils/recette-branch'
  * would carry that account onto whatever the replica is restored to. Runs once
  * the migrations end. Development keeps what the `/recette` page created there,
  * since the page answers in development, and publishes the missing trial decks
- * of the branch recette (`test/recette/*.yaml`).
+ * of the branch recette (`test/recette/*.yaml`). The data set goes to the
+ * single space of the database.
  */
 export default defineNitroPlugin(async () => {
   try {
     await databaseReady()
-    if (!isRecetteEnabled()) {
-      if (await hasRecetteData()) {
-        await resetRecette()
-        console.log('[recette] the kit is unreachable here: its data set and its accounts were removed')
-      }
-      return
-    }
-    if (import.meta.dev) {
-      const published = await seedBranchDecks(process.cwd(), { replace: false })
-      if (published > 0)
-        console.log(`[recette] trial decks of the branch created: ${published}`)
-    }
-    if (!serverConfig().recetteEnabled)
-      return
-    if (!await isRecetteSeeded()) {
-      const summary = await seedRecette()
-      console.log(`[recette] data set created: ${summary.decks} decks, ${summary.folders} folders, ${summary.accounts} accounts`)
-    }
+    await withSpace(servedSpace(), bringRecetteData)
   }
   catch (error) {
     console.warn(`[recette] the data set could not be brought to its expected state: ${(error as Error).message}`)
   }
 })
+
+async function bringRecetteData(): Promise<void> {
+  if (!isRecetteEnabled()) {
+    if (await hasRecetteData()) {
+      await resetRecette()
+      console.log('[recette] the kit is unreachable here: its data set and its accounts were removed')
+    }
+    return
+  }
+  if (import.meta.dev) {
+    const published = await seedBranchDecks(process.cwd(), { replace: false })
+    if (published > 0)
+      console.log(`[recette] trial decks of the branch created: ${published}`)
+  }
+  if (!serverConfig().recetteEnabled)
+    return
+  if (!await isRecetteSeeded()) {
+    const summary = await seedRecette()
+    console.log(`[recette] data set created: ${summary.decks} decks, ${summary.folders} folders, ${summary.accounts} accounts`)
+  }
+}

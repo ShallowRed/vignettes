@@ -6,10 +6,11 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
-import { afterAll, beforeAll, beforeEach, vi } from 'vitest'
+import { afterAll, aroundEach, beforeAll, beforeEach, vi } from 'vitest'
 import { openSqlite } from '../../../layers/studio/server/db/sqlite/index'
 import { closeDatabase, databaseReady } from '../../../layers/studio/server/utils/db'
 import { readInProcess } from '../../../layers/studio/server/utils/deck-reading'
+import { withSpace } from '../../../layers/studio/server/utils/space'
 import { useUserStore } from '../../../layers/studio/server/utils/users'
 import { emptySqlite, spaceIsolationSql, sqliteRows } from './adapters'
 
@@ -53,9 +54,14 @@ export function resetTables() {
   emptySqlite(testDb())
 }
 
-/** One migrated temp database for the file, wiped before every test, and the readings of the decks in this process. */
+/**
+ * One migrated temp database for the file, wiped before every test, and the
+ * readings of the decks in this process. Each test, with its `beforeEach` and
+ * `afterEach`, runs in the single space of the database, as a request does.
+ */
 export function setupServerDb() {
   let cleanup: () => Promise<void>
+  aroundEach(run => withSpace(1, run))
   beforeAll(async () => {
     readInProcess(async request => (await import('../../../layers/studio/server/reading/answer')).answerTo(request))
     cleanup = await useMigratedTestDb()

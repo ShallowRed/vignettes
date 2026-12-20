@@ -6,20 +6,27 @@ import { databaseReady } from '../utils/db'
 import { sideOfOrigin, upgradeOrigin } from '../utils/deck-origin'
 import { crossOriginRefusal } from '../utils/same-origin'
 import { useDeckMeta } from '../utils/sources'
+import { spaceOfRequest, withSpace } from '../utils/space'
 
 type CollabConnection = ReturnType<ReturnType<typeof useCollabServer>['handleConnection']>
 
+/** The connection of a peer to Hocuspocus, and the space of its deck. */
+interface OpenedPeer {
+  space: number
+  connection: CollabConnection
+}
+
 /**
- * What the route keeps of each peer. `open` resolves the actor before it hands
- * the socket to Hocuspocus, and the first messages of the client arrive
- * meanwhile: the messages, then the close, run one after the other on `queue`.
- * A message after `AUTHORIZATION_TTL_MS` reads the edit right again, so a
- * sign-out or a removed grant closes the socket. `window` counts the messages
- * of the current `PEER_WINDOW_MS` and their bytes.
+ * What the route keeps of each peer. `open` resolves the space and the actor
+ * before it hands the socket to Hocuspocus, and the first messages of the
+ * client arrive meanwhile: the messages, then the close, run one after the
+ * other on `queue`. A message after `AUTHORIZATION_TTL_MS` reads the edit right
+ * again, so a sign-out or a removed grant closes the socket. `window` counts
+ * the messages of the current `PEER_WINDOW_MS` and their bytes.
  */
 interface PeerState {
   deck: string
-  connection: Promise<CollabConnection | null>
+  opened: Promise<OpenedPeer | null>
   queue: Promise<void>
   authorizedAt: number
   window: { start: number, messages: number, bytes: number }
@@ -28,10 +35,12 @@ interface PeerState {
 const peers = new Map<string, PeerState>()
 const AUTHORIZATION_TTL_MS = 30_000
 
-async function stillAuthorized(peer: Peer, state: PeerState): Promise<boolean> {
+// The socket handlers run outside the request of the upgrade: each one that
+// reads the database runs in the space of the peer.
+async function stillAuthorized(peer: Peer, state: PeerState, space: number): Promise<boolean> {
   if (Date.now() - state.authorizedAt < AUTHORIZATION_TTL_MS)
     return true
-  if (!await canActorEditDeck(await getActorFromRequest(peer.request), state.deck))
+  if (!await withSpace(space, async () => canActorEditDeck(await getActorFromRequest(peer.request), state.deck)))
     return false
   state.authorizedAt = Date.now()
   return true
@@ -70,43 +79,47 @@ export default defineWebSocketHandler({
     if (crossOriginRefusal(request.headers, origin) || sideOfOrigin(origin) === 'decks')
       throw new Response('Forbidden', { status: 403 })
 
-    // An upgrade skips the request hook that holds requests during the migrations.
+    // An upgrade skips the request hook that holds requests during the
+    // migrations, and the middleware that sets the space of a request.
     await databaseReady()
     const deck = new URL(request.url).searchParams.get('deck') ?? ''
     if (!isDeckSlug(deck))
       throw new Response('A ?deck=<slug> parameter is required', { status: 400 })
 
-    const actor = await getActorFromRequest(request)
-    // One answer for every refusal, a deck that does not exist included, so the
-    // upgrade tells nothing about a slug. The editor page has already shown the
-    // reason, through the HTTP edit guard, before it opens this socket.
-    if (!await canActorEditDeck(actor, deck))
-      throw new Response('Unauthorized', { status: 401 })
+    await withSpace(await spaceOfRequest(request), async () => {
+      const actor = await getActorFromRequest(request)
+      // One answer for every refusal, a deck that does not exist included, so the
+      // upgrade tells nothing about a slug. The editor page has already shown the
+      // reason, through the HTTP edit guard, before it opens this socket.
+      if (!await canActorEditDeck(actor, deck))
+        throw new Response('Unauthorized', { status: 401 })
 
-    // A trashed deck refuses the session until it is restored, as the HTTP edit guard does.
-    if (await useDeckMeta().isTrashed(deck))
-      throw new Response('Not found', { status: 404 })
+      // A trashed deck refuses the session until it is restored, as the HTTP edit guard does.
+      if (await useDeckMeta().isTrashed(deck))
+        throw new Response('Not found', { status: 404 })
 
-    // A session that cannot persist would silently lose every edit.
-    if (!useDraftStore().isWritable())
-      throw new Response('Draft storage is unavailable on this deployment', { status: 503 })
+      // A session that cannot persist would silently lose every edit.
+      if (!useDraftStore().isWritable())
+        throw new Response('Draft storage is unavailable on this deployment', { status: 503 })
+    })
   },
 
   open(peer) {
-    // The deck the upgrade authorized, and who edits, become the connection
-    // context that every Hocuspocus hook sees (`CollabContext`).
+    // The deck the upgrade authorized, its space and who edits become the
+    // connection context that every Hocuspocus hook sees (`CollabContext`).
     const deck = new URL(peer.request.url).searchParams.get('deck') ?? ''
-    const connection = getActorFromRequest(peer.request).then((actor) => {
+    const opened = spaceOfRequest(peer.request).then(space => withSpace(space, async () => {
+      const actor = await getActorFromRequest(peer.request)
       // Hocuspocus reads the url and the headers of the request it is handed, and
       // the upgrade request carries both under a narrower type.
       const request = peer.request as unknown as Request
-      return useCollabServer().handleConnection(toWebSocketLike(peer), request, { deck, user: actor.login ?? null })
-    }).catch((error) => {
+      return { space, connection: useCollabServer().handleConnection(toWebSocketLike(peer), request, { deck, space, user: actor.login ?? null }) }
+    })).catch((error) => {
       console.warn(`[collab] could not open "${deck}": ${(error as Error).message}`)
       peer.close(1011, 'Unavailable')
       return null
     })
-    peers.set(peer.id, { deck, connection, queue: Promise.resolve(), authorizedAt: Date.now(), window: { start: Date.now(), messages: 0, bytes: 0 } })
+    peers.set(peer.id, { deck, opened, queue: Promise.resolve(), authorizedAt: Date.now(), window: { start: Date.now(), messages: 0, bytes: 0 } })
   },
 
   message(peer, message) {
@@ -128,14 +141,14 @@ export default defineWebSocketHandler({
       return
     }
     state.queue = state.queue.then(async () => {
-      const connection = await state.connection
-      if (!connection)
+      const opened = await state.opened
+      if (!opened)
         return
-      if (!await stillAuthorized(peer, state)) {
+      if (!await stillAuthorized(peer, state, opened.space)) {
         peer.close(4403, 'Forbidden')
         return
       }
-      connection.handleMessage(data)
+      opened.connection.handleMessage(data)
     }).catch((error) => {
       console.warn(`[collab] message refused on "${state.deck}": ${(error as Error).message}`)
     })
@@ -145,6 +158,6 @@ export default defineWebSocketHandler({
     const state = peers.get(peer.id)
     peers.delete(peer.id)
     if (state)
-      state.queue = state.queue.then(async () => (await state.connection)?.handleClose())
+      state.queue = state.queue.then(async () => (await state.opened)?.connection.handleClose())
   },
 })

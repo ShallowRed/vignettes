@@ -32,7 +32,7 @@ function connectionLog(log: unknown[]) {
 describe('collab document hooks', () => {
   it('persists the room as the deck draft when Hocuspocus stores it', async () => {
     await useDraftStore().create('deck', Y.encodeStateAsUpdate(new Y.Doc()))
-    await hooks().onStoreDocument!({ documentName: 'deck', document: doc('# live') as any, lastContext: { deck: 'deck' }, clientsCount: 0, lastTransactionOrigin: null, instance: server() })
+    await hooks().onStoreDocument!({ documentName: 'deck', document: doc('# live') as any, lastContext: { deck: 'deck', space: 1 }, clientsCount: 0, lastTransactionOrigin: null, instance: server() })
     const stored = await useDraftStore().load('deck')
     expect(stored && yDocUpdateToMarkdown(stored)).toBe('# live')
   })
@@ -40,7 +40,7 @@ describe('collab document hooks', () => {
   it('seeds an empty room from the published text and stores it before a client receives it', async () => {
     await useDbContent().writer.save({ slug: 'deck', raw: '# published', actor: 'ed', accessFromText: true })
     const room = new Y.Doc()
-    await hooks().onLoadDocument!({ documentName: 'deck', document: room as any, context: { deck: 'deck' } } as any)
+    await hooks().onLoadDocument!({ documentName: 'deck', document: room as any, context: { deck: 'deck', space: 1 } } as any)
     expect(room.getText('codemirror').toString()).toBe('# published')
     const stored = await useDraftStore().load('deck')
     expect(stored && yDocUpdateToMarkdown(stored)).toBe('# published')
@@ -48,12 +48,12 @@ describe('collab document hooks', () => {
   })
 
   it('refuses a connection to another document than the pinned deck, for that connection only', async () => {
-    await expect(hooks().onAuthenticate!({ documentName: 'deck', context: { deck: 'another' } } as any)).rejects.toMatchObject({ reason: 'not-pinned' })
-    await expect(hooks().onAuthenticate!({ documentName: 'deck', context: { deck: 'deck' } } as any)).resolves.toBeUndefined()
+    await expect(hooks().onAuthenticate!({ documentName: 'deck', context: { deck: 'another', space: 1 } } as any)).rejects.toMatchObject({ reason: 'not-pinned' })
+    await expect(hooks().onAuthenticate!({ documentName: 'deck', context: { deck: 'deck', space: 1 } } as any)).resolves.toBeUndefined()
   })
 
   it('keeps no room for a deck with neither draft nor published version, nor for a seed past the limit', async () => {
-    const load = (documentName: string) => hooks().onLoadDocument!({ documentName, document: new Y.Doc() as any, context: { deck: documentName } } as any)
+    const load = (documentName: string) => hooks().onLoadDocument!({ documentName, document: new Y.Doc() as any, context: { deck: documentName, space: 1 } } as any)
     await expect(load('nothing-here')).rejects.toMatchObject({ reason: 'deck-not-found' })
     await expect(load('Not a slug!')).rejects.toMatchObject({ reason: 'deck-not-found' })
     const at = new Date()
@@ -69,13 +69,13 @@ describe('collab document hooks', () => {
     await expect(load('trashed')).rejects.toMatchObject({ reason: 'deck-not-found' })
     expect(await useDraftStore().load('trashed')).toBeNull()
 
-    await expect(server().openDirectConnection('nothing-here', { deck: 'nothing-here' })).rejects.toMatchObject({ reason: 'deck-not-found' })
+    await expect(server().openDirectConnection('nothing-here', { deck: 'nothing-here', space: 1 })).rejects.toMatchObject({ reason: 'deck-not-found' })
     expect(hasRoom('nothing-here')).toBe(false)
   })
 
   it('loads a stored draft without its pending parts', async () => {
     await useDbContent().writer.save({ slug: 'lineage-7', raw: '# v1', actor: 'ed', accessFromText: true })
-    const direct = await useCollabServer().openDirectConnection('lineage-7', { deck: 'lineage-7' })
+    const direct = await useCollabServer().openDirectConnection('lineage-7', { deck: 'lineage-7', space: 1 })
     const draft = new Y.Doc()
     Y.applyUpdate(draft, Y.encodeStateAsUpdate(direct.document!))
     await direct.disconnect()
@@ -88,14 +88,14 @@ describe('collab document hooks', () => {
     expect(draft.store.pendingStructs).not.toBeNull()
     const room = new Y.Doc()
     await useDraftStore().save('lineage-7', Y.encodeStateAsUpdate(draft))
-    await hooks().onLoadDocument!({ documentName: 'lineage-7', document: room as any, context: { deck: 'lineage-7' } } as any)
+    await hooks().onLoadDocument!({ documentName: 'lineage-7', document: room as any, context: { deck: 'lineage-7', space: 1 } } as any)
     expect(room.store.pendingStructs).toBeNull()
     expect(room.getText('codemirror').toString()).toBe('# v1')
   })
 
   it('counts a room that is still loading as open', async () => {
     await useDbContent().writer.save({ slug: 'deck', raw: '# published', actor: 'ed', accessFromText: true })
-    const opening = server().openDirectConnection('deck', { deck: 'deck' })
+    const opening = server().openDirectConnection('deck', { deck: 'deck', space: 1 })
     expect(server().documents.has('deck')).toBe(false)
     expect(hasRoom('deck')).toBe(true)
     await (await opening).disconnect()
@@ -105,7 +105,7 @@ describe('collab document hooks', () => {
   it('creates the draft once when two loads race, as two containers do, and both rooms hold that one lineage', async () => {
     await useDbContent().writer.save({ slug: 'deck', raw: '# published', actor: 'ed', accessFromText: true })
     const [a, b] = [new Y.Doc(), new Y.Doc()]
-    await Promise.all([a, b].map(document => hooks().onLoadDocument!({ documentName: 'deck', document: document as any, context: { deck: 'deck' } } as any)))
+    await Promise.all([a, b].map(document => hooks().onLoadDocument!({ documentName: 'deck', document: document as any, context: { deck: 'deck', space: 1 } } as any)))
     Y.applyUpdate(a, Y.encodeStateAsUpdate(b))
     expect(a.getText('codemirror').toString()).toBe('# published')
   })
@@ -115,14 +115,14 @@ describe('collab document hooks', () => {
     ['after a new published version', '# v2'],
   ])('gives a tab kept across an unload one copy of the text, %s', async (_, republished) => {
     await useDbContent().writer.save({ slug: 'deck', raw: '# v1', actor: 'ed', accessFromText: true })
-    const first = await server().openDirectConnection('deck', { deck: 'deck' })
+    const first = await server().openDirectConnection('deck', { deck: 'deck', space: 1 })
     const tab = new Y.Doc()
     Y.applyUpdate(tab, Y.encodeStateAsUpdate(first.document!))
     await first.disconnect()
     expect(server().documents.has('deck')).toBe(false)
 
     await useDbContent().writer.save({ slug: 'deck', raw: republished, actor: 'content-push', accessFromText: true })
-    const second = await server().openDirectConnection('deck', { deck: 'deck' })
+    const second = await server().openDirectConnection('deck', { deck: 'deck', space: 1 })
     Y.applyUpdate(second.document!, Y.encodeStateAsUpdate(tab, Y.encodeStateVector(second.document!)))
     Y.applyUpdate(tab, Y.encodeStateAsUpdate(second.document!, Y.encodeStateVector(tab)))
     expect(second.document!.getText('codemirror').toString()).toBe('# v1')
@@ -133,9 +133,9 @@ describe('collab document hooks', () => {
   it('closes the connections of a room past the deck limit, and stores none of it', async () => {
     const closed: unknown[] = []
     const large = Object.assign(doc('x'.repeat(MAX_DECK_LENGTH + 1)), { getConnections: () => [connectionLog(closed)] })
-    await hooks().onChange!({ documentName: 'big', document: large as any, context: { deck: 'big' } } as any)
+    await hooks().onChange!({ documentName: 'big', document: large as any, context: { deck: 'big', space: 1 } } as any)
     expect(closed).toEqual([expect.objectContaining({ reason: 'Deck too long' }), 'socket closed'])
-    await hooks().onStoreDocument!({ documentName: 'big', document: large as any, lastContext: { deck: 'big' }, clientsCount: 0, lastTransactionOrigin: null, instance: server() })
+    await hooks().onStoreDocument!({ documentName: 'big', document: large as any, lastContext: { deck: 'big', space: 1 }, clientsCount: 0, lastTransactionOrigin: null, instance: server() })
     expect(await useDraftStore().load('big')).toBeNull()
   })
 
@@ -143,17 +143,17 @@ describe('collab document hooks', () => {
     const closed: unknown[] = []
     const heavy = Object.assign(doc('# heavy'), { getConnections: () => [connectionLog(closed)] })
     heavy.getMap('other').set('key', 'x'.repeat(MAX_DRAFT_BYTES))
-    await hooks().onStoreDocument!({ documentName: 'heavy', document: heavy as any, lastContext: { deck: 'heavy' }, clientsCount: 0, lastTransactionOrigin: null, instance: server() } as any)
+    await hooks().onStoreDocument!({ documentName: 'heavy', document: heavy as any, lastContext: { deck: 'heavy', space: 1 }, clientsCount: 0, lastTransactionOrigin: null, instance: server() } as any)
     expect(closed).toEqual([expect.objectContaining({ reason: 'Deck too long' }), 'socket closed'])
     expect(await useDraftStore().load('heavy')).toBeNull()
   })
 
   it('keeps the text of a room of another lineage in the history, closes it, and leaves the stored draft', async () => {
     await useDbContent().writer.save({ slug: 'deck', raw: '# v1', actor: 'ed', accessFromText: true })
-    await (await server().openDirectConnection('deck', { deck: 'deck' })).disconnect()
+    await (await server().openDirectConnection('deck', { deck: 'deck', space: 1 })).disconnect()
     const closed: unknown[] = []
     const foreign = Object.assign(doc('# foreign'), { getConnections: () => [connectionLog(closed)] })
-    await hooks().onStoreDocument!({ documentName: 'deck', document: foreign as any, lastContext: { deck: 'deck' }, clientsCount: 1, lastTransactionOrigin: null, instance: server() } as any)
+    await hooks().onStoreDocument!({ documentName: 'deck', document: foreign as any, lastContext: { deck: 'deck', space: 1 }, clientsCount: 1, lastTransactionOrigin: null, instance: server() } as any)
     expect(yDocUpdateToMarkdown((await useDraftStore().load('deck'))!)).toBe('# v1')
     expect(await useSnapshotStore().latest('deck')).toMatchObject({ raw: '# foreign' })
     expect(closed).toEqual([expect.objectContaining({ reason: 'Draft lineage' }), 'socket closed'])
@@ -161,7 +161,7 @@ describe('collab document hooks', () => {
 
   it('stores an edited room before its save debounce ends, for a server that stops', async () => {
     await useDbContent().writer.save({ slug: 'room', raw: '# room', actor: 'ed', accessFromText: true })
-    const connection = await server().openDirectConnection('room', { deck: 'room' })
+    const connection = await server().openDirectConnection('room', { deck: 'room', space: 1 })
     await connection.transact(document => document.getText('codemirror').insert(0, '# edited\n'))
     const seeded = await useDraftStore().load('room')
     expect(seeded && yDocUpdateToMarkdown(seeded)).toBe('# room')
@@ -175,7 +175,7 @@ describe('collab document hooks', () => {
 describe('a room whose store fails after its last editor leaves', () => {
   async function failedRoom(slug: string, failures = 1) {
     await useDbContent().writer.save({ slug, raw: '# room', actor: 'ed', accessFromText: true })
-    const connection = await server().openDirectConnection(slug, { deck: slug })
+    const connection = await server().openDirectConnection(slug, { deck: slug, space: 1 })
     await connection.transact(document => document.getText('codemirror').insert(0, '# edited\n'))
     captureError.mockClear()
     const update = vi.spyOn(useStores().drafts, 'update')
@@ -239,7 +239,7 @@ describe('a tab that holds another lineage of the draft', () => {
   function tab(deck: string) {
     const sent: (Uint8Array | 'socket closed')[] = []
     const socket = { send: (data: Uint8Array) => sent.push(data), close: () => sent.push('socket closed'), readyState: 1 }
-    const connection = useCollabServer().handleConnection(socket as any, new Request(`http://localhost/collab?deck=${deck}`), { deck, user: 'ana' })
+    const connection = useCollabServer().handleConnection(socket as any, new Request(`http://localhost/collab?deck=${deck}`), { deck, space: 1, user: 'ana' })
     connection.handleMessage(auth(deck))
     const closes = () => sent.flatMap((data) => {
       if (data === 'socket closed')
@@ -261,7 +261,7 @@ describe('a tab that holds another lineage of the draft', () => {
 
   it('closes it with the lineage reason, and applies none of what it sends', async () => {
     await useDbContent().writer.save({ slug: 'lineage-1', raw: '# v1', actor: 'ed', accessFromText: true })
-    const direct = await useCollabServer().openDirectConnection('lineage-1', { deck: 'lineage-1' })
+    const direct = await useCollabServer().openDirectConnection('lineage-1', { deck: 'lineage-1', space: 1 })
     const foreign = doc('# v1')
     const other = tab('lineage-1')
     other.step1(foreign)
@@ -275,7 +275,7 @@ describe('a tab that holds another lineage of the draft', () => {
 
   it('closes a tab that sends an update before its sync step 1', async () => {
     await useDbContent().writer.save({ slug: 'lineage-2', raw: '# v1', actor: 'ed', accessFromText: true })
-    const direct = await useCollabServer().openDirectConnection('lineage-2', { deck: 'lineage-2' })
+    const direct = await useCollabServer().openDirectConnection('lineage-2', { deck: 'lineage-2', space: 1 })
     const early = tab('lineage-2')
     early.update(Y.encodeStateAsUpdate(doc('# extra')))
     await vi.waitFor(() => expect(early.closes()).toEqual(['Draft lineage', 'socket closed']))
@@ -286,7 +286,7 @@ describe('a tab that holds another lineage of the draft', () => {
 
   it('closes a tab of the stored lineage that writes outside the deck text, and applies none of it', async () => {
     await useDbContent().writer.save({ slug: 'lineage-4', raw: '# v1', actor: 'ed', accessFromText: true })
-    const direct = await useCollabServer().openDirectConnection('lineage-4', { deck: 'lineage-4' })
+    const direct = await useCollabServer().openDirectConnection('lineage-4', { deck: 'lineage-4', space: 1 })
     const kept = new Y.Doc()
     Y.applyUpdate(kept, Y.encodeStateAsUpdate(direct.document!))
     const known = tab('lineage-4')
@@ -305,7 +305,7 @@ describe('a tab that holds another lineage of the draft', () => {
 
   it('closes a tab of the stored lineage that sends an update with pending parts, keeps none of it, and refuses its next messages', async () => {
     await useDbContent().writer.save({ slug: 'lineage-5', raw: '# v1', actor: 'ed', accessFromText: true })
-    const direct = await useCollabServer().openDirectConnection('lineage-5', { deck: 'lineage-5' })
+    const direct = await useCollabServer().openDirectConnection('lineage-5', { deck: 'lineage-5', space: 1 })
     const kept = new Y.Doc()
     Y.applyUpdate(kept, Y.encodeStateAsUpdate(direct.document!))
     const known = tab('lineage-5')
@@ -331,7 +331,7 @@ describe('a tab that holds another lineage of the draft', () => {
 
   it('accepts a tab of the stored lineage, and an empty one', async () => {
     await useDbContent().writer.save({ slug: 'lineage-3', raw: '# v1', actor: 'ed', accessFromText: true })
-    const direct = await useCollabServer().openDirectConnection('lineage-3', { deck: 'lineage-3' })
+    const direct = await useCollabServer().openDirectConnection('lineage-3', { deck: 'lineage-3', space: 1 })
     const kept = new Y.Doc()
     Y.applyUpdate(kept, Y.encodeStateAsUpdate(direct.document!))
     const known = tab('lineage-3')

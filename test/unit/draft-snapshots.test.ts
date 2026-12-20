@@ -22,11 +22,11 @@ function room(text: string) {
   return shared
 }
 function change(user: string) {
-  return hooks().onChange!({ documentName: 'deck', document: new Document('deck'), context: { deck: 'deck', user } } as any)
+  return hooks().onChange!({ documentName: 'deck', document: new Document('deck'), context: { deck: 'deck', space: 1, user } } as any)
 }
 async function store(doc: Document, clientsCount: number) {
   await useDraftStore().create('deck', Y.encodeStateAsUpdate(new Y.Doc()))
-  await hooks().onStoreDocument!({ documentName: 'deck', document: doc as any, clientsCount, lastContext: { deck: 'deck' }, lastTransactionOrigin: null, instance: useCollabServer() })
+  await hooks().onStoreDocument!({ documentName: 'deck', document: doc as any, clientsCount, lastContext: { deck: 'deck', space: 1 }, lastTransactionOrigin: null, instance: useCollabServer() })
 }
 
 beforeEach(async () => {

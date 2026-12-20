@@ -2,6 +2,7 @@ import type { Database } from '../db/open'
 import type { Stores } from '../db/ports'
 import { openDatabase, singleSpace } from '../db/open'
 import { serverConfig } from './config'
+import { currentSpace } from './space'
 
 let opening: Promise<Database> | undefined
 let database: Database | undefined
@@ -47,11 +48,23 @@ export async function databaseReady(): Promise<void> {
   await opening
 }
 
-/** The stores of the single space of the server's database: the one way the server reads and writes rows. */
-export function useStores(): Stores {
+function readyDatabase(): { database: Database, space: number } {
   if (!database || space === undefined)
     throw new Error('The database is not ready: await databaseReady() before reaching the stores.')
-  return database.inSpace(space)
+  return { database, space }
+}
+
+/** The single space of the server's database, read by the checks at boot. */
+export function servedSpace(): number {
+  return readyDatabase().space
+}
+
+/**
+ * The stores of the current space (`server/utils/space.ts`): the one way the
+ * server reads and writes rows. Throws outside a space.
+ */
+export function useStores(): Stores {
+  return readyDatabase().database.inSpace(currentSpace())
 }
 
 /** Closes the server's database; the next `databaseReady()` opens it again. */

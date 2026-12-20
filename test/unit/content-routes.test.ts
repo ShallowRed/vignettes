@@ -164,7 +164,7 @@ describe('the content routes', () => {
   it('push brings along a draft that holds the version it replaces, in its lineage, and tells an open room', async () => {
     const push1 = (raw: string, apply = true) => push(token({ body: { stubs: [stub('followed', raw)], apply } }))
     await push1(V1)
-    const open = await useCollabServer().openDirectConnection('followed', { deck: 'followed' })
+    const open = await useCollabServer().openDirectConnection('followed', { deck: 'followed', space: 1 })
     const tab = new Y.Doc()
     Y.applyUpdate(tab, Y.encodeStateAsUpdate(open.document!))
     const announced = vi.spyOn(open.document!, 'broadcastStateless')
@@ -214,7 +214,7 @@ describe('the content routes', () => {
   it('push brings along the draft of a room still loading', async () => {
     const push1 = (raw: string) => push(token({ body: { stubs: [stub('loading', raw)], apply: true } }))
     await push1(V1)
-    const opening = useCollabServer().openDirectConnection('loading', { deck: 'loading' })
+    const opening = useCollabServer().openDirectConnection('loading', { deck: 'loading', space: 1 })
     await expect(push1(V2)).resolves.toEqual([{ slug: 'loading', action: 'republish', folderMissing: null, draft: 'updated' }])
     const open = await opening
     expect(open.document!.getText('codemirror').toString()).toBe(V2)
@@ -225,8 +225,8 @@ describe('the content routes', () => {
   it('push names a draft that failed to follow, and still follows the next decks', async () => {
     const both = (a: string, b: string) => push(token({ body: { stubs: [stub('first', a), stub('second', b)], apply: true } }))
     await both('---\ntitle: T\n---\n\n# a1', '---\ntitle: T\n---\n\n# b1')
-    await (await useCollabServer().openDirectConnection('first', { deck: 'first' })).disconnect()
-    await (await useCollabServer().openDirectConnection('second', { deck: 'second' })).disconnect()
+    await (await useCollabServer().openDirectConnection('first', { deck: 'first', space: 1 })).disconnect()
+    await (await useCollabServer().openDirectConnection('second', { deck: 'second', space: 1 })).disconnect()
     vi.spyOn(useStores().drafts, 'update').mockRejectedValueOnce(new Error('disk full'))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     await expect(both('---\ntitle: T\n---\n\n# a2', '---\ntitle: T\n---\n\n# b2')).resolves.toMatchObject([{ slug: 'first', draft: 'failed' }, { slug: 'second', draft: 'updated' }])
