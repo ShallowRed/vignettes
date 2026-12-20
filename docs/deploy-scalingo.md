@@ -135,6 +135,20 @@ During a deployment, the container of the previous version serves for up to 30 s
 
 The server applies the pending migrations in one drizzle transaction, which a failed migration rolls back, and the new server stops. Scalingo routes the traffic to a new container once it listens on `PORT`, then gives the old containers 30 seconds to stop ([deployment process](https://doc.scalingo.com/platform/deployment/deployment-process)), and the server listens before its migrations end. A failed migration, or a refused one, therefore leaves the instance without a container that serves: deploy the previous version again, with one of the commands of [Deploy](#deploy), and it starts on the schema it reads.
 
+### Give the instance an owner again
+
+The first account of a new instance is created, then made owner of its space, in two transactions. When the second one fails, the account stays `viewer` and the instance has no owner. Open the console of the database with `scalingo --app <app> pgsql-console`, then make the account of a login owner of the space:
+
+```sql
+begin;
+select set_config('vignettes.space', '1', true);
+update space_members set role = 'owner'
+  where space_id = 1 and user_id = (select id from users where login = '<login>');
+commit;
+```
+
+The server reads the role from the membership at every request, so the account is owner at its next request.
+
 ## Publish themes and decks
 
 The tasks of this section and of [Publish a frozen bundle](#publish-a-frozen-bundle) run from a checkout of the repository, on the settings of one instance, which a [mise environment](https://mise.jdx.dev/configuration/environments.html) gives them: `MISE_ENV=<env>` loads `mise.<env>.local.toml`, which git ignores. Its variables replace those of `mise.local.toml` and of the shell, and the other variables of `mise.local.toml` still apply, so the file sets each setting of the instance:
