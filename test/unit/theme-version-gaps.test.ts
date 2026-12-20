@@ -40,7 +40,7 @@ describe('the published themes compiled with other theme packages', () => {
     setThemeRegistry(null)
   })
 
-  it('are logged and listed, except a theme the content space on disk compiles', async () => {
+  it('are logged and listed, except a theme the content directory on disk compiles', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     await loadTenantThemes()
     expect(publishedThemeVersionGaps()).toEqual([

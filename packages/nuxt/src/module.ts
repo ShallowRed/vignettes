@@ -12,7 +12,7 @@ import themeWatcher from './build/theme-watcher.js'
 
 export interface ModuleOptions {
   /**
-   * Compile the themes of the application and of the content space to
+   * Compile the themes of the application and of the content directory to
    * `public/themes/` when Nuxt starts, in development and for a build.
    */
   compileThemes?: boolean

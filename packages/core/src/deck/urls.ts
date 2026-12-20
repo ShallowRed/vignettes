@@ -71,14 +71,14 @@ export function isRefusedEmbedUrl(value: unknown): boolean {
 /**
  * The paths of the site that serve a file an account uploaded: `/media/` of the
  * studio. The other files of the site come from the application, its content
- * space and its frozen bundles, which the operator publishes.
+ * directory and its frozen bundles, which the operator publishes.
  */
 export const UPLOADED_FILE_PATHS: readonly string[] = ['/media/']
 
 /**
  * The first segments of the paths the studio serves as files of the site,
  * besides the files at the root of `public/` (`/favicon.svg`): the deck assets
- * of the content space, the themes and the frozen bundles.
+ * of the content directory, the themes and the frozen bundles.
  */
 export const SITE_PATH_PREFIXES: readonly string[] = [...DECK_ASSET_PREFIXES, 'themes', 'frozen']
 

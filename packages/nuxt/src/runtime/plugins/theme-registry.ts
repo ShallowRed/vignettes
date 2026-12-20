@@ -4,7 +4,7 @@ import { setDefaultTheme, setThemeRegistry } from '@vignettes/core/theme'
 
 /**
  * Seed the theme registry on both sides of the render. The server middleware
- * resolves the tenant themes (content space or object storage) onto the request
+ * resolves the tenant themes (content directory or object storage) onto the request
  * context; this plugin copies them into a `useState` during SSR and applies them
  * to the shared module on the server and on the client, so theme names, aliases
  * and backgrounds resolve identically before and after hydration. The fallback

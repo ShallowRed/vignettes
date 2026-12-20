@@ -1,7 +1,7 @@
 /**
  * Theme discovery from manifests. A theme is a directory holding a `theme.json`
  * next to its SCSS entry and its `assets/`. Two roots are scanned: `themes/` of
- * the application and `themes/` of the content space (`NUXT_CONTENT_DIR`,
+ * the application and `themes/` of the content directory (`NUXT_CONTENT_DIR`,
  * `presentations/` by default), so a tenant ships its brands next to its decks.
  *
  * Pure filesystem reads, no Nuxt import: shared by the build scripts, the dev
@@ -64,7 +64,7 @@ export interface DiscoveredTheme {
 }
 
 /**
- * The absolute content space under `root`: `content`, which a server reads from
+ * The absolute content directory under `root`: `content`, which a server reads from
  * its configuration, else `NUXT_CONTENT_DIR`, else `DEFAULT_CONTENT_DIR`.
  */
 export function contentDir(root: string, content?: string): string {

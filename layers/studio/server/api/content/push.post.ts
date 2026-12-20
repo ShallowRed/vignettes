@@ -20,7 +20,7 @@ const BodySchema = z.object({
   folder: z.string().min(1).optional(),
 })
 
-/** POST /api/content/push, for `content:push`: publish stubs of the content space, or plan it. */
+/** POST /api/content/push, for `content:push`: publish stubs of the content directory, or plan it. */
 export default defineEventHandler(async (event) => {
   const actor = await assertContentScript(event)
   const parsed = BodySchema.safeParse(await readBody(event))

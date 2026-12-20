@@ -1,4 +1,4 @@
-# Alias of the example decks, the same mapping the content space of an instance
+# Alias of the example decks, the same mapping the content directory of an instance
 # uses. `vignettes freeze` freezes a deck, as examples/README.md describes.
 vignettes-demo:
   slug: vignettes-demo

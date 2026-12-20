@@ -47,7 +47,7 @@ layers/studio/
   shared/        the domain reached through #shared: access, projects, catalog contract, trash, storage
 
 themes/          this instance's themes, compiled to public/themes/
-presentations/   this instance's content space, ignored by git: deck stubs, registry.yml, projects.yml
+presentations/   this instance's content directory, ignored by git: deck stubs, registry.yml, projects.yml
 site/            the home page, the documentation and the sandbox of the project, a Docus application
 scripts/         content and build commands, run through mise
 test/            unit and golden suites
@@ -152,7 +152,7 @@ The chrome of a deck (controls, loading veil, print overlay, enlarge hints) foll
 Three layers:
 - `packages/theme-kit` (`@vignettes/theme-kit`): engine-level CSS shipped with every theme (Reveal patches, MDC `display: contents` bridge, media-layout grid, slide-h1/h2/h3 flex skeleton, quicklinks, neutral semantic tokens, the `layout` scale preset).
 - `packages/theme-dsfr` (`@vignettes/theme-dsfr`): the brand-neutral DSFR base (palette, Marianne, light surfaces), usable as is and made to be extended.
-- `themes/<name>/` in the application and in the content space (`NUXT_CONTENT_DIR/themes`): a `theme.json` manifest (Reveal defaults, backgrounds, aliases), an SCSS entry that `@use`s the packages through sass's `pkg:` importer, and `assets/`.
+- `themes/<name>/` in the application and in the content directory (`NUXT_CONTENT_DIR/themes`): a `theme.json` manifest (Reveal defaults, backgrounds, aliases), an SCSS entry that `@use`s the packages through sass's `pkg:` importer, and `assets/`.
 - `pnpm build:themes` generates the token module from the manifests, compiles each theme to `public/themes/<name>.css` and copies its assets.
 - Per-presentation selection via frontmatter (`theme: <name>`), aliases resolved by `resolveThemeName`; the CSS is loaded via `<link>`.
 - In development the render module watches the theme directories and reloads the page.
@@ -183,7 +183,7 @@ In bundle mode (`BUNDLE_ONLY_SLUG`), `nuxt generate` prerenders the one deck and
 
 ## Extending
 
-A **theme** is a directory with a manifest and an SCSS entry, in the application or in the content space; `docs/theme-system.md` holds the recipe.
+A **theme** is a directory with a manifest and an SCSS entry, in the application or in the content directory; `docs/theme-system.md` holds the recipe.
 
 A **component** is a Vue file plus an entry declared with `registerDeckComponents`, which a Nuxt module or the application does in a plugin. `@vignettes/charts`, `@vignettes/schemas` and `@vignettes/storybook` are three such modules.
 

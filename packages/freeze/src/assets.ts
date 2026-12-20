@@ -1,7 +1,7 @@
 /**
  * The files a frozen bundle must carry beside its HTML. A bundle is served by a
  * plain file server: everything the app would resolve through a route (the deck
- * assets of the content space) or through another theme's stylesheet has to be
+ * assets of the content directory) or through another theme's stylesheet has to be
  * copied in, and everything else left out.
  */
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -92,9 +92,9 @@ export function referencedDeckAssets(markdown: string): string[] {
 
 /**
  * Where a deck asset comes from: a path the build already ships (`public/`, or
- * the bundle that holds it), its file in the content space, or nowhere. A `..`
+ * the bundle that holds it), its file in the content directory, or nowhere. A `..`
  * segment is nowhere: the deck text is written by its editors, and such a path
- * would reach a file outside the content space.
+ * would reach a file outside the content directory.
  */
 function locateDeckAsset(root: string, url: string, shipped: (segments: string[]) => boolean, contentDirName?: string):
   | { from: 'shipped', segments: string[] }
@@ -112,7 +112,7 @@ function locateDeckAsset(root: string, url: string, shipped: (segments: string[]
 
 /**
  * The deck assets a document references that the build would find neither in
- * `public/` nor in the content space: its bundle would miss them.
+ * `public/` nor in the content directory: its bundle would miss them.
  */
 export function missingDeckAssets(root: string, markdown: string, contentDirName?: string): string[] {
   return referencedDeckAssets(markdown).filter(url =>
@@ -120,7 +120,7 @@ export function missingDeckAssets(root: string, markdown: string, contentDirName
 }
 
 /**
- * Copy the deck assets a document references from the content space into the
+ * Copy the deck assets a document references from the content directory into the
  * bundle, at the same path. Files the application ships under `public/` are
  * already there; a missing file is reported rather than failing the freeze.
  */

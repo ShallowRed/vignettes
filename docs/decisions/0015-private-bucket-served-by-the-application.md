@@ -18,11 +18,11 @@ How does a reader reach the files that an instance keeps in its bucket, uploaded
 
 The bucket of an instance is private, and the application reads its objects with its own keys (`NUXT_FROZEN_S3_*`, through `makeS3Client` of `layers/studio/server/utils/s3-client.ts`) and serves them itself. A route that serves the file of a deck decides its access from that deck before it reads a byte:
 
-- `/media/<hash>.<ext>` (`server/routes/media/[...path].ts`) serves an uploaded image as soon as one deck that cites it opens to the visitor (`decideMediaAccess` of `server/utils/access.ts`), and answers 404 otherwise; `/images/**` of the content space follows the same rule (`serveDeckAsset` of `server/utils/deck-assets.ts`).
+- `/media/<hash>.<ext>` (`server/routes/media/[...path].ts`) serves an uploaded image as soon as one deck that cites it opens to the visitor (`decideMediaAccess` of `server/utils/access.ts`), and answers 404 otherwise; `/images/**` of the content directory follows the same rule (`serveDeckAsset` of `server/utils/deck-assets.ts`).
 - `/frozen/<name>/…` (`server/routes/frozen/[...path].ts`) resolves the name to its deck and calls `gateDeckAccess` on that deck, which answers as a refused read of the deck does: 401 to an anonymous visitor or without the password, 404 to a signed-in account.
 - `/themes/**`, `/backgrounds/**` and `/pictograms/**` serve the files of the themes to anyone, since a stylesheet and the images it names load without a session.
 
-Without bucket keys, the same routes read local folders: `.media/`, `.frozen/`, `.themes/`, and the content directory for the files of the content space.
+Without bucket keys, the same routes read local folders: `.media/`, `.frozen/`, `.themes/`, and the content directory (`NUXT_CONTENT_DIR`) for its own files.
 
 ## Consequences
 

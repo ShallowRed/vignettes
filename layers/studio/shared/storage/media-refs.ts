@@ -2,7 +2,7 @@ import { isMediaName } from '@vignettes/core/media'
 
 // Upload names are `<hash>.<ext>` (see `mediaName` of `@vignettes/core/media`).
 const UPLOAD_REFERENCE = /\/media\/([a-z0-9]+\.[a-z0-9]+)/gi
-// Files of the content space, by their served path. The lookbehind leaves out
+// Files of the content directory, by their served path. The lookbehind leaves out
 // `https://host/images/x.png`: only a root-relative path is served from here.
 // The angle brackets close a markdown destination written between them.
 const ASSET_REFERENCE = /(?<![\w/])\/(images)\/([^\s"')\]<>]+)/gi
@@ -28,7 +28,7 @@ function servedPath(reference: string): string {
 
 /**
  * The images a markdown document references, deduplicated: an upload by its
- * name when `isMediaName` accepts it, a file of the content space by its
+ * name when `isMediaName` accepts it, a file of the content directory by its
  * {@link assetKey}. Both are indexed and gated under that key.
  */
 export function referencedImages(markdown: string): string[] {

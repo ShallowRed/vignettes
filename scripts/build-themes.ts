@@ -30,12 +30,12 @@ if (!only && !watchMode)
   rmSync(themesOutDir(root), { recursive: true, force: true })
 
 // A theme of the application must compile: the image ships its CSS. A theme of
-// the content space is the tenant's, and one that fails leaves the rest of the
+// the content directory is the tenant's, and one that fails leaves the rest of the
 // build standing, with the deck of that theme reported at boot.
 const failed = themes.filter(theme => !compileTheme(root, theme))
 const blocking = failed.filter(theme => theme.source === 'app')
 if (failed.length > blocking.length)
-  console.warn(`⚠ uncompiled in the content space: ${failed.filter(t => t.source === 'content').map(t => t.name).join(', ')}`)
+  console.warn(`⚠ uncompiled in the content directory: ${failed.filter(t => t.source === 'content').map(t => t.name).join(', ')}`)
 if (blocking.length > 0 && !watchMode)
   process.exit(1)
 

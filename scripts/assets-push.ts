@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Mirror the deck assets of the content space (`<content>/assets/<prefix>/...`)
+ * Mirror the deck assets of the content directory (`<content>/assets/<prefix>/...`)
  * to the bucket (`assets/<prefix>/...`) the deployed application serves them
  * from at `/<prefix>/...`. Unchanged files (same MD5 as the stored ETag) are
  * skipped, so a run after a small change uploads that change only.

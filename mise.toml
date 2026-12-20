@@ -94,7 +94,7 @@ else
   git worktree add -b "$branch" "$dir"
 fi
 cd "$dir"
-# The content space of the main checkout, when it has one, is cloned into the worktree.
+# The content directory of the main checkout, when it has one, is cloned into the worktree.
 content="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/presentations"
 if [ -d "$content/.git" ]; then
   git clone --quiet --depth 1 "file://$content" presentations
@@ -195,7 +195,7 @@ flag "--staging"
 run = "INFISICAL_ENV=${usage_staging:+staging} INFISICAL_SECRETS=NUXT_CONTENT_TOKEN sh scripts/with-secrets.sh node scripts/content-pull.ts \"$usage_slugs\" ${usage_apply:+--apply} ${usage_staging:+--staging}"
 
 [tasks."theme:push"]
-description = "Publish tenant themes (content space) to the bucket the deployed app serves them from (dry run; --apply uploads, --staging targets the staging instance): mise run theme:push -- <name>[,<name>]"
+description = "Publish tenant themes (content directory) to the bucket the deployed app serves them from (dry run; --apply uploads, --staging targets the staging instance): mise run theme:push -- <name>[,<name>]"
 depends = [ "install" ]
 usage = """
 arg "<names>"
@@ -217,7 +217,7 @@ flag "--staging"
 run = "INFISICAL_ENV=${usage_staging:+staging} INFISICAL_SECRETS=NUXT_CONTENT_TOKEN sh scripts/with-secrets.sh node scripts/theme-rename.ts \"$usage_from\" \"$usage_to\" ${usage_deck:+--deck=\"$usage_deck\"} ${usage_apply:+--apply} ${usage_staging:+--staging}"
 
 [tasks."assets:push"]
-description = "Mirror the deck assets of the content space (presentations/assets) to the bucket the deployed app serves them from (dry run; --apply uploads)"
+description = "Mirror the deck assets of the content directory (presentations/assets) to the bucket the deployed app serves them from (dry run; --apply uploads)"
 depends = [ "install" ]
 usage = """
 flag "--apply"

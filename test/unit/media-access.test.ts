@@ -23,14 +23,14 @@ async function deckWithImage(slug: string, status: 'public' | 'semi-private' | '
   await useDeckMeta().update(slug, { title: slug, status, ...(storedHash ? { accessPasswordHash: storedHash } : {}) })
 }
 
-/** A deck with the given status, showing one file of the content space. */
+/** A deck with the given status, showing one file of the content directory. */
 async function deckWithAsset(slug: string, status: 'public' | 'private', key: string) {
   await writeDraftText(slug, `# ${slug}\n\n![](/${key})`)
   await useDeckMeta().update(slug, { title: slug, status })
 }
 
 describe('referencedImages', () => {
-  it('collects the images of a document, uploads and content space alike, deduplicated', () => {
+  it('collects the images of a document, uploads and content directory alike, deduplicated', () => {
     const markdown = [
       `![](/media/${UPLOAD})`,
       `::Image{src="/media/${OTHER}"}`,
@@ -106,19 +106,19 @@ describe('decideMediaAccess', () => {
     expect(await decideMediaAccess(anon(), 'unknown.png')).toEqual({ allowed: false, public: false })
   })
 
-  it('refuses a file of the content space that only a private deck shows', async () => {
+  it('refuses a file of the content directory that only a private deck shows', async () => {
     await seedAccount(1, 'boss', 'owner')
     await deckWithAsset('client-work', 'private', 'images/client/plan.svg')
     expect(await decideMediaAccess(anon(), 'images/client/plan.svg')).toMatchObject({ allowed: false })
     expect(await decideMediaAccess(asUser(1, 'boss'), 'images/client/plan.svg')).toMatchObject({ allowed: true })
   })
 
-  it('serves a file of the content space a public deck shows', async () => {
+  it('serves a file of the content directory a public deck shows', async () => {
     await deckWithAsset('vitrine', 'public', 'images/panorama.svg')
     expect(await decideMediaAccess(anon(), 'images/panorama.svg')).toEqual({ allowed: true, public: true })
   })
 
-  it('refuses a file of the content space no deck shows', async () => {
+  it('refuses a file of the content directory no deck shows', async () => {
     expect(await decideMediaAccess(anon(), 'images/client/forgotten.png')).toMatchObject({ allowed: false })
   })
 

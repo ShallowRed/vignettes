@@ -76,7 +76,7 @@ const DATA_MIGRATIONS: DataMigration[] = [
   { name: 'explicit-heading-parser', change: explicitHeadingParser },
   { name: 'index-existing-deck-media', change: indexExistingDeckMedia },
   // A second pass, now that the index also covers the files of the content
-  // space: `/images/**` is served with the visibility of the decks citing it,
+  // directory: `/images/**` is served with the visibility of the decks citing it,
   // and a file no deck cites answers 404.
   { name: 'index-existing-deck-images', change: indexExistingDeckMedia },
   { name: 'replace-directory-names-that-are-not-slugs', change: replaceDirectoryNamesThatAreNotSlugs },
