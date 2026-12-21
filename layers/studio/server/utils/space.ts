@@ -1,0 +1,47 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { databaseReady, servedSpace } from './db'
+
+/**
+ * The current space: the space of the request, of the script or of the task
+ * that reaches the stores. A request carries it in `event.context.space`, which
+ * `middleware/00.space.ts` sets before every other middleware, and Nitro hands
+ * the event of the request to `useEvent()` (`nitro.experimental.asyncContext`).
+ * Outside a request, the work runs in `withSpace(spaceId, work)`: the boot
+ * plugins, and each hook of the collab server, with the space of its
+ * connection context.
+ */
+
+const opened = new AsyncLocalStorage<number>()
+
+/** Runs `work` in a space, outside a request. */
+export function withSpace<T>(spaceId: number, work: () => T): T {
+  return opened.run(spaceId, work)
+}
+
+function spaceOfEvent(): number | undefined {
+  // `useEvent()` throws outside a request, and Vitest, which runs the server
+  // modules without Nitro, has no such function.
+  try {
+    return useEvent().context.space
+  }
+  catch {
+    return undefined
+  }
+}
+
+/** The id of the current space; throws outside a space. */
+export function currentSpace(): number {
+  const space = opened.getStore() ?? spaceOfEvent()
+  if (space === undefined)
+    throw new Error('The stores of a space are reached outside a space: a request gets one from middleware/00.space.ts, any other work runs in withSpace() of server/utils/space.ts.')
+  return space
+}
+
+/**
+ * The space a request reaches, for the middleware and for the collab socket,
+ * whose upgrade skips the middlewares. The database serves a single space.
+ */
+export async function spaceOfRequest(_request: { headers: Headers }): Promise<number> {
+  await databaseReady()
+  return servedSpace()
+}

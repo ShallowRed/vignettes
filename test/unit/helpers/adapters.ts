@@ -1,6 +1,7 @@
-import type { Stores } from '../../../layers/studio/server/db/ports'
+import type { InstanceStores, SpaceStores } from '../../../layers/studio/server/db/ports'
 import type { PostgresDb } from '../../../layers/studio/server/db/postgres/index'
 import type { SqliteDb } from '../../../layers/studio/server/db/sqlite/index'
+import type { AccountRole } from '../../../layers/studio/shared/access/roles'
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { and, asc, eq, getTableName, is, isNull, sql, Table } from 'drizzle-orm'
@@ -8,9 +9,10 @@ import { getTableConfig } from 'drizzle-orm/pg-core'
 import { drizzle } from 'drizzle-orm/pglite'
 import { afterAll, beforeAll, beforeEach, inject } from 'vitest'
 import { runDataMigrations } from '../../../layers/studio/server/db/data-migrations'
-import { createPostgresStores } from '../../../layers/studio/server/db/postgres/index'
+import { TABLE_OWNERS } from '../../../layers/studio/server/db/ownership'
+import { drizzleSpaceTransaction, enterSpace, PGLITE_APP_ROLE, postgresInstanceStores, postgresStoresInSpace } from '../../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../../layers/studio/server/db/postgres/schema'
-import { createSqliteStores, migrateSqlite, openSqlite } from '../../../layers/studio/server/db/sqlite/index'
+import { createSqliteInstanceStores, migrateSqlite, openSqlite, sqliteStoresInSpace } from '../../../layers/studio/server/db/sqlite/index'
 import * as schema from '../../../layers/studio/server/db/sqlite/schema'
 
 /**
@@ -37,11 +39,18 @@ export interface Rows {
 }
 
 export interface AdapterFixture {
-  stores: Stores
+  /** The stores of space 1, the space the migrations create. */
+  stores: SpaceStores
+  inSpace: (spaceId: number) => SpaceStores
+  /** The accounts, their tokens and the spaces. */
+  instance: InstanceStores
+  /** Adds a space, through the superuser on PostgreSQL, and returns its id. */
+  addSpace: () => Promise<number>
+  /** The rows of space 1. */
   rows: Rows
   /** Runs the data migrations not applied yet. */
   migrateData: () => Promise<void>
-  /** Empties every table and restarts the ids. */
+  /** Empties every table but space 1, and restarts the ids. */
   reset: () => Promise<void>
   /** Runs one SQL statement on the database, for a change of its structure that no store makes. */
   execute: (statement: string) => Promise<void>
@@ -56,8 +65,13 @@ export interface StoreAdapter {
   setupTimeout: number
 }
 
-/** Every table, children first, so the foreign keys hold while the tables empty. */
-export const TABLES: TableName[] = ['commentMessages', 'commentThreads', 'personalTokens', 'deckPermissions', 'projectPermissions', 'deckAliases', 'deckDrafts', 'deckDraftSnapshots', 'deckMedia', 'deckVersions', 'decks', 'projects', 'users', 'dataMigrations']
+/** Every table but `spaces`, children first, so the foreign keys hold while the tables empty. */
+const TABLES: TableName[] = TABLE_OWNERS.map(entry => entry.table).filter(name => name !== 'spaces').reverse()
+
+/** The row security of the spaces of an adapter (`space-isolation.sql`): tests apply it after the migrations. */
+export function spaceIsolationSql(adapter: 'postgres' | 'sqlite'): string {
+  return readFileSync(`layers/studio/server/db/${adapter}/space-isolation.sql`, 'utf8')
+}
 
 const table = (name: TableName) => schema[name] as any
 
@@ -79,26 +93,35 @@ export function sqliteRows(db: SqliteDb): Rows {
   }
 }
 
-/** An in-memory SQLite database, migrated, with the foreign keys enforced. */
+/** An in-memory SQLite database, migrated, with the foreign keys enforced and the row security of the spaces (`space-isolation.sql`) applied. */
 export function freshSqlite(): SqliteDb {
   const db = openSqlite(':memory:')
   migrateSqlite(db)
+  db.$client.exec(spaceIsolationSql('sqlite'))
   return db
 }
 
-/** Empties every table of a SQLite database and restarts its ids. */
+/** Empties every table of a SQLite database but space 1, and restarts its ids. */
 export function emptySqlite(db: SqliteDb): void {
   for (const name of TABLES)
     db.delete(table(name)).run()
+  db.run(sql`delete from spaces where id <> 1`)
   db.run(sql`delete from sqlite_sequence`)
 }
 
 async function setupSqlite(): Promise<AdapterFixture> {
   const db = freshSqlite()
-  const stores = createSqliteStores(db)
+  const stores = sqliteStoresInSpace(db, 1)
+  const rows = sqliteRows(db)
   return {
     stores,
-    rows: sqliteRows(db),
+    inSpace: spaceId => sqliteStoresInSpace(db, spaceId),
+    instance: createSqliteInstanceStores(db),
+    async addSpace() {
+      const [space] = await rows.insert('spaces', { slug: 'second', name: 'Second' })
+      return space!.id
+    },
+    rows,
     migrateData: () => runDataMigrations(stores.rewrites),
     async reset() {
       emptySqlite(db)
@@ -115,10 +138,15 @@ async function setupSqlite(): Promise<AdapterFixture> {
 const pgTable = (name: TableName) => pgSchema[name] as any
 
 /**
- * {@link Rows} over a PostgreSQL connection. A select lists the rows by primary
- * key, the order SQLite gives its rowid tables.
+ * {@link Rows} of a space over a PostgreSQL connection, each call in a
+ * transaction that sets the space. A select lists the rows by primary key, the
+ * order SQLite gives its rowid tables.
  */
-export function postgresRows(db: PostgresDb): Rows {
+export function postgresRows(root: PostgresDb, spaceId = 1): Rows {
+  const inSpace = <T>(work: (db: PostgresDb) => Promise<T>) => root.transaction(async (db) => {
+    await db.execute(enterSpace(spaceId))
+    return work(db)
+  })
   const matching = (name: TableName, where: Record<string, unknown> = {}) =>
     and(...Object.entries(where).map(([column, value]) => value === null ? isNull(pgTable(name)[column]) : eq(pgTable(name)[column], value)))
   const primaryKey = (name: TableName) => {
@@ -129,13 +157,13 @@ export function postgresRows(db: PostgresDb): Rows {
 
   return {
     async insert(name, values) {
-      return db.insert(pgTable(name)).values(values as any).returning() as any
+      return inSpace(db => db.insert(pgTable(name)).values(values as any).returning()) as any
     },
     async select(name, where) {
-      return db.select().from(pgTable(name)).where(matching(name, where)).orderBy(...primaryKey(name)) as any
+      return inSpace(db => db.select().from(pgTable(name)).where(matching(name, where)).orderBy(...primaryKey(name))) as any
     },
     async update(name, set, where) {
-      await db.update(pgTable(name)).set(set as any).where(matching(name, where))
+      await inSpace(db => db.update(pgTable(name)).set(set as any).where(matching(name, where)))
     },
   }
 }
@@ -151,21 +179,42 @@ export function schemaTableNames(module: Record<string, unknown>): string[] {
 /** PGlite starts a PostgreSQL in WebAssembly: several seconds on a CI runner. */
 export const PGLITE_TIMEOUT = 60_000
 
-/** An in-memory PGlite database, loaded from the migrated template of the run (`pglite-template.ts`). */
-export async function freshPglite(): Promise<{ db: PostgresDb, close: () => Promise<void> }> {
+/**
+ * An in-memory PGlite database, loaded from the migrated template of the run
+ * (`pglite-template.ts`), under the role of the application, which the load
+ * does not keep.
+ */
+export async function freshPglite(): Promise<{ db: PostgresDb, inSpace: (spaceId: number) => SpaceStores, close: () => Promise<void> }> {
   const client = await PGlite.create({ loadDataDir: new Blob([readFileSync(inject('pgliteTemplate'))]) })
-  return { db: drizzle({ client, schema: pgSchema }), close: () => client.close() }
+  await client.exec(`set role ${PGLITE_APP_ROLE}`)
+  const db = drizzle({ client, schema: pgSchema })
+  const transaction = drizzleSpaceTransaction(db)
+  return { db, inSpace: spaceId => postgresStoresInSpace(db, transaction, spaceId), close: () => client.close() }
 }
 
 async function setupPglite(): Promise<AdapterFixture> {
-  const { db, close } = await freshPglite()
-  const stores = createPostgresStores(db)
+  const { db, inSpace, close } = await freshPglite()
+  const stores = inSpace(1)
   return {
     stores,
+    inSpace,
+    instance: postgresInstanceStores(db),
+    async addSpace() {
+      await db.execute(sql`reset role`)
+      try {
+        const [space] = await db.insert(pgSchema.spaces).values({ slug: 'second', name: 'Second' }).returning()
+        return space!.id
+      }
+      finally {
+        await db.execute(sql.raw(`set role ${PGLITE_APP_ROLE}`))
+      }
+    },
     rows: postgresRows(db),
     migrateData: () => runDataMigrations(stores.rewrites),
     async reset() {
       await db.execute(sql.raw(`truncate ${PG_TABLES} restart identity cascade`))
+      await db.execute(sql`delete from spaces where id <> 1`)
+      await db.execute(sql`select setval(pg_get_serial_sequence('spaces', 'id'), 1)`)
     },
     async execute(statement) {
       await db.execute(sql.raw(statement))
@@ -199,6 +248,11 @@ export function useAdapter(adapter: StoreAdapter): AdapterFixture {
     get stores() {
       return open().stores
     },
+    inSpace: spaceId => open().inSpace(spaceId),
+    get instance() {
+      return open().instance
+    },
+    addSpace: () => open().addSpace(),
     get rows() {
       return open().rows
     },
@@ -214,7 +268,12 @@ export async function seedDeck(rows: Rows, slug: string, over: Partial<NewRow<'d
   await rows.insert('decks', { slug, title: slug, createdAt: NOW, updatedAt: NOW, ...over })
 }
 
-/** A user row; `providerId` defaults to the id so the identity index stays unique. */
-export async function seedUser(rows: Rows, id: number, login: string, over: Partial<NewRow<'users'>> = {}): Promise<void> {
+/**
+ * A user row and its membership of the space of `rows`, a viewer unless `role`
+ * says otherwise; `providerId` defaults to the id so the identity index stays
+ * unique.
+ */
+export async function seedUser(rows: Rows, id: number, login: string, { role = 'viewer', ...over }: Partial<NewRow<'users'>> & { role?: AccountRole } = {}): Promise<void> {
   await rows.insert('users', { id, login, providerId: String(id), createdAt: NOW, lastLoginAt: NOW, ...over })
+  await rows.insert('spaceMembers', { userId: id, role })
 }

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { openDatabase } from '../../layers/studio/server/db/open'
+import { openDatabase, singleSpace } from '../../layers/studio/server/db/open'
 import { hasSafeNames, readPulledDecks, writePulledDeck } from '../../scripts/lib/pulled-deck'
 
 const deck: PublishedPulledDeck = {
@@ -56,8 +56,9 @@ describe('writePulledDeck', () => {
     const database = await openDatabase({ driver: 'sqlite', path: join(dir, 'build.db') })
     await database.migrateSchema()
     await database.migrateData()
-    await writePulledDeck(database.stores.archive, deck, { project: null, by: 'test', at: new Date() })
-    const [row] = await database.stores.archive.decks()
+    const { archive } = database.inSpace(await singleSpace(database))
+    await writePulledDeck(archive, deck, { project: null, by: 'test', at: new Date() })
+    const [row] = await archive.decks()
     await database.close()
     expect(row).toMatchObject({ slug: 'bilan', alias: 'bilan-2026', theme: 'dsfr', lifecycle: 'live', project: null, raw: deck.raw })
   })

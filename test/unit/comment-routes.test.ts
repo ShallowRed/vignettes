@@ -8,7 +8,7 @@ import { mintDeckTicket, redeemDeckTicket } from '../../layers/studio/server/uti
 import { ROUTE_NOT_FOR_TOKENS } from '../../layers/studio/server/utils/personal-token'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDbContent, useDeckMeta, useMediaIndex, usePermissionStore, useProjectPermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
-import { useUserStore } from '../../layers/studio/server/utils/users'
+import { useAccountStore } from '../../layers/studio/server/utils/users'
 import { anon, asUser, bearer, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
 stubH3Globals()
@@ -397,7 +397,7 @@ describe('deck origin isolation, same-origin guard and keepSessionActive', () =>
 
     // Ending sessions invalidates the view pass immediately.
     const passEvent = await deckWithPass(VIEWER_IN, 'talk')
-    await useUserStore().endSessions(VIEWER_IN.id)
+    await useAccountStore().endSessions(VIEWER_IN.id)
     await expect(listComments(passEvent)).rejects.toMatchObject({ statusCode: 401 })
   })
 

@@ -1,7 +1,7 @@
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { PersonalToken, TokenStore } from '../ports.ts'
 import { and, count, desc, eq, gt, isNotNull, isNull, lte, or } from 'drizzle-orm'
-import { readRole, readTokenScope } from '../stored-values.ts'
+import { readTokenScope } from '../stored-values.ts'
 import { personalTokens, users } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
@@ -25,12 +25,12 @@ export function createTokenStore(db: Db): TokenStore {
     },
 
     async findByHash(tokenHash) {
-      const row = db.select({ token: personalTokens, login: users.login, role: users.role })
+      const row = db.select({ token: personalTokens, login: users.login })
         .from(personalTokens)
         .innerJoin(users, eq(users.id, personalTokens.userId))
         .where(eq(personalTokens.tokenHash, tokenHash))
         .get()
-      return row ? { ...record(row.token), tokenHash: row.token.tokenHash, holder: { login: row.login, role: readRole(row.role) } } : null
+      return row ? { ...record(row.token), tokenHash: row.token.tokenHash, holder: { login: row.login } } : null
     },
 
     async listForUser(userId) {

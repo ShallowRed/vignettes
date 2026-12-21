@@ -3,10 +3,10 @@ import type { H3Event } from 'h3'
 import type { PersonalToken } from '../db/ports'
 import type { Actor } from './actor'
 import { createHash, randomBytes } from 'node:crypto'
-import { scopeAllows, tokenRole, tokenState } from '#shared/access'
+import { scopeAllows, tokenState } from '#shared/access'
 import { measureActorRead } from './actor-read'
 import { clientAddress } from './client-address'
-import { useStores } from './db'
+import { useInstanceStores } from './db'
 import { hitRateLimit, rateLimitReached } from './rate-limit'
 import { decodedPathSegments } from './request-path'
 
@@ -82,7 +82,7 @@ const REQUEST_WINDOW_MS = 5 * MINUTE
 
 /** The database-backed `TokenStore` port. */
 export function useTokenStore() {
-  return useStores().tokens
+  return useInstanceStores().tokens
 }
 
 export function hashToken(secret: string): string {
@@ -155,15 +155,18 @@ const REFUSALS: Record<string, string> = {
   expired: 'Personal token expired',
 }
 
+/** The account of a personal token and the token; `getActor` adds the role the account holds in the space. */
+export type TokenAccount = Omit<Actor, 'role'> & { id: number, token: NonNullable<Actor['token']> }
+
 /** One authentication per request: the middlewares and the guards of a route ask several times. */
-const authenticated = new WeakMap<H3Event, Promise<Actor | null>>()
+const authenticated = new WeakMap<H3Event, Promise<TokenAccount | null>>()
 
 /**
  * The account of a request that carries a personal token, null for any other
  * request, whatever the route. Refuses an unknown, revoked or expired token
  * (401), and a client or a token over its rate limit (429).
  */
-export function authenticatePersonalToken(event: H3Event): Promise<Actor | null> {
+export function authenticatePersonalToken(event: H3Event): Promise<TokenAccount | null> {
   let actor = authenticated.get(event)
   if (!actor) {
     actor = authenticate(event)
@@ -173,14 +176,14 @@ export function authenticatePersonalToken(event: H3Event): Promise<Actor | null>
 }
 
 /**
- * The actor of a request that carries a personal token, null for any other
+ * The account of a request that carries a personal token, null for any other
  * request. Adds to {@link authenticatePersonalToken} the refusal of a route
  * outside {@link TOKEN_ROUTES} or beyond the token's scope (403), checked on the
  * route the request reaches at the time of the call.
  */
-export async function personalTokenActor(event: H3Event): Promise<Actor | null> {
+export async function personalTokenActor(event: H3Event): Promise<TokenAccount | null> {
   const actor = await authenticatePersonalToken(event)
-  if (!actor?.token)
+  if (!actor)
     return null
   const route = tokenRouteOf(event)
   if (!route)
@@ -190,7 +193,7 @@ export async function personalTokenActor(event: H3Event): Promise<Actor | null> 
   return actor
 }
 
-async function authenticate(event: H3Event): Promise<Actor | null> {
+async function authenticate(event: H3Event): Promise<TokenAccount | null> {
   const header = getRequestHeader(event, 'authorization') ?? ''
   const secret = /^Bearer\s+(\S.*)$/i.exec(header)?.[1]
   if (!secret?.startsWith(TOKEN_PREFIX))
@@ -219,7 +222,6 @@ async function authenticate(event: H3Event): Promise<Actor | null> {
   return {
     id: token.userId,
     login: token.holder.login,
-    role: tokenRole(token.holder.role),
     token: { id: token.id, name: token.name, prefix: token.prefix, scope: token.scope, expiresAt: token.expiresAt },
   }
 }

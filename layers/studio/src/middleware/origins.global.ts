@@ -5,7 +5,7 @@ import { isDeckPage } from '#shared/origins'
  * its own origin alone. A link between a deck page and a page of the studio
  * leaves the origin: the browser loads it, and the server sends it to the other
  * origin, with a ticket when the studio gives one. On the server, this check
- * follows the one of `server/middleware/00.origins.ts` with the route the router
+ * follows the one of `server/middleware/01.origins.ts` with the route the router
  * matched.
  *
  * In the browser the middleware sets the address itself: `navigateTo` with

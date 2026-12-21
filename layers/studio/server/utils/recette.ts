@@ -4,14 +4,14 @@ import { Buffer } from 'node:buffer'
 import { markdownToYDocUpdate } from '#shared/collab/ydoc'
 import { RECETTE_INVITED_HANDLE, RECETTE_PASSWORD, RECETTE_PERSONAS, RECETTE_PREFIX } from '#shared/recette/personas'
 import { mediaName } from '@vignettes/core/media'
-import { getActor } from './actor'
+import { getActor, roleInSpace } from './actor'
 import { useDraftStore } from './collab'
 import { serverConfig } from './config'
 import { storeMedia } from './media-store'
 import { hashAccessPassword } from './password'
 import { opened, sealed } from './seal'
 import { useDbContent, useDeckMeta, useMediaIndex, usePermissionStore, useProjectPermissionStore, useProjectStore } from './sources'
-import { useUserStore } from './users'
+import { joinCurrentSpace, useAccountStore, useMemberStore } from './users'
 
 /**
  * Staging acceptance kit: a named data set (`recette-*` rows) and synthetic
@@ -74,12 +74,12 @@ export async function assertRecette(event: H3Event): Promise<RecettePass> {
   }
   // A personal token acts as an editor at most; here the role of its account
   // counts, as the kit opens on staging alone.
-  const tokenAccount = actor.token && actor.id ? await useUserStore().getAccount(actor.id) : null
-  if (tokenAccount?.role === 'owner' && actor.login)
+  const tokenAccount = actor.token && actor.id ? await useAccountStore().getAccount(actor.id) : null
+  if (tokenAccount && await roleInSpace(actor.id!) === 'owner' && actor.login)
     return { kind: 'recette', user: { id: actor.id!, login: actor.login, sessionVersion: tokenAccount.sessionVersion } }
   const pass = await opened<RecettePass>(getCookie(event, PASS_COOKIE), 'recette')
-  const holder = pass && await useUserStore().getAccount(pass.user.id)
-  if (!pass || holder?.role !== 'owner' || holder.login !== pass.user.login || holder.sessionVersion !== (pass.user.sessionVersion ?? 0))
+  const holder = pass && await useAccountStore().getAccount(pass.user.id)
+  if (!pass || !holder || await roleInSpace(pass.user.id) !== 'owner' || holder.login !== pass.user.login || holder.sessionVersion !== (pass.user.sessionVersion ?? 0))
     throw createError({ statusCode: 403, statusMessage: 'Le kit de recette s\'ouvre avec un compte propriétaire' })
   return pass
 }
@@ -220,10 +220,13 @@ export async function seedRecette(): Promise<SeedSummary> {
       await meta.softDelete(deck.slug)
   }
 
-  const users = useUserStore()
-  for (const persona of RECETTE_PERSONAS)
-    await users.upsertOnLogin({ id: persona.id, login: persona.login, name: persona.name, avatarUrl: null }, persona.role)
-  const invited = await users.invite({ provider: 'google', handle: RECETTE_INVITED_HANDLE })
+  const accounts = useAccountStore()
+  for (const persona of RECETTE_PERSONAS) {
+    const login = await accounts.upsertOnLogin({ id: persona.id, login: persona.login, name: persona.name, avatarUrl: null })
+    await joinCurrentSpace({ id: persona.id, ...login }, persona.role)
+  }
+  const invited = await accounts.invite({ provider: 'google', handle: RECETTE_INVITED_HANDLE })
+  await joinCurrentSpace(invited, 'viewer')
 
   const byKey = Object.fromEntries(RECETTE_PERSONAS.map(p => [p.key, p]))
   const folderGrants = useProjectPermissionStore()
@@ -251,9 +254,9 @@ export async function hasRecetteData(): Promise<boolean> {
   const seeded = await Promise.all(SEED_SLUGS.map(slug => meta.existsIncludingTrashed(slug)))
   if (seeded.some(Boolean))
     return true
-  const users = useUserStore()
-  const accounts = await Promise.all(RECETTE_PERSONAS.map(persona => users.getAccount(persona.id)))
-  return accounts.some(account => account !== null)
+  const accounts = useAccountStore()
+  const found = await Promise.all(RECETTE_PERSONAS.map(persona => accounts.getAccount(persona.id)))
+  return found.some(account => account !== null)
 }
 
 /**
@@ -273,10 +276,10 @@ export async function resetRecette(): Promise<void> {
       await projects.purge(folder)
   }
 
-  const users = useUserStore()
+  const accounts = useAccountStore()
   for (const persona of RECETTE_PERSONAS)
-    await users.remove(persona.id)
-  const stub = (await users.list()).find(account => account.login === RECETTE_INVITED_HANDLE)
+    await accounts.remove(persona.id)
+  const stub = (await useMemberStore().list()).find(account => account.login === RECETTE_INVITED_HANDLE)
   if (stub)
-    await users.remove(stub.id)
+    await accounts.remove(stub.id)
 }

@@ -15,7 +15,7 @@ function input(over: Partial<TokenInput> = {}): TokenInput {
 
 describe.each(ADAPTERS)('token store ($name)', (adapter) => {
   const db = useAdapter(adapter)
-  const store = () => db.stores.tokens
+  const store = () => db.instance.tokens
   const seed = async () => {
     await seedUser(db.rows, 1, 'alice')
     await seedUser(db.rows, 2, 'bob')
@@ -23,7 +23,6 @@ describe.each(ADAPTERS)('token store ($name)', (adapter) => {
 
   it('creates a token and finds it by its hash, with its account', async () => {
     await seed()
-    await db.stores.users.setRole(1, 'editor')
     const created = await store().create(1, input({ name: 'CLI MacBook', tokenHash: 'abc' }), at)
     expect(created).toEqual({
       id: created.id,
@@ -37,7 +36,7 @@ describe.each(ADAPTERS)('token store ($name)', (adapter) => {
       revokedAt: null,
     })
     expect(created).not.toHaveProperty('tokenHash')
-    await expect(store().findByHash('abc')).resolves.toEqual({ ...created, tokenHash: 'abc', holder: { login: 'alice', role: 'editor' } })
+    await expect(store().findByHash('abc')).resolves.toEqual({ ...created, tokenHash: 'abc', holder: { login: 'alice' } })
     await expect(store().findByHash('other')).resolves.toBeNull()
   })
 
@@ -121,7 +120,7 @@ describe.each(ADAPTERS)('token store ($name)', (adapter) => {
     await seed()
     await store().create(1, input(), at)
     await store().create(2, input(), at)
-    await expect(db.stores.users.remove(1)).resolves.toBe(true)
+    await expect(db.instance.accounts.remove(1)).resolves.toBe(true)
     expect(await db.rows.select('personalTokens', { userId: 1 })).toEqual([])
     expect(await db.rows.select('personalTokens', { userId: 2 })).toHaveLength(1)
   })

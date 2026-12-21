@@ -3,7 +3,7 @@ import { isDeckSlug } from '@vignettes/core/deck'
 import { assertCanShareDeck, sharingLimitOn } from '../../../../../utils/access'
 import { securityLog } from '../../../../../utils/security-log'
 import { usePermissionStore } from '../../../../../utils/sources'
-import { useUserStore } from '../../../../../utils/users'
+import { useAccountStore } from '../../../../../utils/users'
 
 /**
  * PUT /api/admin/decks/:slug/permissions/:userId: grant editor/viewer on a deck.
@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const listed = (await usePermissionStore().listForDeck(slug)).find(grant => grant.userId === userId)
-  const known = actor.role === 'owner' ? await useUserStore().getAccount(userId) != null : listed !== undefined
+  const known = actor.role === 'owner' ? await useAccountStore().getAccount(userId) != null : listed !== undefined
   if (!known) {
     throw createError({ statusCode: 404, statusMessage: 'Unknown user' })
   }

@@ -127,6 +127,28 @@ Then keep one `web` container: the server process keeps the collaboration sessio
 sc scale web:1
 ```
 
+## Migrations and checks at boot
+
+After the schema migrations, the server checks the database before it serves. It writes to its log a connection role (`current_user`) that is a superuser or `BYPASSRLS`, a role to which the row security policies of the spaces do not apply ([0040](decisions/0040-the-database-filters-the-rows-of-a-space.md)), on a line that starts with `[database] The role`. It refuses to serve a database whose `spaces` table does not hold exactly one row.
+
+During a deployment, the container of the previous version serves for up to 30 seconds once the new one listens, on the schema that the new one migrates, so a migration keeps the schema that the previous version reads. A migration that removes what the previous version reads ships in its own version, deployed after the one that stops reading it. `MIGRATION_STEPS` of `layers/studio/server/db/migration-steps.ts` lists these migrations: on a database that has recorded a migration, the server refuses to apply one of them in the same start as the migration before it, and stops with a message that names both. Deploy each version in turn on the instance, and wait for the start of one before deploying the next.
+
+The server applies the pending migrations in one drizzle transaction, which a failed migration rolls back, and the new server stops. Scalingo routes the traffic to a new container once it listens on `PORT`, then gives the old containers 30 seconds to stop ([deployment process](https://doc.scalingo.com/platform/deployment/deployment-process)), and the server listens before its migrations end. A failed migration, or a refused one, therefore leaves the instance without a container that serves: deploy the previous version again, with one of the commands of [Deploy](#deploy), and it starts on the schema it reads.
+
+### Give the instance an owner again
+
+The first account of a new instance is created, then made owner of its space, in two transactions. When the second one fails, the account stays `viewer` and the instance has no owner. Open the console of the database with `scalingo --app <app> pgsql-console`, then make the account of a login owner of the space:
+
+```sql
+begin;
+select set_config('vignettes.space', '1', true);
+update space_members set role = 'owner'
+  where space_id = 1 and user_id = (select id from users where login = '<login>');
+commit;
+```
+
+The server reads the role from the membership at every request, so the account is owner at its next request.
+
 ## Publish themes and decks
 
 The tasks of this section and of [Publish a frozen bundle](#publish-a-frozen-bundle) run from a checkout of the repository, on the settings of one instance, which a [mise environment](https://mise.jdx.dev/configuration/environments.html) gives them: `MISE_ENV=<env>` loads `mise.<env>.local.toml`, which git ignores. Its variables replace those of `mise.local.toml` and of the shell, and the other variables of `mise.local.toml` still apply, so the file sets each setting of the instance:
@@ -201,7 +223,7 @@ The instance refuses the freeze when the bundle holds another text than the publ
 
 ## Check the instance
 
-- `sc logs --lines 200` shows `Listening on` and the data migrations that ran.
+- `sc logs --lines 200` shows `Listening on` and the data migrations that ran, and no line that starts with `[database] The role`.
 - `curl -s https://$APP.osc-fr1.scalingo.io/api/auth/providers` answers `{"github":true,"google":false}`.
 - Sign in with GitHub at `/login` with a handle of `NUXT_OWNER_LOGINS`: the header shows the owner menu.
 - Open a deck in the editor in two browsers: a change typed in one appears in the other.

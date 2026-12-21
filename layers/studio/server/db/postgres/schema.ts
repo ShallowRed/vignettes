@@ -13,7 +13,16 @@ const bytea = customType<{ data: Uint8Array, driverData: Uint8Array }>({
 /** A date to the millisecond, the precision of a JavaScript `Date`. */
 const date = (name: string) => timestamp(name, { mode: 'date', withTimezone: true, precision: 3 })
 
+export const spaces = pgTable('spaces', {
+  id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+})
+
+const spaceId = () => integer('space_id').notNull().default(1).references(() => spaces.id)
+
 export const decks = pgTable('decks', {
+  spaceId: spaceId(),
   slug: text('slug').primaryKey(),
   alias: text('alias').unique(),
   title: text('title').notNull(),
@@ -31,17 +40,25 @@ export const decks = pgTable('decks', {
   deletedAt: date('deleted_at'),
   createdAt: date('created_at').notNull(),
   updatedAt: date('updated_at').notNull(),
-})
+}, table => [
+  uniqueIndex('decks_space_slug_idx').on(table.spaceId, table.slug),
+  uniqueIndex('decks_space_alias_idx').on(table.spaceId, table.alias),
+])
 
 export const deckVersions = pgTable('deck_versions', {
+  spaceId: spaceId(),
   id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
   deckSlug: text('deck_slug').notNull().references(() => decks.slug),
   raw: text('raw').notNull(),
   publishedBy: text('published_by').notNull(),
   publishedAt: date('published_at').notNull(),
-}, table => [index('deck_versions_deck_slug_idx').on(table.deckSlug)])
+}, table => [
+  index('deck_versions_deck_slug_idx').on(table.deckSlug),
+  uniqueIndex('deck_versions_space_id_idx').on(table.spaceId, table.id),
+])
 
 export const deckDraftSnapshots = pgTable('deck_draft_snapshots', {
+  spaceId: spaceId(),
   id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
   deckSlug: text('deck_slug').notNull().references(() => decks.slug),
   raw: text('raw').notNull(),
@@ -51,15 +68,20 @@ export const deckDraftSnapshots = pgTable('deck_draft_snapshots', {
 }, table => [index('deck_draft_snapshots_deck_slug_idx').on(table.deckSlug)])
 
 export const deckDrafts = pgTable('deck_drafts', {
+  spaceId: spaceId(),
   deckSlug: text('deck_slug').primaryKey().references(() => decks.slug),
   ydoc: bytea('ydoc').notNull(),
   updatedAt: date('updated_at').notNull(),
-})
+}, table => [
+  uniqueIndex('deck_drafts_space_deck_slug_idx').on(table.spaceId, table.deckSlug),
+])
 
 /**
  * `id` takes the next value of its identity sequence, which only grows, as the
  * SQLite `AUTOINCREMENT`: an id is never given twice, historical GitHub ids
- * included.
+ * included. The table keeps a `role` column that this schema leaves
+ * undeclared, which the triggers of the migration hold equal to the membership
+ * of space 1 for a server of a previous version.
  */
 export const users = pgTable('users', {
   id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
@@ -68,13 +90,19 @@ export const users = pgTable('users', {
   login: text('login').notNull().unique(),
   name: text('name'),
   avatarUrl: text('avatar_url'),
-  role: text('role').notNull().default('viewer'),
   createdAt: date('created_at').notNull(),
   lastLoginAt: date('last_login_at').notNull(),
   sessionVersion: integer('session_version').notNull().default(0),
 }, table => [uniqueIndex('users_provider_identity').on(table.provider, table.providerId)])
 
+export const spaceMembers = pgTable('space_members', {
+  spaceId: spaceId(),
+  userId: integer('user_id').notNull().references(() => users.id),
+  role: text('role').notNull(),
+}, table => [primaryKey({ columns: [table.spaceId, table.userId] })])
+
 export const projects = pgTable('projects', {
+  spaceId: spaceId(),
   slug: text('slug').primaryKey(),
   title: text('title').notNull(),
   order: integer('order').notNull().default(0),
@@ -83,42 +111,62 @@ export const projects = pgTable('projects', {
   deletedAt: date('deleted_at'),
   createdAt: date('created_at').notNull(),
   updatedAt: date('updated_at').notNull(),
-})
+}, table => [
+  uniqueIndex('projects_space_slug_idx').on(table.spaceId, table.slug),
+])
 
 export const deckAliases = pgTable('deck_aliases', {
+  spaceId: spaceId(),
   alias: text('alias').primaryKey(),
   deckSlug: text('deck_slug').notNull().references(() => decks.slug),
-})
+}, table => [
+  uniqueIndex('deck_aliases_space_alias_idx').on(table.spaceId, table.alias),
+])
 
 export const deckPermissions = pgTable('deck_permissions', {
+  spaceId: spaceId(),
   deckSlug: text('deck_slug').notNull().references(() => decks.slug),
   userId: integer('user_id').notNull().references(() => users.id),
   role: text('role').notNull(),
   grantedBy: text('granted_by').notNull(),
   createdAt: date('created_at').notNull(),
   expiresAt: date('expires_at'),
-}, table => [primaryKey({ columns: [table.deckSlug, table.userId] })])
+}, table => [
+  primaryKey({ columns: [table.deckSlug, table.userId] }),
+  uniqueIndex('deck_permissions_space_deck_user_idx').on(table.spaceId, table.deckSlug, table.userId),
+])
 
 export const projectPermissions = pgTable('project_permissions', {
+  spaceId: spaceId(),
   projectSlug: text('project_slug').notNull().references(() => projects.slug),
   userId: integer('user_id').notNull().references(() => users.id),
   role: text('role').notNull(),
   grantedBy: text('granted_by').notNull(),
   createdAt: date('created_at').notNull(),
   expiresAt: date('expires_at'),
-}, table => [primaryKey({ columns: [table.projectSlug, table.userId] })])
+}, table => [
+  primaryKey({ columns: [table.projectSlug, table.userId] }),
+  uniqueIndex('project_permissions_space_project_user_idx').on(table.spaceId, table.projectSlug, table.userId),
+])
 
 export const deckMedia = pgTable('deck_media', {
+  spaceId: spaceId(),
   mediaName: text('media_name').notNull(),
   deckSlug: text('deck_slug').notNull().references(() => decks.slug),
   createdAt: date('created_at').notNull(),
   origin: boolean('origin').notNull().default(false),
-}, table => [primaryKey({ columns: [table.mediaName, table.deckSlug] })])
+}, table => [
+  primaryKey({ columns: [table.mediaName, table.deckSlug] }),
+  uniqueIndex('deck_media_space_media_deck_idx').on(table.spaceId, table.mediaName, table.deckSlug),
+])
 
 export const dataMigrations = pgTable('data_migrations', {
+  spaceId: spaceId(),
   name: text('name').primaryKey(),
   appliedAt: date('applied_at').notNull(),
-})
+}, table => [
+  uniqueIndex('data_migrations_space_name_idx').on(table.spaceId, table.name),
+])
 
 export const personalTokens = pgTable('personal_tokens', {
   id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
@@ -134,6 +182,7 @@ export const personalTokens = pgTable('personal_tokens', {
 }, table => [index('personal_tokens_user_id_idx').on(table.userId)])
 
 export const commentThreads = pgTable('comment_threads', {
+  spaceId: spaceId(),
   id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
   deckSlug: text('deck_slug').notNull().references(() => decks.slug),
   versionId: integer('version_id').notNull().references(() => deckVersions.id),
@@ -159,9 +208,11 @@ export const commentThreads = pgTable('comment_threads', {
 }, table => [
   index('comment_threads_deck_status_idx').on(table.deckSlug, table.status),
   index('comment_threads_deck_created_idx').on(table.deckSlug, table.createdAt),
+  uniqueIndex('comment_threads_space_id_idx').on(table.spaceId, table.id),
 ])
 
 export const commentMessages = pgTable('comment_messages', {
+  spaceId: spaceId(),
   id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
   threadId: integer('thread_id').notNull().references(() => commentThreads.id),
   body: text('body').notNull(),

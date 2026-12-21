@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDeckMeta, usePermissionStore, useProjectPermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
-import { useUserStore } from '../../layers/studio/server/utils/users'
-import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
+import { useMemberStore } from '../../layers/studio/server/utils/users'
+import { anon, asUser, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
 // The sharing routes of a deck answer whoever may edit it; the accounts, the
 // invitations and the folder grants stay with the owner.
@@ -91,8 +91,8 @@ describe('sharing a deck by handle (POST /api/admin/decks/:slug/permissions)', (
     it(`lets ${name} grant a handle that never logged in, as an invited viewer account`, async () => {
       const result = await shareByHandle(as(onDeck({ body: handleBody('new-person', 'editor') })))
       expect(result).toEqual({ ok: true, slug: 'deck', userId: result.userId, login: 'new-person', role: 'editor' })
-      expect(await useUserStore().getAccount(result.userId)).toMatchObject({ role: 'viewer' })
-      expect((await useUserStore().list()).find(u => u.id === result.userId)?.invited).toBe(true)
+      expect(await useMemberStore().roleOf(result.userId)).toBe('viewer')
+      expect((await useMemberStore().list()).find(u => u.id === result.userId)?.invited).toBe(true)
       expect(await usePermissionStore().get('deck', result.userId)).toBe('editor')
     })
   }
@@ -129,7 +129,7 @@ describe('sharing a deck by handle (POST /api/admin/decks/:slug/permissions)', (
 
   it('invites nobody when the term is refused', async () => {
     await expect(shareByHandle(temporary(onDeck({ body: handleBody('new-person') })))).rejects.toMatchObject({ statusCode: 403 })
-    expect((await useUserStore().list()).map(u => u.login)).not.toContain('new-person')
+    expect((await testRows().select('users')).map(u => u.login)).not.toContain('new-person')
   })
 
   it('answers a deck that does not exist with 404, except to the owner', async () => {
@@ -153,7 +153,7 @@ describe('sharing a deck by handle (POST /api/admin/decks/:slug/permissions)', (
   for (const [name, as, status] of REFUSED) {
     it(`refuses ${name} (${status}) and invites nobody`, async () => {
       await expect(shareByHandle(as(onDeck({ body: handleBody('new-person') })))).rejects.toMatchObject({ statusCode: status })
-      expect((await useUserStore().list()).map(u => u.login)).not.toContain('new-person')
+      expect((await testRows().select('users')).map(u => u.login)).not.toContain('new-person')
     })
   }
 })
@@ -309,6 +309,14 @@ describe('the grants of a subfolder', () => {
 })
 
 describe('the routes the owner keeps', () => {
+  it('invites an account for the owner, which joins the space as a viewer and keeps the role of a member', async () => {
+    const invited = await invite(owner({ body: { provider: 'github', handle: 'someone' } }))
+    expect(invited).toMatchObject({ login: 'someone', role: 'viewer', invited: true })
+    await expect(useMemberStore().roleOf(invited.id)).resolves.toBe('viewer')
+    await useMemberStore().setRole(invited.id, 'editor')
+    await expect(invite(owner({ body: { provider: 'github', handle: 'someone' } }))).resolves.toMatchObject({ id: invited.id, role: 'editor' })
+  })
+
   it('refuses a folder grant, the account list and an invitation to a global editor (403)', async () => {
     await expect(setFolderGrant(editor({ params: { slug: 'client', userId: '13' }, body: { role: 'viewer' } }))).rejects.toMatchObject({ statusCode: 403 })
     await expect(listUsers(editor())).rejects.toMatchObject({ statusCode: 403 })

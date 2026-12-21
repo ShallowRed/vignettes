@@ -26,7 +26,7 @@
 import type { Followed } from './lib/follow-drafts.ts'
 import process from 'node:process'
 import { describeDatabase } from '../layers/studio/server/db/config.ts'
-import { openDatabaseFile } from '../layers/studio/server/db/open.ts'
+import { openDatabaseFile, singleSpace } from '../layers/studio/server/db/open.ts'
 import { scriptDatabaseConfig } from './lib/database.ts'
 import { followDrafts } from './lib/follow-drafts.ts'
 import { instanceFromEnv } from './lib/instance.ts'
@@ -55,7 +55,8 @@ const pulled = await readPulledDecks(instance, slugs)
   })
 
 const database = await openDatabaseFile(DATABASE, { readonly: !APPLY })
-const { archive } = database.stores
+const stores = database.inSpace(await singleSpace(database))
+const { archive } = stores
 const locals = new Map((await archive.decks()).map(row => [row.slug, row]))
 const localProjects = new Set((await archive.projects()).map(row => row.slug))
 const at = new Date()
@@ -91,7 +92,7 @@ for (const [i, deck] of pulled.entries()) {
     republished.push({ slug, previous: local!.raw, next: deck.raw })
 }
 
-const followed = await followDrafts(database.stores.rewrites, republished, at)
+const followed = await followDrafts(stores.rewrites, republished, at)
 if (followed.length)
   console.log(`brouillons mis à jour : ${followed.join(', ')}`)
 

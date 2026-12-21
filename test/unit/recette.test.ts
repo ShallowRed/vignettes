@@ -8,7 +8,7 @@ import { decideMediaAccess } from '../../layers/studio/server/utils/access'
 import { mintToken, useTokenStore } from '../../layers/studio/server/utils/personal-token'
 import { hasRecetteData, isRecetteSeeded, recetteImages, resetRecette } from '../../layers/studio/server/utils/recette'
 import { useDbContent, useDeckMeta, useGrants, useMediaIndex } from '../../layers/studio/server/utils/sources'
-import { useUserStore } from '../../layers/studio/server/utils/users'
+import { useAccountStore, useMemberStore } from '../../layers/studio/server/utils/users'
 import { RECETTE_INVITED_HANDLE, RECETTE_PERSONAS } from '../../layers/studio/shared/recette/personas'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
@@ -71,12 +71,12 @@ describe('recette kit gate', () => {
 
   it('refuses the pass once its holder stopped being an owner', async () => {
     const pass = await ownerPass()
-    await useUserStore().setRole(1, 'viewer')
+    await useMemberStore().setRole(1, 'viewer')
     try {
       await expect(status(asUser(2, 'v', { cookies: { recette_pass: pass } }))).rejects.toMatchObject({ statusCode: 403 })
     }
     finally {
-      await useUserStore().setRole(1, 'owner')
+      await useMemberStore().setRole(1, 'owner')
     }
   })
 
@@ -90,7 +90,7 @@ describe('recette kit gate', () => {
 
   it('refuses the pass once its id names another owner (403)', async () => {
     const pass = await ownerPass()
-    await useUserStore().remove(1)
+    await useAccountStore().remove(1)
     await seedAccount(1, 'eve', 'owner')
     await expect(status(asUser(2, 'v', { cookies: { recette_pass: pass } }))).rejects.toMatchObject({ statusCode: 403 })
   })
@@ -103,7 +103,7 @@ describe('persona switch', () => {
     await openAs(asCollab)
     expect(asCollab.sessionSet.user).toMatchObject({ id: persona('collab').id, role: 'viewer' })
     expect(asCollab.redirectedTo).toBe('/projects/recette-partage')
-    await expect(useUserStore().getAccount(persona('collab').id)).resolves.toMatchObject({ role: 'viewer' })
+    await expect(useMemberStore().roleOf(persona('collab').id)).resolves.toBe('viewer')
 
     const back = asUser(persona('collab').id, 'recette-collab', { cookies: { recette_pass: pass }, method: 'POST', body: { as: 'me' } })
     await openAs(back)
@@ -182,7 +182,7 @@ describe('seed', () => {
     expect(await useDeckMeta().isTrashed('recette-corbeille')).toBe(true)
     expect(await useDeckMeta().get('recette-brouillon')).toMatchObject({ managed: true, published: false })
 
-    const accounts = await useUserStore().list()
+    const accounts = await useMemberStore().list()
     expect(accounts.find(a => a.login === RECETTE_INVITED_HANDLE)).toMatchObject({ invited: true })
     expect(accounts.filter(a => a.login.startsWith('recette-'))).toHaveLength(RECETTE_PERSONAS.length)
   })
@@ -254,7 +254,7 @@ describe('seed', () => {
     await resetRecette()
 
     expect(await hasRecetteData()).toBe(false)
-    const accounts = await useUserStore().list()
+    const accounts = await useMemberStore().list()
     expect(accounts.filter(a => a.login.startsWith('recette-'))).toEqual([])
     expect(accounts.find(a => a.login === RECETTE_INVITED_HANDLE)).toBeUndefined()
   })

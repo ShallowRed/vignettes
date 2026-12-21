@@ -70,7 +70,7 @@ export function createDbContent(db: PostgresDb): DeckContent {
           }
           await tx.insert(decks)
             .values({ slug: prepared.slug, createdAt: now, ...derived })
-            .onConflictDoUpdate({ target: decks.slug, set: derived })
+            .onConflictDoUpdate({ target: [decks.spaceId, decks.slug], set: derived })
           const [version] = await tx.insert(deckVersions)
             .values({
               deckSlug: prepared.slug,

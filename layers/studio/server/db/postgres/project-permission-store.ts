@@ -45,11 +45,11 @@ export function createProjectPermissionStore(db: PostgresDb): ProjectGrantStore 
         // FK anchor: a grant may name a project row that only existed in the registry.
         await tx.insert(projects)
           .values({ slug, title: slug, createdAt: now, updatedAt: now })
-          .onConflictDoNothing()
+          .onConflictDoNothing({ target: [projects.spaceId, projects.slug] })
         await tx.insert(projectPermissions)
           .values({ projectSlug: slug, userId, role, grantedBy, createdAt: now, expiresAt })
           .onConflictDoUpdate({
-            target: [projectPermissions.projectSlug, projectPermissions.userId],
+            target: [projectPermissions.spaceId, projectPermissions.projectSlug, projectPermissions.userId],
             set: { role, grantedBy, createdAt: now, expiresAt },
           })
       })

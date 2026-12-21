@@ -36,7 +36,7 @@ import { isKnownTheme, resolveThemeName, setThemeRegistry } from '@vignettes/cor
 import { buildFreezeDescriptor, freezeDeck, missingDeckAssets } from '@vignettes/freeze'
 import { discoverThemes, iconCollectionProblems, registryOf } from '@vignettes/nuxt/build/theme-registry'
 import { databaseEnv, describeDatabase, readDatabaseConfig } from '../layers/studio/server/db/config.ts'
-import { openDatabase, openDatabaseFile } from '../layers/studio/server/db/open.ts'
+import { openDatabase, openDatabaseFile, singleSpace } from '../layers/studio/server/db/open.ts'
 import { makeS3Client } from '../layers/studio/server/utils/s3-client.ts'
 import { frozenS3ConfigFromEnv } from '../layers/studio/shared/storage/frozen-s3.ts'
 import { isS3BucketConfigured } from '../layers/studio/shared/storage/s3-bucket.ts'
@@ -190,7 +190,7 @@ export async function freezeFromInstance(options: PullOptions, deps: PullDeps): 
     try {
       await opened.migrateSchema()
       await opened.migrateData()
-      await writePulledDeck(opened.stores.archive, deck, { project: null, by: 'freeze', at: new Date() })
+      await writePulledDeck(opened.inSpace(await singleSpace(opened)).archive, deck, { project: null, by: 'freeze', at: new Date() })
     }
     finally {
       await opened.close()
@@ -237,9 +237,10 @@ export async function freezeFromDatabase(
   const database = databaseConfig(root, dbFile, env)
 
   const opened = await openDatabaseFile(database, { readonly: true })
-  const decks = await opened.stores.archive.decks()
+  const { archive } = opened.inSpace(await singleSpace(opened))
+  const decks = await archive.decks()
   // The alias is the canonical one of a deck, a historical one, or the slug itself.
-  const historical = (await opened.stores.archive.aliases()).find(row => row.alias === alias)
+  const historical = (await archive.aliases()).find(row => row.alias === alias)
   // The build opens the database next, and PGlite takes one process at a time.
   await opened.close()
   const target = decks.find(row => row.alias === alias || row.slug === alias)

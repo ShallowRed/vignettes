@@ -76,7 +76,7 @@ export function createDbContent(db: Db): DeckContent {
         db.transaction((tx) => {
           tx.insert(decks)
             .values({ slug: prepared.slug, createdAt: now, ...derived })
-            .onConflictDoUpdate({ target: decks.slug, set: derived })
+            .onConflictDoUpdate({ target: [decks.spaceId, decks.slug], set: derived })
             .run()
           const version = tx.insert(deckVersions)
             .values({

@@ -51,13 +51,13 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
             const { slug, ...fields } = write.project
             await tx.insert(projects)
               .values({ slug, ...fields, createdAt: at, updatedAt: at })
-              .onConflictDoUpdate({ target: projects.slug, set: { ...fields, updatedAt: at } })
+              .onConflictDoUpdate({ target: [projects.spaceId, projects.slug], set: { ...fields, updatedAt: at } })
           }
           else if (write.kind === 'deck') {
             const set = { ...write.axes, managed: true, updatedAt: at }
             await tx.insert(decks)
               .values({ slug: write.slug, title: write.axes.title ?? write.slug, createdAt: at, ...set })
-              .onConflictDoUpdate({ target: decks.slug, set })
+              .onConflictDoUpdate({ target: [decks.spaceId, decks.slug], set })
           }
           else if (write.kind === 'version') {
             if (write.replaces !== undefined) {
@@ -72,7 +72,7 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
             await recordDeckMedia(tx, write.slug, referencedImages(write.raw))
           }
           else {
-            await tx.insert(deckAliases).values({ alias: write.alias, deckSlug: write.slug }).onConflictDoNothing()
+            await tx.insert(deckAliases).values({ alias: write.alias, deckSlug: write.slug }).onConflictDoNothing({ target: [deckAliases.spaceId, deckAliases.alias] })
           }
         }
       })

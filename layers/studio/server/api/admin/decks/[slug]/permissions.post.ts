@@ -4,7 +4,7 @@ import { assertCanShareDeck, sharingLimitOn } from '../../../../utils/access'
 import { hitRateLimit } from '../../../../utils/rate-limit'
 import { securityLog } from '../../../../utils/security-log'
 import { usePermissionStore } from '../../../../utils/sources'
-import { useUserStore } from '../../../../utils/users'
+import { joinCurrentSpace, useAccountStore } from '../../../../utils/users'
 
 // Each request may create an invited account: cap them per sharer.
 const SHARES = 30
@@ -13,10 +13,11 @@ const SHARE_WINDOW_MS = 10 * 60 * 1000
 /**
  * POST /api/admin/decks/:slug/permissions: grant editor/viewer on a deck to an
  * account named by its provider handle (whoever may share the deck). A handle
- * that never logged in becomes an invited viewer account, and the grant applies
- * at its first login. The sharer types the handle they know: the list of
- * accounts stays with the owner. A sharer other than the owner never writes
- * their own grant, and gives no access past their own (`mayGrantUntil`).
+ * that never logged in becomes an invited account, a viewer of the space, and
+ * the grant applies at its first login. The sharer types the handle they know:
+ * the list of accounts stays with the owner. A sharer other than the owner
+ * never writes their own grant, and gives no access past their own
+ * (`mayGrantUntil`).
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
@@ -41,7 +42,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: 'A grant you give ends by the end of your own access', data: { until: limit?.toISOString() } })
   }
 
-  const user = await useUserStore().invite(account)
+  const user = await useAccountStore().invite(account)
+  await joinCurrentSpace(user, 'viewer')
   if (!mayWriteGrantOf(actor, user.id)) {
     throw createError({ statusCode: 403, statusMessage: 'You cannot change your own grant' })
   }

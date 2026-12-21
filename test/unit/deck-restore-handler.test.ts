@@ -56,7 +56,7 @@ describe('restoring a version (POST /api/presentations/:slug/versions/:id/restor
   it('goes through the live room when one is open: the room, the stored draft and a tab of its lineage hold one copy', async () => {
     const v1 = await publish('# v1')
     await publish('# v2')
-    const open = await useCollabServer().openDirectConnection('deck', { deck: 'deck' })
+    const open = await useCollabServer().openDirectConnection('deck', { deck: 'deck', space: 1 })
     const tab = new Y.Doc()
     Y.applyUpdate(tab, Y.encodeStateAsUpdate(open.document!))
 

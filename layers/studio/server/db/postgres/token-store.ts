@@ -1,7 +1,7 @@
 import type { PersonalToken, TokenStore } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { and, count, desc, eq, gt, isNotNull, isNull, lte, or } from 'drizzle-orm'
-import { readRole, readTokenScope } from '../stored-values.ts'
+import { readTokenScope } from '../stored-values.ts'
 import { personalTokens, users } from './schema.ts'
 
 type TokenRow = typeof personalTokens.$inferSelect
@@ -23,11 +23,11 @@ export function createTokenStore(db: PostgresDb): TokenStore {
     },
 
     async findByHash(tokenHash) {
-      const [row] = await db.select({ token: personalTokens, login: users.login, role: users.role })
+      const [row] = await db.select({ token: personalTokens, login: users.login })
         .from(personalTokens)
         .innerJoin(users, eq(users.id, personalTokens.userId))
         .where(eq(personalTokens.tokenHash, tokenHash))
-      return row ? { ...record(row.token), tokenHash: row.token.tokenHash, holder: { login: row.login, role: readRole(row.role) } } : null
+      return row ? { ...record(row.token), tokenHash: row.token.tokenHash, holder: { login: row.login } } : null
     },
 
     async listForUser(userId) {

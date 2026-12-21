@@ -1,16 +1,19 @@
 import type { SQL } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
-import type { Stores } from '../ports.ts'
+import type { InstanceStores, SpaceStores } from '../ports.ts'
 import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { PGlite } from '@electric-sql/pglite'
 import { sql } from 'drizzle-orm'
-import { drizzle as drizzleNodePostgres } from 'drizzle-orm/node-postgres'
+import { drizzle as drizzleNodePostgres, NodePgSession, NodePgTransaction } from 'drizzle-orm/node-postgres'
 import { migrate as migrateNodePostgres } from 'drizzle-orm/node-postgres/migrator'
+import { PgDialect } from 'drizzle-orm/pg-core'
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
 import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator'
 import pg from 'pg'
+import { MIGRATION_STEPS, refuseJoinedSteps } from '../migration-steps.ts'
+import { createAccountStore } from './account-store.ts'
 import { createContentArchive } from './archive.ts'
 import { createCatalogStore } from './catalog.ts'
 import { createCommentStore } from './comment-store.ts'
@@ -20,22 +23,35 @@ import { createDeckMeta } from './deck-meta.ts'
 import { createDbDirectory } from './directory.ts'
 import { createDraftStore } from './draft-store.ts'
 import { createMediaIndex } from './media-index.ts'
+import { createMemberStore } from './member-store.ts'
 import { createPermissionStore } from './permission-store.ts'
 import { lockPgliteDir } from './pglite-lock.ts'
 import { createProjectPermissionStore } from './project-permission-store.ts'
 import { createProjectStore } from './project-store.ts'
 import * as schema from './schema.ts'
 import { createSnapshotStore } from './snapshot-store.ts'
+import { createSpaceStore } from './space-store.ts'
 import { createTokenStore } from './token-store.ts'
-import { createUserStore } from './user-store.ts'
 import { createVersionHistory } from './version-history.ts'
 
 /** A PostgreSQL database or transaction, through node-postgres or PGlite. */
 export type PostgresDb = PgDatabase<PgQueryResultHKT, typeof schema>
 
+/** The role a connection runs under, as `pg_roles` describes it. */
+export interface ConnectionRole {
+  name: string
+  superuser: boolean
+  bypassRls: boolean
+}
+
 /** An open PostgreSQL database and what its driver does for it. */
 export interface PostgresConnection {
   db: PostgresDb
+  /** The stores of a space, each call in its transaction (`postgresStoresInSpace`). */
+  inSpace: (spaceId: number) => SpaceStores
+  instance: InstanceStores
+  /** The role of the connection: a superuser or a `BYPASSRLS` role escapes the row security policies. */
+  role: () => Promise<ConnectionRole>
   /** Applies the pending schema migrations. */
   migrate: () => Promise<void>
   /**
@@ -74,6 +90,24 @@ function migrationsFolder(): string {
   return folder
 }
 
+/** The rows of a statement, which node-postgres and PGlite both return under `rows`. */
+async function rowsOf<T>(db: PostgresDb, statement: SQL): Promise<T[]> {
+  return ((await db.execute(statement)) as unknown as { rows: T[] }).rows
+}
+
+/**
+ * The migrations folder, once the pending migrations do not join a migration
+ * of `MIGRATION_STEPS` and the one before it on a database that has recorded a
+ * migration.
+ */
+async function folderToMigrate(db: PostgresDb): Promise<string> {
+  const folder = migrationsFolder()
+  const [table] = await rowsOf<{ recorded: boolean }>(db, sql`select to_regclass('drizzle.__drizzle_migrations') is not null as recorded`)
+  const [last] = table!.recorded ? await rowsOf<{ at: string | null }>(db, sql`select max(created_at)::text as at from drizzle.__drizzle_migrations`) : []
+  refuseJoinedSteps(folder, last?.at == null ? undefined : Number(last.at), MIGRATION_STEPS.postgres)
+  return folder
+}
+
 /**
  * Connections to a PostgreSQL server; the URL's `sslmode` sets TLS. Two
  * containers run together during a deployment, and the smallest managed plans
@@ -81,13 +115,31 @@ function migrationsFolder(): string {
  */
 const POOL_SIZE = 5
 
+/** The stores of the instance, whose tables have no row security policies. */
+export function postgresInstanceStores(db: PostgresDb): InstanceStores {
+  return { accounts: createAccountStore(db), tokens: createTokenStore(db), spaces: createSpaceStore(db) }
+}
+
+/** What a connection reads through its database, whatever the driver. */
+function overDb(db: PostgresDb, transaction: SpaceTransaction): Pick<PostgresConnection, 'db' | 'inSpace' | 'instance' | 'role'> {
+  return {
+    db,
+    inSpace: spaceId => postgresStoresInSpace(db, transaction, spaceId),
+    instance: postgresInstanceStores(db),
+    async role() {
+      const [role] = await rowsOf<ConnectionRole>(db, sql`select rolname as name, rolsuper as superuser, rolbypassrls as "bypassRls" from pg_roles where rolname = current_user`)
+      return role!
+    },
+  }
+}
+
 /** A PostgreSQL server, through a small pool of node-postgres connections. */
 export function connectPostgres(url: string): PostgresConnection {
   const pool = new pg.Pool({ connectionString: url, max: POOL_SIZE })
   const db = drizzleNodePostgres({ client: pool, schema })
   return {
-    db,
-    migrate: () => migrateNodePostgres(db, { migrationsFolder: migrationsFolder() }),
+    ...overDb(db, nodePostgresSpaceTransaction(pool, db)),
+    migrate: async () => migrateNodePostgres(db, { migrationsFolder: await folderToMigrate(db) }),
     async exclusive(work) {
       // A session lock: one client of the pool holds it while the others migrate.
       const client = await pool.connect()
@@ -102,9 +154,47 @@ export function connectPostgres(url: string): PostgresConnection {
   }
 }
 
+/** The role of the application on PGlite, whose default role is a superuser. */
+export const PGLITE_APP_ROLE = 'vignettes_app'
+
+/**
+ * Creates the application role of a PGlite database when it is missing, gives
+ * it the tables, sequences, functions and migration schema that the default
+ * role owns, and runs the session under it, so the row security policies hold
+ * it. Runs under the default role, before the migrations.
+ */
+export async function runAsAppRole(client: PGlite): Promise<void> {
+  await client.exec(`
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${PGLITE_APP_ROLE}') THEN
+    CREATE ROLE ${PGLITE_APP_ROLE} NOSUPERUSER NOBYPASSRLS;
+  END IF;
+  EXECUTE format('GRANT CREATE ON DATABASE %I TO ${PGLITE_APP_ROLE}', current_database());
+END $$;
+GRANT CREATE ON SCHEMA public TO ${PGLITE_APP_ROLE};
+DO $$ DECLARE target record; BEGIN
+  -- The tables first: an identity sequence follows its table.
+  FOR target IN SELECT format('TABLE %I.%I', n.nspname, c.relname) AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind IN ('r', 'p') AND n.nspname IN ('public', 'drizzle') AND c.relowner = 'postgres'::regrole
+  UNION ALL SELECT format('FUNCTION %s', p.oid::regprocedure) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proowner = 'postgres'::regrole LOOP
+    EXECUTE format('ALTER %s OWNER TO ${PGLITE_APP_ROLE}', target.name);
+  END LOOP;
+  FOR target IN SELECT format('SEQUENCE %I.%I', n.nspname, c.relname) AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind = 'S' AND n.nspname IN ('public', 'drizzle') AND c.relowner = 'postgres'::regrole LOOP
+    EXECUTE format('ALTER %s OWNER TO ${PGLITE_APP_ROLE}', target.name);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'drizzle' AND nspowner = 'postgres'::regrole) THEN
+    ALTER SCHEMA drizzle OWNER TO ${PGLITE_APP_ROLE};
+  END IF;
+END $$;
+SET ROLE ${PGLITE_APP_ROLE};`)
+}
+
 /**
  * PGlite, PostgreSQL in the process: in memory without a directory, or in that
- * directory, locked for this process. `create` makes a missing directory.
+ * directory, locked for this process. `create` makes a missing directory. The
+ * session runs under {@link PGLITE_APP_ROLE}.
  */
 export async function openPglite(dir?: string, { create = true }: { create?: boolean } = {}): Promise<PostgresConnection> {
   let release = () => {}
@@ -116,10 +206,11 @@ export async function openPglite(dir?: string, { create = true }: { create?: boo
   }
   try {
     const client = await PGlite.create(dir)
+    await runAsAppRole(client)
     const db = drizzlePglite({ client, schema })
     return {
-      db,
-      migrate: () => migratePglite(db, { migrationsFolder: migrationsFolder() }),
+      ...overDb(db, drizzleSpaceTransaction(db)),
+      migrate: async () => migratePglite(db, { migrationsFolder: await folderToMigrate(db) }),
       exclusive: work => withMigrationLock(statement => db.execute(statement), work),
       async close() {
         await client.close()
@@ -133,26 +224,116 @@ export async function openPglite(dir?: string, { create = true }: { create?: boo
   }
 }
 
-/** The PostgreSQL adapter of the storage ports, over node-postgres or PGlite. */
-export function createPostgresStores(db: PostgresDb): Stores {
-  const directory = createDbDirectory(db)
-  return {
-    content: createDbContent(db),
-    versionHistory: createVersionHistory(db),
-    deckMeta: createDeckMeta(db),
-    deckDirectory: directory.decks,
-    projectDirectory: directory.projects,
-    projects: createProjectStore(db),
-    deckGrants: createPermissionStore(db),
-    projectGrants: createProjectPermissionStore(db),
-    users: createUserStore(db),
-    tokens: createTokenStore(db),
-    comments: createCommentStore(db),
-    drafts: createDraftStore(db),
-    snapshots: createSnapshotStore(db),
-    mediaIndex: createMediaIndex(db),
-    catalog: createCatalogStore(db),
-    archive: createContentArchive(db),
-    rewrites: createContentRewrites(db),
+/** Each store of a space, over a database or a transaction. */
+const STORES: { [K in keyof SpaceStores]: (db: PostgresDb) => SpaceStores[K] } = {
+  content: createDbContent,
+  versionHistory: createVersionHistory,
+  deckMeta: createDeckMeta,
+  deckDirectory: db => createDbDirectory(db).decks,
+  projectDirectory: db => createDbDirectory(db).projects,
+  projects: createProjectStore,
+  deckGrants: createPermissionStore,
+  projectGrants: createProjectPermissionStore,
+  members: createMemberStore,
+  comments: createCommentStore,
+  drafts: createDraftStore,
+  snapshots: createSnapshotStore,
+  mediaIndex: createMediaIndex,
+  catalog: createCatalogStore,
+  archive: createContentArchive,
+  rewrites: createContentRewrites,
+}
+
+/**
+ * The statement that sets, for the rest of the transaction, the space that the
+ * row security policies and the `space_id` defaults read. The id is a literal,
+ * so that the statement follows `begin` in a query without parameters.
+ */
+export function enterSpace(spaceId: number): SQL {
+  if (!Number.isSafeInteger(spaceId) || spaceId <= 0)
+    throw new Error(`The space setting needs the id of a space, and received ${String(spaceId)}`)
+  return sql.raw(`select set_config('vignettes.space', '${spaceId}', true)`)
+}
+
+/** Runs `work` in a transaction of one connection that sets the space. */
+export type SpaceTransaction = <T>(spaceId: number, work: (tx: PostgresDb) => Promise<T>) => Promise<T>
+
+const dialect = new PgDialect()
+
+/**
+ * Transactions on a client of `pool`, built as drizzle's own `transaction`
+ * builds them, opened by one query that begins the transaction and sets the
+ * space.
+ */
+export function nodePostgresSpaceTransaction(pool: pg.Pool, db: PostgresDb): SpaceTransaction {
+  const { fullSchema, schema: tables, tableNamesMap } = db._
+  const relations = tables && { fullSchema, schema: tables, tableNamesMap }
+  return async (spaceId, work) => {
+    const begin = `begin; ${dialect.sqlToQuery(enterSpace(spaceId)).sql}`
+    const client = await pool.connect()
+    try {
+      // In the `try`: a setting that fails after `begin` leaves the transaction
+      // open, and `rollback` ends it before the client goes back to the pool.
+      await client.query(begin)
+      const result = await work(new NodePgTransaction(dialect, new NodePgSession(client, dialect, relations), relations))
+      await client.query('commit')
+      return result
+    }
+    catch (error) {
+      await client.query('rollback')
+      throw error
+    }
+    finally {
+      client.release()
+    }
   }
+}
+
+/**
+ * Transactions that drizzle opens, the space set by a second query: on PGlite,
+ * which runs in the process, `PGlite.transaction` sends `begin` itself, and
+ * the client holds its other queries until the transaction ends.
+ */
+export function drizzleSpaceTransaction(db: PostgresDb): SpaceTransaction {
+  return async (spaceId, work) => {
+    const setting = enterSpace(spaceId)
+    return db.transaction(async (tx) => {
+      await tx.execute(setting)
+      return work(tx)
+    })
+  }
+}
+
+/** The members of the ports that answer without a promise, so outside a transaction. */
+const SYNCHRONOUS = new Set(['isWritable'])
+
+type Call = (path: string[], args: unknown[]) => Promise<unknown>
+
+/** `store` with each method, nested ones included, replaced by `call` of its path. */
+function routeCalls(store: object, path: string[], call: Call): object {
+  return Object.fromEntries(Object.entries(store).map(([name, member]) => {
+    if (typeof member === 'function' && !SYNCHRONOUS.has(name))
+      return [name, (...args: unknown[]) => call([...path, name], args)]
+    if (member !== null && typeof member === 'object')
+      return [name, routeCalls(member, [...path, name], call)]
+    return [name, member]
+  }))
+}
+
+/** Calls the method at `path` of `store`, on the object that holds it. */
+function callAt(store: any, path: string[], args: unknown[]): Promise<unknown> {
+  const holder = path.slice(0, -1).reduce((member, name) => member[name], store)
+  return holder[path.at(-1)!](...args)
+}
+
+/**
+ * The stores of a space: each call runs the store in a `transaction` that sets
+ * the space setting that the row security policies and the `space_id`
+ * defaults read.
+ */
+export function postgresStoresInSpace(db: PostgresDb, transaction: SpaceTransaction, spaceId: number): SpaceStores {
+  return Object.fromEntries(Object.entries(STORES).map(([name, create]) => [
+    name,
+    routeCalls(create(db), [], (path, args) => transaction(spaceId, tx => callAt(create(tx), path, args))),
+  ])) as unknown as SpaceStores
 }

@@ -1,8 +1,7 @@
 import type { CreateCommentThreadInput } from '../../layers/studio/server/db/ports'
 import { describe, expect, it } from 'vitest'
 import { copySqliteToPostgres } from '../../layers/studio/server/db/postgres/copy-from-sqlite'
-import { createPostgresStores } from '../../layers/studio/server/db/postgres/index'
-import { createSqliteStores } from '../../layers/studio/server/db/sqlite/index'
+import { sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
 import { ADAPTERS, freshPglite, freshSqlite, NOW, seedDeck, seedUser, sqliteRows, useAdapter } from './helpers/adapters'
 
 const LATER = new Date(NOW.getTime() + 60_000)
@@ -162,8 +161,8 @@ describe.each(ADAPTERS)('comment store ($name)', (adapter) => {
     expect(renamed?.messages[0]?.authorLogin).toBe('alice-renamed')
 
     // Removing user 1 and user 2 succeeds and clears identity fields to null
-    expect(await db.stores.users.remove(1)).toBe(true)
-    expect(await db.stores.users.remove(2)).toBe(true)
+    expect(await db.instance.accounts.remove(1)).toBe(true)
+    expect(await db.instance.accounts.remove(2)).toBe(true)
     const anonymized = await store().getThread('offres', created.thread.id)
     expect(anonymized?.authorUserId).toBeNull()
     expect(anonymized?.authorLogin).toBeNull()
@@ -283,10 +282,10 @@ describe.each(ADAPTERS)('comment store ($name)', (adapter) => {
 describe('copySqliteToPostgres for comments', () => {
   it('copies comment threads, messages and advances their sequences', async () => {
     const sqlite = freshSqlite()
-    const sqliteStores = createSqliteStores(sqlite)
-    const { db: pg, close } = await freshPglite()
+    const sqliteStores = sqliteStoresInSpace(sqlite, 1)
+    const { db: pg, inSpace: pgInSpace, close } = await freshPglite()
     try {
-      const pgStores = createPostgresStores(pg)
+      const pgStores = pgInSpace(1)
       const rows = sqliteRows(sqlite)
       await seedUser(rows, 1, 'alice', { name: 'Alice' })
       await seedDeck(rows, 'offres', { title: 'Offres' })

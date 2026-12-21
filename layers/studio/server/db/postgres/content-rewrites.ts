@@ -35,7 +35,7 @@ export function createContentRewrites(db: PostgresDb): ContentRewrites {
         for (const { slug, alias, frozenBundle } of changes.directory ?? [])
           await tx.update(decks).set({ alias, frozenBundle, ...stamp }).where(eq(decks.slug, slug))
         for (const { alias, slug } of changes.aliases ?? [])
-          await tx.insert(deckAliases).values({ alias, deckSlug: slug }).onConflictDoNothing()
+          await tx.insert(deckAliases).values({ alias, deckSlug: slug }).onConflictDoNothing({ target: [deckAliases.spaceId, deckAliases.alias] })
         for (const { id, raw } of changes.versions ?? [])
           await tx.update(deckVersions).set({ raw }).where(eq(deckVersions.id, id))
         for (const { id, raw } of changes.snapshots ?? [])

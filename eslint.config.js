@@ -18,7 +18,7 @@ const MDC_READER = {
 
 const DATABASE_DRIVER = {
   name: withSubpaths(['drizzle-orm', 'better-sqlite3', 'pg', '@electric-sql/pglite']),
-  message: 'The adapters (server/db/sqlite/, server/db/postgres/) read and write the tables: add a method to a port of server/db/ports.ts, reached through useStores() or, in a script, openDatabaseFile().',
+  message: 'The adapters (server/db/sqlite/, server/db/postgres/) read and write the tables: add a method to a port of server/db/ports.ts, reached through useStores() or, in a script, the inSpace() stores of openDatabaseFile().',
 }
 
 const ERROR_TRACKING_SDK = {
@@ -59,6 +59,22 @@ const DECK_READERS = [
   { ...DECK_CHECK, name: '@vignettes/nuxt/presentation-data', importNames: ['buildPresentationData', 'readPresentationText'] },
 ]
 const WORKER_HOME = ['layers/studio/server/utils/deck-reading.ts', 'layers/studio/server/reading/**', 'layers/studio/server/db/postgres/pglite-lock.ts']
+
+// The current space: server/utils/space.ts reads it from the event of the
+// request, auto-imported by Nitro, or from the space withSpace() sets outside a
+// request. A block per group of modules lifts what each may reach.
+const SPACE_HOME = 'layers/studio/server/utils/space.ts'
+const SPACE_MESSAGE = 'layers/studio/server/utils/space.ts holds the current space: reach the stores of a space through useStores() of server/utils/db.ts.'
+const SPACE_CONTEXT = [
+  ...['node:async_hooks', 'async_hooks'].map(name => ({ name, importNames: ['AsyncLocalStorage'], message: SPACE_MESSAGE })),
+  ...['nitropack/runtime', '#imports'].map(name => ({ name, importNames: ['useEvent'], message: SPACE_MESSAGE })),
+]
+const WITH_SPACE_HOME = ['utils/db.ts', 'middleware/00.space.ts', 'plugins/migrations.ts', 'plugins/recette-dataset.ts', 'utils/collab.ts', 'routes/collab.ts'].map(file => `layers/studio/server/${file}`)
+const WITH_SPACE_MESSAGE = `withSpace() of layers/studio/server/utils/space.ts opens a space outside a request, in ${WITH_SPACE_HOME.join(', ')}; server/db/ and the scripts open one through Database.inSpace().`
+const WITH_SPACE = { group: ['**/utils/space', '**/utils/space.ts', './space', './space.ts'], importNames: ['withSpace'], message: WITH_SPACE_MESSAGE }
+const WITH_SPACE_IMPORTS = { name: '#imports', importNames: ['withSpace'], message: WITH_SPACE_MESSAGE }
+const USE_EVENT_GLOBAL = { name: 'useEvent', message: SPACE_MESSAGE }
+const WITH_SPACE_GLOBAL = { name: 'withSpace', message: WITH_SPACE_MESSAGE }
 
 const SITE_HOME = ['site/**']
 const STUDIO_FOR_SITE = {
@@ -135,8 +151,10 @@ const RENDER_MODULE = {
 }
 
 const DRIVER_HOME = ['layers/studio/server/db/sqlite/**', 'layers/studio/server/db/postgres/**']
-// The test helpers open each adapter; migrations.test.ts applies the SQLite migrations by hand.
-const DRIVER_TESTS = ['test/unit/helpers/**', 'test/unit/migrations.test.ts']
+// The test helpers open each adapter; migrations.test.ts applies the SQLite migrations by hand;
+// table-ownership.test.ts reads the tables of both schemas; row-security.test.ts and
+// database-ready.test.ts read and change the database past the stores.
+const DRIVER_TESTS = ['test/unit/helpers/**', 'test/unit/migrations.test.ts', 'test/unit/table-ownership.test.ts', 'test/unit/row-security.test.ts', 'test/unit/database-ready.test.ts']
 
 const SERVER_ENV = {
   object: 'process',
@@ -303,7 +321,33 @@ export default antfu({
   files: ['layers/studio/server/**'],
   ignores: WORKER_HOME,
   rules: {
+    'no-restricted-imports': ['error', { paths: [WORKER_THREADS, ...DECK_READERS, ...SPACE_CONTEXT, WITH_SPACE_IMPORTS], patterns: [UMAMI_SENDER, WITH_SPACE] }],
+  },
+}, {
+  files: WITH_SPACE_HOME,
+  rules: {
+    'no-restricted-imports': ['error', { paths: [WORKER_THREADS, ...DECK_READERS, ...SPACE_CONTEXT], patterns: [UMAMI_SENDER] }],
+  },
+}, {
+  files: [SPACE_HOME],
+  rules: {
     'no-restricted-imports': ['error', { paths: [WORKER_THREADS, ...DECK_READERS], patterns: [UMAMI_SENDER] }],
+  },
+}, {
+  files: WORKER_HOME,
+  rules: {
+    'no-restricted-imports': ['error', { paths: [...SPACE_CONTEXT, WITH_SPACE_IMPORTS], patterns: [UMAMI_SENDER, WITH_SPACE] }],
+  },
+}, {
+  files: ['layers/studio/server/**'],
+  ignores: [SPACE_HOME, ...WITH_SPACE_HOME],
+  rules: {
+    'no-restricted-globals': ['error', ...ANTFU_RESTRICTED_GLOBALS, USE_EVENT_GLOBAL, WITH_SPACE_GLOBAL],
+  },
+}, {
+  files: WITH_SPACE_HOME,
+  rules: {
+    'no-restricted-globals': ['error', ...ANTFU_RESTRICTED_GLOBALS, USE_EVENT_GLOBAL],
   },
 }, {
   files: ['**/*.{js,ts,vue}'],

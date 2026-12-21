@@ -2,15 +2,31 @@ import process from 'node:process'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { assertCanEditDeck, assertOwner, assertPrivileged, gateDeckAccess, unlockDeck } from '../../layers/studio/server/utils/access'
 import { accessCookieName, mintAccessPass } from '../../layers/studio/server/utils/access-pass'
+import { getActor } from '../../layers/studio/server/utils/actor'
 import { hashAccessPassword } from '../../layers/studio/server/utils/password'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDeckMeta, usePermissionStore } from '../../layers/studio/server/utils/sources'
+import { useAccountStore } from '../../layers/studio/server/utils/users'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 stubH3Globals()
 setupServerDb()
 process.env.NUXT_SESSION_PASSWORD = 'access-test-password-with-32-characters'
 beforeEach(resetRateLimits)
+
+describe('the role of a session', () => {
+  it('is the role of the membership of its account', async () => {
+    for (const role of ['owner', 'editor', 'viewer'] as const) {
+      await seedAccount(1, 'ann', role)
+      await expect(getActor(asUser(1, 'ann'))).resolves.toEqual({ id: 1, login: 'ann', role })
+    }
+  })
+
+  it('is anonymous for an account that is not a member of the space', async () => {
+    await useAccountStore().upsertOnLogin({ id: 4, login: 'nob' })
+    await expect(getActor(asUser(4, 'nob'))).resolves.toEqual({ role: 'anonymous' })
+  })
+})
 
 describe('assertOwner', () => {
   it('rejects an anonymous request with 401', async () => {

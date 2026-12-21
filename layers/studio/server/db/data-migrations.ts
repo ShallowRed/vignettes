@@ -5,9 +5,9 @@ import { referencedImages } from '../../shared/storage/media-refs.ts'
 import { headingParserInsertion, insertHeadingParser } from './heading-parser.ts'
 
 /**
- * Rewrites of the stored content that SQL cannot express, run once each at boot
- * after the schema migrations, on every adapter. `data_migrations` records the
- * ones applied.
+ * Rewrites of the stored content that SQL cannot express, run once each in
+ * each space at boot after the schema migrations, on every adapter.
+ * `data_migrations` records the ones applied in a space.
  */
 interface DataMigration {
   name: string
@@ -82,7 +82,7 @@ const DATA_MIGRATIONS: DataMigration[] = [
   { name: 'replace-directory-names-that-are-not-slugs', change: replaceDirectoryNamesThatAreNotSlugs },
 ]
 
-/** Runs the data migrations not applied yet, each in its own transaction. */
+/** Runs the data migrations not applied yet in the space of `rewrites`, each in its own transaction. */
 export async function runDataMigrations(rewrites: ContentRewrites): Promise<void> {
   const applied = await rewrites.appliedMigrations()
   for (const migration of DATA_MIGRATIONS) {

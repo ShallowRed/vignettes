@@ -6,17 +6,19 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
-import { afterAll, beforeAll, beforeEach, vi } from 'vitest'
+import { afterAll, aroundEach, beforeAll, beforeEach, vi } from 'vitest'
 import { openSqlite } from '../../../layers/studio/server/db/sqlite/index'
 import { closeDatabase, databaseReady } from '../../../layers/studio/server/utils/db'
 import { readInProcess } from '../../../layers/studio/server/utils/deck-reading'
-import { useUserStore } from '../../../layers/studio/server/utils/users'
-import { emptySqlite, sqliteRows } from './adapters'
+import { withSpace } from '../../../layers/studio/server/utils/space'
+import { useAccountStore, useMemberStore } from '../../../layers/studio/server/utils/users'
+import { emptySqlite, spaceIsolationSql, sqliteRows } from './adapters'
 
 let connection: SqliteDb | undefined
 
 /**
- * Point the server's database at a throwaway migrated file so server utils that
+ * Point the server's database at a throwaway migrated file, with the row
+ * security of the spaces (`space-isolation.sql`) applied, so server utils that
  * reach the stores (guards, handlers) run against a real schema. Returns a
  * cleanup that closes it and removes the temp directory.
  */
@@ -27,6 +29,7 @@ export async function useMigratedTestDb(): Promise<() => Promise<void>> {
   process.env.NUXT_DB_PATH = path
   await databaseReady()
   connection = openSqlite(path)
+  connection.$client.exec(spaceIsolationSql('sqlite'))
   return async () => {
     await closeDatabase()
     connection?.$client.close()
@@ -51,9 +54,14 @@ export function resetTables() {
   emptySqlite(testDb())
 }
 
-/** One migrated temp database for the file, wiped before every test, and the readings of the decks in this process. */
+/**
+ * One migrated temp database for the file, wiped before every test, and the
+ * readings of the decks in this process. Each test, with its `beforeEach` and
+ * `afterEach`, runs in the single space of the database, as a request does.
+ */
 export function setupServerDb() {
   let cleanup: () => Promise<void>
+  aroundEach(run => withSpace(1, run))
   beforeAll(async () => {
     readInProcess(async request => (await import('../../../layers/studio/server/reading/answer')).answerTo(request))
     cleanup = await useMigratedTestDb()
@@ -159,7 +167,8 @@ export function bearer(token: string, over: Record<string, unknown> = {}): any {
   return anon({ headers: { authorization: `Bearer ${token}` }, ...over })
 }
 
-/** An account the way a login creates it (role stored in the db). */
+/** An account the way a login creates it, and its membership of the space with this role. */
 export async function seedAccount(id: number, login: string, role: Exclude<Role, 'anonymous'>) {
-  await useUserStore().upsertOnLogin({ id, login }, role)
+  await useAccountStore().upsertOnLogin({ id, login })
+  await useMemberStore().setRole(id, role)
 }

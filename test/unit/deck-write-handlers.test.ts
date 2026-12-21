@@ -83,7 +83,7 @@ describe('saving a draft solo (PUT /api/presentations/:slug)', () => {
   it('passes a save with a null draft digest while the stored draft is the published version it loaded', async () => {
     await useDbContent().writer.save({ slug: 'deck', raw: '# v1', actor: 'ed', accessFromText: true })
     const loaded = await useDbContent().publishedVersion('deck')
-    await (await useCollabServer().openDirectConnection('deck', { deck: 'deck' })).disconnect()
+    await (await useCollabServer().openDirectConnection('deck', { deck: 'deck', space: 1 })).disconnect()
     await expect(saveWithDigest('# solo', null, null)).rejects.toMatchObject({ statusCode: 409 })
     await expect(saveWithDigest('# solo', null, null, loaded)).resolves.toMatchObject({ ok: true, draftDigest: null })
     expect(await storedText()).toBe('# solo')
@@ -112,7 +112,7 @@ describe('saving a draft solo (PUT /api/presentations/:slug)', () => {
     await useDbContent().writer.save({ slug: 'deck', raw: '# v1', actor: 'ed', accessFromText: true })
     const loaded = await useDbContent().publishedVersion('deck')
     // An editor opened in real time stores the published text as the draft.
-    await (await useCollabServer().openDirectConnection('deck', { deck: 'deck' })).disconnect()
+    await (await useCollabServer().openDirectConnection('deck', { deck: 'deck', space: 1 })).disconnect()
     await expect(save('# solo', null)).rejects.toMatchObject({ statusCode: 409 })
     await expect(save('# solo', null, loaded)).resolves.toMatchObject({ ok: true })
     expect(await storedText()).toBe('# solo')
@@ -122,7 +122,7 @@ describe('saving a draft solo (PUT /api/presentations/:slug)', () => {
     await useDbContent().writer.save({ slug: 'deck', raw: '# v1', actor: 'ed', accessFromText: true })
     const loaded = await useDbContent().publishedVersion('deck')
     await useDbContent().writer.save({ slug: 'deck', raw: '# v2', actor: 'content-push', accessFromText: true })
-    await (await useCollabServer().openDirectConnection('deck', { deck: 'deck' })).disconnect()
+    await (await useCollabServer().openDirectConnection('deck', { deck: 'deck', space: 1 })).disconnect()
     await expect(save('# solo', null, loaded)).rejects.toMatchObject({ statusCode: 409 })
     await expect(save('# typed', null, await useDbContent().publishedVersion('deck'))).resolves.toMatchObject({ ok: true })
     await expect(save('# late', null, await useDbContent().publishedVersion('deck'))).rejects.toMatchObject({ statusCode: 409 })
@@ -256,7 +256,7 @@ describe('loading a deck for edit (GET /api/presentations/:slug?draft)', () => {
 
   it('returns the text of an open room, keystrokes not yet stored included', async () => {
     await save('# draft', null)
-    const room = await useCollabServer().openDirectConnection('deck', { deck: 'deck' })
+    const room = await useCollabServer().openDirectConnection('deck', { deck: 'deck', space: 1 })
     try {
       room.document!.getText(DECK_TEXT_FIELD).insert(0, 'typed ')
       await expect(loadDeck(editor({ params: { slug: 'deck' }, query: { draft: '' } }))).resolves.toMatchObject({ content: 'typed # draft' })

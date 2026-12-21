@@ -12,7 +12,7 @@ import { openUserSession } from '../../utils/actor'
 import { serverConfig } from '../../utils/config'
 import { afterLoginPath } from '../../utils/deck-origin'
 import { securityLog } from '../../utils/security-log'
-import { useUserStore } from '../../utils/users'
+import { joinCurrentSpace, useAccountStore } from '../../utils/users'
 
 export default defineOAuthGoogleEventHandler({
   config: {},
@@ -20,13 +20,16 @@ export default defineOAuthGoogleEventHandler({
     const login = (user.email as string).toLowerCase()
     const roles = serverConfig().roleMap
     const verified = user.email_verified === true
-    const { id, role } = await useUserStore().upsertOAuthLogin(
+    const account = await useAccountStore().upsertOAuthLogin(
       { provider: 'google', providerId: String(user.sub), login, name: user.name, avatarUrl: user.picture },
-      // A role of `NUXT_OWNER_LOGINS` or `NUXT_EDITOR_LOGINS`, or a
-      // pre-provisioned invited account, goes to a verified email only.
-      verified ? resolveRole(login, roles) : 'viewer',
-      { claimInvited: verified, firstAccountOwns: verified && roles.owner.length === 0 },
+      { claimInvited: verified },
     )
+    // A role of `NUXT_OWNER_LOGINS` or `NUXT_EDITOR_LOGINS`, the ownership of
+    // the first account of the instance, or a pre-provisioned invited account,
+    // goes to a verified email only.
+    const owns = verified && account.first && roles.owner.length === 0
+    const role = await joinCurrentSpace(account, owns ? 'owner' : verified ? resolveRole(login, roles) : 'viewer')
+    const id = account.id
 
     await openUserSession(event, { id, login, name: user.name, avatar: user.picture, role })
     securityLog(event, 'login', { provider: 'google', account: id, email: verified ? 'verified' : 'unverified' }, login)

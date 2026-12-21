@@ -39,7 +39,7 @@ import { isFrozen } from '@vignettes/core/status'
 import { contentDir } from '@vignettes/nuxt/build/theme-registry'
 import { load as parseYaml } from 'js-yaml'
 import { describeDatabase } from '../layers/studio/server/db/config.ts'
-import { openDatabaseFile } from '../layers/studio/server/db/open.ts'
+import { openDatabaseFile, singleSpace } from '../layers/studio/server/db/open.ts'
 import { isFolderPath } from '../layers/studio/shared/projects/folders.ts'
 import { scriptDatabaseConfig } from './lib/database.ts'
 import { followDrafts } from './lib/follow-drafts.ts'
@@ -165,7 +165,8 @@ if (REMOTE) {
 // ── Database ────────────────────────────────────────────────────────────────
 
 const database = await openDatabaseFile(DATABASE, { readonly: !APPLY })
-const { archive } = database.stores
+const stores = database.inSpace(await singleSpace(database))
+const { archive } = stores
 
 const existing = new Map((await archive.decks()).map(row => [row.slug, row]))
 const publishedRaw = new Map([...existing.values()].flatMap(row => row.raw === null ? [] : [[row.slug, row.raw] as const]))
@@ -392,7 +393,7 @@ await archive.apply(writes, { by: 'content-import', at })
 // Every deck that had a row and receives a version: the managed ones taken
 // back from their stub, and the rows that predate the managed flag.
 const versioned = [...republishPlans, ...deckPlans.filter(d => d.needsVersion && existing.has(d.slug))]
-const followed = await followDrafts(database.stores.rewrites, versioned.map(d => ({ slug: d.slug, previous: publishedRaw.get(d.slug) ?? null, next: d.raw })), at)
+const followed = await followDrafts(stores.rewrites, versioned.map(d => ({ slug: d.slug, previous: publishedRaw.get(d.slug) ?? null, next: d.raw })), at)
 if (followed.length)
   console.log(`brouillons mis à jour : ${followed.join(', ')}`)
 await database.close()

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { afterAll, describe, expect, it } from 'vitest'
-import { createSqliteStores, migrateSqlite, openSqlite } from '../../layers/studio/server/db/sqlite/index'
+import { migrateSqlite, openSqlite, sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
 import { canList } from '../../layers/studio/shared/access/decide'
 import { markdownToYDocUpdate, yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
 
@@ -45,7 +45,7 @@ describe('content import (scripts/content-import.ts)', () => {
     const db = join(dir, 'follow.db')
     const sqlite = openSqlite(db)
     migrateSqlite(sqlite)
-    const stores = createSqliteStores(sqlite)
+    const stores = sqliteStoresInSpace(sqlite, 1)
     mkdirSync(content)
     const v1 = (title: string) => `---\ntitle: ${title}\n---\n\n# v1\n`
     const v2 = (title: string) => `---\ntitle: ${title}\n---\n\n# v2\n`
@@ -75,7 +75,7 @@ describe('content import (scripts/content-import.ts)', () => {
 
     execFileSync(process.execPath, ['scripts/content-import.ts', `--content=${content}`, `--db=${db}`, '--apply'], { encoding: 'utf8' })
 
-    const deck = await createSqliteStores(sqlite).deckMeta.get('cache')
+    const deck = await sqliteStoresInSpace(sqlite, 1).deckMeta.get('cache')
     expect(deck).toMatchObject({ status: 'public', lifecycle: 'live', managed: true })
     expect(canList({ status: deck!.status, lifecycle: deck!.lifecycle, role: 'anonymous' })).toBe(true)
   })
@@ -85,7 +85,7 @@ describe('content import (scripts/content-import.ts)', () => {
     const db = join(dir, 'subfolders.db')
     const sqlite = openSqlite(db)
     migrateSqlite(sqlite)
-    const stores = createSqliteStores(sqlite)
+    const stores = sqliteStoresInSpace(sqlite, 1)
     await stores.projects.create({ title: 'Base', slug: 'base' })
     mkdirSync(content)
     writeFileSync(join(content, 'projects.yml'), 'a:\n  title: A\na/b:\n  title: B\nbase/c:\n  title: C\n')
@@ -112,6 +112,6 @@ describe('content import (scripts/content-import.ts)', () => {
     const run = () => execFileSync(process.execPath, ['scripts/content-import.ts', `--content=${content}`, `--db=${db}`, '--apply'], { encoding: 'utf8', stdio: 'pipe' })
 
     expect(run).toThrow(message)
-    expect(await createSqliteStores(sqlite).archive.projects()).toEqual([])
+    expect(await sqliteStoresInSpace(sqlite, 1).archive.projects()).toEqual([])
   })
 })

@@ -1,14 +1,15 @@
-import type { DeckGrant, Lifecycle, PublicationStatus, Role, TokenScope, UserStore } from '#shared/access'
+import type { AccountStore, DeckGrant, Lifecycle, MemberStore, PublicationStatus, TokenScope } from '#shared/access'
 import type { CommentFrameKind, CommentStatus } from '#shared/comments'
 import type { PublishedEntry, PublishedEntryDetail } from '#shared/presentations'
 import type { Project, ProjectDirectory } from '#shared/projects'
 import type { ContentSource, ContentWriter, DeckDirectory, DeckWriteInput, DeckWriteResult, DraftStore } from '@vignettes/core/deck'
 
 /**
- * The storage ports: one interface per store, and `Stores`, the set an adapter
- * provides. Every method returns a promise, and an operation that must be atomic
- * is one method, which the adapter runs in one transaction. An adapter lives in
- * `server/db/<driver>/`, and `server/db/open.ts` opens it.
+ * The storage ports: one interface per store, and `InstanceStores` and
+ * `SpaceStores`, the sets an adapter provides. Every method returns a promise,
+ * and an operation that must be atomic is one method, which the adapter runs in
+ * one transaction. An adapter lives in `server/db/<driver>/`, and
+ * `server/db/open.ts` opens it.
  */
 
 /**
@@ -451,10 +452,10 @@ export interface PersonalToken {
   revokedAt: Date | null
 }
 
-/** A token found by its secret: its hash, and the login and role its account holds now. */
+/** A token found by its secret: its hash, and the login its account holds now. */
 export interface HeldToken extends PersonalToken {
   tokenHash: string
-  holder: { login: string, role: Role }
+  holder: { login: string }
 }
 
 export interface TokenInput {
@@ -593,8 +594,28 @@ export interface CommentStore {
   versionNumberOf: (slug: string, versionId: number) => Promise<number | null>
 }
 
-/** What an adapter provides: every store, over one database. */
-export interface Stores {
+/** A space of the instance. */
+export interface Space {
+  id: number
+  slug: string
+  name: string
+}
+
+/** The spaces of the instance. */
+export interface SpaceStore {
+  /** Every space, by id. */
+  list: () => Promise<Space[]>
+}
+
+/** The stores of the tables that belong to the instance (`ownership.ts`). */
+export interface InstanceStores {
+  accounts: AccountStore
+  tokens: TokenStore
+  spaces: SpaceStore
+}
+
+/** The stores of the tables that belong to a space, over one database. */
+export interface SpaceStores {
   content: DeckContent
   versionHistory: VersionHistory
   deckMeta: DeckMetaStore
@@ -603,8 +624,7 @@ export interface Stores {
   projects: ProjectStore
   deckGrants: DeckGrantStore
   projectGrants: ProjectGrantStore
-  users: UserStore
-  tokens: TokenStore
+  members: MemberStore
   comments: CommentStore
   drafts: DraftStore
   snapshots: SnapshotStore

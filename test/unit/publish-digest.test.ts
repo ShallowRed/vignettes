@@ -45,7 +45,7 @@ describe('publishing a draft (POST /api/presentations/:slug/publish)', () => {
   })
 
   it('refuses a digest that differs from the text of an open room (409)', async () => {
-    const connection = await useCollabServer().openDirectConnection('deck', { deck: 'deck' })
+    const connection = await useCollabServer().openDirectConnection('deck', { deck: 'deck', space: 1 })
     try {
       await connection.transact(document => document.getText('codemirror').insert(RAW.length, 'typed\n'))
       await expect(publish({ digest: await textDigest(RAW) })).rejects.toMatchObject({ statusCode: 409, data: { conflict: true } })
@@ -132,7 +132,7 @@ describe('the published version a publication expects (expectedPublished)', () =
   it('writes with the role the account has after the reading', async () => {
     const save = vi.spyOn(useDbContent().writer, 'save')
     readInProcess(async (request) => {
-      await testRows().update('users', { role: 'viewer' }, { id: 3 })
+      await testRows().update('spaceMembers', { role: 'viewer' }, { userId: 3 })
       return answerTo(request)
     })
     await expect(publish()).rejects.toMatchObject({ statusCode: 404 })

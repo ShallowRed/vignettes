@@ -5,18 +5,28 @@ import { stubH3Globals } from './helpers/server-db'
 // its messages wait for the connection.
 stubH3Globals()
 
-let resolveActor: (actor: { login: string }) => void = () => {}
+let resolveActor: ((actor: { login: string }) => void) | undefined
 let nextActor = () => new Promise((resolve) => {
   resolveActor = resolve
 })
 let mayEdit = true
 const handled: string[] = []
+// The space each reading of the edit right ran in.
+const checkedIn: number[] = []
 
 vi.mock('../../layers/studio/server/utils/actor', () => ({
   getActorFromRequest: () => nextActor(),
 }))
 vi.mock('../../layers/studio/server/utils/access', () => ({
-  canActorEditDeck: async () => mayEdit,
+  canActorEditDeck: async () => {
+    const { currentSpace } = await import('../../layers/studio/server/utils/space')
+    checkedIn.push(currentSpace())
+    return mayEdit
+  },
+}))
+vi.mock('../../layers/studio/server/utils/space', async importOriginal => ({
+  ...await importOriginal<typeof import('../../layers/studio/server/utils/space')>(),
+  spaceOfRequest: async () => 7,
 }))
 vi.mock('../../layers/studio/server/utils/collab', () => ({
   MAX_MESSAGE_BYTES: 1024,
@@ -42,11 +52,13 @@ describe('the collab socket', () => {
     collab.message!(peer as any, message('sync') as any)
     collab.message!(peer as any, message('awareness') as any)
     collab.close!(peer as any, {} as any)
-    resolveActor({ login: 'ana' })
+    // The route reads the actor once it knows the space of the socket.
+    await vi.waitFor(() => expect(resolveActor).toBeDefined())
+    resolveActor!({ login: 'ana' })
     await vi.waitFor(() => expect(handled).toEqual(['ana:sync', 'ana:awareness', 'closed']))
   })
 
-  it('reads the edit right again after 30 seconds, and closes a socket that lost it', async () => {
+  it('reads the edit right again after 30 seconds, in the space of the socket, and closes a socket that lost it', async () => {
     handled.length = 0
     nextActor = async () => ({ login: 'ana' })
     const closed: number[] = []
@@ -60,6 +72,7 @@ describe('the collab socket', () => {
     now.mockReturnValue(31_000)
     collab.message!(peer as any, message('after') as any)
     await vi.waitFor(() => expect(closed).toEqual([4403]))
+    expect(checkedIn).toEqual([7])
     expect(handled).toEqual(['ana:before'])
     now.mockRestore()
   })

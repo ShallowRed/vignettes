@@ -2,6 +2,8 @@
 
 Who can open what, and who sees what in the catalog. The pure decision lives in `layers/studio/shared/access/decide.ts` (`decideAccess` for opening, `canList` for discoverability); the HTTP adapter in `layers/studio/server/utils/access.ts`.
 
+The global role of an account, `owner`, `editor` or `viewer`, is the role of its membership in the space (`space_members`), which `server/utils/actor.ts` reads at every request. An account without a membership in the space has the role `anonymous` there, and the matrix treats it as an anonymous visitor ([0041](decisions/0041-an-account-belongs-to-the-instance-and-joins-spaces.md)).
+
 ## Decision tree (one request on a deck)
 
 1. **Deck in the trash?** (`decks.deleted_at`): 404 everywhere, read and write alike (`isTrashed` in the edit guards and the collab upgrade).
@@ -71,7 +73,7 @@ An invited account holding only an `editor` grant (deck or folder) must be able 
 
 ## Personal tokens
 
-A personal token acts as its account. `getActor` reads the role in `users` at every request, and the guards read the account's grants, so a lowered role or a removed grant applies to the token from the next request. The rules are in `shared/access/tokens.ts`.
+A personal token acts as its account. `getActor` reads the role of its membership at every request, and the guards read the account's grants, so a lowered role or a removed grant applies to the token from the next request. The rules are in `shared/access/tokens.ts`.
 
 - The role of a token is the role of its account, capped at `editor` (`tokenRole`): a token of the owner acts as a global editor, and the accounts, the folder grants and the trash stay with an owner's session. On an instance that opens the acceptance kit, the token of an owner opens through `POST /auth/recette` the session of a persona whose role is below the owner.
 - The scope `read` reads the decks, the folders and the comments of a deck; `write` also creates, saves and publishes a deck, uploads its images, replies to and resolves comments, and, for an account of the owner or editor role, creates a folder and files a deck: its folder, its alias, its family, its variant label and its replacement (`scopeAllows`, [0032](decisions/0032-a-token-files-a-deck-a-person-opens-its-access.md)).

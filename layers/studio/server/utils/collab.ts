@@ -8,6 +8,7 @@ import { isDeckSlug, MAX_DECK_LENGTH } from '@vignettes/core/deck'
 import * as Y from 'yjs'
 import { useStores } from './db'
 import { publishedSource, useMediaIndex } from './sources'
+import { currentSpace, withSpace } from './space'
 
 /** A Yjs update of the longest deck, whose characters take up to 4 bytes: the largest message of a socket. */
 export const MAX_MESSAGE_BYTES = 4 * MAX_DECK_LENGTH
@@ -34,10 +35,13 @@ export const MAX_PEER_BYTES = 2 * MAX_MESSAGE_BYTES
  * connection context. Hocuspocus lets a client name any document afterwards:
  * `onAuthenticate` checks the requested name against the pinned deck, and
  * Hocuspocus hands a message only to a document its connection authenticated
- * for.
+ * for. The context also carries the space of the deck: the hooks run outside
+ * the request, and each one that reaches the stores runs in that space
+ * (`inSpaceOf`), whatever timer or socket calls it.
  */
 export interface CollabContext {
   deck: string
+  space: number
   /** Login of the account behind the socket; null for a content token. */
   user?: string | null
   /** False for a write of the server that leaves no snapshot of its own. */
@@ -49,6 +53,13 @@ function isPinnedTo(context: CollabContext | undefined, documentName: string): b
     return true
   console.warn(`[collab] refused "${documentName}" on a socket pinned to "${context?.deck}"`)
   return false
+}
+
+/** Runs `work` in the space of a connection context. */
+function inSpaceOf<T>(context: CollabContext | undefined, work: () => Promise<T>): Promise<T> {
+  if (context?.space === undefined)
+    throw new Error(`[collab] a connection to "${context?.deck}" carries no space`)
+  return withSpace(context.space, work)
 }
 
 let instance: Hocuspocus | undefined
@@ -289,10 +300,10 @@ export function useCollabServer(): Hocuspocus {
     // updates afterwards: a seed inserted here would only be stored at the first
     // keystroke, and a tab kept across an unload would merge its own copy into
     // the next seed. The room applies the stored draft, created first if needed.
-    async onLoadDocument({ documentName, document }) {
+    async onLoadDocument({ documentName, document, context }) {
       if (!isDeckSlug(documentName))
         throw refusal(REFUSAL_REASONS.notFound)
-      const stored = await useDraftStore().load(documentName) ?? await firstDraft(documentName)
+      const stored = await inSpaceOf(context, async () => await useDraftStore().load(documentName) ?? await firstDraft(documentName))
       Y.applyUpdate(document, stored)
       // A draft stored before `mergeDraftUpdate` dropped the pending parts may hold some.
       dropPending(document)
@@ -345,6 +356,9 @@ export function useCollabServer(): Hocuspocus {
       }
     },
 
+    // The debounce of Hocuspocus, the retries of a failed store and
+    // `storePendingRooms` call it outside any request: the space comes from the
+    // context of the last connection that changed the room.
     async onStoreDocument(payload) {
       const { documentName, document, clientsCount, lastContext } = payload
       const retried = failedStores.has(documentName)
@@ -357,28 +371,31 @@ export function useCollabServer(): Hocuspocus {
         closeRoom(document, CLOSE_REASONS.tooLong)
         return
       }
-      try {
-        await useDraftStore().save(documentName, update)
-      }
-      catch (error) {
-        if (!(error instanceof DraftLineageError)) {
-          scheduleStore(payload)
-          if (!retried)
-            useNitroApp().captureError(error as Error, { tags: ['collab'] })
-          throw error
+      const context = lastContext as CollabContext | undefined
+      await inSpaceOf(context, async () => {
+        try {
+          await useDraftStore().save(documentName, update)
         }
-        // Hocuspocus 4.4 tries no second store, and unloads the room when its
-        // last client leaves: the text of the room goes to the history, and its
-        // editors reload the stored draft.
-        console.warn(`[collab] "${documentName}": ${error.message}; the text of the room is kept as a snapshot`)
-        await recordDraftSnapshot(documentName, document.getText(DECK_TEXT_FIELD).toString(), { force: true })
-        closeRoom(document, CLOSE_REASONS.lineage)
-        return
-      }
-      if ((lastContext as CollabContext | undefined)?.snapshot === false)
-        return
-      // The last editor leaving closes the editing session: keep its final state.
-      await recordDraftSnapshot(documentName, document.getText(DECK_TEXT_FIELD).toString(), { force: clientsCount === 0 })
+        catch (error) {
+          if (!(error instanceof DraftLineageError)) {
+            scheduleStore(payload)
+            if (!retried)
+              useNitroApp().captureError(error as Error, { tags: ['collab'] })
+            throw error
+          }
+          // Hocuspocus 4.4 tries no second store, and unloads the room when its
+          // last client leaves: the text of the room goes to the history, and its
+          // editors reload the stored draft.
+          console.warn(`[collab] "${documentName}": ${error.message}; the text of the room is kept as a snapshot`)
+          await recordDraftSnapshot(documentName, document.getText(DECK_TEXT_FIELD).toString(), { force: true })
+          closeRoom(document, CLOSE_REASONS.lineage)
+          return
+        }
+        if (context?.snapshot === false)
+          return
+        // The last editor leaving closes the editing session: keep its final state.
+        await recordDraftSnapshot(documentName, document.getText(DECK_TEXT_FIELD).toString(), { force: clientsCount === 0 })
+      })
     },
 
     async afterUnloadDocument({ documentName }) {
@@ -407,7 +424,7 @@ export async function storePendingRooms(): Promise<void> {
  * once, the room unloads once when no one else holds it, and the stored draft
  * must hold the state that the write reached.
  */
-async function endDirectWrite(slug: string, connection: Awaited<ReturnType<Hocuspocus['openDirectConnection']>>): Promise<void> {
+async function endDirectWrite(slug: string, connection: Awaited<ReturnType<Hocuspocus['openDirectConnection']>>, context: CollabContext): Promise<void> {
   const server = useCollabServer()
   const document = connection.document!
   const written = Y.encodeStateVector(document)
@@ -420,7 +437,7 @@ async function endDirectWrite(slug: string, connection: Awaited<ReturnType<Hocus
   // write meets no room.
   await new Promise(resolve => setTimeout(resolve, 0))
   await server.unloadingDocuments.get(slug)
-  const stored = await useDraftStore().load(slug)
+  const stored = await inSpaceOf(context, () => useDraftStore().load(slug))
   if (stored && includesState(stored, written))
     return
   // Hocuspocus keeps in memory a room whose store failed. A room with no
@@ -442,7 +459,7 @@ export async function writeDraftText(slug: string, raw: string, by?: string | nu
   const drafts = useDraftStore()
   if (!await drafts.load(slug) && !await publishedSource.load(slug) && await drafts.create(slug, markdownToYDocUpdate(raw)))
     return
-  const context: CollabContext = { deck: slug, user: by ?? null, snapshot: false }
+  const context: CollabContext = { deck: slug, space: currentSpace(), user: by ?? null, snapshot: false }
   const connection = await useCollabServer().openDirectConnection(slug, context).catch(async (error: { reason?: string }) => {
     // A published version past the limit opens no room, and no tab holds one.
     if (error.reason === REFUSAL_REASONS.tooLong && await drafts.create(slug, markdownToYDocUpdate(raw)))
@@ -452,7 +469,7 @@ export async function writeDraftText(slug: string, raw: string, by?: string | nu
   if (!connection)
     return
   await connection.transact(document => replaceText(document.getText(DECK_TEXT_FIELD), raw))
-  await endDirectWrite(slug, connection)
+  await endDirectWrite(slug, connection, context)
 }
 
 /**
@@ -477,13 +494,14 @@ export async function followPublication(slug: string, previous: string | null, n
     return 'kept'
   if (!apply)
     return 'updated'
-  const connection = await server.openDirectConnection(slug, { deck: slug, user: null, snapshot: false })
+  const context: CollabContext = { deck: slug, space: currentSpace(), user: null, snapshot: false }
+  const connection = await server.openDirectConnection(slug, context)
   let follow: DraftFollow = 'updated'
   await connection.transact((document) => {
     if (followText(document.getText(DECK_TEXT_FIELD), previous, next) === 'kept')
       follow = 'kept'
   })
-  await endDirectWrite(slug, connection)
+  await endDirectWrite(slug, connection, context)
   return follow
 }
 
