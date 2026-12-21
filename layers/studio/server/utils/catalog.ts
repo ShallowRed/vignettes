@@ -10,19 +10,19 @@ import { titleSlidePreview, UNGROUPED_PROJECT } from '#shared/presentations'
 import { grantFolderOf } from '#shared/projects'
 import { parentOf } from '@vignettes/core/deck'
 import { deckThemeName, resolveThemeName } from '@vignettes/core/theme'
-import { getActor } from './actor'
+import { getActor, grantee } from './actor'
 import { useDraftStore } from './collab'
 import { useStores } from './db'
 import { deckOutlines, keepOutlines } from './deck-outlines'
 import { projectDirectory, useDeckMeta, useGrants, useProjectPermissionStore } from './sources'
 import { loadTenantThemes } from './themes'
+import { createVersionCache } from './version-cache'
 
 /**
- * Whether the draft of a deck differs from its published version, by deck: the
- * key is the published version id and the SHA-256 of the draft bytes, and an
- * entry is valid while both stay the same.
+ * Whether the draft of a deck differs from its published version: an entry is
+ * valid while the SHA-256 of the draft bytes stays the same.
  */
-const draftComparisons = new Map<string, { key: string, changed: boolean }>()
+const draftComparisons = createVersionCache<{ digest: string, changed: boolean }>()
 
 /**
  * Decks whose draft holds changes the published version does not, among the
@@ -33,20 +33,20 @@ export async function unpublishedChanges(candidates: Map<string, number>): Promi
   const drafts = useDraftStore()
   const entries = (await Promise.all([...candidates].map(async ([slug, versionId]) => {
     const draft = await drafts.load(slug)
-    return draft ? [{ slug, draft, versionId, key: `${versionId}:${createHash('sha256').update(draft).digest('hex')}` }] : []
+    return draft ? [{ slug, draft, versionId, digest: createHash('sha256').update(draft).digest('hex') }] : []
   }))).flat()
-  const missing = entries.filter(entry => draftComparisons.get(entry.slug)?.key !== entry.key)
+  const missing = entries.filter(entry => draftComparisons.get(entry.versionId)?.digest !== entry.digest)
   if (missing.length) {
     const texts = new Map((await useStores().catalog.versionTexts(missing.map(entry => entry.versionId))).map(({ id, raw }) => [id, raw]))
-    for (const { slug, draft, versionId, key } of missing) {
+    for (const { draft, versionId, digest } of missing) {
       const published = texts.get(versionId)
       if (published !== undefined)
-        draftComparisons.set(slug, { key, changed: yDocUpdateToMarkdown(draft) !== published })
+        draftComparisons.set(versionId, { digest, changed: yDocUpdateToMarkdown(draft) !== published })
     }
   }
-  return new Set(entries.filter(({ slug, key }) => {
-    const comparison = draftComparisons.get(slug)
-    return comparison?.key === key && comparison.changed
+  return new Set(entries.filter(({ versionId, digest }) => {
+    const comparison = draftComparisons.get(versionId)
+    return comparison?.digest === digest && comparison.changed
   }).map(entry => entry.slug))
 }
 
@@ -68,11 +68,7 @@ async function deckStats(): Promise<Map<string, DeckStats>> {
   const published = new Set(rows.map(row => row.versionId))
   const outlines = await deckOutlines([...published], missing => catalog.versionTexts(missing))
   keepOutlines(published)
-  const publishedSlugs = new Set(rows.map(row => row.slug))
-  for (const slug of draftComparisons.keys()) {
-    if (!publishedSlugs.has(slug))
-      draftComparisons.delete(slug)
-  }
+  draftComparisons.keep(published)
 
   const stats = new Map<string, DeckStats>()
   for (const row of rows) {
@@ -111,7 +107,8 @@ function deckDates(stats: DeckStats | undefined, draftChanged: boolean, unpublis
  */
 export async function listVisiblePresentations(event: H3Event): Promise<PresentationListItem[]> {
   const actor = await getActor(event)
-  const grants = actor.id ? await useGrants().listForUser(actor.id) : new Map()
+  const account = grantee(actor)
+  const grants = account ? await useGrants().listForUser(account) : new Map()
   // Resolving a deck's theme and background needs the tenant themes registered.
   await loadTenantThemes()
 
@@ -192,7 +189,8 @@ export async function listVisibleProjects(event: H3Event): Promise<Project[]> {
 
   // A folder grant applies to the whole folder and its subfolders (creating a
   // deck inside them included); the UI shows the create button from it.
-  const mine = actor.id ? await useProjectPermissionStore().listForUser(actor.id) : new Map()
+  const account = grantee(actor)
+  const mine = account ? await useProjectPermissionStore().listForUser(account) : new Map()
   const live = new Set(projects.map(p => p.slug))
   const populated = new Set<string>()
   for (const p of visible) {

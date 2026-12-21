@@ -62,7 +62,7 @@ describe('the security log', () => {
     await patchDeck(boss({ params: { slug: 'deck' }, body: { status: 'semi-private', accessPassword: 'open-sesame' } }))
     const gate = { slug: 'deck', status: 'semi-private' as const, storedHash: `${'0'.repeat(32)}:${'0'.repeat(128)}` }
     for (let i = 0; i < 10; i++)
-      hitRateLimit('unlock:198.51.100.4:deck', 10, 60_000)
+      hitRateLimit('unlock:198.51.100.4:1:deck', 10, 60_000)
     await expect(unlockDeck(anon({ ip: '198.51.100.4', body: { password: 'guess-1234' } }), gate)).rejects.toMatchObject({ statusCode: 429 })
     expect(lines).toEqual([
       '[security] deck-status-change deck=deck from=private to=semi-private by boss from 203.0.113.7',

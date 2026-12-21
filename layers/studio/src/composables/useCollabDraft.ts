@@ -2,6 +2,7 @@ import type { Extension } from '@codemirror/state'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { Peer } from '../utils/editor-peers'
 import { REFUSAL_REASONS, STOPPING_CLOSES } from '#shared/collab/close-reasons'
+import { roomName } from '#shared/collab/room'
 import { keymap } from '@codemirror/view'
 import { collabUndoKeys, collabWriteGate } from '../utils/collab-write-gate'
 import { awarenessPeers, peerColor } from '../utils/editor-peers'
@@ -18,7 +19,7 @@ const SAVING_DELAY_MS = 1200
  * into `raw` for the preview, and y-codemirror.next drives the editor and the
  * remote carets through `extensions`.
  */
-export function useCollabDraft(slug: string, raw: Ref<string>, enabled: MaybeRefOrGetter<boolean>) {
+export function useCollabDraft(slug: string, space: MaybeRefOrGetter<number>, raw: Ref<string>, enabled: MaybeRefOrGetter<boolean>) {
   const { t } = useI18n()
   const { user } = useAppSession()
 
@@ -60,7 +61,7 @@ export function useCollabDraft(slug: string, raw: Ref<string>, enabled: MaybeRef
       // The deck rides the query so the upgrade can authorize it (per-deck grant)
       // before Hocuspocus reveals the document name.
       url: `${wsProtocol}://${window.location.host}/collab?deck=${encodeURIComponent(slug)}`,
-      name: slug,
+      name: roomName(toValue(space), slug),
       document: ydoc,
     })
 

@@ -17,9 +17,10 @@ const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
  * answers its own routes (`shared/origins`). The deck origin sends a page of
  * the studio to the studio, and refuses any other request of the studio; the
  * studio sends a deck page to the deck origin, with a ticket for a signed-in
- * person who may read the deck. The redirect is temporary: its target follows
- * the session. Any other address, such as the default domain of a platform,
- * sends a read to the studio for good and refuses a write.
+ * person who may read the deck. Any other address, such as the default domain
+ * of a platform, sends a read to the studio and refuses a write. Each redirect
+ * is temporary: its target follows the session, or the addresses the instance
+ * is set with, and a browser keeps a permanent one past a change of either.
  */
 export default defineEventHandler(async (event) => {
   const side = requestSide(event)
@@ -35,7 +36,7 @@ export default defineEventHandler(async (event) => {
     // names the cause.
     if (!READ.has(event.method))
       throw createError({ statusCode: 404, statusMessage: `Not found: this instance answers on ${studio}` })
-    return sendRedirect(event, `${studio}${event.path}`, 301)
+    return sendRedirect(event, `${studio}${event.path}`, 302)
   }
   if (side === 'decks') {
     if (routeSide(event.method, event.path) !== 'studio')

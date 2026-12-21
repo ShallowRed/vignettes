@@ -5,6 +5,7 @@ import { assertCanReadDraft, gateDeckAccess, gateOptionsOf, isFreezeRead } from 
 import { currentDraftText, useDraftStore } from '../../utils/collab'
 import { serverConfig } from '../../utils/config'
 import { useDbContent, useDeckMeta } from '../../utils/sources'
+import { currentSpace } from '../../utils/space'
 
 /**
  * Serve a deck by slug from its published database version. For managed decks the
@@ -33,6 +34,7 @@ export default defineEventHandler(async (event) => {
     const meta = await useDeckMeta().get(slug)
     return {
       content,
+      space: currentSpace(),
       status: meta?.managed ? meta.status : resolveDeckStatus(content),
       title: meta?.managed ? meta.title : (splitFrontmatter(content).data.title as string | undefined),
       from: draft ? 'draft' as const : 'published' as const,

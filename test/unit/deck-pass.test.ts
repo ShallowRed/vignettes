@@ -1,7 +1,9 @@
 import process from 'node:process'
 import { sealSession } from 'h3'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, aroundEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mintDeckTicket, PASS_DECKS, redeemDeckTicket, viewPassIdentity } from '../../layers/studio/server/utils/deck-pass'
+import { sealed } from '../../layers/studio/server/utils/seal'
+import { withSpace } from '../../layers/studio/server/utils/space'
 import { anon, stubH3Globals } from './helpers/server-db'
 
 stubH3Globals()
@@ -13,6 +15,7 @@ const ANA = { id: 7, login: 'ana', sessionVersion: 2 }
 /** The end of a session opened now, which lasts eight hours. */
 const signedInUntil = () => Date.now() + 8 * 60 * 60 * 1000
 
+aroundEach(run => withSpace(1, run))
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
 })
@@ -112,5 +115,31 @@ describe('a view pass', () => {
     const event = anon()
     await expect(redeemDeckTicket(event, ticket, 'talk')).resolves.toBe(false)
     expect(event.setCookies).toBeUndefined()
+  })
+})
+
+describe('a deck of the same slug in another space', () => {
+  it('takes neither the ticket nor the pass of the first', async () => {
+    const event = anon()
+    const ticket = await mintDeckTicket(ANA, 'talk', signedInUntil())
+    await withSpace(2, async () => {
+      await expect(redeemDeckTicket(anon(), ticket, 'talk')).resolves.toBe(false)
+    })
+    await expect(redeemDeckTicket(event, ticket, 'talk')).resolves.toBe(true)
+    await withSpace(2, async () => {
+      await expect(viewPassIdentity(carrying(event), 'talk')).resolves.toBeNull()
+      const next = carrying(event)
+      await redeemDeckTicket(next, await mintDeckTicket(ANA, 'other', signedInUntil()), 'other')
+      await expect(viewPassIdentity(carrying(next), 'other')).resolves.toEqual(ANA)
+      await expect(viewPassIdentity(carrying(next), 'talk')).resolves.toBeNull()
+    })
+  })
+
+  it('is not the one of a pass sealed before the spaces, which opens a deck of the first', async () => {
+    const cookies = { view_pass: await sealed({ kind: 'pass', ...ANA, slugs: ['talk'] }, 60_000) }
+    await expect(viewPassIdentity(anon({ cookies }), 'talk')).resolves.toEqual(ANA)
+    await withSpace(2, async () => {
+      await expect(viewPassIdentity(anon({ cookies }), 'talk')).resolves.toBeNull()
+    })
   })
 })

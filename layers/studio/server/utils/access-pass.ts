@@ -1,20 +1,26 @@
 import { Buffer } from 'node:buffer'
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { serverConfig } from './config'
 import { secret } from './seal'
+import { currentSpace } from './space'
 
 /**
  * The unlock cookie of a semi-private deck: `<expiry>.<signature>`, an HMAC of
- * the deck slug, the expiry and the stored password hash under the session secret.
+ * its space, its slug, the expiry and the stored password hash under the session
+ * secret.
  */
 
 const TTL_MS = 24 * 60 * 60 * 1000
 
+/** The name holds the space: on the studio, the decks of every space share one origin. */
 export function accessCookieName(slug: string): string {
-  return `access_${slug}`
+  // `__Host-` keeps the cookie to the host that set it, over https: a page of
+  // another subdomain of the deck domain can neither read nor replace it.
+  return `${serverConfig().secureCookies ? '__Host-' : ''}access_${currentSpace()}_${slug}`
 }
 
 function sign(slug: string, expiry: number, storedHash: string): string {
-  return createHmac('sha256', secret()).update(`${slug}:${expiry}:${storedHash}`).digest('base64url')
+  return createHmac('sha256', secret()).update(`${currentSpace()}:${slug}:${expiry}:${storedHash}`).digest('base64url')
 }
 
 export function mintAccessPass(slug: string, storedHash: string): { value: string, maxAge: number } {

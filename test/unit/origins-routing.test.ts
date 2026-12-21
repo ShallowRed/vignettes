@@ -78,11 +78,11 @@ describe('the deck origin', () => {
 })
 
 describe('another address of the instance', () => {
-  it('sends a read to the studio for good, refuses a write, and lets the loopback address through', async () => {
+  it('sends a read to the studio, refuses a write, and lets the loopback address through', async () => {
     const platform = anon({ context: {}, method: 'GET', path: '/edit/secret?slide=2', headers: { host: 'app.platform.example' } })
     await origins(platform)
     expect(platform.redirectedTo).toBe('http://app.example/edit/secret?slide=2')
-    expect(platform.redirectCode).toBe(301)
+    expect(platform.redirectCode).toBe(302)
     const write = anon({ context: {}, method: 'POST', path: '/api/presentations/secret/markdown', headers: { host: 'app.platform.example' } })
     await expect(origins(write)).rejects.toMatchObject({ statusCode: 404 })
     for (const host of ['127.0.0.1:3000', 'localhost:3000']) {

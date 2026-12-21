@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { assertOwner, decideMediaAccess } from '../../layers/studio/server/utils/access'
+import { assertOwner, decideMediaAccess, resolveGrant } from '../../layers/studio/server/utils/access'
 import { actorLabel, getActor } from '../../layers/studio/server/utils/actor'
 import { writeDraftText } from '../../layers/studio/server/utils/collab'
 import { hashToken, mintToken, TOKEN_ROUTES, useTokenStore } from '../../layers/studio/server/utils/personal-token'
@@ -208,7 +208,10 @@ describe('a request with a token', () => {
     await useAccountStore().upsertOnLogin({ id: 4, login: 'nob' })
     const { secret: outsider, tokenHash, prefix } = mintToken()
     await useTokenStore().create(4, { name: 'CLI', scope: 'write', tokenHash, prefix, expiresAt: new Date(Date.now() + 86_400_000) }, new Date())
-    await expect(getActor(bearer(outsider, { method: 'GET', path: '/api/projects' }))).resolves.toMatchObject({ id: 4, role: 'anonymous' })
+    const nob = await getActor(bearer(outsider, { method: 'GET', path: '/api/projects' }))
+    expect(nob).toMatchObject({ id: 4, role: 'anonymous' })
+    await usePermissionStore().set('deck', 4, 'editor', 'ann')
+    await expect(resolveGrant(nob, 'deck')).resolves.toBeUndefined()
   })
 
   it('describes itself on /api/tokens/current, and revokes itself there', async () => {

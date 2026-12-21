@@ -1,6 +1,8 @@
 import type { H3Event } from 'h3'
+import { FIRST_SPACE } from '#shared/spaces'
 import { serverConfig, sessionSettings } from './config'
 import { opened, sealed } from './seal'
+import { currentSpace } from './space'
 
 /**
  * A signed-in person reads a private deck or a draft on the deck origin, which
@@ -21,7 +23,12 @@ export interface PassIdentity {
   sessionVersion: number
 }
 
-interface Ticket extends PassIdentity {
+/** The space of the decks a seal names. A seal made before the spaces names none, and its decks are in the first. */
+interface InSpace {
+  space?: number
+}
+
+interface Ticket extends PassIdentity, InSpace {
   kind: 'ticket'
   slug: string
   nonce: string
@@ -29,7 +36,7 @@ interface Ticket extends PassIdentity {
   endsAt: number
 }
 
-interface Pass extends PassIdentity {
+interface Pass extends PassIdentity, InSpace {
   kind: 'pass'
   /** The decks of the pass, the one opened last first. */
   slugs: string[]
@@ -57,6 +64,11 @@ function viewPassCookieName(): string {
   return `${serverConfig().secureCookies ? '__Host-' : ''}view_pass`
 }
 
+/** Whether a seal opens decks of the current space: two spaces may hold a deck of the same slug. */
+function ofCurrentSpace(seal: InSpace): boolean {
+  return (seal.space ?? FIRST_SPACE) === currentSpace()
+}
+
 function samePerson(a: PassIdentity, b: PassIdentity): boolean {
   return a.id === b.id && a.sessionVersion === b.sessionVersion
 }
@@ -64,14 +76,15 @@ function samePerson(a: PassIdentity, b: PassIdentity): boolean {
 /** A ticket for one deck, from a session that ends at `endsAt`, in milliseconds. */
 export function mintDeckTicket(identity: PassIdentity, slug: string, endsAt: number): Promise<string> {
   const { id, login, sessionVersion } = identity
-  return sealed({ kind: 'ticket', id, login, sessionVersion, slug, nonce: crypto.randomUUID(), endsAt }, TICKET_TTL_MS)
+  return sealed({ kind: 'ticket', space: currentSpace(), id, login, sessionVersion, slug, nonce: crypto.randomUUID(), endsAt }, TICKET_TTL_MS)
 }
 
 /**
  * Adds the deck a ticket names to the pass cookie, once per ticket, when it is
  * the deck the redirect opens; `false` for a ticket that is spent, expired,
- * forged, for another deck, or of a session that has ended. A ticket of
- * another account, or of another session of the account, starts a new pass.
+ * forged, for another deck or another space, or of a session that has ended. A
+ * ticket of another account, or of another session of the account, starts a new
+ * pass.
  */
 export async function redeemDeckTicket(event: H3Event, raw: string | undefined, slug: string): Promise<boolean> {
   const ticket = await opened<Ticket>(raw, 'ticket')
@@ -80,7 +93,7 @@ export async function redeemDeckTicket(event: H3Event, raw: string | undefined, 
     if (expiry <= now)
       redeemed.delete(nonce)
   }
-  if (!ticket || ticket.slug !== slug || redeemed.has(ticket.nonce))
+  if (!ticket || ticket.slug !== slug || !ofCurrentSpace(ticket) || redeemed.has(ticket.nonce))
     return false
   redeemed.set(ticket.nonce, now + TICKET_TTL_MS)
 
@@ -90,9 +103,9 @@ export async function redeemDeckTicket(event: H3Event, raw: string | undefined, 
     return false
   const { id, login, sessionVersion } = ticket
   const current = await opened<Pass>(getCookie(event, viewPassCookieName()), 'pass')
-  const earlier = current && samePerson(current, ticket) ? current.slugs.filter(s => s !== slug) : []
+  const earlier = current && samePerson(current, ticket) && ofCurrentSpace(current) ? current.slugs.filter(s => s !== slug) : []
   const slugs = [slug, ...earlier].slice(0, PASS_DECKS)
-  setCookie(event, viewPassCookieName(), await sealed({ kind: 'pass', id, login, sessionVersion, slugs }, lifetime), {
+  setCookie(event, viewPassCookieName(), await sealed({ kind: 'pass', space: currentSpace(), id, login, sessionVersion, slugs }, lifetime), {
     httpOnly: true,
     secure: serverConfig().secureCookies,
     sameSite: 'lax',
@@ -105,7 +118,7 @@ export async function redeemDeckTicket(event: H3Event, raw: string | undefined, 
 /** The account of the pass this request carries for this deck, or `null`. */
 export async function viewPassIdentity(event: H3Event, slug: string): Promise<PassIdentity | null> {
   const pass = await opened<Pass>(getCookie(event, viewPassCookieName()), 'pass')
-  if (!pass?.slugs.includes(slug))
+  if (!pass?.slugs.includes(slug) || !ofCurrentSpace(pass))
     return null
   const { id, login, sessionVersion } = pass
   return { id, login, sessionVersion }

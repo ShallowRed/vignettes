@@ -126,6 +126,16 @@ describe('the session version', () => {
     await useAccountStore().endSessions(1)
     const ended = asUser(1, 'alice')
     await expect(hooks.fetch!(ended.session, ended)).rejects.toMatchObject({ statusCode: 401 })
+    // An account of the instance that is not a member of the space.
+    await useAccountStore().upsertOnLogin({ id: 4, login: 'nob' })
+    const outsider = asUser(4, 'nob')
+    await expect(hooks.fetch!(outsider.session, outsider)).resolves.toBeUndefined()
+  })
+
+  it('ends at the logout of an account that is not a member of the space', async () => {
+    await useAccountStore().upsertOnLogin({ id: 4, login: 'nob' })
+    await logout(asUser(4, 'nob', { method: 'POST' }))
+    await expect(getActor(asUser(4, 'nob'))).resolves.toEqual({ role: 'anonymous' })
   })
 
   it('stays open after a GET of the logout, which a link on another site can send', async () => {

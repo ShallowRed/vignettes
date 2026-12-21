@@ -2,7 +2,7 @@ import { GrantBodySchema } from '#shared/access'
 import { assertOwner, folderGrantSlug } from '../../../../../utils/access'
 import { securityLog } from '../../../../../utils/security-log'
 import { useProjectPermissionStore } from '../../../../../utils/sources'
-import { useAccountStore } from '../../../../../utils/users'
+import { assertMember } from '../../../../../utils/users'
 
 /**
  * PUT /api/admin/projects/:slug/permissions/:userId — grant editor/viewer on a
@@ -23,9 +23,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Body must be { role: editor | viewer }' })
   }
 
-  if (await useAccountStore().getAccount(userId) == null) {
-    throw createError({ statusCode: 404, statusMessage: 'Unknown user' })
-  }
+  await assertMember(userId)
 
   await useProjectPermissionStore().set(slug, userId, parsed.data.role, owner.login ?? 'unknown', parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : null)
   securityLog(event, 'grant-change', { folder: slug, account: userId, role: parsed.data.role, until: parsed.data.expiresAt ?? undefined }, owner.login)

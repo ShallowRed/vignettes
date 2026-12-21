@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDeckMeta, usePermissionStore, useProjectPermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
-import { useMemberStore } from '../../layers/studio/server/utils/users'
+import { useAccountStore, useMemberStore } from '../../layers/studio/server/utils/users'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
 // The sharing routes of a deck answer whoever may edit it; the accounts, the
@@ -18,6 +18,9 @@ const { default: setFolderGrant } = await import('../../layers/studio/server/api
 const { default: removeFolderGrant } = await import('../../layers/studio/server/api/admin/projects/[slug]/permissions/[userId].delete')
 const { default: listUsers } = await import('../../layers/studio/server/api/admin/users.get')
 const { default: invite } = await import('../../layers/studio/server/api/admin/users/invite.post')
+const { default: changeRole } = await import('../../layers/studio/server/api/admin/users/[id].patch')
+const { default: removeUser } = await import('../../layers/studio/server/api/admin/users/[id].delete')
+const { default: revokeTokens } = await import('../../layers/studio/server/api/admin/users/[id]/tokens.delete')
 
 const owner = (over: Record<string, unknown> = {}) => asUser(1, 'boss', over)
 const editor = (over: Record<string, unknown> = {}) => asUser(3, 'ed', over)
@@ -166,7 +169,7 @@ describe('changing a grant (PUT /api/admin/decks/:slug/permissions/:userId)', ()
     })
   }
 
-  it('lets the owner grant any account by its id', async () => {
+  it('lets the owner grant any member by its id', async () => {
     await setGrant(owner(onDeck({ params: { slug: 'deck', userId: '13' }, body: { role: 'viewer' } })))
     expect(await usePermissionStore().get('deck', 13)).toBe('viewer')
   })
@@ -305,6 +308,26 @@ describe('the grants of a subfolder', () => {
     await usePermissionStore().set('lost-deck', 10, 'editor', 'boss')
     await expect(listFolderGrants(deckEditor({ params: { slug: 'client' }, query: { deck: 'lost-deck' } }))).rejects.toMatchObject({ statusCode: 403 })
     await expect(listGrants(folderEditor({ params: { slug: 'lost-deck' } }))).rejects.toMatchObject({ statusCode: 404 })
+  })
+})
+
+describe('an account of the instance that is not a member of the space', () => {
+  const stranger = (over: Record<string, unknown> = {}) => owner({ params: { id: '99', slug: 'deck', userId: '99' }, body: { role: 'viewer' }, ...over })
+  beforeEach(() => useAccountStore().upsertOnLogin({ id: 99, login: 'stranger' }))
+
+  it.each([
+    ['PATCH /api/admin/users/:id', () => changeRole(stranger())],
+    ['DELETE /api/admin/users/:id', () => removeUser(stranger())],
+    ['DELETE /api/admin/users/:id/tokens', () => revokeTokens(stranger())],
+    ['PUT /api/admin/decks/:slug/permissions/:userId', () => setGrant(stranger())],
+    ['PUT /api/admin/projects/:slug/permissions/:userId', () => setFolderGrant(stranger({ params: { slug: 'client', userId: '99' } }))],
+  ])('is unknown to the owner of the space on %s (404)', async (_, call) => {
+    await expect(call()).rejects.toMatchObject({ statusCode: 404, message: 'Unknown user' })
+
+    expect((await listUsers(owner())).map(account => account.login)).not.toContain('stranger')
+    expect(await useAccountStore().getAccount(99)).toEqual({ login: 'stranger', sessionVersion: 0 })
+    expect(await usePermissionStore().get('deck', 99)).toBeNull()
+    expect((await useProjectPermissionStore().listForUser(99)).size).toBe(0)
   })
 })
 

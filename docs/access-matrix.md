@@ -2,7 +2,7 @@
 
 Who can open what, and who sees what in the catalog. The pure decision lives in `layers/studio/shared/access/decide.ts` (`decideAccess` for opening, `canList` for discoverability); the HTTP adapter in `layers/studio/server/utils/access.ts`.
 
-The global role of an account, `owner`, `editor` or `viewer`, is the role of its membership in the space (`space_members`), which `server/utils/actor.ts` reads at every request. An account without a membership in the space has the role `anonymous` there, and the matrix treats it as an anonymous visitor ([0041](decisions/0041-an-account-belongs-to-the-instance-and-joins-spaces.md)).
+The global role of an account, `owner`, `editor` or `viewer`, is the role of its membership in the space (`space_members`), which `server/utils/actor.ts` reads at every request. An account without a membership in the space has the role `anonymous` there: the matrix treats it as an anonymous visitor, and the account keeps its session, its personal tokens and its logout ([0041](decisions/0041-an-account-belongs-to-the-instance-and-joins-spaces.md)).
 
 ## Decision tree (one request on a deck)
 
@@ -23,7 +23,7 @@ The global role of an account, `owner`, `editor` or `viewer`, is the role of its
 ## Status semantics
 
 - `public` opens to everyone, listed to everyone except when archived. To keep a deck out of the public catalog, make it private or give it a password ([0030](decisions/0030-every-public-deck-in-the-public-catalog.md)).
-- `semi-private` ("Mot de passe") opens with the deck's password. The cookie lasts 24 h and carries an HMAC signature of the slug, the expiry and the password hash: changing the password invalidates the cookies already issued. Attempts are limited to 10 per 5 min per IP. The hash is scrypt with N=2^14, r=8, p=5, a set of the OWASP Password Storage cheat sheet, and a hash of the former parameters is replaced at the next right password. That replacement ends the `access_<slug>` cookies already issued for the deck, and their holders type the password once more. A hash written in the frontmatter of an unmanaged deck stays until its author replaces it with `pnpm hash-password`. It fails closed: with no hash defined, nobody opens it; the UI blocks saving this state without a password. Never listed to the public (reached by link).
+- `semi-private` ("Mot de passe") opens with the deck's password. The cookie lasts 24 h and carries an HMAC signature of the space, the slug, the expiry and the password hash: changing the password invalidates the cookies already issued. Attempts are limited to 10 per 5 min per IP. The hash is scrypt with N=2^14, r=8, p=5, a set of the OWASP Password Storage cheat sheet, and a hash of the former parameters is replaced at the next right password. That replacement ends the `access_<space>_<slug>` cookies already issued for the deck, and their holders type the password once more. A hash written in the frontmatter of an unmanaged deck stays until its author replaces it with `pnpm hash-password`. It fails closed: with no hash defined, nobody opens it; the UI blocks saving this state without a password. Never listed to the public (reached by link).
 - `private` opens to the privileged roles (global Editor/Owner) and the grant holders. Never listed to the public.
 
 ### Uploaded images

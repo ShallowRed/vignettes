@@ -26,4 +26,16 @@ describe('the API error log', () => {
     expect(error).toHaveBeenCalledWith('[api] POST /api/media 503 The image storage did not accept the file (anonymous from 127.0.0.1)', cause)
     error.mockRestore()
   })
+
+  it('names the space of the request, but the first, once its context has ended', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const refusal = Object.assign(new Error('Forbidden'), { statusCode: 403, statusMessage: 'Forbidden' })
+    for (const space of [1, 2])
+      await errorHook()(refusal, { event: { method: 'GET', path: '/api/projects', context: { space, actor: { role: 'anonymous' } } } })
+    expect(warn.mock.calls.map(([line]) => line)).toEqual([
+      '[api] GET /api/projects 403 Forbidden (anonymous from 127.0.0.1)',
+      '[api] GET /api/projects in space 2 403 Forbidden (anonymous from 127.0.0.1)',
+    ])
+    warn.mockRestore()
+  })
 })

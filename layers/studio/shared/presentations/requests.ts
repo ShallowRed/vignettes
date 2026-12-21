@@ -148,6 +148,8 @@ export interface DeckViewer {
 /** What `GET /api/presentations/:slug?draft` answers to whoever may edit the deck. */
 export interface DeckDraftSource {
   content: string
+  /** The space of the deck, which names its collaborative room. */
+  space: number
   status: PublicationStatus
   title?: string
   from: 'draft' | 'published'
