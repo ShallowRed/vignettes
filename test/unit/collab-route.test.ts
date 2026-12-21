@@ -26,7 +26,7 @@ vi.mock('../../layers/studio/server/utils/access', () => ({
 }))
 vi.mock('../../layers/studio/server/utils/space', async importOriginal => ({
   ...await importOriginal<typeof import('../../layers/studio/server/utils/space')>(),
-  spaceOfRequest: async () => 7,
+  spaceOfUpgrade: async () => 7,
 }))
 vi.mock('../../layers/studio/server/utils/collab', () => ({
   MAX_MESSAGE_BYTES: 1024,

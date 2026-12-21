@@ -90,6 +90,17 @@ describe.each(DRIVERS)('the startup checks ($name)', (driver) => {
 
     await expect(databaseReady()).rejects.toThrow('The database holds 2 spaces, and this version serves a single one.')
   }, driver.timeout)
+
+  it('serves the first space by its name with the space addresses, and refuses a name that no address can hold', async () => {
+    await prepare(driver, dir, [])
+    vi.stubEnv('NUXT_SPACE_ADDRESSES', '1')
+    await expect(databaseReady()).rejects.toThrow('space 1 is named default')
+    await closeDatabase()
+
+    await driver.change(dir, [`UPDATE spaces SET slug = 'atelier'`])
+    await databaseReady()
+    expect(servedSpace()).toBe(1)
+  }, driver.timeout)
 })
 
 describe('the row security of a PostgreSQL database at startup', () => {

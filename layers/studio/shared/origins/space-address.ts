@@ -59,3 +59,33 @@ export function hasSpaceNameForm(name: string): boolean {
 export function isSpaceName(name: string): boolean {
   return hasSpaceNameForm(name) && !RESERVED_SPACE_NAMES.has(name)
 }
+
+/** The address of a page or a route of a space on the studio. */
+export function spacePath(name: string, path: string): string {
+  return `/${name}${path}`
+}
+
+/**
+ * The space a path of the studio names in its first segment, and the path
+ * inside it. A segment that a space can have as its name counts, whether a
+ * space has it or not: the reserved names hold every other first segment.
+ */
+export function splitSpacePath(path: string): { space: string | null, path: string } {
+  const name = /^\/([^/?#]*)/.exec(path)?.[1] ?? ''
+  if (!isSpaceName(name))
+    return { space: null, path }
+  const rest = path.slice(name.length + 1)
+  return { space: name, path: rest.startsWith('/') ? rest : `/${rest}` }
+}
+
+/** The origin that serves the decks of a space: a subdomain of the deck origin of the instance. */
+export function deckOriginOf(name: string, decks: string): string {
+  const { protocol, host } = new URL(decks)
+  return `${protocol}//${name}.${host}`
+}
+
+/** The label a host adds before the host of the deck origin, the name of a space; null for any other host. */
+export function spaceOfHost(host: string, decksHost: string): string | null {
+  const label = host.endsWith(`.${decksHost}`) ? host.slice(0, -decksHost.length - 1) : ''
+  return label && !label.includes('.') ? label : null
+}

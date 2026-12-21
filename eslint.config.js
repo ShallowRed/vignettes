@@ -185,6 +185,9 @@ const REQUEST_HOST = [
 // One Yjs lineage per draft: the server writes a draft through collab.ts, whose
 // store merges each write into the stored draft and refuses another lineage.
 const DRAFT_STORE_MESSAGE = 'Write a draft through useDraftStore() or writeDraftText() of server/utils/collab.ts, which keep its Yjs lineage.'
+// The name of the space in the address of a request: plugins/space-path.ts writes it.
+const SPACE_SLUG_READERS = [SPACE_HOME, 'layers/studio/server/plugins/space-path.ts']
+const SPACE_SLUG = { selector: 'Identifier[name="spaceSlug"]', message: 'The name of the space in the address of a request is read in server/utils/space.ts: use spaceOfRequest(), or the current space.' }
 const DRAFT_STORE = [
   { selector: 'MemberExpression[property.name="drafts"][object.type="CallExpression"][object.callee.name="useStores"]', message: DRAFT_STORE_MESSAGE },
   { selector: 'VariableDeclarator[init.callee.name="useStores"] > ObjectPattern > Property[key.name="drafts"]', message: DRAFT_STORE_MESSAGE },
@@ -406,12 +409,20 @@ export default antfu({
   files: ['layers/studio/server/**'],
   ignores: ['layers/studio/server/utils/deck-origin.ts', 'layers/studio/server/utils/collab.ts'],
   rules: {
+    'no-restricted-syntax': ['error', ...REQUEST_HOST, ...DRAFT_STORE, SPACE_SLUG],
+  },
+}, {
+  files: ['layers/studio/server/utils/deck-origin.ts'],
+  rules: { 'no-restricted-syntax': ['error', ...ANTFU_RESTRICTED_SYNTAX, ...DRAFT_STORE, SPACE_SLUG] },
+}, {
+  files: SPACE_SLUG_READERS,
+  rules: {
     'no-restricted-syntax': ['error', ...REQUEST_HOST, ...DRAFT_STORE],
   },
 }, {
   files: ['layers/studio/server/utils/collab.ts'],
   rules: {
-    'no-restricted-syntax': ['error', ...REQUEST_HOST],
+    'no-restricted-syntax': ['error', ...REQUEST_HOST, SPACE_SLUG],
   },
 }, {
   files: ['packages/core/src/**'],

@@ -135,6 +135,7 @@ describe('tracesSampler', () => {
 
   it('samples the API requests at the rate', () => {
     expect(tracesSampler(context('/api/presentations/private-deck'), 0.1)).toBe(0.1)
+    expect(tracesSampler(context('/atelier/api/presentations/private-deck'), 0.1)).toBe(0.1)
   })
 
   it('leaves out the pages and the requests without a path, whatever their parent decided', () => {
@@ -213,6 +214,13 @@ describe('scrubTransactionEvent', () => {
     })
     expect(Object.keys(event!).sort()).toEqual(['contexts', 'environment', 'event_id', 'platform', 'spans', 'start_timestamp', 'timestamp', 'transaction', 'transaction_info', 'type'])
     expect(leaks(event)).toEqual([])
+  })
+
+  it('leaves out the name of the space', () => {
+    const event = scrubTransactionEvent(transaction('/atelier/api/projects', 'GET', { 'http.route': '/api/projects' }))
+    expect(event?.transaction).toBe('GET /api/projects')
+    expect(JSON.stringify(event)).not.toContain('atelier')
+    expect(scrubTransactionEvent(transaction('/atelier/edit/talk', 'GET'))).toBeNull()
   })
 
   it('keeps the timings of the spans, and the names of the middlewares and of the role read', () => {

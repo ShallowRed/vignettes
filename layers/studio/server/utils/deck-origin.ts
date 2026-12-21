@@ -2,6 +2,7 @@ import type { RequestSide } from '#shared/origins'
 import type { H3Event } from 'h3'
 import { loginHref, safeRedirectPath } from '#shared/access'
 import { isDeckPage } from '#shared/origins'
+import { spaceOfHost } from '#shared/origins/space-address'
 import { serverConfig } from './config'
 
 // The one reader of the host a request reaches: the `Host` header, which the
@@ -32,13 +33,28 @@ export function upgradeOrigin(request: Pick<Request, 'url'>): string {
 
 /**
  * The side of an origin, a request's or an upgrade's. Without both origins, as
- * a development server may run, one origin serves everything.
+ * a development server may run, one origin serves everything. With the space
+ * addresses, each subdomain of the deck origin is a deck origin too.
  */
 export function sideOfOrigin(origin: string): RequestSide {
   const { decks, studio } = serverConfig().origins
   if (!decks || !studio)
     return 'single'
-  return new URL(origin).host === new URL(decks).host ? 'decks' : 'studio'
+  return new URL(origin).host === new URL(decks).host || subdomainOfDecks(origin) !== null ? 'decks' : 'studio'
+}
+
+/** The subdomain of the deck origin that an origin is, with the space addresses; the studio may be one, and is left out. */
+function subdomainOfDecks(origin: string): string | null {
+  const { origins: { decks, studio }, spaceAddresses } = serverConfig()
+  const { host } = new URL(origin)
+  if (!spaceAddresses || !decks || !studio || host === new URL(studio).host)
+    return null
+  return spaceOfHost(host, new URL(decks).host)
+}
+
+/** The name a request gives to a space in its host, on a deck origin. */
+export function deckSpaceName(event: H3Event): string | undefined {
+  return serverConfig().spaceAddresses ? subdomainOfDecks(requestOrigin(event)) ?? undefined : undefined
 }
 
 /** The side of the origin a request reaches. */

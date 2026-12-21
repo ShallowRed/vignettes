@@ -37,6 +37,8 @@ export interface ServerConfig {
   /** The build of a frozen bundle, which serves one deck. */
   bundle: BundleConfig
   origins: Origins
+  /** Whether the addresses name the space: a segment on the studio, a subdomain of the deck origin. */
+  spaceAddresses: boolean
   /** The origins of the telemetry services this instance sends to. */
   telemetryOrigins: string[]
 }
@@ -67,6 +69,11 @@ export function readOrigins(env: Record<string, string | undefined>, bundle: Pic
   if (bundle.enabled)
     return {}
   return { studio: originOf(env.NUXT_STUDIO_URL), decks: originOf(env.NUXT_PUBLIC_DECKS_URL) }
+}
+
+/** A frozen bundle holds one deck and has neither origin: it leaves the setting out. */
+export function readSpaceAddresses(env: Record<string, string | undefined>, bundle: Pick<BundleConfig, 'enabled'>): boolean {
+  return env.NUXT_SPACE_ADDRESSES === '1' && !bundle.enabled
 }
 
 /**
@@ -100,6 +107,7 @@ export function serverConfig(): ServerConfig {
     trustedProxyHops: /^\d+$/.test(env.NUXT_TRUSTED_PROXY_HOPS ?? '') ? Number(env.NUXT_TRUSTED_PROXY_HOPS) : 0,
     bundle,
     origins: readOrigins(env, bundle),
+    spaceAddresses: readSpaceAddresses(env, bundle),
     telemetryOrigins: readTelemetryOrigins(env),
   }
 }
@@ -139,7 +147,7 @@ export function sessionSettings(): SessionSettings {
  * each restart. The deck origin needs the studio origin, where it sends every
  * other route.
  */
-export function productionConfigProblem(config: Pick<ServerConfig, 'database' | 'frozenS3' | 'origins'>): string | undefined {
+export function productionConfigProblem(config: Pick<ServerConfig, 'database' | 'frozenS3' | 'origins' | 'spaceAddresses'>): string | undefined {
   if (config.database.driver === 'postgres' && !isS3BucketConfigured(config.frozenS3))
     return 'NUXT_DATABASE_URL names a PostgreSQL server, and the bucket is not configured: set NUXT_FROZEN_S3_BUCKET, NUXT_FROZEN_S3_ACCESS_KEY_ID and NUXT_FROZEN_S3_SECRET_ACCESS_KEY.'
   const { studio, decks } = config.origins
@@ -147,4 +155,6 @@ export function productionConfigProblem(config: Pick<ServerConfig, 'database' | 
     return 'NUXT_PUBLIC_DECKS_URL and NUXT_STUDIO_URL are addresses, such as https://decks.example.org.'
   if (decks && (!studio || studio === decks))
     return 'NUXT_PUBLIC_DECKS_URL serves the decks apart from the studio: set NUXT_STUDIO_URL to the address of the studio, another origin.'
+  if (config.spaceAddresses && !decks)
+    return 'NUXT_SPACE_ADDRESSES=1 serves the decks of each space from a subdomain: set NUXT_PUBLIC_DECKS_URL and NUXT_STUDIO_URL.'
 }
