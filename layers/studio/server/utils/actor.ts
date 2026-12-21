@@ -30,7 +30,11 @@ interface SessionData {
  */
 const RESEAL_EVERY_MS = 5 * 60 * 1000
 
-/** The resolved actor: session identity + runtime role (database-first). */
+/**
+ * The resolved actor: the identity of its account, and its role in the current
+ * space, read from the database. An account that is not a member of the space
+ * has an identity and the role `anonymous`; without an account, `id` is absent.
+ */
 export interface Actor {
   id?: number
   login?: string
@@ -47,6 +51,15 @@ export function actorLabel(actor: Actor | null | undefined): string {
 }
 
 const ANONYMOUS: Actor = { role: 'anonymous' }
+
+/**
+ * The account whose grants on the decks and the folders of the space this
+ * actor uses: none for an account that is not a member, even when a grant
+ * still names it.
+ */
+export function grantee(actor: Actor): number | undefined {
+  return actor.role === 'anonymous' ? undefined : actor.id
+}
 
 /**
  * The role of an account in the current space, read from its membership:
@@ -72,9 +85,8 @@ async function tokenActor(event: H3Event): Promise<Actor | null> {
  * The actor of a session identity, its role read from the database. `null` for
  * a stale session: its account is removed, or its id names another login, or
  * the account ended its sessions after this one opened (logout, role change).
- * Anonymous for an account that is not a member of the current space, and
- * while the database does not answer, so that a lowered role cannot come back
- * from the env login map or the session; the cookie stays.
+ * `ANONYMOUS` while the database does not answer, so that a lowered role cannot
+ * come back from the env login map or the session; the cookie stays.
  */
 async function resolveActor(user: SessionUser | undefined): Promise<Actor | null> {
   if (!user?.id)
@@ -89,7 +101,7 @@ async function resolveActor(user: SessionUser | undefined): Promise<Actor | null
   }
   if (!account || account.login !== user.login || account.sessionVersion !== (user.sessionVersion ?? 0))
     return null
-  return role === 'anonymous' ? ANONYMOUS : { id: user.id, login: user.login, role }
+  return { id, login: account.login, role }
 }
 
 /** The actor of a request read from its session cookie, which it clears when the session is stale or ended. */

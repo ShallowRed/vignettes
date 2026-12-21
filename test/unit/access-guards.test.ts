@@ -1,12 +1,13 @@
 import process from 'node:process'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { assertCanEditDeck, assertOwner, assertPrivileged, gateDeckAccess, unlockDeck } from '../../layers/studio/server/utils/access'
+import { assertCanCreateInProject, assertCanEditDeck, assertCanShareDeck, assertOwner, assertPrivileged, assertSignedIn, gateDeckAccess, unlockDeck } from '../../layers/studio/server/utils/access'
 import { accessCookieName, mintAccessPass } from '../../layers/studio/server/utils/access-pass'
-import { getActor } from '../../layers/studio/server/utils/actor'
+import { getActor, getAppSession } from '../../layers/studio/server/utils/actor'
+import { listVisiblePresentations, listVisibleProjects } from '../../layers/studio/server/utils/catalog'
 import { hashAccessPassword } from '../../layers/studio/server/utils/password'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
-import { useDeckMeta, usePermissionStore } from '../../layers/studio/server/utils/sources'
-import { useAccountStore } from '../../layers/studio/server/utils/users'
+import { useDeckMeta, usePermissionStore, useProjectPermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
+import { useAccountStore, useMemberStore } from '../../layers/studio/server/utils/users'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 stubH3Globals()
@@ -24,7 +25,40 @@ describe('the role of a session', () => {
 
   it('is anonymous for an account that is not a member of the space', async () => {
     await useAccountStore().upsertOnLogin({ id: 4, login: 'nob' })
-    await expect(getActor(asUser(4, 'nob'))).resolves.toEqual({ role: 'anonymous' })
+    await expect(getActor(asUser(4, 'nob'))).resolves.toEqual({ id: 4, login: 'nob', role: 'anonymous' })
+  })
+
+  it('leaves an account that is not a member of the space signed in', async () => {
+    await useAccountStore().upsertOnLogin({ id: 4, login: 'nob' })
+
+    await expect(getAppSession(asUser(4, 'nob'))).resolves.toEqual({ user: { id: 4, login: 'nob' }, loggedIn: true, role: 'anonymous' })
+    await expect(assertSignedIn(asUser(4, 'nob'))).resolves.toMatchObject({ id: 4, login: 'nob' })
+  })
+})
+
+describe('the grants left to an account that is not a member of the space', () => {
+  const nob = () => asUser(4, 'nob')
+  beforeEach(async () => {
+    await useAccountStore().upsertOnLogin({ id: 4, login: 'nob' })
+    await useProjectStore().create({ title: 'Client' })
+    await useDeckMeta().update('deck', { title: 'Deck', status: 'private', project: 'client' })
+    await usePermissionStore().set('deck', 4, 'editor', 'boss')
+    await useProjectPermissionStore().set('client', 4, 'editor', 'boss')
+  })
+
+  it('open no deck and no folder, and list none', async () => {
+    await expect(gateDeckAccess(nob(), { slug: 'deck', status: 'private' })).rejects.toMatchObject({ statusCode: 401 })
+    await expect(assertCanEditDeck(nob(), 'deck')).rejects.toMatchObject({ statusCode: 401 })
+    await expect(assertCanShareDeck(nob(), 'deck')).rejects.toMatchObject({ statusCode: 401 })
+    await expect(assertCanCreateInProject(nob(), 'client')).rejects.toMatchObject({ statusCode: 401 })
+    await expect(listVisiblePresentations(nob())).resolves.toEqual([])
+    await expect(listVisibleProjects(nob())).resolves.toEqual([])
+  })
+
+  it('open again once it joins the space', async () => {
+    await useMemberStore().join(4, 'viewer')
+    await expect(assertCanEditDeck(nob(), 'deck')).resolves.toMatchObject({ id: 4, role: 'viewer' })
+    await expect(assertCanCreateInProject(nob(), 'client')).resolves.toMatchObject({ id: 4 })
   })
 })
 

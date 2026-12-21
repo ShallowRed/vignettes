@@ -6,7 +6,7 @@ import { canComment, canDeleteCommentMessage, canEditCommentMessage, canReadComm
 import { isFolderPath } from '#shared/projects'
 import { isDeckSlug, parentOf, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
 import { accessCookieName, mintAccessPass, verifyAccessPass } from './access-pass'
-import { getActor, getDeckActor } from './actor'
+import { getActor, getDeckActor, grantee } from './actor'
 import { clientAddress } from './client-address'
 import { serverConfig } from './config'
 import { contentTokenActor } from './content-token'
@@ -67,9 +67,10 @@ export async function gateOptionsOf(slug: string, hints: { lifecycle?: Lifecycle
  * A permission-store failure never grants anything.
  */
 export async function resolveGrant(actor: Actor, slug: string): Promise<DeckGrant | undefined> {
-  if (!actor.id)
+  const account = grantee(actor)
+  if (!account)
     return undefined
-  return await useGrants().get(slug, actor.id).catch(() => undefined) ?? undefined
+  return await useGrants().get(slug, account).catch(() => undefined) ?? undefined
 }
 
 /** The access decision for this request on this deck, before its mapping to HTTP. */
@@ -203,14 +204,15 @@ export async function assertCanShareDeck(event: H3Event, slug: string): Promise<
  * open it (`folderGrantScope`).
  */
 export async function sharingLimitOn(actor: Actor, slug: string): Promise<Date | null> {
-  if (isPrivileged(actor.role) || !actor.id)
+  const account = grantee(actor)
+  if (isPrivileged(actor.role) || !account)
     return sharingLimit(actor.role, [])
   const folder = await folderGrantScope(await useDeckMeta().projectOf(slug))
   const [onDeck, onFolder] = await Promise.all([
     usePermissionStore().listForDeck(slug),
     folder ? useProjectPermissionStore().listForProject(folder) : Promise.resolve([]),
   ])
-  const own = <T extends GrantTerm & { userId: number }>(grants: T[]) => grants.find(grant => grant.userId === actor.id)
+  const own = <T extends GrantTerm & { userId: number }>(grants: T[]) => grants.find(grant => grant.userId === account)
   return sharingLimit(actor.role, [own(onDeck), own(onFolder)])
 }
 
@@ -245,9 +247,10 @@ async function assertNotTrashed(slug: string): Promise<void> {
  */
 export async function assertCanCreateInProject(event: H3Event, project?: string): Promise<Actor> {
   const actor = await getActor(event)
-  const folder = actor.id ? await folderGrantScope(project).catch(() => null) : null
-  const folderGrant = folder && actor.id
-    ? await useProjectPermissionStore().get(folder, actor.id).catch(() => undefined) ?? undefined
+  const account = grantee(actor)
+  const folder = account ? await folderGrantScope(project).catch(() => null) : null
+  const folderGrant = folder && account
+    ? await useProjectPermissionStore().get(folder, account).catch(() => undefined) ?? undefined
     : undefined
   if (!mayEdit(actor.role, folderGrant)) {
     throw createError({

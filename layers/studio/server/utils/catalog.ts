@@ -10,7 +10,7 @@ import { titleSlidePreview, UNGROUPED_PROJECT } from '#shared/presentations'
 import { grantFolderOf } from '#shared/projects'
 import { parentOf } from '@vignettes/core/deck'
 import { deckThemeName, resolveThemeName } from '@vignettes/core/theme'
-import { getActor } from './actor'
+import { getActor, grantee } from './actor'
 import { useDraftStore } from './collab'
 import { useStores } from './db'
 import { deckOutlines, keepOutlines } from './deck-outlines'
@@ -111,7 +111,8 @@ function deckDates(stats: DeckStats | undefined, draftChanged: boolean, unpublis
  */
 export async function listVisiblePresentations(event: H3Event): Promise<PresentationListItem[]> {
   const actor = await getActor(event)
-  const grants = actor.id ? await useGrants().listForUser(actor.id) : new Map()
+  const account = grantee(actor)
+  const grants = account ? await useGrants().listForUser(account) : new Map()
   // Resolving a deck's theme and background needs the tenant themes registered.
   await loadTenantThemes()
 
@@ -192,7 +193,8 @@ export async function listVisibleProjects(event: H3Event): Promise<Project[]> {
 
   // A folder grant applies to the whole folder and its subfolders (creating a
   // deck inside them included); the UI shows the create button from it.
-  const mine = actor.id ? await useProjectPermissionStore().listForUser(actor.id) : new Map()
+  const account = grantee(actor)
+  const mine = account ? await useProjectPermissionStore().listForUser(account) : new Map()
   const live = new Set(projects.map(p => p.slug))
   const populated = new Set<string>()
   for (const p of visible) {

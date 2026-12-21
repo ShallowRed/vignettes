@@ -2,7 +2,7 @@
 
 Who can open what, and who sees what in the catalog. The pure decision lives in `layers/studio/shared/access/decide.ts` (`decideAccess` for opening, `canList` for discoverability); the HTTP adapter in `layers/studio/server/utils/access.ts`.
 
-The global role of an account, `owner`, `editor` or `viewer`, is the role of its membership in the space (`space_members`), which `server/utils/actor.ts` reads at every request. An account without a membership in the space has the role `anonymous` there, and the matrix treats it as an anonymous visitor ([0041](decisions/0041-an-account-belongs-to-the-instance-and-joins-spaces.md)).
+The global role of an account, `owner`, `editor` or `viewer`, is the role of its membership in the space (`space_members`), which `server/utils/actor.ts` reads at every request. An account without a membership in the space has the role `anonymous` there: the matrix treats it as an anonymous visitor, and the account keeps its session, its personal tokens and its logout ([0041](decisions/0041-an-account-belongs-to-the-instance-and-joins-spaces.md)).
 
 ## Decision tree (one request on a deck)
 

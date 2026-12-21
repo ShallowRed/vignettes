@@ -1,8 +1,9 @@
 import { z } from 'zod'
 
 /**
- * Actor roles. `anonymous` models "no session" as a real matrix row; `viewer` is
- * an authenticated user with the same read rights as anonymous (product decision).
+ * Actor roles. `anonymous` models a visitor without a session, and an account
+ * that is not a member of the space, as a real matrix row; `viewer` is a member
+ * with the same read rights as anonymous (product decision).
  */
 export const RoleSchema = z.enum(['owner', 'editor', 'viewer', 'anonymous'])
 export type Role = z.infer<typeof RoleSchema>

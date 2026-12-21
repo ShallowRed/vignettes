@@ -78,7 +78,7 @@ describe('the deck origin', () => {
 })
 
 describe('another address of the instance', () => {
-  it('sends a read to the studio for good, refuses a write, and lets the loopback address through', async () => {
+  it('sends a read to the studio, refuses a write, and lets the loopback address through', async () => {
     const platform = anon({ context: {}, method: 'GET', path: '/edit/secret?slide=2', headers: { host: 'app.platform.example' } })
     await origins(platform)
     expect(platform.redirectedTo).toBe('http://app.example/edit/secret?slide=2')
