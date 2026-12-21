@@ -181,12 +181,12 @@ describe('embedSandbox', () => {
   })
 
   it('keeps the origin of a page the studio serves: a deck, a frozen bundle and its Storybook', () => {
-    for (const src of ['/slides/demo', 'https://studio.example/frozen/talk/_storybook/iframe.html?id=a--b', '/frozen/talk/'])
+    for (const src of ['/slides/demo', 'https://studio.example/frozen/talk/_storybook/iframe.html?id=a--b', '/frozen/talk/', '/frozen/media/index.html', '/images/media/plan.svg', '/slides/media/', '/atelier/slides/demo'])
       expect(embedSandbox(src, origin)).toBe(EMBED_SANDBOX)
   })
 
   it('runs a file an account uploaded in an opaque origin', () => {
-    for (const src of ['/media/x.svg', 'https://studio.example/media/x.html', '/MEDIA/x.svg', '/slides/../media/x.svg', '/%6Dedia/x.svg']) {
+    for (const src of ['/media/x.svg', 'https://studio.example/media/x.html', '/MEDIA/x.svg', '/slides/../media/x.svg', '/%6Dedia/x.svg', '/.//media/x.svg', '/atelier/media/x.svg', 'https://studio.example/atelier/media/x.html', '/Atelier//MEDIA/x.svg', '/atelier%2Fmedia/x.svg']) {
       const tokens = embedSandbox(src, origin).split(' ')
       expect(tokens, src).toContain('allow-scripts')
       expect(tokens, src).not.toContain('allow-same-origin')

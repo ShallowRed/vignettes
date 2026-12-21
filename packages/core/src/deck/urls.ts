@@ -84,7 +84,8 @@ export const SITE_PATH_PREFIXES: readonly string[] = [...DECK_ASSET_PREFIXES, 't
 
 /**
  * Whether `src`, read from a page of `origin`, is a file an account uploaded on
- * that site. An address that does not parse counts as one.
+ * that site, whose path may start with the name of a space: `/media/x.svg` or
+ * `/atelier/media/x.svg`. An address that does not parse counts as one.
  */
 export function isUploadedFile(src: string, origin: string): boolean {
   try {
@@ -92,8 +93,10 @@ export function isUploadedFile(src: string, origin: string): boolean {
     if (url.origin !== new URL(origin).origin)
       return false
     // A server may decode the path before it routes it.
-    const path = decodeURIComponent(url.pathname).toLowerCase()
-    return UPLOADED_FILE_PATHS.some(prefix => path.startsWith(prefix))
+    const path = decodeURIComponent(url.pathname).toLowerCase().replace(/\/{2,}/g, '/')
+    const [, first = ''] = path.split('/')
+    const inSpace = SITE_PATH_PREFIXES.includes(first) ? '' : path.slice(first.length + 1)
+    return UPLOADED_FILE_PATHS.some(prefix => path.startsWith(prefix) || (inSpace.startsWith(prefix) && inSpace !== prefix))
   }
   catch {
     return true
