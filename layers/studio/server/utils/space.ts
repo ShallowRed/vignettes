@@ -73,10 +73,11 @@ async function spaceNamed(name: string): Promise<Space | null> {
   return isSpaceName(name) ? await useInstanceStores().spaces.byName(name) : null
 }
 
-/** The space a request reaches, and its current name when the address of the request names it. */
+/** The space a request reaches, and when its address names it, its current name and the name the address writes. */
 export interface RequestSpace {
   id: number
   name: string | null
+  written: string | null
 }
 
 /**
@@ -89,11 +90,17 @@ export async function spaceOfRequest(event: H3Event): Promise<RequestSpace> {
   await databaseReady()
   const name = deckSpaceName(event) ?? event.context.spaceSlug as string | undefined
   if (name === undefined)
-    return { id: servedSpace(), name: null }
+    return { id: servedSpace(), name: null, written: null }
   const space = await spaceNamed(name)
   if (!space)
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
-  return { id: space.id, name: space.slug }
+  return { id: space.id, name: space.slug, written: name }
+}
+
+/** The current name of the first space, where an address without a name leads. */
+export async function firstSpaceName(): Promise<string> {
+  const spaces = await useInstanceStores().spaces.list()
+  return spaces.find(space => space.id === FIRST_SPACE)!.slug
 }
 
 /**

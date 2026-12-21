@@ -30,10 +30,10 @@ function addressPage(event: H3Event, name: string): void {
  * names, and this one comes first: the next ones read the database.
  */
 export default defineEventHandler(async (event) => {
-  const { id, name } = await spaceOfRequest(event)
-  event.context.space = id
-  // The page reads it through `useSpaceAddress`.
-  event.context.spaceName = name
-  if (name)
-    addressPage(event, name)
+  const space = await spaceOfRequest(event)
+  event.context.space = space.id
+  // `01.origins.ts` reads it, and the page through `useSpaceAddress`.
+  event.context.requestSpace = space
+  if (space.name)
+    addressPage(event, space.name)
 })

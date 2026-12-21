@@ -1,11 +1,14 @@
 import type { H3Event } from 'h3'
-import { isDeckPage, routeSide } from '#shared/origins'
+import type { RequestSpace } from '../utils/space'
+import { isDeckPage, pageOwner, routeOwner, routeSide } from '#shared/origins'
+import { deckOriginOf, spacePath } from '#shared/origins/space-address'
 import { decideDeckAccess, gateOptionsOf } from '../utils/access'
 import { getActor, sessionEndsAt } from '../utils/actor'
 import { serverConfig } from '../utils/config'
 import { requestOrigin, requestSide } from '../utils/deck-origin'
 import { mintDeckTicket } from '../utils/deck-pass'
 import { deckOfPagePath } from '../utils/sources'
+import { firstSpaceName } from '../utils/space'
 import { useAccountStore } from '../utils/users'
 
 const READ = new Set(['GET', 'HEAD'])
@@ -28,6 +31,8 @@ export default defineEventHandler(async (event) => {
   event.context.originSide = side
   if (side === 'single')
     return
+  if (serverConfig().spaceAddresses)
+    return await redirectInSpaces(event)
   const { studio, decks } = serverConfig().origins
   const { host, hostname } = new URL(requestOrigin(event))
   if (side === 'studio' && studio && host !== new URL(studio).host && !LOOPBACK.has(hostname)) {
@@ -52,6 +57,52 @@ export default defineEventHandler(async (event) => {
     ? `${decks}/deck-pass?${new URLSearchParams({ ticket, to: event.path })}`
     : `${decks}${event.path}`, 302)
 })
+
+/**
+ * The same routing with the space addresses (`docs/architecture.md`,
+ * « Spaces »), each address naming its space: an address without a name leads
+ * to the first space, and an earlier name of a space leads to its current one.
+ * A route of a space keeps its name when it moves to the other origin. A page moves to the address that names its space, and the
+ * other routes answer in place, so that a tab opened before a change keeps
+ * saving.
+ */
+async function redirectInSpaces(event: H3Event) {
+  const { studio, decks } = serverConfig().origins as { studio: string, decks: string }
+  const { name, written } = event.context.requestSpace as RequestSpace
+  const { hostname } = new URL(requestOrigin(event))
+  const read = READ.has(event.method)
+  const path = event.path
+  const page = read ? pageOwner(path) : undefined
+  // Whether the address names the space by its current name.
+  const current = written !== null && written === name
+  if (requestSide(event) === 'decks') {
+    if (routeSide(event.method, path) === 'studio') {
+      if (!read)
+        throw createError({ statusCode: 404, statusMessage: 'Not found' })
+      return sendRedirect(event, `${studio}${name && routeOwner(path) === 'space' ? spacePath(name, path) : path}`, 302)
+    }
+    if (read && isDeckPage(path) && !current)
+      return sendRedirect(event, `${deckOriginOf(name ?? await firstSpaceName(), decks)}${path}`, 302)
+    return
+  }
+  if (new URL(requestOrigin(event)).host !== new URL(studio).host) {
+    // A health check reads the page it asks for.
+    if (LOOPBACK.has(hostname))
+      return
+    if (!read)
+      throw createError({ statusCode: 404, statusMessage: `Not found: this instance answers on ${studio}` })
+    return sendRedirect(event, `${studio}${written ? spacePath(written, path) : path}`, 302)
+  }
+  if (read && isDeckPage(path)) {
+    const ticket = await ticketFor(event)
+    const origin = deckOriginOf(name ?? await firstSpaceName(), decks)
+    return sendRedirect(event, ticket ? `${origin}/deck-pass?${new URLSearchParams({ ticket, to: path })}` : `${origin}${path}`, 302)
+  }
+  if (page === 'instance' && written)
+    return sendRedirect(event, path, 302)
+  if (page === 'space' && !current)
+    return sendRedirect(event, spacePath(name ?? await firstSpaceName(), path), 302)
+}
 
 /**
  * A ticket for the deck of this page, when the request is a navigation the

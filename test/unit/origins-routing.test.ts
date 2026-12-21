@@ -1,8 +1,9 @@
 import process from 'node:process'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useInstanceStores } from '../../layers/studio/server/utils/db'
 import { viewPassIdentity } from '../../layers/studio/server/utils/deck-pass'
 import { deckOfPagePath, useDbContent, useDeckMeta, usePermissionStore } from '../../layers/studio/server/utils/sources'
-import { nitroRoutes, samplePath } from './helpers/nitro-routes'
+import { nitroRoutes, pageRoutes, samplePath } from './helpers/nitro-routes'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 // The studio sends a deck page to the deck origin, with a ticket for a person
@@ -36,6 +37,109 @@ beforeEach(async () => {
 afterAll(() => {
   delete process.env.NUXT_PUBLIC_DECKS_URL
   delete process.env.NUXT_STUDIO_URL
+})
+
+describe('the addresses of the spaces', () => {
+  // The space each request reaches, as `00.space.ts` gives it: the first space
+  // without a name, the second space under its current name or an earlier one.
+  const FIRST = { id: 1, name: null, written: null }
+  const CURRENT = { id: 2, name: 'atelier', written: 'atelier' }
+  const EARLIER = { id: 2, name: 'atelier', written: 'ancien' }
+  async function redirect(host: string, path: string, requestSpace: object, method = 'GET') {
+    const event = anon({ context: { requestSpace }, method, path, headers: { host } })
+    await origins(event)
+    return event.redirectedTo
+  }
+
+  beforeAll(() => {
+    process.env.NUXT_SPACE_ADDRESSES = '1'
+  })
+  // Each test opens a database of its own.
+  beforeEach(() => useInstanceStores().spaces.rename(1, 'lucaspoulain'))
+  afterAll(() => {
+    delete process.env.NUXT_SPACE_ADDRESSES
+  })
+
+  it('sends a page of a space to the address of its space on the studio', async () => {
+    await expect(redirect('app.example', '/edit/secret?slide=2', FIRST)).resolves.toBe('/lucaspoulain/edit/secret?slide=2')
+    await expect(redirect('app.example', '/', FIRST)).resolves.toBe('/lucaspoulain/')
+    await expect(redirect('app.example', '/projects/divers', EARLIER)).resolves.toBe('/atelier/projects/divers')
+    await expect(redirect('app.example', '/edit/secret', CURRENT)).resolves.toBeUndefined()
+  })
+
+  it('answers the other routes where they are asked, a write included', async () => {
+    for (const [path, method] of [['/api/projects', 'GET'], ['/api/presentations/secret', 'PUT'], ['/media/a.png', 'GET']] as const) {
+      await expect(redirect('app.example', path, FIRST, method), path).resolves.toBeUndefined()
+      await expect(redirect('app.example', path, EARLIER, method), path).resolves.toBeUndefined()
+    }
+  })
+
+  it('sends a page of the instance asked under a space to its address without one', async () => {
+    await expect(redirect('app.example', '/login?redirect=%2Fatelier%2Fslides%2Fsecret', CURRENT)).resolves.toBe('/login?redirect=%2Fatelier%2Fslides%2Fsecret')
+    await expect(redirect('app.example', '/tokens', FIRST)).resolves.toBeUndefined()
+  })
+
+  it('sends a deck page of the studio to the subdomain of its space', async () => {
+    await expect(redirect('app.example', '/slides/secret', CURRENT)).resolves.toBe('http://atelier.decks.example/slides/secret')
+    await expect(redirect('app.example', '/slides/secret', EARLIER)).resolves.toBe('http://atelier.decks.example/slides/secret')
+    await expect(redirect('app.example', '/p/talk', FIRST)).resolves.toBe('http://lucaspoulain.decks.example/p/talk')
+  })
+
+  it('sends a page of the studio asked on a deck origin to the studio, in the space of the host', async () => {
+    await expect(redirect('atelier.decks.example', '/edit/secret', CURRENT)).resolves.toBe('http://app.example/atelier/edit/secret')
+    await expect(redirect('atelier.decks.example', '/login?redirect=x', CURRENT)).resolves.toBe('http://app.example/login?redirect=x')
+    await expect(redirect('decks.example', '/', FIRST)).resolves.toBe('http://app.example/')
+    await expect(redirect('atelier.decks.example', '/api/projects', CURRENT, 'POST')).rejects.toMatchObject({ statusCode: 404 })
+  })
+
+  it('sends a deck page to the subdomain of the current name of its space, and answers the other deck routes', async () => {
+    await expect(redirect('decks.example', '/slides/secret', FIRST)).resolves.toBe('http://lucaspoulain.decks.example/slides/secret')
+    await expect(redirect('ancien.decks.example', '/slides/secret#/2', EARLIER)).resolves.toBe('http://atelier.decks.example/slides/secret#/2')
+    await expect(redirect('atelier.decks.example', '/slides/secret', CURRENT)).resolves.toBeUndefined()
+    for (const path of ['/api/presentations/secret', '/_og/d/x.png', '/deck-pass?ticket=t']) {
+      await expect(redirect('decks.example', path, FIRST), path).resolves.toBeUndefined()
+      await expect(redirect('ancien.decks.example', path, EARLIER), path).resolves.toBeUndefined()
+    }
+  })
+
+  it('answers every address of the first space as before, or sends it to the same route in the first space', async () => {
+    const FIRST_NAMED = { id: 1, name: 'lucaspoulain', written: 'lucaspoulain' }
+    // An answer as an address on the origin the request was made to, or 404.
+    async function outcome(host: string, method: string, path: string, requestSpace: object) {
+      const event = anon({ context: { requestSpace }, method, path, headers: { host } })
+      try {
+        await origins(event)
+      }
+      catch (error) {
+        return `${(error as { statusCode: number }).statusCode}`
+      }
+      return new URL(event.redirectedTo ?? path, `http://${host}`).href
+    }
+    // The same address without the name of the first space.
+    const unnamed = (address: string) => address
+      .replace('//lucaspoulain.decks.example', '//decks.example')
+      .replace(/^(http:\/\/[^/]+)\/lucaspoulain(?=[/?#]|$)/, (_, origin) => `${origin}`)
+      .replace(/^(http:\/\/[^/]+)(?=[?#]|$)/, '$1/')
+    const routes = [...nitroRoutes(), ...pageRoutes()].map(route => route.split(' ') as [string, string])
+    const changed: string[] = []
+    for (const [method, pattern] of routes) {
+      const path = samplePath(pattern)
+      for (const [host, before, requestSpace] of [['app.example', 'app.example', FIRST], ['decks.example', 'decks.example', FIRST], ['lucaspoulain.decks.example', 'decks.example', FIRST_NAMED]] as const) {
+        delete process.env.NUXT_SPACE_ADDRESSES
+        const earlier = await outcome(before, method, path, FIRST)
+        process.env.NUXT_SPACE_ADDRESSES = '1'
+        const now = unnamed(await outcome(host, method, path, requestSpace))
+        if (now !== earlier && now !== unnamed(`http://${before}${path}`))
+          changed.push(`${method} ${pattern} on ${host}: ${earlier} → ${now}`)
+      }
+    }
+    expect(changed).toEqual([])
+  })
+
+  it('sends another host to the studio, in the space of the address, and lets a health check read its page', async () => {
+    await expect(redirect('other.example', '/edit/secret', CURRENT)).resolves.toBe('http://app.example/atelier/edit/secret')
+    await expect(redirect('127.0.0.1:3000', '/', FIRST)).resolves.toBeUndefined()
+  })
 })
 
 describe('the deck origin', () => {

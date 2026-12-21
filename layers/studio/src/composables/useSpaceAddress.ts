@@ -14,7 +14,7 @@ const SPACE_FILE = /^\/(?:media|images)\/./
  * addresses gives none: each address is then the path.
  */
 export function useSpaceAddress() {
-  const space = useState<string | null>('space-name', () => (import.meta.server ? useRequestEvent()?.context.spaceName : undefined) ?? null)
+  const space = useState<string | null>('space-name', () => (import.meta.server ? useRequestEvent()?.context.requestSpace?.name : undefined) ?? null)
   const originSide = useOriginSide()
 
   /** The address of a page of the space on the studio. */
