@@ -14,7 +14,7 @@ import { parseArgs } from 'node:util'
 import { describeDatabase } from '../layers/studio/server/db/config.ts'
 import { firstSpace, openDatabaseFile } from '../layers/studio/server/db/open.ts'
 import { ProviderHandleSchema } from '../layers/studio/shared/access/handles.ts'
-import { isSpaceName } from '../layers/studio/shared/origins/space-address.ts'
+import { isSpaceName, studioLabel } from '../layers/studio/shared/origins/space-address.ts'
 import { scriptDatabaseConfig } from './lib/database.ts'
 
 function refuse(reason: string): never {
@@ -29,6 +29,8 @@ if (!slug || !values.title || !identity.success)
   refuse('Usage : node scripts/space-create.ts <nom> --title="<titre>" --owner=<github:identifiant|google:adresse>')
 if (!isSpaceName(slug))
   refuse(`${slug} : un nom d'espace s'écrit en minuscules, chiffres et tirets, et n'est pas réservé à l'instance.`)
+if (slug === studioLabel(process.env.NUXT_STUDIO_URL, process.env.NUXT_PUBLIC_DECKS_URL))
+  refuse(`${slug} : le studio porte ce nom sous le domaine des decks.`)
 // Without the setting, the server refuses to start on a database of several spaces.
 if (process.env.NUXT_SPACE_ADDRESSES !== '1')
   refuse('NUXT_SPACE_ADDRESSES=1 manque : sans ce réglage, le serveur refuse de démarrer sur une base de plusieurs espaces.')
@@ -39,14 +41,16 @@ if (config.driver === 'sqlite')
 const database = await openDatabaseFile(config, { readonly: false })
 try {
   const { accounts, spaces } = database.instance
-  if (await spaces.byName(slug))
+  // A run stopped between the space and its owner left a space without an owner, which this run completes.
+  const earlier = await spaces.byName(slug)
+  if (earlier && (earlier.slug !== slug || (await database.inSpace(earlier.id).members.list()).some(member => member.role === 'owner')))
     throw new Error(`Un espace porte ou a porté le nom ${slug}.`)
   if (!(await firstSpace(database).members.list()).some(member => member.role === 'owner'))
     throw new Error('Le premier espace n\'a pas de propriétaire : se connecter une première fois au studio.')
   const owner = await accounts.invite(identity.data)
-  const space = await spaces.create({ slug, name: values.title })
+  const space = earlier ?? await spaces.create({ slug, name: values.title })
   await database.inSpace(space.id).members.setRole(owner.id, 'owner')
-  console.log(`espace ${space.id} « ${space.name} » créé sous le nom ${space.slug} dans ${describeDatabase(config)}, propriétaire ${owner.login}${owner.invited ? ' (invité, première connexion attendue)' : ''}`)
+  console.log(`espace ${space.id} « ${space.name} » ${earlier ? 'complété' : 'créé'} sous le nom ${space.slug} dans ${describeDatabase(config)}, propriétaire ${owner.login}${owner.invited ? ' (invité, première connexion attendue)' : ''}`)
 }
 finally {
   await database.close()

@@ -7,12 +7,17 @@
 import process from 'node:process'
 import { describeDatabase } from '../layers/studio/server/db/config.ts'
 import { openDatabaseFile } from '../layers/studio/server/db/open.ts'
-import { isSpaceName } from '../layers/studio/shared/origins/space-address.ts'
+import { isSpaceName, studioLabel } from '../layers/studio/shared/origins/space-address.ts'
 import { scriptDatabaseConfig } from './lib/database.ts'
 
 const [from, to] = process.argv.slice(2)
 if (!from || !to) {
   console.error('Usage : node scripts/space-rename.ts <nom> <nouveau nom>')
+  process.exit(2)
+}
+
+if (to === studioLabel(process.env.NUXT_STUDIO_URL, process.env.NUXT_PUBLIC_DECKS_URL)) {
+  console.error(`${to} : le studio porte ce nom sous le domaine des decks.`)
   process.exit(2)
 }
 

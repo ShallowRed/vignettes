@@ -89,3 +89,11 @@ export function spaceOfHost(host: string, decksHost: string): string | null {
   const label = host.endsWith(`.${decksHost}`) ? host.slice(0, -decksHost.length - 1) : ''
   return label && !label.includes('.') ? label : null
 }
+
+/**
+ * The name no space takes on an instance whose studio is a subdomain of its
+ * deck origin: the deck origin of that space would be the studio.
+ */
+export function studioLabel(studio: string | null | undefined, decks: string | null | undefined): string | null {
+  return studio && decks ? spaceOfHost(new URL(studio).host, new URL(decks).host) : null
+}

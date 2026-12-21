@@ -447,7 +447,7 @@ export default antfu({
   files: ['layers/studio/src/**/*.vue'],
   ignores: ['layers/studio/src/pages/login.vue'],
   rules: {
-    'vue/no-restricted-syntax': ['error', ...EXTERNAL_LINKS],
+    'vue/no-restricted-syntax': ['error', 'DebuggerStatement', 'LabeledStatement', 'WithStatement', ...EXTERNAL_LINKS],
   },
 }, {
   files: ['layers/studio/server/utils/collab.ts'],

@@ -101,6 +101,14 @@ describe.each(DRIVERS)('the startup checks ($name)', (driver) => {
     await databaseReady()
     expect(servedSpace()).toBe(1)
   }, driver.timeout)
+
+  it('refuses a space that has had the name of a studio under the deck domain', async () => {
+    await prepare(driver, dir, [`UPDATE spaces SET slug = 'atelier'`, `INSERT INTO space_names (name, space_id, created_at) SELECT 'studio', space_id, created_at FROM space_names`])
+    vi.stubEnv('NUXT_SPACE_ADDRESSES', '1')
+    vi.stubEnv('NUXT_STUDIO_URL', 'http://studio.decks.example')
+    vi.stubEnv('NUXT_PUBLIC_DECKS_URL', 'http://decks.example')
+    await expect(databaseReady()).rejects.toThrow('a space has had the name studio')
+  }, driver.timeout)
 })
 
 describe('the row security of a PostgreSQL database at startup', () => {

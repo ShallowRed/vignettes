@@ -1,9 +1,6 @@
 import { loginHref } from '#shared/access'
+import { routeOwner } from '#shared/origins/routes'
 import { spacePath } from '#shared/origins/space-address'
-
-// The files of a deck that belong to its space; the other files a deck names are
-// those of the instance.
-const SPACE_FILE = /^\/(?:media|images)\/./
 
 /**
  * The addresses that name the space of the page where the base of the router
@@ -50,7 +47,7 @@ export function useSpaceAddress() {
   function deckFileAddress(src: string): string | undefined {
     if (!src.startsWith('/') || src.startsWith('//'))
       return undefined
-    return SPACE_FILE.test(src) ? studioAddress(src) : src
+    return routeOwner(src) === 'space' ? studioAddress(src) : src
   }
 
   return { space, pageAddress, loginAddress, collabAddress, deckFileAddress }

@@ -129,7 +129,7 @@ describe('the addresses of the spaces', () => {
         const earlier = await outcome(before, method, path, FIRST)
         process.env.NUXT_SPACE_ADDRESSES = '1'
         const now = unnamed(await outcome(host, method, path, requestSpace))
-        if (now !== earlier && now !== unnamed(`http://${before}${path}`))
+        if (now !== earlier)
           changed.push(`${method} ${pattern} on ${host}: ${earlier} → ${now}`)
       }
     }
