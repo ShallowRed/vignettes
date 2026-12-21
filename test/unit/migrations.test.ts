@@ -10,7 +10,7 @@ import { migrate as migrateSqliteFolder } from 'drizzle-orm/better-sqlite3/migra
 import { drizzle } from 'drizzle-orm/pglite'
 import { migrate as migratePgliteFolder } from 'drizzle-orm/pglite/migrator'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { openPglite, MIGRATIONS_DIR as POSTGRES_MIGRATIONS, postgresInstanceStores } from '../../layers/studio/server/db/postgres/index'
+import { openPglite, MIGRATIONS_DIR as POSTGRES_MIGRATIONS, postgresInstanceStores, SPACE_TABLES } from '../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../layers/studio/server/db/postgres/schema'
 import { createSqliteInstanceStores, migrateSqlite, openSqlite, MIGRATIONS_DIR as REPOSITORY_MIGRATIONS, sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
 import { freshSqlite, PGLITE_TIMEOUT } from './helpers/adapters'
@@ -80,6 +80,35 @@ function migrationsBefore(folder: string, tag: string): string {
   return dir
 }
 
+/**
+ * Runs `work` as the version of the repository whose migrations stop before
+ * `tag`: the adapters read their folder from the working directory.
+ */
+async function atVersionBefore(folder: string, tag: string, work: () => void | Promise<void>): Promise<void> {
+  const root = mkdtempSync(join(tmpdir(), 'slides-checkout-'))
+  const before = migrationsBefore(join(process.cwd(), folder), tag)
+  cpSync(before, join(root, folder), { recursive: true })
+  rmSync(before, { recursive: true })
+  const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root)
+  try {
+    await work()
+  }
+  finally {
+    cwd.mockRestore()
+    rmSync(root, { recursive: true })
+  }
+}
+
+/** The migrations that need the one before them deployed alone (`MIGRATION_STEPS`). */
+const SQLITE_ISOLATION = '0024_space_isolation'
+const POSTGRES_ISOLATION = '0006_space_isolation'
+
+/** Starts a server of the version that adds the spaces on `db`, then one of this version. */
+async function migrateSqliteInTwoStarts(db: ReturnType<typeof openSqlite>): Promise<void> {
+  await atVersionBefore(REPOSITORY_MIGRATIONS, SQLITE_ISOLATION, () => migrateSqlite(db))
+  migrateSqlite(db)
+}
+
 describe('the account ids on a populated database', () => {
   const carol = { provider: 'google' as const, providerId: 'sub-carol', login: 'carol@example.com' }
 
@@ -96,7 +125,7 @@ describe('the account ids on a populated database', () => {
     db.$client.exec(`INSERT INTO deck_permissions (deck_slug, user_id, role, granted_by, created_at) VALUES ('deck', 202, 'editor', 'alice', 0)`)
 
     // The rebuild drops `users` while `deck_permissions` names it.
-    migrateSqlite(db)
+    await migrateSqliteInTwoStarts(db)
     const stores = sqliteStoresInSpace(db, 1)
     const { accounts } = createSqliteInstanceStores(db)
 
@@ -295,7 +324,7 @@ const ACCOUNT_WRITES_BEFORE_SPACES = {
   removeDave: `DELETE FROM users WHERE id = 404`,
 }
 
-describe('the migration that adds the spaces, on SQLite', () => {
+describe('the migrations of the spaces, on SQLite', () => {
   const tag = '0023_spaces'
   let dir: string
 
@@ -334,13 +363,20 @@ describe('the migration that adds the spaces, on SQLite', () => {
     return db
   }
 
-  it('keeps every row in space 1 with its content, and every column, key and index', async () => {
+  /** The same database, once a server of the version that adds the spaces has started on it. */
+  async function databaseWithSpaces() {
+    const db = databaseBeforeSpaces()
+    await atVersionBefore(REPOSITORY_MIGRATIONS, SQLITE_ISOLATION, () => migrateSqlite(db))
+    return db
+  }
+
+  it('add them, keeping every row in space 1 with its content, and every column, key and index', async () => {
     const db = databaseBeforeSpaces()
     const columns = Object.fromEntries(TABLES_BEFORE_SPACES.map(table => [table, (db.$client.pragma(`table_info(${table})`) as { name: string }[]).map(column => `"${column.name}"`).join(', ')]))
     const rows = Object.fromEntries(TABLES_BEFORE_SPACES.map(table => [table, rowsOf(db, table)]))
     const before = structure(db)
 
-    migrateSqlite(db)
+    await atVersionBefore(REPOSITORY_MIGRATIONS, SQLITE_ISOLATION, () => migrateSqlite(db))
 
     expect(existsSync(join(dir, 'slides.db.migration-trial'))).toBe(false)
     expect(structure(db)).toEqual(expect.arrayContaining(before))
@@ -358,9 +394,8 @@ describe('the migration that adds the spaces, on SQLite', () => {
     db.$client.close()
   })
 
-  it('copies a role written in users into the membership of space 1, and back, and removes it with the account', () => {
-    const db = databaseBeforeSpaces()
-    migrateSqlite(db)
+  it('copy a role written in users into the membership of space 1, and back, and remove it with the account, until the isolation', async () => {
+    const db = await databaseWithSpaces()
     const role = () => db.$client.prepare('select role from users where id = 404').get()
     const membership = () => db.$client.prepare('select space_id, role from space_members where user_id = 404').all()
 
@@ -379,15 +414,50 @@ describe('the migration that adds the spaces, on SQLite', () => {
     db.$client.close()
   })
 
-  it('refuses a second space', () => {
-    const db = databaseBeforeSpaces()
+  it('isolate them, keeping every row and every id given, without the role of the accounts', async () => {
+    const db = await databaseWithSpaces()
+    // Ids given to rows since removed.
+    db.$client.exec(`UPDATE sqlite_sequence SET seq = seq + 40 WHERE name <> 'spaces'`)
+    const tables = [...TABLES_BEFORE_SPACES, 'spaces', 'space_members']
+    const columns = Object.fromEntries(tables.map(table => [table, (db.$client.pragma(`table_info(${table})`) as { name: string }[]).filter(column => table !== 'users' || column.name !== 'role').map(column => `"${column.name}"`).join(', ')]))
+    const rows = Object.fromEntries(tables.map(table => [table, rowsOf(db, table, columns[table])]))
+    const sequences = () => db.$client.prepare('select name, seq from sqlite_sequence order by name').all()
+    const given = sequences()
+
+    migrateSqlite(db)
+
+    for (const table of tables)
+      expect(rowsOf(db, table, columns[table]), table).toEqual(rows[table])
+    expect(sequences()).toEqual(given)
+    expect((db.$client.pragma('table_info(users)') as { name: string }[]).map(column => column.name)).not.toContain('role')
+    expect(db.$client.prepare(`select name from sqlite_master where type = 'trigger'`).all()).toEqual([{ name: 'spaces_single_row' }])
+    await expectReadableInSpace(sqliteStoresInSpace(db, 1), createSqliteInstanceStores(db))
+    db.$client.close()
+  })
+
+  it('leave no key between two tables of a space without the space', async () => {
+    const db = await databaseWithSpaces()
+    migrateSqlite(db)
+    for (const table of SPACE_TABLES) {
+      const unique = (db.$client.pragma(`index_list(${table})`) as { name: string, unique: number }[]).filter(index => index.unique).map(index => (db.$client.pragma(`index_info(${index.name})`) as { name: string }[]).map(column => column.name))
+      const references = Object.values(Object.groupBy(db.$client.pragma(`foreign_key_list(${table})`) as { id: number, table: string, from: string }[], key => key.id))
+        .filter(keys => SPACE_TABLES.includes(keys![0]!.table))
+        .map(keys => keys!.map(key => key.from))
+      for (const columns of [...unique, ...references])
+        expect(columns, table).toContain('space_id')
+    }
+    db.$client.close()
+  })
+
+  it('refuse a second space', async () => {
+    const db = await databaseWithSpaces()
     migrateSqlite(db)
     expect(() => db.$client.exec(`INSERT INTO spaces (slug, name) VALUES ('other', 'Other')`)).toThrow('A SQLite database holds a single space')
     db.$client.close()
   })
 })
 
-describe('the migration that adds the spaces, on PostgreSQL', () => {
+describe('the migrations of the spaces, on PostgreSQL', () => {
   const tag = '0005_spaces'
   const folder = join(process.cwd(), POSTGRES_MIGRATIONS)
   let connection: Awaited<ReturnType<typeof openPglite>>
@@ -416,12 +486,15 @@ describe('the migration that adds the spaces, on PostgreSQL', () => {
     ]
   }
 
-  it('keeps every row in space 1 with its content, and every column, key and index', async () => {
+  /** Starts a server of the version that adds the spaces. */
+  const addSpaces = () => atVersionBefore(POSTGRES_MIGRATIONS, POSTGRES_ISOLATION, () => connection.migrate())
+
+  it('add them, keeping every row in space 1 with its content, and every column, key and index', async () => {
     const columns = Object.fromEntries(await Promise.all(TABLES_BEFORE_SPACES.map(async table => [table, (await rowsOf<{ name: string }>(`select column_name as name from information_schema.columns where table_schema = 'public' and table_name = '${table}' order by ordinal_position`)).map(column => `"${column.name}"`).join(', ')])))
     const rows = Object.fromEntries(await Promise.all(TABLES_BEFORE_SPACES.map(async table => [table, await rowsOf(`select ${columns[table]} from ${table} order by 1, 2`)])))
     const before = await structure()
 
-    await connection.migrate()
+    await addSpaces()
 
     expect(await structure()).toEqual(expect.arrayContaining(before))
     for (const table of TABLES_BEFORE_SPACES)
@@ -438,8 +511,44 @@ describe('the migration that adds the spaces, on PostgreSQL', () => {
     await expectReadableInSpace(connection.inSpace(1), connection.instance)
   }, PGLITE_TIMEOUT)
 
-  it('copies a role written in users into the membership of space 1, and back, and removes it with the account', async () => {
+  it('isolate them, keeping every row, without the role of the accounts', async () => {
+    await addSpaces()
+    const tables = [...TABLES_BEFORE_SPACES, 'spaces', 'space_members']
+    const columns = Object.fromEntries(await Promise.all(tables.map(async table => [table, (await rowsOf<{ name: string }>(`select column_name as name from information_schema.columns where table_schema = 'public' and table_name = '${table}' order by ordinal_position`)).filter(column => table !== 'users' || column.name !== 'role').map(column => `"${column.name}"`).join(', ')])))
+    const contents = async () => Object.fromEntries(await Promise.all(tables.map(async table => [table, await rowsOf(`select ${columns[table]} from ${table} order by 1, 2`)])))
+    const rows = await contents()
+
     await connection.migrate()
+
+    // The setting stays for the session, whose transactions then see space 1.
+    await rowsOf(`select set_config('vignettes.space', '1', false)`)
+    expect(await contents()).toEqual(rows)
+    expect(await rowsOf(`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name = 'role'`)).toEqual([])
+    expect(await rowsOf(`select tgname from pg_trigger where not tgisinternal`)).toEqual([])
+    expect(await rowsOf(`select proname from pg_proc where pronamespace = 'public'::regnamespace`)).toEqual([])
+    await expectReadableInSpace(connection.inSpace(1), connection.instance)
+  }, PGLITE_TIMEOUT)
+
+  it('leave no key between two tables of a space without the space', async () => {
+    await addSpaces()
+    await connection.migrate()
+    const names = SPACE_TABLES.map(table => `'${table}'`).join(', ')
+    const column = `array(select attname::text from unnest(key) as number join pg_attribute on attrelid = owner and attnum = number)`
+    const keys = await rowsOf<{ name: string, columns: string[] }>(`
+      select name, ${column} as columns from (
+        select conname::text as name, conrelid as owner, conkey as key from pg_constraint
+          where contype = 'f' and conrelid::regclass::text in (${names}) and confrelid::regclass::text in (${names})
+        union all
+        select indexrelid::regclass::text, indrelid, indkey::int2[] from pg_index
+          where indisunique and indrelid::regclass::text in (${names})
+      ) as keys`)
+    // The id of a row is given by a sequence of the instance.
+    expect(keys.filter(key => !key.columns.includes('space_id')).map(key => key.columns)).toEqual(Array.from({ length: 4 }, () => ['id']))
+    expect(keys.length).toBeGreaterThan(SPACE_TABLES.length)
+  }, PGLITE_TIMEOUT)
+
+  it('copy a role written in users into the membership of space 1, and back, and remove it with the account, until the isolation', async () => {
+    await addSpaces()
     const role = () => rowsOf('select role from users where id = 404')
     const membership = () => rowsOf('select space_id, role from space_members where user_id = 404')
 
@@ -506,63 +615,36 @@ describe('a SQLite migration tried on a copy', () => {
 })
 
 describe('the migrations that need the one before them deployed alone', () => {
-  const STEPS_MODULE = '../../layers/studio/server/db/migration-steps'
-
-  afterEach(() => {
-    vi.doUnmock(STEPS_MODULE)
-    vi.resetModules()
-  })
-
-  /** The adapters, loaded with `steps` in place of `MIGRATION_STEPS`. */
-  async function adaptersWithSteps(steps: { postgres: string[], sqlite: string[] }) {
-    vi.resetModules()
-    vi.doMock(STEPS_MODULE, async original => ({ ...await original<object>(), MIGRATION_STEPS: steps }))
-    return {
-      sqlite: await import('../../layers/studio/server/db/sqlite/index'),
-      postgres: await import('../../layers/studio/server/db/postgres/index'),
-    }
-  }
-
   const journalLength = (folder: string) => (JSON.parse(readFileSync(join(folder, 'meta/_journal.json'), 'utf-8')) as { entries: unknown[] }).entries.length
 
   it('on SQLite, refuse a step and the migration before it on a database that has recorded a migration, and apply them on a new one', async () => {
-    const { sqlite } = await adaptersWithSteps({ postgres: [], sqlite: ['0023_spaces'] })
-    const recorded = (db: ReturnType<typeof sqlite.openSqlite>) => (db.$client.prepare('select count(*) as n from __drizzle_migrations').get() as { n: number }).n
+    const recorded = (db: ReturnType<typeof openSqlite>) => (db.$client.prepare('select count(*) as n from __drizzle_migrations').get() as { n: number }).n
 
-    const behind = sqlite.openSqlite(':memory:')
-    const before = migrationsBefore(MIGRATIONS_DIR, '0022')
-    migrateSqliteFolder(behind, { migrationsFolder: before })
-    rmSync(before, { recursive: true })
-    expect(() => sqlite.migrateSqlite(behind)).toThrow('The migration 0023_spaces needs 0022_comments deployed alone first: start once on the version that precedes it, then on this one.')
-    expect(recorded(behind)).toBe(22)
+    const db = openSqlite(':memory:')
+    await atVersionBefore(REPOSITORY_MIGRATIONS, '0023_spaces', () => migrateSqlite(db))
+    expect(() => migrateSqlite(db)).toThrow('The migration 0024_space_isolation needs 0023_spaces deployed alone first: start once on the version that precedes it, then on this one.')
+    expect(recorded(db)).toBe(23)
 
-    const oneBehind = sqlite.openSqlite(':memory:')
-    const upTo = migrationsBefore(MIGRATIONS_DIR, '0023')
-    migrateSqliteFolder(oneBehind, { migrationsFolder: upTo })
-    rmSync(upTo, { recursive: true })
-    sqlite.migrateSqlite(oneBehind)
-    expect(recorded(oneBehind)).toBe(journalLength(MIGRATIONS_DIR))
+    await migrateSqliteInTwoStarts(db)
+    expect(recorded(db)).toBe(journalLength(MIGRATIONS_DIR))
 
-    const fresh = sqlite.openSqlite(':memory:')
-    sqlite.migrateSqlite(fresh)
+    const fresh = openSqlite(':memory:')
+    migrateSqlite(fresh)
     expect(recorded(fresh)).toBe(journalLength(MIGRATIONS_DIR))
   })
 
   it('on PostgreSQL, refuse a step and the migration before it on a database that has recorded a migration, and apply them on a new one', async () => {
-    const { postgres } = await adaptersWithSteps({ postgres: ['0005_spaces'], sqlite: [] })
     const folder = join(process.cwd(), POSTGRES_MIGRATIONS)
-    const recorded = async (connection: Awaited<ReturnType<typeof postgres.openPglite>>) =>
+    const recorded = async (connection: Awaited<ReturnType<typeof openPglite>>) =>
       ((await connection.db.execute(sql`select count(*)::int as n from drizzle.__drizzle_migrations`)) as unknown as { rows: { n: number }[] }).rows[0]!.n
 
-    const behind = await postgres.openPglite()
-    const before = migrationsBefore(folder, '0004')
-    await migratePgliteFolder(behind.db, { migrationsFolder: before })
-    rmSync(before, { recursive: true })
-    await expect(behind.migrate()).rejects.toThrow('The migration 0005_spaces needs 0004_comments deployed alone first')
-    expect(await recorded(behind)).toBe(4)
+    const behind = await openPglite()
+    await atVersionBefore(POSTGRES_MIGRATIONS, '0005_spaces', () => behind.migrate())
+    await expect(behind.migrate()).rejects.toThrow('The migration 0006_space_isolation needs 0005_spaces deployed alone first')
+    expect(await recorded(behind)).toBe(5)
     await behind.close()
 
-    const fresh = await postgres.openPglite()
+    const fresh = await openPglite()
     await fresh.migrate()
     expect(await recorded(fresh)).toBe(journalLength(folder))
     await fresh.close()

@@ -8,8 +8,8 @@ import { join } from 'node:path'
  * would lose that version to go back to.
  */
 export const MIGRATION_STEPS: Record<'postgres' | 'sqlite', readonly string[]> = {
-  postgres: [],
-  sqlite: [],
+  postgres: ['0006_space_isolation'],
+  sqlite: ['0024_space_isolation'],
 }
 
 /**

@@ -34,8 +34,8 @@ export default defineEventHandler(async (event) => {
   else {
     if (!persona)
       throw createError({ statusCode: 400, statusMessage: 'Persona inconnue' })
-    const login = await useAccountStore().upsertOnLogin({ id: persona.id, login: persona.login, name: persona.name, avatarUrl: null })
-    await joinCurrentSpace({ id: persona.id, ...login }, persona.role)
+    await useAccountStore().upsertOnLogin({ id: persona.id, login: persona.login, name: persona.name, avatarUrl: null })
+    await joinCurrentSpace(persona, persona.role)
     await openUserSession(event, { id: persona.id, login: persona.login, name: persona.name, role: persona.role })
   }
 

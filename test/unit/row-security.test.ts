@@ -1,14 +1,9 @@
 import type { PostgresDb } from '../../layers/studio/server/db/postgres/index'
 import { sql } from 'drizzle-orm'
-import { getTableConfig } from 'drizzle-orm/pg-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { TABLE_OWNERS } from '../../layers/studio/server/db/ownership'
-import { PGLITE_APP_ROLE } from '../../layers/studio/server/db/postgres/index'
+import { PGLITE_APP_ROLE, SPACE_TABLES } from '../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../layers/studio/server/db/postgres/schema'
 import { freshPglite, NOW, PGLITE_TIMEOUT, postgresRows } from './helpers/adapters'
-
-/** The SQL names of the tables of a space. */
-const SPACE_TABLES = TABLE_OWNERS.filter(entry => entry.owner === 'space').map(entry => getTableConfig(pgSchema[entry.table]).name)
 
 async function rowsOf<T>(db: PostgresDb, statement: ReturnType<typeof sql>): Promise<T[]> {
   return ((await db.execute(statement)) as unknown as { rows: T[] }).rows

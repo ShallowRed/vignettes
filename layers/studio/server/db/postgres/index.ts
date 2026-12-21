@@ -5,7 +5,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { PGlite } from '@electric-sql/pglite'
-import { sql } from 'drizzle-orm'
+import { getTableName, sql } from 'drizzle-orm'
 import { drizzle as drizzleNodePostgres, NodePgSession, NodePgTransaction } from 'drizzle-orm/node-postgres'
 import { migrate as migrateNodePostgres } from 'drizzle-orm/node-postgres/migrator'
 import { PgDialect } from 'drizzle-orm/pg-core'
@@ -13,6 +13,7 @@ import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
 import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator'
 import pg from 'pg'
 import { MIGRATION_STEPS, refuseJoinedSteps } from '../migration-steps.ts'
+import { TABLE_OWNERS } from '../ownership.ts'
 import { createAccountStore } from './account-store.ts'
 import { createContentArchive } from './archive.ts'
 import { createCatalogStore } from './catalog.ts'
@@ -37,22 +38,15 @@ import { createVersionHistory } from './version-history.ts'
 /** A PostgreSQL database or transaction, through node-postgres or PGlite. */
 export type PostgresDb = PgDatabase<PgQueryResultHKT, typeof schema>
 
-/** The role a connection runs under, as `pg_roles` describes it. */
-export interface ConnectionRole {
-  name: string
-  superuser: boolean
-  bypassRls: boolean
-}
-
 /** An open PostgreSQL database and what its driver does for it. */
 export interface PostgresConnection {
   db: PostgresDb
   /** The stores of a space, each call in its transaction (`postgresStoresInSpace`). */
   inSpace: (spaceId: number) => SpaceStores
   instance: InstanceStores
-  /** The role of the connection: a superuser or a `BYPASSRLS` role escapes the row security policies. */
-  role: () => Promise<ConnectionRole>
-  /** Applies the pending schema migrations. */
+  /** The tables of a space whose row security is not both enabled and forced. */
+  unforcedTables: () => Promise<string[]>
+  /** Applies the pending schema migrations, under a role that the row security policies hold. */
   migrate: () => Promise<void>
   /**
    * Runs `work` while this connection holds the migration lock of the
@@ -108,6 +102,13 @@ async function folderToMigrate(db: PostgresDb): Promise<string> {
   return folder
 }
 
+/** Refuses a role that the row security policies of the spaces do not hold, before it owns tables. */
+async function refuseEscapingRole(db: PostgresDb): Promise<void> {
+  const [role] = await rowsOf<{ name: string, superuser: boolean, bypassRls: boolean }>(db, sql`select rolname as name, rolsuper as superuser, rolbypassrls as "bypassRls" from pg_roles where rolname = current_user`)
+  if (role!.superuser || role!.bypassRls)
+    throw new Error(`The role ${role!.name} is ${role!.superuser ? 'a superuser' : 'BYPASSRLS'}, and the row security policies of the spaces do not hold it: connect with a role that is neither.`)
+}
+
 /**
  * Connections to a PostgreSQL server; the URL's `sslmode` sets TLS. Two
  * containers run together during a deployment, and the smallest managed plans
@@ -120,15 +121,19 @@ export function postgresInstanceStores(db: PostgresDb): InstanceStores {
   return { accounts: createAccountStore(db), tokens: createTokenStore(db), spaces: createSpaceStore(db) }
 }
 
+/** The tables of a space, by their SQL name. */
+export const SPACE_TABLES = TABLE_OWNERS.filter(entry => entry.owner === 'space').map(entry => getTableName(schema[entry.table]))
+
 /** What a connection reads through its database, whatever the driver. */
-function overDb(db: PostgresDb, transaction: SpaceTransaction): Pick<PostgresConnection, 'db' | 'inSpace' | 'instance' | 'role'> {
+function overDb(db: PostgresDb, transaction: SpaceTransaction): Pick<PostgresConnection, 'db' | 'inSpace' | 'instance' | 'unforcedTables'> {
   return {
     db,
     inSpace: spaceId => postgresStoresInSpace(db, transaction, spaceId),
     instance: postgresInstanceStores(db),
-    async role() {
-      const [role] = await rowsOf<ConnectionRole>(db, sql`select rolname as name, rolsuper as superuser, rolbypassrls as "bypassRls" from pg_roles where rolname = current_user`)
-      return role!
+    async unforcedTables() {
+      const forced = await rowsOf<{ name: string }>(db, sql`select relname as name from pg_class where relnamespace = 'public'::regnamespace and relrowsecurity and relforcerowsecurity`)
+      const names = new Set(forced.map(table => table.name))
+      return SPACE_TABLES.filter(name => !names.has(name))
     },
   }
 }
@@ -139,7 +144,10 @@ export function connectPostgres(url: string): PostgresConnection {
   const db = drizzleNodePostgres({ client: pool, schema })
   return {
     ...overDb(db, nodePostgresSpaceTransaction(pool, db)),
-    migrate: async () => migrateNodePostgres(db, { migrationsFolder: await folderToMigrate(db) }),
+    async migrate() {
+      await refuseEscapingRole(db)
+      await migrateNodePostgres(db, { migrationsFolder: await folderToMigrate(db) })
+    },
     async exclusive(work) {
       // A session lock: one client of the pool holds it while the others migrate.
       const client = await pool.connect()
@@ -210,7 +218,10 @@ export async function openPglite(dir?: string, { create = true }: { create?: boo
     const db = drizzlePglite({ client, schema })
     return {
       ...overDb(db, drizzleSpaceTransaction(db)),
-      migrate: async () => migratePglite(db, { migrationsFolder: await folderToMigrate(db) }),
+      async migrate() {
+        await refuseEscapingRole(db)
+        await migratePglite(db, { migrationsFolder: await folderToMigrate(db) })
+      },
       exclusive: work => withMigrationLock(statement => db.execute(statement), work),
       async close() {
         await client.close()
