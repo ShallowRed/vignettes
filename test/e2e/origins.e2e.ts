@@ -50,9 +50,9 @@ test('the deck origin sends a read of the studio to the studio and refuses a wri
   expect((await send(request, 'POST', SERVERS.origins.decksHost, '/api/presentations')).status()).toBe(404)
 })
 
-test('another address sends a read to the studio for good and refuses a write', async ({ request }) => {
+test('another address sends a read to the studio and refuses a write', async ({ request }) => {
   const read = await send(request, 'GET', `other.localhost:${SERVERS.origins.port}`, DECK)
-  expect(read.status()).toBe(301)
+  expect(read.status()).toBe(302)
   expect(read.headers().location).toBe(`${STUDIO}${DECK}`)
   expect((await send(request, 'POST', `other.localhost:${SERVERS.origins.port}`, '/api/presentations')).status()).toBe(404)
 })
