@@ -14,6 +14,7 @@ import { hashAccessPassword, needsRehash, verifyAccessPassword } from './passwor
 import { hitRateLimit } from './rate-limit'
 import { securityLog } from './security-log'
 import { folderGrantScope, publishedSource, useDeckMeta, useGrants, useMediaIndex, usePermissionStore, useProjectPermissionStore } from './sources'
+import { currentSpace } from './space'
 
 // Semi-private decks are guarded by a shared password, so throttle guesses per
 // client and deck to keep the scrypt check from becoming a brute-force oracle.
@@ -368,14 +369,14 @@ export async function assertOwner(event: H3Event): Promise<Actor> {
   return actor
 }
 
-/** Password satisfied by a prior `access_<slug>` cookie, or by the right posted password (sets a 24h cookie). */
+/** Password satisfied by a prior unlock cookie (`access-pass.ts`), or by the right posted password (sets a 24h cookie). */
 async function resolvePasswordGrant(event: H3Event, actor: Actor, slug: string, storedHash: string, password: string | undefined): Promise<boolean> {
   if (verifyAccessPass(getCookie(event, accessCookieName(slug)), slug, storedHash))
     return true
   if (!password)
     return false
 
-  if (!hitRateLimit(`unlock:${clientAddress(event)}:${slug}`, PASSWORD_ATTEMPTS, PASSWORD_WINDOW_MS)) {
+  if (!hitRateLimit(`unlock:${clientAddress(event)}:${currentSpace()}:${slug}`, PASSWORD_ATTEMPTS, PASSWORD_WINDOW_MS)) {
     securityLog(event, 'deck-password-lockout', { deck: slug }, actor.login)
     throw createError({ statusCode: 429, statusMessage: 'Too many attempts, try again later' })
   }

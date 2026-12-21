@@ -11,10 +11,8 @@ import { useDeckMeta, useMediaIndex } from '../utils/sources'
  * POST /api/media?deck=<slug> — upload an image. Allowed to privileged roles, and
  * to anyone who may edit the named deck (an `editor` grant): the editor offers
  * paste/drop to every writer, so the upload must follow the same right or a
- * collaborator hits a 403 mid-edit. The file is
- * content-hashed and stored in the frozen bucket under `media/` (falling back to
- * a local `.media/` dir when no S3 creds are configured, e.g. in dev). Returns an
- * app-relative `/media/<hash>.<ext>` src so the stored markdown never hardcodes a
+ * collaborator hits a 403 mid-edit. The file is content-hashed and stored by
+ * `storeMedia`. Returns an app-relative `/media/<hash>.<ext>` src so the stored markdown never hardcodes a
  * bucket URL. The bytes of the file decide its type.
  * The upload records the deck in the media index, which `/media/**` reads to
  * decide who may see the image. A refusal names its cause in its message

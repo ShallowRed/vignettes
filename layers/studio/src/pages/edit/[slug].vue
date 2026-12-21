@@ -15,6 +15,7 @@ import type { EditorView, KeyBinding } from '@codemirror/view'
 import type { ImageGesture } from '@vignettes/editor/image-input'
 import type { Ref } from 'vue'
 import { loginHref } from '#shared/access'
+import { FIRST_SPACE } from '#shared/spaces'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { deckApi } from '../../api'
 import { useCollabDraft } from '../../composables/useCollabDraft'
@@ -78,7 +79,8 @@ const writable = computed(() => data.value?.writable !== false)
 // A deck that failed to load opens no shared draft.
 const collabEnabled = computed(() => Boolean(data.value) && writable.value && !soloRequested.value)
 
-const collab = useCollabDraft(slug, raw, collabEnabled)
+// The container of the previous version, during a deployment, names no space.
+const collab = useCollabDraft(slug, () => data.value?.space ?? FIRST_SPACE, raw, collabEnabled)
 const publication = useDeckPublication({
   slug,
   raw,

@@ -1,19 +1,10 @@
-import { Buffer } from 'node:buffer'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import process from 'node:process'
 import { contentTypeOf } from '#shared/storage/content-types'
-import { mediaObjectKey } from '#shared/storage/media-s3'
-import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
-import { GetObjectCommand } from '@aws-sdk/client-s3'
 import { decideMediaAccess } from '../../utils/access'
-import { serverConfig } from '../../utils/config'
-import { fileUnder, requestPathSegments } from '../../utils/request-path'
-import { makeS3Client } from '../../utils/s3-client'
+import { readMedia } from '../../utils/media-store'
+import { requestPathSegments } from '../../utils/request-path'
 
 /**
- * Media server: `/media/<hash>.<ext>` streams an uploaded image from the frozen
- * bucket (falling back to the local `.media/` dir when no S3 creds). Keys are
+ * Media server: `/media/<hash>.<ext>` serves an uploaded image. Names are
  * content-hashed, so assets are immutable. An image is served with the
  * visibility of the decks that reference it (`decideMediaAccess`), and a shared
  * cache may keep it only when all of them are public.
@@ -28,34 +19,10 @@ export default defineEventHandler(async (event) => {
   if (!access.allowed)
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
 
-  const cfg = serverConfig().frozenS3
-
-  let body: Buffer
-  let contentType: string | undefined
-
-  if (isS3BucketConfigured(cfg)) {
-    const s3 = makeS3Client(cfg)
-    try {
-      const res = await s3.send(new GetObjectCommand({ Bucket: cfg.bucket, Key: mediaObjectKey(name) }))
-      body = Buffer.from(await res.Body!.transformToByteArray())
-      contentType = res.ContentType
-    }
-    catch (err: unknown) {
-      const status = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode
-      if (status === 404 || (err as { name?: string })?.name === 'NoSuchKey')
-        throw createError({ statusCode: 404, statusMessage: 'Not found' })
-      throw err
-    }
-  }
-  else {
-    const file = fileUnder(join(process.cwd(), '.media'), segments)
-    try {
-      body = await readFile(file)
-    }
-    catch {
-      throw createError({ statusCode: 404, statusMessage: 'Not found' })
-    }
-  }
+  const image = await readMedia(name)
+  if (!image)
+    throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  const { body, contentType } = image
 
   const resolvedType = contentType || contentTypeOf(name)
   setResponseHeader(event, 'Content-Type', resolvedType)

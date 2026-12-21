@@ -27,7 +27,7 @@ describe('the unlock routes', () => {
     for (const [unlock, params] of [[unlockBySlug, { slug: 'talk' }], [unlockByAlias, { alias: 'talk-2026' }]] as const) {
       const event = anon({ params, body: { password: 'open-sesame' } })
       await expect(unlock(event)).resolves.toEqual({ unlocked: true })
-      expect(verifyAccessPass(event.setCookies?.access_talk, 'talk', storedHash)).toBe(true)
+      expect(verifyAccessPass(event.setCookies?.access_1_talk, 'talk', storedHash)).toBe(true)
     }
   })
 
@@ -50,7 +50,7 @@ describe('a password hashed with the former parameters', () => {
     await expect(unlockBySlug(event)).resolves.toEqual({ unlocked: true })
     const rehashed = (await useDeckMeta().get('talk'))!.accessPasswordHash!
     expect(rehashed).toMatch(/^scrypt\$14\$8\$5\$/)
-    expect(verifyAccessPass(event.setCookies?.access_talk, 'talk', rehashed)).toBe(true)
+    expect(verifyAccessPass(event.setCookies?.access_1_talk, 'talk', rehashed)).toBe(true)
     await expect(unlockBySlug(anon({ params: { slug: 'talk' }, body: { password: 'open-sesame' } }))).resolves.toEqual({ unlocked: true })
   })
 
@@ -68,7 +68,7 @@ describe('a password hashed with the former parameters', () => {
     const event = anon({ params: { slug: 'talk' }, body: { password: 'open-sesame' } })
     await expect(unlockBySlug(event)).resolves.toEqual({ unlocked: true })
     expect((await useDeckMeta().get('talk'))!.accessPasswordHash).toBe(first)
-    expect(verifyAccessPass(event.setCookies?.access_talk, 'talk', first)).toBe(true)
+    expect(verifyAccessPass(event.setCookies?.access_1_talk, 'talk', first)).toBe(true)
     vi.restoreAllMocks()
   })
 })

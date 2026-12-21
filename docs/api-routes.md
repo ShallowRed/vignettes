@@ -16,7 +16,7 @@ Every route resolves the actor from the session cookie, from the view pass on th
 | `GET /api/pictograms` | signed in | The pictograms a deck can name, of the application and of the content directory, which the editor completes on `picto` |
 | `GET /api/themes/version-gaps` | signed in | The published themes compiled with other theme packages than the instance's, which the editor flags on a deck in one of them |
 | `GET /api/p/:alias` | gate | Resolve a directory alias: live decks return their published markdown, frozen ones the bundle URL |
-| `POST /api/presentations/:slug/unlock`, `POST /api/p/:alias/unlock` | gate | The password of a semi-private deck, in the body `{ password }`; the right one sets the `access_<slug>` cookie |
+| `POST /api/presentations/:slug/unlock`, `POST /api/p/:alias/unlock` | gate | The password of a semi-private deck, in the body `{ password }`; the right one sets the unlock cookie of the deck |
 
 ## Deck lifecycle
 
@@ -38,7 +38,7 @@ Every route resolves the actor from the session cookie, from the view pass on th
 | `POST /api/presentations/:slug/unfreeze` | privileged, a `write` token included | Make a frozen or archived deck live and editable; the deck keeps `frozenBundle` for the next freeze. The answer is `{ slug, lifecycle, frozenBundle }` |
 | `POST /api/media?deck=:slug` | may edit | Upload an image; the response gives its `/media/<hash>.<ext>` URL, and the deck is keyed to the image so the serving route knows who may see it; a refusal answers 415 for a format outside PNG, JPG, WEBP, GIF, SVG and AVIF, 413 above 10 MB and 503 when the storage fails, with the cause in its message and in `data.reason` |
 
-The freeze, the unfreeze and the metadata patch answer a refusal with a `409` whose `data.reason` holds a code of `LIFECYCLE_REFUSALS` (`@vignettes/core/lifecycle-refusals`):
+The freeze, the unfreeze and the metadata patch answer a refusal with a `409` whose `data.reason` holds a code of `LIFECYCLE_REFUSALS` (`@vignettes/core/lifecycle-refusals`), but the freeze of a deck outside the first space, whose `409` has no code:
 
 - `no-alias`: the deck has no alias, so `/p/` cannot lead to its bundle;
 - `no-bundle`: the bundle holds no page `slides/<slug>--standalone/index.html`;
@@ -175,7 +175,7 @@ The server answers 429 after 20 invalid tokens from one client address in 10 min
 
 ## Password-protected decks
 
-When a semi-private deck is requested without its cookie, the gate answers 401 with `{ requiresPassword: true }`; the deck page redirects to `/unlock/:slug`, which posts the password to the `unlock` route of the deck and receives the `access_<slug>` cookie for 24 hours.
+When a semi-private deck is requested without its cookie, the gate answers 401 with `{ requiresPassword: true }`; the deck page redirects to `/unlock/:slug`, which posts the password to the `unlock` route of the deck and receives the `access_<space>_<slug>` cookie, with the `__Host-` prefix in production, for 24 hours.
 
 ## Content token
 

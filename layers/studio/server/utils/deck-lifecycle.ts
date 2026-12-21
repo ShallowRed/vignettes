@@ -5,12 +5,14 @@ import type { H3Event } from 'h3'
 import type { DeckMetaRecord } from '../db/ports'
 import type { Actor } from './actor'
 import { freezeRefusal, slugClash, unfreezeRefusal } from '#shared/presentations'
+import { FIRST_SPACE } from '#shared/spaces'
 import { staticBase } from '#shared/storage/static-s3'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { actorLabel } from './actor'
 import { readBundleState } from './frozen-bundle'
 import { securityLog } from './security-log'
 import { deckDirectory, useDbContent, useDeckMeta, useVersionHistory } from './sources'
+import { currentSpace } from './space'
 
 /**
  * The freeze and the unfreeze of a deck, the one module that writes the
@@ -68,7 +70,15 @@ export function lifecycleConflict(reason: LifecycleRefusal, subject?: string): E
   return createError({ statusCode: 409, statusMessage: subject ? `${subject}: ${message}` : message, data: { reason } })
 }
 
+/**
+ * Freezes a deck of the first space. The bundles of the bucket are named
+ * without their space, so a deck of another space could take the bundle of a
+ * deck it may not read: `routes/frozen` serves none there either. The 409 has no
+ * code of `LIFECYCLE_REFUSALS`.
+ */
 export async function freezeDeck(event: H3Event, actor: Actor, slug: string, request: FreezeRequest): Promise<LifecycleChange> {
+  if (currentSpace() !== FIRST_SPACE)
+    throw createError({ statusCode: 409, statusMessage: 'A deck is frozen in the first space of the instance alone' })
   const deck = await untrashedDeck(slug)
   const target = request.archive ? 'archived' : 'frozen'
   const version = await useDbContent().publishedVersion(slug)

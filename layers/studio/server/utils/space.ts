@@ -1,4 +1,6 @@
+import type { H3Event } from 'h3'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { FIRST_SPACE } from '#shared/spaces'
 import { databaseReady, servedSpace } from './db'
 
 /**
@@ -27,6 +29,16 @@ function spaceOfEvent(): number | undefined {
   catch {
     return undefined
   }
+}
+
+/**
+ * What a log line adds to name the space of a request: nothing for the first one
+ * and for a request that got none. The hook of the API errors runs once the
+ * context of the request has ended, so this reads the event.
+ */
+export function spaceTag(event: H3Event): string {
+  const space = event.context?.space as number | undefined
+  return space === undefined || space === FIRST_SPACE ? '' : ` in space ${space}`
 }
 
 /** The id of the current space; throws outside a space. */
