@@ -1,0 +1,51 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
+import { useSpaceAddress } from '../../layers/studio/src/composables/useSpaceAddress'
+import { deckImageUrl } from '../../packages/nuxt/src/runtime/composables/useDeckImageUrl.ts'
+
+// What the server gives to the page: the name of its space, and the side of its origin.
+let space: string | null
+let side: string
+vi.stubGlobal('useState', () => ref(space))
+vi.stubGlobal('useOriginSide', () => ref(side))
+beforeEach(() => {
+  space = 'atelier'
+  side = 'studio'
+})
+
+describe('the addresses of a page of a space', () => {
+  it('names the space on the studio, and leaves it to the host of a deck page', () => {
+    expect(useSpaceAddress().pageAddress('/edit/talk?solo')).toBe('/atelier/edit/talk?solo')
+    side = 'decks'
+    expect(useSpaceAddress().pageAddress('/slides/talk?draft')).toBe('/slides/talk?draft')
+  })
+
+  it.each(['studio', 'decks'])('returns to the space after a login from the %s origin', (origin) => {
+    side = origin
+    expect(useSpaceAddress().loginAddress('/slides/talk#/2/0')).toBe(`/login?redirect=${encodeURIComponent('/atelier/slides/talk#/2/0')}`)
+  })
+
+  it('names the space of a shared draft in the query of its socket', () => {
+    expect(useSpaceAddress().collabAddress('talk')).toBe('/collab?deck=talk&space=atelier')
+  })
+
+  it('names the space of the files that belong to it, and leaves the others at their address', () => {
+    const { deckFileAddress } = useSpaceAddress()
+    expect(deckFileAddress('/media/abc.png')).toBe('/atelier/media/abc.png')
+    expect(deckFileAddress('/images/plan.svg')).toBe('/atelier/images/plan.svg')
+    // The prose image adds the base of the router to an address that nothing resolved.
+    for (const src of ['/backgrounds/title.svg', '/pictograms/x.svg#artwork-major', '/themes/dsfr/logo.svg'])
+      expect(deckImageUrl(src, { baseURL: '/atelier/', resolve: deckFileAddress })).toBe(src)
+    for (const src of ['photo.png', '//other.example/media/x.png', 'https://other.example/media/x.png', 'data:image/png;base64,AA=='])
+      expect(deckFileAddress(src)).toBeUndefined()
+  })
+
+  it('writes the paths alone without the space addresses', () => {
+    space = null
+    const { pageAddress, loginAddress, collabAddress, deckFileAddress } = useSpaceAddress()
+    expect(pageAddress('/edit/talk')).toBe('/edit/talk')
+    expect(loginAddress('/edit/talk')).toBe('/login?redirect=%2Fedit%2Ftalk')
+    expect(collabAddress('talk')).toBe('/collab?deck=talk')
+    expect(deckFileAddress('/media/abc.png')).toBe('/media/abc.png')
+  })
+})

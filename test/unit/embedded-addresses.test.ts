@@ -25,6 +25,8 @@ describe('the addresses that a slide loads', () => {
     ['span', { style: 'font-family:"Courier New";background:image-set("a.png" 1x)' }, { style: 'font-family:"Courier New";background:image-set(url(blob:x/a.png) 1x)' }],
     ['span', { style: 'background:\\75rl(a.png)' }, { style: 'background:url(blob:x/a.png)' }],
     ['span', { style: 'background:url(\'/l\\\'a.png\')' }, { style: 'background:url(blob:x//l%27a.png)' }],
+    ['span', { style: 'background:url(/mon%20plan.svg)' }, { style: 'background:url(blob:x//mon%20plan.svg)' }],
+    ['source', { srcset: '/mon%20plan.png 2x' }, { srcset: 'blob:x//mon%20plan.png 2x' }],
     ['span', { style: 'background:url(a.png' }, { style: 'background:url(blob:x/a.png)' }],
     ['span', { ':style': '{"backgroundImage":"url(a.png)","opacity":1}' }, { style: { backgroundImage: 'url(blob:x/a.png)', opacity: 1 } }],
     ['source', { ':srcset': '["a.png 1x"]' }, { srcset: ['blob:x/a.png 1x'] }],
@@ -51,6 +53,7 @@ describe('the addresses that a slide loads', () => {
   it('include those of a Mermaid diagram, and leave its links and its labels', () => {
     const code = (image: string, label: string, css: string) => `%%{init: {"themeCSS": "rect { fill: ${css} }"}}%%\nflowchart LR\n  A@{ img: ${image}, label: "Plan", w: 60 }\n  A --> B["<img src='${label}' />"]\n  click B "page.html"\n  C["Voir img et a.png"]\n`
     expect(resolvedMermaid(code('"a b.png"', 'b.png', 'url(c.png)'), resolve)).toBe(code('"blob:x/a%20b.png"', 'blob:x/b.png', 'url(blob:x/c.png)'))
+    expect(resolvedMermaid(code('"/a%20b.png"', 'b.png', 'red'), resolve)).toBe(code('"blob:x//a%20b.png"', 'blob:x/b.png', 'red'))
     expect(resolvedMermaid(code('"https://b.test/a.png"', 'https://b.test/b.png', 'red'), resolve)).toBe(code('"https://b.test/a.png"', 'https://b.test/b.png', 'red'))
     expect(resolvedMermaid('%%{init: {"themeCSS": "@import \\"a.css\\";"}}%%', resolve)).toBe('%%{init: {"themeCSS": "@import \\"blob:x/a.css\\";"}}%%')
     expect(resolvedMermaid('A@{ img: a.png }', resolve)).toBe('A@{ img: "blob:x/a.png" }')

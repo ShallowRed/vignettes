@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { NuxtError } from '#app'
-import { loginHref } from '#shared/access'
 
 /**
  * The page Nuxt renders when a request fails outside a page's own handling: a
@@ -11,6 +10,7 @@ import { loginHref } from '#shared/access'
 const props = defineProps<{ error: NuxtError }>()
 
 const { t } = useI18n()
+const { loginAddress } = useSpaceAddress()
 const route = useRoute()
 const known = computed(() => [401, 403, 404].includes(props.error.statusCode) ? String(props.error.statusCode) : 'other')
 const title = computed(() => t(`common.error.${known.value}.title`))
@@ -25,7 +25,7 @@ useHead({ title })
         :icon="error.statusCode === 404 ? 'i-lucide-file-question' : 'i-lucide-triangle-alert'"
         :title="title"
         :description="description"
-        :actions="error.statusCode === 401 ? [{ label: t('common.actions.signIn'), icon: 'i-lucide-log-in', to: loginHref(route.fullPath) }] : []"
+        :actions="error.statusCode === 401 ? [{ label: t('common.actions.signIn'), icon: 'i-lucide-log-in', to: loginAddress(route.fullPath) }] : []"
         :back="{ onClick: () => clearError({ redirect: '/' }) }"
       >
         <p class="text-xs text-dimmed">

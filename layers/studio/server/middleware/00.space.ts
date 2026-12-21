@@ -32,6 +32,8 @@ function addressPage(event: H3Event, name: string): void {
 export default defineEventHandler(async (event) => {
   const { id, name } = await spaceOfRequest(event)
   event.context.space = id
+  // The page reads it through `useSpaceAddress`.
+  event.context.spaceName = name
   if (name)
     addressPage(event, name)
 })

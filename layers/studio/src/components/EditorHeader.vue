@@ -34,6 +34,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { pageAddress } = useSpaceAddress()
 const { privileged } = useAppSession()
 
 // The header buttons show their label from the `sm` width; below it they keep
@@ -90,7 +91,7 @@ const HEADER_BUTTON_UI = { base: 'max-sm:px-1.5', label: HEADER_LABEL }
         color="neutral"
         variant="link"
         size="xs"
-        :to="`/edit/${slug}?solo`"
+        :to="pageAddress(`/edit/${slug}?solo`)"
         external
       />
     </template>
@@ -104,7 +105,7 @@ const HEADER_BUTTON_UI = { base: 'max-sm:px-1.5', label: HEADER_LABEL }
           color="neutral"
           variant="link"
           size="xs"
-          :to="`/edit/${slug}`"
+          :to="pageAddress(`/edit/${slug}`)"
           external
         />
       </UTooltip>

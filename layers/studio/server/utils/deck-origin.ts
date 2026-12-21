@@ -2,7 +2,7 @@ import type { RequestSide } from '#shared/origins'
 import type { H3Event } from 'h3'
 import { loginHref, safeRedirectPath } from '#shared/access'
 import { isDeckPage } from '#shared/origins'
-import { spaceOfHost } from '#shared/origins/space-address'
+import { spaceOfHost, splitSpacePath } from '#shared/origins/space-address'
 import { serverConfig } from './config'
 
 // The one reader of the host a request reaches: the `Host` header, which the
@@ -71,5 +71,5 @@ export function requestSide(event: H3Event): RequestSide {
  */
 export function afterLoginPath(event: H3Event, intended: unknown): string {
   const path = safeRedirectPath(intended)
-  return requestSide(event) === 'studio' && isDeckPage(path) ? loginHref(path) : path
+  return requestSide(event) === 'studio' && isDeckPage(splitSpacePath(path).path) ? loginHref(path) : path
 }

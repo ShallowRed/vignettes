@@ -41,7 +41,7 @@ describe('a server with the space addresses', () => {
   let release: () => void
   const together = new Promise<void>(resolve => release = resolve)
 
-  interface Answer { status: number, space?: number, path?: string, side?: string, base?: string, cdn?: string, decks?: string, site?: string, nested?: string }
+  interface Answer { status: number, space?: number, path?: string, side?: string, base?: string, cdn?: string, decks?: string, site?: string, name?: string | null, nested?: string }
 
   async function ask(host: string, path: string, method = 'GET'): Promise<Answer> {
     return new Promise((resolve, reject) => {
@@ -92,7 +92,7 @@ describe('a server with the space addresses', () => {
         await together
       }
       const config = event.context.config ?? { app: {}, public: {} }
-      return { space: event.context.space, path: event.path, side: requestSide(event), base: config.app.baseURL, cdn: config.app.cdnURL, decks: config.public.decksUrl, site: config.site?.url, nested: await event.$fetch('/api/projects') }
+      return { space: event.context.space, path: event.path, side: requestSide(event), base: config.app.baseURL, cdn: config.app.cdnURL, decks: config.public.decksUrl, site: config.site?.url, name: event.context.spaceName, nested: await event.$fetch('/api/projects') }
     }))
     ;(spacePathPlugin as unknown as (nitroApp: unknown) => void)({ h3App })
     server.on('request', toNodeListener(h3App))
@@ -107,20 +107,20 @@ describe('a server with the space addresses', () => {
   }, PGLITE_TIMEOUT)
 
   it('reads the space of a studio address, and hands the path without it to the routes', async () => {
-    await expect(ask('app.example', '/atelier/edit/talk?draft')).resolves.toEqual({ status: 200, space: 2, path: '/edit/talk?draft', side: 'studio', base: '/atelier/', cdn: '/', decks: 'http://atelier.decks.example', site: 'http://app.example', nested: '/atelier/ /api/projects' })
+    await expect(ask('app.example', '/atelier/edit/talk?draft')).resolves.toEqual({ status: 200, space: 2, path: '/edit/talk?draft', side: 'studio', base: '/atelier/', cdn: '/', decks: 'http://atelier.decks.example', site: 'http://app.example', name: 'atelier', nested: '/atelier/ /api/projects' })
     await expect(ask('app.example', '/lucaspoulain')).resolves.toMatchObject({ space: 1, path: '/', base: '/lucaspoulain/' })
   })
 
   it('reaches the first space without a name', async () => {
     for (const [host, path] of [['app.example', '/api/projects'], ['app.example', '/'], ['decks.example', '/slides/talk'], ['127.0.0.1:3000', '/']] as const) {
       const answer = await ask(host, path)
-      expect(answer, `${host}${path}`).toMatchObject({ status: 200, space: 1, path, nested: '/ /api/projects' })
+      expect(answer, `${host}${path}`).toMatchObject({ status: 200, space: 1, path, name: null, nested: '/ /api/projects' })
       expect(answer.base).toBeUndefined()
     }
   })
 
   it('keeps an earlier name for a read and a write, and answers under the current one', async () => {
-    await expect(ask('app.example', '/ancien/api/presentations/talk')).resolves.toMatchObject({ space: 2, base: '/atelier/' })
+    await expect(ask('app.example', '/ancien/api/presentations/talk')).resolves.toMatchObject({ space: 2, base: '/atelier/', name: 'atelier' })
     await expect(ask('app.example', '/ancien/api/presentations/talk', 'PUT')).resolves.toMatchObject({ space: 2, path: '/api/presentations/talk' })
     await expect(ask('ancien.decks.example', '/api/presentations/talk')).resolves.toMatchObject({ space: 2, decks: 'http://atelier.decks.example' })
   })
@@ -132,7 +132,7 @@ describe('a server with the space addresses', () => {
   })
 
   it('reads the space of a deck address in its host alone', async () => {
-    await expect(ask('atelier.decks.example', '/slides/talk')).resolves.toMatchObject({ space: 2, path: '/slides/talk', side: 'decks', base: '/', decks: 'http://atelier.decks.example' })
+    await expect(ask('atelier.decks.example', '/slides/talk')).resolves.toMatchObject({ space: 2, path: '/slides/talk', side: 'decks', name: 'atelier', base: '/', decks: 'http://atelier.decks.example' })
     await expect(ask('atelier.decks.example', '/lucaspoulain/slides/talk')).resolves.toMatchObject({ space: 2, path: '/lucaspoulain/slides/talk' })
   })
 

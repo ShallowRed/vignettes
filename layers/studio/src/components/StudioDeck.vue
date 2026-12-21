@@ -2,7 +2,6 @@
 import type { DeckVariant } from '#shared/presentations'
 import type { PresentationData } from '@vignettes/nuxt/types'
 import type { RevealApi } from 'reveal.js'
-import { loginHref } from '#shared/access'
 import { deckPath, parsedTitleSlide, titleSlidePreview } from '#shared/presentations'
 import { inPrintView, inSpeakerViewFrame } from '@vignettes/core/render'
 import { deckThemeName, resolveThemeName } from '@vignettes/core/theme'
@@ -23,6 +22,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const { loginAddress } = useSpaceAddress()
 const route = useRoute()
 const { loggedIn } = useAppSession()
 const requestSearch = useRequestURL().search
@@ -102,7 +102,7 @@ const draftHref = computed(() => `/slides/${props.slug}${props.draft ? '' : '?dr
 const folderHref = computed(() => viewer.value.project ? `/projects/${viewer.value.project}` : '/')
 // A visitor whose session ended sees the deck without the editing commands;
 // the sign-in link brings them back to this slide.
-const signInHref = computed(() => loginHref(`${route.path}${slideHash.value}`))
+const signInHref = computed(() => loginAddress(`${route.path}${slideHash.value}`))
 
 watch([reveal, () => viewer.value.canEdit], ([instance, canEdit]) => {
   if (instance && canEdit && !speakerViewFrame)

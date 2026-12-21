@@ -16,8 +16,9 @@ export default defineNuxtRouteMiddleware((to) => {
   const side = useOriginSide().value
   if (side === 'single' || (side === 'decks') === isDeckPage(to.path))
     return
+  const { pageAddress } = useSpaceAddress()
   if (import.meta.server)
-    return navigateTo(to.fullPath, { external: true })
-  window.location.assign(to.fullPath)
+    return navigateTo(pageAddress(to.fullPath), { external: true })
+  window.location.assign(pageAddress(to.fullPath))
   return abortNavigation()
 })

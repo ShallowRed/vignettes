@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { BranchRecetteAnswer } from '#shared/recette/branch'
-import { loginHref } from '#shared/access'
 import { openAs } from '../../utils/post-form'
 import { requestErrorMessage } from '../../utils/request-error'
 
@@ -10,6 +9,7 @@ import { requestErrorMessage } from '../../utils/request-error'
 definePageMeta({ layout: false })
 
 const { t } = useI18n()
+const { loginAddress } = useSpaceAddress()
 const requestFetch = useRequestFetch()
 const { data, error, refresh } = await useAsyncData('recette-branch', () => requestFetch<BranchRecetteAnswer>('/api/recette/branch'))
 const statusCode = computed(() => (error.value as any)?.statusCode as number | undefined)
@@ -86,7 +86,7 @@ useHead({ title: () => t('recette.branch.pageTitle') })
         color="warning"
         variant="subtle"
         :title="t('recette.page.ownerRequired')"
-        :actions="[{ label: t('common.actions.signIn'), icon: 'i-lucide-log-in', to: loginHref('/recette/branche') }]"
+        :actions="[{ label: t('common.actions.signIn'), icon: 'i-lucide-log-in', to: loginAddress('/recette/branche') }]"
       />
 
       <template v-else-if="data">

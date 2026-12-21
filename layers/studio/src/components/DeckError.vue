@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { loginHref } from '#shared/access'
 import { postForm } from '../utils/post-form'
 
 // The error screen of the deck routes. `loginRedirect` turns it into a sign-in
@@ -15,9 +14,10 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const { loginAddress } = useSpaceAddress()
 
 const actions = computed(() => props.loginRedirect
-  ? [{ label: t('common.actions.signIn'), icon: 'i-lucide-log-in', to: loginHref(props.loginRedirect) }]
+  ? [{ label: t('common.actions.signIn'), icon: 'i-lucide-log-in', to: loginAddress(props.loginRedirect) }]
   : [])
 </script>
 

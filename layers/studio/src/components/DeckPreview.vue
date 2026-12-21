@@ -3,6 +3,7 @@ import type { DeckPreview } from '#shared/presentations'
 import { previewTokens } from '#shared/presentations'
 import { DEFAULT_SLIDE_WIDTH } from '@vignettes/core/render'
 import { getThemeTokens } from '@vignettes/core/theme'
+import { useDeckImageUrl } from '@vignettes/nuxt/deck-image-url'
 
 // A deck's title slide drawn in HTML and CSS: its background, its pretitle,
 // title and subtitle, in the type and colors its theme declares for previews.
@@ -17,6 +18,9 @@ const gradient = computed(() => tokens.value?.titleGradient && tokens.value.titl
   ? tokens.value.titleGradient
   : undefined)
 
+const imageUrl = useDeckImageUrl()
+const background = computed(() => props.preview?.background ? imageUrl(props.preview.background) : undefined)
+
 const style = computed(() => ({
   '--preview-font': tokens.value?.fontFamily,
   '--preview-title': tokens.value?.titleColor,
@@ -24,7 +28,7 @@ const style = computed(() => ({
   '--preview-text': tokens.value?.textColor,
   // Without a title slide, the frame is an empty surface of the studio.
   '--preview-surface': props.preview ? tokens.value?.surface : 'var(--ui-bg)',
-  'backgroundImage': props.preview?.background ? `url("${props.preview.background}")` : undefined,
+  'backgroundImage': background.value ? `url("${background.value}")` : undefined,
 }))
 
 // The bloc marque keeps its size on the slide: it takes the scale of the card to
@@ -61,7 +65,7 @@ useHead(() => ({
     <div
       v-if="preview?.brand && width"
       class="deck-preview__brand"
-      :data-background-image="preview.background || undefined"
+      :data-background-image="background"
       aria-hidden="true"
     >
       <div :style="{ zoom: brandZoom }">

@@ -41,7 +41,9 @@ describe('afterLoginPath', () => {
     process.env.NUXT_STUDIO_URL = 'https://app.example'
     const studio = { headers: { host: 'app.example' } } as any
     expect(afterLoginPath(studio, '/slides/talk')).toBe('/login?redirect=%2Fslides%2Ftalk')
+    expect(afterLoginPath(studio, '/atelier/slides/talk')).toBe('/login?redirect=%2Fatelier%2Fslides%2Ftalk')
     expect(afterLoginPath(studio, '/edit/talk')).toBe('/edit/talk')
+    expect(afterLoginPath(studio, '/atelier/edit/talk')).toBe('/atelier/edit/talk')
     expect(afterLoginPath(studio, '//other.example')).toBe('/')
     delete process.env.NUXT_PUBLIC_DECKS_URL
     expect(afterLoginPath(studio, '/slides/talk')).toBe('/slides/talk')

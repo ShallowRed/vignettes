@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { safeRedirectPath } from '#shared/access'
 import { isDeckPage } from '#shared/origins'
+import { splitSpacePath } from '#shared/origins/space-address'
 
 definePageMeta({
   layout: false,
@@ -25,7 +26,7 @@ onMounted(() => {
 // receives the ticket of the deck origin.
 const { loggedIn } = useAppSession()
 const originSide = useOriginSide()
-const deckToOpen = computed(() => originSide.value === 'studio' && loggedIn.value && redirect.value && isDeckPage(redirect.value) ? redirect.value : undefined)
+const deckToOpen = computed(() => originSide.value === 'studio' && loggedIn.value && redirect.value && isDeckPage(splitSpacePath(redirect.value).path) ? redirect.value : undefined)
 
 const errorMessage = computed(() => {
   switch (error.value) {
