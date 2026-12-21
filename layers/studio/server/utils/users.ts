@@ -11,6 +11,21 @@ export function useMemberStore() {
   return useStores().members
 }
 
+/** Whether an account is a member of the current space. */
+export async function isMember(id: number): Promise<boolean> {
+  return await useMemberStore().roleOf(id) !== null
+}
+
+/**
+ * 404 for the id of an account that is not a member of the current space, the
+ * answer of an id that names no account: an owner who tries the ids learns
+ * nothing of the accounts of the instance.
+ */
+export async function assertMember(id: number): Promise<void> {
+  if (!await isMember(id))
+    throw createError({ statusCode: 404, statusMessage: 'Unknown user' })
+}
+
 /**
  * Writes the membership of an account in the current space as it logs in or
  * is invited, and returns the role it holds there: a member keeps its role,

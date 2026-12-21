@@ -3,13 +3,14 @@ import { isDeckSlug } from '@vignettes/core/deck'
 import { assertCanShareDeck, sharingLimitOn } from '../../../../../utils/access'
 import { securityLog } from '../../../../../utils/security-log'
 import { usePermissionStore } from '../../../../../utils/sources'
-import { useAccountStore } from '../../../../../utils/users'
+import { isMember } from '../../../../../utils/users'
 
 /**
  * PUT /api/admin/decks/:slug/permissions/:userId: grant editor/viewer on a deck.
- * The owner grants any account by its id. Another sharer changes the grants the
- * deck already lists: an id is how the owner's account picker names an account,
- * and accepting any id would let a sharer read every login through the grant list.
+ * The owner grants any member of the space by its id. Another sharer changes the
+ * grants the deck already lists: an id is how the owner's account picker names an
+ * account, and accepting any id would let a sharer read every login through the
+ * grant list.
  * A sharer adds an account by its handle, through `POST .../permissions`, never
  * writes their own grant, and extends no grant past their own access
  * (`mayGrantUntil`).
@@ -28,7 +29,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const listed = (await usePermissionStore().listForDeck(slug)).find(grant => grant.userId === userId)
-  const known = actor.role === 'owner' ? await useAccountStore().getAccount(userId) != null : listed !== undefined
+  const known = actor.role === 'owner' ? await isMember(userId) : listed !== undefined
   if (!known) {
     throw createError({ statusCode: 404, statusMessage: 'Unknown user' })
   }
