@@ -78,7 +78,7 @@ describe.each(DRIVERS)('the startup checks ($name)', (driver) => {
   }, driver.timeout)
 
   it('refuses a database without a space', async () => {
-    await prepare(driver, dir, ['DELETE FROM spaces'])
+    await prepare(driver, dir, ['DELETE FROM space_names', 'DELETE FROM spaces'])
 
     await expect(databaseReady()).rejects.toThrow('The database holds 0 spaces, and this version serves a single one.')
   }, driver.timeout)

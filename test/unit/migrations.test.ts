@@ -429,6 +429,7 @@ describe('the migrations of the spaces, on SQLite', () => {
     for (const table of tables)
       expect(rowsOf(db, table, columns[table]), table).toEqual(rows[table])
     expect(sequences()).toEqual(given)
+    expect(rowsOf(db, 'space_names', 'name, space_id')).toEqual([{ name: 'default', space_id: 1 }])
     expect((db.$client.pragma('table_info(users)') as { name: string }[]).map(column => column.name)).not.toContain('role')
     expect(db.$client.prepare(`select name from sqlite_master where type = 'trigger'`).all()).toEqual([{ name: 'spaces_single_row' }])
     await expectReadableInSpace(sqliteStoresInSpace(db, 1), createSqliteInstanceStores(db))
@@ -523,6 +524,7 @@ describe('the migrations of the spaces, on PostgreSQL', () => {
     // The setting stays for the session, whose transactions then see space 1.
     await rowsOf(`select set_config('vignettes.space', '1', false)`)
     expect(await contents()).toEqual(rows)
+    expect(await rowsOf('select name, space_id from space_names')).toEqual([{ name: 'default', space_id: 1 }])
     expect(await rowsOf(`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name = 'role'`)).toEqual([])
     expect(await rowsOf(`select tgname from pg_trigger where not tgisinternal`)).toEqual([])
     expect(await rowsOf(`select proname from pg_proc where pronamespace = 'public'::regnamespace`)).toEqual([])

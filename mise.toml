@@ -124,6 +124,25 @@ description = "Apply the migrations to the database of the environment, PGlite i
 depends = [ "install" ]
 run = "node scripts/db-migrate.ts"
 
+[tasks."space:create"]
+description = "Add a space to the database of the environment, with its owner"
+depends = [ "install" ]
+usage = """
+arg "<name>" help="The name of the space in its addresses"
+flag "--title <title>" help="The title of the space"
+flag "--owner <account>" help="github:<username> or google:<email>"
+"""
+run = "node scripts/space-create.ts \"$usage_name\" --title=\"$usage_title\" --owner=\"$usage_owner\""
+
+[tasks."space:rename"]
+description = "Give a space another name in its addresses; the earlier names stay its own"
+depends = [ "install" ]
+usage = """
+arg "<from>" help="A name of the space, current or earlier"
+arg "<to>" help="Its new name"
+"""
+run = "node scripts/space-rename.ts \"$usage_from\" \"$usage_to\""
+
 [tasks."db:copy-sqlite"]
 description = "Copy a local SQLite database (.data/slides.db, or --from) into the empty PGlite or PostgreSQL database of the environment"
 depends = [ "install" ]

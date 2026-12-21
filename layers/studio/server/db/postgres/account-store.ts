@@ -1,8 +1,9 @@
 import type { AccountStore } from '#shared/access'
 import type { PostgresDb } from './index.ts'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import { handleKey, invitedPlaceholder, isInvitedPlaceholder } from '../identities.ts'
-import { enterSpace } from './index.ts'
+import { readRole } from '../stored-values.ts'
+import { asAccount, enterSpace } from './index.ts'
 import { commentMessages, commentThreads, deckPermissions, personalTokens, projectPermissions, spaceMembers, spaces, users } from './schema.ts'
 
 type NewUser = Omit<typeof users.$inferInsert, 'id'>
@@ -158,6 +159,18 @@ export function createAccountStore(db: PostgresDb): AccountStore {
         await tx.delete(users).where(eq(users.id, id))
         return true
       })
+    },
+
+    async spaces(id) {
+      const rows = await db.transaction(async (tx) => {
+        await tx.execute(asAccount(id))
+        return tx.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, role: spaceMembers.role })
+          .from(spaceMembers)
+          .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
+          .where(and(eq(spaceMembers.userId, id), ne(spaceMembers.role, 'anonymous')))
+          .orderBy(asc(spaces.id))
+      })
+      return rows.map(space => ({ ...space, role: readRole(space.role)! }))
     },
   }
 }

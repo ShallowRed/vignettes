@@ -30,8 +30,9 @@ describe('the row security of the spaces on PostgreSQL', () => {
   it.each(SPACE_TABLES)('enables and forces the policies of %s, on the space setting', async (table) => {
     const [state] = await rowsOf<{ enabled: boolean, forced: boolean }>(db(), sql`select relrowsecurity as enabled, relforcerowsecurity as forced from pg_class where oid = ${table}::regclass`)
     expect(state).toEqual({ enabled: true, forced: true })
-    const policies = await rowsOf<{ qual: string, check: string }>(db(), sql`select qual, with_check as check from pg_policies where schemaname = 'public' and tablename = ${table}`)
-    expect(policies).toHaveLength(1)
+    const policies = await rowsOf<{ name: string, qual: string, check: string }>(db(), sql`select policyname as name, qual, with_check as check from pg_policies where schemaname = 'public' and tablename = ${table} order by policyname desc`)
+    // An account reads its own memberships too (`space-store.test.ts`).
+    expect(policies.map(policy => policy.name)).toEqual(table === 'space_members' ? ['space_isolation', 'own_memberships'] : ['space_isolation'])
     expect(policies[0]!.qual).toMatch(/^\(space_id = \(NULLIF\(current_setting\('vignettes\.space'::text, true\), ''::text\)\)::integer\)$/)
     expect(policies[0]!.check).toBe(policies[0]!.qual)
   })

@@ -7,6 +7,7 @@ export type TableOwner = 'instance' | 'space'
  */
 export const TABLE_OWNERS = [
   { table: 'spaces', owner: 'instance' },
+  { table: 'spaceNames', owner: 'instance' },
   { table: 'users', owner: 'instance' },
   { table: 'spaceMembers', owner: 'space' },
   { table: 'projects', owner: 'space' },

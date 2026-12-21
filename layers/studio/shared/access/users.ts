@@ -41,6 +41,14 @@ export interface OAuthIdentity {
 /** An account of the instance, without the role it holds in a space. */
 export type Account = Omit<UserAccount, 'role'>
 
+/** A space an account is a member of, and the role it holds there. */
+export interface AccountSpace {
+  id: number
+  slug: string
+  name: string
+  role: AccountRole
+}
+
 /**
  * `AccountStore` port: the accounts of the instance, their identities and
  * their sessions. The role of an account belongs to each space it joins
@@ -85,6 +93,8 @@ export interface AccountStore {
    * Returns false when the id is unknown.
    */
   remove: (id: number) => Promise<boolean>
+  /** The spaces the account is a member of, by id. */
+  spaces: (id: number) => Promise<AccountSpace[]>
 }
 
 /**

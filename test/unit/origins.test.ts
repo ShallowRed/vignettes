@@ -1,6 +1,7 @@
 import type { RouteSide } from '#shared/origins'
 import { readdirSync } from 'node:fs'
 import { deckPage, isDeckPage, routeSide } from '#shared/origins'
+import { hasSpaceNameForm, RESERVED_SPACE_NAMES } from '#shared/origins/space-address'
 import { describe, expect, it } from 'vitest'
 import { nitroRoutes, samplePath } from './helpers/nitro-routes'
 
@@ -167,5 +168,15 @@ describe('routeSide', () => {
     expect(['/slides/talk', '/p/talk-2026', '/unlock/talk', '/frozen/talk/index.html'].every(isDeckPage)).toBe(true)
     expect(['/slides/', '/edit/talk', '/', '/login', '/deck-pass'].some(isDeckPage)).toBe(false)
     expect(deckPage('/frozen/talk-2026/slides/talk--standalone/?x#/2')).toEqual({ page: 'frozen', rest: 'talk-2026/slides/talk--standalone/' })
+  })
+})
+
+describe('the reserved names of the spaces', () => {
+  it('hold the first segment of every route, every page and every public file', () => {
+    const segments = [
+      ...[...nitroRoutes(), ...pageRoutes()].map(route => samplePath(route.split(' ')[1]!).split('/')[1]!),
+      ...readdirSync(new URL('../../public/', import.meta.url)),
+    ]
+    expect([...new Set(segments)].filter(name => hasSpaceNameForm(name) && !RESERVED_SPACE_NAMES.has(name))).toEqual([])
   })
 })

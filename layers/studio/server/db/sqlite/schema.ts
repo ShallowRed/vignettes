@@ -11,6 +11,16 @@ export const spaces = sqliteTable('spaces', {
   name: text('name').notNull(),
 })
 
+/**
+ * Every name a space has had, its current one (`spaces.slug`) included. A name
+ * stays with its space: no row is removed, so no other space takes it.
+ */
+export const spaceNames = sqliteTable('space_names', {
+  name: text('name').primaryKey(),
+  spaceId: integer('space_id').notNull().references(() => spaces.id),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+})
+
 /** The space a row belongs to: the column of each table of a space. */
 const spaceId = () => integer('space_id').notNull().default(1).references(() => spaces.id)
 

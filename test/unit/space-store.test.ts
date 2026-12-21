@@ -1,0 +1,144 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { asAccount, enterSpace, postgresInstanceStores } from '../../layers/studio/server/db/postgres/index'
+import { spaceMembers } from '../../layers/studio/server/db/postgres/schema'
+import { isSpaceName } from '../../layers/studio/shared/origins/space-address'
+import { ADAPTERS, freshPglite, PGLITE_TIMEOUT, seedUser, useAdapter } from './helpers/adapters'
+
+describe.each(ADAPTERS)('space store ($name)', (adapter) => {
+  const db = useAdapter(adapter)
+  const store = () => db.instance.spaces
+  const first = (slug: string) => ({ id: 1, slug, name: 'Default' })
+  const names = async () => (await db.rows.select('spaceNames')).map(row => [row.name, row.spaceId]).toSorted()
+
+  it('finds a space by the name the migration gave it', async () => {
+    await expect(store().byName('default')).resolves.toEqual(first('default'))
+    await expect(store().byName('nobody')).resolves.toBeNull()
+  })
+
+  it('finds a renamed space by each name it has had, and gives its current one', async () => {
+    await store().rename(1, 'atelier')
+    await store().rename(1, 'studio-lilas')
+
+    for (const name of ['default', 'atelier', 'studio-lilas'])
+      await expect(store().byName(name)).resolves.toEqual(first('studio-lilas'))
+    await expect(store().list()).resolves.toEqual([first('studio-lilas')])
+  })
+
+  it('gives back to a space a name it has had', async () => {
+    await store().rename(1, 'atelier')
+    await store().rename(1, 'studio-lilas')
+    await store().rename(1, 'atelier')
+
+    await expect(store().byName('studio-lilas')).resolves.toEqual(first('atelier'))
+    await expect(names()).resolves.toEqual([['atelier', 1], ['default', 1], ['studio-lilas', 1]])
+  })
+
+  it('refuses a name no space takes, and writes nothing', async () => {
+    for (const name of ['', 'Atelier', '-atelier', 'login', 'default']) {
+      await expect(store().rename(1, name)).rejects.toThrow(/not a name a space takes/)
+      await expect(store().create({ slug: name, name: 'Atelier' })).rejects.toThrow(/not a name a space takes/)
+    }
+    await expect(names()).resolves.toEqual([['default', 1]])
+  })
+})
+
+describe('the names of several spaces (pglite)', () => {
+  const db = useAdapter(ADAPTERS.find(adapter => adapter.name === 'pglite')!)
+  const store = () => db.instance.spaces
+
+  it('records the name of a new space', async () => {
+    const atelier = await store().create({ slug: 'atelier', name: 'Atelier' })
+    expect(atelier).toEqual({ id: 2, slug: 'atelier', name: 'Atelier' })
+    await expect(store().byName('atelier')).resolves.toEqual(atelier)
+  })
+
+  it('never gives a name of a space, current or earlier, to another', async () => {
+    const atelier = await store().create({ slug: 'atelier', name: 'Atelier' })
+    await store().rename(atelier.id, 'studio')
+
+    for (const name of ['atelier', 'studio']) {
+      await expect(store().rename(1, name)).rejects.toThrow(/belongs to another space/)
+      await expect(store().create({ slug: name, name: 'Other' })).rejects.toThrow(/belongs to another space/)
+    }
+    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'default', name: 'Default' }, { ...atelier, slug: 'studio' }])
+  })
+})
+
+describe('a single space (sqlite)', () => {
+  const db = useAdapter(ADAPTERS.find(adapter => adapter.name === 'sqlite')!)
+
+  it('refuses a second one', async () => {
+    await expect(db.instance.spaces.create({ slug: 'atelier', name: 'Atelier' })).rejects.toThrow(/holds a single space/)
+  })
+})
+
+describe('the setting of an account in PostgreSQL', () => {
+  let db: Awaited<ReturnType<typeof freshPglite>>
+
+  beforeAll(async () => {
+    db = await freshPglite()
+    const { accounts, spaces } = postgresInstanceStores(db.db)
+    await spaces.create({ slug: 'second', name: 'Second' })
+    await accounts.upsertOnLogin({ id: 1, login: 'ann' })
+    await accounts.upsertOnLogin({ id: 2, login: 'bob' })
+    await db.inSpace(1).members.setRole(1, 'viewer')
+    await db.inSpace(2).members.setRole(1, 'owner')
+    await db.inSpace(2).members.setRole(2, 'editor')
+  }, PGLITE_TIMEOUT)
+
+  afterAll(() => db.close(), PGLITE_TIMEOUT)
+
+  const memberships = (...settings: ReturnType<typeof asAccount>[]) => db.db.transaction(async (tx) => {
+    for (const setting of settings)
+      await tx.execute(setting)
+    return (await tx.select().from(spaceMembers).orderBy(spaceMembers.spaceId)).map(row => [row.spaceId, row.userId, row.role])
+  })
+
+  it('opens the memberships of that account alone, in every space', async () => {
+    await expect(memberships(asAccount(1))).resolves.toEqual([[1, 1, 'viewer'], [2, 1, 'owner']])
+    await expect(memberships()).resolves.toEqual([])
+  })
+
+  it('opens nothing more in a transaction that sets a space too', async () => {
+    await expect(memberships(asAccount(1), enterSpace(1))).resolves.toEqual([[1, 1, 'viewer']])
+  })
+
+  it('writes no membership', async () => {
+    await db.db.transaction(async (tx) => {
+      await tx.execute(asAccount(1))
+      await tx.update(spaceMembers).set({ role: 'owner' })
+      await tx.delete(spaceMembers)
+    })
+    await expect(memberships(asAccount(1))).resolves.toEqual([[1, 1, 'viewer'], [2, 1, 'owner']])
+    await expect(db.db.transaction(async (tx) => {
+      await tx.execute(asAccount(2))
+      await tx.insert(spaceMembers).values({ spaceId: 1, userId: 2, role: 'owner' })
+    })).rejects.toThrow()
+  })
+
+  it.each([0, -1, 1.5, Number.NaN, '1\', true) --'])('refuses the account %s', (id) => {
+    expect(() => asAccount(id as number)).toThrow(/needs the id of an account/)
+  })
+})
+
+describe.each(ADAPTERS)('the spaces of an account ($name)', (adapter) => {
+  const db = useAdapter(adapter)
+
+  it('are those it is a member of', async () => {
+    await seedUser(db.rows, 1, 'ann', { role: 'editor' })
+    await seedUser(db.rows, 2, 'bob', { role: 'anonymous' as 'viewer' })
+    await expect(db.instance.accounts.spaces(1)).resolves.toEqual([{ id: 1, slug: 'default', name: 'Default', role: 'editor' }])
+    await expect(db.instance.accounts.spaces(2)).resolves.toEqual([])
+    await expect(db.instance.accounts.spaces(404)).resolves.toEqual([])
+  })
+})
+
+describe('the name of a space', () => {
+  it.each(['a', '7', 'lucaspoulain', 'studio-lilas', 'a'.repeat(63)])('is a DNS label: %s', (name) => {
+    expect(isSpaceName(name)).toBe(true)
+  })
+
+  it.each(['', '-a', 'a-', 'A', 'a.b', 'a_b', 'é', 'a b', 'xn--caf-dma', 'a'.repeat(64), 'atelier\n', 'slides', 'www', 'default'])('is not %j', (name) => {
+    expect(isSpaceName(name)).toBe(false)
+  })
+})

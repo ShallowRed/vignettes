@@ -23,6 +23,7 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     await seedUser(sqliteRows(source), 101, 'alice', { role: 'editor' })
     await seedUser(sqliteRows(source), 202, 'bob')
     await fromInstance.accounts.remove(202)
+    await fromInstance.spaces.rename(1, 'atelier-lilas')
     await from.projects.create({ title: 'Atelier' })
     await from.content.writer.save({ slug: 'deck', raw: '---\ntitle: Deck\nproject: atelier\n---\n\n# One', actor: 'alice', accessFromText: true })
     await from.drafts.create('deck', markdownToYDocUpdate('# Draft'))
@@ -42,6 +43,8 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     expect(Object.keys(copied).sort()).toEqual(schemaTableNames(sqliteSchema))
     expect(await rows.select('dataMigrations')).toEqual([])
     expect(await target.db.select().from(pgSchema.spaces)).toEqual(source.select().from(sqliteSchema.spaces).all())
+    // The source keeps its times to the second.
+    expect(await rows.select('spaceNames')).toEqual(source.select().from(sqliteSchema.spaceNames).orderBy(sqliteSchema.spaceNames.name).all())
     expect(await rows.select('spaceMembers')).toEqual([{ spaceId: 1, userId: 101, role: 'editor' }])
     const to = target.inSpace(1)
     const toInstance = postgresInstanceStores(target.db)
@@ -57,4 +60,14 @@ describe('copy of a SQLite database into PostgreSQL', () => {
 
     await expect(copySqliteToPostgres(source, target.db)).rejects.toThrow(/already holds rows/)
   })
+
+  it('refuses a target with a space that the source lacks, whose names it would erase', async () => {
+    const other = await freshPglite()
+    const { spaces } = postgresInstanceStores(other.db)
+    await spaces.create({ slug: 'atelier', name: 'Atelier' })
+
+    await expect(copySqliteToPostgres(freshSqlite(), other.db)).rejects.toThrow(/already holds rows in spaces/)
+    await expect(spaces.byName('atelier')).resolves.toMatchObject({ id: 2 })
+    await other.close()
+  }, PGLITE_TIMEOUT)
 })

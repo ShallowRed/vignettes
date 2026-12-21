@@ -1,8 +1,9 @@
 import type { AccountStore } from '#shared/access'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import { handleKey, invitedPlaceholder, isInvitedPlaceholder } from '../identities.ts'
-import { commentMessages, commentThreads, deckPermissions, personalTokens, projectPermissions, spaceMembers, users } from './schema.ts'
+import { readRole } from '../stored-values.ts'
+import { commentMessages, commentThreads, deckPermissions, personalTokens, projectPermissions, spaceMembers, spaces, users } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
 
@@ -159,6 +160,16 @@ export function createAccountStore(db: Db): AccountStore {
         tx.delete(users).where(eq(users.id, id)).run()
       })
       return true
+    },
+
+    async spaces(id) {
+      return db.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, role: spaceMembers.role })
+        .from(spaceMembers)
+        .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
+        .where(and(eq(spaceMembers.userId, id), ne(spaceMembers.role, 'anonymous')))
+        .orderBy(asc(spaces.id))
+        .all()
+        .map(space => ({ ...space, role: readRole(space.role)! }))
     },
   }
 }

@@ -597,14 +597,43 @@ export interface CommentStore {
 /** A space of the instance. */
 export interface Space {
   id: number
+  /** The current name of the space in its addresses. */
   slug: string
+  /** The title of the space. */
   name: string
 }
 
-/** The spaces of the instance. */
+/** Another space has, or has had, this name. */
+export class SpaceNameTakenError extends Error {
+  constructor(name: string) {
+    super(`The name ${name} belongs to another space`)
+    this.name = 'SpaceNameTakenError'
+  }
+}
+
+/** No space takes this name (`isSpaceName` of `shared/origins/space-address.ts`). */
+export class InvalidSpaceNameError extends Error {
+  constructor(name: string) {
+    super(`${name} is not a name a space takes: a DNS label in lower case, that no route and no service of the instance has`)
+    this.name = 'InvalidSpaceNameError'
+  }
+}
+
+/**
+ * The spaces of the instance. `create` and `rename` are the only writers of the
+ * names: each writes the current name and the list of the names in one
+ * transaction, and throws {@link InvalidSpaceNameError} or
+ * {@link SpaceNameTakenError}.
+ */
 export interface SpaceStore {
   /** Every space, by id. */
   list: () => Promise<Space[]>
+  /** The space that has, or has had, this name, with its current one; null without one. */
+  byName: (name: string) => Promise<Space | null>
+  /** Adds a space without a member. A SQLite database refuses it: it holds a single space. */
+  create: (space: Pick<Space, 'slug' | 'name'>) => Promise<Space>
+  /** Gives a space a current name, one it has had included; the earlier ones stay its own. */
+  rename: (id: number, slug: string) => Promise<void>
 }
 
 /** The stores of the tables that belong to the instance (`ownership.ts`). */

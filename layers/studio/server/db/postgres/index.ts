@@ -266,6 +266,18 @@ export function enterSpace(spaceId: number): SQL {
   return sql.raw(`select set_config('vignettes.space', '${spaceId}', true)`)
 }
 
+/**
+ * The statement that sets, for the rest of the transaction, the account whose
+ * memberships the policy `own_memberships` lets it read, in every space. The
+ * policy opens nothing in a transaction that sets a space too: the role of an
+ * account in another space would add to the one of that space.
+ */
+export function asAccount(id: number): SQL {
+  if (!Number.isSafeInteger(id) || id <= 0)
+    throw new Error(`The account setting needs the id of an account, and received ${String(id)}`)
+  return sql.raw(`select set_config('vignettes.account', '${id}', true)`)
+}
+
 /** Runs `work` in a transaction of one connection that sets the space. */
 export type SpaceTransaction = <T>(spaceId: number, work: (tx: PostgresDb) => Promise<T>) => Promise<T>
 

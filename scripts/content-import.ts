@@ -39,7 +39,7 @@ import { isFrozen } from '@vignettes/core/status'
 import { contentDir } from '@vignettes/nuxt/build/theme-registry'
 import { load as parseYaml } from 'js-yaml'
 import { describeDatabase } from '../layers/studio/server/db/config.ts'
-import { openDatabaseFile, singleSpace } from '../layers/studio/server/db/open.ts'
+import { firstSpace, openDatabaseFile } from '../layers/studio/server/db/open.ts'
 import { isFolderPath } from '../layers/studio/shared/projects/folders.ts'
 import { scriptDatabaseConfig } from './lib/database.ts'
 import { followDrafts } from './lib/follow-drafts.ts'
@@ -165,7 +165,7 @@ if (REMOTE) {
 // ── Database ────────────────────────────────────────────────────────────────
 
 const database = await openDatabaseFile(DATABASE, { readonly: !APPLY })
-const stores = database.inSpace(await singleSpace(database))
+const stores = firstSpace(database)
 const { archive } = stores
 
 const existing = new Map((await archive.decks()).map(row => [row.slug, row]))
