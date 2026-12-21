@@ -62,9 +62,9 @@ export default defineEventHandler(async (event) => {
  * The same routing with the space addresses (`docs/architecture.md`,
  * « Spaces »), each address naming its space: an address without a name leads
  * to the first space, and an earlier name of a space leads to its current one.
- * A route of a space keeps its name when it moves to the other origin. A page moves to the address that names its space, and the
- * other routes answer in place, so that a tab opened before a change keeps
- * saving.
+ * A route of a space keeps its name when it moves to the other origin. A page
+ * moves to the address that names its space, and the other routes answer in
+ * place, so that a tab opened before a change keeps saving.
  */
 async function redirectInSpaces(event: H3Event) {
   const { studio, decks } = serverConfig().origins as { studio: string, decks: string }

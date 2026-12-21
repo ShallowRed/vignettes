@@ -9,6 +9,7 @@ export type SecurityEvent
     | 'logout'
     | 'role-change'
     | 'account-removal'
+    | 'membership-removal'
     | 'grant-change'
     | 'deck-password-change'
     | 'deck-password-lockout'

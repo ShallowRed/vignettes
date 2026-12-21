@@ -28,7 +28,7 @@ const tokenRequest = vi.fn()
 vi.stubGlobal('$fetch', tokenRequest)
 
 const upsertOAuthLogin = vi.fn()
-vi.mock('../../layers/studio/server/utils/users', () => ({ useAccountStore: () => ({ upsertOAuthLogin }), joinCurrentSpace: vi.fn() }))
+vi.mock('../../layers/studio/server/utils/users', () => ({ useAccountStore: () => ({ upsertOAuthLogin }), joinAtLogin: vi.fn() }))
 
 type Route = (event: ReturnType<typeof createEvent>) => Promise<unknown>
 const { default: github } = await import('../../layers/studio/server/routes/auth/github.get') as unknown as { default: Route }

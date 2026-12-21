@@ -24,6 +24,12 @@ export interface AccessInput {
   grant?: DeckGrant
   hasPassword: boolean
   passwordGranted: boolean
+  /**
+   * Whether a refusal treats the actor as signed in: false for a visitor, and
+   * for an account without a role in the space on an instance without the
+   * space addresses (`asksToSignIn` of `server/utils/access.ts`).
+   */
+  signedIn?: boolean
 }
 
 export type AccessDecision
@@ -38,14 +44,14 @@ export function decideAccess(input: AccessInput): AccessDecision {
   // Grants escalate on one deck: any grant opens view, `editor` opens edit.
   // Admin stays global-role only.
   if (action === 'admin')
-    return isPrivileged(role) ? { outcome: 'allow' } : denyFor(role)
+    return isPrivileged(role) ? { outcome: 'allow' } : denyFor(input)
 
   if (action === 'edit') {
     if (isFrozen(input))
       return { outcome: 'deny', reason: 'forbidden' }
     return isPrivileged(role) || grant === 'editor'
       ? { outcome: 'allow' }
-      : denyFor(role)
+      : denyFor(input)
   }
 
   if (isPrivileged(role) || grant)
@@ -58,10 +64,10 @@ export function decideAccess(input: AccessInput): AccessDecision {
       // Fail-closed: no hash means no way to grant access, so deny rather than
       // expose a semi-private deck whose accessPassword is missing.
       if (!hasPassword)
-        return denyFor(role)
+        return denyFor(input)
       return passwordGranted ? { outcome: 'allow' } : { outcome: 'needs-password' }
     case 'private':
-      return denyFor(role)
+      return denyFor(input)
     default:
       return { outcome: 'deny', reason: 'forbidden' }
   }
@@ -71,8 +77,8 @@ export function decideAccess(input: AccessInput): AccessDecision {
  * Anonymous is asked to sign in; a signed-in actor is refused. The HTTP adapter
  * maps the two to 401 and, on the view gate, to the 404 of an absent deck.
  */
-function denyFor(role: Role): AccessDecision {
-  return { outcome: 'deny', reason: role === 'anonymous' ? 'auth-required' : 'forbidden' }
+function denyFor({ role, signedIn }: Pick<AccessInput, 'role' | 'signedIn'>): AccessDecision {
+  return { outcome: 'deny', reason: role === 'anonymous' && !signedIn ? 'auth-required' : 'forbidden' }
 }
 
 export interface ListInput {

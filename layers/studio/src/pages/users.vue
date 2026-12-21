@@ -149,7 +149,7 @@ const inviteOpen = ref(false)
               <template v-if="account.invited">
                 {{ t('admin.users.invitationPending') }}
               </template>
-              <template v-else>
+              <template v-else-if="account.lastLoginAt">
                 {{ t('admin.users.lastLogin', { date: shortDate(account.lastLoginAt, locale) }) }}
               </template>
               <template v-if="account.activeTokens">

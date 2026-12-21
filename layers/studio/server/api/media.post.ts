@@ -2,8 +2,8 @@ import type { MediaRefusal } from '@vignettes/core/media'
 import { isPrivileged } from '#shared/access'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { acceptedImageType, IMAGE_FORMAT_NAMES, imageExtFor, MAX_MEDIA_BYTES, MAX_MEDIA_MEGABYTES, mediaName } from '@vignettes/core/media'
-import { assertCanEditDeck } from '../utils/access'
-import { getActorRole } from '../utils/actor'
+import { assertCanEditDeck, roleRefusal } from '../utils/access'
+import { getActor } from '../utils/actor'
 import { storeMedia } from '../utils/media-store'
 import { useDeckMeta, useMediaIndex } from '../utils/sources'
 
@@ -21,11 +21,11 @@ import { useDeckMeta, useMediaIndex } from '../utils/sources'
 export default defineEventHandler(async (event) => {
   const query = getQuery(event).deck
   const deck = typeof query === 'string' && isDeckSlug(query) ? query : undefined
-  const role = await getActorRole(event)
-  if (!isPrivileged(role)) {
+  const actor = await getActor(event)
+  if (!isPrivileged(actor.role)) {
     if (!deck) {
       throw createError({
-        statusCode: role === 'anonymous' ? 401 : 403,
+        statusCode: roleRefusal(actor),
         statusMessage: 'Owner or editor role required, or an editor grant on the deck being edited',
       })
     }

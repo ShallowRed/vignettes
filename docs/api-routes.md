@@ -103,11 +103,11 @@ A grant never lowers what the global role already allows; `strongerGrant` in `sh
 
 | Route | Access | Effect |
 |-------|--------|--------|
-| `GET /api/admin/users` | owner | Every member of the space, its role there and its number of active personal tokens |
+| `GET /api/admin/users` | owner | Every member of the space, its role there, and without `NUXT_SPACE_ADDRESSES` its last login and its number of active personal tokens |
 | `POST /api/admin/users/invite` | owner | Pre-provision an account by provider handle so grants apply before its first login |
-| `PATCH /api/admin/users/:id` | owner | Change the role of a member of the space; an owner cannot change their own |
-| `DELETE /api/admin/users/:id` | owner | Remove the account of a member, its grants and its personal tokens; refused for yourself and for owners |
-| `DELETE /api/admin/users/:id/tokens` | owner | Revoke every active personal token of a member |
+| `PATCH /api/admin/users/:id` | owner | Change the role of a member of the space and, without `NUXT_SPACE_ADDRESSES`, end its sessions; an owner cannot change their own |
+| `DELETE /api/admin/users/:id` | owner | Remove the account of a member, its grants and its personal tokens; with `NUXT_SPACE_ADDRESSES`, take the member out of the space with its grants there, and `mise run account:remove` deletes an account; refused for yourself and for owners |
+| `DELETE /api/admin/users/:id/tokens` | owner | Revoke every active personal token of a member; 403 with `NUXT_SPACE_ADDRESSES`, where a token acts in every space of its account |
 
 ## Session
 
@@ -117,9 +117,9 @@ A session ends eight hours after the login, or after two hours without a `GET` r
 |-------|--------|
 | `GET /api/auth/session` | The current user, or `null`, and the resolved role |
 | `GET /api/auth/providers` | The OAuth providers this deployment has credentials for |
-| `GET /auth/github`, `GET /auth/google` | OAuth handlers; the role comes from `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS`, for a Google address once Google has verified it, and other handles become `viewer` |
+| `GET /auth/github`, `GET /auth/google` | OAuth handlers; the role comes from `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS`, for a Google address once Google has verified it, and other handles become `viewer`; with `NUXT_SPACE_ADDRESSES`, those two give a role in the first space alone, and another login creates an account without a space |
 | `POST /auth/logout` | End every session of the account and clear the cookie; another method answers 405 |
-| `GET /auth/dev-login?role=<role>` | Development only: sign in as a given role |
+| `GET /auth/dev-login?role=<role>` | Development only: sign in as a given role in the first space |
 | `POST /api/admin/hash-password` | Hash a password for a semi-private deck |
 
 ## Collaboration and assets

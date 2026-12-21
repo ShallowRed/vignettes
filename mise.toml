@@ -143,6 +143,14 @@ arg "<to>" help="Its new name"
 """
 run = "node scripts/space-rename.ts \"$usage_from\" \"$usage_to\""
 
+[tasks."account:remove"]
+description = "Delete an account of the instance, with its memberships, grants and tokens in every space"
+depends = [ "install" ]
+usage = """
+arg "<id>" help="The number of the account"
+"""
+run = "node scripts/account-remove.ts \"$usage_id\""
+
 [tasks."db:copy-sqlite"]
 description = "Copy a local SQLite database (.data/slides.db, or --from) into the empty PGlite or PostgreSQL database of the environment"
 depends = [ "install" ]

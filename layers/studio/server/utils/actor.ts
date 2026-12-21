@@ -206,11 +206,6 @@ export async function sessionEndsAt(event: H3Event): Promise<number | null> {
   return createdAt ? createdAt + maxAge * 1000 : null
 }
 
-/** The actor's `Role` for an H3 request; `anonymous` when no session. */
-export async function getActorRole(event: H3Event): Promise<Role> {
-  return (await getActor(event)).role
-}
-
 /**
  * The UI-facing session for an H3 request: identity (from the sealed session) +
  * runtime role (database-first). The single source for both `/api/auth/session`

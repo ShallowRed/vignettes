@@ -8,13 +8,13 @@
  * guard becomes dead code and the route always 404s. It is never a prod path.
  *
  * Role resolution is database-first (`resolveActor` ignores the sealed role),
- * so we upsert the account and its membership with its role, mirroring the
- * real GitHub handler. An existing account keeps its role, hence one account
- * per role.
+ * so we upsert the account and its membership of the first space with its
+ * role, mirroring the real GitHub handler. An existing account keeps its role,
+ * hence one account per role.
  */
 import { RoleSchema, safeRedirectPath } from '#shared/access'
 import { openUserSession } from '../../utils/actor'
-import { joinCurrentSpace, useAccountStore } from '../../utils/users'
+import { joinFirstSpace, useAccountStore } from '../../utils/users'
 
 // Deterministic, high ids that cannot collide with real GitHub user ids in dev.
 const DEV_ACCOUNTS = {
@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
   // Bootstrap the row with its role (DB stays the authority on subsequent logins).
   await useAccountStore()
     .upsertOnLogin({ id: account.id, login: account.login, name: account.name, avatarUrl: null })
-    .then(() => joinCurrentSpace(account, role))
+    .then(() => joinFirstSpace(account, role))
     .catch(() => {})
 
   await openUserSession(event, { id: account.id, login: account.login, name: account.name, role })

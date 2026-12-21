@@ -15,11 +15,11 @@ vi.stubGlobal('getRequestIP', () => '127.0.0.1')
 vi.stubGlobal('getRequestHeader', () => undefined)
 
 const upsertOAuthLogin = vi.fn()
-// The role the account holds in the space once it joins: `joinCurrentSpace` keeps the role of a member.
-const joinCurrentSpace = vi.fn()
+// The role the account holds in the space once it joins: `joinAtLogin` keeps the role of a member.
+const joinAtLogin = vi.fn()
 vi.mock('../../layers/studio/server/utils/users', () => ({
   useAccountStore: () => ({ upsertOAuthLogin, getAccount: async () => ({ login: 'octocat', sessionVersion: 3 }) }),
-  joinCurrentSpace,
+  joinAtLogin,
 }))
 
 interface Handler {
@@ -36,7 +36,7 @@ beforeEach(() => {
   stashed = undefined
   sealed.mockReset()
   upsertOAuthLogin.mockReset()
-  joinCurrentSpace.mockReset().mockResolvedValue('editor')
+  joinAtLogin.mockReset().mockResolvedValue('editor')
 })
 
 describe.each([
@@ -86,19 +86,19 @@ describe('the google handler with an unverified email', () => {
     upsertOAuthLogin.mockResolvedValue(account)
     await google.onSuccess({}, { user: { ...googleUser, email_verified: false } })
     expect(upsertOAuthLogin).toHaveBeenCalledWith(expect.objectContaining({ login: 'octo@example.org' }), { claimInvited: false })
-    expect(joinCurrentSpace).toHaveBeenCalledWith(account, 'viewer')
+    expect(joinAtLogin).toHaveBeenCalledWith(account, 'viewer')
 
     await google.onSuccess({}, { user: googleUser })
-    expect(joinCurrentSpace).toHaveBeenLastCalledWith(account, 'owner')
+    expect(joinAtLogin).toHaveBeenLastCalledWith(account, 'owner')
     vi.unstubAllEnvs()
   })
 
   it('owns the instance as its first account with a verified email only', async () => {
     upsertOAuthLogin.mockResolvedValue({ id: 7, created: true, first: true })
     await google.onSuccess({}, { user: { ...googleUser, email_verified: false } })
-    expect(joinCurrentSpace).toHaveBeenLastCalledWith(expect.anything(), 'viewer')
+    expect(joinAtLogin).toHaveBeenLastCalledWith(expect.anything(), 'viewer')
     await google.onSuccess({}, { user: googleUser })
-    expect(joinCurrentSpace).toHaveBeenLastCalledWith(expect.anything(), 'owner')
+    expect(joinAtLogin).toHaveBeenLastCalledWith(expect.anything(), 'owner')
   })
 })
 
@@ -106,9 +106,9 @@ describe('the github handler', () => {
   it('makes the first account of the instance its owner when the role map names no owner', async () => {
     upsertOAuthLogin.mockResolvedValue({ id: 7, created: true, first: true })
     await github.onSuccess({}, { user: githubUser })
-    expect(joinCurrentSpace).toHaveBeenLastCalledWith(expect.anything(), 'owner')
+    expect(joinAtLogin).toHaveBeenLastCalledWith(expect.anything(), 'owner')
     upsertOAuthLogin.mockResolvedValue({ id: 8, created: true, first: false })
     await github.onSuccess({}, { user: githubUser })
-    expect(joinCurrentSpace).toHaveBeenLastCalledWith(expect.anything(), 'viewer')
+    expect(joinAtLogin).toHaveBeenLastCalledWith(expect.anything(), 'viewer')
   })
 })

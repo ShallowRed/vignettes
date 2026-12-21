@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { ADAPTERS, seedUser, useAdapter } from './helpers/adapters'
+import { ADAPTERS, seedDeck, seedUser, useAdapter } from './helpers/adapters'
+
+const NOW = new Date('2026-12-21T10:00:00Z')
 
 describe.each(ADAPTERS)('member store ($name)', (adapter) => {
   const db = useAdapter(adapter)
@@ -43,6 +45,21 @@ describe.each(ADAPTERS)('member store ($name)', (adapter) => {
     expect(await store().list()).toEqual([expect.objectContaining({ login: 'dave@example.com', role: 'viewer', invited: true })])
   })
 
+  it('takes a member out of the space with its grants, and keeps its account', async () => {
+    await seedUser(db.rows, 1, 'alice', { role: 'editor' })
+    await seedUser(db.rows, 2, 'bob', { role: 'editor' })
+    await seedDeck(db.rows, 'talk')
+    await db.rows.insert('projects', { slug: 'divers', title: 'Divers', createdAt: NOW, updatedAt: NOW })
+    await db.rows.insert('deckPermissions', [{ deckSlug: 'talk', userId: 1, role: 'editor', grantedBy: 'boss', createdAt: NOW }, { deckSlug: 'talk', userId: 2, role: 'viewer', grantedBy: 'boss', createdAt: NOW }])
+    await db.rows.insert('projectPermissions', { projectSlug: 'divers', userId: 1, role: 'viewer', grantedBy: 'boss', createdAt: NOW })
+    await store().leave(1)
+    await expect(store().roleOf(1)).resolves.toBeNull()
+    expect((await db.rows.select('deckPermissions')).map(row => row.userId)).toEqual([2])
+    expect(await db.rows.select('projectPermissions')).toEqual([])
+    await expect(db.instance.accounts.getAccount(1)).resolves.toMatchObject({ login: 'alice' })
+    await expect(store().leave(1)).resolves.toBeUndefined()
+  })
+
   it('degrades an invalid stored role to viewer', async () => {
     await seedUser(db.rows, 1, 'alice', { role: 'owner' })
     await db.rows.update('spaceMembers', { role: 'superadmin' }, { userId: 1 })
@@ -69,6 +86,15 @@ describe('member store (pglite), an account member of one of two spaces', () => 
     await expect(db.stores.members.roleOf(1)).resolves.toBeNull()
     expect(await db.stores.members.list()).toEqual([])
     await expect(db.stores.members.join(1, 'viewer')).resolves.toBe('viewer')
+    await expect(second.members.roleOf(1)).resolves.toBe('owner')
+  })
+
+  it('leaves one space and keeps the other', async () => {
+    const second = db.inSpace(await db.addSpace())
+    await db.instance.accounts.upsertOnLogin({ id: 1, login: 'alice' })
+    await second.members.setRole(1, 'owner')
+    await db.stores.members.setRole(1, 'editor')
+    await db.stores.members.leave(1)
     await expect(second.members.roleOf(1)).resolves.toBe('owner')
   })
 })
