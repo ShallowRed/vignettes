@@ -14,7 +14,7 @@ import { withSpace } from '../utils/space'
  * the migrations end. Development keeps what the `/recette` page created there,
  * since the page answers in development, and publishes the missing trial decks
  * of the branch recette (`test/recette/*.yaml`). The data set goes to the
- * single space of the database.
+ * first space, where the kit opens.
  */
 export default defineNitroPlugin(async () => {
   try {

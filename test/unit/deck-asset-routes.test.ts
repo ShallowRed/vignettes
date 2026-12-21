@@ -2,12 +2,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, aroundEach, beforeAll, describe, expect, it } from 'vitest'
+import { withSpace } from '../../layers/studio/server/utils/space'
 import { anon, stubH3Globals } from './helpers/server-db'
 
 // The deck assets of the content directory, read from `presentations/assets/` under
 // the working directory when no bucket is configured.
 stubH3Globals()
+aroundEach(run => withSpace(1, run))
 
 const { default: serveImage } = await import('../../layers/studio/server/routes/images/[...path]')
 const { default: serveBackground } = await import('../../layers/studio/server/routes/backgrounds/[...path]')

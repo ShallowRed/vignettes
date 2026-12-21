@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -7,14 +7,16 @@ import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { gateDeckAccess, unlockDeck } from '../../layers/studio/server/utils/access'
 import { accessCookieName } from '../../layers/studio/server/utils/access-pass'
+import { contentTokenActor } from '../../layers/studio/server/utils/content-token'
 import { freezeDeck } from '../../layers/studio/server/utils/deck-lifecycle'
 import { deckOutlines, keepOutlines } from '../../layers/studio/server/utils/deck-outlines'
 import { readMedia, storeMedia } from '../../layers/studio/server/utils/media-store'
 import { hashAccessPassword } from '../../layers/studio/server/utils/password'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { securityLog } from '../../layers/studio/server/utils/security-log'
+import { useDbContent, useMediaIndex } from '../../layers/studio/server/utils/sources'
 import { withSpace } from '../../layers/studio/server/utils/space'
-import { anon, setupServerDb, stubH3Globals } from './helpers/server-db'
+import { anon, bearer, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 // What the server keeps out of the database, on a deck of the same slug in the
 // first space, where each test runs, and in a second one.
@@ -22,6 +24,10 @@ stubH3Globals()
 setupServerDb()
 process.env.NUXT_SESSION_PASSWORD = 'second-space-password-with-32-characters'
 
+const { default: serveImage } = await import('../../layers/studio/server/routes/images/[...path]')
+const { default: reloadThemes } = await import('../../layers/studio/server/api/admin/themes/reload.post')
+const { default: recetteStatus } = await import('../../layers/studio/server/api/recette/status.get')
+const { default: openAs } = await import('../../layers/studio/server/routes/auth/recette')
 const { default: serveFrozen } = await import('../../layers/studio/server/routes/frozen/[...path]')
 
 const cwd = process.cwd()
@@ -103,6 +109,40 @@ describe('the frozen bundles, named without their space', () => {
   it('are closed to a deck of the second space, to freeze as to read', async () => {
     await expect(inSecond(() => freezeDeck(anon(), { id: 1, login: 'ann', role: 'owner' }, 'talk', {}))).rejects.toMatchObject({ statusCode: 409 })
     await expect(inSecond(() => serveFrozen(anon({ params: { path: 'talk/' } })))).rejects.toMatchObject({ statusCode: 404 })
+  })
+})
+
+describe('what the instance has once', () => {
+  // The database of these tests holds one space: the actor is given to the request.
+  const owner = (fields = {}) => anon({ context: { actor: { id: 1, login: 'ann', role: 'owner' } }, ...fields })
+
+  it('is closed to the owner of a second space: the images of the content directory, the themes and the acceptance kit', async () => {
+    vi.stubEnv('NUXT_RECETTE_ENABLED', '1')
+    const file = join(workdir, 'presentations', 'assets', 'images')
+    mkdirSync(file, { recursive: true })
+    writeFileSync(join(file, 'plan.svg'), '<svg/>')
+    await useDbContent().writer.save({ slug: 'talk', raw: '---\nstatus: public\n---\n\n![Plan](/images/plan.svg)', actor: 'ann', accessFromText: true })
+    await useMediaIndex().record('talk', ['images/plan.svg'])
+    const image = () => owner({ params: { path: 'plan.svg' } })
+    await expect(Promise.resolve(serveImage(image())).then(String)).resolves.toBe('<svg/>')
+    await expect(recetteStatus(owner())).resolves.toMatchObject({ owner: 'ann' })
+
+    for (const [name, work] of Object.entries({
+      image: async () => serveImage(image()),
+      themes: async () => reloadThemes(owner()),
+      kit: async () => recetteStatus(owner()),
+      persona: async () => openAs(owner({ method: 'POST', body: { as: 'me' } })),
+    }))
+      await expect(inSecond(work), name).rejects.toMatchObject({ statusCode: 404 })
+    vi.unstubAllEnvs()
+  })
+
+  it('leaves the content token without effect in a second space', () => {
+    vi.stubEnv('NUXT_CONTENT_TOKEN', 'secret-token')
+    const script = bearer('secret-token')
+    expect(contentTokenActor(script)).toMatchObject({ role: 'editor' })
+    expect(inSecond(() => contentTokenActor(script))).toBeNull()
+    vi.unstubAllEnvs()
   })
 })
 

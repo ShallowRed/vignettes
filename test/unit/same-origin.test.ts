@@ -1,6 +1,7 @@
 import process from 'node:process'
 import { createError, createEvent, getRequestHeader, getRequestURL } from 'h3'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, aroundEach, describe, expect, it, vi } from 'vitest'
+import { withSpace } from '../../layers/studio/server/utils/space'
 
 // The guard reads the request through h3 itself: the origin of the instance is
 // the one `getRequestURL` builds, as for the OAuth return address.
@@ -9,6 +10,7 @@ vi.stubGlobal('createError', createError)
 vi.stubGlobal('getRequestHeader', getRequestHeader)
 vi.stubGlobal('getRequestURL', getRequestURL)
 
+aroundEach(run => withSpace(1, run))
 process.env.NUXT_CONTENT_TOKEN = 'content-token-of-the-test'
 afterAll(() => {
   delete process.env.NUXT_CONTENT_TOKEN

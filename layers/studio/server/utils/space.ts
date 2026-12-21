@@ -53,6 +53,21 @@ export function currentSpace(): number {
   return space
 }
 
+/**
+ * Whether the current space is the first one, which keeps what the instance has
+ * once, under names without a space: the frozen bundles, the files of
+ * `/images`, the content token, the acceptance kit and the published themes.
+ */
+export function inFirstSpace(): boolean {
+  return currentSpace() === FIRST_SPACE
+}
+
+/** 404 outside the first space, for a route of what the instance has once. */
+export function assertFirstSpace(): void {
+  if (!inFirstSpace())
+    throw createError({ statusCode: 404, statusMessage: 'Not found' })
+}
+
 /** The space that has, or has had, this name. */
 async function spaceNamed(name: string): Promise<Space | null> {
   return isSpaceName(name) ? await useInstanceStores().spaces.byName(name) : null
