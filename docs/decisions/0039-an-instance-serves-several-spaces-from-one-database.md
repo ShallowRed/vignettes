@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-12-20
+date: 2026-12-21
 decision-makers: Lucas Poulain
 ---
 
@@ -17,13 +17,14 @@ How does one instance serve people and teams who each open their own space, with
 
 ## Decision
 
-This decision amends [0009](0009-one-instance-per-organisation.md), and the keys of the state in memory of [0004](0004-one-process-per-instance.md), of the bucket of [0015](0015-private-bucket-served-by-the-application.md) and of the readings of [0036](0036-the-server-reads-the-decks-in-a-thread.md): an instance serves one or more spaces, which share its database and its bucket. The state that the process keeps in memory, the keys of the bucket and the readings of the decks name their space. A space owns its memberships, decks, drafts, snapshots, versions, folders, aliases, grants, media, comments and the record of its migrations of data: each row of these tables carries the space it belongs to, and the keys that name a deck, a folder or an alias are unique within a space. The accounts belong to the instance ([0041](0041-an-account-belongs-to-the-instance-and-joins-spaces.md)). An instance created for one organisation, with its themes and components in code, is an instance with one space.
+This decision amends [0009](0009-one-instance-per-organisation.md), and the keys of the state in memory of [0004](0004-one-process-per-instance.md), of the bucket of [0015](0015-private-bucket-served-by-the-application.md) and of the readings of [0036](0036-the-server-reads-the-decks-in-a-thread.md): an instance serves one or more spaces, which share its database and its bucket. The state that the process keeps in memory, the keys of the bucket and the readings of the decks name their space. The collaborative rooms and the images of the first space keep the names of an instance of one space, the slug of the deck and `media/<name>`, and those of another space are `<id>/<slug>` and `spaces/<id>/media/<name>`, so that a tab opened before a deployment keeps saving and no object of the bucket moves. The frozen bundles, whose keys `frozen/<bundle>/` name no space, belong to the first space, and the other spaces neither freeze a deck nor read a bundle. A space owns its memberships, decks, drafts, snapshots, versions, folders, aliases, grants, media, comments and the record of its migrations of data: each row of these tables carries the space it belongs to, and the keys that name a deck, a folder or an alias are unique within a space. The accounts belong to the instance ([0041](0041-an-account-belongs-to-the-instance-and-joins-spaces.md)). An instance created for one organisation, with its themes and components in code, is an instance with one space.
 
 ## Consequences
 
 - A new space costs one row in the database and no deployment.
 - The isolation of the spaces rests on the database, which filters the rows of a space ([0040](0040-the-database-filters-the-rows-of-a-space.md)).
 - Two spaces with a deck of the same slug never share a reading, a ticket or a collaborative document.
+- An instance that serves one space keeps its rooms and the objects of its bucket when it passes to several spaces.
 - One backup holds every space of an instance, and restoring one space alone means copying its rows out of a restored backup.
 - One process serves every space of an instance, so the load of all the spaces counts against the limit of [0004](0004-one-process-per-instance.md).
 - When we add a table, we decide whether its rows belong to a space or to the instance, and we give the rows of a space their column and their policy.
@@ -32,4 +33,5 @@ This decision amends [0009](0009-one-instance-per-organisation.md), and the keys
 
 - The contract tests of the stores that [0040](0040-the-database-filters-the-rows-of-a-space.md) names check on two spaces that a store of one space never reaches a row of the other, in error in the CI.
 - A unit test lists every table of the schema with its owner, a space or the instance, and fails while a table is missing from that list, in error in the CI.
-- The reviewer checks by hand that a key of the state in memory, of the bucket or of a reading names its space.
+- `test/unit/collab-rooms-in-spaces.test.ts` checks that a deck of the first space keeps its slug as the name of its room, and `test/unit/second-space.test.ts` that an image of the first space keeps its key and that a second space neither freezes a deck nor reads a frozen bundle, in error in the CI.
+- The reviewer checks by hand that a key of the state in memory, of the bucket or of a reading names its space, outside the first space.

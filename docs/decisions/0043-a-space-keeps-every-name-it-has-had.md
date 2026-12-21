@@ -1,0 +1,32 @@
+---
+status: proposed
+date: 2026-12-21
+decision-makers: Lucas Poulain
+---
+
+# 0043 A space keeps every name it has had
+
+## Context and problem
+
+Which names can a space take, and what becomes of a name it leaves? The name of a space is part of the addresses of its studio and of its decks ([0042](0042-the-decks-of-a-space-on-a-subdomain-of-the-deck-origin.md)), and links to these addresses circulate outside the instance.
+
+## Decision
+
+The name of a space is a DNS label in lower case that is neither the first segment of a route, a page or a public file of the instance, nor another name of `RESERVED_SPACE_NAMES` in `shared/origins/space-address.ts`. A space keeps every name it has had: a page asked under an earlier name redirects to the current one, the other routes answer under it, and no other space takes it. A space can take back a name it has had.
+
+## Consequences
+
+- A link shared under an earlier name keeps leading to the same space.
+- A name, once given, is never free again for another space.
+- Each name of a space needs a DNS record and a certificate on the deck domain, so the operator renames a space with `mise run space:rename`.
+- A new first segment of a route, a page or a public file of the instance joins the reserved names.
+
+## Confirmation
+
+- `test/unit/space-store.test.ts` checks on each adapter that a space is found by each name it has had and takes back an earlier name, and on PGlite that a name of a space, current or earlier, is never given to another space, in error in the CI.
+- `test/unit/space-addresses.test.ts` checks an earlier name for a read and a write, and a 404 for a name that no space has had, in error in the CI.
+- `test/unit/origins.test.ts` checks that the reserved names hold the first segment of every route, page and public file, in error in the CI.
+
+## Open questions
+
+- How many times a space can change its name, before its owner renames it in the studio.
