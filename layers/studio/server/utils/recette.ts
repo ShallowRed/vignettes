@@ -222,8 +222,8 @@ export async function seedRecette(): Promise<SeedSummary> {
 
   const accounts = useAccountStore()
   for (const persona of RECETTE_PERSONAS) {
-    const login = await accounts.upsertOnLogin({ id: persona.id, login: persona.login, name: persona.name, avatarUrl: null })
-    await joinCurrentSpace({ id: persona.id, ...login }, persona.role)
+    await accounts.upsertOnLogin({ id: persona.id, login: persona.login, name: persona.name, avatarUrl: null })
+    await joinCurrentSpace(persona, persona.role)
   }
   const invited = await accounts.invite({ provider: 'google', handle: RECETTE_INVITED_HANDLE })
   await joinCurrentSpace(invited, 'viewer')

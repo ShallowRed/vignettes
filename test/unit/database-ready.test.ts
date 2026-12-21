@@ -42,17 +42,19 @@ const DRIVERS = [
   },
 ]
 
+const [, PGLITE] = DRIVERS
+
+/** A database of `driver` in `dir`, migrated as the server finds it, then changed by `statements`. */
+async function prepare(driver: typeof DRIVERS[number], dir: string, statements: string[]) {
+  const database = await openDatabase(driver.config(dir))
+  await database.migrateSchema()
+  await database.close()
+  await driver.change(dir, statements)
+}
+
 describe.each(DRIVERS)('the startup checks ($name)', (driver) => {
   let dir: string
   let warn: ReturnType<typeof vi.spyOn>
-
-  /** A database migrated as the server finds it, then changed by `statements`. */
-  async function prepare(statements: string[]) {
-    const database = await openDatabase(driver.config(dir))
-    await database.migrateSchema()
-    await database.close()
-    await driver.change(dir, statements)
-  }
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'slides-ready-'))
@@ -76,13 +78,13 @@ describe.each(DRIVERS)('the startup checks ($name)', (driver) => {
   }, driver.timeout)
 
   it('refuses a database without a space', async () => {
-    await prepare(['DELETE FROM spaces'])
+    await prepare(driver, dir, ['DELETE FROM spaces'])
 
     await expect(databaseReady()).rejects.toThrow('The database holds 0 spaces, and this version serves a single one.')
   }, driver.timeout)
 
   it('refuses a database of two spaces', async () => {
-    await prepare(driver.name === 'sqlite'
+    await prepare(driver, dir, driver.name === 'sqlite'
       ? ['DROP TRIGGER spaces_single_row', `INSERT INTO spaces (slug, name) VALUES ('second', 'Second')`]
       : [`INSERT INTO spaces (slug, name) VALUES ('second', 'Second')`])
 
@@ -90,7 +92,7 @@ describe.each(DRIVERS)('the startup checks ($name)', (driver) => {
   }, driver.timeout)
 })
 
-describe('the role of a PostgreSQL connection at startup', () => {
+describe('the row security of a PostgreSQL database at startup', () => {
   let dir: string
 
   beforeEach(() => {
@@ -106,17 +108,24 @@ describe('the role of a PostgreSQL connection at startup', () => {
     rmSync(dir, { recursive: true, force: true })
   }, PGLITE_TIMEOUT)
 
-  it('writes to the log a role that escapes the row security, and serves', async () => {
+  it.each([
+    { attribute: 'bypassrls', described: 'BYPASSRLS' },
+    { attribute: 'superuser', described: 'a superuser' },
+  ])('refuses a $attribute role, before the migrations', async ({ attribute, described }) => {
+    await PGLITE!.change(dir, [`alter role ${PGLITE_APP_ROLE} ${attribute}`])
+
+    await expect(databaseReady()).rejects.toThrow(`The role ${PGLITE_APP_ROLE} is ${described}, and the row security policies of the spaces do not hold it: connect with a role that is neither.`)
+
     const connection = await openPglite(join(dir, 'pglite'))
-    await connection.db.execute(sql`reset role`)
-    await connection.db.execute(sql.raw(`alter role ${PGLITE_APP_ROLE} bypassrls`))
+    const { rows } = await connection.db.execute(sql`select to_regclass('public.decks') as decks`) as unknown as { rows: unknown[] }
     await connection.close()
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(rows).toEqual([{ decks: null }])
+  }, PGLITE_TIMEOUT)
 
-    await databaseReady()
+  it('refuses a table of a space whose row security is not enabled and forced', async () => {
+    await prepare(PGLITE!, dir, ['alter table decks no force row level security', 'alter table comment_threads disable row level security'])
 
-    expect(warn).toHaveBeenCalledWith(`[database] The role ${PGLITE_APP_ROLE} is BYPASSRLS: the row security policies of the spaces do not hold it.`)
-    await expect(withSpace(servedSpace(), () => useStores().deckMeta.listManaged())).resolves.toEqual([])
+    await expect(databaseReady()).rejects.toThrow('Row security is not enabled and forced on decks, comment_threads: the rows of a space would be open to the others.')
   }, PGLITE_TIMEOUT)
 })
 

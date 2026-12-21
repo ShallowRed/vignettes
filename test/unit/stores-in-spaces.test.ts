@@ -110,6 +110,14 @@ describe('the stores of two spaces (pglite)', () => {
     expect(await read(db.stores)).toEqual(empty)
   })
 
+  it.each(CASES)('$store holds the same names in two spaces', async ({ write, read, empty }) => {
+    await write(db.stores)
+    await write(second)
+
+    expect(await read(db.stores)).not.toEqual(empty)
+    expect(await read(second)).not.toEqual(empty)
+  })
+
   it('answers isWritable without a promise', () => {
     expect(second.drafts.isWritable()).toBe(true)
     expect(second.content.writer.isWritable()).toBe(true)

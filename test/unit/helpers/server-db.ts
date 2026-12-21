@@ -12,14 +12,13 @@ import { closeDatabase, databaseReady } from '../../../layers/studio/server/util
 import { readInProcess } from '../../../layers/studio/server/utils/deck-reading'
 import { withSpace } from '../../../layers/studio/server/utils/space'
 import { useAccountStore, useMemberStore } from '../../../layers/studio/server/utils/users'
-import { emptySqlite, spaceIsolationSql, sqliteRows } from './adapters'
+import { emptySqlite, sqliteRows } from './adapters'
 
 let connection: SqliteDb | undefined
 
 /**
- * Point the server's database at a throwaway migrated file, with the row
- * security of the spaces (`space-isolation.sql`) applied, so server utils that
- * reach the stores (guards, handlers) run against a real schema. Returns a
+ * Point the server's database at a throwaway migrated file, so server utils
+ * that reach the stores (guards, handlers) run against a real schema. Returns a
  * cleanup that closes it and removes the temp directory.
  */
 export async function useMigratedTestDb(): Promise<() => Promise<void>> {
@@ -29,7 +28,6 @@ export async function useMigratedTestDb(): Promise<() => Promise<void>> {
   process.env.NUXT_DB_PATH = path
   await databaseReady()
   connection = openSqlite(path)
-  connection.$client.exec(spaceIsolationSql('sqlite'))
   return async () => {
     await closeDatabase()
     connection?.$client.close()

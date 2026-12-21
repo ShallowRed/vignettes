@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
   // Bootstrap the row with its role (DB stays the authority on subsequent logins).
   await useAccountStore()
     .upsertOnLogin({ id: account.id, login: account.login, name: account.name, avatarUrl: null })
-    .then(login => joinCurrentSpace({ id: account.id, ...login }, role))
+    .then(() => joinCurrentSpace(account, role))
     .catch(() => {})
 
   await openUserSession(event, { id: account.id, login: account.login, name: account.name, role })

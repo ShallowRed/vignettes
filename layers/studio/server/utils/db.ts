@@ -9,14 +9,14 @@ let database: Database | undefined
 let space: number | undefined
 
 /**
- * The checks before the server serves a database: it holds a single space,
- * whose id this returns. A connection role that escapes the row security
- * policies is written to the log.
+ * The checks before the server serves a migrated database: each table of a
+ * space has forced row security, and the database holds a single space, whose
+ * id this returns.
  */
 async function checkDatabase(db: Database): Promise<number> {
-  const role = await db.role()
-  if (role && (role.superuser || role.bypassRls))
-    console.warn(`[database] The role ${role.name} is ${role.superuser ? 'a superuser' : 'BYPASSRLS'}: the row security policies of the spaces do not hold it.`)
+  const unforced = await db.unforcedTables()
+  if (unforced.length > 0)
+    throw new Error(`Row security is not enabled and forced on ${unforced.join(', ')}: the rows of a space would be open to the others.`)
   return singleSpace(db)
 }
 

@@ -25,6 +25,7 @@ On PostgreSQL, each table whose rows belong to a space has row level security en
 - A query that forgets the space returns nothing of another space, and an insert into another space fails.
 - Each call of a store opens a transaction, with `BEGIN`, the setting and `COMMIT`, which costs time on each call and holds a connection of the pool for the call; a store called outside a space fails.
 - A server that reaches the database as a superuser or as a `BYPASSRLS` role sees every space, which the check at start prevents. A local PostgreSQL database for development is reached under a role that is not a superuser.
+- An export with `pg_dump` under the role of the application holds the rows of the one space that its session names, and none when it names no space ([Export the database](../deploy-scalingo.md#export-the-database)).
 - The owner of the tables can lift the forced security with `ALTER TABLE`. Only the migrations issue such statements, and the check at start finds a table left without it.
 - The tables of the instance, the accounts among them, have no policy. The stores of a space read an account only by a join from a row of the space (a membership, a grant, a comment), and never write to the accounts or the tokens.
 - Work that spans spaces, such as removing an account, sets the space of each in turn within one transaction.

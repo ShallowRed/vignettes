@@ -1,6 +1,6 @@
 import type { DatabaseConfig } from './config.ts'
 import type { InstanceStores, SpaceStores } from './ports.ts'
-import type { ConnectionRole, PostgresConnection } from './postgres/index.ts'
+import type { PostgresConnection } from './postgres/index.ts'
 import type { SqliteDb } from './sqlite/index.ts'
 import { existsSync } from 'node:fs'
 import { DEFAULT_SQLITE_PATH } from './config.ts'
@@ -19,9 +19,9 @@ export interface Database {
   /** The stores of a space; throws without the id of a space. */
   inSpace: (spaceId: number) => SpaceStores
   instance: InstanceStores
-  /** The role of the connection, on PostgreSQL. */
-  role: () => Promise<ConnectionRole | undefined>
-  /** Applies the pending schema migrations. */
+  /** The tables of a space without forced row security, on PostgreSQL. */
+  unforcedTables: () => Promise<string[]>
+  /** Applies the pending schema migrations; on PostgreSQL, refuses a role that escapes the row security. */
   migrateSchema: () => Promise<void>
   /** Runs the data migrations not applied yet in each space, once the schema is current. */
   migrateData: () => Promise<void>
@@ -46,7 +46,7 @@ function database(adapter: Adapter): Database {
   return {
     inSpace,
     instance: adapter.instance,
-    role: adapter.role,
+    unforcedTables: adapter.unforcedTables,
     migrateSchema: adapter.migrateSchema,
     migrateData: () => adapter.exclusive(async () => {
       for (const space of await adapter.instance.spaces.list())
@@ -60,7 +60,7 @@ function sqliteDatabase(db: SqliteDb): Database {
   return database({
     inSpace: spaceId => sqliteStoresInSpace(db, spaceId),
     instance: createSqliteInstanceStores(db),
-    role: async () => undefined,
+    unforcedTables: async () => [],
     async migrateSchema() {
       migrateSqlite(db)
     },
@@ -75,7 +75,7 @@ function postgresDatabase(connection: PostgresConnection): Database {
   return database({
     inSpace: connection.inSpace,
     instance: connection.instance,
-    role: connection.role,
+    unforcedTables: connection.unforcedTables,
     migrateSchema: () => connection.exclusive(connection.migrate),
     exclusive: connection.exclusive,
     close: connection.close,

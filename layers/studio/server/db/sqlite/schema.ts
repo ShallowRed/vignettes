@@ -1,4 +1,5 @@
-import { blob, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
+import { blob, foreignKey, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 /**
  * The spaces of the instance; each row of a table of a space names its space.
@@ -20,8 +21,8 @@ const spaceId = () => integer('space_id').notNull().default(1).references(() => 
  */
 export const decks = sqliteTable('decks', {
   spaceId: spaceId(),
-  slug: text('slug').primaryKey(),
-  alias: text('alias').unique(),
+  slug: text('slug').notNull(),
+  alias: text('alias'),
   title: text('title').notNull(),
   status: text('status').notNull().default('private'),
   lifecycle: text('lifecycle').notNull().default('live'),
@@ -43,9 +44,14 @@ export const decks = sqliteTable('decks', {
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
 }, table => [
-  uniqueIndex('decks_space_slug_idx').on(table.spaceId, table.slug),
+  primaryKey({ columns: [table.spaceId, table.slug] }),
   uniqueIndex('decks_space_alias_idx').on(table.spaceId, table.alias),
 ])
+
+/** The deck a row belongs to, in the space of the row. */
+function deckKey(table: { spaceId: AnySQLiteColumn, deckSlug: AnySQLiteColumn }) {
+  return foreignKey({ columns: [table.spaceId, table.deckSlug], foreignColumns: [decks.spaceId, decks.slug] })
+}
 
 /**
  * One immutable row per publish: the history of a deck. Restoring a version
@@ -55,11 +61,12 @@ export const decks = sqliteTable('decks', {
 export const deckVersions = sqliteTable('deck_versions', {
   spaceId: spaceId(),
   id: integer('id').primaryKey({ autoIncrement: true }),
-  deckSlug: text('deck_slug').notNull().references(() => decks.slug),
+  deckSlug: text('deck_slug').notNull(),
   raw: text('raw').notNull(),
   publishedBy: text('published_by').notNull(),
   publishedAt: integer('published_at', { mode: 'timestamp' }).notNull(),
 }, table => [
+  deckKey(table),
   index('deck_versions_deck_slug_idx').on(table.deckSlug),
   uniqueIndex('deck_versions_space_id_idx').on(table.spaceId, table.id),
 ])
@@ -73,22 +80,26 @@ export const deckVersions = sqliteTable('deck_versions', {
 export const deckDraftSnapshots = sqliteTable('deck_draft_snapshots', {
   spaceId: spaceId(),
   id: integer('id').primaryKey({ autoIncrement: true }),
-  deckSlug: text('deck_slug').notNull().references(() => decks.slug),
+  deckSlug: text('deck_slug').notNull(),
   raw: text('raw').notNull(),
   /** Logins of the accounts that edited since the previous snapshot. */
   authors: text('authors', { mode: 'json' }).$type<string[]>().notNull(),
   label: text('label'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
-}, table => [index('deck_draft_snapshots_deck_slug_idx').on(table.deckSlug)])
+}, table => [
+  deckKey(table),
+  index('deck_draft_snapshots_deck_slug_idx').on(table.deckSlug),
+])
 
 /** Live collaborative state: the Y.Doc binary (encodeStateAsUpdate), debounced. */
 export const deckDrafts = sqliteTable('deck_drafts', {
   spaceId: spaceId(),
-  deckSlug: text('deck_slug').primaryKey().references(() => decks.slug),
+  deckSlug: text('deck_slug').notNull(),
   ydoc: blob('ydoc', { mode: 'buffer' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
 }, table => [
-  uniqueIndex('deck_drafts_space_deck_slug_idx').on(table.spaceId, table.deckSlug),
+  primaryKey({ columns: [table.spaceId, table.deckSlug] }),
+  deckKey(table),
 ])
 
 /**
@@ -96,11 +107,9 @@ export const deckDrafts = sqliteTable('deck_drafts', {
  * GitHub numeric id, then an autoincrement above every id ever given, so the id
  * of a removed account is never given again. The external identity is
  * `(provider, providerId)`, kept as text because Google subs overflow JS numbers.
- * The role of an account is its membership of a space (`space_members`); the
- * table keeps a `role` column that this schema leaves undeclared, which the
- * triggers of the migration hold equal to the membership of space 1 for a
- * server of a previous version. For Google accounts `login` is the email
- * (GitHub logins cannot contain `@`, so the namespaces cannot collide).
+ * The role of an account is its membership of a space (`space_members`). For
+ * Google accounts `login` is the email (GitHub logins cannot contain `@`, so
+ * the namespaces cannot collide).
  * A session carries the `sessionVersion` of its login, and a session of an
  * older version is anonymous: raising it ends every session of the account.
  */
@@ -116,11 +125,7 @@ export const users = sqliteTable('users', {
   sessionVersion: integer('session_version').notNull().default(0),
 }, table => [uniqueIndex('users_provider_identity').on(table.provider, table.providerId)])
 
-/**
- * The role of an account in a space: `owner`, `editor` or `viewer`. Triggers of
- * the migration copy each change of `users.role` into the membership of
- * space 1, and back, for a server that reads and writes `users.role`.
- */
+/** The role of an account in a space: `owner`, `editor` or `viewer`. */
 export const spaceMembers = sqliteTable('space_members', {
   spaceId: spaceId(),
   userId: integer('user_id').notNull().references(() => users.id),
@@ -130,7 +135,7 @@ export const spaceMembers = sqliteTable('space_members', {
 /** Catalog grouping axis (absorbs projects.yml). */
 export const projects = sqliteTable('projects', {
   spaceId: spaceId(),
-  slug: text('slug').primaryKey(),
+  slug: text('slug').notNull(),
   title: text('title').notNull(),
   order: integer('order').notNull().default(0),
   color: text('color'),
@@ -141,22 +146,23 @@ export const projects = sqliteTable('projects', {
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
 }, table => [
-  uniqueIndex('projects_space_slug_idx').on(table.spaceId, table.slug),
+  primaryKey({ columns: [table.spaceId, table.slug] }),
 ])
 
 /** Historical paths redirected to a deck; the canonical alias stays on `decks.alias`. */
 export const deckAliases = sqliteTable('deck_aliases', {
   spaceId: spaceId(),
-  alias: text('alias').primaryKey(),
-  deckSlug: text('deck_slug').notNull().references(() => decks.slug),
+  alias: text('alias').notNull(),
+  deckSlug: text('deck_slug').notNull(),
 }, table => [
-  uniqueIndex('deck_aliases_space_alias_idx').on(table.spaceId, table.alias),
+  primaryKey({ columns: [table.spaceId, table.alias] }),
+  deckKey(table),
 ])
 
 /** Per-deck grant escalating a user beyond their global role ('editor' | 'viewer'). */
 export const deckPermissions = sqliteTable('deck_permissions', {
   spaceId: spaceId(),
-  deckSlug: text('deck_slug').notNull().references(() => decks.slug),
+  deckSlug: text('deck_slug').notNull(),
   userId: integer('user_id').notNull().references(() => users.id),
   role: text('role').notNull(),
   grantedBy: text('granted_by').notNull(),
@@ -164,8 +170,8 @@ export const deckPermissions = sqliteTable('deck_permissions', {
   /** Null = no expiry. Past = the grant no longer resolves (kept listed for the owner). */
   expiresAt: integer('expires_at', { mode: 'timestamp' }),
 }, table => [
-  primaryKey({ columns: [table.deckSlug, table.userId] }),
-  uniqueIndex('deck_permissions_space_deck_user_idx').on(table.spaceId, table.deckSlug, table.userId),
+  primaryKey({ columns: [table.spaceId, table.deckSlug, table.userId] }),
+  deckKey(table),
 ])
 
 /**
@@ -174,7 +180,7 @@ export const deckPermissions = sqliteTable('deck_permissions', {
  */
 export const projectPermissions = sqliteTable('project_permissions', {
   spaceId: spaceId(),
-  projectSlug: text('project_slug').notNull().references(() => projects.slug),
+  projectSlug: text('project_slug').notNull(),
   userId: integer('user_id').notNull().references(() => users.id),
   role: text('role').notNull(),
   grantedBy: text('granted_by').notNull(),
@@ -182,8 +188,8 @@ export const projectPermissions = sqliteTable('project_permissions', {
   /** Null = no expiry. Past = the grant no longer resolves (kept listed for the owner). */
   expiresAt: integer('expires_at', { mode: 'timestamp' }),
 }, table => [
-  primaryKey({ columns: [table.projectSlug, table.userId] }),
-  uniqueIndex('project_permissions_space_project_user_idx').on(table.spaceId, table.projectSlug, table.userId),
+  primaryKey({ columns: [table.spaceId, table.projectSlug, table.userId] }),
+  foreignKey({ columns: [table.spaceId, table.projectSlug], foreignColumns: [projects.spaceId, projects.slug], name: 'project_permissions_project_fk' }),
 ])
 
 /**
@@ -194,22 +200,22 @@ export const projectPermissions = sqliteTable('project_permissions', {
 export const deckMedia = sqliteTable('deck_media', {
   spaceId: spaceId(),
   mediaName: text('media_name').notNull(),
-  deckSlug: text('deck_slug').notNull().references(() => decks.slug),
+  deckSlug: text('deck_slug').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   /** True on the deck the image was uploaded to, the one whose access rules it follows. */
   origin: integer('origin', { mode: 'boolean' }).notNull().default(false),
 }, table => [
-  primaryKey({ columns: [table.mediaName, table.deckSlug] }),
-  uniqueIndex('deck_media_space_media_deck_idx').on(table.spaceId, table.mediaName, table.deckSlug),
+  primaryKey({ columns: [table.spaceId, table.mediaName, table.deckSlug] }),
+  deckKey(table),
 ])
 
 /** One row per data migration run at boot, so a rewrite of the content applies once. */
 export const dataMigrations = sqliteTable('data_migrations', {
   spaceId: spaceId(),
-  name: text('name').primaryKey(),
+  name: text('name').notNull(),
   appliedAt: integer('applied_at', { mode: 'timestamp' }).notNull(),
 }, table => [
-  uniqueIndex('data_migrations_space_name_idx').on(table.spaceId, table.name),
+  primaryKey({ columns: [table.spaceId, table.name] }),
 ])
 
 /**
@@ -241,8 +247,8 @@ export const personalTokens = sqliteTable('personal_tokens', {
 export const commentThreads = sqliteTable('comment_threads', {
   spaceId: spaceId(),
   id: integer('id').primaryKey({ autoIncrement: true }),
-  deckSlug: text('deck_slug').notNull().references(() => decks.slug),
-  versionId: integer('version_id').notNull().references(() => deckVersions.id),
+  deckSlug: text('deck_slug').notNull(),
+  versionId: integer('version_id').notNull(),
   versionNumber: integer('version_number').notNull(),
   slideIndexH: integer('slide_index_h').notNull(),
   slideIndexV: integer('slide_index_v').notNull().default(0),
@@ -263,6 +269,8 @@ export const commentThreads = sqliteTable('comment_threads', {
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
 }, table => [
+  deckKey(table),
+  foreignKey({ columns: [table.spaceId, table.versionId], foreignColumns: [deckVersions.spaceId, deckVersions.id], name: 'comment_threads_version_fk' }),
   index('comment_threads_deck_status_idx').on(table.deckSlug, table.status),
   index('comment_threads_deck_created_idx').on(table.deckSlug, table.createdAt),
   uniqueIndex('comment_threads_space_id_idx').on(table.spaceId, table.id),
@@ -272,11 +280,14 @@ export const commentThreads = sqliteTable('comment_threads', {
 export const commentMessages = sqliteTable('comment_messages', {
   spaceId: spaceId(),
   id: integer('id').primaryKey({ autoIncrement: true }),
-  threadId: integer('thread_id').notNull().references(() => commentThreads.id),
+  threadId: integer('thread_id').notNull(),
   body: text('body').notNull(),
   authorUserId: integer('author_user_id').references(() => users.id),
   authorLogin: text('author_login'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
   editedAt: integer('edited_at', { mode: 'timestamp' }),
-}, table => [index('comment_messages_thread_id_idx').on(table.threadId, table.id)])
+}, table => [
+  foreignKey({ columns: [table.spaceId, table.threadId], foreignColumns: [commentThreads.spaceId, commentThreads.id], name: 'comment_messages_thread_fk' }),
+  index('comment_messages_thread_id_idx').on(table.threadId, table.id),
+])

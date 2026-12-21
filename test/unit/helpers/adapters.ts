@@ -68,11 +68,6 @@ export interface StoreAdapter {
 /** Every table but `spaces`, children first, so the foreign keys hold while the tables empty. */
 const TABLES: TableName[] = TABLE_OWNERS.map(entry => entry.table).filter(name => name !== 'spaces').reverse()
 
-/** The row security of the spaces of an adapter (`space-isolation.sql`): tests apply it after the migrations. */
-export function spaceIsolationSql(adapter: 'postgres' | 'sqlite'): string {
-  return readFileSync(`layers/studio/server/db/${adapter}/space-isolation.sql`, 'utf8')
-}
-
 const table = (name: TableName) => schema[name] as any
 
 /** {@link Rows} over a drizzle SQLite connection. */
@@ -93,11 +88,10 @@ export function sqliteRows(db: SqliteDb): Rows {
   }
 }
 
-/** An in-memory SQLite database, migrated, with the foreign keys enforced and the row security of the spaces (`space-isolation.sql`) applied. */
+/** An in-memory SQLite database, migrated, with the foreign keys enforced. */
 export function freshSqlite(): SqliteDb {
   const db = openSqlite(':memory:')
   migrateSqlite(db)
-  db.$client.exec(spaceIsolationSql('sqlite'))
   return db
 }
 

@@ -13,17 +13,10 @@ export function useMemberStore() {
 
 /**
  * Writes the membership of an account in the current space as it logs in or
- * is invited, and returns the role it holds there. A created account takes
- * `role`, which replaces the membership that a trigger of the migration may
- * have written; an existing account keeps the role it holds, and takes `role`
- * when it is not a member. An empty login resolves to `anonymous`
+ * is invited, and returns the role it holds there: a member keeps its role,
+ * and another account takes `role`. An empty login resolves to `anonymous`
  * (`resolveRole`), which no account holds: such an account joins as a viewer.
  */
-export async function joinCurrentSpace(account: { id: number, created: boolean }, role: Role): Promise<AccountRole> {
-  const held = role === 'anonymous' ? 'viewer' : role
-  const members = useMemberStore()
-  if (!account.created)
-    return await members.join(account.id, held)
-  await members.setRole(account.id, held)
-  return held
+export async function joinCurrentSpace(account: { id: number }, role: Role): Promise<AccountRole> {
+  return await useMemberStore().join(account.id, role === 'anonymous' ? 'viewer' : role)
 }

@@ -129,11 +129,23 @@ sc scale web:1
 
 ## Migrations and checks at boot
 
-After the schema migrations, the server checks the database before it serves. It writes to its log a connection role (`current_user`) that is a superuser or `BYPASSRLS`, a role to which the row security policies of the spaces do not apply ([0040](decisions/0040-the-database-filters-the-rows-of-a-space.md)), on a line that starts with `[database] The role`. It refuses to serve a database whose `spaces` table does not hold exactly one row.
+Before the schema migrations, the server, `mise run db:migrate` and `mise run db:copy-sqlite` refuse a connection role (`current_user`) that is a superuser or `BYPASSRLS`, a role to which the row security policies of the spaces do not apply ([0040](decisions/0040-the-database-filters-the-rows-of-a-space.md)). After them, the server refuses a table of a space whose row security is not enabled and forced, and a database whose `spaces` table does not hold exactly one row. A refusal stops the server or the task, which prints its reason.
 
 During a deployment, the container of the previous version serves for up to 30 seconds once the new one listens, on the schema that the new one migrates, so a migration keeps the schema that the previous version reads. A migration that removes what the previous version reads ships in its own version, deployed after the one that stops reading it. `MIGRATION_STEPS` of `layers/studio/server/db/migration-steps.ts` lists these migrations: on a database that has recorded a migration, the server refuses to apply one of them in the same start as the migration before it, and stops with a message that names both. Deploy each version in turn on the instance, and wait for the start of one before deploying the next.
 
 The server applies the pending migrations in one drizzle transaction, which a failed migration rolls back, and the new server stops. Scalingo routes the traffic to a new container once it listens on `PORT`, then gives the old containers 30 seconds to stop ([deployment process](https://doc.scalingo.com/platform/deployment/deployment-process)), and the server listens before its migrations end. A failed migration, or a refused one, therefore leaves the instance without a container that serves: deploy the previous version again, with one of the commands of [Deploy](#deploy), and it starts on the schema it reads.
+
+### Export the database
+
+The row security policies hold the role of the application, the one of `$SCALINGO_POSTGRESQL_URL`, in an export too. Under that role, the `pg_dump` command of the [Scalingo page](https://doc.scalingo.com/databases/postgresql/shared-resources/guides/backing-up) fails on the first table of a space, and `--enable-row-security` alone writes a file without error that holds no deck. The export of an instance names its space in `PGOPTIONS`:
+
+```sh
+PGOPTIONS="-c vignettes.space=1" pg_dump --enable-row-security \
+  --clean --if-exists --format c --no-owner --no-privileges --no-comments \
+  --dbname "$SCALINGO_POSTGRESQL_URL" --file dump.pgsql
+```
+
+Before you rely on an export or a backup, restore it into an empty database and count its decks, in the space too, since the count is 0 without it: `PGOPTIONS="-c vignettes.space=1" psql <address of the restored database> -c 'select count(*) from decks'`.
 
 ### Give the instance an owner again
 
@@ -223,7 +235,7 @@ The instance refuses the freeze when the bundle holds another text than the publ
 
 ## Check the instance
 
-- `sc logs --lines 200` shows `Listening on` and the data migrations that ran, and no line that starts with `[database] The role`.
+- `sc logs --lines 200` shows `Listening on` and the data migrations that ran.
 - `curl -s https://$APP.osc-fr1.scalingo.io/api/auth/providers` answers `{"github":true,"google":false}`.
 - Sign in with GitHub at `/login` with a handle of `NUXT_OWNER_LOGINS`: the header shows the owner menu.
 - Open a deck in the editor in two browsers: a change typed in one appears in the other.
