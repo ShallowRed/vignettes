@@ -1,12 +1,15 @@
 import type { AppSession, Role, TokenScope } from '#shared/access'
 import type { H3Event } from 'h3'
+import type { RequestSpace } from './space'
 import { tokenRole } from '#shared/access'
+import { pageOwner } from '#shared/origins'
 import { unsealSession } from 'h3'
 import { measureActorRead } from './actor-read'
-import { sessionSettings } from './config'
+import { serverConfig, sessionSettings } from './config'
 import { requestSide } from './deck-origin'
 import { viewPassIdentity } from './deck-pass'
 import { authenticatePersonalToken, personalTokenActor } from './personal-token'
+import { lastSpaceOf } from './space'
 import { useAccountStore, useMemberStore } from './users'
 
 interface SessionUser {
@@ -210,15 +213,23 @@ export async function sessionEndsAt(event: H3Event): Promise<number | null> {
  * The UI-facing session for an H3 request: identity (from the sealed session) +
  * runtime role (database-first). The single source for both `/api/auth/session`
  * and the SSR seed, so the header renders the same branch on server and client.
+ * With the space addresses, it names the spaces of the account and the one the
+ * header shows: a page of the instance shows the last space, with its role there.
  */
 export async function getAppSession(event: H3Event): Promise<AppSession> {
   const actor = await getActor(event)
   const session = actor.id ? await getUserSession(event).catch(() => null) : null
-  return {
-    user: session?.user || null,
-    loggedIn: !!session?.user,
-    role: actor.role,
-  }
+  const identity = { user: session?.user || null, loggedIn: !!session?.user }
+  if (!serverConfig().spaceAddresses)
+    return { ...identity, role: actor.role }
+  const spaces = identity.loggedIn ? await useAccountStore().spaces(actor.id!) : []
+  const { id, name, title } = event.context.requestSpace as RequestSpace
+  if (name !== null)
+    return { ...identity, role: actor.role, space: { id, slug: name, name: title! }, spaces }
+  if (pageOwner(event.path) !== 'instance')
+    return { ...identity, role: actor.role, spaces }
+  const last = lastSpaceOf(event, spaces)
+  return { ...identity, role: last?.role ?? 'anonymous', space: last && { id: last.id, slug: last.slug, name: last.name }, spaces }
 }
 
 function readCookie(header: string | null, name: string): string | undefined {

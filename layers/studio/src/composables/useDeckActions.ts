@@ -1,8 +1,10 @@
 import type { PresentationListItem } from '#shared/presentations'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { isFrozen } from '#shared/presentations'
+import { FIRST_SPACE } from '#shared/spaces'
 import DeckLifecycleModal from '../components/DeckLifecycleModal.vue'
 import { LIFECYCLE_ICONS, lifecycleActions } from '../utils/deck-lifecycle-actions'
+import { useAppSession } from './useAppSession'
 import { useDeckDownload } from './useDeckDownload'
 
 /** The events of a deck's menu, which the catalog page handles. */
@@ -19,11 +21,14 @@ export interface DeckActionEvents {
  * roles), which a frozen deck does not take; the share entry follows the deck's
  * own `canShare`, and the draft download its `canEdit`. `lifecycle` holds the
  * freeze, the archiving and the unfreeze, which `lifecycleActions` chooses and
- * a confirmation opens.
+ * a confirmation opens; it is empty outside the first space, where the server
+ * freezes no deck.
  */
 export function useDeckActions(emit: DeckActionEvents) {
   const { t } = useI18n()
   const overlay = useOverlay()
+  const { space } = useAppSession()
+  const freezes = computed(() => !space.value || space.value.id === FIRST_SPACE)
 
   const { downloadPublished, downloadDraft } = useDeckDownload()
 
@@ -54,7 +59,7 @@ export function useDeckActions(emit: DeckActionEvents) {
             { label: t('catalog.deck.newEdition'), icon: 'i-lucide-copy-plus', onSelect: () => emit('duplicate', item, 'edition') },
           ]
         : [],
-      lifecycle: lifecycleActions(item, admin).map(action => ({
+      lifecycle: lifecycleActions(item, admin && freezes.value).map(action => ({
         label: t(`catalog.lifecycle.${action}.menu`),
         icon: LIFECYCLE_ICONS[action],
         onSelect: () => overlay.create(DeckLifecycleModal, { destroyOnClose: true }).open({ item, action }),

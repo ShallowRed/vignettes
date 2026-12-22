@@ -55,7 +55,9 @@
       },
       "uiTheme": "Interface theme",
       "backHome": "Back to home",
-      "menu": "Menu"
+      "menu": "Menu",
+      "spaces": "Your spaces",
+      "switchSpace": "Switch space, {space}"
     },
     "loadError": {
       "title": "Loading failed",

@@ -5,11 +5,13 @@ import { deckImageUrl } from '../../packages/nuxt/src/runtime/composables/useDec
 
 // What the server gives to the page: the name of its space, and the side of its origin.
 let space: string | null
+let linkedSpace: string | null
 let side: string
-vi.stubGlobal('useState', () => ref(space))
+vi.stubGlobal('useState', (key: string) => ref(key === 'space-name' ? space : linkedSpace))
 vi.stubGlobal('useOriginSide', () => ref(side))
 beforeEach(() => {
   space = 'atelier'
+  linkedSpace = 'atelier'
   side = 'studio'
 })
 
@@ -40,11 +42,19 @@ describe('the addresses of a page of a space', () => {
       expect(deckFileAddress(src)).toBeUndefined()
   })
 
-  it('writes the paths alone without the space addresses', () => {
+  it('links to a page of the space within the router, and from a page of the instance by a page load', () => {
+    expect(useSpaceAddress().spaceLink('/users')).toEqual({ to: '/users' })
     space = null
-    const { pageAddress, loginAddress, collabAddress, deckFileAddress } = useSpaceAddress()
+    expect(useSpaceAddress().spaceLink('/users')).toEqual({ to: '/atelier/users', external: true })
+    expect(useSpaceAddress().loginAddress('/tokens')).toBe('/login?redirect=%2Ftokens')
+  })
+
+  it('writes the paths alone without the space addresses', () => {
+    space = linkedSpace = null
+    const { pageAddress, spaceLink, loginAddress, collabAddress, deckFileAddress } = useSpaceAddress()
     expect(pageAddress('/edit/talk')).toBe('/edit/talk')
     expect(loginAddress('/edit/talk')).toBe('/login?redirect=%2Fedit%2Ftalk')
+    expect(spaceLink('/')).toEqual({ to: '/' })
     expect(collabAddress('talk')).toBe('/collab?deck=talk')
     expect(deckFileAddress('/media/abc.png')).toBe('/media/abc.png')
   })

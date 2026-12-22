@@ -16,6 +16,7 @@ const { loggedIn, role, user, privileged, owner } = useAppSession()
 const { t, locale, locales, setLocale } = useI18n()
 const colorMode = useColorMode()
 const links = useInstanceLinks()
+const { spaceLink } = useSpaceAddress()
 const uiTheme = useUiTheme()
 
 const COLOR_MODES = [
@@ -71,8 +72,8 @@ const items = computed<DropdownMenuItem[][]>(() => [
     ? [
         [
           { label: t('common.header.tokens'), icon: 'i-lucide-key-round', to: '/tokens' },
-          ...(owner.value ? [{ label: t('common.header.accounts'), icon: 'i-lucide-users', to: '/users' }] : []),
-          ...(privileged.value ? [{ label: t('common.header.trash'), icon: 'i-lucide-trash-2', to: '/trash' }] : []),
+          ...(owner.value ? [{ label: t('common.header.accounts'), icon: 'i-lucide-users', ...spaceLink('/users') }] : []),
+          ...(privileged.value ? [{ label: t('common.header.trash'), icon: 'i-lucide-trash-2', ...spaceLink('/trash') }] : []),
         ],
         [{ label: t('common.actions.signOut'), icon: 'i-lucide-log-out', onSelect: () => postForm('/auth/logout') }],
       ]

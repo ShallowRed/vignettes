@@ -12,6 +12,9 @@ import { spacePath } from '#shared/origins/space-address'
  */
 export function useSpaceAddress() {
   const space = useState<string | null>('space-name', () => (import.meta.server ? useRequestEvent()?.context.requestSpace?.name : undefined) ?? null)
+  // A page of the instance has no space in its address: its links lead to the
+  // last space of the account, which the server gives with the session.
+  const linkedSpace = useState<string | null>('linked-space-name', () => space.value ?? (import.meta.server ? useRequestEvent()?.context.appSession?.space?.slug : undefined) ?? null)
   const originSide = useOriginSide()
 
   /** The address of a page of the space on the studio. */
@@ -25,6 +28,19 @@ export function useSpaceAddress() {
    */
   function pageAddress(path: string): string {
     return originSide.value === 'decks' ? path : studioAddress(path)
+  }
+
+  /**
+   * The link to a page of the space. From a page of the instance, whose router
+   * has no space in its base, the browser loads the page.
+   */
+  function spaceLink(path: string): { to: string, external?: true } {
+    return !space.value && linkedSpace.value ? { to: spacePath(linkedSpace.value, path), external: true } : { to: path }
+  }
+
+  /** Opens the home page of another space: the browser loads it, since the base of the router changes. */
+  function openSpace(name: string): void {
+    window.location.assign(spacePath(name, '/'))
   }
 
   /**
@@ -50,5 +66,5 @@ export function useSpaceAddress() {
     return routeOwner(src) === 'space' ? studioAddress(src) : src
   }
 
-  return { space, pageAddress, loginAddress, collabAddress, deckFileAddress }
+  return { space, pageAddress, spaceLink, openSpace, loginAddress, collabAddress, deckFileAddress }
 }

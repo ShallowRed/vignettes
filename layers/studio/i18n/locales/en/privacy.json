@@ -18,7 +18,8 @@
     },
     "cookies": {
       "title": "Cookies",
-      "list": "This service sets only the cookies it needs to work: your sign-in session, the language of the interface, your display preferences, the page to reopen after signing in and the access to presentations protected by a password."
+      "list": "This service sets only the cookies it needs to work: your sign-in session, the language of the interface, your display preferences, the page to reopen after signing in and the access to presentations protected by a password.",
+      "lastSpace": "A cookie of the same kind keeps the last space you opened."
     },
     "rights": {
       "title": "Your rights",

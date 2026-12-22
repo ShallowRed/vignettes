@@ -1,3 +1,4 @@
+import type { AccountSpace } from './users'
 import { z } from 'zod'
 
 /**
@@ -44,4 +45,11 @@ export interface AppSession {
   loggedIn: boolean
   role: Role
   user: { login?: string, name?: string, avatar?: string } | null
+  /**
+   * With the space addresses, the space the header names, where `role` applies:
+   * the one of the address, or on a page of the instance the last space of the account.
+   */
+  space?: Omit<AccountSpace, 'role'>
+  /** The spaces the account is a member of, by id; absent without the space addresses. */
+  spaces?: AccountSpace[]
 }

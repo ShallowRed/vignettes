@@ -81,7 +81,7 @@ export default defineConfig({
       NUXT_PUBLIC_DECKS_URL: SPACES.decks,
     }, [
       // `default`, the name the migration gives, is reserved: the server refuses to start under it.
-      `node scripts/space-rename.ts default ${SPACES.first}`,
+      `node scripts/space-rename.ts default ${SPACES.first} --title=Atelier`,
       `node scripts/space-create.ts ${SPACES.second} --title=Équipe --owner=github:${CLI_ACCOUNTS.owner.login}`,
     ]),
   ],

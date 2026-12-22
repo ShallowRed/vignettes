@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { sendsServerTraces } from '#shared/error-tracking'
 import { measuresAudience } from '#shared/telemetry/umami'
+import { useAppSession } from '../composables/useAppSession'
 
 definePageMeta({ layout: false })
 
 const { t } = useI18n()
+const { session } = useAppSession()
 const { umami, errorTracking, privacyContact } = useRuntimeConfig().public
 
 const measures = measuresAudience(umami)
@@ -65,6 +67,9 @@ useHead({ title: () => t('privacy.title') })
           {{ t('privacy.cookies.title') }}
         </h2>
         <p>{{ t('privacy.cookies.list') }}</p>
+        <p v-if="session?.spaces">
+          {{ t('privacy.cookies.lastSpace') }}
+        </p>
       </section>
       <section
         v-if="privacyContact"

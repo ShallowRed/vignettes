@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { routeOwner } from '../../layers/studio/shared/origins/routes.ts'
 import { deckOriginOf, splitSpacePath } from '../../layers/studio/shared/origins/space-address.ts'
+import { CLI_ACCOUNTS } from './fixtures/cli-cases.ts'
 import { dragFile } from './fixtures/file-drag.ts'
+import { gotoHydrated } from './fixtures/hydration.ts'
 import { SERVERS, signInAsOwner, SPACES } from './fixtures/servers.ts'
 
 // The second space of the server with the space addresses, which its owner
@@ -19,14 +21,16 @@ const PUBLIC = fileURLToPath(new URL('../../.output/public/', import.meta.url))
 const BUILD_FILES = new Set(readdirSync(PUBLIC, { recursive: true, encoding: 'utf8' }).map(file => `/${file.split(sep).join('/')}`))
 
 // Each request of a page to a route of a space on the studio names the second
-// space, and none goes to the deck origin without a space.
+// space, or one the test opens, and none goes to the deck origin without a space.
 let unnamed: string[] = []
+let opened: string[] = []
 
 test.beforeEach(({ context }) => {
   unnamed = []
+  opened = [SPACES.second]
   context.on('request', (request) => {
     const { host, pathname } = new URL(request.url())
-    const outside = (host === SERVERS.spaces.host && splitSpacePath(pathname).space !== SPACES.second) || host === SERVERS.spaces.decksHost
+    const outside = (host === SERVERS.spaces.host && !opened.includes(splitSpacePath(pathname).space ?? '')) || host === SERVERS.spaces.decksHost
     if (outside && routeOwner(pathname) === 'space' && !BUILD_FILES.has(pathname))
       unnamed.push(`${request.method()} ${request.url()}`)
   })
@@ -126,4 +130,33 @@ test('the owner edits a deck of the second space, with an image and a background
   await expect(page.locator(`.reveal img[src="${media}"]`).first()).toBeAttached()
   await expect(page.locator(`.reveal section[data-background-image="${media}"]`)).toHaveCount(1)
   expect((await read).status()).toBe(200)
+})
+
+test('an account of two spaces changes space from the header, and the studio leads back to the last one', async ({ page }) => {
+  opened.push(SPACES.first)
+  await signInAsOwner(page, SPACES.studio)
+  await gotoHydrated(page, `${SPACE}/`)
+  const header = page.getByRole('banner')
+  await header.getByRole('button', { name: 'Switch space, Équipe' }).click()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Équipe' })).toBeChecked()
+  await page.getByRole('menuitemcheckbox', { name: 'Atelier' }).click()
+  await expect(page).toHaveURL(`${SPACES.studio}/${SPACES.first}/`)
+  await expect(header.getByRole('button', { name: 'Switch space, Atelier' })).toBeVisible()
+  expect((await page.request.get(`${SPACES.studio}/`)).url()).toBe(`${SPACES.studio}/${SPACES.first}/`)
+
+  // A page of the instance has an address without a space, and links to the last one.
+  await gotoHydrated(page, `${SPACE}/tokens`)
+  await expect(page).toHaveURL(`${SPACES.studio}/tokens`)
+  await expect(header.getByRole('button', { name: 'Switch space, Atelier' })).toBeVisible()
+  await header.getByRole('button', { name: CLI_ACCOUNTS.owner.login }).click()
+  await page.getByRole('menuitem', { name: 'Accounts' }).click()
+  await expect(page).toHaveURL(`${SPACES.studio}/${SPACES.first}/users`)
+  await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible()
+})
+
+test('a visitor reads the name of the space in the header, without a menu', async ({ page }) => {
+  await gotoHydrated(page, `${SPACE}/`)
+  const header = page.getByRole('banner')
+  await expect(header.getByText('Équipe', { exact: true })).toBeVisible()
+  await expect(header.getByRole('button', { name: /^Switch space/ })).toHaveCount(0)
 })

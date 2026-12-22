@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import type { RequestSpace } from '../utils/space'
-import { isDeckPage, pageOwner, routeOwner, routeSide } from '#shared/origins'
+import { isDeckPage, pageOwner, pathnameOf, routeOwner, routeSide } from '#shared/origins'
 import { deckOriginOf, spacePath } from '#shared/origins/space-address'
 import { decideDeckAccess, gateOptionsOf } from '../utils/access'
 import { getActor, sessionEndsAt } from '../utils/actor'
@@ -8,7 +8,7 @@ import { serverConfig } from '../utils/config'
 import { requestOrigin, requestSide } from '../utils/deck-origin'
 import { mintDeckTicket } from '../utils/deck-pass'
 import { deckOfPagePath } from '../utils/sources'
-import { firstSpaceName } from '../utils/space'
+import { firstSpaceName, lastSpaceOf } from '../utils/space'
 import { useAccountStore } from '../utils/users'
 
 const READ = new Set(['GET', 'HEAD'])
@@ -61,7 +61,8 @@ export default defineEventHandler(async (event) => {
 /**
  * The same routing with the space addresses (`docs/architecture.md`,
  * « Spaces »), each address naming its space: an address without a name leads
- * to the first space, and an earlier name of a space leads to its current one.
+ * to the first space, the home page of the studio to the last space of a
+ * member, and an earlier name of a space to its current one.
  * A route of a space keeps its name when it moves to the other origin. A page
  * moves to the address that names its space, and the other routes answer in
  * place, so that a tab opened before a change keeps saving.
@@ -101,7 +102,14 @@ async function redirectInSpaces(event: H3Event) {
   if (page === 'instance' && written)
     return sendRedirect(event, path, 302)
   if (page === 'space' && !current)
-    return sendRedirect(event, spacePath(name ?? await firstSpaceName(), path), 302)
+    return sendRedirect(event, spacePath(name ?? await (pathnameOf(path) === '/' ? homeSpaceName(event) : firstSpaceName()), path), 302)
+}
+
+/** The name of the space the home page of the studio leads to. */
+async function homeSpaceName(event: H3Event): Promise<string> {
+  const { id } = await getActor(event)
+  const last = id ? lastSpaceOf(event, await useAccountStore().spaces(id)) : undefined
+  return last?.slug ?? await firstSpaceName()
 }
 
 /**

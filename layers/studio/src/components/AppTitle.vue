@@ -1,21 +1,25 @@
 <script setup lang="ts">
 import type { BreadcrumbItem } from '@nuxt/ui'
+import { useAppSession } from '../composables/useAppSession'
 
 // The brand mark, which leads to the home page, then the path to the page on
 // screen; the name of the studio and of its instance on the home page. Below
 // the `lg` width the breadcrumb shows its last two items, the home page apart:
-// the brand mark leads there.
+// the brand mark leads there. With the space addresses, the name of the space
+// takes the place of the name of the studio and of the home page in the path.
 defineProps<{ items?: BreadcrumbItem[] }>()
 
 const { t } = useI18n()
 const { instanceName } = useRuntimeConfig().public
+const { space } = useAppSession()
+const { spaceLink } = useSpaceAddress()
 </script>
 
 <template>
   <div class="flex items-center gap-2.5 min-w-0">
     <UTooltip :text="t('common.header.backHome')">
       <NuxtLink
-        to="/"
+        v-bind="spaceLink('/')"
         :aria-label="t('common.header.backHome')"
         class="grid place-items-center size-8 shrink-0 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
       >
@@ -24,9 +28,17 @@ const { instanceName } = useRuntimeConfig().public
     </UTooltip>
     <UBreadcrumb
       v-if="items?.length"
-      :items="items"
+      :items="space ? [{ slot: 'space' as const, ui: { item: 'max-w-64' } }, ...items.slice(1)] : items"
       class="min-w-0"
       :ui="{ list: 'min-w-0', item: 'min-w-0 lg:not-last:shrink-0 max-lg:last:not-nth-3:shrink-0 max-lg:last:not-nth-3:max-w-[60%] max-lg:first:hidden max-lg:not-nth-last-[-n+3]:hidden', separator: 'max-lg:nth-2:hidden max-lg:not-nth-last-2:hidden', link: 'min-w-0', linkLabel: 'truncate' }"
+    >
+      <template #space>
+        <SpaceSwitcher />
+      </template>
+    </UBreadcrumb>
+    <SpaceSwitcher
+      v-else-if="space"
+      home
     />
     <span
       v-else

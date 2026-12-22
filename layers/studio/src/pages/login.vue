@@ -25,6 +25,7 @@ onMounted(() => {
 // their way to a deck opens it with a click in the studio, the navigation that
 // receives the ticket of the deck origin.
 const { loggedIn } = useAppSession()
+const { spaceLink } = useSpaceAddress()
 const originSide = useOriginSide()
 const deckToOpen = computed(() => originSide.value === 'studio' && loggedIn.value && redirect.value && isDeckPage(splitSpacePath(redirect.value).path) ? redirect.value : undefined)
 
@@ -167,7 +168,7 @@ const devRoles = computed(() => [
         />
 
         <UButton
-          to="/"
+          v-bind="spaceLink('/')"
           icon="i-lucide-arrow-left"
           :label="t('common.actions.backToDecks')"
           color="neutral"

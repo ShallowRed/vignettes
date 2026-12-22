@@ -55,7 +55,9 @@
       },
       "uiTheme": "Thème d'interface",
       "backHome": "Retour à l'accueil",
-      "menu": "Menu"
+      "menu": "Menu",
+      "spaces": "Vos espaces",
+      "switchSpace": "Changer d'espace, {space}"
     },
     "loadError": {
       "title": "Le chargement a échoué",
