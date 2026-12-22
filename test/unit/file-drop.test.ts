@@ -14,7 +14,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 /** Sends a drag event over the zone, with the types that the browser gives at this moment. */
-function drag(name: 'dragover' | 'drop', types: readonly string[], files: readonly unknown[] = [], target?: object) {
+function drag(name: 'dragenter' | 'dragover' | 'drop', types: readonly string[], files: readonly unknown[] = [], target?: object) {
   const dataTransfer = { types: ['Files'], items: types.map(type => ({ kind: 'file', type })), files, dropEffect: '' }
   const event = Object.assign(new Event(name, { cancelable: true }), { dataTransfer })
   if (target)
@@ -49,6 +49,14 @@ it('refuses an image dragged from the page, until it leaves the page without the
   expect(taken).toEqual([['plan.png']])
 })
 
+it('takes a file whose last move brings another element under it', () => {
+  const { over, taken } = openZone()
+  drag('dragover', ['image/png'])
+  expect([drag('dragenter', ['image/png']), over.value]).toEqual([{ effect: 'copy', kept: true }, true])
+  drag('drop', ['image/png'], ['plan.png'])
+  expect(taken).toEqual([['plan.png']])
+})
+
 it('refuses a file of another type from the gesture on, and keeps the page', () => {
   const { over, taken } = openZone()
   expect([drag('dragover', ['text/markdown']), over.value]).toEqual([{ effect: 'none', kept: true }, false])
@@ -71,6 +79,13 @@ describe('a deck file dropped on the sandbox', () => {
       expect([drag('drop', types, [notes]).kept, over.value]).toEqual([true, false])
     }
     expect(taken).toEqual([notes, notes, notes, notes])
+  })
+
+  it('opens when its last move brings another element under it', () => {
+    const { over, taken } = open()
+    expect([drag('dragenter', ['text/markdown']), over.value]).toEqual([{ effect: 'copy', kept: true }, true])
+    drag('drop', ['text/markdown'], [notes])
+    expect(taken).toEqual([notes])
   })
 
   it('opens over the text too, which keeps the drag of a file of unknown type', () => {
