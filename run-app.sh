@@ -1,12 +1,26 @@
 #!/bin/sh
 # App runner (receives the Infisical-injected environment from the entrypoint).
-# With NUXT_DATABASE_URL, the app runs on that PostgreSQL server. Otherwise it
-# runs on SQLite: with bucket credentials, it restores the database if the
-# volume is empty, then runs under Litestream replication; without them, plain
-# start.
+# NUXT_DATABASE_DRIVER names the database: `postgres`, the server of
+# NUXT_DATABASE_URL, or `sqlite`. Without it, the app runs on PostgreSQL when
+# NUXT_DATABASE_URL is set, on SQLite otherwise.
+# On SQLite, with bucket credentials, it restores the database if the volume is
+# empty, then runs under Litestream replication; without them, plain start.
 set -e
 
-if [ -n "${NUXT_DATABASE_URL:-}" ]; then
+case "${NUXT_DATABASE_DRIVER:-}" in
+  '' | postgres | sqlite) ;;
+  *)
+    echo "[run-app] NUXT_DATABASE_DRIVER accepte « postgres », « sqlite » ou aucune valeur : arrêt." >&2
+    exit 1
+    ;;
+esac
+
+if [ "${NUXT_DATABASE_DRIVER:-}" = postgres ] && [ -z "${NUXT_DATABASE_URL:-}" ]; then
+  echo "[run-app] NUXT_DATABASE_DRIVER=postgres sans NUXT_DATABASE_URL : arrêt, l'app s'ouvrirait sur une autre base." >&2
+  exit 1
+fi
+
+if [ "${NUXT_DATABASE_DRIVER:-}" != sqlite ] && [ -n "${NUXT_DATABASE_URL:-}" ]; then
   echo "[run-app] Base PostgreSQL (NUXT_DATABASE_URL)."
   exec node .output/server/index.mjs
 fi
