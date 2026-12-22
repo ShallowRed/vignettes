@@ -20,8 +20,8 @@ function server({ port, loopback, database }: { port: number, loopback: string, 
       'node .output/server/index.mjs',
     ].join(' && '),
     // Playwright follows redirects while it waits. The second server answers a
-    // deck address with a redirect to `decks.localhost`, a name Node resolves
-    // through the DNS of the CI container; `/login` answers on every host.
+    // deck address with a redirect to `decks.localhost`, a name the resolver of
+    // the system may not know; `/login` answers on every host.
     url: `${loopback}/login`,
     stdout: 'pipe' as const,
     reuseExistingServer: !process.env.CI,

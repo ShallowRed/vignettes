@@ -161,7 +161,15 @@ jobs:
     # https://playwright.dev/docs/ci#via-containers
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
-      options: --user 1001
+      # Chromium resolves `*.localhost` itself; Node asks the DNS of the runner,
+      # which may not know these names. A host added to
+      # test/e2e/fixtures/servers.ts is added here too.
+      options: >-
+        --user 1001
+        --add-host app.localhost:127.0.0.1
+        --add-host decks.localhost:127.0.0.1
+        --add-host studio.localhost:127.0.0.1
+        --add-host slides.localhost:127.0.0.1
     permissions:
       contents: read
     steps:
