@@ -37,12 +37,12 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
       })
     },
 
-    async rename(id, slug) {
+    async rename(id, slug, title) {
       if (!isSpaceName(slug))
         throw new InvalidSpaceNameError(slug)
       await db.transaction(async (tx) => {
         await keepName(tx, id, slug)
-        await tx.update(spaces).set({ slug }).where(eq(spaces.id, id))
+        await tx.update(spaces).set({ slug, name: title }).where(eq(spaces.id, id))
       })
     },
   }

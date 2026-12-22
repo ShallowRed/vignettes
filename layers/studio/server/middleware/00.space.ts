@@ -1,8 +1,10 @@
 import type { H3Event } from 'h3'
+import { isDeckPage, pageOwner } from '#shared/origins'
 import { deckOriginOf, spacePath } from '#shared/origins/space-address'
+import { getActor } from '../utils/actor'
 import { serverConfig } from '../utils/config'
 import { requestSide } from '../utils/deck-origin'
-import { spaceOfRequest } from '../utils/space'
+import { keepLastSpace, spaceOfRequest } from '../utils/space'
 
 /**
  * Writes the name of the space in the addresses of the rendered page: the base
@@ -24,6 +26,11 @@ function addressPage(event: H3Event, name: string): void {
   event.$fetch = ((request, options) => fetchAsRequest(request, { ...options, baseURL: options?.baseURL ?? baseURL })) as typeof event.$fetch
 }
 
+/** Whether the request opens a page of the studio in the space its address names. */
+function opensStudioPage(event: H3Event): boolean {
+  return event.method === 'GET' && requestSide(event) === 'studio' && pageOwner(event.path) === 'space' && !isDeckPage(event.path)
+}
+
 /**
  * The space of the request, which `useStores()` reads through
  * `server/utils/space.ts`. Nitro runs the middlewares in the order of their
@@ -34,6 +41,9 @@ export default defineEventHandler(async (event) => {
   event.context.space = space.id
   // `01.origins.ts` reads it, and the page through `useSpaceAddress`.
   event.context.requestSpace = space
-  if (space.name)
-    addressPage(event, space.name)
+  if (!space.name)
+    return
+  addressPage(event, space.name)
+  if (opensStudioPage(event) && (await getActor(event)).role !== 'anonymous')
+    keepLastSpace(event)
 })

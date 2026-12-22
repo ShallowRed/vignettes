@@ -53,6 +53,15 @@
         "usage": "A script sends it in the header of its requests:",
         "done": "Done"
       }
+    },
+    "noSpace": {
+      "pageTitle": "No space",
+      "title": "Your account is not in any space",
+      "description": "A space holds the presentations of a team. To join the space of yours, give this identifier to one of its owners, who will invite you.",
+      "copy": "Copy the identifier",
+      "copied": "Identifier copied",
+      "copyFailed": "The browser refused the copy. The identifier is selected: copy it with the keyboard.",
+      "contact": "Your team has no space? Write to {contact}."
     }
   }
 }

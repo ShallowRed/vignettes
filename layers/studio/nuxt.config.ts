@@ -101,7 +101,8 @@ export default defineNuxtConfig({
         retentionDays: '',
         tracesSampleRate: '',
       },
-      // The address the privacy page gives for questions, hidden while empty;
+      // The address people write to about their personal data, and to ask for a
+      // space on an instance with the space addresses, hidden while empty;
       // `NUXT_PUBLIC_PRIVACY_CONTACT` sets it.
       privacyContact: '',
     },

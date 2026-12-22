@@ -53,6 +53,15 @@
         "usage": "Un script l'envoie dans l'en-tête de ses requêtes :",
         "done": "Terminé"
       }
+    },
+    "noSpace": {
+      "pageTitle": "Aucun espace",
+      "title": "Votre compte n'est dans aucun espace",
+      "description": "Un espace réunit les présentations d'une équipe. Pour entrer dans celui de la vôtre, donnez cet identifiant à l'un de ses propriétaires, qui vous invitera.",
+      "copy": "Copier l'identifiant",
+      "copied": "Identifiant copié",
+      "copyFailed": "Le navigateur a refusé la copie. L'identifiant est sélectionné : copiez-le au clavier.",
+      "contact": "Votre équipe n'a pas d'espace ? Écrivez à {contact}."
     }
   }
 }

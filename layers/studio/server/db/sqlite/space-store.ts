@@ -25,7 +25,7 @@ export function createSpaceStore(db: SqliteDb): SpaceStore {
       return db.insert(spaces).values({ slug, name }).returning(COLUMNS).get()
     },
 
-    async rename(id, slug) {
+    async rename(id, slug, title) {
       if (!isSpaceName(slug))
         throw new InvalidSpaceNameError(slug)
       db.transaction((tx) => {
@@ -33,7 +33,7 @@ export function createSpaceStore(db: SqliteDb): SpaceStore {
         const holder = tx.select({ id: spaceNames.spaceId }).from(spaceNames).where(eq(spaceNames.name, slug)).get()
         if (holder!.id !== id)
           throw new SpaceNameTakenError(slug)
-        tx.update(spaces).set({ slug }).where(eq(spaces.id, id)).run()
+        tx.update(spaces).set({ slug, name: title }).where(eq(spaces.id, id)).run()
       })
     },
   }

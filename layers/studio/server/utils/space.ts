@@ -1,3 +1,4 @@
+import type { AccountSpace } from '#shared/access'
 import type { H3Event } from 'h3'
 import type { Space } from '../db/ports'
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -73,10 +74,11 @@ async function spaceNamed(name: string): Promise<Space | null> {
   return isSpaceName(name) ? await useInstanceStores().spaces.byName(name) : null
 }
 
-/** The space a request reaches, and when its address names it, its current name and the name the address writes. */
+/** The space a request reaches, and when its address names it, its current name, its title and the name the address writes. */
 export interface RequestSpace {
   id: number
   name: string | null
+  title: string | null
   written: string | null
 }
 
@@ -90,17 +92,41 @@ export async function spaceOfRequest(event: H3Event): Promise<RequestSpace> {
   await databaseReady()
   const name = deckSpaceName(event) ?? event.context.spaceSlug as string | undefined
   if (name === undefined)
-    return { id: servedSpace(), name: null, written: null }
+    return { id: servedSpace(), name: null, title: null, written: null }
   const space = await spaceNamed(name)
   if (!space)
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
-  return { id: space.id, name: space.slug, written: name }
+  return { id: space.id, name: space.slug, title: space.name, written: name }
 }
 
 /** The current name of the first space, where an address without a name leads. */
 export async function firstSpaceName(): Promise<string> {
   const spaces = await useInstanceStores().spaces.list()
   return spaces.find(space => space.id === FIRST_SPACE)!.slug
+}
+
+const LAST_SPACE_COOKIE = 'last_space'
+const LAST_SPACE_MAX_AGE = 365 * 24 * 60 * 60
+
+/** Keeps the current space as the last one a member opened in this browser. */
+export function keepLastSpace(event: H3Event): void {
+  setCookie(event, LAST_SPACE_COOKIE, String(currentSpace()), {
+    httpOnly: true,
+    secure: serverConfig().secureCookies,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: LAST_SPACE_MAX_AGE,
+  })
+}
+
+/**
+ * The last space an account opened in this browser, among the spaces it is a
+ * member of (`AccountStore.spaces`, by id): the first of them without a cookie,
+ * or when the cookie names another space.
+ */
+export function lastSpaceOf(event: H3Event, spaces: AccountSpace[]): AccountSpace | undefined {
+  const last = getCookie(event, LAST_SPACE_COOKIE)
+  return spaces.find(space => String(space.id) === last) ?? spaces[0]
 }
 
 /**

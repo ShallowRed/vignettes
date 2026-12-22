@@ -14,7 +14,8 @@
       "newFolder": "Nouveau dossier",
       "newSubfolder": "Nouveau sous-dossier",
       "backToDecks": "Retour aux présentations",
-      "fillFromTitle": "Remplir depuis le titre"
+      "fillFromTitle": "Remplir depuis le titre",
+      "copy": "Copier"
     },
     "fields": {
       "title": "Titre",
@@ -55,7 +56,9 @@
       },
       "uiTheme": "Thème d'interface",
       "backHome": "Retour à l'accueil",
-      "menu": "Menu"
+      "menu": "Menu",
+      "spaces": "Vos espaces",
+      "switchSpace": "Changer d'espace, {space}"
     },
     "loadError": {
       "title": "Le chargement a échoué",

@@ -12,6 +12,9 @@ import { spacePath } from '#shared/origins/space-address'
  */
 export function useSpaceAddress() {
   const space = useState<string | null>('space-name', () => (import.meta.server ? useRequestEvent()?.context.requestSpace?.name : undefined) ?? null)
+  // A page of the instance has no space in its address: its links lead to the
+  // last space of the account, which the server gives with the session.
+  const linkedSpace = useState<string | null>('linked-space-name', () => space.value ?? (import.meta.server ? useRequestEvent()?.context.appSession?.space?.slug : undefined) ?? null)
   const originSide = useOriginSide()
 
   /** The address of a page of the space on the studio. */
@@ -28,11 +31,33 @@ export function useSpaceAddress() {
   }
 
   /**
+   * The link to a page of the space. From a page of the instance, whose router
+   * has no space in its base, the browser loads the page: in the last space of
+   * the account, or in the space `name`.
+   */
+  function spaceLink(path: string, name = linkedSpace.value): { to: string, external?: true } {
+    return !space.value && name ? { to: spacePath(name, path), external: true } : { to: path }
+  }
+
+  /** Opens the home page of another space: the browser loads it, since the base of the router changes. */
+  function openSpace(name: string): void {
+    window.location.assign(spacePath(name, '/'))
+  }
+
+  /**
    * The login page, which returns to `path` in the space. The login belongs to
    * the instance: the address it returns to names the space on either origin.
    */
   function loginAddress(path: string): string {
     return loginHref(studioAddress(path))
+  }
+
+  /**
+   * The login page as a link of the header or of the home page opens it: back to
+   * `path` in a space, and to the home page after a login anywhere else.
+   */
+  function signInAddress(path: string): string {
+    return space.value ? loginAddress(path) : '/login'
   }
 
   /** The path of the socket of a shared draft, whose upgrade reads the space in the query. */
@@ -50,5 +75,5 @@ export function useSpaceAddress() {
     return routeOwner(src) === 'space' ? studioAddress(src) : src
   }
 
-  return { space, pageAddress, loginAddress, collabAddress, deckFileAddress }
+  return { space, pageAddress, spaceLink, openSpace, loginAddress, signInAddress, collabAddress, deckFileAddress }
 }

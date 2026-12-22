@@ -202,6 +202,7 @@
       "emptyTitle": "No presentation",
       "emptyPrivileged": "Create a first folder or a presentation to get started.",
       "emptyLoggedIn": "Your account {login} is a Viewer account. To open a private presentation, ask an Owner of the studio or someone who edits the presentation to share it with this account.",
+      "emptyOutsider": "Your account {login} is not a member of this space. To see its private presentations, ask one of its owners to invite you.",
       "emptyAnonymous": "If presentations have been shared with you, sign in to see them.",
       "modeFolders": "Folders",
       "modeManage": "Management",

@@ -62,7 +62,7 @@ describe('the addresses of the spaces', () => {
 
   it('sends a page of a space to the address of its space on the studio', async () => {
     await expect(redirect('app.example', '/edit/secret?slide=2', FIRST)).resolves.toBe('/lucaspoulain/edit/secret?slide=2')
-    await expect(redirect('app.example', '/', FIRST)).resolves.toBe('/lucaspoulain/')
+    await expect(redirect('app.example', '/trash', FIRST)).resolves.toBe('/lucaspoulain/trash')
     await expect(redirect('app.example', '/projects/divers', EARLIER)).resolves.toBe('/atelier/projects/divers')
     await expect(redirect('app.example', '/edit/secret', CURRENT)).resolves.toBeUndefined()
   })
@@ -136,7 +136,7 @@ describe('the addresses of the spaces', () => {
     expect(changed).toEqual([])
   })
 
-  it('sends another host to the studio, in the space of the address, and lets a health check read its page', async () => {
+  it('sends another host to the studio, in the space of the address, and leaves a health check where it asks', async () => {
     await expect(redirect('other.example', '/edit/secret', CURRENT)).resolves.toBe('http://app.example/atelier/edit/secret')
     await expect(redirect('127.0.0.1:3000', '/', FIRST)).resolves.toBeUndefined()
   })

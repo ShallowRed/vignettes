@@ -4,7 +4,7 @@ import { createServer, request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deckOriginOf, RESERVED_SPACE_NAMES, spaceOfHost, spacePath, splitSpacePath } from '#shared/origins/space-address'
-import { createApp, createError, defineEventHandler, getRequestURL, toNodeListener } from 'h3'
+import { createApp, createError, defineEventHandler, getCookie, getRequestHeader, getRequestURL, toNodeListener } from 'h3'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { closeDatabase, databaseReady, useInstanceStores } from '../../layers/studio/server/utils/db'
 import { requestSide, sideOfOrigin } from '../../layers/studio/server/utils/deck-origin'
@@ -74,8 +74,10 @@ describe('a server with the space addresses', () => {
     vi.stubGlobal('defineEventHandler', defineEventHandler)
     vi.stubGlobal('createError', createError)
     vi.stubGlobal('getRequestURL', getRequestURL)
+    vi.stubGlobal('getCookie', getCookie)
+    vi.stubGlobal('getRequestHeader', getRequestHeader)
     // As Nitro does: one copy of the configuration per request.
-    vi.stubGlobal('useRuntimeConfig', (event: any) => event.context.config ??= { app: { baseURL: '/', cdnURL: '' }, public: { decksUrl: 'http://decks.example' } })
+    vi.stubGlobal('useRuntimeConfig', (event?: any) => event ? event.context.config ??= { app: { baseURL: '/', cdnURL: '' }, public: { decksUrl: 'http://decks.example' } } : {})
     const { default: spacePathPlugin } = await import('../../layers/studio/server/plugins/space-path')
     const { default: spaceMiddleware } = await import('../../layers/studio/server/middleware/00.space')
 
@@ -178,7 +180,7 @@ describe('a server without the space addresses', () => {
     const cleanup = await useMigratedTestDb()
     await expect(spaceOfUpgrade({ url: 'http://app.example/collab?deck=talk&space=personne' })).resolves.toBe(1)
     // The host of a request stays unread: one that is not valid names no space.
-    await expect(spaceOfRequest({ node: { req: { headers: { host: 'a b' } } }, context: {}, headers: {} } as any)).resolves.toEqual({ id: 1, name: null, written: null })
+    await expect(spaceOfRequest({ node: { req: { headers: { host: 'a b' } } }, context: {}, headers: {} } as any)).resolves.toEqual({ id: 1, name: null, title: null, written: null })
     await cleanup()
   })
 })

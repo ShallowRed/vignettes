@@ -16,6 +16,8 @@ const { loggedIn, role, user, privileged, owner } = useAppSession()
 const { t, locale, locales, setLocale } = useI18n()
 const colorMode = useColorMode()
 const links = useInstanceLinks()
+const { spaceLink, signInAddress } = useSpaceAddress()
+const route = useRoute()
 const uiTheme = useUiTheme()
 
 const COLOR_MODES = [
@@ -62,7 +64,7 @@ const linkItems = computed<DropdownMenuItem[]>(() => links.value.map(link => ({ 
 
 const items = computed<DropdownMenuItem[][]>(() => [
   ...(loggedIn.value
-    ? [[{ type: 'label' as const, label: user.value?.login || user.value?.name || t('common.header.account'), description: t(ROLE_CONFIG[role.value].labelKey), avatar: user.value?.avatar ? { src: user.value.avatar } : undefined }]]
+    ? [[{ type: 'label' as const, label: user.value?.login || user.value?.name || t('common.header.account'), description: role.value === 'anonymous' ? undefined : t(ROLE_CONFIG[role.value].labelKey), avatar: user.value?.avatar ? { src: user.value.avatar } : undefined }]]
     : []),
   ...(linkItems.value.length ? [linkItems.value] : []),
   preferences.value,
@@ -71,8 +73,8 @@ const items = computed<DropdownMenuItem[][]>(() => [
     ? [
         [
           { label: t('common.header.tokens'), icon: 'i-lucide-key-round', to: '/tokens' },
-          ...(owner.value ? [{ label: t('common.header.accounts'), icon: 'i-lucide-users', to: '/users' }] : []),
-          ...(privileged.value ? [{ label: t('common.header.trash'), icon: 'i-lucide-trash-2', to: '/trash' }] : []),
+          ...(owner.value ? [{ label: t('common.header.accounts'), icon: 'i-lucide-users', ...spaceLink('/users') }] : []),
+          ...(privileged.value ? [{ label: t('common.header.trash'), icon: 'i-lucide-trash-2', ...spaceLink('/trash') }] : []),
         ],
         [{ label: t('common.actions.signOut'), icon: 'i-lucide-log-out', onSelect: () => postForm('/auth/logout') }],
       ]
@@ -86,7 +88,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
          (a direct /auth/github link would hide Google from invited accounts). -->
     <UButton
       v-if="!loggedIn"
-      to="/login"
+      :to="signInAddress(route.fullPath)"
       icon="i-lucide-log-in"
       :label="t('common.actions.signIn')"
       :ui="{ label: 'max-md:sr-only' }"

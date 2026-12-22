@@ -18,7 +18,8 @@
     },
     "cookies": {
       "title": "Cookies",
-      "list": "Ce service dépose uniquement les cookies nécessaires à son fonctionnement : votre session de connexion, la langue de l'interface, vos préférences d'affichage, la page à rouvrir après la connexion et l'accès aux présentations protégées par un mot de passe."
+      "list": "Ce service dépose uniquement les cookies nécessaires à son fonctionnement : votre session de connexion, la langue de l'interface, vos préférences d'affichage, la page à rouvrir après la connexion et l'accès aux présentations protégées par un mot de passe.",
+      "lastSpace": "Un cookie de même nature retient le dernier espace que vous avez ouvert."
     },
     "rights": {
       "title": "Vos droits",

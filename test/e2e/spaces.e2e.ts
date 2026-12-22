@@ -6,8 +6,10 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { routeOwner } from '../../layers/studio/shared/origins/routes.ts'
 import { deckOriginOf, splitSpacePath } from '../../layers/studio/shared/origins/space-address.ts'
+import { CLI_ACCOUNTS } from './fixtures/cli-cases.ts'
 import { dragFile } from './fixtures/file-drag.ts'
-import { SERVERS, signInAsOwner, SPACES } from './fixtures/servers.ts'
+import { gotoHydrated } from './fixtures/hydration.ts'
+import { SERVERS, signInAs, signInAsOwner, SPACES } from './fixtures/servers.ts'
 
 // The second space of the server with the space addresses, which its owner
 // reaches at the addresses of that space alone.
@@ -19,14 +21,17 @@ const PUBLIC = fileURLToPath(new URL('../../.output/public/', import.meta.url))
 const BUILD_FILES = new Set(readdirSync(PUBLIC, { recursive: true, encoding: 'utf8' }).map(file => `/${file.split(sep).join('/')}`))
 
 // Each request of a page to a route of a space on the studio names the second
-// space, and none goes to the deck origin without a space.
+// space, or one the test opens, and none goes to the deck origin without a space.
+// The home page alone also has an address without a space.
 let unnamed: string[] = []
+let opened: string[] = []
 
 test.beforeEach(({ context }) => {
   unnamed = []
+  opened = [SPACES.second]
   context.on('request', (request) => {
     const { host, pathname } = new URL(request.url())
-    const outside = (host === SERVERS.spaces.host && splitSpacePath(pathname).space !== SPACES.second) || host === SERVERS.spaces.decksHost
+    const outside = (host === SERVERS.spaces.host && pathname !== '/' && !opened.includes(splitSpacePath(pathname).space ?? '')) || host === SERVERS.spaces.decksHost
     if (outside && routeOwner(pathname) === 'space' && !BUILD_FILES.has(pathname))
       unnamed.push(`${request.method()} ${request.url()}`)
   })
@@ -126,4 +131,81 @@ test('the owner edits a deck of the second space, with an image and a background
   await expect(page.locator(`.reveal img[src="${media}"]`).first()).toBeAttached()
   await expect(page.locator(`.reveal section[data-background-image="${media}"]`)).toHaveCount(1)
   expect((await read).status()).toBe(200)
+})
+
+test('an account of two spaces changes space from the header, and the studio leads back to the last one', async ({ page }) => {
+  opened.push(SPACES.first)
+  await signInAsOwner(page, SPACES.studio)
+  await gotoHydrated(page, `${SPACE}/`)
+  const header = page.getByRole('banner')
+  await header.getByRole('button', { name: 'Switch space, Équipe' }).click()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Équipe' })).toBeChecked()
+  await page.getByRole('menuitemcheckbox', { name: 'Atelier' }).click()
+  await expect(page).toHaveURL(`${SPACES.studio}/${SPACES.first}/`)
+  await expect(header.getByRole('button', { name: 'Switch space, Atelier' })).toBeVisible()
+  expect((await page.request.get(`${SPACES.studio}/`)).url()).toBe(`${SPACES.studio}/${SPACES.first}/`)
+
+  // A page of the instance has an address without a space, and links to the last one.
+  await gotoHydrated(page, `${SPACE}/tokens`)
+  await expect(page).toHaveURL(`${SPACES.studio}/tokens`)
+  await expect(header.getByRole('button', { name: 'Switch space, Atelier' })).toBeVisible()
+  await header.getByRole('button', { name: CLI_ACCOUNTS.owner.login }).click()
+  await page.getByRole('menuitem', { name: 'Accounts' }).click()
+  await expect(page).toHaveURL(`${SPACES.studio}/${SPACES.first}/users`)
+  await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Remove / }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Revoke / })).toHaveCount(0)
+})
+
+test('a visitor reads the name of the space in the header, without a menu', async ({ page }) => {
+  await gotoHydrated(page, `${SPACE}/`)
+  const header = page.getByRole('banner')
+  await expect(header.getByText('Équipe', { exact: true })).toBeVisible()
+  await expect(header.getByRole('button', { name: /^Switch space/ })).toHaveCount(0)
+})
+
+test('the address of the studio leads a visitor to the login page, which leads back to the space it was opened from', async ({ page }) => {
+  await gotoHydrated(page, `${SPACES.studio}/`)
+  await expect(page).toHaveURL(`${SPACES.studio}/login`)
+  await expect(page.getByText('Spaces open by invitation. To ask for one, write to contact@example.org.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Discover Vignettes' })).toHaveAttribute('href', 'https://vignettes.io/en')
+  const back = page.getByRole('link', { name: 'Back to presentations' })
+  await expect(back).toHaveCount(0)
+
+  // From a page of the instance, the router opens the home page in the browser.
+  await page.getByRole('link', { name: 'Privacy' }).click()
+  await page.getByRole('banner').getByRole('link', { name: 'Back to home' }).click()
+  await expect(page).toHaveURL(`${SPACES.studio}/login`)
+
+  await gotoHydrated(page, `${SPACE}/`)
+  await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click()
+  await expect(page.getByText('Spaces open by invitation.')).toBeVisible()
+  await expect(back).toBeVisible()
+  await page.reload()
+  await expect(page).toHaveURL(url => url.origin === SPACES.studio && url.pathname === '/login' && url.searchParams.get('redirect') === `/${SPACES.second}/`)
+  await back.click()
+  await expect(page).toHaveURL(`${SPACE}/`)
+})
+
+test('an account without a space reads the handle to give to the owner of a space', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: SPACES.studio })
+  // An account whose only space takes it out keeps its session.
+  await signInAsOwner(page, SPACES.studio)
+  const login = `outsider-${randomBytes(3).toString('hex')}`
+  const write = { headers: { origin: SPACES.studio } }
+  const invited = await (await page.request.post(`${SPACE}/api/admin/users/invite`, { ...write, data: { provider: 'github', handle: login } })).json()
+  expect((await page.request.delete(`${SPACE}/api/admin/users/${invited.id}`, write)).ok()).toBe(true)
+  await context.clearCookies()
+  await signInAs(page, { id: invited.id, login }, SPACES.studio)
+
+  await gotoHydrated(page, `${SPACES.studio}/`)
+  await expect(page).toHaveURL(`${SPACES.studio}/`)
+  await expect(page.getByRole('heading', { name: 'Your account is not in any space' })).toBeVisible()
+  await expect(page.getByLabel('GitHub username')).toHaveValue(login)
+  await page.getByRole('button', { name: 'Copy the identifier' }).click()
+  await expect(page.getByText('Identifier copied', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(login)
+
+  await gotoHydrated(page, `${SPACE}/`)
+  await expect(page.getByText(`Your account ${login} is not a member of this space.`)).toBeVisible()
 })

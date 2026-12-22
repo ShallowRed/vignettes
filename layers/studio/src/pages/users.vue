@@ -17,7 +17,7 @@ definePageMeta({ layout: false })
  * per-deck/folder access stays in the sharing panels where its context lives.
  */
 const { t, locale } = useI18n()
-const { owner: isOwner, user } = useAppSession()
+const { owner: isOwner, user, space } = useAppSession()
 const toast = useToast()
 const queryCache = useQueryCache()
 const requestFetch = useRequestFetch()
@@ -167,7 +167,11 @@ const inviteOpen = ref(false)
             :aria-label="t('admin.users.roleOf', { login: account.login })"
             @update:model-value="(to: any) => changeRole({ id: account.id, to })"
           />
-          <UTooltip :text="t('admin.users.revokeTokens', { login: account.login })">
+          <!-- With the space addresses, a token acts in every space of its account: an owner of one revokes none. -->
+          <UTooltip
+            v-if="!space"
+            :text="t('admin.users.revokeTokens', { login: account.login })"
+          >
             <UButton
               icon="i-lucide-key-round"
               color="neutral"

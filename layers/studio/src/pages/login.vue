@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { safeRedirectPath } from '#shared/access'
+import { outsideSpaces, safeRedirectPath } from '#shared/access'
 import { isDeckPage } from '#shared/origins'
 import { splitSpacePath } from '#shared/origins/space-address'
+import { presentationAddress } from '@vignettes/editor/editor-reference'
 
 definePageMeta({
   layout: false,
 })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 useHead({ title: () => t('auth.login.pageTitle') })
 const route = useRoute()
 const error = computed(() => route.query.error as string | undefined)
@@ -24,9 +25,25 @@ onMounted(() => {
 // On an instance that serves its decks apart, a signed-in person sent here on
 // their way to a deck opens it with a click in the studio, the navigation that
 // receives the ticket of the deck origin.
-const { loggedIn } = useAppSession()
+const { session, loggedIn } = useAppSession()
+const { spaceLink } = useSpaceAddress()
 const originSide = useOriginSide()
 const deckToOpen = computed(() => originSide.value === 'studio' && loggedIn.value && redirect.value && isDeckPage(splitSpacePath(redirect.value).path) ? redirect.value : undefined)
+
+// With the space addresses, the studio leads a visitor here from its own
+// address: the page says how a space opens to a person who is in none, and links
+// to the site that presents Vignettes, which holds the documentation of
+// `NUXT_PUBLIC_HELP_URL`. The way back is the catalog of the space the visitor
+// comes from.
+const { helpUrl, privacyContact } = useRuntimeConfig().public
+const withoutSpace = computed(() => session.value?.spaces?.length === 0)
+const siteUrl = computed(() => presentationAddress(helpUrl, locale.value))
+const catalogLink = computed(() => {
+  if (!outsideSpaces(session.value))
+    return spaceLink('/')
+  const { space } = splitSpacePath(redirect.value ?? '/')
+  return space ? spaceLink('/', space) : undefined
+})
 
 const errorMessage = computed(() => {
   switch (error.value) {
@@ -166,10 +183,31 @@ const devRoles = computed(() => [
           class="my-3"
         />
 
+        <i18n-t
+          v-if="withoutSpace"
+          :keypath="privacyContact ? 'auth.login.invitationContact' : 'auth.login.invitation'"
+          tag="p"
+          class="mb-1 text-sm text-muted text-pretty"
+          scope="global"
+        >
+          <template #contact>
+            <ContactLink />
+          </template>
+        </i18n-t>
         <UButton
-          to="/"
+          v-if="catalogLink"
+          v-bind="catalogLink"
           icon="i-lucide-arrow-left"
           :label="t('common.actions.backToDecks')"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+        />
+        <UButton
+          v-if="withoutSpace && siteUrl"
+          :to="siteUrl"
+          icon="i-lucide-presentation"
+          :label="t('auth.login.discover')"
           color="neutral"
           variant="ghost"
           size="sm"

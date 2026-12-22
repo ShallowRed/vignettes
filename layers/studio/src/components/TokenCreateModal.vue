@@ -15,18 +15,15 @@ import { requestErrorMessage } from '../utils/request-error'
  */
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
-const toast = useToast()
 const queryCache = useQueryCache()
 
 const secret = ref<string | null>(null)
-const copied = ref(false)
 const { state, errorMessage, runIfValid, onReset } = useFormModal(
   open,
   () => ({ name: '', scope: 'write' as TokenScope, days: DEFAULT_TOKEN_DAYS }),
 )
 onReset(() => {
   secret.value = null
-  copied.value = false
 })
 watch(open, (now) => {
   if (!now)
@@ -61,23 +58,6 @@ const blockedReason = computed(() => state.name.trim() ? undefined : t('catalog.
 function submit() {
   runIfValid(!blockedReason.value && !pending.value, runCreate)
 }
-
-const secretInput = useTemplateRef<{ inputRef?: HTMLInputElement }>('secretInput')
-
-async function copy() {
-  if (!secret.value)
-    return
-  try {
-    await navigator.clipboard.writeText(secret.value)
-    copied.value = true
-    toast.add({ title: t('account.tokens.created.copied'), icon: 'i-lucide-clipboard-check', color: 'success' })
-  }
-  catch {
-    // A browser may refuse the clipboard: the selected token is then copied by hand.
-    secretInput.value?.inputRef?.select()
-    toast.add({ title: t('account.tokens.created.copyFailed'), icon: 'i-lucide-triangle-alert', color: 'warning' })
-  }
-}
 </script>
 
 <template>
@@ -93,27 +73,13 @@ async function copy() {
         class="flex flex-col gap-4"
       >
         <ActionNotice :title="t('account.tokens.created.notice')" />
-        <UFormField :label="t('account.tokens.created.secret')">
-          <div class="flex items-center gap-2">
-            <UInput
-              ref="secretInput"
-              :model-value="secret"
-              readonly
-              class="flex-1 min-w-0"
-              :ui="{ base: 'font-mono text-xs' }"
-              @focus="($event.target as HTMLInputElement).select()"
-            />
-            <UButton
-              :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'"
-              :label="t('account.tokens.created.copy')"
-              :ui="{ label: 'hidden sm:inline' }"
-              :aria-label="t('account.tokens.created.copy')"
-              color="neutral"
-              variant="subtle"
-              @click="copy"
-            />
-          </div>
-        </UFormField>
+        <CopyField
+          :label="t('account.tokens.created.secret')"
+          :value="secret"
+          :copy-label="t('account.tokens.created.copy')"
+          :copied-message="t('account.tokens.created.copied')"
+          :failed-message="t('account.tokens.created.copyFailed')"
+        />
         <div class="flex flex-col gap-1">
           <p class="text-sm text-muted">
             {{ t('account.tokens.created.usage') }}

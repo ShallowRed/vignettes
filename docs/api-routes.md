@@ -115,7 +115,7 @@ A session ends eight hours after the login, or after two hours without a `GET` r
 
 | Route | Effect |
 |-------|--------|
-| `GET /api/auth/session` | The current user, or `null`, and the resolved role |
+| `GET /api/auth/session` | The current user, or `null`, and the resolved role; with `NUXT_SPACE_ADDRESSES`, the space of the address and the spaces of the account, with its role in each |
 | `GET /api/auth/providers` | The OAuth providers this deployment has credentials for |
 | `GET /auth/github`, `GET /auth/google` | OAuth handlers; the role comes from `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS`, for a Google address once Google has verified it, and other handles become `viewer`; with `NUXT_SPACE_ADDRESSES`, those two give a role in the first space alone, and another login creates an account without a space |
 | `POST /auth/logout` | End every session of the account and clear the cookie; another method answers 405 |
