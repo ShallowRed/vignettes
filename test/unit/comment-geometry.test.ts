@@ -54,6 +54,15 @@ describe('image geometry for object-fit cover and contain', () => {
     expect(cropped).toEqual({ left: -120, top: 200, visible: false })
   })
 
+  it('draws a scale-down image at its natural size at most', () => {
+    // 200x100 image inside 400x400 box -> drawn at 200x100, centered
+    expect(renderedImageBox(400, 400, 200, 100, 'scale-down')).toEqual({ offsetX: 100, offsetY: 150, width: 200, height: 100 })
+    expect(boxPointToImageRatio(150, 175, 400, 400, 200, 100, 'scale-down')).toEqual({ xRatio: 0.25, yRatio: 0.25 })
+    expect(boxPointToImageRatio(50, 200, 400, 400, 200, 100, 'scale-down')).toBeNull()
+    // A larger image is drawn as with contain
+    expect(renderedImageBox(400, 400, 800, 400, 'scale-down')).toEqual(renderedImageBox(400, 400, 800, 400, 'contain'))
+  })
+
   it('keeps edge coordinates 0 and 1 visible and round-trippable on non-divisible dimensions', () => {
     expect(imageRatioToBoxPoint(0, 0, 100, 200, 735, 200, 'contain')?.visible).toBe(true)
     expect(imageRatioToBoxPoint(1, 1, 100, 200, 735, 200, 'contain')?.visible).toBe(true)

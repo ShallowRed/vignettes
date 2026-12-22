@@ -37,6 +37,7 @@ interface SlideChangedEvent {
 }
 
 interface LightboxTarget {
+  section: HTMLElement
   frameIndex: number
   frameSrc: string
 }
@@ -71,6 +72,8 @@ const emit = defineEmits<{
   cancelPinning: []
   clippedChange: [ids: Set<number>]
   domLayoutChange: []
+  /** The slide the comments are about: that of an enlarged capture, then the current one once its lightbox closes. */
+  slideShown: [indices: { h: number, v: number }]
 }>()
 
 const { t } = useI18n()
@@ -85,6 +88,7 @@ const activeDrag = ref<DragState | null>(null)
 
 const lightboxTarget = ref<LightboxTarget | null>(null)
 const lightboxPins = ref<ProjectedPin[]>([])
+const lightboxPendingPin = ref<{ left: number, top: number } | null>(null)
 
 let transitionToken = 0
 let rafId: number | undefined
@@ -122,6 +126,13 @@ function frameFitOf(mediaEl: HTMLElement): CommentImageFit {
   return mediaEl.dataset.storyFrameFit === 'cover' ? 'cover' : 'contain'
 }
 
+// Reveal draws the image of its lightbox at most at its natural size.
+const LIGHTBOX_FIT: CommentImageFit = 'scale-down'
+
+function lightboxElement(): HTMLElement | null {
+  return props.revealRoot?.querySelector<HTMLElement>('.r-overlay') ?? null
+}
+
 function projectImagePin(
   mediaEl: HTMLElement,
   xRatio: number,
@@ -151,17 +162,18 @@ function projectImagePin(
 }
 
 function recomputeLightboxPins() {
+  lightboxPins.value = []
+  lightboxPendingPin.value = null
   const target = lightboxTarget.value
-  const overlayImg = props.revealRoot?.querySelector<HTMLImageElement>('.r-overlay img')
-    ?? document.querySelector<HTMLImageElement>('.r-overlay img')
-  if (!props.visible || !target || !overlayImg || !overlayImg.complete || overlayImg.naturalWidth <= 0 || overlayImg.naturalHeight <= 0) {
-    lightboxPins.value = []
+  const overlayImg = lightboxElement()?.querySelector<HTMLImageElement>('img')
+  if (!props.visible || !target || !overlayImg || !overlayImg.complete || overlayImg.naturalWidth <= 0 || overlayImg.naturalHeight <= 0)
     return
-  }
   const rect = overlayImg.getBoundingClientRect()
-  if (rect.width <= 0 || rect.height <= 0) {
-    lightboxPins.value = []
+  if (rect.width <= 0 || rect.height <= 0)
     return
+  const project = (xRatio: number, yRatio: number) => {
+    const point = imageRatioToBoxPoint(xRatio, yRatio, rect.width, rect.height, overlayImg.naturalWidth, overlayImg.naturalHeight, LIGHTBOX_FIT)
+    return point?.visible ? { left: rect.left + point.left, top: rect.top + point.top } : null
   }
   const pins: ProjectedPin[] = []
   for (const item of props.pins) {
@@ -172,22 +184,14 @@ function recomputeLightboxPins() {
       continue
     if (placement.matchedFrameIndex !== null && placement.matchedFrameIndex !== target.frameIndex)
       continue
-    const projected = imageRatioToBoxPoint(
-      thread.xRatio,
-      thread.yRatio,
-      rect.width,
-      rect.height,
-      overlayImg.naturalWidth,
-      overlayImg.naturalHeight,
-      'contain',
-    )
-    if (!projected || !projected.visible)
+    const projected = project(thread.xRatio, thread.yRatio)
+    if (!projected)
       continue
     pins.push({
       id: thread.id,
       pinNumber,
-      left: rect.left + projected.left,
-      top: rect.top + projected.top,
+      left: projected.left,
+      top: projected.top,
       status: thread.status,
       selected: thread.id === props.selectedThreadId,
       movable: false,
@@ -195,15 +199,19 @@ function recomputeLightboxPins() {
     })
   }
   lightboxPins.value = pins
+
+  const pending = props.pendingAnchor
+  if (pending && pending.frameIndex === target.frameIndex && pending.frameSrc === target.frameSrc && pending.xRatio !== null && pending.yRatio !== null)
+    lightboxPendingPin.value = project(pending.xRatio, pending.yRatio)
 }
 
 function recomputeNow() {
+  recomputeLightboxPins()
   const layerEl = layerRef.value
-  if (!layerEl || !props.visible || transitioning.value || inOverview.value) {
+  // The lightbox covers the slide, so the pins of the slide stay hidden under it.
+  if (!layerEl || !props.visible || transitioning.value || inOverview.value || lightboxElement()) {
     projectedPins.value = []
     pendingPin.value = null
-    if (!props.visible)
-      lightboxPins.value = []
     return
   }
 
@@ -295,8 +303,6 @@ function recomputeNow() {
   else {
     pendingPin.value = null
   }
-
-  recomputeLightboxPins()
 }
 
 function scheduleRecompute() {
@@ -314,7 +320,9 @@ function resolveAnchorAtPoint(
   target: Element | null,
   options: { allowIframe: boolean, requireInsideSection: boolean },
 ): PendingCommentAnchor | null {
-  const clickedSection = target?.closest<HTMLElement>('.reveal .slides section')
+  const lightbox = target?.closest<HTMLElement>('.r-overlay')
+  const enlarged = lightboxTarget.value
+  const clickedSection = lightbox ? enlarged?.section : target?.closest<HTMLElement>('.reveal .slides section')
   const section = clickedSection && !clickedSection.querySelector(':scope > section')
     ? clickedSection
     : (sectionElementAt(props.revealRoot, props.currentIndices.h, props.currentIndices.v)
@@ -336,7 +344,9 @@ function resolveAnchorAtPoint(
   const slideSlug = props.ownSlideSlug(indices.h, indices.v) ?? null
   const slideTitle = slideTitleAt(props.slides, indices.h, indices.v)
 
-  const frameEl = target?.closest<HTMLElement>('.story-frame__media[data-story-frame-kind][data-story-frame-src]')
+  const frameEl = lightbox
+    ? enlarged && frameElementsIn(section)[enlarged.frameIndex]
+    : target?.closest<HTMLElement>('.story-frame__media[data-story-frame-kind][data-story-frame-src]')
   if (frameEl && section.contains(frameEl)) {
     const frames = frameElementsIn(section)
     const frameIndex = frames.indexOf(frameEl)
@@ -362,7 +372,7 @@ function resolveAnchorAtPoint(
     }
 
     if (frameIndex >= 0 && frameKind === 'image' && frameSrc) {
-      const img = frameEl.querySelector<HTMLImageElement>('img')
+      const img = (lightbox ?? frameEl).querySelector<HTMLImageElement>('img')
       if (img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
         const imgRect = img.getBoundingClientRect()
         const ratio = boxPointToImageRatio(
@@ -372,7 +382,7 @@ function resolveAnchorAtPoint(
           imgRect.height,
           img.naturalWidth,
           img.naturalHeight,
-          frameFitOf(frameEl),
+          lightbox ? LIGHTBOX_FIT : frameFitOf(frameEl),
         )
         if (ratio) {
           return {
@@ -392,6 +402,10 @@ function resolveAnchorAtPoint(
     }
   }
 
+  // Around the image of the lightbox, the slide is out of sight.
+  if (lightbox)
+    return null
+
   return {
     slideIndexH: indices.h,
     slideIndexV: indices.v,
@@ -410,21 +424,23 @@ function handleStageClickCapture(event: MouseEvent) {
   const target = event.target as Element | null
   if (!target)
     return
-  if (target.closest('.deck-controls, .deck-comment-layer, .deck-comment-sidebar, .deck-comment-pin-banner, .reveal > .controls, .reveal > .progress'))
+  if (target.closest('.deck-controls, .deck-comment-layer, .deck-comment-lightbox-layer, .deck-comment-sidebar, .deck-comment-pin-banner, .reveal > .controls, .reveal > .progress'))
     return
 
   if (!props.pinning) {
+    if (target.closest('.r-overlay'))
+      return
+    lightboxTarget.value = null
     // Remember which StoryFrame image opened Reveal's lightbox so pins can project onto `.r-overlay img`.
-    const frameEl = target.closest<HTMLElement>('.story-frame__media[data-story-frame-kind="image"][data-story-frame-src]')
-    if (frameEl) {
-      const section = frameEl.closest<HTMLElement>('section')
-      if (section) {
-        const frames = frameElementsIn(section)
-        const frameIndex = frames.indexOf(frameEl)
-        const frameSrc = frameEl.dataset.storyFrameSrc
-        if (frameIndex >= 0 && frameSrc)
-          lightboxTarget.value = { frameIndex, frameSrc }
-      }
+    const frameEl = target.closest('[data-preview-image]')?.closest<HTMLElement>('.story-frame__media[data-story-frame-kind="image"][data-story-frame-src]')
+    const section = frameEl?.closest<HTMLElement>('section')
+    const frameSrc = frameEl?.dataset.storyFrameSrc
+    if (frameEl && section && frameSrc) {
+      lightboxTarget.value = { section, frameIndex: frameElementsIn(section).indexOf(frameEl), frameSrc }
+      // In the scroll view, the capture may belong to another slide than the current one.
+      const indices = leafSectionIndices(props.revealRoot, section)
+      if (indices)
+        emit('slideShown', indices)
     }
     return
   }
@@ -436,8 +452,12 @@ function handleStageClickCapture(event: MouseEvent) {
     allowIframe: true,
     requireInsideSection: false,
   })
-  if (!anchor)
+  if (!anchor) {
+    // A click beside the enlarged image keeps the lightbox open.
+    if (target.closest('.r-overlay-content'))
+      event.stopPropagation()
     return
+  }
 
   // Intercept before Reveal's `[data-preview-image]` lightbox and iframe activation handlers.
   event.preventDefault()
@@ -624,7 +644,7 @@ function openFrameLightbox(frameIndex: number) {
     return
   const frameSrc = frameEl.dataset.storyFrameSrc
   if (frameSrc)
-    lightboxTarget.value = { frameIndex, frameSrc }
+    lightboxTarget.value = { section, frameIndex, frameSrc }
   const img = frameEl.querySelector<HTMLImageElement>('img')
   const runtime = props.reveal as RevealRuntimeApi | null
   const previewSrc = img?.currentSrc || img?.getAttribute('src')
@@ -638,6 +658,12 @@ function openFrameLightbox(frameIndex: number) {
   props.revealRoot?.querySelector<HTMLElement>('.r-overlay .r-overlay-close')?.focus()
   scheduleRecompute()
 }
+
+// A pin goes on a capture the lightbox enlarges, or on the slide: any other lightbox closes.
+watch(() => props.pinning, (pinning) => {
+  if (pinning && !lightboxTarget.value)
+    lightboxElement()?.querySelector<HTMLElement>('.r-overlay-close')?.click()
+})
 
 defineExpose({ recompute: scheduleRecompute, openFrameLightbox })
 
@@ -764,12 +790,15 @@ watch(() => props.reveal, (instance, previous) => {
 watch(() => props.stageRoot, (stage, previous) => {
   previous?.removeEventListener('click', handleStageClickCapture, true)
   previous?.removeEventListener('load', handleImageLoad, true)
+  previous?.removeEventListener('animationend', scheduleRecompute)
   resizeObserver?.disconnect()
   resizeObserver = null
   observedSection = null
   if (stage) {
     stage.addEventListener('click', handleStageClickCapture, true)
     stage.addEventListener('load', handleImageLoad, true)
+    // The lightbox scales its image up as it opens.
+    stage.addEventListener('animationend', scheduleRecompute)
     resizeObserver = new ResizeObserver(scheduleRecompute)
     resizeObserver.observe(stage)
     scheduleRecompute()
@@ -788,13 +817,12 @@ watch(() => props.revealRoot, (root) => {
   if (!root)
     return
   overlayObserver = new MutationObserver(() => {
-    if (!root.querySelector('.r-overlay')) {
+    if (lightboxTarget.value && !lightboxElement()) {
       lightboxTarget.value = null
-      lightboxPins.value = []
+      const { h = 0, v = 0 } = props.reveal?.getIndices() ?? {}
+      emit('slideShown', { h, v })
     }
-    else {
-      scheduleRecompute()
-    }
+    scheduleRecompute()
   })
   overlayObserver.observe(root, { childList: true, subtree: true })
 }, { immediate: true })
@@ -813,6 +841,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', scheduleRecompute)
   props.stageRoot?.removeEventListener('click', handleStageClickCapture, true)
   props.stageRoot?.removeEventListener('load', handleImageLoad, true)
+  props.stageRoot?.removeEventListener('animationend', scheduleRecompute)
   scrollViewport?.removeEventListener('scroll', onScroll)
   resizeObserver?.disconnect()
   observedSection = null
@@ -898,31 +927,40 @@ onBeforeUnmount(() => {
     </span>
   </div>
 
-  <Teleport to="body">
-    <div
-      v-if="lightboxPins.length"
-      class="deck-comment-lightbox-layer print:hidden"
+  <div
+    v-if="lightboxPins.length || lightboxPendingPin"
+    class="deck-comment-lightbox-layer print:hidden"
+  >
+    <button
+      v-for="pin in lightboxPins"
+      :key="`lb-${pin.id}`"
+      type="button"
+      class="deck-comment-pin"
+      :class="{
+        'is-resolved': pin.status === 'resolved',
+        'is-selected': pin.selected,
+      }"
+      :style="{ transform: `translate(${pin.left}px, ${pin.top}px) translate(-50%, -100%)` }"
+      :aria-label="pin.label"
+      :data-comment-lightbox-pin="pin.id"
+      @click.stop="emit('selectThread', pin.id)"
     >
-      <button
-        v-for="pin in lightboxPins"
-        :key="`lb-${pin.id}`"
-        type="button"
-        class="deck-comment-pin"
-        :class="{
-          'is-resolved': pin.status === 'resolved',
-          'is-selected': pin.selected,
-        }"
-        :style="{ transform: `translate(${pin.left}px, ${pin.top}px) translate(-50%, -100%)` }"
-        :aria-label="pin.label"
-        :data-comment-lightbox-pin="pin.id"
-        @click.stop="emit('selectThread', pin.id)"
-      >
-        <span class="deck-comment-pin__head">
-          <span class="deck-comment-pin__label">{{ pin.pinNumber }}</span>
-        </span>
-      </button>
-    </div>
-  </Teleport>
+      <span class="deck-comment-pin__head">
+        <span class="deck-comment-pin__label">{{ pin.pinNumber }}</span>
+      </span>
+    </button>
+
+    <span
+      v-if="lightboxPendingPin"
+      class="deck-comment-pin deck-comment-pin--pending"
+      :style="{ transform: `translate(${lightboxPendingPin.left}px, ${lightboxPendingPin.top}px) translate(-50%, -100%)` }"
+      aria-hidden="true"
+    >
+      <span class="deck-comment-pin__head">
+        <span class="deck-comment-pin__label">+</span>
+      </span>
+    </span>
+  </div>
 </template>
 
 <style scoped>
@@ -934,10 +972,15 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
+/* Above the lightbox of Reveal (99), for its pins and for the placement banner. */
+.deck-comment-layer.is-pinning,
+.deck-comment-lightbox-layer {
+  z-index: 100;
+}
+
 .deck-comment-lightbox-layer {
   position: fixed;
   inset: 0;
-  z-index: 1005;
   pointer-events: none;
 }
 

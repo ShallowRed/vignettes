@@ -24,8 +24,9 @@ function positiveDimensions(...values: number[]): boolean {
 
 /**
  * Rectangle occupied by the drawn image inside its element box for
- * `object-fit: cover` (negative offsets when cropped) or `contain` (positive
- * offsets for letterbox margins), assuming default `object-position: 50% 50%`.
+ * `object-fit: cover` (negative offsets when cropped), `contain` (positive
+ * offsets for letterbox margins) or `scale-down` (`contain`, at most at the
+ * natural size), assuming default `object-position: 50% 50%`.
  */
 export function renderedImageBox(
   boxWidth: number,
@@ -40,8 +41,9 @@ export function renderedImageBox(
   const scaleY = boxHeight / naturalHeight
   // Pin the constrained axis directly to the box size to avoid 1-ULP drift at edges 0 and 1.
   const fitByWidth = fit === 'cover' ? scaleX >= scaleY : scaleX <= scaleY
-  const width = fitByWidth ? boxWidth : naturalWidth * scaleY
-  const height = fitByWidth ? naturalHeight * scaleX : boxHeight
+  const naturalSize = fit === 'scale-down' && scaleX >= 1 && scaleY >= 1
+  const width = naturalSize ? naturalWidth : fitByWidth ? boxWidth : naturalWidth * scaleY
+  const height = naturalSize ? naturalHeight : fitByWidth ? naturalHeight * scaleX : boxHeight
   return {
     offsetX: (boxWidth - width) / 2,
     offsetY: (boxHeight - height) / 2,
@@ -53,7 +55,7 @@ export function renderedImageBox(
 /**
  * Converts a click in element-local pixels into normalized `[0, 1]` coordinates
  * in the natural image. Returns `null` when the click lands on empty letterbox
- * margins of a `contain` image or outside the box.
+ * margins of a `contain` or `scale-down` image or outside the box.
  */
 export function boxPointToImageRatio(
   localX: number,
