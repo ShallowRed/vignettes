@@ -122,9 +122,8 @@ describe('the content routes', () => {
 
   it('push writes nothing once its time is over, and says what to do', async () => {
     const clock = vi.spyOn(Date, 'now')
-    const start = Date.now()
     readInProcess(async (request) => {
-      clock.mockReturnValue(start + READING_LIMITS.requestMs + 1)
+      clock.mockReturnValue(Date.now() + READING_LIMITS.requestMs + 1)
       return answerTo(request)
     })
     const late = push(token({ body: { stubs: [stub('one', V1), stub('two', V2)], apply: true } }))

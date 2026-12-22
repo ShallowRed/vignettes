@@ -70,7 +70,9 @@ export function useFileDrop(options?: FileDropOptions) {
     stop()
   }
 
-  const listeners = { dragover: onDragOver, dragleave: onDragLeave, drop: onDrop, dragstart: onDragStart, dragend: onDragEnd } as const
+  // A slide in motion brings another element under a file held in place: the
+  // browser then sends `dragenter`, and drops nothing on a page that leaves it.
+  const listeners = { dragenter: onDragOver, dragover: onDragOver, dragleave: onDragLeave, drop: onDrop, dragstart: onDragStart, dragend: onDragEnd } as const
   onMounted(() => {
     for (const [name, listener] of Object.entries(listeners))
       window.addEventListener(name, listener as EventListener)

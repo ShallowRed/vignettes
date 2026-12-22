@@ -19,6 +19,6 @@ test('a new token is copied whole, and selected when the browser refuses the cop
     navigator.clipboard.writeText = () => Promise.reject(new Error('refused'))
   })
   await page.getByRole('button', { name: 'Copy the token' }).click()
-  await expect(page.getByText('The browser refused to copy.')).toBeVisible()
+  await expect(page.getByLabel(/^Notifications/).getByText('The browser refused to copy.')).toBeVisible()
   expect(await field.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart!, input.selectionEnd!))).toBe(token)
 })

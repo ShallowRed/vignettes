@@ -44,7 +44,7 @@ export function useSandboxFileDrop({ active, take }: { active: Readonly<Ref<bool
   }
 
   // The capture comes before the listeners of the editor, which leave an event already taken.
-  const listeners = { dragover: onDragOver, dragleave: onDragLeave, drop: onDrop } as const
+  const listeners = { dragenter: onDragOver, dragover: onDragOver, dragleave: onDragLeave, drop: onDrop } as const
   onMounted(() => {
     for (const [name, listener] of Object.entries(listeners))
       window.addEventListener(name, listener as EventListener, true)
