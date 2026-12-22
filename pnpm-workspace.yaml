@@ -76,6 +76,9 @@ overrides:
   flatted: ^3.4.2
   glob@13: ^13.0.7
   h3@1: ^1.15.9
+  # hast-util-raw 9.2 reads with parse5 8: parse5 7 has no release past
+  # GHSA-wp8c-jm64-5g84.
+  hast-util-raw@9: ^9.2.2
   hono@4: ^4.13.16
   # pptxgenjs declares `https`, an empty npm package: its code imports Node's
   # own `node:https`.
@@ -95,6 +98,7 @@ overrides:
   # that worker stops with its database.
   nitropack: ^2.13.5
   node-forge: ^1.4.4
+  parse5@8: ^8.1.1
   picomatch@4: ^4.0.4
   postcss@8: ^8.5.23
   # pptxgenjs also declares the Node types as a runtime dependency, an older
