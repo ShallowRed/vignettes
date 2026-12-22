@@ -152,22 +152,6 @@ function commentCurrentSlide() {
 
 <template>
   <div
-    v-if="draftBanner"
-    class="tailwind-app fixed top-0 inset-x-0 z-50 flex items-center justify-center gap-3 bg-warning text-white text-sm py-1.5 px-4 print:hidden"
-  >
-    <UIcon
-      name="i-lucide-eye"
-      class="size-4"
-    />
-    {{ t('auth.viewer.draftBanner') }}
-    <NuxtLink
-      :to="`/edit/${slug}`"
-      class="underline"
-    >
-      {{ t('auth.viewer.openEditor') }}
-    </NuxtLink>
-  </div>
-  <div
     class="studio-deck-shell"
     :class="{
       'is-print-mode': isPrintMode,
@@ -176,6 +160,22 @@ function commentCurrentSlide() {
       'is-comment-dragging': draggingPin,
     }"
   >
+    <div
+      v-if="draftBanner"
+      class="tailwind-app fixed top-0 inset-x-0 z-50 flex h-(--draft-banner-height) items-center justify-center gap-3 whitespace-nowrap bg-warning px-4 text-sm text-white print:hidden"
+    >
+      <UIcon
+        name="i-lucide-eye"
+        class="size-4 shrink-0 max-sm:hidden"
+      />
+      <span class="truncate">{{ t('auth.viewer.draftBanner') }}</span>
+      <NuxtLink
+        :to="`/edit/${slug}`"
+        class="shrink-0 underline"
+      >
+        {{ t('auth.viewer.openEditor') }}
+      </NuxtLink>
+    </div>
     <div
       ref="stage"
       class="studio-deck-stage"
@@ -338,6 +338,7 @@ function commentCurrentSlide() {
 
 <style scoped>
 .studio-deck-shell {
+  --draft-banner-height: 2rem;
   display: flex;
   width: 100%;
   height: 100vh;
@@ -369,14 +370,18 @@ function commentCurrentSlide() {
   height: auto;
 }
 
-/* The draft banner takes the top of the window, so the commands sit below it. */
+/* The draft banner takes the top of the window, so the commands and the lightbox sit below it. */
 .has-draft-banner :deep(.deck-controls) {
-  top: 44px;
+  top: calc(var(--draft-banner-height) + 12px);
+}
+
+.has-draft-banner :deep(.r-overlay) {
+  top: var(--draft-banner-height);
 }
 
 @media (min-width: 768px) {
   .has-comment-sidebar :deep(.deck-controls) {
-    right: calc(360px + 12px);
+    --deck-controls-end: calc(360px + 12px);
   }
 }
 
@@ -410,8 +415,10 @@ function commentCurrentSlide() {
 <style scoped>
 .deck-variants {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 2px;
+  box-sizing: border-box;
   margin-right: 6px;
   padding-right: 8px;
   border-right: 1px solid rgba(255, 255, 255, 0.2);
@@ -419,14 +426,31 @@ function commentCurrentSlide() {
 
 .deck-variants__current,
 .deck-variants__label {
-  font: 600 13px/1 system-ui, sans-serif;
+  font: 600 13px/36px system-ui, sans-serif;
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
 
+/* Once the bar has its width, the variants wrap in it as its commands do, and a
+   name wider than the window ends in an ellipsis. */
+.deck-controls.is-settled .deck-variants {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.deck-variants__current,
+.deck-variants :deep(.deck-control) {
+  max-width: 100%;
+}
+
+.deck-variants__current,
+.deck-variants__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .deck-variants__current {
-  display: inline-flex;
-  align-items: center;
+  box-sizing: border-box;
   height: 36px;
   padding: 0 8px;
   color: #16161a;

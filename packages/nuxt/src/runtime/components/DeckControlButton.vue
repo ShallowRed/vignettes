@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
+
 // One command of the deck controls bar: an icon, or an icon and a label for the
 // command the bar puts forward, with a tooltip naming the command and its key.
 // `pressed` stays undefined on a command that is no toggle, so the button has no `aria-pressed`.
@@ -22,6 +24,19 @@ withDefaults(defineProps<{
 }>(), { pressed: undefined })
 
 defineEmits<{ click: [event: MouseEvent] }>()
+
+const TIP_MARGIN_PX = 8
+const tipRef = useTemplateRef<HTMLElement>('tipElement')
+
+// The tooltip stops at the right edge of its bar and at the left edge of the
+// window. It starts to show after its delay, when the bar has taken its width.
+function placeTip() {
+  const tip = tipRef.value!
+  tip.style.translate = ''
+  const { left, right } = tip.getBoundingClientRect()
+  const end = tip.closest('[role="toolbar"]')?.getBoundingClientRect().right ?? window.innerWidth
+  tip.style.translate = `${Math.max(Math.min(0, end - right), TIP_MARGIN_PX - left)}px`
+}
 </script>
 
 <template>
@@ -46,8 +61,10 @@ defineEmits<{ click: [event: MouseEvent] }>()
       class="deck-control__badge"
     />
     <span
+      ref="tipElement"
       class="deck-control__tip"
       role="tooltip"
+      @transitionstart="placeTip"
     >{{ tip ?? label }}<kbd v-if="shortcut">{{ shortcut }}</kbd></span>
   </component>
 </template>
@@ -55,7 +72,10 @@ defineEmits<{ click: [event: MouseEvent] }>()
 <style scoped>
 .deck-control {
   position: relative;
+  /* A link takes the size of a button, and neither shrinks under its content. */
+  box-sizing: border-box;
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   gap: 7px;

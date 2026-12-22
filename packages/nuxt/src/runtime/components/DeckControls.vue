@@ -327,12 +327,16 @@ async function copyLink() {
 
 <style scoped>
 .deck-controls {
+  /* The room a host keeps at the right of the bar, which grows to the left edge of the window. */
+  --deck-controls-end: 12px;
   position: fixed;
   top: 12px;
-  right: 12px;
+  right: var(--deck-controls-end);
+  max-width: calc(100% - var(--deck-controls-end) - 12px);
   z-index: 50;
   display: flex;
   align-items: center;
+  box-sizing: border-box;
   padding: 4px;
   font-family: system-ui, sans-serif;
   background: rgba(0, 0, 0, 0.45);
@@ -353,16 +357,22 @@ async function copyLink() {
 }
 
 /* A fold animates its width from nothing to its content through a one-column
-   grid; the commands fold in while the toggle folds out. */
+   grid; the commands fold in while the toggle folds out. WebKit counts the
+   content of a folded column in the width of the bar: once folded, `max-width`
+   takes it out. */
 .deck-controls__fold {
   display: grid;
   grid-template-columns: 0fr;
-  transition: grid-template-columns 220ms ease;
+  min-width: 0;
+  max-width: 0;
+  transition: grid-template-columns 220ms ease, max-width 0s 220ms;
 }
 
 .deck-controls.is-open .deck-controls__fold:not(.deck-controls__fold--toggle),
 .deck-controls:not(.is-open) .deck-controls__fold--toggle {
   grid-template-columns: 1fr;
+  max-width: 100vw;
+  transition-delay: 0s;
 }
 
 .deck-controls__items {
@@ -416,15 +426,9 @@ async function copyLink() {
 }
 
 .deck-controls.is-settled .deck-controls__fold:not(.deck-controls__fold--toggle) .deck-controls__items {
+  /* Commands wider than the window go on a second row, once the bar has its width. */
+  flex-wrap: wrap;
   overflow-x: visible;
-}
-
-/* The tooltips of the last commands align on their right edge so they stay in
-   the window. */
-.deck-controls__items > :deep(:nth-last-child(-n + 4) .deck-control__tip) {
-  right: 0;
-  left: auto;
-  transform: none;
 }
 
 /* The speaker view opens a second window, which a phone does not have, and the
@@ -432,6 +436,26 @@ async function copyLink() {
 @media (max-width: 767px) {
   .deck-controls__speaker,
   .deck-controls__pptx {
+    display: none;
+  }
+}
+
+/* On a phone, the commands of an editor hold on one row: the one the bar puts
+   forward shows its icon, and its background sets it apart. */
+@media (max-width: 479px) {
+  .deck-controls__items {
+    gap: 2px;
+  }
+
+  .deck-controls__separator {
+    margin: 0 2px;
+  }
+
+  .deck-controls__items :deep(.deck-control--primary) {
+    padding: 0 8px;
+  }
+
+  .deck-controls__items :deep(.deck-control--primary .deck-control__label) {
     display: none;
   }
 }
