@@ -10,7 +10,7 @@ import { CliError, lifecycleChangeMessage, lifecycleRefusalMessage } from '../me
 import { EXIT_CODES } from '../output.ts'
 import { deckOutcome, refusalReason, stopError } from '../push-plan.ts'
 import { callDeckRoute } from '../remote.ts'
-import { resolveTarget } from '../target.ts'
+import { openSpace } from '../space.ts'
 
 /** The result of `freeze` and `unfreeze` in the `--json` document: the state of the deck after the command, or the refusal of the instance. */
 export type LifecycleResult
@@ -26,21 +26,21 @@ function answerError(failure: FailedAnswer, detail: string, origin: string, slug
     return stopError(outcome, origin, detail)
   if (outcome.action === 'forbidden')
     return new CliError('lifecycle-forbidden', origin, slug)
-  return new CliError('instance-error', origin, failure.kind === 'status' ? String(failure.status) : detail)
+  if (failure.kind !== 'status')
+    return new CliError('instance-error', origin, detail)
+  // A freeze outside the first space is a 409 whose message alone gives its reason.
+  return new CliError('instance-error', origin, failure.statusMessage ? `${failure.status} (${failure.statusMessage})` : String(failure.status))
 }
 
 async function changeLifecycle(input: CommandInput, route: Route<LifecycleChange>, body: { bundle?: string, archive?: true }, target: LifecycleContext['target']): Promise<void> {
-  const { operands, options, environment, output, keyring, fetch } = input
+  const { operands, output } = input
   const slug = operands[0]!
   for (const name of [slug, body.bundle]) {
     if (name !== undefined && !isDeckSlug(name))
       throw new CliError('invalid-deck-name', name)
   }
-  const { origin, token } = await resolveTarget({ instance: options.instance as string | undefined, environment, keyring })
-  output.setInstance(origin)
-  if (!token)
-    throw new CliError('not-signed-in', origin)
-  const answered = await callDeckRoute(route, { origin, token, fetch }, { slug, json: body })
+  const { call } = await openSpace(input)
+  const answered = await callDeckRoute(route, call, { slug, json: body })
   if (answered.ok) {
     const result = { ...answered.answer, message: lifecycleChangeMessage(answered.answer) }
     output.print(result.message)
@@ -49,7 +49,7 @@ async function changeLifecycle(input: CommandInput, route: Route<LifecycleChange
   const { failure } = answered
   const reason = failure.kind === 'status' && failure.status === 409 ? refusalReason(failure, LIFECYCLE_REFUSALS) : undefined
   if (!reason)
-    throw answerError(failure, answered.detail, origin, slug, route.path)
+    throw answerError(failure, answered.detail, call.origin, slug, route.path)
   const result: LifecycleResult = { slug, reason, message: lifecycleRefusalMessage(reason, { slug, target }) }
   output.print(`${reason}  ${result.message}`)
   output.finish([result], EXIT_CODES.conflict)

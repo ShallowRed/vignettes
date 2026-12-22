@@ -303,7 +303,7 @@ const STATE_FOLDER = '.vignettes'
 /** The state file, in the folder of the deck files. */
 export const STATE_FILE = join(STATE_FOLDER, 'state.json')
 
-/** The state file: the base of each deck, by the origin of its instance, then its slug. */
+/** The state file: the base of each deck, by the key of its space from `spaceKey`, then its slug. */
 const StateSchema = z.strictObject({
   version: z.literal(1),
   instances: z.record(z.string(), z.record(z.string(), BaseSchema)),
@@ -357,8 +357,8 @@ export async function readState(folder: string): Promise<DeckState> {
 }
 
 /** The base of a deck in a state file. */
-export function baseOf(state: DeckState, origin: string, slug: string): Base | undefined {
-  return Object.hasOwn(state.instances, origin) && Object.hasOwn(state.instances[origin]!, slug) ? state.instances[origin]![slug] : undefined
+export function baseOf(state: DeckState, key: string, slug: string): Base | undefined {
+  return Object.hasOwn(state.instances, key) && Object.hasOwn(state.instances[key]!, slug) ? state.instances[key]![slug] : undefined
 }
 
 /**
@@ -366,7 +366,7 @@ export function baseOf(state: DeckState, origin: string, slug: string): Base | u
  * entries. It creates `.vignettes` with a `.gitignore` that leaves the folder
  * out of git, and refuses a symbolic link at either path.
  */
-export async function writeBase(folder: string, origin: string, slug: string, base: Base): Promise<string> {
+export async function writeBase(folder: string, key: string, slug: string, base: Base): Promise<string> {
   const directory = join(folder, STATE_FOLDER)
   const path = join(folder, STATE_FILE)
   try {
@@ -382,7 +382,7 @@ export async function writeBase(folder: string, origin: string, slug: string, ba
     throw error instanceof CliError ? error : new CliError('unwritable-file', path)
   }
   const state = await readState(folder)
-  state.instances[origin] = { ...state.instances[origin], [slug]: BaseSchema.parse(base) }
+  state.instances[key] = { ...state.instances[key], [slug]: BaseSchema.parse(base) }
   await writeAtomic(directory, 'state.json', new TextEncoder().encode(`${JSON.stringify(state, null, 2)}\n`))
   return path
 }

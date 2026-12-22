@@ -34,6 +34,9 @@ const ERROR_EXIT_CODES: Record<CliErrorCode, ExitCode> = {
   'pulled-link': EXIT_CODES.usage,
   'state-unreadable': EXIT_CODES.usage,
   'missing-instance': EXIT_CODES.usage,
+  'missing-space': EXIT_CODES.usage,
+  'unknown-space': EXIT_CODES.permission,
+  'no-space': EXIT_CODES.permission,
   'unknown-instance': EXIT_CODES.usage,
   'invalid-instance': EXIT_CODES.usage,
   'insecure-instance': EXIT_CODES.usage,
@@ -122,6 +125,7 @@ export interface ResultDocument {
   cli: string
   command: CommandName | null
   instance: string | null
+  space: string | null
   results: unknown[]
 }
 
@@ -130,6 +134,7 @@ export interface ErrorDocument {
   cli: string
   command: CommandName | null
   instance: string | null
+  space: string | null
   error: { code: CliErrorCode, message: string }
 }
 
@@ -146,17 +151,20 @@ export interface Output {
   interrupt: () => never
   /** Names the instance the command contacts, in the JSON document. */
   setInstance: (origin: string) => void
+  /** Names the space of the instance the command works in, in the JSON document. */
+  setSpace: (name: string) => void
 }
 
 export function createOutput(options: { cli: string, json: boolean, command: CommandName | null }): Output {
   const { cli, json, command } = options
   let instance: string | null = null
+  let space: string | null = null
   // JSON.stringify escapes the C0 characters alone: the document escapes DEL and the C1 ones too.
   const writeDocument = (document: ResultDocument | ErrorDocument) => process.stdout.write(`${JSON.stringify(document).replace(/[\u007F-\u009F]/g, character => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`)}\n`)
   const fail = (error: unknown) => {
     const { code, message } = asCliError(error)
     if (json)
-      writeDocument({ ok: false, cli, command, instance, error: { code, message } })
+      writeDocument({ ok: false, cli, command, instance, space, error: { code, message } })
     else
       process.stderr.write(`vignettes: ${withoutControls(message)}\n`)
     process.exitCode = exitCodeOf(error)
@@ -169,7 +177,7 @@ export function createOutput(options: { cli: string, json: boolean, command: Com
     },
     finish: (results, exitCode = EXIT_CODES.success) => {
       if (json)
-        writeDocument({ ok: exitCode === EXIT_CODES.success, cli, command, instance, results })
+        writeDocument({ ok: exitCode === EXIT_CODES.success, cli, command, instance, space, results })
       process.exitCode = exitCode
     },
     fail,
@@ -179,6 +187,9 @@ export function createOutput(options: { cli: string, json: boolean, command: Com
     },
     setInstance: (origin) => {
       instance = origin
+    },
+    setSpace: (name) => {
+      space = name
     },
   }
 }

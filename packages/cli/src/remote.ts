@@ -9,6 +9,8 @@ import { CliError } from './messages.ts'
 
 export interface RemoteCall {
   origin: string
+  /** The address the path of a route follows, at this origin: the one of a space, from `openSpace`; the origin by default. */
+  address?: string
   token: string
   /** The `fetch` of Node, replaced by the tests. */
   fetch?: typeof fetch
@@ -50,13 +52,13 @@ function repeats(value: unknown, token: string): boolean {
     : typeof value === 'object' && value !== null && Object.values(value).some(field => repeats(field, token))
 }
 
-/** The address of a route at the origin of the instance, and nowhere else. */
+/** The address of a route in its space, at the origin of the instance and nowhere else. */
 function routeUrl(route: Omit<Route<unknown>, 'answer'>, call: RemoteCall, request: RouteRequest): URL {
   const path = route.path
     .replace(':slug', encodeURIComponent(request.slug ?? ''))
     .replace(':id', encodeURIComponent(request.id === undefined ? '' : String(request.id)))
     .replace('**:path', (request.path ?? '').split('/').map(encodeURIComponent).join('/'))
-  const url = new URL(`${path}${request.query ? `?${request.query}` : ''}`, call.origin)
+  const url = new URL(`${call.address ?? call.origin}${path}${request.query ? `?${request.query}` : ''}`)
   if (url.origin !== call.origin)
     throw new CliError('internal', 'a route left the origin of the instance.')
   return url

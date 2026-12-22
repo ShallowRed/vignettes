@@ -6,15 +6,30 @@ import { callInstance } from '../remote.ts'
 import { resolveTarget } from '../target.ts'
 
 /** The account and the token of an answer of `GET /api/tokens/current`, in the `--json` document. */
-export function tokenResult(origin: string, { login, role, name, prefix, scope, expiresAt }: CurrentToken) {
-  return { instance: origin, login, role, token: { name, prefix, scope, expiresAt } }
+export function tokenResult(origin: string, { login, role, name, prefix, scope, expiresAt, spaces }: CurrentToken) {
+  return {
+    instance: origin,
+    login,
+    // With spaces, `role` is the one of the first space, where the account may have none. `name` is what `--space` takes.
+    ...(spaces ? { spaces: spaces.map(space => ({ name: space.slug, title: space.name, role: space.role })) } : { role }),
+    token: { name, prefix, scope, expiresAt },
+  }
+}
+
+/** The role of the account, or a line per space with its role there, since an account may hold another one in each. */
+function roleLines(result: ReturnType<typeof tokenResult>): string[] {
+  if ('role' in result)
+    return [`Role      ${result.role}`]
+  return result.spaces.length
+    ? result.spaces.map(space => `Space     ${space.name} (${space.title}), role ${space.role}`)
+    : ['Space     none: the owner of a space adds an account to it']
 }
 
 export function tokenReport(result: ReturnType<typeof tokenResult>): string {
   return [
     `Instance  ${result.instance}`,
     `Account   ${result.login}`,
-    `Role      ${result.role}`,
+    ...roleLines(result),
     `Scope     ${result.token.scope}`,
     `Token     ${result.token.prefix} (${result.token.name})`,
     `Expires   ${result.token.expiresAt}`,

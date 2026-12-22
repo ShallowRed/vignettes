@@ -14,16 +14,16 @@ import { blockingProblems, folderSegments, isArchiveFileName, splitFrontmatter }
 import { textDigest } from '@vignettes/core/digest'
 import { MEDIA_REFUSALS } from '@vignettes/core/media'
 import manifest from '../../package.json' with { type: 'json' }
-import { CREATE_DECK, CURRENT_TOKEN, DECK_DRAFT, PROJECTS, PUBLISH_DECK, SAVE_DRAFT, UPLOAD_MEDIA } from '../api.ts'
+import { CREATE_DECK, DECK_DRAFT, PROJECTS, PUBLISH_DECK, SAVE_DRAFT, UPLOAD_MEDIA } from '../api.ts'
 import { registerKnownComponents } from '../components.ts'
 import { baseOf, deckFolder, readState, STATE_FILE, writeBase, writeReplacedCopy } from '../files.ts'
 import { localDeckSlug, readLocalDeck, withCheckProblems } from '../local-deck.ts'
 import { CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
 import { ACTION_EXIT_CODES, archiveBase, canCreateDeckIn, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, refusalReason, requestBudget, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
-import { callDeckRoute, callInstance, IMAGE_TIMEOUT_MS } from '../remote.ts'
+import { callDeckRoute, IMAGE_TIMEOUT_MS } from '../remote.ts'
 import { checkSlugs } from '../slugs.ts'
-import { resolveTarget } from '../target.ts'
+import { openSpace } from '../space.ts'
 import { checked, problemLine } from './check.ts'
 
 /** A problem of a result of `push`: one of the deck, or one the instance or the options give. */
@@ -121,7 +121,8 @@ function report(results: PushResult[], dryRun: boolean): string {
  * A refusal of a deck lets the next decks go; a refusal of the token or a
  * failure of the instance stops the command, and the next decks are skipped.
  */
-export const push: CommandRun = async ({ operands, options, environment, output, keyring, fetch }) => {
+export const push: CommandRun = async (input) => {
+  const { operands, options, output, fetch } = input
   registerKnownComponents()
   const dryRun = Boolean(options['dry-run'])
   const force = Boolean(options.force)
@@ -166,15 +167,10 @@ export const push: CommandRun = async ({ operands, options, environment, output,
   if (budget > TOKEN_REQUEST_LIMIT)
     throw new CliError('too-many-requests-planned', String(budget), String(TOKEN_REQUEST_LIMIT))
 
-  const { origin, token, storage } = await resolveTarget({ instance: options.instance as string | undefined, environment, keyring })
-  output.setInstance(origin)
-  if (!token)
-    throw new CliError('not-signed-in', origin)
-  const call: RemoteCall = { origin, token, fetch }
-  const current = await callInstance(CURRENT_TOKEN, call)
-  if (current.scope === 'read' && !dryRun)
-    throw new CliError('read-scope', origin)
-  const privileged = current.role === 'editor'
+  const { call, key, role, scope, storage } = await openSpace(input)
+  if (scope === 'read' && !dryRun)
+    throw new CliError('read-scope', call.origin)
+  const privileged = role === 'editor'
   let projects: Promise<DeckAnswer<Folder[]>> | undefined
   let fallback: ReturnType<Storage['defaultFolder']> | undefined
 
@@ -182,20 +178,21 @@ export const push: CommandRun = async ({ operands, options, environment, output,
   let exit: ExitCode = EXIT_CODES.success
   let stopped = false
   for (const deck of decks) {
-    const context: DeckContext = { slug: deck.slug, url: `${origin}/edit/${deck.slug}`, origin, cli: manifest.version }
+    const context: DeckContext = { slug: deck.slug, url: `${call.address}/edit/${deck.slug}`, origin: call.origin, cli: manifest.version }
     if (stopped) {
       results.push({ file: deck.file, slug: deck.slug, action: 'skipped', url: context.url, message: pushActionMessage('skipped', context), problems: [], warnings: [] })
       continue
     }
     const pushed = await pushDeck(deck, {
       call,
+      key,
       context,
       dryRun,
       force,
       privileged,
       folderOption: Boolean(folderOption),
       projects: () => projects ??= callDeckRoute(PROJECTS, call, {}),
-      defaultFolder: () => fallback ??= storage.defaultFolder(origin),
+      defaultFolder: () => fallback ??= storage.defaultFolder(key),
     })
     results.push(pushed.result)
     if (exit === EXIT_CODES.success)
@@ -208,6 +205,8 @@ export const push: CommandRun = async ({ operands, options, environment, output,
 
 interface DeckRun {
   call: RemoteCall
+  /** The key of the space in the files of this machine, from `openSpace`. */
+  key: string
   context: DeckContext
   dryRun: boolean
   force: boolean
@@ -215,13 +214,13 @@ interface DeckRun {
   folderOption: boolean
   /** The answer of `GET /api/projects`, read once for the first deck to create. */
   projects: () => Promise<DeckAnswer<Folder[]>>
-  /** The default folder of the instance in `folders.json`, read once for the first deck to create that names no folder. */
+  /** The default folder of the space in `folders.json`, read once for the first deck to create that names no folder. */
   defaultFolder: () => Promise<string | undefined>
 }
 
 /** The steps of one deck: read, plan, then create, upload, save and publish. */
 async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
-  const { call, context } = run
+  const { call, context, key } = run
   const { local, slug } = deck
   const result: PushResult = { file: deck.file, slug, action: 'skipped', url: context.url, message: '', problems: local.problems.map(checked), warnings: [] }
 
@@ -269,7 +268,7 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
   const sent = local.sent
   const sentDigest = await textDigest(sent)
   // The published version and the draft the instance holds, against the ones the file was pulled or pushed from.
-  const base: Base | undefined = deck.state ? baseOf(deck.state, context.origin, slug) : archiveBase(local.origin, context.origin, slug)
+  const base: Base | undefined = deck.state ? baseOf(deck.state, key, slug) : archiveBase(local.origin, key, slug)
   const publishedDigest = state?.publishedRaw == null ? null : await textDigest(state.publishedRaw)
   const draftSeen = state?.from === 'draft' && isDraftSeen(base, await textDigest(state.content))
   const ahead = state !== null && isPublishedAhead(base, publishedDigest, sentDigest)
@@ -320,7 +319,7 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
     if (local.archive)
       return done(outcome)
     try {
-      await writeBase(deck.home, context.origin, slug, { published: sentDigest, draft: sentDigest })
+      await writeBase(deck.home, key, slug, { published: sentDigest, draft: sentDigest })
     }
     catch {
       result.warnings.push({ code: 'state-unwritten', message: pushProblemMessage('state-unwritten', join(deck.home, STATE_FILE), context) })

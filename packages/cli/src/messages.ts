@@ -328,13 +328,13 @@ export function setActionMessage(action: SetAction, deck: { slug: string, settin
 }
 
 /** The text of `folders` for an account that sees no folder. */
-export function noFolderMessage(origin: string): string {
-  return `The account of this token sees no folder on ${origin}.`
+export function noFolderMessage(address: string): string {
+  return `The account of this token sees no folder on ${address}.`
 }
 
-/** The text of `default-folder` for an instance without a default folder on this machine. */
-export function noDefaultFolderMessage(origin: string): string {
-  return `This machine has no default folder for ${origin}: set one with vignettes default-folder <path>.`
+/** The text of `default-folder` for a space without a default folder on this machine. */
+export function noDefaultFolderMessage(address: string): string {
+  return `This machine has no default folder for ${address}: set one with vignettes default-folder <path>.`
 }
 
 export type CliErrorCode
@@ -353,6 +353,9 @@ export type CliErrorCode
     | 'pulled-link'
     | 'state-unreadable'
     | 'missing-instance'
+    | 'missing-space'
+    | 'unknown-space'
+    | 'no-space'
     | 'unknown-instance'
     | 'invalid-instance'
     | 'insecure-instance'
@@ -429,6 +432,9 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'state-unreadable': file => `The command line cannot read “${file}”, where it records the version each deck file comes from: remove it, then pull each deck of the folder again, or push it with --force.`,
   'pulled-link': file => `“${file}” is a symbolic link, is not a regular file or folder, or leads out of the folder: the command line writes a pulled deck and its images to files of the folder alone. Remove it, or give another folder with --out.`,
   'missing-instance': () => 'Name the instance with --instance <origin or name> or VIGNETTES_INSTANCE, or sign in with vignettes login --instance <origin>.',
+  'missing-space': (origin, names) => `The account of this token is a member of several spaces on “${origin}”: name one of them with --space <name> (${names}).`,
+  'unknown-space': (origin, name) => `The account of this token has no space “${name}” on “${origin}”: run vignettes whoami --instance ${origin} to read its spaces.`,
+  'no-space': origin => `The account of this token is a member of no space on “${origin}”: ask the owner of a space to add it.`,
   'unknown-instance': name => `No registered instance is named “${name}”: give its origin, such as https://app.vignettes.io, or sign in to it with vignettes login.`,
   'invalid-instance': address => `“${address}” is not an address: write the origin of the instance, such as https://app.vignettes.io.`,
   'insecure-instance': address => `The address “${address}” does not start with https://: the command line sends a token over https only, or over http to localhost, 127.0.0.1 and [::1].`,
@@ -462,7 +468,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'read-scope': origin => `The token sent to “${origin}” has the scope read, which publishes nothing: create a token of the scope write in the studio, or run the command with --dry-run.`,
   'folder-required': slug => `${slug} does not exist on the instance, and an account without a global role creates a deck in a folder: give --folder <folder> or the project key of the front matter, or set a default folder with vignettes default-folder <path>.`,
   'folder-refused': (origin, folder, from) => `The instance “${origin}” has no folder “${folder}” in which this account may create a deck.${from === 'default'
-    ? ' It is the default folder of this machine for the instance: set another one with vignettes default-folder <path>, or give --folder <folder>.'
+    ? ' It is the default folder of the space on this machine: set another one with vignettes default-folder <path>, or give --folder <folder>.'
     : ''}`,
   'invalid-folder-slug': path => `“${path}” cannot name a folder: write folder or folder/subfolder, where each part holds letters, digits, dashes and underscores, and starts with a letter or a digit.`,
   'folder-read-scope': origin => `The token sent to “${origin}” has the scope read, which creates no folder: create a token of the scope write in the studio.`,

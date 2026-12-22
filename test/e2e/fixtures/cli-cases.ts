@@ -28,6 +28,7 @@ export const CLI_CASES = {
   'freeze': 'owner',
   'set': 'owner',
   'set-forbidden': 'collaborator',
+  'spaces': 'owner',
   'owner': 'owner',
 } as const satisfies Record<string, CliAccount>
 

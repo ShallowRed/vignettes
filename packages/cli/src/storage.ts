@@ -70,10 +70,10 @@ export interface Storage {
   saveSecret: (origin: string, secret: string) => Promise<SecretPlace>
   /** Erases the secret of an instance at its registered place; a keyring that fails stops the command. */
   deleteSecret: (instance: StoredInstance) => Promise<void>
-  /** The default folder of an origin on this machine, from `folders.json`. */
-  defaultFolder: (origin: string) => Promise<string | undefined>
-  /** Sets the default folder of an origin, or removes it with undefined, and keeps those of the other origins. */
-  setDefaultFolder: (origin: string, folder: string | undefined) => Promise<void>
+  /** The default folder of a space on this machine, from `folders.json`, by the key of `spaceKey`. */
+  defaultFolder: (key: string) => Promise<string | undefined>
+  /** Sets the default folder of a space, or removes it with undefined, and keeps those of the other spaces. */
+  setDefaultFolder: (key: string, folder: string | undefined) => Promise<void>
 }
 
 /** `$XDG_CONFIG_HOME/vignettes`, `~/.config/vignettes` when the variable is unset or relative. */
@@ -205,15 +205,15 @@ export function createStorage(options: { configHome?: string, loadKeyring?: Keyr
         throw new CliError('secret-not-erased', origin)
       }
     },
-    defaultFolder: async origin => (await readFolders())[origin],
-    async setDefaultFolder(origin, slug) {
+    defaultFolder: async key => (await readFolders())[key],
+    async setDefaultFolder(key, slug) {
       const folders = await readFolders()
-      if (slug === undefined && !Object.hasOwn(folders, origin))
+      if (slug === undefined && !Object.hasOwn(folders, key))
         return
       if (slug === undefined)
-        delete folders[origin]
+        delete folders[key]
       else
-        folders[origin] = slug
+        folders[key] = slug
       await writePrivate(foldersFile, folders)
     },
   }

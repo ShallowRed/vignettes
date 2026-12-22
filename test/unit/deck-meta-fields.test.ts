@@ -38,7 +38,9 @@ describe('the deck fields open to a personal token', () => {
     const home = mkdtempSync(join(tmpdir(), 'vignettes-fields-'))
     try {
       const listed = await runCommand('list', {
-        fetch: async () => Response.json([deck]),
+        fetch: async input => Response.json(String(input).endsWith('/api/tokens/current')
+          ? { login: 'ann', role: 'editor', name: 'CLI', prefix: 'vgt_fields-', scope: 'read', expiresAt: '2027-01-01T00:00:00.000Z' }
+          : [deck]),
         options: { instance: 'https://studio.example.test', json: true },
         environment: { configHome: home, token: 'vgt_fields-secret' },
       })

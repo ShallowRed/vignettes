@@ -1,9 +1,8 @@
 import type { DeckSettings } from '../api.ts'
 import type { CommandRun } from '../usage.ts'
 import { LIST_DECKS, settingsOf } from '../api.ts'
-import { CliError } from '../messages.ts'
 import { callInstance } from '../remote.ts'
-import { resolveTarget } from '../target.ts'
+import { openSpace } from '../space.ts'
 
 /** A deck in the `--json` document of `list`. */
 export interface ListedDeck extends DeckSettings {
@@ -21,13 +20,11 @@ export interface ListedDeck extends DeckSettings {
   updatedAt: string | null
 }
 
-/** Lists the decks the account of the token sees in the catalog of the instance, in the order of the catalog. */
-export const list: CommandRun = async ({ options, environment, output, keyring, fetch }) => {
-  const { origin, token } = await resolveTarget({ instance: options.instance as string | undefined, environment, keyring })
-  output.setInstance(origin)
-  if (!token)
-    throw new CliError('not-signed-in', origin)
-  const decks: ListedDeck[] = (await callInstance(LIST_DECKS, { origin, token, fetch })).map((deck) => {
+/** Lists the decks the account of the token sees in the catalog of a space, in the order of the catalog. */
+export const list: CommandRun = async (input) => {
+  const { output } = input
+  const { call } = await openSpace(input)
+  const decks: ListedDeck[] = (await callInstance(LIST_DECKS, call)).map((deck) => {
     const editable = deck.canEdit === true
     return {
       slug: deck.slug,
@@ -44,6 +41,6 @@ export const list: CommandRun = async ({ options, environment, output, keyring, 
   })
   output.print(decks.length
     ? decks.map(deck => [deck.slug, deck.status, deck.folder ?? '-', deck.updatedAt?.slice(0, 10) ?? '-', deck.title].join('  ')).join('\n')
-    : `The account of this token sees no deck on ${origin}.`)
+    : `The account of this token sees no deck on ${call.address}.`)
   output.finish(decks)
 }

@@ -9,14 +9,14 @@ import { PULLED_MEDIA_FOLDER, pulledImageNames, withImageSources, withPulledImag
 import { textBase } from '@vignettes/core/digest'
 import { isImageNamed, MAX_MEDIA_BYTES } from '@vignettes/core/media'
 import manifest from '../../package.json' with { type: 'json' }
-import { CURRENT_TOKEN, DECK_DRAFT, DECK_MARKDOWN, MEDIA_FILE } from '../api.ts'
+import { DECK_DRAFT, DECK_MARKDOWN, MEDIA_FILE } from '../api.ts'
 import { commitMedia, dropMedia, localMedia, readPulled, readState, stageMedia, STATE_FILE, writeBase, writePulled } from '../files.ts'
 import { CliError, passwordMessage, pullActionMessage, pulledImageDiffersMessage, pushProblemMessage, readOnlyDraftMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
 import { asStop, deckOutcome, mediaOutcome, outcomeExit, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
-import { callDeckRoute, callInstance, callMarkdown, callMedia } from '../remote.ts'
+import { callDeckRoute, callMarkdown, callMedia } from '../remote.ts'
 import { checkSlugs } from '../slugs.ts'
-import { resolveTarget } from '../target.ts'
+import { openSpace } from '../space.ts'
 
 /** A deck in the `--json` document of `pull`. */
 export interface PullResult {
@@ -51,19 +51,15 @@ const ACTION_EXIT: Record<PullAction, ExitCode> = {
  * beside the file, which cites it there. A local file with another text
  * stays, unless `--force`, which copies it first.
  */
-export const pull: CommandRun = async ({ operands, options, environment, output, keyring, fetch }) => {
+export const pull: CommandRun = async (input) => {
+  const { operands, options, output } = input
   checkSlugs(operands)
   const draft = Boolean(options.draft)
   const force = Boolean(options.force)
   const folder = resolve((options.out as string | undefined) ?? '.')
   // A state file that cannot be read stops the command before its first request.
   await readState(folder)
-  const { origin, token } = await resolveTarget({ instance: options.instance as string | undefined, environment, keyring })
-  output.setInstance(origin)
-  if (!token)
-    throw new CliError('not-signed-in', origin)
-  const call = { origin, token, fetch }
-  await callInstance(CURRENT_TOKEN, call)
+  const { call, key } = await openSpace(input)
 
   const results: PullResult[] = []
   let exit: ExitCode = EXIT_CODES.success
@@ -71,7 +67,7 @@ export const pull: CommandRun = async ({ operands, options, environment, output,
   // The requests of the command, `GET /api/tokens/current` included, against the limit of a token.
   let requests = 1
   for (const slug of operands) {
-    const deck: DeckContext & { file: string, draft: boolean } = { slug, url: `${origin}/edit/${slug}`, origin, cli: manifest.version, file: resolve(folder, `${slug}.md`), draft }
+    const deck: DeckContext & { file: string, draft: boolean } = { slug, url: `${call.address}/edit/${slug}`, origin: call.origin, cli: manifest.version, file: resolve(folder, `${slug}.md`), draft }
     const result: PullResult = { slug, file: deck.file, action: 'skipped', url: deck.url, message: '', warnings: [] }
     const end = (action: PullAction, over: Partial<PullResult> = {}, code: ExitCode = ACTION_EXIT[action]) => {
       Object.assign(result, { action, message: pullActionMessage(action, deck) }, over)
@@ -86,7 +82,7 @@ export const pull: CommandRun = async ({ operands, options, environment, output,
     requests += draft ? 2 : 1
     /** A failure of the instance on a read, which stops the command. */
     const stop = (outcome: StopOutcome, detail: string) => {
-      const error = stopError(outcome, origin, detail)
+      const error = stopError(outcome, call.origin, detail)
       end('stopped', { error: { code: error.code, message: error.message } }, outcomeExit(outcome).exit)
       stopped = true
     }
@@ -200,7 +196,7 @@ export const pull: CommandRun = async ({ operands, options, environment, output,
       result.warnings.push(...unpulledWarnings)
       if (written.state === 'local-differs')
         continue
-      await writeBase(folder, origin, slug, await textBase(draft ? { published, draft: text } : { published: text })).catch(() => {
+      await writeBase(folder, key, slug, await textBase(draft ? { published, draft: text } : { published: text })).catch(() => {
         result.warnings.push({ code: 'state-unwritten', message: pushProblemMessage('state-unwritten', join(folder, STATE_FILE), deck) })
       })
     }

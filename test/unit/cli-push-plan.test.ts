@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { mayEdit } from '../../layers/studio/shared/access/decide'
 import { RoleSchema } from '../../layers/studio/shared/access/roles'
 import { tokenRole } from '../../layers/studio/shared/access/tokens'
-import { ACTION_EXIT_CODES, ACTIONS, canCreateDeckIn, classifyRemote, isDraftSeen, isPublishedAhead, mayCreateDeckIn, planDeck, plannedWrites, planWarnings, requestBudget, unknownUploads } from '../../packages/cli/src/push-plan.ts'
+import { ACTION_EXIT_CODES, ACTIONS, archiveBase, canCreateDeckIn, classifyRemote, isDraftSeen, isPublishedAhead, mayCreateDeckIn, planDeck, plannedWrites, planWarnings, requestBudget, unknownUploads } from '../../packages/cli/src/push-plan.ts'
+import { spaceKey } from '../../packages/cli/src/space.ts'
 import { planRemoteRepublish } from '../../scripts/lib/remote-republish.ts'
 
 const SENT = '---\ntitle: Talk\nstatus: public\n---\n\n# One\n\n![a](/media/0123456789abcdef0123456789abcdef.png)\n'
@@ -212,5 +213,14 @@ describe('the classification of scripts/lib/remote-republish.ts', () => {
     expect(item!.action).toBe(script === 'same' ? SCRIPT_ACTION[action as keyof typeof SCRIPT_ACTION] : script)
     if (script !== 'same')
       expect(action).toBe('publish')
+  })
+})
+
+describe('the base of an archive (archiveBase)', () => {
+  it('is the version of the archive in its own space alone, the first one when the archive names none', () => {
+    const origin = { instance: 'https://studio.example', slug: 'talk', published: 'a'.repeat(64) }
+    const keys = [1, 2, 3].map(id => spaceKey(origin.instance, id))
+    expect(keys.map(key => archiveBase(origin, key, 'talk'))).toEqual([{ published: origin.published }, undefined, undefined])
+    expect(keys.map(key => archiveBase({ ...origin, space: 2 }, key, 'talk'))).toEqual([undefined, { published: origin.published }, undefined])
   })
 })

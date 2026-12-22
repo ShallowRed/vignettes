@@ -264,6 +264,7 @@ describe('login, whoami and logout against the studio (packages/cli/src/commands
       cli: manifest.version,
       command: 'whoami',
       instance: ORIGIN,
+      space: null,
       results: [{ instance: ORIGIN, login: 'ann', role: 'editor', token: { name: 'CLI', prefix: secret.slice(0, 12), scope: 'read', expiresAt: expect.any(String) } }],
     })
 
@@ -405,11 +406,15 @@ describe('the texts pull reads (packages/cli/src/commands/pull.ts)', () => {
 })
 
 describe('list against an instance (packages/cli/src/commands/list.ts)', () => {
+  /** An instance that answers the catalog with `body`. */
   const answering = (body: unknown, status = 200) => {
     const calls: string[] = []
     const fetch: typeof globalThis.fetch = async (input, init = {}) => {
-      calls.push(`${init.method ?? 'GET'} ${new URL(String(input)).pathname}`)
-      return Response.json(body, { status })
+      const { pathname } = new URL(String(input))
+      calls.push(`${init.method ?? 'GET'} ${pathname}`)
+      return pathname === '/api/tokens/current'
+        ? Response.json({ login: 'ann', role: 'editor', name: 'CLI', prefix: 'vgt_list-', scope: 'read', expiresAt: '2027-01-01T00:00:00.000Z' })
+        : Response.json(body, { status })
     }
     return { fetch, calls }
   }
@@ -426,7 +431,7 @@ describe('list against an instance (packages/cli/src/commands/list.ts)', () => {
       { slug: 'mine', title: 'Mine', folder: 'cli', alias: 'mine-v2', status: 'private', lifecycle: null, published: true, editable: true, unpublishedChanges: true, theme: 'dsfr', family: 'Conf', variant: 'FR', replacedBy: 'mine-2027', updatedAt: '2026-12-11T09:30:00.000Z' },
       { slug: 'theirs', title: 'Theirs', folder: null, alias: null, status: 'public', lifecycle: 'archived', published: null, editable: false, unpublishedChanges: null, theme: null, family: null, variant: null, replacedBy: null, updatedAt: null },
     ])
-    expect(calls).toEqual(['GET /api/presentations'])
+    expect(calls).toEqual(['GET /api/tokens/current', 'GET /api/presentations'])
     expect((await run(fetch, false)).stdout).toBe('mine  private  cli  2026-12-11  Mine\ntheirs  public  -  -  Theirs\n')
   })
 
@@ -463,9 +468,10 @@ describe('folders, create-folder and default-folder against an instance (package
     runCommand(name, { fetch, operands: input.operands ?? [], options: { instance: ORIGIN, json: true, ...input.options }, environment: environment({ token: input.token ?? SECRET }) })
   const foldersFile = () => join(home, 'vignettes', 'folders.json')
 
-  it('lists the folders in the order of the answer, with the grant, the right to create a deck and the default folder, by GET /api/projects alone', async () => {
+  it('lists the folders in the order of the answer, with the grant, the right to create a deck and the default folder', async () => {
     await createStorage({ configHome: home }).setDefaultFolder(ORIGIN, 'cli')
-    const { fetch, calls } = routes({ 'GET /api/projects': () => Response.json([
+    const token = { 'GET /api/tokens/current': () => Response.json(account('read')) }
+    const { fetch, calls } = routes({ ...token, 'GET /api/projects': () => Response.json([
       { slug: 'cli', title: 'Command line', myGrant: 'editor', canCreateDeck: true },
       { slug: 'cli/drafts', parent: 'cli', title: 'Drafts', myGrant: 'editor', canCreateDeck: true },
       { slug: 'notes', myGrant: 'viewer', canCreateDeck: false },
@@ -480,8 +486,8 @@ describe('folders, create-folder and default-folder against an instance (package
       { slug: 'old', parent: null, title: 'old', grant: null, canCreateDeck: null, default: false },
     ])
     expect((await run('folders', fetch, { options: { json: false } })).stdout).toBe('cli  create  Command line  (default)\ncli/drafts  create  Drafts\nnotes  read  notes\nold  -  old\n')
-    expect(calls).toEqual(['GET /api/projects', 'GET /api/projects'])
-    const empty = await run('folders', routes({ 'GET /api/projects': () => Response.json([]) }).fetch, { options: { json: false } })
+    expect(calls).toEqual(['GET /api/tokens/current', 'GET /api/projects', 'GET /api/tokens/current', 'GET /api/projects'])
+    const empty = await run('folders', routes({ ...token, 'GET /api/projects': () => Response.json([]) }).fetch, { options: { json: false } })
     expect(empty).toMatchObject({ code: EXIT_CODES.success, stdout: expect.stringContaining('sees no folder') })
   })
 
@@ -585,22 +591,17 @@ describe('folders, create-folder and default-folder against an instance (package
     expect(JSON.parse(both.stdout)).toMatchObject({ error: { code: 'unexpected-operand' } })
   })
 
-  it('shows and removes the default folder of a registered instance whose secret is missing, without a request and without the keyring', async () => {
-    const storage = createStorage({ configHome: home })
-    await storage.register({ name: 'studio', origin: ORIGIN, login: 'ann', prefix: 'vgt_abcdefgh', store: 'keyring' })
-    await storage.setDefaultFolder(ORIGIN, 'vrac')
-    const keyring = vi.fn(fakeKeyring('locked').load)
-    const { fetch, calls: sent } = routes({})
-    const local = (options: Record<string, boolean>) => runCommand('default-folder', { fetch, keyring, options: { json: true, ...options }, environment: environment() })
-    const shown = await local({})
+  it('shows and removes the default folder after the read of the token alone', async () => {
+    await createStorage({ configHome: home }).setDefaultFolder(ORIGIN, 'vrac')
+    const { fetch, calls: sent } = routes({ 'GET /api/tokens/current': () => Response.json(account('read')) })
+    const shown = await run('default-folder', fetch)
     expect(shown.code).toBe(EXIT_CODES.success)
     expect(JSON.parse(shown.stdout)).toMatchObject({ instance: ORIGIN, results: [{ folder: 'vrac' }] })
-    const cleared = await local({ clear: true })
+    const cleared = await run('default-folder', fetch, { options: { clear: true } })
     expect(JSON.parse(cleared.stdout).results).toEqual([{ folder: null }])
-    expect((await local({ json: false })).stdout).toContain('This machine has no default folder for https://studio.example.test')
+    expect((await run('default-folder', fetch, { options: { json: false } })).stdout).toContain('This machine has no default folder for https://studio.example.test')
     expect(JSON.parse(readFileSync(foldersFile(), 'utf8'))).toEqual({})
-    expect(sent).toEqual([])
-    expect(keyring).not.toHaveBeenCalled()
+    expect(sent).toEqual(Array.from({ length: 3 }, () => 'GET /api/tokens/current'))
   })
 
   it('keeps folders.json through login and logout', async () => {

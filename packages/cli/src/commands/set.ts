@@ -4,12 +4,12 @@ import type { ExitCode } from '../output.ts'
 import type { CommandRun } from '../usage.ts'
 import { folderSegments, isDeckSlug } from '@vignettes/core/deck'
 import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
-import { CURRENT_TOKEN, ROUTE_REFUSED, SET_DECK_META, settingsOf, TOKEN_FIELD_REFUSED_PREFIX } from '../api.ts'
+import { ROUTE_REFUSED, SET_DECK_META, settingsOf, TOKEN_FIELD_REFUSED_PREFIX } from '../api.ts'
 import { CliError, setActionMessage } from '../messages.ts'
 import { EXIT_CODES } from '../output.ts'
 import { asStop, deckOutcome, outcomeExit, refusalReason, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
-import { callDeckRoute, callInstance } from '../remote.ts'
-import { resolveTarget } from '../target.ts'
+import { callDeckRoute } from '../remote.ts'
+import { openSpace } from '../space.ts'
 
 /** A deck in the `--json` document of `set`: its settings after the command for `set` and `would-set`. */
 export interface SetResult extends Partial<DeckSettings> {
@@ -43,7 +43,8 @@ const ACTION_EXIT: Record<SetAction, ExitCode> = {
  * `--no-` option clears its setting, and a setting left out keeps its value. A
  * deck the instance refuses lets the next ones go.
  */
-export const set: CommandRun = async ({ operands, options, environment, output, keyring, fetch }) => {
+export const set: CommandRun = async (input) => {
+  const { operands, options, output } = input
   if (options.alias !== undefined && operands.length > 1)
     throw new CliError('alias-with-decks')
   for (const slug of [...operands, options['replaced-by'], options.alias]) {
@@ -70,15 +71,11 @@ export const set: CommandRun = async ({ operands, options, environment, output, 
     throw new CliError('too-many-requests-planned', String(requests), String(TOKEN_REQUEST_LIMIT))
   const dryRun = Boolean(options['dry-run'])
 
-  const { origin, token } = await resolveTarget({ instance: options.instance as string | undefined, environment, keyring })
-  output.setInstance(origin)
-  if (!token)
-    throw new CliError('not-signed-in', origin)
-  const call = { origin, token, fetch }
-  const current = await callInstance(CURRENT_TOKEN, call)
-  if (current.scope === 'read')
+  const { call, role, scope } = await openSpace(input)
+  const { origin } = call
+  if (scope === 'read')
     throw new CliError('set-read-scope', origin)
-  if (current.role !== 'editor')
+  if (role !== 'editor')
     throw new CliError('token-forbidden', origin)
 
   const results: SetResult[] = []
