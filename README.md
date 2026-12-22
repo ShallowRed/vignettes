@@ -118,7 +118,7 @@ Sign-in uses GitHub or Google OAuth. Accounts are identified by provider and pro
 
 One instance serves one tenant.
 
-The app builds into a Docker image (`Dockerfile`) that runs the Nitro server on port 3000. At start, `docker-entrypoint.sh` fetches the runtime secrets from Infisical with a machine identity and injects them into the process. With `NUXT_DATABASE_URL`, `run-app.sh` starts the app on that PostgreSQL server. Without it, the image runs SQLite on a volume: `run-app.sh` restores the database from object storage when the volume is empty and runs the app under Litestream replication. Set `INFISICAL_DISABLE=1` to give the container its environment directly instead. Without bucket credentials the app starts on the local database alone.
+The app builds into a Docker image (`Dockerfile`) that runs the Nitro server on port 3000. At start, `docker-entrypoint.sh` fetches the runtime secrets from Infisical with a machine identity and injects them into the process. `run-app.sh` then starts the app on the database that `NUXT_DATABASE_DRIVER` and `NUXT_DATABASE_URL` choose, as the table below describes: a PostgreSQL server, or SQLite on a volume, with `sqlite` or when neither is set. On SQLite, it restores the database from object storage when the volume is empty and runs the app under Litestream replication. Set `INFISICAL_DISABLE=1` to give the container its environment directly instead. Without bucket credentials the app starts on the local database alone.
 
 GitHub Actions builds the image on every push to `main` and `staging`, publishes it to GHCR, and deploys it over SSH to the matching environment. Docs-only commits do not trigger a build.
 
@@ -134,7 +134,7 @@ On Scalingo, the Node.js buildpack builds the app from the repository and the `P
 | `NUXT_OWNER_LOGINS`, `NUXT_EDITOR_LOGINS` | Handles that receive the owner and editor roles at login |
 | `NUXT_DATABASE_URL` | PostgreSQL server, as a `postgres://` URL whose `sslmode` sets TLS. On Scalingo, `$SCALINGO_POSTGRESQL_URL` |
 | `NUXT_PGLITE_DIR` | Without `NUXT_DATABASE_URL`: the PGlite directory, `.data/pglite` by default |
-| `NUXT_DATABASE_DRIVER` | `sqlite`: the app runs on the SQLite file of `NUXT_DB_PATH` |
+| `NUXT_DATABASE_DRIVER` | `sqlite`: the app runs on the SQLite file of `NUXT_DB_PATH`. `postgres`: the app runs on the server of `NUXT_DATABASE_URL`, and stops at boot without that address. Without a value, `NUXT_DATABASE_URL` decides |
 | `NUXT_DB_PATH` | SQLite file, `.data/slides.db` by default |
 | `NUXT_CONTENT_DIR` | Content directory: deck stubs and tenant themes, `presentations/` by default |
 | `NUXT_CONTENT_TOKEN` | Bearer token that lets `content:republish:prod`, `content:push`, `content:pull` and `theme:rename` reach the instance without a session |

@@ -1,7 +1,8 @@
 /**
- * Which database the server and the scripts open: a PostgreSQL server when
- * `NUXT_DATABASE_URL` names one, PGlite in a local directory otherwise, and the
- * SQLite file when `NUXT_DATABASE_DRIVER=sqlite`.
+ * Which database the server and the scripts open. `NUXT_DATABASE_DRIVER` names
+ * it: `postgres`, the server of `NUXT_DATABASE_URL`, or `sqlite`, the SQLite
+ * file. Without it, a PostgreSQL server when `NUXT_DATABASE_URL` names one, PGlite
+ * in a local directory otherwise.
  */
 export type DatabaseConfig
   = | { driver: 'postgres', url: string }
@@ -16,8 +17,10 @@ export function readDatabaseConfig(env: Record<string, string | undefined>): Dat
   const driver = env.NUXT_DATABASE_DRIVER?.trim()
   if (driver === 'sqlite')
     return { driver, path: env.NUXT_DB_PATH || DEFAULT_SQLITE_PATH }
-  if (driver)
-    throw new Error(`NUXT_DATABASE_DRIVER accepts "sqlite" or no value, not "${driver}".`)
+  if (driver && driver !== 'postgres')
+    throw new Error(`NUXT_DATABASE_DRIVER accepts "postgres", "sqlite" or no value, not "${driver}".`)
+  if (driver && !env.NUXT_DATABASE_URL)
+    throw new Error('NUXT_DATABASE_DRIVER=postgres needs the address of the server in NUXT_DATABASE_URL.')
   if (env.NUXT_DATABASE_URL)
     return { driver: 'postgres', url: env.NUXT_DATABASE_URL }
   return { driver: 'pglite', dir: env.NUXT_PGLITE_DIR || '.data/pglite' }

@@ -13,6 +13,11 @@ describe('readDatabaseConfig', () => {
     expect(readDatabaseConfig({ NUXT_DATABASE_URL: 'postgres://u:p@db:5432/app' })).toEqual({ driver: 'postgres', url: 'postgres://u:p@db:5432/app' })
   })
 
+  it('needs the address of the server with NUXT_DATABASE_DRIVER=postgres', () => {
+    expect(readDatabaseConfig({ NUXT_DATABASE_DRIVER: 'postgres', NUXT_DATABASE_URL: 'postgres://db/app' })).toEqual({ driver: 'postgres', url: 'postgres://db/app' })
+    expect(() => readDatabaseConfig({ NUXT_DATABASE_DRIVER: 'postgres' })).toThrow(/NUXT_DATABASE_URL/)
+  })
+
   // run-app.sh exports NUXT_DATABASE_DRIVER=sqlite when no URL is set: the image keeps its SQLite file.
   it('keeps the SQLite file with NUXT_DATABASE_DRIVER=sqlite, whatever the other settings', () => {
     expect(readDatabaseConfig({ NUXT_DATABASE_DRIVER: 'sqlite', NUXT_DB_PATH: '/app/.data/slides.db' })).toEqual({ driver: 'sqlite', path: '/app/.data/slides.db' })
@@ -20,7 +25,7 @@ describe('readDatabaseConfig', () => {
   })
 
   it('refuses another driver name', () => {
-    expect(() => readDatabaseConfig({ NUXT_DATABASE_DRIVER: 'postgres' })).toThrow(/accepts "sqlite"/)
+    expect(() => readDatabaseConfig({ NUXT_DATABASE_DRIVER: 'mysql' })).toThrow(/accepts "postgres", "sqlite"/)
   })
 })
 
