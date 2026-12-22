@@ -21,6 +21,12 @@ export const spaces = pgTable('spaces', {
   name: text('name').notNull(),
 })
 
+export const spaceNames = pgTable('space_names', {
+  name: text('name').primaryKey(),
+  spaceId: integer('space_id').notNull().references(() => spaces.id),
+  createdAt: date('created_at').notNull(),
+})
+
 /**
  * The space a row belongs to: by default the one of the transaction, the
  * setting that the row security policies of the migrations read too.

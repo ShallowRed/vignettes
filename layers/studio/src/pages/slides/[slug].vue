@@ -6,6 +6,7 @@ definePageMeta({
 })
 
 const { t } = useI18n()
+const { pageAddress } = useSpaceAddress()
 const route = useRoute()
 const slug = route.params.slug as string
 
@@ -51,7 +52,7 @@ const unpublished = computed(() => notFound.value && viewer.value.canEdit && vie
       :description="t('auth.deckError.unpublishedMessage')"
       :actions="[
         { label: t('auth.viewer.openEditor'), icon: 'i-lucide-pencil', to: `/edit/${slug}` },
-        { label: t('editor.preview.preview'), icon: 'i-lucide-eye', to: `/slides/${slug}?draft`, external: true, color: 'neutral', variant: 'subtle' },
+        { label: t('editor.preview.preview'), icon: 'i-lucide-eye', to: pageAddress(`/slides/${slug}?draft`), external: true, color: 'neutral', variant: 'subtle' },
       ]"
       :back="{ to: '/' }"
     />

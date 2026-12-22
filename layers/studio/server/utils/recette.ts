@@ -11,14 +11,16 @@ import { storeMedia } from './media-store'
 import { hashAccessPassword } from './password'
 import { opened, sealed } from './seal'
 import { useDbContent, useDeckMeta, useMediaIndex, usePermissionStore, useProjectPermissionStore, useProjectStore } from './sources'
+import { assertFirstSpace } from './space'
 import { joinCurrentSpace, useAccountStore, useMemberStore } from './users'
 
 /**
  * Staging acceptance kit: a named data set (`recette-*` rows) and synthetic
  * personas to open the app as each kind of account. Enabled by
  * `NUXT_RECETTE_ENABLED=1` (set only in the staging environment) and always in
- * dev. Every entry point requires an owner session, or the pass an owner
- * session minted in this browser.
+ * dev, in the first space alone: a persona has a role there, and its session
+ * opens as an account of the instance. Every entry point requires an owner
+ * session, or the pass an owner session minted in this browser.
  */
 export function isRecetteEnabled(): boolean {
   return import.meta.dev || serverConfig().recetteEnabled
@@ -55,8 +57,8 @@ export function clearRecettePass(event: H3Event): void {
 }
 
 /**
- * 404 when the kit is off; 403 unless the request comes from an owner, by a
- * session or a personal token, or carries a pass whose holder is still an
+ * 404 when the kit is off, and outside the first space; 403 unless the
+ * request comes from an owner, by a session or a personal token, or carries a pass whose holder is still an
  * owner. An owner session receives the pass, and a token opens the persona
  * session alone, so that the browser of a script holds that session only. The second
  * check is what keeps the pass from outliving the role: the session of a
@@ -66,6 +68,7 @@ export function clearRecettePass(event: H3Event): void {
 export async function assertRecette(event: H3Event): Promise<RecettePass> {
   if (!isRecetteEnabled())
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  assertFirstSpace()
   const actor = await getActor(event)
   if (actor.role === 'owner' && actor.id && actor.login) {
     const session = await getUserSession(event).catch(() => null)

@@ -1,12 +1,14 @@
 import process from 'node:process'
 import { defineConfig, devices } from '@playwright/test'
-import { DECKS, SERVERS, SESSION_PASSWORD, STUDIO } from './test/e2e/fixtures/servers.ts'
+import { CLI_ACCOUNTS } from './test/e2e/fixtures/cli-cases.ts'
+import { DECKS, SERVERS, SESSION_PASSWORD, SPACES, STUDIO } from './test/e2e/fixtures/servers.ts'
 
 // Runs against the production build (`pnpm build` first), on a fresh database
 // holding only the fixture decks. A second server serves the decks apart from
 // the studio, on two hosts of the loopback that Chromium resolves itself. The routes do not
-// depend on the browser: Firefox skips them.
-function server({ port, loopback, database }: { port: number, loopback: string, database: string }, env: Record<string, string> = {}) {
+// depend on the browser: Firefox skips them. A third one names the space in its
+// addresses, `setup` writing its spaces before it starts.
+function server({ port, loopback, database }: { port: number, loopback: string, database: string }, env: Record<string, string> = {}, setup: string[] = []) {
   return {
     command: [
       `rm -rf ${database} ${database}.lock ${database}.cli-tokens.json`,
@@ -14,6 +16,7 @@ function server({ port, loopback, database }: { port: number, loopback: string, 
       'node scripts/content-import.ts --content=test/e2e/fixtures/decks --apply',
       // The accounts and the tokens of `cli.e2e.ts`, drawn at random at each run.
       'node test/e2e/fixtures/cli-seed.ts',
+      ...setup,
       'node .output/server/index.mjs',
     ].join(' && '),
     // Playwright follows redirects while it waits. The second server answers a
@@ -52,7 +55,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: ['site/**', 'origins.e2e.ts', 'telemetry.e2e.ts', 'cli.e2e.ts', 'editor.e2e.ts', 'heavy-deck.e2e.ts'] },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: ['site/**', 'origins.e2e.ts', 'telemetry.e2e.ts', 'cli.e2e.ts', 'editor.e2e.ts', 'heavy-deck.e2e.ts', 'spaces.e2e.ts'] },
   ],
   webServer: [
     server(SERVERS.first, {
@@ -72,5 +75,14 @@ export default defineConfig({
       NUXT_PUBLIC_ERROR_TRACKING_DSN: 'https://key@errors.test/1',
       NUXT_PUBLIC_ERROR_TRACKING_TRACES_SAMPLE_RATE: '0.1',
     }),
+    server(SERVERS.spaces, {
+      NUXT_SPACE_ADDRESSES: '1',
+      NUXT_STUDIO_URL: SPACES.studio,
+      NUXT_PUBLIC_DECKS_URL: SPACES.decks,
+    }, [
+      // `default`, the name the migration gives, is reserved: the server refuses to start under it.
+      `node scripts/space-rename.ts default ${SPACES.first}`,
+      `node scripts/space-create.ts ${SPACES.second} --title=Équipe --owner=github:${CLI_ACCOUNTS.owner.login}`,
+    ]),
   ],
 })

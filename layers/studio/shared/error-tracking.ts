@@ -1,4 +1,5 @@
 import { pathnameOf } from './origins/routes'
+import { splitSpacePath } from './origins/space-address'
 
 /**
  * What leaves an instance when it reports an error. The address of a page can
@@ -99,13 +100,13 @@ export interface TracesSamplingContext {
 }
 
 /**
- * The rate of a request, from its path alone: an API request at `rate`, any
- * other at 0. The decision of a parent is left out, so that neither a page nor
+ * The rate of a request, from its path alone: an API request at `rate`, under
+ * the name of a space or not, any other at 0. The decision of a parent is left out, so that neither a page nor
  * a client sets the sampling of the server.
  */
 export function tracesSampler(context: TracesSamplingContext, rate: number): number {
   const path = context.attributes?.['url.path']
-  return typeof path === 'string' && path.startsWith('/api/') ? rate : 0
+  return typeof path === 'string' && splitSpacePath(path).path.startsWith('/api/') ? rate : 0
 }
 
 /**
@@ -231,14 +232,18 @@ function scrubSpan(span: TransactionSpan, keys = SPAN_DATA_KEYS): TransactionSpa
  * What leaves an instance with the trace of a request: its route template, its
  * method, its status and the durations of its spans. A trace of a page, of a
  * request without a path, or of an API path that is neither a route template
- * nor a route of `STATIC_API_ROUTES`, stays on the server.
+ * nor a route of `STATIC_API_ROUTES`, stays on the server, and so does the name
+ * of the space.
  */
 export function scrubTransactionEvent<T extends object>(source: T): T | null {
   const event = source as TransactionEvent
   const trace = event.contexts?.trace
   const data = trace?.data ?? {}
-  const path = data['url.path']
-  if (typeof path !== 'string' || !path.startsWith('/api/'))
+  const address = data['url.path']
+  if (typeof address !== 'string')
+    return null
+  const { path } = splitSpacePath(address)
+  if (!path.startsWith('/api/'))
     return null
   const method = String(data['http.request.method'] ?? data['http.method'] ?? '').toUpperCase()
   // The SDK writes the route the router matched, which is the path itself for

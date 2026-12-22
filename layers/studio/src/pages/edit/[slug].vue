@@ -14,7 +14,6 @@ import type { StudioPanel } from '#shared/telemetry/events'
 import type { EditorView, KeyBinding } from '@codemirror/view'
 import type { ImageGesture } from '@vignettes/editor/image-input'
 import type { Ref } from 'vue'
-import { loginHref } from '#shared/access'
 import { FIRST_SPACE } from '#shared/spaces'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { deckApi } from '../../api'
@@ -29,6 +28,7 @@ import { useStudioEvent } from '../../composables/useStudioEvent'
 import { presentationsQuery, projectsQuery } from '../../queries'
 
 const { t } = useI18n()
+const { loginAddress, pageAddress } = useSpaceAddress()
 const docsUrl = useDocsAddress()
 const links = useInstanceLinks()
 
@@ -59,7 +59,7 @@ const loadError = computed(() => loadErrorStatus.value !== null)
 const refusal = computed(() => {
   switch (loadErrorStatus.value) {
     case 401:
-      return { icon: 'i-lucide-lock', title: t('editor.page.signInTitle'), description: t('editor.page.signInMessage'), actions: [{ label: t('common.actions.signIn'), icon: 'i-lucide-log-in', to: loginHref(`/edit/${slug}`) }] }
+      return { icon: 'i-lucide-lock', title: t('editor.page.signInTitle'), description: t('editor.page.signInMessage'), actions: [{ label: t('common.actions.signIn'), icon: 'i-lucide-log-in', to: loginAddress(`/edit/${slug}`) }] }
     case 403:
       return { icon: 'i-lucide-eye', title: t('editor.page.readOnlyTitle'), description: t('editor.page.readOnlyMessage'), actions: [{ label: t('editor.page.openDeck'), icon: 'i-lucide-play', to: `/slides/${slug}` }] }
     case 404:
@@ -149,7 +149,7 @@ async function copyCollabLocalText() {
 // deck past the limit opens in solo, where a shorter text can be saved.
 const collabEndedActions = computed(() => [
   collabEnded.value === 'tooLong'
-    ? { label: t('editor.collab.switchToSolo'), icon: 'i-lucide-pencil', color: 'neutral' as const, variant: 'outline' as const, to: `/edit/${slug}?solo`, external: true }
+    ? { label: t('editor.collab.switchToSolo'), icon: 'i-lucide-pencil', color: 'neutral' as const, variant: 'outline' as const, to: pageAddress(`/edit/${slug}?solo`), external: true }
     : { label: t('editor.collab.reload'), icon: 'i-lucide-refresh-cw', color: 'neutral' as const, variant: 'outline' as const, onClick: reloadPage },
   ...(collabLocalText.value ? [{ label: t('editor.collab.copyLocal'), icon: 'i-lucide-copy', color: 'neutral' as const, variant: 'ghost' as const, onClick: copyCollabLocalText }] : []),
 ])
@@ -370,7 +370,7 @@ async function onMetaSaved() {
           labelled
           :label="t('editor.preview.preview')"
           :tip="t('editor.preview.previewTip')"
-          :to="`/slides/${slug}?draft${slideHash}`"
+          :to="pageAddress(`/slides/${slug}?draft${slideHash}`)"
           target="_blank"
         >
           <UIcon name="i-lucide-eye" />
@@ -380,7 +380,7 @@ async function onMetaSaved() {
           :label="t('editor.preview.present')"
           :tip="neverPublished ? t('editor.preview.presentNeverPublished') : unpublished ? t('editor.preview.presentVersionTip') : undefined"
           :disabled="neverPublished"
-          :to="`/slides/${slug}${slideHash}`"
+          :to="pageAddress(`/slides/${slug}${slideHash}`)"
           target="_blank"
           rel="noopener"
         >

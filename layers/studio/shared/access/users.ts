@@ -21,9 +21,11 @@ export interface UserAccount extends UserProfile {
 }
 
 /** An account as the accounts page lists it. */
-export interface AccountSummary extends UserAccount {
-  /** Personal tokens neither revoked nor expired. */
-  activeTokens: number
+export interface AccountSummary extends Omit<UserAccount, 'lastLoginAt'> {
+  /** Absent with the space addresses, where the last login belongs to the account in every space. */
+  lastLoginAt?: Date
+  /** Personal tokens neither revoked nor expired; absent with the space addresses, where they act in every space. */
+  activeTokens?: number
 }
 
 /**
@@ -40,6 +42,14 @@ export interface OAuthIdentity {
 
 /** An account of the instance, without the role it holds in a space. */
 export type Account = Omit<UserAccount, 'role'>
+
+/** A space an account is a member of, and the role it holds there. */
+export interface AccountSpace {
+  id: number
+  slug: string
+  name: string
+  role: AccountRole
+}
 
 /**
  * `AccountStore` port: the accounts of the instance, their identities and
@@ -85,6 +95,8 @@ export interface AccountStore {
    * Returns false when the id is unknown.
    */
   remove: (id: number) => Promise<boolean>
+  /** The spaces the account is a member of, by id. */
+  spaces: (id: number) => Promise<AccountSpace[]>
 }
 
 /**
@@ -101,4 +113,9 @@ export interface MemberStore {
   join: (userId: number, role: AccountRole) => Promise<AccountRole>
   /** Sets the role of the account, which becomes a member when it is not one. */
   setRole: (userId: number, role: AccountRole) => Promise<void>
+  /**
+   * Takes the account out of the space with its grants on the decks and folders
+   * of the space; the account, its tokens and its other spaces stay.
+   */
+  leave: (userId: number) => Promise<void>
 }

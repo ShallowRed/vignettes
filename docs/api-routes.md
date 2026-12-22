@@ -103,11 +103,11 @@ A grant never lowers what the global role already allows; `strongerGrant` in `sh
 
 | Route | Access | Effect |
 |-------|--------|--------|
-| `GET /api/admin/users` | owner | Every member of the space, its role there and its number of active personal tokens |
+| `GET /api/admin/users` | owner | Every member of the space, its role there, and without `NUXT_SPACE_ADDRESSES` its last login and its number of active personal tokens |
 | `POST /api/admin/users/invite` | owner | Pre-provision an account by provider handle so grants apply before its first login |
-| `PATCH /api/admin/users/:id` | owner | Change the role of a member of the space; an owner cannot change their own |
-| `DELETE /api/admin/users/:id` | owner | Remove the account of a member, its grants and its personal tokens; refused for yourself and for owners |
-| `DELETE /api/admin/users/:id/tokens` | owner | Revoke every active personal token of a member |
+| `PATCH /api/admin/users/:id` | owner | Change the role of a member of the space and, without `NUXT_SPACE_ADDRESSES`, end its sessions; an owner cannot change their own |
+| `DELETE /api/admin/users/:id` | owner | Remove the account of a member, its grants and its personal tokens; with `NUXT_SPACE_ADDRESSES`, take the member out of the space with its grants there, and `mise run account:remove` deletes an account; refused for yourself and for owners |
+| `DELETE /api/admin/users/:id/tokens` | owner | Revoke every active personal token of a member; 403 with `NUXT_SPACE_ADDRESSES`, where a token acts in every space of its account |
 
 ## Session
 
@@ -117,9 +117,9 @@ A session ends eight hours after the login, or after two hours without a `GET` r
 |-------|--------|
 | `GET /api/auth/session` | The current user, or `null`, and the resolved role |
 | `GET /api/auth/providers` | The OAuth providers this deployment has credentials for |
-| `GET /auth/github`, `GET /auth/google` | OAuth handlers; the role comes from `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS`, for a Google address once Google has verified it, and other handles become `viewer` |
+| `GET /auth/github`, `GET /auth/google` | OAuth handlers; the role comes from `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS`, for a Google address once Google has verified it, and other handles become `viewer`; with `NUXT_SPACE_ADDRESSES`, those two give a role in the first space alone, and another login creates an account without a space |
 | `POST /auth/logout` | End every session of the account and clear the cookie; another method answers 405 |
-| `GET /auth/dev-login?role=<role>` | Development only: sign in as a given role |
+| `GET /auth/dev-login?role=<role>` | Development only: sign in as a given role in the first space |
 | `POST /api/admin/hash-password` | Hash a password for a semi-private deck |
 
 ## Collaboration and assets
@@ -128,10 +128,10 @@ A session ends eight hours after the login, or after two hours without a `GET` r
 |-------|--------|
 | `GET /collab` (WebSocket) | Hocuspocus endpoint; the connection is pinned to one deck and checked against the same edit right as `PUT` |
 | `GET /media/<hash>.<ext>` | Uploaded image, streamed from object storage or the local `.media/` directory, with the visibility of the decks referencing it; a visitor who may open none of them gets a 404, as does an image no deck references |
-| `GET /frozen/<bundle>/...` | Asset of a frozen bundle, served after `gateDeckAccess` on the bundle's deck |
+| `GET /frozen/<bundle>/...` | Asset of a frozen bundle, served after `gateDeckAccess` on the bundle's deck; 404 outside the first space |
 | `GET /themes/<name>.css`, `GET /themes/<name>/assets/...` | Tenant theme files streamed from object storage; the application's own themes are static files served before this route |
-| `GET /images/...`, `GET /backgrounds/...`, `GET /pictograms/...` | Deck assets of the content directory, from object storage on a deployment or from `presentations/assets/` in development; files the application ships under `public/` with the same prefix are static and served first |
-| `POST /api/admin/themes/reload` | Owner: re-read the published tenant themes at once, and list the themes compiled with other theme packages than the instance's |
+| `GET /images/...`, `GET /backgrounds/...`, `GET /pictograms/...` | Deck assets of the content directory, from object storage on a deployment or from `presentations/assets/` in development; files the application ships under `public/` with the same prefix are static and served first. `/images` answers 404 outside the first space |
+| `POST /api/admin/themes/reload` | Owner of the first space: re-read the published tenant themes at once, and list the themes compiled with other theme packages than the instance's |
 
 ## Acceptance kit
 
@@ -144,7 +144,7 @@ A session ends eight hours after the login, or after two hours without a `GET` r
 | `POST /api/recette/branch` | owner, or a persona holding the pass | Replace the trial decks of the branch recette with their file, in development only |
 | `GET /api/recette/captures/<subject>/<id>-<width>.png` | owner, or a persona holding the pass | A capture of a question of the branch recette, in development only |
 
-The kit answers 404 unless `NUXT_RECETTE_ENABLED=1` or the app runs in development. See [recette-staging.md](recette-staging.md).
+The kit answers in the first space alone, when `NUXT_RECETTE_ENABLED=1` or the app runs in development, and 404 otherwise. See [recette-staging.md](recette-staging.md).
 
 ## Content scripts
 
@@ -179,7 +179,7 @@ When a semi-private deck is requested without its cookie, the gate answers 401 w
 
 ## Content token
 
-`NUXT_CONTENT_TOKEN` lets a script reach an instance without a browser session. `Authorization: Bearer <token>` is accepted as an `editor` actor by the markdown write path, `PUT /api/presentations/:slug`, `POST /api/presentations/:slug/publish` and `GET /api/presentations/:slug?draft`, which `scripts/content-import.ts --remote` uses, and by the content script routes above. Every other guard ignores it. A personal token of an account with the editor or owner role reaches the same routes.
+`NUXT_CONTENT_TOKEN` lets a script reach the first space of an instance without a browser session. `Authorization: Bearer <token>` is accepted as an `editor` actor by the markdown write path, `PUT /api/presentations/:slug`, `POST /api/presentations/:slug/publish` and `GET /api/presentations/:slug?draft`, which `scripts/content-import.ts --remote` uses, and by the content script routes above. Every other guard ignores it. A personal token of an account with the editor or owner role reaches the same routes.
 
 ## Response headers
 

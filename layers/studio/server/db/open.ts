@@ -3,6 +3,7 @@ import type { InstanceStores, SpaceStores } from './ports.ts'
 import type { PostgresConnection } from './postgres/index.ts'
 import type { SqliteDb } from './sqlite/index.ts'
 import { existsSync } from 'node:fs'
+import { FIRST_SPACE } from '../../shared/spaces/index.ts'
 import { DEFAULT_SQLITE_PATH } from './config.ts'
 import { runDataMigrations } from './data-migrations.ts'
 import { connectPostgres, openPglite } from './postgres/index.ts'
@@ -83,8 +84,16 @@ function postgresDatabase(connection: PostgresConnection): Database {
 }
 
 /**
- * The id of the single space of the database, the one every request and every
- * script reach; throws when the database holds another number of spaces.
+ * The stores of the first space, where the content scripts work, as the content
+ * token does.
+ */
+export function firstSpace(database: Database): SpaceStores {
+  return database.inSpace(FIRST_SPACE)
+}
+
+/**
+ * The id of the single space of the database, which the server checks at boot;
+ * throws when the database holds another number of spaces.
  */
 export async function singleSpace(database: Database): Promise<number> {
   const spaces = await database.instance.spaces.list()

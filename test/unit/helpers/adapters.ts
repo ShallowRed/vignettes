@@ -100,6 +100,8 @@ export function emptySqlite(db: SqliteDb): void {
   for (const name of TABLES)
     db.delete(table(name)).run()
   db.run(sql`delete from spaces where id <> 1`)
+  db.run(sql`update spaces set slug = 'default'`)
+  db.run(sql`insert into space_names (name, space_id, created_at) values ('default', 1, 0)`)
   db.run(sql`delete from sqlite_sequence`)
 }
 
@@ -208,6 +210,8 @@ async function setupPglite(): Promise<AdapterFixture> {
     async reset() {
       await db.execute(sql.raw(`truncate ${PG_TABLES} restart identity cascade`))
       await db.execute(sql`delete from spaces where id <> 1`)
+      await db.execute(sql`update spaces set slug = 'default'`)
+      await db.execute(sql`insert into space_names (name, space_id, created_at) values ('default', 1, now())`)
       await db.execute(sql`select setval(pg_get_serial_sequence('spaces', 'id'), 1)`)
     },
     async execute(statement) {

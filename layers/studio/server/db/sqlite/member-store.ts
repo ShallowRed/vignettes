@@ -3,7 +3,7 @@ import type { SqliteDb } from './index.ts'
 import { asc, eq, ne } from 'drizzle-orm'
 import { isInvitedPlaceholder } from '../identities.ts'
 import { readRole } from '../stored-values.ts'
-import { spaceMembers, users } from './schema.ts'
+import { deckPermissions, projectPermissions, spaceMembers, users } from './schema.ts'
 
 /** SQLite adapter for the members of a space. */
 export function createMemberStore(db: SqliteDb): MemberStore {
@@ -40,6 +40,14 @@ export function createMemberStore(db: SqliteDb): MemberStore {
 
     async setRole(userId, role) {
       db.insert(spaceMembers).values({ userId, role }).onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.userId], set: { role } }).run()
+    },
+
+    async leave(userId) {
+      db.transaction((tx) => {
+        tx.delete(deckPermissions).where(eq(deckPermissions.userId, userId)).run()
+        tx.delete(projectPermissions).where(eq(projectPermissions.userId, userId)).run()
+        tx.delete(spaceMembers).where(eq(spaceMembers.userId, userId)).run()
+      })
     },
   }
 }

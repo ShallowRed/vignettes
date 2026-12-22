@@ -20,7 +20,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { sha256Hex } from '@vignettes/core/digest'
 import { describeDatabase } from '../../../layers/studio/server/db/config.ts'
-import { openDatabaseFile, singleSpace } from '../../../layers/studio/server/db/open.ts'
+import { firstSpace, openDatabaseFile } from '../../../layers/studio/server/db/open.ts'
 import { scriptDatabaseConfig } from '../../../scripts/lib/database.ts'
 import { CLI_ACCOUNTS, CLI_CASES, CLI_FOLDER, tokensFile } from './cli-cases.ts'
 
@@ -41,7 +41,7 @@ async function seed() {
   const database = await openDatabaseFile({ ...config, dir: directory }, { readonly: false })
   try {
     const { accounts, tokens } = database.instance
-    const { members, projects, projectGrants } = database.inSpace(await singleSpace(database))
+    const { members, projects, projectGrants } = firstSpace(database)
     for (const { id, login, role } of Object.values(CLI_ACCOUNTS)) {
       // The rule of `joinCurrentSpace` (layers/studio/server/utils/users.ts),
       // which runs in the server: this script opens the database without it.

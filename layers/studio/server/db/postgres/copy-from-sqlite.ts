@@ -13,6 +13,9 @@ const SPACE_TABLES = TABLE_OWNERS.filter(entry => entry.owner === 'space').map(e
 /** The tables whose id comes from a sequence. */
 const SEQUENCED = ['users', 'deckVersions', 'commentThreads', 'commentMessages', 'deckDraftSnapshots', 'personalTokens'] as const
 
+/** The tables that a target holds rows in before the copy: the migrations and the first start write them. */
+const WRITTEN_AT_START: string[] = ['dataMigrations', 'spaces', 'spaceNames']
+
 /** Rows per insert, under the 65,535 parameters of a PostgreSQL statement. */
 const BATCH = 1000
 
@@ -23,8 +26,8 @@ const BATCH = 1000
  * to the other as it is. The rows of a space pass under the setting of that
  * space, which the row security policies read. A server that started on the
  * target has recorded its data migrations there: the copy replaces these rows
- * with the ones of the source. The copy keeps the space the target holds.
- * Returns the number of rows copied per table.
+ * with the ones of the source. The first space of the target takes the names of
+ * the one of the source. Returns the number of rows copied per table.
  */
 export async function copySqliteToPostgres(source: SqliteDb, target: PostgresDb): Promise<Record<string, number>> {
   const copied: Record<string, number> = {}
@@ -34,20 +37,24 @@ export async function copySqliteToPostgres(source: SqliteDb, target: PostgresDb)
       for (let from = 0; from < rows.length; from += BATCH) {
         const statement = tx.insert(postgres[name]).values(rows.slice(from, from + BATCH) as any)
         if (name === 'spaces')
-          await statement.onConflictDoNothing()
+          await statement.onConflictDoUpdate({ target: postgres.spaces.id, set: { slug: sql`excluded.slug`, name: sql`excluded.name` } })
         else
           await statement
       }
       copied[getTableName(postgres[name])] = (copied[getTableName(postgres[name])] ?? 0) + rows.length
     }
+    // The copy replaces the names of the spaces: another space would lose its own.
+    if ((await tx.select({ id: postgres.spaces.id }).from(postgres.spaces)).some(({ id }) => !spaces.some(space => space.id === id)))
+      throw new Error('The target database already holds rows in spaces: copy into an empty database.')
     for (const { id } of spaces) {
       await tx.execute(enterSpace(id))
-      for (const name of [...INSTANCE_TABLES, ...SPACE_TABLES].filter(name => name !== 'dataMigrations' && name !== 'spaces')) {
+      for (const name of [...INSTANCE_TABLES, ...SPACE_TABLES].filter(name => !WRITTEN_AT_START.includes(name))) {
         const [existing] = await tx.select({ n: count() }).from(postgres[name])
         if (existing!.n > 0)
           throw new Error(`The target database already holds rows in ${getTableName(postgres[name])}: copy into an empty database.`)
       }
     }
+    await tx.delete(postgres.spaceNames)
     for (const name of INSTANCE_TABLES)
       await insert(name, source.select().from(sqlite[name]).all())
     for (const { id } of spaces) {

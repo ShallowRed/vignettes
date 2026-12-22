@@ -65,6 +65,33 @@ export function routeSide(method: string, path: string): RouteSide {
   return rule?.side ?? 'studio'
 }
 
+/**
+ * The owner of a route on an instance with the space addresses: `space` for a
+ * route whose answer depends on the space, which its address names; `instance`
+ * for one that answers the same in every space.
+ */
+export type RouteOwner = 'space' | 'instance'
+
+/** The routes of the instance; every other route is a route of a space. */
+const INSTANCE_ROUTE = /^\/(?:login|tokens|confidentialite|recette|auth|themes|backgrounds|pictograms|_i18n|api\/(?:auth\/providers|tokens|themes|pictograms|templates|recette|_nuxt_icon))(?:\/|$)/
+
+/** The pages of the studio and of the decks, each with its owner. */
+const PAGES: { pattern: RegExp, owner: RouteOwner }[] = [
+  { pattern: /^\/(?:edit|projects|slides|p|unlock)\/[^/]+(?:\/[^/]+)?$|^\/(?:trash|users)?$/, owner: 'space' },
+  { pattern: /^\/(?:login|tokens|confidentialite|recette(?:\/branche)?)$/, owner: 'instance' },
+]
+
+/** The owner of a route, from its path. */
+export function routeOwner(path: string): RouteOwner {
+  return INSTANCE_ROUTE.test(pathnameOf(path)) ? 'instance' : 'space'
+}
+
+/** The owner of a page, from its path; undefined for a path that is not a page. */
+export function pageOwner(path: string): RouteOwner | undefined {
+  const pathname = pathnameOf(path)
+  return PAGES.find(page => page.pattern.test(pathname))?.owner
+}
+
 export interface DeckPage {
   page: 'slides' | 'p' | 'unlock' | 'frozen'
   /** The path after the kind of page, still encoded: a slug, an alias, or a bundle and its file. */

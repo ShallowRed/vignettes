@@ -16,7 +16,7 @@ How does a deck page, whose Markdown an author writes and which embeds pages of 
 
 ## Decision
 
-An instance that serves decks to other people serves its deck pages from an origin on another registrable domain than the studio, named by `NUXT_PUBLIC_DECKS_URL` with `NUXT_STUDIO_URL`: `vignettes.page` beside `app.vignettes.io` in production. A local studio keeps one origin. The deck origin holds no session of the studio. A signed-in person opens a private deck or a draft there with a ticket that the studio seals into the redirect, which the deck origin turns into a view pass for that deck. [0037](0037-comments-on-deck-pages.md) amends this decision so that the view pass also authenticates comment reads and writes on deck pages.
+An instance that serves decks to other people serves its deck pages from an origin on another registrable domain than the studio, named by `NUXT_PUBLIC_DECKS_URL` with `NUXT_STUDIO_URL`: `vignettes.page` beside `app.vignettes.io` in production. A local studio keeps one origin. The deck origin holds no session of the studio. A signed-in person opens a private deck or a draft there with a ticket that the studio seals into the redirect, which the deck origin turns into a view pass for that deck. [0037](0037-comments-on-deck-pages.md) amends this decision so that the view pass also authenticates comment reads and writes on deck pages. [0042](0042-the-decks-of-a-space-on-a-subdomain-of-the-deck-origin.md) amends this decision so that an instance with the space addresses serves the decks of each space from a subdomain of its deck origin.
 
 ## Consequences
 

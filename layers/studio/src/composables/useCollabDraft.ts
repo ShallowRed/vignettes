@@ -7,6 +7,7 @@ import { keymap } from '@codemirror/view'
 import { collabUndoKeys, collabWriteGate } from '../utils/collab-write-gate'
 import { awarenessPeers, peerColor } from '../utils/editor-peers'
 import { useAppSession } from './useAppSession'
+import { useSpaceAddress } from './useSpaceAddress'
 
 // The server acknowledges each keystroke within a moment; the indicator shows
 // the pending state only when it lasts, so it stays still while someone types.
@@ -22,6 +23,7 @@ const SAVING_DELAY_MS = 1200
 export function useCollabDraft(slug: string, space: MaybeRefOrGetter<number>, raw: Ref<string>, enabled: MaybeRefOrGetter<boolean>) {
   const { t } = useI18n()
   const { user } = useAppSession()
+  const { collabAddress } = useSpaceAddress()
 
   const status = ref<'connecting' | 'connected' | 'disconnected'>('connecting')
   // Why the shared draft stopped for good: the server refused the room, or
@@ -60,7 +62,7 @@ export function useCollabDraft(slug: string, space: MaybeRefOrGetter<number>, ra
     const provider = new HocuspocusProvider({
       // The deck rides the query so the upgrade can authorize it (per-deck grant)
       // before Hocuspocus reveals the document name.
-      url: `${wsProtocol}://${window.location.host}/collab?deck=${encodeURIComponent(slug)}`,
+      url: `${wsProtocol}://${window.location.host}${collabAddress(slug)}`,
       name: roomName(toValue(space), slug),
       document: ydoc,
     })

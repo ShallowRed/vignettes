@@ -15,8 +15,9 @@ const requestFetch = useRequestFetch()
 const { data: resolved, error: resolveError } = await useAsyncData(`p-resolve-${alias}`, () =>
   requestFetch<{ lifecycle: string, slug?: string, frozenUrl?: string }>(`/api/p/${alias}`))
 
+const { pageAddress } = useSpaceAddress()
 if (resolved.value?.frozenUrl) {
-  await navigateTo(resolved.value.frozenUrl, { external: true, redirectCode: 302 })
+  await navigateTo(pageAddress(resolved.value.frozenUrl), { external: true, redirectCode: 302 })
 }
 
 const { presentationData, error: loadError } = usePresentation(`p-${alias}`, `/api/p/${alias}`)

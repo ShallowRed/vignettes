@@ -3,7 +3,7 @@ import type { PostgresDb } from './index.ts'
 import { asc, eq, ne } from 'drizzle-orm'
 import { isInvitedPlaceholder } from '../identities.ts'
 import { readRole } from '../stored-values.ts'
-import { spaceMembers, users } from './schema.ts'
+import { deckPermissions, projectPermissions, spaceMembers, users } from './schema.ts'
 
 /** PostgreSQL adapter for the members of a space. */
 export function createMemberStore(db: PostgresDb): MemberStore {
@@ -38,6 +38,14 @@ export function createMemberStore(db: PostgresDb): MemberStore {
 
     async setRole(userId, role) {
       await db.insert(spaceMembers).values({ userId, role }).onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.userId], set: { role } })
+    },
+
+    async leave(userId) {
+      await db.transaction(async (tx) => {
+        await tx.delete(deckPermissions).where(eq(deckPermissions.userId, userId))
+        await tx.delete(projectPermissions).where(eq(projectPermissions.userId, userId))
+        await tx.delete(spaceMembers).where(eq(spaceMembers.userId, userId))
+      })
     },
   }
 }

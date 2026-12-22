@@ -27,7 +27,7 @@ import { isFrozen } from '@vignettes/core/status'
 import { contentDir } from '@vignettes/nuxt/build/theme-registry'
 import { dump as dumpYaml } from 'js-yaml'
 import { describeDatabase } from '../layers/studio/server/db/config.ts'
-import { openDatabaseFile, singleSpace } from '../layers/studio/server/db/open.ts'
+import { firstSpace, openDatabaseFile } from '../layers/studio/server/db/open.ts'
 import { scriptDatabaseConfig } from './lib/database.ts'
 
 const ROOT = process.cwd()
@@ -38,7 +38,7 @@ const APPLY = args.includes('--apply')
 const DATABASE = scriptDatabaseConfig(args)
 
 const database = await openDatabaseFile(DATABASE, { readonly: true })
-const { archive } = database.inSpace(await singleSpace(database))
+const { archive } = firstSpace(database)
 
 const rows = (await archive.decks())
   // The staging acceptance data set is test data, never part of the archive.

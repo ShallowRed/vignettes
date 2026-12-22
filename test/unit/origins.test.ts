@@ -1,14 +1,9 @@
 import type { RouteSide } from '#shared/origins'
 import { readdirSync } from 'node:fs'
-import { deckPage, isDeckPage, routeSide } from '#shared/origins'
+import { deckPage, isDeckPage, pageOwner, routeOwner, routeSide } from '#shared/origins'
+import { hasSpaceNameForm, RESERVED_SPACE_NAMES } from '#shared/origins/space-address'
 import { describe, expect, it } from 'vitest'
-import { nitroRoutes, samplePath } from './helpers/nitro-routes'
-
-function pageRoutes(dir = new URL('../../layers/studio/src/pages/', import.meta.url), prefix = ''): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
-    ? pageRoutes(new URL(`${entry.name}/`, dir), `${prefix}/${entry.name}`)
-    : [`GET ${entry.name === 'index.vue' ? prefix || '/' : `${prefix}/${entry.name.replace(/\.vue$/, '')}`}`])
-}
+import { nitroRoutes, pageRoutes, samplePath } from './helpers/nitro-routes'
 
 function sideOf(route: string): RouteSide {
   const [method, pattern] = route.split(' ') as [string, string]
@@ -147,6 +142,158 @@ const SIDES: Record<string, RouteSide> = {
   'GET /users': 'studio',
 }
 
+// Every route and every page, with its owner on an instance with the space
+// addresses: the space the address names, or the instance. A new route fails
+// this test until it is written here, and in `shared/origins/routes.ts` when it
+// belongs to the instance or is a page.
+const OWNERS: Record<string, string> = {
+  'PATCH /api/admin/decks/:slug': 'space',
+  'GET /api/admin/decks/:slug/permissions': 'space',
+  'POST /api/admin/decks/:slug/permissions': 'space',
+  'DELETE /api/admin/decks/:slug/permissions/:userId': 'space',
+  'PUT /api/admin/decks/:slug/permissions/:userId': 'space',
+  'POST /api/admin/hash-password': 'space',
+  'DELETE /api/admin/projects/:slug': 'space',
+  'PATCH /api/admin/projects/:slug': 'space',
+  'GET /api/admin/projects/:slug/permissions': 'space',
+  'DELETE /api/admin/projects/:slug/permissions/:userId': 'space',
+  'PUT /api/admin/projects/:slug/permissions/:userId': 'space',
+  'POST /api/admin/projects': 'space',
+  'POST /api/admin/themes/reload': 'space',
+  'DELETE /api/admin/trash/decks/:slug': 'space',
+  'POST /api/admin/trash/decks/:slug/restore': 'space',
+  'GET /api/admin/trash': 'space',
+  'DELETE /api/admin/trash/projects/:slug': 'space',
+  'POST /api/admin/trash/projects/:slug/restore': 'space',
+  'GET /api/admin/users': 'space',
+  'DELETE /api/admin/users/:id': 'space',
+  'PATCH /api/admin/users/:id': 'space',
+  'DELETE /api/admin/users/:id/tokens': 'space',
+  'POST /api/admin/users/invite': 'space',
+  'GET /api/auth/providers': 'instance',
+  'GET /api/auth/session': 'space',
+  'GET /api/content/decks': 'space',
+  'POST /api/content/push': 'space',
+  'POST /api/content/theme-rename': 'space',
+  'POST /api/media': 'space',
+  'GET /api/p/:alias': 'space',
+  'POST /api/p/:alias/unlock': 'space',
+  'GET /api/pictograms': 'instance',
+  'GET /api/presentations': 'space',
+  'POST /api/presentations': 'space',
+  'DELETE /api/presentations/:slug': 'space',
+  'GET /api/presentations/:slug': 'space',
+  'PUT /api/presentations/:slug': 'space',
+  'PATCH /api/presentations/:slug/comments/:id': 'space',
+  'POST /api/presentations/:slug/comments/:id/replies': 'space',
+  'DELETE /api/presentations/:slug/comments/:id/replies/:messageId': 'space',
+  'PATCH /api/presentations/:slug/comments/:id/replies/:messageId': 'space',
+  'GET /api/presentations/:slug/comments': 'space',
+  'POST /api/presentations/:slug/comments': 'space',
+  'POST /api/presentations/:slug/duplicate': 'space',
+  'POST /api/presentations/:slug/freeze': 'space',
+  'GET /api/presentations/:slug/history': 'space',
+  'GET /api/presentations/:slug/markdown': 'space',
+  'POST /api/presentations/:slug/publish': 'space',
+  'POST /api/presentations/:slug/snapshots': 'space',
+  'GET /api/presentations/:slug/snapshots/:id': 'space',
+  'POST /api/presentations/:slug/snapshots/:id/restore': 'space',
+  'POST /api/presentations/:slug/unfreeze': 'space',
+  'POST /api/presentations/:slug/unlock': 'space',
+  'GET /api/presentations/:slug/versions/:id': 'space',
+  'POST /api/presentations/:slug/versions/:id/restore': 'space',
+  'GET /api/presentations/:slug/viewer': 'space',
+  'GET /api/projects': 'space',
+  'GET /api/recette/branch': 'instance',
+  'POST /api/recette/branch': 'instance',
+  'GET /api/recette/captures/**:key': 'instance',
+  'POST /api/recette/seed': 'instance',
+  'GET /api/recette/status': 'instance',
+  'GET /api/templates': 'instance',
+  'GET /api/themes/version-gaps': 'instance',
+  'DELETE /api/tokens/:id': 'instance',
+  'DELETE /api/tokens/current': 'instance',
+  'GET /api/tokens/current': 'instance',
+  'GET /api/tokens': 'instance',
+  'POST /api/tokens': 'instance',
+  'GET /auth/dev-login': 'instance',
+  'GET /auth/github': 'instance',
+  'GET /auth/google': 'instance',
+  'GET /auth/logout': 'instance',
+  'POST /auth/logout': 'instance',
+  'GET /auth/recette': 'instance',
+  'POST /auth/recette': 'instance',
+  'GET /backgrounds/**:path': 'instance',
+  'POST /backgrounds/**:path': 'instance',
+  'GET /collab': 'space',
+  'POST /collab': 'space',
+  'GET /deck-pass': 'space',
+  'GET /frozen/**:path': 'space',
+  'POST /frozen/**:path': 'space',
+  'GET /images/**:path': 'space',
+  'POST /images/**:path': 'space',
+  'GET /media/**:path': 'space',
+  'POST /media/**:path': 'space',
+  'GET /pictograms/**:path': 'instance',
+  'POST /pictograms/**:path': 'instance',
+  'GET /themes/**:path': 'instance',
+  'POST /themes/**:path': 'instance',
+  'GET /__nuxt_error': 'space',
+  'POST /__nuxt_error': 'space',
+  'GET /_og/d/**': 'space',
+  'POST /_og/d/**': 'space',
+  'GET /_og/d': 'space',
+  'POST /_og/d': 'space',
+  'GET /_og/s/**': 'space',
+  'POST /_og/s/**': 'space',
+  'GET /_og/s': 'space',
+  'POST /_og/s': 'space',
+  'GET /_og/r/**': 'space',
+  'POST /_og/r/**': 'space',
+  'GET /_og/r': 'space',
+  'POST /_og/r': 'space',
+  'DELETE /api/_auth/session': 'space',
+  'GET /api/_auth/session': 'space',
+  'GET /api/_nuxt_icon/:collection': 'instance',
+  'POST /api/_nuxt_icon/:collection': 'instance',
+  'GET /_i18n/:hash/:locale/messages.json': 'instance',
+  'POST /_i18n/:hash/:locale/messages.json': 'instance',
+  'GET /__nuxt_island/**': 'space',
+  'POST /__nuxt_island/**': 'space',
+  'GET /confidentialite': 'instance page',
+  'GET /edit/[slug]': 'space page',
+  'GET /': 'space page',
+  'GET /login': 'instance page',
+  'GET /p/[alias]': 'space page',
+  'GET /projects/[slug]/[[sub]]': 'space page',
+  'GET /recette/branche': 'instance page',
+  'GET /recette': 'instance page',
+  'GET /slides/[slug]': 'space page',
+  'GET /tokens': 'instance page',
+  'GET /trash': 'space page',
+  'GET /unlock/[slug]': 'space page',
+  'GET /users': 'space page',
+}
+
+function ownerOf(route: string): string {
+  const path = samplePath(route.split(' ')[1]!)
+  return `${routeOwner(path)}${pageOwner(path) ? ' page' : ''}`
+}
+
+describe('routeOwner and pageOwner', () => {
+  it('classify every route of the server and every page', () => {
+    const routes = [...nitroRoutes(), ...pageRoutes()]
+    expect(Object.fromEntries(routes.map(route => [route, ownerOf(route)]))).toEqual(OWNERS)
+  })
+
+  it('read the path without its query, and no page under another path', () => {
+    expect(pageOwner('/edit/talk?slide=2/0#x')).toBe('space')
+    expect(pageOwner('/projects/a/b')).toBe('space')
+    for (const path of ['/projects/a/b/c', '/edit/', '/api/projects', '/loginx', '/recette/x', '/_og/d/x'])
+      expect(pageOwner(path), path).toBeUndefined()
+  })
+})
+
 describe('routeSide', () => {
   it('classifies every route of the server and every page', () => {
     const routes = [...nitroRoutes(), ...pageRoutes()]
@@ -167,5 +314,15 @@ describe('routeSide', () => {
     expect(['/slides/talk', '/p/talk-2026', '/unlock/talk', '/frozen/talk/index.html'].every(isDeckPage)).toBe(true)
     expect(['/slides/', '/edit/talk', '/', '/login', '/deck-pass'].some(isDeckPage)).toBe(false)
     expect(deckPage('/frozen/talk-2026/slides/talk--standalone/?x#/2')).toEqual({ page: 'frozen', rest: 'talk-2026/slides/talk--standalone/' })
+  })
+})
+
+describe('the reserved names of the spaces', () => {
+  it('hold the first segment of every route, every page and every public file', () => {
+    const segments = [
+      ...[...nitroRoutes(), ...pageRoutes()].map(route => samplePath(route.split(' ')[1]!).split('/')[1]!),
+      ...readdirSync(new URL('../../public/', import.meta.url)),
+    ]
+    expect([...new Set(segments)].filter(name => hasSpaceNameForm(name) && !RESERVED_SPACE_NAMES.has(name))).toEqual([])
   })
 })

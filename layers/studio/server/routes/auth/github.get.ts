@@ -1,5 +1,5 @@
 /**
- * GitHub OAuth handler. Upserts the account and its membership of the space;
+ * GitHub OAuth handler. Upserts the account and its membership (`joinAtLogin`);
  * the database owns the role from then on, the env map (`NUXT_OWNER_LOGINS` /
  * `NUXT_EDITOR_LOGINS`) only seeds the first login. The role in the session is
  * a display snapshot, not an authority (see `resolveActor`). Without a row
@@ -12,7 +12,7 @@ import { openUserSession } from '../../utils/actor'
 import { serverConfig } from '../../utils/config'
 import { afterLoginPath } from '../../utils/deck-origin'
 import { securityLog } from '../../utils/security-log'
-import { joinCurrentSpace, useAccountStore } from '../../utils/users'
+import { joinAtLogin, useAccountStore } from '../../utils/users'
 
 export default defineOAuthGitHubEventHandler({
   config: {},
@@ -26,7 +26,7 @@ export default defineOAuthGitHubEventHandler({
       { claimInvited: true },
     )
     // Without an owner in the role map, the first account of the instance owns it.
-    const role = await joinCurrentSpace(account, account.first && roles.owner.length === 0 ? 'owner' : resolveRole(user.login, roles))
+    const role = await joinAtLogin(account, account.first && roles.owner.length === 0 ? 'owner' : resolveRole(user.login, roles))
     const id = account.id
 
     await openUserSession(event, { id, login: user.login, name: user.name, avatar: user.avatar_url, role })

@@ -44,3 +44,5 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0039](0039-an-instance-serves-several-spaces-from-one-database.md) An instance serves several spaces from one database.
 - [0040](0040-the-database-filters-the-rows-of-a-space.md) The database filters the rows of a space.
 - [0041](0041-an-account-belongs-to-the-instance-and-joins-spaces.md) An account belongs to the instance, and joins spaces.
+- [0042](0042-the-decks-of-a-space-on-a-subdomain-of-the-deck-origin.md) The decks of a space are served from a subdomain of the deck origin, and the studio names the space in its path.
+- [0043](0043-a-space-keeps-every-name-it-has-had.md) A space keeps every name it has had.

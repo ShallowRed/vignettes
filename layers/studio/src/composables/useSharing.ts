@@ -1,4 +1,4 @@
-import type { DeckGrant, GrantSummary, IdentityProvider, PermissionScope, ProviderHandle, UserAccount } from '#shared/access'
+import type { AccountSummary, DeckGrant, GrantSummary, IdentityProvider, PermissionScope, ProviderHandle } from '#shared/access'
 import { isProviderHandle, mayGrantUntil } from '#shared/access'
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { permissionsApi, usersApi } from '../api'
@@ -80,7 +80,7 @@ export function useSharing(scope: () => PermissionScope, enabled: () => boolean,
 
   const grants = computed<GrantSummary[]>(() => grantsQ.data.value ?? [])
   const grantsStatus = grantsQ.status
-  const knownUsers = computed<UserAccount[]>(() => usersQ.data.value ?? [])
+  const knownUsers = computed<AccountSummary[]>(() => usersQ.data.value ?? [])
   /** True once the accounts list actually loaded (empty ≠ still loading). */
   const usersReady = computed(() => usersQ.status.value === 'success')
 

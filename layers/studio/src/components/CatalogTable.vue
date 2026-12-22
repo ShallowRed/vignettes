@@ -25,6 +25,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { pageAddress } = useSpaceAddress()
 
 const UButton = resolveComponent('UButton')
 const UCheckbox = resolveComponent('UCheckbox')
@@ -172,7 +173,7 @@ function rowActions(item: PresentationListItem) {
   return [
     [
       { label: t('catalog.table.open'), icon: 'i-lucide-arrow-up-right', to: target },
-      { label: t('catalog.table.openInNewTab'), icon: 'i-lucide-external-link', to: target, target: '_blank' },
+      { label: t('catalog.table.openInNewTab'), icon: 'i-lucide-external-link', to: pageAddress(target), target: '_blank' },
     ],
     [{ label: t('catalog.table.copyLink'), icon: 'i-lucide-link', onSelect: () => copyLinks([item]) }, ...downloads],
     manage,

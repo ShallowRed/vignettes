@@ -12,10 +12,12 @@ import { CLI_ACCOUNTS, tokensFile } from './cli-cases.ts'
 
 const FIRST_PORT = 3210
 const ORIGINS_PORT = 3211
+const SPACES_PORT = 3213
 
 export const SERVERS = {
   first: { port: FIRST_PORT, host: `localhost:${FIRST_PORT}`, loopback: `http://127.0.0.1:${FIRST_PORT}`, database: '.data/e2e-pglite' },
   origins: { port: ORIGINS_PORT, host: `app.localhost:${ORIGINS_PORT}`, loopback: `http://127.0.0.1:${ORIGINS_PORT}`, decksHost: `decks.localhost:${ORIGINS_PORT}`, database: '.data/e2e-origins-pglite' },
+  spaces: { port: SPACES_PORT, host: `studio.localhost:${SPACES_PORT}`, loopback: `http://127.0.0.1:${SPACES_PORT}`, decksHost: `slides.localhost:${SPACES_PORT}`, database: '.data/e2e-spaces-pglite' },
 } as const
 export type Server = keyof typeof SERVERS
 
@@ -26,6 +28,18 @@ export const SESSION_PASSWORD = 'e2e-session-password-not-a-secret-0000'
 export const STUDIO = `http://${SERVERS.origins.host}`
 
 export const DECKS = `http://${SERVERS.origins.decksHost}`
+
+/**
+ * The third server names the space in its addresses. Its first space, renamed
+ * before the server starts, holds the fixture decks; the second, created empty,
+ * has the owner of the seed as its owner too.
+ */
+export const SPACES = {
+  studio: `http://${SERVERS.spaces.host}`,
+  decks: `http://${SERVERS.spaces.decksHost}`,
+  first: 'atelier',
+  second: 'equipe',
+} as const
 
 /** The token that fixtures/cli-seed.ts drew for a case, at the start of a server. */
 export function token(server: Server, name: CliCase): string {

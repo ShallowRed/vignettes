@@ -78,7 +78,7 @@ describe.each(DRIVERS)('the startup checks ($name)', (driver) => {
   }, driver.timeout)
 
   it('refuses a database without a space', async () => {
-    await prepare(driver, dir, ['DELETE FROM spaces'])
+    await prepare(driver, dir, ['DELETE FROM space_names', 'DELETE FROM spaces'])
 
     await expect(databaseReady()).rejects.toThrow('The database holds 0 spaces, and this version serves a single one.')
   }, driver.timeout)
@@ -89,6 +89,25 @@ describe.each(DRIVERS)('the startup checks ($name)', (driver) => {
       : [`INSERT INTO spaces (slug, name) VALUES ('second', 'Second')`])
 
     await expect(databaseReady()).rejects.toThrow('The database holds 2 spaces, and this version serves a single one.')
+  }, driver.timeout)
+
+  it('serves the first space by its name with the space addresses, and refuses a name that no address can hold', async () => {
+    await prepare(driver, dir, [])
+    vi.stubEnv('NUXT_SPACE_ADDRESSES', '1')
+    await expect(databaseReady()).rejects.toThrow('space 1 is named default')
+    await closeDatabase()
+
+    await driver.change(dir, [`UPDATE spaces SET slug = 'atelier'`])
+    await databaseReady()
+    expect(servedSpace()).toBe(1)
+  }, driver.timeout)
+
+  it('refuses a space that has had the name of a studio under the deck domain', async () => {
+    await prepare(driver, dir, [`UPDATE spaces SET slug = 'atelier'`, `INSERT INTO space_names (name, space_id, created_at) SELECT 'studio', space_id, created_at FROM space_names`])
+    vi.stubEnv('NUXT_SPACE_ADDRESSES', '1')
+    vi.stubEnv('NUXT_STUDIO_URL', 'http://studio.decks.example')
+    vi.stubEnv('NUXT_PUBLIC_DECKS_URL', 'http://decks.example')
+    await expect(databaseReady()).rejects.toThrow('a space has had the name studio')
   }, driver.timeout)
 })
 

@@ -1,0 +1,99 @@
+/**
+ * The address of a space: the rule of its name, which stands in the path of the
+ * studio and in the host of the decks. The scripts run this module with Node, so
+ * it names the modules it imports by relative path.
+ */
+
+/**
+ * The names that no space takes: the first segment of each route and page and
+ * of each file of `public/` that has the form of a name, which
+ * `test/unit/origins.test.ts` checks, the hosts an instance may give to its
+ * other services, and `default`, the name the migration gave to the first
+ * space.
+ */
+export const RESERVED_SPACE_NAMES: ReadonlySet<string> = new Set([
+  'admin',
+  'api',
+  'auth',
+  'backgrounds',
+  'collab',
+  'confidentialite',
+  'deck-pass',
+  'edit',
+  'frozen',
+  'images',
+  'login',
+  'media',
+  'p',
+  'pictograms',
+  'projects',
+  'recette',
+  'slides',
+  'themes',
+  'tokens',
+  'trash',
+  'unlock',
+  'users',
+  // Hosts of the instance.
+  'app',
+  'errors',
+  'mail',
+  'staging',
+  'stats',
+  'www',
+  'default',
+])
+
+/**
+ * A DNS label in lower case. A label with two hyphens in third and fourth
+ * position is left out: RFC 5891 keeps it for the encoded names, `xn--…`.
+ */
+const SPACE_NAME = /^(?!..--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+
+/** Whether a text has the form of the name of a space, reserved or not. */
+export function hasSpaceNameForm(name: string): boolean {
+  return SPACE_NAME.test(name)
+}
+
+/** Whether a space may take this name. */
+export function isSpaceName(name: string): boolean {
+  return hasSpaceNameForm(name) && !RESERVED_SPACE_NAMES.has(name)
+}
+
+/** The address of a page or a route of a space on the studio. */
+export function spacePath(name: string, path: string): string {
+  return `/${name}${path}`
+}
+
+/**
+ * The space a path of the studio names in its first segment, and the path
+ * inside it. A segment that a space can have as its name counts, whether a
+ * space has it or not: the reserved names hold every other first segment.
+ */
+export function splitSpacePath(path: string): { space: string | null, path: string } {
+  const name = /^\/([^/?#]*)/.exec(path)?.[1] ?? ''
+  if (!isSpaceName(name))
+    return { space: null, path }
+  const rest = path.slice(name.length + 1)
+  return { space: name, path: rest.startsWith('/') ? rest : `/${rest}` }
+}
+
+/** The origin that serves the decks of a space: a subdomain of the deck origin of the instance. */
+export function deckOriginOf(name: string, decks: string): string {
+  const { protocol, host } = new URL(decks)
+  return `${protocol}//${name}.${host}`
+}
+
+/** The label a host adds before the host of the deck origin, the name of a space; null for any other host. */
+export function spaceOfHost(host: string, decksHost: string): string | null {
+  const label = host.endsWith(`.${decksHost}`) ? host.slice(0, -decksHost.length - 1) : ''
+  return label && !label.includes('.') ? label : null
+}
+
+/**
+ * The name no space takes on an instance whose studio is a subdomain of its
+ * deck origin: the deck origin of that space would be the studio.
+ */
+export function studioLabel(studio: string | null | undefined, decks: string | null | undefined): string | null {
+  return studio && decks ? spaceOfHost(new URL(studio).host, new URL(decks).host) : null
+}

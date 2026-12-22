@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
-import { loginHref, mayEdit } from '#shared/access'
+import { mayEdit } from '#shared/access'
 import { buildFolderContents, buildSubfolders, subtreeDeckCount, UNGROUPED_FOLDER_SLUG, UNGROUPED_PROJECT } from '#shared/presentations'
 import { joinFolderPath } from '@vignettes/core/deck'
 import { useAppSession } from '../../../composables/useAppSession'
@@ -18,6 +18,7 @@ definePageMeta({ layout: false })
 // subfolder at /projects/<slug>/<sub>; the decks without a project at the
 // reserved slug.
 const { t } = useI18n()
+const { loginAddress } = useSpaceAddress()
 const route = useRoute()
 const routeSlug = computed(() => route.params.slug as string)
 const routeSub = computed(() => (route.params.sub as string | undefined) || undefined)
@@ -201,7 +202,7 @@ const { target, metaOpen, metaFocus, deleteOpen, duplicateOpen, duplicateMode, o
             :actions="canCreateHere
               ? [{ label: t('common.actions.newDeck'), icon: 'i-lucide-file-plus-2', onClick: () => (createOpen = true) }]
               : !loggedIn
-                ? [{ label: t('common.actions.signIn'), icon: 'i-lucide-log-in', to: loginHref(`/projects/${folderPath}`) }]
+                ? [{ label: t('common.actions.signIn'), icon: 'i-lucide-log-in', to: loginAddress(`/projects/${folderPath}`) }]
                 : []"
           />
         </template>

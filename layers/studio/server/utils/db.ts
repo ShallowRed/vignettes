@@ -1,5 +1,7 @@
 import type { Database } from '../db/open'
 import type { InstanceStores, SpaceStores } from '../db/ports'
+import { isSpaceName, studioLabel } from '#shared/origins/space-address'
+import { FIRST_SPACE } from '#shared/spaces'
 import { openDatabase, singleSpace } from '../db/open'
 import { serverConfig } from './config'
 import { currentSpace } from './space'
@@ -10,14 +12,25 @@ let space: number | undefined
 
 /**
  * The checks before the server serves a migrated database: each table of a
- * space has forced row security, and the database holds a single space, whose
- * id this returns.
+ * space has forced row security, and the database holds a single space, or, with
+ * the space addresses, spaces whose names an address can hold and none of
+ * which has had the name of the studio. Returns the id of
+ * the space that an address without a name reaches.
  */
 async function checkDatabase(db: Database): Promise<number> {
   const unforced = await db.unforcedTables()
   if (unforced.length > 0)
     throw new Error(`Row security is not enabled and forced on ${unforced.join(', ')}: the rows of a space would be open to the others.`)
-  return singleSpace(db)
+  if (!serverConfig().spaceAddresses)
+    return singleSpace(db)
+  const unnamed = (await db.instance.spaces.list()).filter(space => !isSpaceName(space.slug))
+  if (unnamed.length > 0)
+    throw new Error(`NUXT_SPACE_ADDRESSES=1 needs a name that an address can hold, and ${unnamed.map(space => `space ${space.id} is named ${space.slug}`).join(', ')}: rename it with scripts/space-rename.ts.`)
+  const { studio, decks } = serverConfig().origins
+  const taken = studioLabel(studio, decks)
+  if (taken && await db.instance.spaces.byName(taken))
+    throw new Error(`The studio is ${studio}, and a space has had the name ${taken}, whose deck origin would be the studio: give the studio another address in NUXT_STUDIO_URL, since a space keeps every name it has had.`)
+  return FIRST_SPACE
 }
 
 /**
@@ -54,7 +67,7 @@ function readyDatabase(): { database: Database, space: number } {
   return { database, space }
 }
 
-/** The single space of the server's database, read by the checks at boot. */
+/** The space that an address without the name of a space reaches, read by the checks at boot. */
 export function servedSpace(): number {
   return readyDatabase().space
 }

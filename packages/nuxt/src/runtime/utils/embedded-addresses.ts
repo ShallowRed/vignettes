@@ -17,11 +17,14 @@ const CSS_ATTRIBUTES = new Set(['style', 'fill', 'stroke', 'mask', 'filter', 'cl
 
 const unescaped = (address: string) => address.replace(CSS_ESCAPE_RE, (_, code, char) => code ? String.fromCodePoint(Math.min(Number.parseInt(code, 16), 0x10FFFF)) : char)
 
+/** An address without the characters that would end it where it is written; what it holds encoded stays as it is. */
+const encoded = (address: string) => encodeURI(address).replace(/%25([0-9a-f]{2})/gi, '%$1')
+
 /** A CSS value with the addresses it loads as `resolve` gives them, without quotes: the value may stand between some. */
 export function resolvedCss(css: string, resolve: ResolveAddress): string {
   const replaced = (written: string, address: string | undefined) => {
     const resolved = address === undefined ? undefined : resolve(unescaped(address))
-    return resolved === undefined ? written : `url(${encodeURI(resolved).replace(/[()']/g, char => `%${char.charCodeAt(0).toString(16)}`)})`
+    return resolved === undefined ? written : `url(${encoded(resolved).replace(/[()']/g, char => `%${char.charCodeAt(0).toString(16)}`)})`
   }
   return css
     .replace(CSS_LETTER_RE, (_, code) => String.fromCharCode(Number.parseInt(code, 16)))
@@ -55,7 +58,7 @@ function resolvedSrcset(srcset: string, resolve: ResolveAddress): string {
   return srcset.replace(/(^|,)(\s*)([^\s,]\S*)/g, (written, comma, space, address) => {
     const [end = ''] = /,+$/.exec(address) ?? []
     const resolved = resolve(address.slice(0, address.length - end.length))
-    return resolved === undefined ? written : `${comma}${space}${encodeURI(resolved)}${end}`
+    return resolved === undefined ? written : `${comma}${space}${encoded(resolved)}${end}`
   })
 }
 
@@ -74,7 +77,7 @@ export function resolvedMermaid(code: string, resolve: ResolveAddress): string {
     .replace(MERMAID_IMAGE_RE, (written, start, quote, quoted, bare) => {
       const resolved = resolve(quoted ?? bare)
       const mark = quote ?? (start.trimEnd().endsWith(':') ? '"' : '')
-      return resolved === undefined ? written : `${start}${mark}${encodeURI(resolved)}${mark}`
+      return resolved === undefined ? written : `${start}${mark}${encoded(resolved)}${mark}`
     })
 }
 

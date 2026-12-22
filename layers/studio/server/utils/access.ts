@@ -84,7 +84,7 @@ export async function decideDeckAccess(event: H3Event, opts: GateOptions): Promi
     ? await resolvePasswordGrant(event, actor, slug, storedHash!, opts.password)
     : false
 
-  return decideAccess({ status, lifecycle, role: actor.role, grant, hasPassword, passwordGranted })
+  return decideAccess({ status, lifecycle, role: actor.role, grant, hasPassword, passwordGranted, signedIn: !asksToSignIn(actor) })
 }
 
 /**
@@ -223,7 +223,7 @@ export async function sharingLimitOn(actor: Actor, slug: string): Promise<Date |
  * view it reads 403, which tells them nothing they could not already see.
  */
 async function refusalOnDeck(event: H3Event, actor: Actor, slug: string): Promise<Error> {
-  if (actor.role === 'anonymous')
+  if (asksToSignIn(actor))
     return createError({ statusCode: 401, statusMessage: 'Authentication required' })
   const gate = await gateOptionsOf(slug)
   const viewable = gate !== null && (await decideDeckAccess(event, gate)).outcome === 'allow'
@@ -255,7 +255,7 @@ export async function assertCanCreateInProject(event: H3Event, project?: string)
     : undefined
   if (!mayEdit(actor.role, folderGrant)) {
     throw createError({
-      statusCode: actor.role === 'anonymous' ? 401 : 403,
+      statusCode: roleRefusal(actor),
       statusMessage: 'Owner or editor role required, or an editor grant on the target folder',
     })
   }
@@ -290,7 +290,7 @@ export interface CommentContext {
  */
 export async function resolveCommentContext(event: H3Event, slug: string): Promise<CommentContext> {
   const actor = await getDeckActor(event, slug)
-  if (actor.role === 'anonymous' || actor.id === undefined || !actor.login)
+  if (asksToSignIn(actor) || actor.id === undefined || !actor.login)
     throw createError({ statusCode: 401, statusMessage: 'Authentication required' })
   const grant = await resolveGrant(actor, slug)
   if (!canReadComments(actor.role, grant))
@@ -332,6 +332,21 @@ export function assertCanDeleteCommentMessage(ctx: CommentContext, messageAuthor
     throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
 }
 
+/**
+ * Whether a refusal asks the actor to sign in: a visitor, and an account
+ * without a role in the space on an instance without the space addresses. With
+ * them, such an account is refused as a signed-in actor is, by 404 where a
+ * visitor reads 401: it may hold a role in another space.
+ */
+function asksToSignIn(actor: Actor): boolean {
+  return actor.role === 'anonymous' && (actor.id === undefined || !serverConfig().spaceAddresses)
+}
+
+/** The status of a refusal for want of a role: 401 to sign in, 404 to an account without one, 403 to a member. */
+export function roleRefusal(actor: Actor): number {
+  return asksToSignIn(actor) ? 401 : actor.role === 'anonymous' ? 404 : 403
+}
+
 /** 401 unless a signed-in account makes the request. */
 export async function assertSignedIn(event: H3Event): Promise<Actor & { id: number, login: string }> {
   const actor = await getActor(event)
@@ -345,7 +360,7 @@ export async function assertPrivileged(event: H3Event): Promise<Actor> {
   const actor = await getActor(event)
   if (!isPrivileged(actor.role)) {
     throw createError({
-      statusCode: actor.role === 'anonymous' ? 401 : 403,
+      statusCode: roleRefusal(actor),
       statusMessage: 'Owner or editor role required',
     })
   }
@@ -362,7 +377,7 @@ export async function assertOwner(event: H3Event): Promise<Actor> {
   const actor = await getActor(event)
   if (actor.role !== 'owner') {
     throw createError({
-      statusCode: actor.role === 'anonymous' ? 401 : 403,
+      statusCode: roleRefusal(actor),
       statusMessage: 'Owner role required',
     })
   }

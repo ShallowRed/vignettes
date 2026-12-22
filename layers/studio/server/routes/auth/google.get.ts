@@ -12,7 +12,7 @@ import { openUserSession } from '../../utils/actor'
 import { serverConfig } from '../../utils/config'
 import { afterLoginPath } from '../../utils/deck-origin'
 import { securityLog } from '../../utils/security-log'
-import { joinCurrentSpace, useAccountStore } from '../../utils/users'
+import { joinAtLogin, useAccountStore } from '../../utils/users'
 
 export default defineOAuthGoogleEventHandler({
   config: {},
@@ -28,7 +28,7 @@ export default defineOAuthGoogleEventHandler({
     // the first account of the instance, or a pre-provisioned invited account,
     // goes to a verified email only.
     const owns = verified && account.first && roles.owner.length === 0
-    const role = await joinCurrentSpace(account, owns ? 'owner' : verified ? resolveRole(login, roles) : 'viewer')
+    const role = await joinAtLogin(account, owns ? 'owner' : verified ? resolveRole(login, roles) : 'viewer')
     const id = account.id
 
     await openUserSession(event, { id, login, name: user.name, avatar: user.picture, role })

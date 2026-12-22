@@ -69,7 +69,7 @@ const SPACE_CONTEXT = [
   ...['node:async_hooks', 'async_hooks'].map(name => ({ name, importNames: ['AsyncLocalStorage'], message: SPACE_MESSAGE })),
   ...['nitropack/runtime', '#imports'].map(name => ({ name, importNames: ['useEvent'], message: SPACE_MESSAGE })),
 ]
-const WITH_SPACE_HOME = ['utils/db.ts', 'middleware/00.space.ts', 'plugins/migrations.ts', 'plugins/recette-dataset.ts', 'utils/collab.ts', 'routes/collab.ts'].map(file => `layers/studio/server/${file}`)
+const WITH_SPACE_HOME = ['utils/db.ts', 'middleware/00.space.ts', 'plugins/migrations.ts', 'plugins/recette-dataset.ts', 'utils/collab.ts', 'routes/collab.ts', 'utils/users.ts'].map(file => `layers/studio/server/${file}`)
 const WITH_SPACE_MESSAGE = `withSpace() of layers/studio/server/utils/space.ts opens a space outside a request, in ${WITH_SPACE_HOME.join(', ')}; server/db/ and the scripts open one through Database.inSpace().`
 const WITH_SPACE = { group: ['**/utils/space', '**/utils/space.ts', './space', './space.ts'], importNames: ['withSpace'], message: WITH_SPACE_MESSAGE }
 const WITH_SPACE_IMPORTS = { name: '#imports', importNames: ['withSpace'], message: WITH_SPACE_MESSAGE }
@@ -185,6 +185,27 @@ const REQUEST_HOST = [
 // One Yjs lineage per draft: the server writes a draft through collab.ts, whose
 // store merges each write into the stored draft and refuses another lineage.
 const DRAFT_STORE_MESSAGE = 'Write a draft through useDraftStore() or writeDraftText() of server/utils/collab.ts, which keep its Yjs lineage.'
+// The name of the space in the address of a request: plugins/space-path.ts writes it.
+const SPACE_SLUG_READERS = [SPACE_HOME, 'layers/studio/server/plugins/space-path.ts']
+const SPACE_SLUG = { selector: 'Identifier[name="spaceSlug"]', message: 'The name of the space in the address of a request is read in server/utils/space.ts: use spaceOfRequest(), or the current space.' }
+// An address that leaves the router of the page names the space of the page: a
+// Nuxt UI link leaves it with `external` and with a `target`. The login page
+// opens the routes of the instance, and AccountMenu.vue the links of its settings.
+const SPACE_ADDRESS_HOME = 'layers/studio/src/composables/useSpaceAddress.ts'
+const SPACE_ADDRESS_MESSAGE = 'An address that leaves the router names the space: write it with useSpaceAddress() of layers/studio/src/composables/.'
+const SPACE_ADDRESS = [
+  { selector: 'Identifier[name="loginHref"]', message: SPACE_ADDRESS_MESSAGE },
+  ...['callee.object.name', 'callee.object.property.name'].map(owner => ({ selector: `CallExpression[callee.property.name=/^(?:assign|replace)$/][${owner}="location"] > .arguments:not(CallExpression[callee.name="pageAddress"])`, message: SPACE_ADDRESS_MESSAGE })),
+  ...['left.name', 'left.property.name', 'left.object.name', 'left.object.property.name'].map(owner => ({ selector: `AssignmentExpression[${owner}="location"]`, message: SPACE_ADDRESS_MESSAGE })),
+  { selector: 'CallExpression[callee.object.name="window"][callee.property.name="open"] > .arguments:first-child:not(CallExpression[callee.name="pageAddress"])', message: SPACE_ADDRESS_MESSAGE },
+  { selector: 'CallExpression[callee.name="navigateTo"] > .arguments:not(CallExpression[callee.name="pageAddress"]) ~ ObjectExpression:has(> Property[key.name="external"])', message: SPACE_ADDRESS_MESSAGE },
+  { selector: 'ObjectExpression:has(> Property[key.name="external"], > Property[key.name="target"][value.value="_blank"]) > Property[key.name="to"] > .value:not(CallExpression[callee.name="pageAddress"])', message: SPACE_ADDRESS_MESSAGE },
+]
+const LEAVES_ROUTER = 'VStartTag:has(> VAttribute[key.name=/^(?:external|target)$/], > VAttribute[key.argument.name=/^(?:external|target)$/])'
+const EXTERNAL_LINKS = [
+  { selector: `${LEAVES_ROUTER} > VAttribute[key.argument.name="to"] > VExpressionContainer > .expression:not(CallExpression[callee.name="pageAddress"])`, message: SPACE_ADDRESS_MESSAGE },
+  { selector: `${LEAVES_ROUTER} > VAttribute[key.name="to"][value.value=/^\\u002F/]`, message: SPACE_ADDRESS_MESSAGE },
+]
 const DRAFT_STORE = [
   { selector: 'MemberExpression[property.name="drafts"][object.type="CallExpression"][object.callee.name="useStores"]', message: DRAFT_STORE_MESSAGE },
   { selector: 'VariableDeclarator[init.callee.name="useStores"] > ObjectPattern > Property[key.name="drafts"]', message: DRAFT_STORE_MESSAGE },
@@ -406,12 +427,32 @@ export default antfu({
   files: ['layers/studio/server/**'],
   ignores: ['layers/studio/server/utils/deck-origin.ts', 'layers/studio/server/utils/collab.ts'],
   rules: {
+    'no-restricted-syntax': ['error', ...REQUEST_HOST, ...DRAFT_STORE, SPACE_SLUG],
+  },
+}, {
+  files: ['layers/studio/server/utils/deck-origin.ts'],
+  rules: { 'no-restricted-syntax': ['error', ...ANTFU_RESTRICTED_SYNTAX, ...DRAFT_STORE, SPACE_SLUG] },
+}, {
+  files: SPACE_SLUG_READERS,
+  rules: {
     'no-restricted-syntax': ['error', ...REQUEST_HOST, ...DRAFT_STORE],
+  },
+}, {
+  files: ['layers/studio/src/**'],
+  ignores: [SPACE_ADDRESS_HOME, 'layers/studio/src/components/AccountMenu.vue'],
+  rules: {
+    'no-restricted-syntax': ['error', ...ANTFU_RESTRICTED_SYNTAX, ...SPACE_ADDRESS],
+  },
+}, {
+  files: ['layers/studio/src/**/*.vue'],
+  ignores: ['layers/studio/src/pages/login.vue'],
+  rules: {
+    'vue/no-restricted-syntax': ['error', 'DebuggerStatement', 'LabeledStatement', 'WithStatement', ...EXTERNAL_LINKS],
   },
 }, {
   files: ['layers/studio/server/utils/collab.ts'],
   rules: {
-    'no-restricted-syntax': ['error', ...REQUEST_HOST],
+    'no-restricted-syntax': ['error', ...REQUEST_HOST, SPACE_SLUG],
   },
 }, {
   files: ['packages/core/src/**'],

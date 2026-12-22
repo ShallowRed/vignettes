@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 
 /**
  * The routes of the server, including its modules', as `METHOD /pattern`, read
@@ -11,6 +11,13 @@ export function nitroRoutes(): string[] {
     [...block!.matchAll(/^ {6}'([a-z]+)'/gm)]
       .flatMap(([, method]) => method === 'default' ? ['get', 'post'] : [method!])
       .map(method => `${method.toUpperCase()} ${route}`))
+}
+
+/** The pages of the studio, as `GET /pattern`. */
+export function pageRoutes(dir = new URL('../../../layers/studio/src/pages/', import.meta.url), prefix = ''): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory()
+    ? pageRoutes(new URL(`${entry.name}/`, dir), `${prefix}/${entry.name}`)
+    : [`GET ${entry.name === 'index.vue' ? prefix || '/' : `${prefix}/${entry.name.replace(/\.vue$/, '')}`}`])
 }
 
 /** A path the pattern of a route or a page answers. */

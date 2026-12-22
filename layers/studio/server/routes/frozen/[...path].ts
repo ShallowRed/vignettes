@@ -1,6 +1,5 @@
 import { Buffer } from 'node:buffer'
 import { extname } from 'node:path'
-import { FIRST_SPACE } from '#shared/spaces'
 import { contentTypeOf } from '#shared/storage/content-types'
 import { PUBLICATION_MARK } from '#shared/storage/static-s3'
 import { isDeckSlug } from '@vignettes/core/deck'
@@ -11,7 +10,7 @@ import { withStaticBase } from '../../utils/frozen-page'
 import { withPreviewImage } from '../../utils/frozen-preview'
 import { requestPathSegments } from '../../utils/request-path'
 import { deckOfBundleName } from '../../utils/sources'
-import { currentSpace } from '../../utils/space'
+import { inFirstSpace } from '../../utils/space'
 
 /**
  * Frozen-bundle static server. `/frozen/<name>/<...>` resolves the name to its
@@ -38,7 +37,7 @@ function normaliseAssetPath(parts: string[]): string[] {
 export default defineEventHandler(async (event) => {
   const [name, ...rest] = requestPathSegments(event) as [string, ...string[]]
   // The bundles are those of the first space (`freezeDeck`).
-  const deck = currentSpace() === FIRST_SPACE && isDeckSlug(name) ? await deckOfBundleName(name) : null
+  const deck = inFirstSpace() && isDeckSlug(name) ? await deckOfBundleName(name) : null
   // The bundle read is the one of the deck the gate decides on, whatever name the URL gives.
   const bundle = deck ? deck.frozenBundle ?? deck.slug : null
   const gate = deck && bundle && isDeckSlug(bundle) ? await gateOptionsOf(deck.slug) : null

@@ -1,0 +1,129 @@
+import type { Page } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
+import { readdirSync } from 'node:fs'
+import { sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expect, test } from '@playwright/test'
+import { routeOwner } from '../../layers/studio/shared/origins/routes.ts'
+import { deckOriginOf, splitSpacePath } from '../../layers/studio/shared/origins/space-address.ts'
+import { dragFile } from './fixtures/file-drag.ts'
+import { SERVERS, signInAsOwner, SPACES } from './fixtures/servers.ts'
+
+// The second space of the server with the space addresses, which its owner
+// reaches at the addresses of that space alone.
+const SPACE = `${SPACES.studio}/${SPACES.second}`
+const DECK_ORIGIN = deckOriginOf(SPACES.second, SPACES.decks)
+
+// The files of the build, which keep an address without a space.
+const PUBLIC = fileURLToPath(new URL('../../.output/public/', import.meta.url))
+const BUILD_FILES = new Set(readdirSync(PUBLIC, { recursive: true, encoding: 'utf8' }).map(file => `/${file.split(sep).join('/')}`))
+
+// Each request of a page to a route of a space on the studio names the second
+// space, and none goes to the deck origin without a space.
+let unnamed: string[] = []
+
+test.beforeEach(({ context }) => {
+  unnamed = []
+  context.on('request', (request) => {
+    const { host, pathname } = new URL(request.url())
+    const outside = (host === SERVERS.spaces.host && splitSpacePath(pathname).space !== SPACES.second) || host === SERVERS.spaces.decksHost
+    if (outside && routeOwner(pathname) === 'space' && !BUILD_FILES.has(pathname))
+      unnamed.push(`${request.method()} ${request.url()}`)
+  })
+})
+
+test.afterEach(() => {
+  expect(unnamed).toEqual([])
+})
+
+/** Creates a deck in the second space as its owner, outside the page, and publishes it when asked. */
+async function createDeck(page: Page, title: string, { publish = false } = {}): Promise<string> {
+  const slug = `equipe-${randomBytes(3).toString('hex')}`
+  const raw = `---\ntitle: ${title}\n---\n\n# ${title}\n\n---\n\n## Image\n\nTexte.\n`
+  const write = { headers: { origin: SPACES.studio } }
+  expect((await page.request.post(`${SPACE}/api/presentations`, { ...write, data: { slug, raw } })).ok()).toBe(true)
+  if (publish)
+    expect((await page.request.post(`${SPACE}/api/presentations/${slug}/publish`, { ...write, data: {} })).ok()).toBe(true)
+  return slug
+}
+
+test('a person who signs in from a private deck of the second space comes back to it there', async ({ page }) => {
+  await signInAsOwner(page, SPACES.studio)
+  const title = `Privé ${randomBytes(3).toString('hex')}`
+  const slug = await createDeck(page, title, { publish: true })
+  await page.context().clearCookies()
+
+  await page.goto(`${DECK_ORIGIN}/slides/${slug}`)
+  await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click()
+  await expect(page).toHaveURL(url => url.origin === SPACES.studio && url.pathname === '/login' && url.searchParams.get('redirect')?.startsWith(`/${SPACES.second}/slides/${slug}`) === true)
+  // The return address of the OAuth sign-in, which the callback of the provider reads.
+  await expect.poll(async () => decodeURIComponent((await page.context().cookies(SPACES.studio)).find(cookie => cookie.name === 'auth_redirect')?.value ?? '')).toMatch(new RegExp(`^/${SPACES.second}/slides/${slug}`))
+
+  // The provider is out of reach: the test seals the session its callback would open.
+  await signInAsOwner(page, SPACES.studio)
+  await page.reload()
+  await page.getByRole('link', { name: 'Open the presentation' }).click()
+  await expect(page).toHaveURL(url => url.origin === DECK_ORIGIN && url.pathname === `/slides/${slug}`)
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  await expect(page.locator('.reveal h1')).toHaveText(title)
+})
+
+test('the owner edits a deck of the second space, with an image and a background, publishes it and reads it on the origin of the space', async ({ page }) => {
+  await signInAsOwner(page, SPACES.studio)
+  const title = `Équipe ${randomBytes(3).toString('hex')}`
+  const slug = await createDeck(page, title)
+
+  // The catalog of the second space shows its deck, and none of the first space.
+  await page.goto(`${SPACE}/`)
+  await page.getByRole('link', { name: 'No folder', exact: true }).locator('span').click()
+  await expect(page).toHaveURL(`${SPACE}/projects/divers`)
+  const link = page.locator(`a[href="/${SPACES.second}/edit/${slug}"]`).first()
+  await expect(link).toBeVisible()
+  await expect(page.locator('a[href*="/edit/composants"]')).toHaveCount(0)
+
+  const socket = page.waitForEvent('websocket')
+  await link.click()
+  await expect(page).toHaveURL(`${SPACE}/edit/${slug}`)
+  const collab = new URL((await socket).url())
+  expect([collab.pathname, collab.searchParams.get('deck'), collab.searchParams.get('space')]).toEqual(['/collab', slug, SPACES.second])
+  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+
+  // A text typed in the shared draft reaches the draft of the second space.
+  const mark = randomBytes(3).toString('hex')
+  await page.locator('.cm-line', { hasText: `# ${title}` }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(` ${mark}`)
+  await expect.poll(async () => (await (await page.request.get(`${SPACE}/api/presentations/${slug}?draft`)).json()).content).toContain(`# ${title} ${mark}`)
+
+  // An image dropped on the slide goes to the media of the space, and the preview reads it there.
+  const image = fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url))
+  await page.locator('.cm-line', { hasText: '## Image' }).click()
+  const loaded = page.waitForResponse(response => response.url().startsWith(`${SPACE}/media/`))
+  await (await dragFile(page, page.getByRole('group', { name: 'Slide' }), image)).drop()
+  await expect(page.locator('.cm-content')).toContainText('::Image{src="/media/')
+  const media = (await page.locator('.cm-content').textContent())!.match(/\/media\/[\w.-]+/)![0]
+  expect([(await loaded).url(), (await loaded).status()]).toEqual([`${SPACE}${media}`, 200])
+  await expect(page.locator(`.reveal img[src="/${SPACES.second}${media}"]`).first()).toBeAttached()
+
+  // The same image as the background of the slide.
+  await page.locator('.cm-line', { hasText: '## Image' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type(`:slide-background{image="${media}"}`)
+  await page.keyboard.press('Escape')
+  await expect(page.locator(`.reveal section[data-background-image="/${SPACES.second}${media}"]`)).toHaveCount(1)
+
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
+
+  // The deck page, asked of the studio, opens on the origin of the space, where
+  // its files keep the address of the text.
+  const read = page.waitForResponse(response => response.url() === `${DECK_ORIGIN}${media}`)
+  await page.goto(`${SPACE}/slides/${slug}`)
+  await expect(page).toHaveURL(url => url.origin === DECK_ORIGIN && url.pathname === `/slides/${slug}`)
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  await expect(page.locator('.reveal h1')).toHaveText(`${title} ${mark}`)
+  await expect(page.locator(`.reveal img[src="${media}"]`).first()).toBeAttached()
+  await expect(page.locator(`.reveal section[data-background-image="${media}"]`)).toHaveCount(1)
+  expect((await read).status()).toBe(200)
+})

@@ -1,7 +1,11 @@
 import type { H3Event } from 'h3'
+import type { Space } from '../db/ports'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { isSpaceName } from '#shared/origins/space-address'
 import { FIRST_SPACE } from '#shared/spaces'
-import { databaseReady, servedSpace } from './db'
+import { serverConfig } from './config'
+import { databaseReady, servedSpace, useInstanceStores } from './db'
+import { deckSpaceName } from './deck-origin'
 
 /**
  * The current space: the space of the request, of the script or of the task
@@ -50,10 +54,67 @@ export function currentSpace(): number {
 }
 
 /**
- * The space a request reaches, for the middleware and for the collab socket,
- * whose upgrade skips the middlewares. The database serves a single space.
+ * Whether the current space is the first one, which keeps what the instance has
+ * once, under names without a space: the frozen bundles, the files of
+ * `/images`, the content token, the acceptance kit and the published themes.
  */
-export async function spaceOfRequest(_request: { headers: Headers }): Promise<number> {
+export function inFirstSpace(): boolean {
+  return currentSpace() === FIRST_SPACE
+}
+
+/** 404 outside the first space, for a route of what the instance has once. */
+export function assertFirstSpace(): void {
+  if (!inFirstSpace())
+    throw createError({ statusCode: 404, statusMessage: 'Not found' })
+}
+
+/** The space that has, or has had, this name. */
+async function spaceNamed(name: string): Promise<Space | null> {
+  return isSpaceName(name) ? await useInstanceStores().spaces.byName(name) : null
+}
+
+/** The space a request reaches, and when its address names it, its current name and the name the address writes. */
+export interface RequestSpace {
+  id: number
+  name: string | null
+  written: string | null
+}
+
+/**
+ * The space the address of a request names: the first segment on the studio,
+ * which `plugins/space-path.ts` takes out of the path, or the subdomain of the
+ * deck origin. An address without a name reaches the first space, and a name
+ * that no space has had is a 404.
+ */
+export async function spaceOfRequest(event: H3Event): Promise<RequestSpace> {
   await databaseReady()
-  return servedSpace()
+  const name = deckSpaceName(event) ?? event.context.spaceSlug as string | undefined
+  if (name === undefined)
+    return { id: servedSpace(), name: null, written: null }
+  const space = await spaceNamed(name)
+  if (!space)
+    throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  return { id: space.id, name: space.slug, written: name }
+}
+
+/** The current name of the first space, where an address without a name leads. */
+export async function firstSpaceName(): Promise<string> {
+  const spaces = await useInstanceStores().spaces.list()
+  return spaces.find(space => space.id === FIRST_SPACE)!.slug
+}
+
+/**
+ * The space of a collab socket, whose upgrade skips the plugins and the
+ * middlewares of a request: its query names it (`?space=`). Without a name, the
+ * first space; a name that no space has had refuses the upgrade.
+ */
+export async function spaceOfUpgrade(request: Pick<Request, 'url'>): Promise<number> {
+  await databaseReady()
+  const name = serverConfig().spaceAddresses ? new URL(request.url).searchParams.get('space') : null
+  if (name === null)
+    return servedSpace()
+  const space = await spaceNamed(name)
+  if (!space)
+    throw new Response('Not found', { status: 404 })
+  return space.id
 }

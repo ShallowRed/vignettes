@@ -6,7 +6,7 @@ import { databaseReady } from '../utils/db'
 import { sideOfOrigin, upgradeOrigin } from '../utils/deck-origin'
 import { crossOriginRefusal } from '../utils/same-origin'
 import { useDeckMeta } from '../utils/sources'
-import { spaceOfRequest, withSpace } from '../utils/space'
+import { spaceOfUpgrade, withSpace } from '../utils/space'
 
 type CollabConnection = ReturnType<ReturnType<typeof useCollabServer>['handleConnection']>
 
@@ -61,11 +61,11 @@ function toWebSocketLike(peer: Peer) {
 }
 
 /**
- * Real-time collaboration endpoint (`/collab?deck=<slug>`). The session cookie
+ * Real-time collaboration endpoint (`/collab?deck=<slug>&space=<name>`). The session cookie
  * rides the same-origin upgrade request, so auth happens here — Hocuspocus
  * receives only already-authorized connections.
  *
- * The deck travels in the query because the upgrade must decide BEFORE the
+ * The deck travels in the query, with the name of its space, because the upgrade must decide BEFORE the
  * Hocuspocus handshake reveals the document name. Authorization mirrors the HTTP
  * edit rule: a privileged role, or an `editor` grant on THIS deck — so a deck can
  * be shared with an outside collaborator without making them a global editor.
@@ -86,7 +86,7 @@ export default defineWebSocketHandler({
     if (!isDeckSlug(deck))
       throw new Response('A ?deck=<slug> parameter is required', { status: 400 })
 
-    await withSpace(await spaceOfRequest(request), async () => {
+    await withSpace(await spaceOfUpgrade(request), async () => {
       const actor = await getActorFromRequest(request)
       // One answer for every refusal, a deck that does not exist included, so the
       // upgrade tells nothing about a slug. The editor page has already shown the
@@ -108,7 +108,7 @@ export default defineWebSocketHandler({
     // The deck the upgrade authorized, its space and who edits become the
     // connection context that every Hocuspocus hook sees (`CollabContext`).
     const deck = new URL(peer.request.url).searchParams.get('deck') ?? ''
-    const opened = spaceOfRequest(peer.request).then(space => withSpace(space, async () => {
+    const opened = spaceOfUpgrade(peer.request).then(space => withSpace(space, async () => {
       const actor = await getActorFromRequest(peer.request)
       // Hocuspocus reads the url and the headers of the request it is handed, and
       // the upgrade request carries both under a narrower type.
