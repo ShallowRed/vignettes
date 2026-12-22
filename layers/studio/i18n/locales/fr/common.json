@@ -14,7 +14,8 @@
       "newFolder": "Nouveau dossier",
       "newSubfolder": "Nouveau sous-dossier",
       "backToDecks": "Retour aux présentations",
-      "fillFromTitle": "Remplir depuis le titre"
+      "fillFromTitle": "Remplir depuis le titre",
+      "copy": "Copier"
     },
     "fields": {
       "title": "Titre",

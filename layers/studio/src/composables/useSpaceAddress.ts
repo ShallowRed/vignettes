@@ -32,10 +32,11 @@ export function useSpaceAddress() {
 
   /**
    * The link to a page of the space. From a page of the instance, whose router
-   * has no space in its base, the browser loads the page.
+   * has no space in its base, the browser loads the page: in the last space of
+   * the account, or in the space `name`.
    */
-  function spaceLink(path: string): { to: string, external?: true } {
-    return !space.value && linkedSpace.value ? { to: spacePath(linkedSpace.value, path), external: true } : { to: path }
+  function spaceLink(path: string, name = linkedSpace.value): { to: string, external?: true } {
+    return !space.value && name ? { to: spacePath(name, path), external: true } : { to: path }
   }
 
   /** Opens the home page of another space: the browser loads it, since the base of the router changes. */
@@ -49,6 +50,14 @@ export function useSpaceAddress() {
    */
   function loginAddress(path: string): string {
     return loginHref(studioAddress(path))
+  }
+
+  /**
+   * The login page as a link of the header or of the home page opens it: back to
+   * `path` in a space, and to the home page after a login anywhere else.
+   */
+  function signInAddress(path: string): string {
+    return space.value ? loginAddress(path) : '/login'
   }
 
   /** The path of the socket of a shared draft, whose upgrade reads the space in the query. */
@@ -66,5 +75,5 @@ export function useSpaceAddress() {
     return routeOwner(src) === 'space' ? studioAddress(src) : src
   }
 
-  return { space, pageAddress, spaceLink, openSpace, loginAddress, collabAddress, deckFileAddress }
+  return { space, pageAddress, spaceLink, openSpace, loginAddress, signInAddress, collabAddress, deckFileAddress }
 }

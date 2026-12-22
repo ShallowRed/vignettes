@@ -73,7 +73,11 @@ export async function openEditor(page: Page, path: string) {
  * the test seals the session cookie a sign-in of that account would set.
  */
 export async function signInAsOwner(page: Page, baseUrl = `http://${SERVERS.first.host}`) {
-  const { id, login } = CLI_ACCOUNTS.owner
+  await signInAs(page, CLI_ACCOUNTS.owner, baseUrl)
+}
+
+/** Opens a studio as an account of its database. */
+export async function signInAs(page: Page, { id, login }: { id: number, login: string }, baseUrl: string) {
   const session = { id: randomUUID(), createdAt: Date.now(), data: { user: { id, login }, activeAt: Date.now() } }
   const event = { context: { sessions: { 'nuxt-session': session } } } as unknown as Parameters<typeof sealSession>[0]
   const sealed = await sealSession(event, { name: 'nuxt-session', password: SESSION_PASSWORD })

@@ -1,5 +1,6 @@
 import type { AppSession } from '#shared/access'
 import type { InstanceStores, SpaceStores } from '../../layers/studio/server/db/ports'
+import { outsideSpaces } from '#shared/access'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { currentSpace } from '../../layers/studio/server/utils/space'
 import { ADAPTERS, useAdapter } from './helpers/adapters'
@@ -88,10 +89,17 @@ describe('the address of the studio', () => {
     ['the space of the lowest id without a cookie', eve, undefined, '/equipe/'],
     ['the space of the lowest id when the member left the last one', eve, ATELIER, '/equipe/'],
     ['the space of the lowest id for a cookie that names no space', eve, 'x', '/equipe/'],
-    ['the first space for an account without a space', nob, CLUB, '/atelier/'],
-    ['the first space for a visitor', anon, CLUB, '/atelier/'],
   ])('leads to %s', async (_, visitor, last, target) => {
     expect((await open(visitor, '/', { last })).redirect).toBe(target)
+  })
+
+  it('renders its page outside the spaces for a visitor and for an account without a space', async () => {
+    for (const visitor of [anon, nob]) {
+      const { redirect, session } = await open(visitor, '/', { last: CLUB })
+      expect(redirect).toBeUndefined()
+      expect(outsideSpaces(session)).toBe(true)
+      expect(outsideSpaces((await open(visitor, '/', { named: 'club' })).session)).toBe(false)
+    }
   })
 
   it('leads to the last space with the query of the address', async () => {
@@ -133,5 +141,6 @@ describe('without the space addresses', () => {
     await db.inSpace(ATELIER).members.setRole(5, 'editor')
     for (const path of ['/', '/tokens', '/api/auth/session'])
       await expect(open(eve, path, { last: CLUB })).resolves.toEqual({ redirect: undefined, kept: undefined, session: { user: { id: 5, login: 'eve' }, loggedIn: true, role: 'editor' } })
+    expect(outsideSpaces((await open(anon, '/')).session)).toBe(false)
   })
 })

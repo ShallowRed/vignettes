@@ -312,6 +312,14 @@ export function helpAddress(helpUrl: string, lang: string): string {
 }
 
 /**
+ * The home page of the site that holds the documentation at `/docs`, which
+ * presents Vignettes; undefined for a help address of another form.
+ */
+export function presentationAddress(helpUrl: string, lang: string): string | undefined {
+  return /^(.+)\/docs\/?$/.exec(helpAddress(helpUrl, lang))?.[1]
+}
+
+/**
  * The address of a documentation section: a path of the documentation site
  * under `helpUrl`, the help address of the instance, or a full address. An
  * instance without a help address shows no link to a path.

@@ -14,7 +14,8 @@
       "newFolder": "New folder",
       "newSubfolder": "New subfolder",
       "backToDecks": "Back to presentations",
-      "fillFromTitle": "Fill from the title"
+      "fillFromTitle": "Fill from the title",
+      "copy": "Copy"
     },
     "fields": {
       "title": "Title",

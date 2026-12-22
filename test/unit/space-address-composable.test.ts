@@ -27,6 +27,13 @@ describe('the addresses of a page of a space', () => {
     expect(useSpaceAddress().loginAddress('/slides/talk#/2/0')).toBe(`/login?redirect=${encodeURIComponent('/atelier/slides/talk#/2/0')}`)
   })
 
+  it('signs in from the header back to the page of a space, and to the home page elsewhere', () => {
+    expect(useSpaceAddress().signInAddress('/projects/divers')).toBe(`/login?redirect=${encodeURIComponent('/atelier/projects/divers')}`)
+    // A page of the instance, and any page without the space addresses.
+    space = null
+    expect(useSpaceAddress().signInAddress('/projects/divers')).toBe('/login')
+  })
+
   it('names the space of a shared draft in the query of its socket', () => {
     expect(useSpaceAddress().collabAddress('talk')).toBe('/collab?deck=talk&space=atelier')
   })
@@ -46,6 +53,7 @@ describe('the addresses of a page of a space', () => {
     expect(useSpaceAddress().spaceLink('/users')).toEqual({ to: '/users' })
     space = null
     expect(useSpaceAddress().spaceLink('/users')).toEqual({ to: '/atelier/users', external: true })
+    expect(useSpaceAddress().spaceLink('/', 'club')).toEqual({ to: '/club/', external: true })
     expect(useSpaceAddress().loginAddress('/tokens')).toBe('/login?redirect=%2Ftokens')
   })
 

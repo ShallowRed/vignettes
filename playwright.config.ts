@@ -55,7 +55,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: ['site/**', 'origins.e2e.ts', 'telemetry.e2e.ts', 'cli.e2e.ts', 'editor.e2e.ts', 'heavy-deck.e2e.ts', 'spaces.e2e.ts'] },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: ['site/**', 'origins.e2e.ts', 'telemetry.e2e.ts', 'cli.e2e.ts', 'editor.e2e.ts', 'heavy-deck.e2e.ts', 'spaces.e2e.ts', 'tokens.e2e.ts'] },
   ],
   webServer: [
     server(SERVERS.first, {
@@ -79,6 +79,7 @@ export default defineConfig({
       NUXT_SPACE_ADDRESSES: '1',
       NUXT_STUDIO_URL: SPACES.studio,
       NUXT_PUBLIC_DECKS_URL: SPACES.decks,
+      NUXT_PUBLIC_PRIVACY_CONTACT: 'contact@example.org',
     }, [
       // `default`, the name the migration gives, is reserved: the server refuses to start under it.
       `node scripts/space-rename.ts default ${SPACES.first} --title=Atelier`,

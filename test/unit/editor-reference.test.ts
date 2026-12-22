@@ -7,7 +7,7 @@ import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, describe, expect, it } from 'vitest'
-import { annotationEntries, componentEntries, directiveEntry, DOCS_SECTIONS, docsAddress, frontmatterKeyDescription, frontmatterKeys, groupedEntries, helpAddress, SKETCH_FRAME, SLIDE_TEMPLATES } from '../../packages/editor/src/config/editor-reference'
+import { annotationEntries, componentEntries, directiveEntry, DOCS_SECTIONS, docsAddress, frontmatterKeyDescription, frontmatterKeys, groupedEntries, helpAddress, presentationAddress, SKETCH_FRAME, SLIDE_TEMPLATES } from '../../packages/editor/src/config/editor-reference'
 import { slideTemplateFor } from '../../packages/editor/src/utils/editor-commands'
 import { locales } from '../../site/locales.ts'
 import { anchors, documentationFiles, pageSource } from './helpers/documentation.ts'
@@ -96,6 +96,13 @@ describe('docsAddress', () => {
     expect(docsAddress('/', 'https://vignettes.io/{lang}/docs', 'fr')).toBe('https://vignettes.io/fr/docs/')
     expect(helpAddress('https://vignettes.io/{lang}/docs', 'en')).toBe('https://vignettes.io/en/docs')
     expect(helpAddress('https://vignettes.io/docs', 'en')).toBe('https://vignettes.io/docs')
+  })
+
+  it('give the home page of the documentation site, and none for a help address of another form', () => {
+    expect(presentationAddress('https://vignettes.io/{lang}/docs', 'en')).toBe('https://vignettes.io/en')
+    expect(presentationAddress('https://vignettes.io/fr/docs/', 'en')).toBe('https://vignettes.io/fr')
+    for (const address of ['', 'https://aide.example.org/vignettes'])
+      expect(presentationAddress(address, 'fr'), address).toBeUndefined()
   })
 
   it('keeps a full address, and gives none for a path when the instance has no help address', () => {

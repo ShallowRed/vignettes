@@ -87,7 +87,7 @@ async function redirectInSpaces(event: H3Event) {
     return
   }
   if (new URL(requestOrigin(event)).host !== new URL(studio).host) {
-    // A health check reads the page it asks for.
+    // A health check is led to no other host and to no space.
     if (LOOPBACK.has(hostname))
       return
     if (!read)
@@ -101,15 +101,21 @@ async function redirectInSpaces(event: H3Event) {
   }
   if (page === 'instance' && written)
     return sendRedirect(event, path, 302)
-  if (page === 'space' && !current)
-    return sendRedirect(event, spacePath(name ?? await (pathnameOf(path) === '/' ? homeSpaceName(event) : firstSpaceName()), path), 302)
+  if (page === 'space' && !current) {
+    const target = name ?? await (pathnameOf(path) === '/' ? lastSpaceName(event) : firstSpaceName())
+    if (target)
+      return sendRedirect(event, spacePath(target, path), 302)
+  }
 }
 
-/** The name of the space the home page of the studio leads to. */
-async function homeSpaceName(event: H3Event): Promise<string> {
+/**
+ * The name of the space the home page of the studio leads to; undefined for a
+ * visitor and for an account without a space, whom `src/pages/index.vue` answers.
+ */
+async function lastSpaceName(event: H3Event): Promise<string | undefined> {
   const { id } = await getActor(event)
   const last = id ? lastSpaceOf(event, await useAccountStore().spaces(id)) : undefined
-  return last?.slug ?? await firstSpaceName()
+  return last?.slug
 }
 
 /**

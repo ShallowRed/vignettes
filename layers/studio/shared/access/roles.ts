@@ -53,3 +53,8 @@ export interface AppSession {
   /** The spaces the account is a member of, by id; absent without the space addresses. */
   spaces?: AccountSpace[]
 }
+
+/** Whether a page belongs to no space and its account to none, on an instance with the space addresses. */
+export function outsideSpaces(session: AppSession | null): boolean {
+  return session?.spaces?.length === 0 && !session.space
+}
