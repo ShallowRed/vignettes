@@ -1,8 +1,8 @@
 import type { CommandRun } from '../usage.ts'
 import { PROJECTS } from '../api.ts'
-import { CliError, noFolderMessage } from '../messages.ts'
+import { noFolderMessage } from '../messages.ts'
 import { callInstance } from '../remote.ts'
-import { resolveTarget } from '../target.ts'
+import { openSpace } from '../space.ts'
 
 /** A folder in the `--json` document of `folders`. */
 export interface ListedFolder {
@@ -16,21 +16,19 @@ export interface ListedFolder {
   grant: string | null
   /** The account may create a deck in the folder; null on an instance that does not say so. */
   canCreateDeck: boolean | null
-  /** The folder is the default folder of the instance on this machine. */
+  /** The folder is the default folder of the space on this machine. */
   default: boolean
 }
 
 /** `create`, `read`, or `-` on an instance that does not say whether the account may create a deck in the folder. */
 const createText = ({ canCreateDeck }: ListedFolder) => canCreateDeck === null ? '-' : canCreateDeck ? 'create' : 'read'
 
-/** Lists the folders the account of the token sees on the instance, in the order of the answer. */
-export const folders: CommandRun = async ({ options, environment, output, keyring, fetch }) => {
-  const { origin, token, storage } = await resolveTarget({ instance: options.instance as string | undefined, environment, keyring })
-  output.setInstance(origin)
-  if (!token)
-    throw new CliError('not-signed-in', origin)
-  const fallback = await storage.defaultFolder(origin)
-  const listed: ListedFolder[] = (await callInstance(PROJECTS, { origin, token, fetch })).map(folder => ({
+/** Lists the folders the account of the token sees in a space, in the order of the answer. */
+export const folders: CommandRun = async (input) => {
+  const { output } = input
+  const { call, key, storage } = await openSpace(input)
+  const fallback = await storage.defaultFolder(key)
+  const listed: ListedFolder[] = (await callInstance(PROJECTS, call)).map(folder => ({
     slug: folder.slug,
     parent: folder.parent ?? null,
     title: folder.title || folder.slug,
@@ -40,6 +38,6 @@ export const folders: CommandRun = async ({ options, environment, output, keyrin
   }))
   output.print(listed.length
     ? listed.map(folder => [folder.slug, createText(folder), folder.title, ...(folder.default ? ['(default)'] : [])].join('  ')).join('\n')
-    : noFolderMessage(origin))
+    : noFolderMessage(call.address))
   output.finish(listed)
 }

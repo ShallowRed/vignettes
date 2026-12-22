@@ -19,9 +19,16 @@ const CurrentTokenSchema = z.object({
   prefix: z.string(),
   scope: z.string(),
   expiresAt: z.string(),
+  space: z.object({ id: z.number(), slug: z.string() }).optional(),
+  spaces: z.array(z.object({ id: z.number(), slug: z.string(), name: z.string(), role: z.string() })).optional(),
 })
 
-/** The account and the token of the request, from `api/tokens/current.get.ts`. */
+/**
+ * The account and the token of the request, from `api/tokens/current.get.ts`,
+ * with the role of the account in the space the address names, else in the first
+ * one. An instance whose addresses name their space gives that `space`, `slug`
+ * being its name, and the `spaces` of the account with its role in each.
+ */
 export type CurrentToken = z.infer<typeof CurrentTokenSchema>
 
 export const CURRENT_TOKEN: Route<CurrentToken> = { method: 'GET', path: '/api/tokens/current', answer: CurrentTokenSchema }

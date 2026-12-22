@@ -1,16 +1,18 @@
 import type { DeckDraftSource } from '#shared/presentations'
 import type { Base } from '@vignettes/core/digest'
+import { FIRST_SPACE } from '#shared/spaces'
 import { archiveImages, deckArchiveEntries, isArchiveProblem, MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, pulledImageNames, writtenArchiveProblem } from '@vignettes/core/deck'
 import { textBase } from '@vignettes/core/digest'
 import { saveFile } from '@vignettes/nuxt/save-file'
 import { catalogApi, deckApi, mediaApi } from '../api'
 import { requestErrorMessage } from '../utils/request-error'
 import { saveTextFile } from '../utils/save-file'
+import { useAppSession } from './useAppSession'
 
 /**
  * The download of a text of a deck (docs/decisions/0034-carry-a-deck-and-its-images-in-one-archive.md):
  * the archive of the deck when the text cites uploaded images, its `.md` file
- * otherwise. The archive names the version of the instance the text comes
+ * otherwise. The archive names the space and the version the text comes
  * from, which `vignettes push` reads as the base of the archive. An image that
  * does not answer keeps its address `/media/<name>` in the text; a deck past
  * the bounds of an archive, or none of whose images answers, gives its `.md`.
@@ -18,6 +20,7 @@ import { saveTextFile } from '../utils/save-file'
 export function useDeckDownload() {
   const { t } = useI18n()
   const toast = useToast()
+  const { space } = useAppSession()
 
   const warn = (title: string) => toast.add({ title, icon: 'i-lucide-triangle-alert', color: 'warning' })
   const tooLarge = (name: string, raw: string) => {
@@ -39,7 +42,9 @@ export function useDeckDownload() {
       return saveTextFile(`${name}.md`, raw, 'text/markdown')
     }
     const { writeDeckArchive } = await import('@vignettes/archive')
-    const entries = deckArchiveEntries({ slug, raw, images, origin: { instance: location.origin, slug, ...await base() } })
+    const spaceId = space.value?.id ?? FIRST_SPACE
+    const origin = { instance: location.origin, ...(spaceId !== FIRST_SPACE && { space: spaceId }), slug, ...await base() }
+    const entries = deckArchiveEntries({ slug, raw, images, origin })
     const archive = writeDeckArchive(entries)
     if (writtenArchiveProblem(entries, archive))
       return tooLarge(name, raw)

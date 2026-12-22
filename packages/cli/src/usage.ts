@@ -28,6 +28,16 @@ const INSTANCE_OPTION = {
   description: 'The origin of the instance, or the name login registered it under; without it, VIGNETTES_INSTANCE, then the default instance.',
 } as const satisfies OptionUsage
 
+/** The options of a command that works in a space of an instance, which `openSpace` reads. */
+const SPACE_OPTIONS = {
+  instance: INSTANCE_OPTION,
+  space: {
+    type: 'string',
+    value: 'name',
+    description: 'The space of the instance, by the name its address holds; needed when the account of the token has several spaces.',
+  },
+} as const satisfies Record<string, OptionUsage>
+
 export const COMMANDS = {
   'check': {
     summary: 'Check decks, as .md files or archives (.zip), for the problems the studio reports, without writing a file.',
@@ -50,31 +60,31 @@ export const COMMANDS = {
     },
   },
   'whoami': {
-    summary: 'Show the instance, the account and the token the command line uses.',
+    summary: 'Show the instance, the account, its spaces and the token the command line uses.',
     options: { instance: INSTANCE_OPTION },
   },
   'list': {
     summary: 'List the decks the account of the token sees in the catalog of the instance.',
-    options: { instance: INSTANCE_OPTION },
+    options: SPACE_OPTIONS,
   },
   'folders': {
-    summary: 'List the folders the account of the token sees on the instance, and the default folder of the instance on this machine.',
-    options: { instance: INSTANCE_OPTION },
+    summary: 'List the folders the account of the token sees on the instance, and the default folder on this machine.',
+    options: SPACE_OPTIONS,
   },
   'create-folder': {
     summary: 'Create a folder on the instance, with an account of a global role and a token of the scope write.',
     operands: { name: 'path', required: 1, multiple: false },
     options: {
       title: { type: 'string', value: 'title', description: 'The title of the folder; the last segment of its path by default.' },
-      instance: INSTANCE_OPTION,
+      ...SPACE_OPTIONS,
     },
   },
   'default-folder': {
-    summary: 'Show, set or remove the default folder of the instance on this machine, where push creates a deck that names no folder.',
+    summary: 'Show, set or remove the default folder of the space on this machine, where push creates a deck that names no folder.',
     operands: { name: 'path', required: 0, multiple: false },
     options: {
-      clear: { type: 'boolean', description: 'Remove the default folder of the instance on this machine.' },
-      instance: INSTANCE_OPTION,
+      clear: { type: 'boolean', description: 'Remove the default folder of the space on this machine.' },
+      ...SPACE_OPTIONS,
     },
   },
   'push': {
@@ -82,10 +92,10 @@ export const COMMANDS = {
     operands: { name: 'file', required: 1, multiple: true },
     options: {
       'slug': { type: 'string', value: 'slug', description: 'The slug of the deck of a single file; the name of the file without .md, or the slug of an archive, by default.' },
-      'folder': { type: 'string', value: 'folder', description: 'The folder of a deck the command creates; the project key of the front matter, then the default folder of the instance, by default.' },
+      'folder': { type: 'string', value: 'folder', description: 'The folder of a deck the command creates; the project key of the front matter, then the default folder of the space, by default.' },
       'dry-run': { type: 'boolean', description: 'Read the instance and show what the command would write, without writing.' },
       'force': { type: 'boolean', description: 'Publish over a draft this command did not send, after a copy of that draft beside the file.' },
-      'instance': INSTANCE_OPTION,
+      ...SPACE_OPTIONS,
     },
   },
   'pull': {
@@ -95,7 +105,7 @@ export const COMMANDS = {
       draft: { type: 'boolean', description: 'Read the draft, the text of an open editor session included; the published version by default.' },
       out: { type: 'string', value: 'folder', description: 'The folder of the files; the current folder by default.' },
       force: { type: 'boolean', description: 'Replace a local file that holds another text, after a copy of it beside itself.' },
-      instance: INSTANCE_OPTION,
+      ...SPACE_OPTIONS,
     },
   },
   'freeze': {
@@ -104,7 +114,7 @@ export const COMMANDS = {
     options: {
       bundle: { type: 'string', value: 'name', description: 'The bundle to serve; the bundle of the deck, then its alias, then its slug, the first that holds its page, by default.' },
       archive: { type: 'boolean', description: 'Archive the deck: frozen, and out of the public catalog.' },
-      instance: INSTANCE_OPTION,
+      ...SPACE_OPTIONS,
     },
   },
   'set': {
@@ -122,26 +132,26 @@ export const COMMANDS = {
       'replaced-by': { type: 'string', value: 'slug', description: 'The slug of the deck that replaces these decks.' },
       'no-replaced-by': { type: 'boolean', description: 'Remove the deck that replaces these decks.' },
       'dry-run': { type: 'boolean', description: 'Run the checks of the instance and show the settings each deck would have, without writing.' },
-      'instance': INSTANCE_OPTION,
+      ...SPACE_OPTIONS,
     },
   },
   'unfreeze': {
     summary: 'Unfreeze a frozen or archived deck, which its editors may edit again, with an account of a global role and a token of the scope write.',
     operands: { name: 'slug', required: 1, multiple: false },
-    options: { instance: INSTANCE_OPTION },
+    options: SPACE_OPTIONS,
   },
   'comments': {
     summary: 'List the comments of a published deck, grouped by slide and frame.',
     operands: { name: 'slug', required: 1, multiple: false },
     options: {
       status: { type: 'string', value: 'open|resolved|all', description: 'Filter threads by status; open by default.' },
-      instance: INSTANCE_OPTION,
+      ...SPACE_OPTIONS,
     },
   },
   'comments reply': {
     summary: 'Post a reply to a comment thread on a published deck, with a token of the scope write.',
     operands: { name: 'slug', required: 3, multiple: false, list: ['slug', 'id', 'message'] },
-    options: { instance: INSTANCE_OPTION },
+    options: SPACE_OPTIONS,
   },
   'comments resolve': {
     summary: 'Resolve or reopen a comment thread on a published deck, optionally posting a reply first, with a token of the scope write.',
@@ -149,7 +159,7 @@ export const COMMANDS = {
     options: {
       reply: { type: 'string', value: 'message', description: 'Post this reply before changing the thread status.' },
       reopen: { type: 'boolean', description: 'Reopen a resolved thread.' },
-      instance: INSTANCE_OPTION,
+      ...SPACE_OPTIONS,
     },
   },
 } as const satisfies Record<string, CommandUsage>

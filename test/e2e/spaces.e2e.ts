@@ -1,9 +1,12 @@
 import type { Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { readdirSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { readDeckArchive } from '@vignettes/archive'
+import { isArchiveProblem } from '@vignettes/core/deck'
 import { routeOwner } from '../../layers/studio/shared/origins/routes.ts'
 import { deckOriginOf, splitSpacePath } from '../../layers/studio/shared/origins/space-address.ts'
 import { CLI_ACCOUNTS } from './fixtures/cli-cases.ts'
@@ -117,6 +120,14 @@ test('the owner edits a deck of the second space, with an image and a background
   await page.keyboard.type(`:slide-background{image="${media}"}`)
   await page.keyboard.press('Escape')
   await expect(page.locator(`.reveal section[data-background-image="/${SPACES.second}${media}"]`)).toHaveCount(1)
+
+  // The archive of the draft names its space, which `vignettes push` compares.
+  await page.getByRole('button', { name: 'Versions' }).click()
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  const archive = await readDeckArchive(new Uint8Array(await readFile((await (await downloading).path())!)))
+  expect(isArchiveProblem(archive) ? archive : archive.description.origin).toMatchObject({ instance: SPACES.studio, space: 2, slug })
+  await page.keyboard.press('Escape')
 
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()

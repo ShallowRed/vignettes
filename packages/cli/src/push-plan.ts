@@ -4,6 +4,7 @@ import type { ExitCode } from './output.ts'
 import { ACCESS_KEYS, creationDraft, deckImageSources, splitFrontmatter } from '@vignettes/core/deck'
 import { CliError } from './messages.ts'
 import { EXIT_CODES } from './output.ts'
+import { spaceKey } from './space.ts'
 
 // The plan of `push` for a deck: the class of the remote state, the action it
 // leads to, the writes it sends, and the outcome of each answer of a route of
@@ -93,10 +94,10 @@ export function isDraftSeen(base: Base | undefined, draftDigest: string): boolea
 
 /**
  * The base of an archive: the version its description names, when it comes
- * from the instance and the slug that `push` targets; none otherwise.
+ * from the space, by its `key`, and the slug that `push` targets; none otherwise.
  */
-export function archiveBase(origin: ArchiveOrigin | undefined, instance: string, slug: string): Base | undefined {
-  if (!origin || origin.instance !== instance || origin.slug !== slug)
+export function archiveBase(origin: ArchiveOrigin | undefined, key: string, slug: string): Base | undefined {
+  if (!origin || spaceKey(origin.instance, origin.space) !== key || origin.slug !== slug)
     return undefined
   return { published: origin.published, ...(origin.draft && { draft: origin.draft }) }
 }

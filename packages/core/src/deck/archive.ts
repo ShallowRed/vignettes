@@ -59,6 +59,8 @@ export function isArchiveProblem(value: unknown): value is ArchiveProblem {
 const OriginSchema = BaseSchema.extend({
   /** The origin of the instance the text comes from: `https://slides.example`. */
   instance: z.string().refine(isOrigin),
+  /** The id of the space of the deck, left out for the first space of the instance, so that an earlier version of the command line reads its archives. */
+  space: z.int().positive().optional(),
   slug: z.string().refine(isDeckSlug),
 }).strict()
 
@@ -69,7 +71,7 @@ const DescriptionSchema = z.strictObject({
 
 /** The description of an archive: the version of its layout and, for an archive downloaded from an instance, the version its text comes from. */
 export type ArchiveDescription = z.infer<typeof DescriptionSchema>
-/** The instance, the slug and the base of the version the text of an archive comes from. */
+/** The instance, the space, the slug and the base of the version the text of an archive comes from. */
 export type ArchiveOrigin = z.infer<typeof OriginSchema>
 
 function isOrigin(value: string): boolean {

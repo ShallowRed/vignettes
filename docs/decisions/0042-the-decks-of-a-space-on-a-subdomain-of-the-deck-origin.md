@@ -26,6 +26,7 @@ An address without a space names the first space: a page redirects to the addres
 - The routes and the pages read one path in every space: `server/plugins/space-path.ts` takes the name out of the path before h3 routes the request, and `server/middleware/00.space.ts` sets the base of the pages of the request to `/<space>/`. A collab socket names its space in its query.
 - `shared/origins/space-address.ts` is the one module that writes and reads the address of a space. An address that leaves the router of a page, a return after login and the address of a socket come from `useSpaceAddress`. A new route or page gets its owner, a space or the instance, in `shared/origins/routes.ts`. The names of a space follow [0043](0043-a-space-keeps-every-name-it-has-had.md).
 - The editor previews a deck, and the catalog draws the title slide of each deck, on the origin of the studio, which every space shares (`docs/architecture.md`, « Deck origin »). There, the content security policy of the page is the only barrier between a deck and the other spaces of the person.
+- The command line writes the name of a space in each address it calls. It stops an account of several spaces that names none, so that no command writes in a space the person did not choose, and keeps its records by the id of the space, which a change of name leaves as it is.
 - Two subdomains of the deck domain are two origins of one site: a page of one space can set a cookie for the whole deck domain. The cookies that the server sets there carry the `__Host-` prefix in production, and a write is refused when its `Origin` is not the origin it reaches (`server/utils/same-origin.ts`).
 
 ## Confirmation
@@ -35,6 +36,7 @@ An address without a space names the first space: a page redirects to the addres
 - `test/unit/origins.test.ts` checks that every route and every page has its owner, in error in the CI.
 - `test/unit/database-ready.test.ts` checks that the server refuses to start with the setting on a space whose name no address can hold, in error in the CI.
 - `test/e2e/spaces.e2e.ts` runs two spaces on one instance in Chromium, and fails on any request of a page to a route of a space that does not name its space, in error in the CI.
+- `test/unit/cli-spaces.test.ts` checks that every command with the option `--space` stops an account of several spaces that names none, after the read of the token alone, and that two decks of the same slug in two spaces have one record each, in error in the CI.
 - The `no-restricted-syntax` rules of `eslint.config.js` refuse a read of `spaceSlug` outside `server/utils/space.ts` and `server/plugins/space-path.ts`, and in `src/`, outside the login page and the account menu, which lead to pages of the instance, an address that leaves the router without `pageAddress` of `useSpaceAddress`, in error.
 
 ## Open questions

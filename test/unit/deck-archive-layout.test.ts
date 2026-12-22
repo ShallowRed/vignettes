@@ -118,6 +118,7 @@ describe('the description of an archive (archiveDescription)', () => {
     expect(archiveDescription('{"format":1}')).toEqual({ format: 1 })
     const origin = { instance: 'https://slides.example', slug: 'bilan', published: null }
     expect(archiveDescription(JSON.stringify({ format: 1, origin }))).toEqual({ format: 1, origin })
+    expect(archiveDescription(JSON.stringify({ format: 1, origin: { ...origin, space: 2 } }))).toEqual({ format: 1, origin: { ...origin, space: 2 } })
   })
 
   it('refuses an unknown format, an invalid text and a malformed origin', () => {
@@ -132,6 +133,7 @@ describe('the description of an archive (archiveDescription)', () => {
       { instance: 'https://slides.example', slug: '../bilan', published: null },
       { instance: 'https://slides.example', slug: 'bilan', published: 'abc' },
       { instance: 'https://slides.example', slug: 'bilan' },
+      { instance: 'https://slides.example', space: 'equipe', slug: 'bilan', published: null },
     ])
       expect(archiveDescription(JSON.stringify({ format: 1, origin }))).toEqual({ problem: 'origin-invalid' })
   })

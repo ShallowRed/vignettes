@@ -55,18 +55,18 @@ describe('the options of the command line (packages/cli/src/usage.ts)', () => {
       'login': ['instance', 'name', 'token-stdin'],
       'logout': ['instance', 'local'],
       'whoami': ['instance'],
-      'list': ['instance'],
-      'folders': ['instance'],
-      'create-folder': ['title', 'instance'],
-      'default-folder': ['clear', 'instance'],
-      'push': ['slug', 'folder', 'dry-run', 'force', 'instance'],
-      'pull': ['draft', 'out', 'force', 'instance'],
-      'freeze': ['bundle', 'archive', 'instance'],
-      'unfreeze': ['instance'],
-      'set': ['folder', 'no-folder', 'alias', 'no-alias', 'family', 'no-family', 'variant', 'no-variant', 'replaced-by', 'no-replaced-by', 'dry-run', 'instance'],
-      'comments': ['status', 'instance'],
-      'comments reply': ['instance'],
-      'comments resolve': ['reply', 'reopen', 'instance'],
+      'list': ['instance', 'space'],
+      'folders': ['instance', 'space'],
+      'create-folder': ['title', 'instance', 'space'],
+      'default-folder': ['clear', 'instance', 'space'],
+      'push': ['slug', 'folder', 'dry-run', 'force', 'instance', 'space'],
+      'pull': ['draft', 'out', 'force', 'instance', 'space'],
+      'freeze': ['bundle', 'archive', 'instance', 'space'],
+      'unfreeze': ['instance', 'space'],
+      'set': ['folder', 'no-folder', 'alias', 'no-alias', 'family', 'no-family', 'variant', 'no-variant', 'replaced-by', 'no-replaced-by', 'dry-run', 'instance', 'space'],
+      'comments': ['status', 'instance', 'space'],
+      'comments reply': ['instance', 'space'],
+      'comments resolve': ['reply', 'reopen', 'instance', 'space'],
     })
   })
 
@@ -74,7 +74,7 @@ describe('the options of the command line (packages/cli/src/usage.ts)', () => {
     const options = Object.values(COMMANDS).flatMap(command => Object.entries(command.options) as [string, OptionUsage][])
     expect(options.filter(([name]) => /token|secret|password|key/i.test(name))).toEqual([['token-stdin', expect.objectContaining({ type: 'boolean' })]])
     for (const [name, option] of options)
-      expect(option.type === 'boolean' || ['instance', 'name', 'slug', 'folder', 'alias', 'out', 'title', 'bundle', 'family', 'variant', 'replaced-by', 'status', 'reply'].includes(name), name).toBe(true)
+      expect(option.type === 'boolean' || ['instance', 'space', 'name', 'slug', 'folder', 'alias', 'out', 'title', 'bundle', 'family', 'variant', 'replaced-by', 'status', 'reply'].includes(name), name).toBe(true)
   })
 
   it('names each command and each option in the README, which the documentation site publishes', () => {
@@ -192,6 +192,7 @@ describe('the entry point (packages/cli/src/cli.ts)', () => {
       cli: manifest.version,
       command: null,
       instance: null,
+      space: null,
       error: { code: 'unknown-option', message: expect.stringContaining('“--bogus”') },
     })
     expect(JSON.parse(vignettes(['check', 'deck.md', '--json']).stdout)).toMatchObject({ ok: false, command: 'check', error: { code: 'missing-file' } })
@@ -364,11 +365,14 @@ describe('the pull command before its first request (packages/cli/src/commands/p
 
 describe('freeze and unfreeze (packages/cli/src/commands/freeze.ts)', () => {
   const ORIGIN = 'https://studio.example.test'
-  /** An instance that answers each request with `answer`, and records its method, its path and its body. */
+  /** An instance that answers each request after the read of the token with `answer`, and records its method, its path and its body. */
   const instance = (answer: () => Response) => {
     const calls: { route: string, body: unknown }[] = []
     const fetch: typeof globalThis.fetch = async (input, init = {}) => {
-      calls.push({ route: `${init.method} ${new URL(String(input)).pathname}`, body: JSON.parse(String(init.body)) })
+      const { pathname } = new URL(String(input))
+      if (pathname === '/api/tokens/current')
+        return Response.json({ login: 'ann', role: 'editor', name: 'CLI', prefix: 'vgt_freeze-', scope: 'write', expiresAt: '2027-01-01T00:00:00.000Z' })
+      calls.push({ route: `${init.method} ${pathname}`, body: JSON.parse(String(init.body)) })
       return answer()
     }
     return { fetch, calls }

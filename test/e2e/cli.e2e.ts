@@ -15,7 +15,7 @@ import { mediaName } from '@vignettes/core/media'
 import { applyRemoteRepublish, planRemoteRepublish } from '../../scripts/lib/remote-republish.ts'
 import { CLI_FOLDER } from './fixtures/cli-cases.ts'
 import { startRelay, writes } from './fixtures/cli-relay.ts'
-import { SERVERS, signInAsEditor, STUDIO, token } from './fixtures/servers.ts'
+import { SERVERS, signInAsEditor, SPACES, STUDIO, token } from './fixtures/servers.ts'
 
 // The command line against the servers of playwright.config.ts, through a
 // relay that counts the requests of each token and can cut an answer. Each case
@@ -33,7 +33,7 @@ interface Run {
   stdout: string
   stderr: string
   // The JSON document of the command.
-  document: { ok: boolean, results: Record<string, any>[], error?: { code: string } }
+  document: { ok: boolean, space: string | null, results: Record<string, any>[], error?: { code: string, message: string } }
 }
 
 /** Runs the command line from its sources in `cwd`, with `--json`. */
@@ -378,7 +378,7 @@ test.describe('vignettes push', () => {
       const listed = await c.list()
       expect(listed.status).toBe(0)
       expect(listed.document.results).toContainEqual({ slug, title: 'Listed', folder: 'cli', alias: null, status: 'private', lifecycle: 'live', published: null, editable: true, unpublishedChanges: false, theme: expect.any(String), family: null, variant: null, replacedBy: null, updatedAt: expect.any(String) })
-      expect(c.relay.requests.slice(before).map(request => `${request.method} ${request.path}`)).toEqual(['GET /api/presentations'])
+      expect(c.relay.requests.slice(before).map(request => `${request.method} ${request.path}`)).toEqual(['GET /api/tokens/current', 'GET /api/presentations'])
     }
     finally {
       await c.close()
@@ -638,6 +638,39 @@ test.describe('the stories of a pushed deck', () => {
     finally {
       await c.close()
       index.close()
+    }
+  })
+})
+
+test.describe('vignettes --space', () => {
+  test('stops an account of several spaces that names none, and pushes, lists and pulls a deck in the space it names', async () => {
+    const c = await setup('spaces', 'spaces')
+    try {
+      const slug = `cli-space-${RUN}`
+      c.write('photo.png', PNG)
+      c.write(`${slug}.md`, `---\ntitle: Space\n---\n\n# Space\n\n![photo](./photo.png)\n`)
+      const unnamed = await c.push([`${slug}.md`])
+      expect(unnamed.status).toBe(2)
+      expect(unnamed.document.error).toMatchObject({ code: 'missing-space', message: expect.stringContaining(`(${SPACES.first}, ${SPACES.second})`) })
+      expect(writesOf(c.relay)).toEqual([])
+
+      const inSecond = ['--space', SPACES.second]
+      const pushed = await c.push([`${slug}.md`, ...inSecond])
+      expect(pushed.document).toMatchObject({ ok: true, space: SPACES.second, results: [{ action: 'created', url: `${c.relay.origin}/${SPACES.second}/edit/${slug}` }] })
+      const slugs = async (space: string) => (await c.command(['list', '--space', space])).document.results.map(deck => deck.slug)
+      expect(await slugs(SPACES.second)).toContain(slug)
+      expect(await slugs(SPACES.first)).not.toContain(slug)
+
+      mkdirSync(join(c.folder, 'pulled'))
+      const pulled = await c.pull([slug, ...inSecond, '--out', 'pulled'])
+      expect(pulled.document.results[0]).toMatchObject({ action: 'written', warnings: [] })
+      expect(readdirSync(join(c.folder, 'pulled', 'media'))).toEqual([await mediaName(PNG, 'image/png')])
+      expect((await c.push([join('pulled', `${slug}.md`), ...inSecond])).document.results[0]!.action).toBe('identical')
+      // The bundles of an instance belong to its first space.
+      expect((await c.command(['freeze', slug, ...inSecond])).document.error!.message).toContain('409 (A deck is frozen in the first space of the instance alone)')
+    }
+    finally {
+      await c.close()
     }
   })
 })

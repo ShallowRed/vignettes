@@ -2,12 +2,12 @@ import type { CommentMessageAnswer, CommentThreadAnswer } from '../api.ts'
 import type { FailedAnswer } from '../push-plan.ts'
 import type { CommandRun } from '../usage.ts'
 import { isDeckSlug } from '@vignettes/core/deck'
-import { CURRENT_TOKEN, LIST_COMMENTS, REPLY_COMMENT, ROUTE_REFUSED, UPDATE_COMMENT_STATUS } from '../api.ts'
+import { LIST_COMMENTS, REPLY_COMMENT, ROUTE_REFUSED, UPDATE_COMMENT_STATUS } from '../api.ts'
 import { CliError } from '../messages.ts'
 import { exitCodeOf } from '../output.ts'
 import { deckOutcome, stopError } from '../push-plan.ts'
-import { callDeckRoute, callInstance } from '../remote.ts'
-import { resolveTarget } from '../target.ts'
+import { callDeckRoute } from '../remote.ts'
+import { openSpace } from '../space.ts'
 
 const MAX_PG_INT = 2_147_483_647
 const COMMENT_STATUSES = ['open', 'resolved', 'all'] as const
@@ -147,23 +147,21 @@ function formatCommentsReport(slug: string, status: CommentStatusFilter, current
 }
 
 /** Lists the comments of a published deck, grouped by slide and frame. */
-export const comments: CommandRun = async ({ operands, options, environment, output, keyring, fetch }) => {
+export const comments: CommandRun = async (input) => {
+  const { operands, options, output } = input
   const slug = operands[0]!
   if (!isDeckSlug(slug))
     throw new CliError('invalid-deck-name', slug)
   const status = parseStatusFilter(options.status as string | undefined)
 
-  const { origin, token } = await resolveTarget({ instance: options.instance as string | undefined, environment, keyring })
-  output.setInstance(origin)
-  if (!token)
-    throw new CliError('not-signed-in', origin)
+  const { call } = await openSpace(input)
 
-  const answered = await callDeckRoute(LIST_COMMENTS, { origin, token, fetch }, {
+  const answered = await callDeckRoute(LIST_COMMENTS, call, {
     slug,
     query: `status=${encodeURIComponent(status)}`,
   })
   if (!answered.ok)
-    throw commentRouteError(answered.failure, answered.detail, origin, slug, LIST_COMMENTS.path)
+    throw commentRouteError(answered.failure, answered.detail, call.origin, slug, LIST_COMMENTS.path)
 
   const { currentVersionId, currentVersionNumber, threads } = answered.answer
   output.print(formatCommentsReport(slug, status, currentVersionNumber, threads))
@@ -171,25 +169,21 @@ export const comments: CommandRun = async ({ operands, options, environment, out
 }
 
 /** Posts a reply on a comment thread of a published deck. */
-export const replyComment: CommandRun = async ({ operands, options, environment, output, keyring, fetch }) => {
+export const replyComment: CommandRun = async (input) => {
+  const { operands, output } = input
   const slug = operands[0]!
   if (!isDeckSlug(slug))
     throw new CliError('invalid-deck-name', slug)
   const threadId = parseThreadId(operands[1]!)
   const body = requireBody(operands[2]!)
 
-  const { origin, token } = await resolveTarget({ instance: options.instance as string | undefined, environment, keyring })
-  output.setInstance(origin)
-  if (!token)
-    throw new CliError('not-signed-in', origin)
-
-  const call = { origin, token, fetch }
-  if ((await callInstance(CURRENT_TOKEN, call)).scope === 'read')
-    throw new CliError('comment-read-scope', origin)
+  const { call, scope } = await openSpace(input)
+  if (scope === 'read')
+    throw new CliError('comment-read-scope', call.origin)
 
   const answered = await callDeckRoute(REPLY_COMMENT, call, { slug, id: threadId, json: { body } })
   if (!answered.ok)
-    throw commentRouteError(answered.failure, answered.detail, origin, slug, REPLY_COMMENT.path, threadId)
+    throw commentRouteError(answered.failure, answered.detail, call.origin, slug, REPLY_COMMENT.path, threadId)
 
   const message = answered.answer
   output.print(`Replied to thread #${threadId} of ${slug} (message #${message.id}).`)
@@ -197,7 +191,8 @@ export const replyComment: CommandRun = async ({ operands, options, environment,
 }
 
 /** Resolves or reopens a comment thread on a published deck, optionally posting a reply first. */
-export const resolveComment: CommandRun = async ({ operands, options, environment, output, keyring, fetch }) => {
+export const resolveComment: CommandRun = async (input) => {
+  const { operands, options, output } = input
   const slug = operands[0]!
   if (!isDeckSlug(slug))
     throw new CliError('invalid-deck-name', slug)
@@ -205,26 +200,21 @@ export const resolveComment: CommandRun = async ({ operands, options, environmen
   const replyText = options.reply !== undefined ? requireBody(options.reply as string) : undefined
   const status = options.reopen ? 'open' : 'resolved'
 
-  const { origin, token } = await resolveTarget({ instance: options.instance as string | undefined, environment, keyring })
-  output.setInstance(origin)
-  if (!token)
-    throw new CliError('not-signed-in', origin)
-
-  const call = { origin, token, fetch }
-  if ((await callInstance(CURRENT_TOKEN, call)).scope === 'read')
-    throw new CliError('comment-read-scope', origin)
+  const { call, scope } = await openSpace(input)
+  if (scope === 'read')
+    throw new CliError('comment-read-scope', call.origin)
 
   let reply: CommentMessageAnswer | undefined
   if (replyText !== undefined) {
     const replied = await callDeckRoute(REPLY_COMMENT, call, { slug, id: threadId, json: { body: replyText } })
     if (!replied.ok)
-      throw commentRouteError(replied.failure, replied.detail, origin, slug, REPLY_COMMENT.path, threadId)
+      throw commentRouteError(replied.failure, replied.detail, call.origin, slug, REPLY_COMMENT.path, threadId)
     reply = replied.answer
   }
 
   const updated = await callDeckRoute(UPDATE_COMMENT_STATUS, call, { slug, id: threadId, json: { status } })
   if (!updated.ok) {
-    const err = commentRouteError(updated.failure, updated.detail, origin, slug, UPDATE_COMMENT_STATUS.path, threadId)
+    const err = commentRouteError(updated.failure, updated.detail, call.origin, slug, UPDATE_COMMENT_STATUS.path, threadId)
     if (reply) {
       const partialMessage = `Reply #${reply.id} was posted on thread #${threadId} of ${slug}, and the thread status did not change: ${err.message}`
       output.print(partialMessage)

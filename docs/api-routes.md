@@ -163,7 +163,7 @@ A personal token lets the command line and the scripts act as an account without
 | `GET /api/tokens` | session | The tokens of the account, newest first, with their state: active, revoked or expired |
 | `POST /api/tokens` | session | Create a token `{ name, scope, days }`: `read` or `write`, 90 days by default, 365 at most; the response carries the secret, and the server shows it only in this response; 10 per account every hour |
 | `DELETE /api/tokens/:id` | session | Revoke an active token of the account; remove a revoked or expired one from its list |
-| `GET /api/tokens/current` | token | The account, its role as the token applies it, the name, prefix, scope and expiry of the token |
+| `GET /api/tokens/current` | token | The account, its role as the token applies it, the name, prefix, scope and expiry of the token; with `NUXT_SPACE_ADDRESSES`, the space that the address names and the spaces of the account, with the role the token applies in each |
 | `DELETE /api/tokens/current` | token | Revoke the token of the request |
 
 The routes that accept a token, with the scope each one requires:
