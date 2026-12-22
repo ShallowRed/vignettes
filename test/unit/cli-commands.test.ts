@@ -18,7 +18,7 @@ import { CliError, problemMessage } from '../../packages/cli/src/messages.ts'
 import { createOutput, EXIT_CODES, exitCodeOf, isInteractive } from '../../packages/cli/src/output.ts'
 import { PUSH_PROBLEM_CODES } from '../../packages/cli/src/push-plan.ts'
 import { readCheckAddresses } from '../../packages/cli/src/remote.ts'
-import { COMMANDS, COMMON_OPTIONS } from '../../packages/cli/src/usage.ts'
+import { commandHelp, COMMANDS, COMMON_OPTIONS, mainHelp } from '../../packages/cli/src/usage.ts'
 import editor from '../../packages/editor/i18n/locales/en/editor.json' with { type: 'json' }
 import { runCommand } from './helpers/cli-run.ts'
 import { DEMO_CHECK_EXTENSION } from './helpers/demo-check.ts'
@@ -102,6 +102,16 @@ describe('the entry point (packages/cli/src/cli.ts)', () => {
     expect(vignettes(['comments', '--help']).stdout).toMatch(/^Usage: vignettes comments <slug> \[options\][\s\S]*--status <open\|resolved\|all>/)
     expect(vignettes(['comments', 'reply', '--help']).stdout).toMatch(/^Usage: vignettes comments reply <slug> <id> <message> \[options\]/)
     expect(vignettes(['comments', 'resolve', '--help']).stdout).toMatch(/^Usage: vignettes comments resolve <slug> <id> \[options\][\s\S]*--reply <message>[\s\S]*--reopen/)
+  })
+
+  it('keeps the help within the width of the terminal, one line for each command of the list', () => {
+    const list = mainHelp().split('\n\n')[1]!.split('\n').slice(1)
+    expect(list).toHaveLength(Object.keys(COMMANDS).length)
+    for (const columns of [undefined, 60, 200]) {
+      const helps = [mainHelp(columns), ...Object.keys(COMMANDS).map(name => commandHelp(name as keyof typeof COMMANDS, columns))]
+      const widest = Math.max(...helps.join('\n').split('\n').filter(line => !line.startsWith('Usage:')).map(line => line.length))
+      expect(widest).toBeLessThanOrEqual(Math.min(columns ?? 80, 100))
+    }
   })
 
   it('disambiguates comments subcommands from a single deck slug named reply or resolve', () => {

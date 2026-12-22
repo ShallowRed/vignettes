@@ -9,6 +9,9 @@ export interface OptionUsage {
 }
 
 export interface CommandUsage {
+  /** The line of the command in the list of `vignettes --help`, short enough to stay on one line of 80 columns. */
+  brief: string
+  /** The full sentence, in `vignettes <command> --help`. */
   summary: string
   /** The operands after the command, in the help; `required` gives the fewest the command takes, and `list` names fixed positional operands in order. */
   operands?: { name: string, required: number, multiple: boolean, list?: readonly string[] }
@@ -40,11 +43,13 @@ const SPACE_OPTIONS = {
 
 export const COMMANDS = {
   'check': {
+    brief: 'Check deck files for problems, without writing.',
     summary: 'Check decks, as .md files or archives (.zip), for the problems the studio reports, without writing a file.',
     operands: { name: 'file', required: 1, multiple: true },
     options: {},
   },
   'login': {
+    brief: 'Sign in to an instance with a personal token.',
     summary: 'Sign in to an instance with a personal token: check the token, keep it on this machine and register the instance.',
     options: {
       'instance': INSTANCE_OPTION,
@@ -53,6 +58,7 @@ export const COMMANDS = {
     },
   },
   'logout': {
+    brief: 'Revoke and erase the token of an instance.',
     summary: 'Revoke the token kept for an instance, then erase it from this machine.',
     options: {
       instance: INSTANCE_OPTION,
@@ -60,18 +66,22 @@ export const COMMANDS = {
     },
   },
   'whoami': {
+    brief: 'Show the instance, account, spaces and token in use.',
     summary: 'Show the instance, the account, its spaces and the token the command line uses.',
     options: { instance: INSTANCE_OPTION },
   },
   'list': {
+    brief: 'List the decks you see in the catalog.',
     summary: 'List the decks the account of the token sees in the catalog of the instance.',
     options: SPACE_OPTIONS,
   },
   'folders': {
+    brief: 'List the folders you see, and the default one.',
     summary: 'List the folders the account of the token sees on the instance, and the default folder on this machine.',
     options: SPACE_OPTIONS,
   },
   'create-folder': {
+    brief: 'Create a folder on the instance.',
     summary: 'Create a folder on the instance, with an account of a global role and a token of the scope write.',
     operands: { name: 'path', required: 1, multiple: false },
     options: {
@@ -80,6 +90,7 @@ export const COMMANDS = {
     },
   },
   'default-folder': {
+    brief: 'Show, set or remove the default folder of push.',
     summary: 'Show, set or remove the default folder of the space on this machine, where push creates a deck that names no folder.',
     operands: { name: 'path', required: 0, multiple: false },
     options: {
@@ -88,6 +99,7 @@ export const COMMANDS = {
     },
   },
   'push': {
+    brief: 'Check, send and publish decks.',
     summary: 'Check decks, as .md files or archives (.zip), then send them with their local images to an instance and publish them.',
     operands: { name: 'file', required: 1, multiple: true },
     options: {
@@ -99,6 +111,7 @@ export const COMMANDS = {
     },
   },
   'pull': {
+    brief: 'Write decks to local .md files.',
     summary: 'Write the published version of decks, or their draft, to <slug>.md files, with their uploaded images in media/.',
     operands: { name: 'slug', required: 1, multiple: true },
     options: {
@@ -109,6 +122,7 @@ export const COMMANDS = {
     },
   },
   'freeze': {
+    brief: 'Freeze a deck on its published bundle.',
     summary: 'Freeze a deck on its published bundle, which its alias then serves, with an account of a global role and a token of the scope write.',
     operands: { name: 'slug', required: 1, multiple: false },
     options: {
@@ -118,6 +132,7 @@ export const COMMANDS = {
     },
   },
   'set': {
+    brief: 'Set the folder, alias, family and more of decks.',
     summary: 'Set the folder, the alias, the family, the variant label or the replacement of decks, with an account of a global role and a token of the scope write.',
     operands: { name: 'slug', required: 1, multiple: true },
     options: {
@@ -136,11 +151,13 @@ export const COMMANDS = {
     },
   },
   'unfreeze': {
+    brief: 'Unfreeze a frozen or archived deck.',
     summary: 'Unfreeze a frozen or archived deck, which its editors may edit again, with an account of a global role and a token of the scope write.',
     operands: { name: 'slug', required: 1, multiple: false },
     options: SPACE_OPTIONS,
   },
   'comments': {
+    brief: 'List the comments of a published deck.',
     summary: 'List the comments of a published deck, grouped by slide and frame.',
     operands: { name: 'slug', required: 1, multiple: false },
     options: {
@@ -149,11 +166,13 @@ export const COMMANDS = {
     },
   },
   'comments reply': {
+    brief: 'Reply to a comment thread.',
     summary: 'Post a reply to a comment thread on a published deck, with a token of the scope write.',
     operands: { name: 'slug', required: 3, multiple: false, list: ['slug', 'id', 'message'] },
     options: SPACE_OPTIONS,
   },
   'comments resolve': {
+    brief: 'Resolve or reopen a comment thread.',
     summary: 'Resolve or reopen a comment thread on a published deck, optionally posting a reply first, with a token of the scope write.',
     operands: { name: 'slug', required: 2, multiple: false, list: ['slug', 'id'] },
     options: {
@@ -193,11 +212,36 @@ export interface CommandInput {
 
 export type CommandRun = (input: CommandInput) => Promise<void>
 
-function optionLines(options: Record<string, OptionUsage>): string[] {
-  const entries = Object.entries(options).map(([name, option]) => [`--${name}${option.value ? ` <${option.value}>` : ''}`, option.description] as const)
-  const width = Math.max(...entries.map(([flag]) => flag.length))
-  return entries.map(([flag, description]) => `  ${flag.padEnd(width)}  ${description}`)
+/** The widest a line of the help gets, on a wide terminal too: a longer line reads badly. */
+const HELP_WIDTH = { fallback: 80, max: 100 }
+
+/** A text cut between words into lines of `width` characters at most; a longer word keeps its own line. */
+function wrap(text: string, width: number): string[] {
+  const lines: string[] = []
+  for (const word of text.split(' ')) {
+    const last = lines.at(-1)
+    if (last !== undefined && last.length + 1 + word.length <= width)
+      lines[lines.length - 1] = `${last} ${word}`
+    else
+      lines.push(word)
+  }
+  return lines
 }
+
+/** Two columns, where the lines of a long text stay aligned under its first one. */
+function columnLines(rows: (readonly [string, string])[], width: number): string[] {
+  const first = Math.max(...rows.map(([term]) => term.length))
+  const indent = ' '.repeat(first + 4)
+  return rows.flatMap(([term, text]) => wrap(text, Math.max(width - indent.length, 24))
+    .map((line, index) => index === 0 ? `  ${term.padEnd(first)}  ${line}` : `${indent}${line}`))
+}
+
+function optionLines(options: Record<string, OptionUsage>, width: number): string[] {
+  return columnLines(Object.entries(options).map(([name, option]) => [`--${name}${option.value ? ` <${option.value}>` : ''}`, option.description] as const), width)
+}
+
+/** The width of the help: that of the terminal, or 80 columns without one. */
+const helpWidth = (columns: number | undefined) => Math.min(columns || HELP_WIDTH.fallback, HELP_WIDTH.max)
 
 function operandText(operands: CommandUsage['operands']): string {
   if (!operands)
@@ -208,30 +252,31 @@ function operandText(operands: CommandUsage['operands']): string {
   return ` ${operands.required > 0 ? name : `[${name}]`}`
 }
 
-export function commandHelp(name: CommandName): string {
+export function commandHelp(name: CommandName, columns?: number): string {
   const command: CommandUsage = COMMANDS[name]
+  const width = helpWidth(columns)
   const options = { ...command.options, ...COMMON_OPTIONS }
   return [
     `Usage: vignettes ${name}${operandText(command.operands)} [options]`,
     '',
-    command.summary,
+    ...wrap(command.summary, width),
     '',
     'Options:',
-    ...optionLines(options),
+    ...optionLines(options, width),
     '',
   ].join('\n')
 }
 
-export function mainHelp(): string {
-  const width = Math.max(...Object.keys(COMMANDS).map(name => name.length))
+export function mainHelp(columns?: number): string {
+  const width = helpWidth(columns)
   return [
     'Usage: vignettes <command> [options]',
     '',
     'Commands:',
-    ...Object.entries(COMMANDS).map(([name, command]) => `  ${name.padEnd(width)}  ${command.summary}`),
+    ...columnLines(Object.entries(COMMANDS).map(([name, command]) => [name, command.brief] as const), width),
     '',
     'Options:',
-    ...optionLines(COMMON_OPTIONS),
+    ...optionLines(COMMON_OPTIONS, width),
     '',
     'Run vignettes <command> --help for the options of a command.',
     '',

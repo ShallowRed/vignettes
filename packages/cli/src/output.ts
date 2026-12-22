@@ -194,6 +194,9 @@ export function createOutput(options: { cli: string, json: boolean, command: Com
   }
 }
 
+/** The columns of the terminal; undefined when the standard output is a file or a pipe. */
+export const terminalColumns = (): number | undefined => process.stdout.columns
+
 /** The help or the version, as text whatever the mode. */
 export function printText(text: string): void {
   process.stdout.write(text.endsWith('\n') ? text : `${text}\n`)

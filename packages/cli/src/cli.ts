@@ -18,7 +18,7 @@ import { push } from './commands/push.ts'
 import { set } from './commands/set.ts'
 import { whoami } from './commands/whoami.ts'
 import { CliError } from './messages.ts'
-import { createOutput, isInteractive, printText } from './output.ts'
+import { createOutput, isInteractive, printText, terminalColumns } from './output.ts'
 import { commandHelp, COMMANDS, COMMON_OPTIONS, isCommandName, mainHelp } from './usage.ts'
 
 const RUNS: Record<CommandName, CommandRun> = {
@@ -140,7 +140,7 @@ async function main(args: string[], environment: CliEnvironment): Promise<void> 
   try {
     if (unknownName)
       throw new CliError('unknown-command', unknownName)
-    const usage: CommandUsage = command ? COMMANDS[command] : { summary: '', options: {} }
+    const usage: CommandUsage = command ? COMMANDS[command] : { brief: '', summary: '', options: {} }
     const options = parseConfig({ ...usage.options, ...COMMON_OPTIONS })
     let parsed
     try {
@@ -154,8 +154,10 @@ async function main(args: string[], environment: CliEnvironment): Promise<void> 
     const { values, positionals } = parsed
     if (values.version)
       return printText(manifest.version)
-    if (values.help)
-      return printText(command ? commandHelp(command) : mainHelp())
+    if (values.help) {
+      const columns = terminalColumns()
+      return printText(command ? commandHelp(command, columns) : mainHelp(columns))
+    }
     if (!command)
       throw new CliError('missing-command')
     if (usage.operands && positionals.length < usage.operands.required) {
