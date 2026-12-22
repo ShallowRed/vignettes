@@ -632,8 +632,8 @@ export interface SpaceStore {
   byName: (name: string) => Promise<Space | null>
   /** Adds a space without a member. A SQLite database refuses it: it holds a single space. */
   create: (space: Pick<Space, 'slug' | 'name'>) => Promise<Space>
-  /** Gives a space a current name, one it has had included; the earlier ones stay its own. */
-  rename: (id: number, slug: string) => Promise<void>
+  /** Gives a space a current name, one it has had included, and a title when there is one; the earlier names stay its own. */
+  rename: (id: number, slug: string, title?: string) => Promise<void>
 }
 
 /** The stores of the tables that belong to the instance (`ownership.ts`). */

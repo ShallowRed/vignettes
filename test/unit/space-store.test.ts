@@ -24,6 +24,15 @@ describe.each(ADAPTERS)('space store ($name)', (adapter) => {
     await expect(store().list()).resolves.toEqual([first('studio-lilas')])
   })
 
+  it('changes the title of a space only when it is given', async () => {
+    await store().rename(1, 'atelier', 'Atelier')
+    await store().rename(1, 'studio-lilas')
+    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Atelier' }])
+
+    await store().rename(1, 'studio-lilas', 'Studio des lilas')
+    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Studio des lilas' }])
+  })
+
   it('gives back to a space a name it has had', async () => {
     await store().rename(1, 'atelier')
     await store().rename(1, 'studio-lilas')
