@@ -27,16 +27,17 @@ talk.md:31:1  warning  unknown-component  Unknown component “Callout”: the s
 
 Each line gives the file, the line and the column from 1, the severity, the code of the problem and its message. An error breaks or drops content, a warning changes what the author probably meant, an info asks for a cleanup without effect on the slide.
 
-A check that an extension adds may read addresses that a deck names, such as the address of an index file. `check` and `push` read them after the files and, for `push`, before the first request to the instance: each address once per command, four at a time, with a `GET` without a token or a cookie, over `https:`, or over `http:` to `localhost` and `127.0.0.1`. They follow no redirection, stop after 10 seconds and read at most 5 MB of JSON. `check` and `push` read the index of the Storybook a deck declares under its `storybook` key, at `<storybook>/index.json`, to find the stories the deck cites. Version 0.2.0 reads a story written `src="story:<id>"` on `:layout`; version 0.1.0 refuses it. Version 0.3.0 reads the `Chart` component of `@vignettes/charts` and the attributes written in the YAML head of a block; version 0.2.0 reports `Chart` as an unknown component. Version 0.5.0 reports as errors a `::Chart` that cannot be drawn and an alias in a YAML head or in the frontmatter; version 0.4.0 accepts them. Version 0.6.0 reports as an error, `too-many-brackets`, the lines that hold more than 2,000 closing brackets between two empty lines; version 0.5.0 accepts them. Version 0.7.0 reports as errors a deck whose tables hold more than 1,000 cells, `too-many-table-cells`, and a deck of more than 100,000 characters, `deck-too-long`; version 0.6.0 accepts such tables and decks up to 1,000,000 characters. Version 0.7.0 reports `deck-body-too-large` only when the instance refuses the request; version 0.6.0 reports it from `check` too.
+A check that an extension adds may read addresses that a deck names, such as the address of an index file. `check` and `push` read them after the files and, for `push`, before the first request to the instance: each address once per command, four at a time, with a `GET` without a token or a cookie, over `https:`, or over `http:` to `localhost` and `127.0.0.1`. They follow no redirection, stop after 10 seconds and read at most 5 MB of JSON. `check` and `push` read the index of the Storybook a deck declares under its `storybook` key, at `<storybook>/index.json`, to find the stories the deck cites. Version 0.2.0 reads a story written `src="story:<id>"` on `:layout`; version 0.1.0 refuses it. Version 0.3.0 reads the `Chart` component of `@vignettes/charts` and the attributes written in the YAML head of a block; version 0.2.0 reports `Chart` as an unknown component. Version 0.5.0 reports as errors a `::Chart` that cannot be drawn and an alias in a YAML head or in the frontmatter; version 0.4.0 accepts them. Version 0.6.0 reports as an error, `too-many-brackets`, the lines that hold more than 2,000 closing brackets between two empty lines; version 0.5.0 accepts them. Version 0.7.0 reports as errors a deck whose tables hold more than 1,000 cells, `too-many-table-cells`, and a deck of more than 100,000 characters, `deck-too-long`; version 0.6.0 accepts such tables and decks up to 1,000,000 characters. Version 0.7.0 reports `deck-body-too-large` only when the instance refuses the request; version 0.6.0 reports it from `check` too. Version 0.11.0 reports `block-in-item`; version 0.10.0 accepts the block without a warning. Version 0.11.0 reads the `href` of a `::StoryFrame`; version 0.10.0 reports it as an unknown attribute, and refuses `href="story:<id>"`.
 
 With `--json`, the standard output holds one JSON document, and the columns count from 0:
 
 ```json
 {
   "ok": false,
-  "cli": "0.10.0",
+  "cli": "0.11.0",
   "command": "check",
   "instance": null,
+  "space": null,
   "results": [
     {
       "file": "talk.md",
@@ -48,7 +49,7 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 }
 ```
 
-`ok` is true when no file has an error. A command that stops writes `{ "ok": false, "cli", "command", "instance", "error": { "code", "message" } }` instead, for example with the code `missing-file` for a file that does not exist. `--help` and `--version` write their text whatever the options.
+`ok` is true when no file has an error. A command that stops writes `{ "ok": false, "cli", "command", "instance", "space", "error": { "code", "message" } }` instead, for example with the code `missing-file` for a file that does not exist. `--help` and `--version` write their text whatever the options.
 
 ## Codes of the problems
 
@@ -127,6 +128,8 @@ Each command that reads or writes decks, comments or folders works in one space.
 
 The commands that a message names leave out `--instance` and `--space`: give them again when you ran the first command with them.
 
+Version 0.11.0 adds `--space` and the `space` of the JSON document; version 0.10.0 refuses the option, and works in the first space of an instance that serves several. Version 0.11.0 reads the token for `default-folder` alone and for `default-folder --clear`; version 0.10.0 sends no request for them.
+
 ## Listing the decks of an instance
 
 ```bash
@@ -166,7 +169,7 @@ vignettes set talk --no-family --no-alias
 
 The command needs a token of the scope write of an account of the owner or editor role, as the settings panel of the studio. A slug, an `--alias` or a `--replaced-by` that is not a slug, `--alias` with more than one deck, a `--folder` that is not a path `folder` or `folder/subfolder`, no setting, a setting given with its `--no-` form, or more than 299 slugs, which would take the command over the 300 requests of a token an instance accepts in 5 minutes, stops the command with code 2 before any request (`invalid-deck-name`, `alias-with-decks`, `invalid-folder-slug`, `nothing-to-set`, `conflicting-options`, `too-many-requests-planned`). The command then reads the token: a token of the scope read stops it with `set-read-scope`, code 4, and an account without a global role with `token-forbidden`, code 4. It then sends one request per deck, in the order of the slugs. The instance checks each deck as the settings panel does: a folder that does not exist, a family filed in another folder, a replacement that is not a deck or would loop, an alias already held by another deck, or an alias change on a frozen or archived deck refuses the deck with `refused`, code 1, and the message of the instance. A deck that does not exist, is in the trash or is not in the catalog of the studio gives `forbidden`, code 4. After these two refusals, the command sends the next decks; a refusal of the token or a failure of the instance stops the command, as for `push`, and the next decks are `skipped`. An instance of an earlier version of Vignettes stops the command with `route-refused` or `setting-refused`, code 4.
 
-`--dry-run` sends the same requests, which the instance checks without writing. Each result of the JSON document gives `slug`, `action`, `message` and, for `set` and for `would-set` under `--dry-run`, the settings of the deck after the command: `folder`, `alias`, `family`, `variant` and `replacedBy`, null when the deck has none. The actions are `set`, `would-set`, `refused`, `forbidden`, `stopped` and `skipped`. Version 0.10.0 adds `set`; version 0.9.0 reports it as an unknown command.
+`--dry-run` sends the same requests, which the instance checks without writing. Each result of the JSON document gives `slug`, `action`, `message` and, for `set` and for `would-set` under `--dry-run`, the settings of the deck after the command: `folder`, `alias`, `family`, `variant` and `replacedBy`, null when the deck has none. The actions are `set`, `would-set`, `refused`, `forbidden`, `stopped` and `skipped`. Version 0.10.0 adds `set`; version 0.9.0 reports it as an unknown command. Version 0.11.0 adds `--alias` and `--no-alias`, and the `alias` of the results of `set` and `list`; version 0.10.0 refuses both options.
 
 A family stays inside one folder, so a command that moves every deck of a family to another folder refuses each of them. Take them out of the family, move them, then put them back in it:
 
@@ -187,7 +190,7 @@ vignettes push talk.md
 
 ### The archive of a deck
 
-`check` and `push` read the archive of a deck, a `.zip` file that the studio downloads for a deck with images and that holds `<slug>.md`, `vignettes.json` and the images of `media/`. They read it as they read the folder it unzips to: the text cites each image by `media/<name>`, and a local path of the text without an entry in the archive is `image-missing`. The slug of the deck is the name of its `.md` file, or `--slug`. An archive that holds more than 100 MB, more than 300 images, an image over 10 MB, a file other than these, or an image whose bytes do not give its name stops the command with the code 2 and its reason; an archive compressed again by hand, with one root folder, `__MACOSX/` and `.DS_Store` files, reads as the one the studio wrote. Version 0.9.0 reads an archive; version 0.8.1 stops `check` and `push --slug` with `not-utf8`, and `push` without `--slug` with `invalid-slug`.
+`check` and `push` read the archive of a deck, a `.zip` file that the studio downloads for a deck with images and that holds `<slug>.md`, `vignettes.json` and the images of `media/`. They read it as they read the folder it unzips to: the text cites each image by `media/<name>`, and a local path of the text without an entry in the archive is `image-missing`. The slug of the deck is the name of its `.md` file, or `--slug`. An archive that holds more than 100 MB, more than 300 images, an image over 10 MB, a file other than these, or an image whose bytes do not give its name stops the command with the code 2 and its reason; an archive compressed again by hand, with one root folder, `__MACOSX/` and `.DS_Store` files, reads as the one the studio wrote. Version 0.9.0 reads an archive; version 0.8.1 stops `check` and `push --slug` with `not-utf8`, and `push` without `--slug` with `invalid-slug`. Version 0.11.0 reads the archive of a deck of another space than the first; version 0.10.0 stops on it with `archive-refused`.
 
 `push` of an archive reads and writes no state file. Its base is the version that `vignettes.json` names, when it names the instance, the space and the slug that `push` targets; an archive that names no space comes from the first space of its instance: an archive downloaded from the studio, edited, then pushed to the same deck goes while nobody has published since, and stops with `published-ahead` otherwise ([The state file](#the-state-file)). An archive without that version stops on a published deck as a file without a record, and `push --force` replaces the published version. The copy of a draft that `--force` replaces goes beside the archive.
 
@@ -262,7 +265,7 @@ vignettes comments resolve talk 42 --reopen
 
 `comments resolve <slug> <id>` resolves thread `<id>`, or reopens a resolved thread with `--reopen`, with a token of the scope write. With `--json`, the result gives `slug`, `threadId`, `status`, `thread`, and `reply` when `--reply` is passed. With `--reply <message>`, the command posts the reply first, then updates the thread status; if the reply succeeds and the status change fails, the command reports both the saved reply id and the status error, and its JSON result holds `reply`, `statusChanged: false` and `error`. A single operand after `comments` is read as `<slug>`, even when it is `reply` or `resolve`; passing a subcommand argument, `--help`, `--reply` or `--reopen` selects `comments reply` or `comments resolve`.
 
-An unpublished deck, a deck in the trash or a deck outside the account's circle stops the command with `deck-not-found`, code 4; an unknown thread id stops with `comment-not-found`, code 2; a token of the scope read on `reply` or `resolve` stops with `comment-read-scope`, code 4; a frozen or archived deck or an insufficient permission stops with `comment-forbidden`, code 4; reaching the reply limit stops with `comment-limit-reached`, code 5; an instance of an earlier version of Vignettes stops with `route-refused` (code 4) or `route-unknown` (code 6).
+An unpublished deck, a deck in the trash or a deck outside the account's circle stops the command with `deck-not-found`, code 4; an unknown thread id stops with `comment-not-found`, code 2; a token of the scope read on `reply` or `resolve` stops with `comment-read-scope`, code 4; a frozen or archived deck or an insufficient permission stops with `comment-forbidden`, code 4; reaching the reply limit stops with `comment-limit-reached`, code 5; an instance of an earlier version of Vignettes stops with `route-refused` (code 4) or `route-unknown` (code 6). Version 0.11.0 adds the three commands; version 0.10.0 reports `comments` as an unknown command.
 
 ## Exit codes
 
