@@ -524,14 +524,70 @@ test('places a pin on an enlargeable capture, on the slide and in the lightbox',
   await page.mouse.click(...await pointIn(enlarged, 0.5, 0.5))
   await composer.getByRole('button', { name: 'Cancel' }).click()
 
-  // The banner of the draft leaves the close button of the lightbox within reach.
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto(`/slides/${slug}?draft#/1`)
-  await expect(page.locator('.reveal.ready')).toHaveCount(1)
-  await expect(page.locator('.deck-veil')).toBeHidden()
-  await capture.click()
-  await page.locator('.r-overlay-close').click()
-  await expect(enlarged).toHaveCount(0)
+  // The banner of the draft leaves the close button of the lightbox within reach, in the scroll view of a phone too.
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(`/slides/${slug}?draft#/1`)
+    await page.reload()
+    await expect(page.locator('.reveal.ready')).toHaveCount(1)
+    await expect(page.locator('.deck-veil')).toBeHidden()
+    await capture.click()
+    await page.locator('.r-overlay-close').click()
+    await expect(enlarged).toHaveCount(0)
+  }
+})
+
+test('every command of a deck of a family stays within reach on a narrow window, and beside the comments', async ({ page }) => {
+  const family = `Commands ${randomBytes(4).toString('hex')}`
+  // The last label has the longest length a label may have.
+  const labels = ['Version courte', 'Version complète', 'Version longue pour le comité de pilotag']
+  const slugs = labels.map((_, index) => `e2e-commands-${index}-${randomBytes(4).toString('hex')}`)
+  await signInAsOwner(page)
+  for (const [index, slug] of slugs.entries()) {
+    await createPublishedDeck(page, `http://${SERVERS.first.host}`, slug)
+    const filed = await page.evaluate(({ slug, meta }) => fetch(`/api/admin/decks/${slug}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(meta),
+    }).then(response => response.status), { slug, meta: { family, variantLabel: labels[index] } })
+    expect(filed).toBe(200)
+  }
+
+  const bar = page.locator('.deck-controls')
+  const expectWithinReach = async (count: number) => {
+    // The bar has its rows once it is unfolded.
+    await expect(bar).toHaveClass(/\bis-settled\b/)
+    const commands = bar.locator('.deck-control:visible')
+    await expect(commands).toHaveCount(count)
+    for (const command of await commands.all()) {
+      await expect(command).toBeInViewport({ ratio: 1 })
+      await command.click({ trial: true })
+    }
+    // The tooltip of a command that starts a row, or ends one, keeps its whole text.
+    for (const name of ['Copier le lien de cette diapositive', 'Imprimer ou exporter en PDF']) {
+      const command = bar.locator(`.deck-control[aria-label="${name}"]`)
+      await command.hover()
+      await expect(command.locator('.deck-control__tip')).toHaveCSS('opacity', '1')
+      await expect(command.locator('.deck-control__tip')).toBeInViewport({ ratio: 1 })
+    }
+  }
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(`/slides/${slugs[0]}`)
+    await expect(page.locator('.deck-veil')).toBeHidden()
+    // Folded, the bar is as wide as its button.
+    expect((await bar.boundingBox())!.width).toBeLessThan(60)
+    await page.locator('.deck-controls__toggle').click()
+    // Two other variants, and eight commands.
+    await expectWithinReach(10)
+  }
+
+  await page.setViewportSize({ width: 768, height: 844 })
+  await page.keyboard.press('c')
+  await expect(page.locator('.deck-comment-sidebar')).toBeVisible()
+  await bar.hover()
+  // The speaker view comes with this width.
+  await expectWithinReach(11)
 })
 
 test('in the scroll view, places a pin on an enlarged capture of another slide than the current one', async ({ page }) => {
