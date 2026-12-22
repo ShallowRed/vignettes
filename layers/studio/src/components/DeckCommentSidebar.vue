@@ -8,6 +8,8 @@ import DeckCommentForm from './DeckCommentForm.vue'
 
 const props = defineProps<{
   open: boolean
+  /** Leaves the deck visible on a narrow window, which the sidebar covers. */
+  aside: boolean
   canComment: boolean
   pinning: boolean
   loading: boolean
@@ -194,7 +196,7 @@ const sections = computed(() => [
   <aside
     v-if="open"
     class="tailwind-app deck-comment-sidebar print:hidden flex flex-col border-l border-default/70 bg-default text-default"
-    :class="{ 'is-pinning': pinning }"
+    :class="{ 'is-aside': aside || pinning }"
     :aria-label="t('deck.comments.title')"
     @keydown="onSidebarKeydown"
   >
@@ -633,7 +635,7 @@ const sections = computed(() => [
     border-left: 0;
   }
 
-  .deck-comment-sidebar.is-pinning {
+  .deck-comment-sidebar.is-aside {
     display: none;
   }
 }

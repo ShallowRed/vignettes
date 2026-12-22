@@ -346,9 +346,33 @@ test('pins on slide, contain/cover images, vertical stack, overview, lightbox, s
   await page.keyboard.press('Escape')
   await expect(page.locator('.r-overlay')).toHaveCount(0)
 
+  // On a window the sidebar covers, it steps aside for the capture, and a pin brings it back.
+  await page.setViewportSize({ width: 700, height: 900 })
+  await sidebar.getByRole('button', { name: 'Open fullscreen' }).click()
+  await expect(sidebar).toBeHidden()
+  await page.locator('[data-comment-lightbox-pin]').first().click()
+  await expect(sidebar).toBeVisible()
+  // So does the shortcut, which closes the sidebar, then opens it.
+  await sidebar.getByRole('button', { name: 'Open fullscreen' }).click()
+  await expect(sidebar).toBeHidden()
+  await page.keyboard.press('c')
+  await page.keyboard.press('c')
+  await expect(sidebar).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator('.r-overlay-close').click()
+
+  // The help covers the slide too, and closes for the pin, even after a click on a capture that opens no lightbox.
+  await page.locator('.reveal .slides section.present .story-frame__media img').click()
+  await page.keyboard.press('Shift+?')
+  await expect(page.locator('.r-overlay-help')).toBeVisible()
+  await sidebar.locator('header').getByRole('button', { name: 'Add comment', exact: true }).click()
+  await expect(page.locator('.r-overlay')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
   // Mobile 390px scrollView: image pin on slide 1 stays attached, and tapping Pin hides the drawer so the user can pin.
-  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`/slides/${slug}#/1`)
+  await expect(page).toHaveURL(/#\/capture-principale$/)
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.reload()
   await expect(page.locator('.reveal.ready')).toHaveCount(1)
   await expect(page.locator('.deck-veil')).toBeHidden()
@@ -399,6 +423,138 @@ test('pins on slide, contain/cover images, vertical stack, overview, lightbox, s
   await expect(page.locator('.reveal.ready')).toHaveCount(1)
   await expect(page.locator('.deck-comment-sidebar')).toHaveCount(0)
   await expect(page.locator('.deck-comment-layer')).toHaveCount(0)
+})
+
+test('places a pin on an enlargeable capture, on the slide and in the lightbox', async ({ page }) => {
+  const slug = `e2e-lightbox-comments-${randomBytes(4).toString('hex')}`
+  await signInAsOwner(page)
+  await createPublishedDeck(page, `http://${SERVERS.first.host}`, slug)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/slides/${slug}#/1`)
+  await expect(page.locator('.reveal.ready')).toHaveCount(1)
+  await expect(page.locator('.deck-veil')).toBeHidden()
+
+  const capture = page.locator('.reveal .slides section#capture-principale .story-frame__media img')
+  const enlarged = page.locator('.r-overlay img')
+  const sidebar = page.locator('.deck-comment-sidebar')
+  const composer = sidebar.locator('[data-comment-composer]')
+  const addComment = sidebar.locator('header').getByRole('button', { name: 'Add comment', exact: true })
+  // The tip of a pin, in the image as `object-fit` draws it: the lightbox never enlarges past the natural size.
+  const tipIn = (image: typeof capture, pin: string, fit: 'contain' | 'scale-down') => image.evaluate((element, { pin, fit }) => {
+    const img = element as HTMLImageElement
+    const box = img.getBoundingClientRect()
+    const tip = document.querySelector(pin)!.getBoundingClientRect()
+    const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight, fit === 'contain' ? Infinity : 1)
+    return [
+      0.5 + (tip.x + tip.width / 2 - box.x - box.width / 2) / (img.naturalWidth * scale),
+      0.5 + (tip.bottom - box.y - box.height / 2) / (img.naturalHeight * scale),
+    ]
+  }, { pin, fit })
+  const pointIn = async (image: typeof capture, x: number, y: number) => {
+    const box = (await image.boundingBox())!
+    return [box.x + box.width * x, box.y + box.height * y] as const
+  }
+
+  // Outside the placement mode, sidebar closed then open, the capture opens in the lightbox.
+  await expect(capture).toHaveCSS('cursor', 'zoom-in')
+  await capture.click()
+  await expect(enlarged).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('c')
+  await expect(sidebar).toBeVisible()
+  await expect(capture).toHaveCSS('cursor', 'zoom-in')
+
+  // In the placement mode, the capture shows the cursor of the slide and takes the pin.
+  await addComment.click()
+  await expect(capture).toHaveCSS('cursor', 'crosshair')
+  await page.mouse.click(...await pointIn(capture, 0.4, 0.4))
+  await expect(enlarged).toHaveCount(0)
+  await expect(composer).toContainText('Capture principale · Capture principale')
+  await composer.getByRole('button', { name: 'Cancel' }).click()
+
+  // The lightbox takes the pin on the same capture, under the banner of the placement mode.
+  await capture.click()
+  await expect(enlarged).toBeVisible()
+  await addComment.click()
+  await expect(enlarged).toHaveCSS('cursor', 'crosshair')
+  await page.locator('.deck-comment-pin-banner').getByRole('button', { name: 'Without pin' }).click({ trial: true })
+  // The lightbox scales its image up as it opens.
+  await page.locator('.r-overlay').evaluate(overlay => Promise.all(overlay.getAnimations({ subtree: true }).map(animation => animation.finished)))
+  await page.mouse.click(...await pointIn(enlarged, 0.55, 0.45))
+  await expect(composer).toContainText('Capture principale · Capture principale')
+  await expect(page.locator('.deck-comment-lightbox-layer .deck-comment-pin--pending')).toBeVisible()
+  await composer.locator('textarea').fill('Placed on the enlarged capture')
+  await composer.getByRole('button', { name: 'Post' }).click()
+  await expect(page.locator('[data-comment-lightbox-pin]')).toBeVisible()
+  await expect(page.locator('[data-comment-pin]')).toHaveCount(0)
+  const [x, y] = await tipIn(enlarged, '[data-comment-lightbox-pin]', 'scale-down')
+
+  // The pin holds the same point of the image on the slide, and in a lightbox that has just opened.
+  await page.locator('.r-overlay-close').click()
+  await expect(page.locator('[data-comment-pin]')).toBeVisible()
+  const onSlide = await tipIn(capture, '[data-comment-pin]', 'contain')
+  expect(onSlide[0]).toBeCloseTo(x!, 1)
+  expect(onSlide[1]).toBeCloseTo(y!, 1)
+  await capture.click()
+  await expect(async () => {
+    const reopened = await tipIn(enlarged, '[data-comment-lightbox-pin]', 'scale-down')
+    expect(Math.abs(reopened[0]! - x!)).toBeLessThan(0.005)
+    expect(Math.abs(reopened[1]! - y!)).toBeLessThan(0.005)
+  }).toPass({ timeout: 5000 })
+
+  // While a pin is placed, a click beside the enlarged image keeps the lightbox open, and its close button closes it.
+  await addComment.click()
+  await page.mouse.click(...await pointIn(enlarged, 0.5, 0.99))
+  await expect(enlarged).toBeVisible()
+  await expect(composer).toHaveCount(0)
+  await page.locator('.r-overlay-close').click()
+  await expect(enlarged).toHaveCount(0)
+  await expect(composer).toHaveCount(0)
+  await expect(page.locator('.deck-comment-pin-banner')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // On a window the sidebar covers, it comes over the lightbox with the composer, which the pin opens.
+  await page.setViewportSize({ width: 700, height: 900 })
+  await sidebar.getByRole('button', { name: 'Close' }).first().click()
+  await capture.click()
+  await expect(enlarged).toBeVisible()
+  await page.keyboard.press('c')
+  await addComment.click()
+  await expect(sidebar).toBeHidden()
+  await page.mouse.click(...await pointIn(enlarged, 0.5, 0.5))
+  await composer.getByRole('button', { name: 'Cancel' }).click()
+
+  // The banner of the draft leaves the close button of the lightbox within reach.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/slides/${slug}?draft#/1`)
+  await expect(page.locator('.reveal.ready')).toHaveCount(1)
+  await expect(page.locator('.deck-veil')).toBeHidden()
+  await capture.click()
+  await page.locator('.r-overlay-close').click()
+  await expect(enlarged).toHaveCount(0)
+})
+
+test('in the scroll view, places a pin on an enlarged capture of another slide than the current one', async ({ page }) => {
+  const slug = `e2e-scroll-comments-${randomBytes(4).toString('hex')}`
+  const slide = (title: string) => `## ${title}\n\n:layout{screen}\n\n::StoryFrame{src="/images/placeholder.svg" type="image" fit="contain" ratio="1000/520" lightbox label="${title}"}\n::\n`
+  await signInAsOwner(page)
+  await createPublishedDeck(page, `http://${SERVERS.first.host}`, slug, `---\ntitle: Captures\nstatus: public\ntheme: dsfr\nsyntax:\n  split: heading\n---\n\n# Captures\n\n${['Un', 'Deux', 'Trois'].map(slide).join('\n')}`)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/slides/${slug}`)
+  await expect(page.locator('.reveal.ready')).toHaveCount(1)
+  await expect(page.locator('.deck-veil')).toBeHidden()
+
+  const other = page.locator('.reveal .slides section:not(.present)#deux img')
+  await other.scrollIntoViewIfNeeded()
+  await other.click()
+  const enlarged = page.locator('.r-overlay img')
+  await expect(enlarged).toBeVisible()
+  await page.keyboard.press('c')
+  const sidebar = page.locator('.deck-comment-sidebar')
+  await sidebar.locator('header').getByRole('button', { name: 'Add comment', exact: true }).click()
+  const box = (await enlarged.boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(sidebar.locator('[data-comment-composer]')).toContainText('Deux · Deux')
 })
 
 test('editor posts comments on deck origin without studio session cookie and owner moderates the thread', async ({ browser, browserName }) => {

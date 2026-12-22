@@ -1,6 +1,6 @@
 export type CommentStatus = 'open' | 'resolved'
 export type CommentFrameKind = 'image' | 'iframe'
-export type CommentImageFit = 'cover' | 'contain'
+export type CommentImageFit = 'cover' | 'contain' | 'scale-down'
 
 export interface CommentMessageDto {
   id: number

@@ -70,6 +70,8 @@ const reveal = shallowRef<RevealApi | null>(null)
 const revealRoot = shallowRef<HTMLElement | null>(null)
 const indices = ref({ h: 0, v: 0 })
 const draggingPin = ref(false)
+// On a narrow window, the sidebar covers the deck: it steps aside for the capture one of its threads enlarges.
+const sidebarAside = ref(false)
 
 const commentsEnabled = computed(() =>
   Boolean(props.slug) && !props.draft && !speakerViewFrame && !isPrintMode && viewer.value.canReadComments)
@@ -115,6 +117,7 @@ watch([reveal, commentsEnabled], ([instance, enabled]) => {
 })
 
 watch(() => comments.sidebarOpen.value, () => {
+  sidebarAside.value = false
   nextTick(() => {
     if (!reveal.value?.isScrollView?.())
       reveal.value?.layout()
@@ -124,6 +127,21 @@ watch(() => comments.sidebarOpen.value, () => {
 
 function navigateToThreadSlide(target: { h: number, v: number }, threadId: number) {
   reveal.value?.slide(target.h, target.v)
+  comments.selectThread(threadId)
+}
+
+function openFrameLightbox(frameIndex: number) {
+  sidebarAside.value = true
+  commentLayerRef.value?.openFrameLightbox(frameIndex)
+}
+
+function onSlideShown(shown: { h: number, v: number }) {
+  indices.value = shown
+  sidebarAside.value = false
+}
+
+function selectPin(threadId: number) {
+  sidebarAside.value = false
   comments.selectThread(threadId)
 }
 
@@ -267,7 +285,8 @@ function commentCurrentSlide() {
         :selected-thread-id="comments.selectedThreadId.value"
         :pending-anchor="comments.pendingAnchor.value"
         :current-indices="indices"
-        @select-thread="comments.selectThread"
+        @select-thread="selectPin"
+        @slide-shown="onSlideShown"
         @pick-anchor="comments.setPendingAnchor"
         @move-pin="comments.moveThread"
         @dragging-change="draggingPin = $event"
@@ -281,6 +300,7 @@ function commentCurrentSlide() {
     <DeckCommentSidebar
       v-if="commentsEnabled"
       :open="comments.sidebarOpen.value"
+      :aside="sidebarAside"
       :can-comment="canComment"
       :pinning="comments.pinning.value"
       :loading="comments.loading.value"
@@ -305,7 +325,7 @@ function commentCurrentSlide() {
       @clear-error="comments.clearError()"
       @select-thread="comments.selectThread"
       @navigate-slide="navigateToThreadSlide"
-      @open-frame-lightbox="index => commentLayerRef?.openFrameLightbox(index)"
+      @open-frame-lightbox="openFrameLightbox"
       @create-thread="comments.createThread"
       @reply="(threadId, body, done) => comments.replyToThread(threadId, body).then(done)"
       @reply-and-resolve="(threadId, body, done) => comments.replyAndResolveThread(threadId, body).then(done)"
@@ -339,6 +359,11 @@ function commentCurrentSlide() {
   height: 100%;
 }
 
+/* The lightbox of Reveal and its pins stay under the sidebar, which covers a narrow window. */
+.has-comment-sidebar .studio-deck-stage {
+  isolation: isolate;
+}
+
 .studio-deck-shell.is-print-mode .studio-deck-stage {
   --vignettes-deck-height: auto;
   height: auto;
@@ -355,8 +380,13 @@ function commentCurrentSlide() {
   }
 }
 
-.is-comment-pinning :deep(.reveal .slides) {
-  cursor: crosshair;
+/* A click anywhere on the slide places the pin, so its links and its enlargeable
+   images give up the cursor that Reveal and the theme set on them. */
+.is-comment-pinning :deep(.reveal .backgrounds),
+.is-comment-pinning :deep(.reveal .slides),
+.is-comment-pinning :deep(.reveal .slides *),
+.is-comment-pinning :deep(.r-overlay-content img) {
+  cursor: crosshair !important;
 }
 
 .is-comment-dragging {
