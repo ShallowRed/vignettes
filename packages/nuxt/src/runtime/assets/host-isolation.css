@@ -28,7 +28,7 @@
     display: block !important;
   }
 
-  .reveal .slides section[hidden]:is(.slide-h1, .slide-h2, .slide-h3) {
+  .reveal .slides section[hidden]:is(.slide-h1, .slide-h2, .slide-h3, .media-card) {
     display: flex !important;
   }
 

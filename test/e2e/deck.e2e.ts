@@ -480,7 +480,7 @@ test('a Markdown image of a deck draws its address in an img element', async ({ 
 })
 
 // `host-isolation.css` gives a hidden slide the display that the theme, and Reveal for a stack, set.
-for (const deck of ['composants', 'mise-en-page']) {
+for (const deck of ['composants', 'mise-en-page', 'diapositives-sans-titre']) {
   test(`the slides of ${deck} off the screen keep the display of their theme on the deck page`, async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
     await page.goto(`${STUDIO}/slides/${deck}`)

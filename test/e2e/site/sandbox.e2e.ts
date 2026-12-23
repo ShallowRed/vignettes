@@ -1015,7 +1015,7 @@ test('a code block of each language takes the classes of its roles', async ({ pa
   expect(faults).toEqual([])
 })
 
-for (const deck of ['composants', 'mise-en-page']) {
+for (const deck of ['composants', 'mise-en-page', 'diapositives-sans-titre']) {
   test(`the slides of ${deck} off the screen keep the display they have in the studio`, async ({ page }) => {
     await openSandbox(page, { deck: fixture(deck) })
     expect(await slideDisplays(page.locator('.reveal'))).toMatchSnapshot(`deck-displays-${deck}.json`)
