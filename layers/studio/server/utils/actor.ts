@@ -137,7 +137,7 @@ export async function getActor(event: H3Event): Promise<Actor> {
   return actor
 }
 
-/** Makes the next `getActor` read the role of the account again, after a long wait. A token keeps its actor: each reading counts in its requests. */
+/** Makes the next `getActor` read the role of the account again, after a long wait. A personal token keeps the role read at the start of the request (docs/decisions/0036-the-server-reads-the-decks-in-a-thread.md). */
 export function forgetActor(event: H3Event): void {
   if (event.context?.actor && !(event.context.actor as Actor).token)
     event.context.actor = undefined

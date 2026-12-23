@@ -4,9 +4,9 @@ import { ARCHIVE_DESCRIPTION, archiveDescription, archiveEntryBound, deckArchive
 import { Unzip, UnzipInflate, zipSync } from 'fflate'
 
 /**
- * The date of every entry of a written archive, so that one deck writes the
- * same bytes: the first date of the zip format, read as local time by fflate
- * like the date of the entry. Writing one deck twice gives the same bytes.
+ * The date of every entry of a written archive, so that a deck written twice
+ * gives the same bytes: the first date of the zip format, read as local time by
+ * fflate like the date of the entry.
  */
 const ENTRY_DATE = '1980-01-01T00:00:00'
 

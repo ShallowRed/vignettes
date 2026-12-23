@@ -40,7 +40,7 @@ We revise this decision if an instance runs several processes, or if the decks t
 
 ## Confirmation
 
-- `eslint.config.js`, in error in the CI: a file of `layers/studio/server` outside those named in `WORKER_HOME` does not import `node:worker_threads`, and a file outside `layers/studio/server/reading` does not import `checkDeck`, `slideRanges` or `readTitleSlide`. `test/unit/lint-boundaries.test.ts` checks the rule.
+- `eslint.config.js`, in error in the CI: `layers/studio/server/utils/deck-reading.ts` is the one file of the server that imports `Worker` of `node:worker_threads`, and a file outside `layers/studio/server/reading` does not import `checkDeck`, `slideRanges` or `readTitleSlide`. The rule reads the static imports that name a package or an alias; the review checks the relative paths and `import()`. `test/unit/lint-boundaries.test.ts` checks the rule.
 - `test/unit/reading-queue.test.ts`, in error in the CI: the limits, the order of the queue, the decks kept, and the reading that follows a stopped thread.
 - `test/unit/publish-digest.test.ts` and `test/unit/content-routes.test.ts`, in error in the CI: a deck published or frozen during the reading is not overwritten.
 - `test/unit/deck-outlines.test.ts`, in error in the CI: the catalog lists a deck the server has not read, or cannot read.
