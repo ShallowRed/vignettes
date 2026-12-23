@@ -112,7 +112,7 @@ describe('content import (scripts/content-import.ts)', () => {
         writeFileSync(join(content, 'projects.yml'), yml)
         return execFileSync(process.execPath, ['scripts/content-import.ts', `--content=${content}`, `--db=${db}`, '--apply'], { encoding: 'utf8', stdio: 'pipe' })
       }
-      return { archive, run }
+      return { sqlite, archive, content, run }
     }
 
     it.each([
@@ -123,6 +123,29 @@ describe('content import (scripts/content-import.ts)', () => {
 
       expect(() => run(yml)).toThrow('son dossier parent "base" est à la corbeille')
       expect((await archive.projects()).map(p => p.slug).sort()).toEqual(['base', 'base/old'])
+    })
+
+    it.each([
+      ['there', 'base/old', 'base/old'],
+      ['in a subfolder that nothing defines', 'base/unknown', 'base'],
+    ])('refuses the whole archive with a new deck filed %s', async (name, project, trashed) => {
+      const { archive, content, run } = await trashedFolders(`trashed deck ${name}`)
+      writeFileSync(join(content, 'talk.md'), `---\ntitle: Talk\nproject: ${project}\n---\n\n# Talk\n`)
+
+      expect(() => run('base:\n  title: Base\n')).toThrow(`deck "talk" : son dossier "${trashed}" est à la corbeille`)
+      expect(await archive.decks()).toEqual([])
+    })
+
+    it('updates a deck that is filed there already, and files another in a live folder named by a number', async () => {
+      const { sqlite, archive, content, run } = await trashedFolders('trashed filed')
+      await sqliteStoresInSpace(sqlite, 1).drafts.create('talk', markdownToYDocUpdate('# Talk'))
+      sqlite.$client.exec(`update decks set project = 'base'`)
+      writeFileSync(join(content, 'talk.md'), '---\ntitle: Talk\nproject: base\n---\n\n# Talk\n')
+      writeFileSync(join(content, 'year.md'), '---\ntitle: Year\nproject: 2024\n---\n\n# Year\n')
+
+      run('"2024":\n  title: "2024"\n')
+
+      expect((await archive.decks()).map(d => [d.slug, d.title, d.project])).toEqual([['talk', 'Talk', 'base'], ['year', 'Year', '2024']])
     })
 
     it('updates both and leaves them there', async () => {

@@ -234,6 +234,9 @@ interface DeckPlan {
 
 const deckPlans: DeckPlan[] = []
 
+/** The archive is also refused whole when it files a deck in a trashed folder that does not hold it already. */
+const refusedDecks: string[] = []
+
 // The studio editor converts these forms once the deck is in the database.
 // A frozen deck keeps its text: the warning skips it.
 function warnLegacyForms(slug: string, raw: string, registryDriven: boolean) {
@@ -275,9 +278,13 @@ for (const stub of stubs) {
     continue
   }
 
-  const project = (data.project as string) ?? null
+  // YAML reads `project: 2024` as a number.
+  const project = data.project == null ? null : String(data.project)
   if (project)
     projectsUsed.add(project)
+  const trashed = project && [project, parentOf(project)].find(path => path && trashedProjects.has(path))
+  if (trashed && row?.project !== project)
+    refusedDecks.push(`deck "${stub.slug}" : son dossier "${trashed}" est à la corbeille, le restaurer d'abord`)
 
   const p: DeckPlan = {
     slug: stub.slug,
@@ -307,6 +314,12 @@ for (const stub of stubs) {
   }
   if (p.alias)
     plan.aliasesCanonical.push(`${p.alias} → ${p.slug}`)
+}
+
+if (refusedDecks.length) {
+  await database.close()
+  console.error(`✖ archive refusée, rien n'est écrit :\n${refusedDecks.map(line => `  · ${line}`).join('\n')}`)
+  process.exit(1)
 }
 
 for (const slug of Object.keys(projectsYml)) {
