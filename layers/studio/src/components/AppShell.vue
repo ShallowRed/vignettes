@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import * as uiLocales from '@nuxt/ui/locale'
+import { WINDOWS_RETURN_FOCUS } from '@vignettes/editor/window-focus'
 import { useUiTheme } from '../composables/useUiTheme'
 
 // The language, the interface theme and the document title of every studio
@@ -24,7 +25,10 @@ defineOgImage('Studio', { description: t('common.og.description'), instanceName,
 </script>
 
 <template>
-  <UApp :locale="uiLocale">
-    <slot />
-  </UApp>
+  <!-- Around `UApp`, which also draws the windows of `useOverlay`. -->
+  <UTheme :props="WINDOWS_RETURN_FOCUS">
+    <UApp :locale="uiLocale">
+      <slot />
+    </UApp>
+  </UTheme>
 </template>

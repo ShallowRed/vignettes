@@ -57,7 +57,7 @@ const sending = ref(false)
 // The slug the server refused as taken, shown on its field until it changes.
 const takenSlug = ref('')
 
-const { state, errorMessage, runIfValid, onReset, openSinceSent } = useFormModal(
+const { state, errorMessage, runIfValid, onReset, openSinceSent, showRefusal } = useFormModal(
   open,
   () => ({ start: templates.value?.[0] ?? '', title: '', slug: '', project: props.defaultProject ?? NONE, theme: getDefaultTheme() }),
 )
@@ -191,12 +191,14 @@ const { mutate: runCreate, isLoading: pending } = useMutation({
   onError(e: any, sent) {
     if (e?.statusCode === 409) {
       takenSlug.value = sent.body.slug
+      if (!openSinceSent())
+        showRefusal(t('catalog.form.addressTaken', { slug: sent.body.slug }), sent.title)
       return
     }
     const issues = e?.data?.data?.issues as DeckFileIssue[] | undefined
-    errorMessage.value = issues?.length
+    showRefusal(issues?.length
       ? issuesMessage(issues)
-      : requestErrorMessage(e, t('catalog.form.createFailed'))
+      : requestErrorMessage(e, t('catalog.form.createFailed')), sent.title)
   },
 })
 

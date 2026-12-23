@@ -706,6 +706,8 @@ test('« Recommencer » puts the example back after a confirmation, with an empt
   await confirmation.getByRole('button', { name: 'Recommencer' }).click()
   await expect(source(page)).toContainText('La randonnée')
   expect(await storedDeck(page)).toBe(EXAMPLE)
+  await expect(menu(page)).toBeFocused()
+  await expect(page.locator('p[aria-live]', { hasText: 'L\'exemple est de retour.' })).toHaveCount(1)
 
   await source(page).click()
   await page.keyboard.press('ControlOrMeta+z')

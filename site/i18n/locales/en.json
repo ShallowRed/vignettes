@@ -28,6 +28,8 @@
         "download": "Download my presentation",
         "check": "Before you go on, check that your browser saved “{name}”.",
         "openConfirm": "Open the file",
+        "opened": "“{name}” is open.",
+        "restarted": "The example is back.",
         "cancel": "Cancel"
       },
       "image": {

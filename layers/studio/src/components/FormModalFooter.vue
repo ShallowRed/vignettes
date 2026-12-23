@@ -11,6 +11,8 @@ const props = defineProps<{
   icon?: string
   color?: ButtonProps['color']
   loading?: boolean
+  /** The window waits for the answer: the cancel button is disabled. */
+  held?: boolean
   /** What the form still needs; the button is disabled while it is set. */
   blockedReason?: string
 }>()
@@ -36,6 +38,7 @@ const blocked = computed(() => Boolean(props.blockedReason) && !props.loading)
         :label="t('common.actions.cancel')"
         color="neutral"
         variant="ghost"
+        :disabled="held"
         @click="emit('cancel')"
       />
       <UButton
