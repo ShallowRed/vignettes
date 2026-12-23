@@ -41,9 +41,10 @@ const STRUCTURED_YJS_BINDING = {
   message: 'Every editing mode writes into the Markdown text of the deck through the CodeMirror view (docs/decisions/0011-markdown-text-is-the-source.md): a Yjs binding of another structure would hold a second source.',
 }
 
-// A file takes one list of node/no-restricted-import, and the server has one for
-// each adapter: the core rule `no-restricted-imports` holds the two boundaries of
-// the reading thread. It reads the static imports only.
+// A file takes one list of node/no-restricted-import, and the files of the server
+// already have theirs: the core rule `no-restricted-imports` holds the two boundaries
+// of the reading thread. Their `paths` match the static imports that name a package or
+// an alias: a relative path and `import()` escape them.
 const THREAD_OPENING = {
   name: 'node:worker_threads',
   importNames: ['Worker', 'default'],

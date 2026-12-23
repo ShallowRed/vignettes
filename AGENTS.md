@@ -29,7 +29,7 @@ The code keeps these boundaries, and `eslint.config.js` checks them with message
 - The documentation site (`site/`) imports `src/utils/ui-themes.ts`, `src/utils/page-view.ts`, `src/components/VignettesIcon.vue` and the stylesheets of `src/assets/css/themes/` of `layers/studio`: the lint checks the scripts, and the reviewer the stylesheets.
 - `@nuxtjs/mdc` is read by the render module (`packages/nuxt`), the configuration files and the tests.
 - [0002](docs/decisions/0002-storage-behind-ports.md) sets which modules import drizzle-orm and the database drivers.
-- [0036](docs/decisions/0036-the-server-reads-the-decks-in-a-thread.md) sets which modules of the server open a thread and read the text of a deck.
+- [0036](docs/decisions/0036-the-server-reads-the-decks-in-a-thread.md) sets which modules of the server open a thread, check a deck and read its slides.
 
 Five more rules hold the entry points:
 
