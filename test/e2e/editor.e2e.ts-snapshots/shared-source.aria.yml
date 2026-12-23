@@ -17,7 +17,7 @@
   - button "Quote"
   - separator
   - button "Link"
-  - button "Image from an address"
+  - button "Add an image"
   - textbox
   - button "Outline"
   - text: Slide 1 of 23

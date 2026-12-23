@@ -55,10 +55,14 @@ describe('the symbols the editor offers a deck', () => {
   afterEach(() => setThemeRegistry(null))
 
   it('offers the icons of a theme that names Remix, and the pictograms of the family of dsfr', () => {
-    setThemeRegistry({ tokens: { brand: { name: 'brand', icons: ['fluent'] } } })
+    setThemeRegistry({ tokens: {
+      brand: { name: 'brand', icons: ['fluent'] },
+      brandDsfr: { name: 'brandDsfr', extends: 'dsfr', icons: ['fluent'] },
+    } })
     expect(offeredSymbols('---\ntheme: dsfr\n---\n')).toEqual(['icon', 'pictogram'])
     expect(offeredSymbols('---\ntheme: minimal\n---\n')).toEqual(['icon'])
     expect(offeredSymbols('---\ntheme: brand\n---\n')).toEqual([])
+    expect(offeredSymbols('---\ntheme: brandDsfr\n---\n')).toEqual(['pictogram'])
     expect(offeredSymbols('---\ntheme: brand-x\n---\n')).toEqual(['icon'])
   })
 

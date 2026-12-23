@@ -236,7 +236,7 @@ export function frontmatterProblems(state: EditorState, t: Translate, staleTheme
       continue
     }
     if (indent === 0 && field.key === 'theme' && value && !isKnownTheme(unquote(value))) {
-      onValue('warning', t('editor.frontmatter.unknownTheme', { themes: knownThemes().join(', ') }), t('editor.frontmatter.unknownThemeShort', { line: n, theme: unquote(value) }))
+      onValue('warning', t('editor.frontmatter.unknownTheme', { themes: knownThemes().join(', ') }), t('editor.frontmatter.unknownThemeShort', { line: n, theme: unquote(value), themes: knownThemes().join(', ') }))
       continue
     }
     if (indent === 0 && field.key === 'theme' && value && staleThemes.includes(resolveThemeName(unquote(value)))) {
@@ -244,7 +244,7 @@ export function frontmatterProblems(state: EditorState, t: Translate, staleTheme
       continue
     }
     if (field.values && value && !OPEN_VALUES.has(field.key) && !field.values.map(unquote).includes(unquote(value)))
-      onValue('warning', t('editor.frontmatter.expectedValue', { values: field.values.join(', ') }), t('editor.frontmatter.expectedValueShort', { line: n, key: path }))
+      onValue('warning', t('editor.frontmatter.expectedValue', { values: field.values.join(', ') }), t('editor.frontmatter.expectedValueShort', { line: n, key: path, values: field.values.join(', ') }))
   }
   return problems
 }

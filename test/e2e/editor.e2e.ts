@@ -312,6 +312,31 @@ test('in solo, a text typed while the server publishes stays to publish', async 
   await expect(publish).toBeEnabled()
 })
 
+test('a private presentation whose draft changed names the version it presents, and says who can open its link', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const slug = await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\n::Fragments\n- One\n- Two\n::\n')
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Present', exact: true })).toBeVisible()
+  await page.locator('.cm-line', { hasText: '# Solo' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' typed')
+  await expect(page.getByRole('link', { name: 'Present the live version' })).toBeVisible()
+
+  // The bar stays inside its pane, with the button of the steps of the slide too.
+  const bar = page.getByRole('toolbar', { name: 'Preview controls' })
+  await expect(bar.getByRole('button', { name: 'Show the items one by one' })).toBeVisible()
+  for (const width of [1440, 1240, 980]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect.poll(() => bar.evaluate(element => window.innerWidth - element.getBoundingClientRect().right)).toBeGreaterThan(0)
+  }
+
+  await page.getByRole('banner').getByRole('button', { name: 'Share', exact: true }).click()
+  await expect(page.locator(':focus')).toContainText('Individual grants')
+  await page.getByRole('button', { name: 'Copy the link' }).click()
+  await expect(page.getByText('Private presentation: only the people who have access can open it with this link.', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${DECKS}/slides/${slug}`)
+})
+
 test('in solo, a publication whose save is refused speaks of the draft', async ({ page }) => {
   const slug = await openNewDeck(page)
   await page.evaluate(slug => fetch(`/api/presentations/${slug}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ raw: '---\ntitle: Solo\n---\n\n# Other\n' }) }), slug)

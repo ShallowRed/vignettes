@@ -322,6 +322,7 @@ async function onMetaSaved() {
       :can-edit="viewer.canEdit"
       @save="publication.save"
       @settings="openMeta()"
+      @share="openMeta('sharing')"
       @versions="historyOpen = true"
     />
 
@@ -377,7 +378,7 @@ async function onMetaSaved() {
         </DeckControlButton>
         <DeckControlButton
           labelled
-          :label="t('editor.preview.present')"
+          :label="unpublished && !neverPublished ? t('editor.preview.presentVersion') : t('editor.preview.present')"
           :tip="neverPublished ? t('editor.preview.presentNeverPublished') : unpublished ? t('editor.preview.presentVersionTip') : undefined"
           :disabled="neverPublished"
           :to="pageAddress(`/slides/${slug}${slideHash}`)"

@@ -389,7 +389,7 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
             :parser="parserId"
             :disabled="!editorWritable"
             :help-open="helpOpen"
-            :symbols="symbolsOffered.length > 0"
+            :symbols="symbolsOffered"
             :symbols-open="symbolsOpen"
             :docs-url="docsUrl"
             :track="track"
@@ -742,8 +742,11 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
   .editor-stage__issues {
     flex-basis: 100%;
   }
+}
 
-  /* The commands show their icon, and their tooltip names them. */
+/* The commands show their icon, and their tooltip names them, on a stage that
+   the bar would pass with its longest labels and the steps of a slide. */
+@container (max-width: 620px) {
   .editor-stage__controls :deep(.deck-control--labelled) {
     padding: 0 8px;
   }

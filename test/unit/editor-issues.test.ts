@@ -1,6 +1,7 @@
 import type { PreviewFindings } from '../../packages/editor/src/utils/editor-issues'
 import { EditorState } from '@codemirror/state'
 import { blockingProblems, checkDeck, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
+import { knownThemes } from '@vignettes/core/theme'
 import { describe, expect, it } from 'vitest'
 import { listedFrontmatterProblems } from '../../packages/editor/src/utils/editor-frontmatter'
 import { editorIssues } from '../../packages/editor/src/utils/editor-issues'
@@ -107,6 +108,31 @@ describe('editorIssues', () => {
     const raw = '---\ntitle: A\n---\n\n## Un\n\n:layout{src="demo:x"}\n'
     const [issue] = editorIssues(raw, { ...none, deck: checkDeck(raw) }, t, 'fr', () => undefined)
     expect(issue).toMatchObject({ line: 7, column: 8, severity: 'warning', short: 'editor.diagnostics.layoutUnknownSchemeShort', message: 'editor.diagnostics.layoutUnknownScheme' })
+  })
+
+  it('lists the values that a refused value of :layout may take, or gives an example', () => {
+    const withParams = ((key: string, params?: Record<string, unknown>) => params ? `${key} ${JSON.stringify(params)}` : key) as Parameters<typeof editorIssues>[2]
+    const raw = '---\ntitle: A\n---\n\n## Un\n\n:layout{src="/a.png" media="droite" veil="fort"}\n'
+    const issues = editorIssues(raw, { ...none, deck: checkDeck(raw) }, withParams, 'fr', () => undefined)
+    expect(issues.map(({ short, message }) => [short, message])).toEqual(expect.arrayContaining([
+      [
+        'editor.diagnostics.layoutInvalidValueShort {"line":7,"name":"media","values":"right, left, top, bottom, behind"}',
+        'editor.diagnostics.layoutInvalidValue {"name":"media","values":"right, left, top, bottom, behind"}',
+      ],
+      [
+        'editor.diagnostics.layoutInvalidTextShort {"line":7,"name":"veil"}',
+        'editor.diagnostics.layoutInvalidText {"name":"veil","example":"40%"}',
+      ],
+    ]))
+  })
+
+  it('lists the themes and the values of a key of the front matter in the short messages', () => {
+    const withParams = ((key: string, params?: Record<string, unknown>) => params ? `${key} ${JSON.stringify(params)}` : key) as Parameters<typeof listedFrontmatterProblems>[1]
+    const themes = knownThemes().join(', ')
+    expect(listedFrontmatterProblems('---\ntitle: A\ntheme: dsf\n---\n', withParams).map(problem => problem.short))
+      .toEqual([`editor.frontmatter.unknownThemeShort ${JSON.stringify({ line: 3, theme: 'dsf', themes })}`])
+    expect(listedFrontmatterProblems('---\ntitle: A\nreveal:\n  transition: slid\n---\n', withParams).map(problem => problem.short))
+      .toEqual(['editor.frontmatter.expectedValueShort {"line":4,"key":"reveal.transition","values":"slide, fade, none, convex, concave, zoom"}'])
   })
 
   it('states a problem of a check of an extension in the interface language', () => {

@@ -95,6 +95,7 @@
       "exportCsv": "Export CSV",
       "clearSelection": "Clear the selection",
       "linksCopied": "{n} links copied | Link copied | {n} links copied",
+      "linksCopiedPrivate": "Private presentation: only the people who have access can open it with this link. | Some presentations are private: only the people who have access can open them.",
       "exported": "{n} presentation(s) exported",
       "viewItem": "View “{title}”",
       "editItem": "Edit “{title}”"

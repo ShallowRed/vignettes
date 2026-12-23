@@ -155,6 +155,11 @@ export interface ComponentAttribute {
   description: LocalizedText
 }
 
+/** The values of an attribute that takes no other one: its closed set, or `true` and `false`. */
+export function closedValues({ values, boolean }: Pick<ComponentAttribute, 'values' | 'boolean'>): readonly string[] | undefined {
+  return values ?? (boolean ? ['true', 'false'] : undefined)
+}
+
 /** An MDC component authored as `::Name` / `:name`. */
 export interface DeckComponent {
   name: string

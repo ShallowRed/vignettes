@@ -6,8 +6,8 @@ import { peerInitials } from '../utils/editor-peers'
 
 /**
  * The header of the editor. The way back reads as on the catalog pages. On the
- * right, in reading order: who edits, the versions of the deck, its settings,
- * then the account. The draft's state shows while the shared draft is not
+ * right, in reading order: who edits, the versions of the deck, its sharing,
+ * its settings, then the account. The draft's state shows while the shared draft is not
  * connected. Publishing sits in the bar of the preview.
  */
 defineProps<{
@@ -30,6 +30,7 @@ defineProps<{
 const emit = defineEmits<{
   save: []
   settings: []
+  share: []
   versions: []
 }>()
 
@@ -55,8 +56,14 @@ const HEADER_BUTTON_UI = { base: 'max-sm:px-1.5', label: HEADER_LABEL }
 
     <span
       v-if="!writable"
-      class="text-xs text-muted"
-    >{{ t('editor.page.readOnly') }}</span>
+      class="inline-flex items-center gap-1.5 text-xs text-muted"
+    >
+      <UIcon
+        name="i-lucide-eye"
+        class="size-4 shrink-0"
+      />
+      {{ t('editor.page.readOnly') }}
+    </span>
 
     <div
       v-if="collab"
@@ -140,6 +147,18 @@ const HEADER_BUTTON_UI = { base: 'max-sm:px-1.5', label: HEADER_LABEL }
       size="sm"
       class="shrink-0"
       @click="emit('versions')"
+    />
+    <UButton
+      v-if="privileged || canEdit"
+      :label="t('editor.publication.share')"
+      :aria-label="t('editor.publication.share')"
+      :ui="HEADER_BUTTON_UI"
+      icon="i-lucide-share-2"
+      color="neutral"
+      variant="ghost"
+      size="sm"
+      class="shrink-0"
+      @click="emit('share')"
     />
     <UButton
       :label="t('editor.page.settings')"

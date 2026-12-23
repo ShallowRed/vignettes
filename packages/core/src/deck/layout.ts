@@ -5,7 +5,7 @@ import type { OpenBlock } from './scan.ts'
 import type { TextChange } from './text-edits.ts'
 import { z } from 'zod'
 import { attributeKey, attributeSource } from './attributes.ts'
-import { componentKey, deckComponentNamed, deckComponents } from './components.ts'
+import { closedValues, componentKey, deckComponentNamed, deckComponents } from './components.ts'
 import { componentGroups, parseMediaReference } from './extensions.ts'
 import { valueMentions, valuePlace } from './mentions.ts'
 import { ATX_RE, BLOCK_CLOSE_RE, blockAttributes, COMPONENT_LINE_RE, MARKDOWN_IMAGE_LINE_RE, proseLines, walk } from './scan.ts'
@@ -192,6 +192,15 @@ export const LAYOUT_ATTRIBUTES: readonly ComponentAttribute[] = [
     description: { fr: 'Titre sur une ligne (compact), masqué (hidden) ou masqué à l\'écran seulement (print)', en: 'Heading on one line (compact), hidden, or hidden on screen only (print)' },
   },
 ] as const
+
+const LAYOUT_VALUE_EXAMPLES: Readonly<Record<string, string>> = { viewport: String(DEFAULT_MEDIA_VIEWPORT), veil: '40%' }
+
+/** What the message of a refused value of `:layout` proposes: the values of the attribute, or an example when it takes any text. */
+export function layoutValueProposal(name: string): { values: readonly string[] } | { example: string } {
+  const attribute = LAYOUT_ATTRIBUTES.find(attribute => attribute.name === name)
+  const values = attribute && closedValues(attribute)
+  return values ? { values } : { example: LAYOUT_VALUE_EXAMPLES[name] ?? '…' }
+}
 
 /**
  * Why an attribute of `:layout` is not read as written. `legacy` marks an

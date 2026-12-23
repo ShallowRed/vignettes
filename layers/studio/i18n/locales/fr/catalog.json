@@ -95,6 +95,7 @@
       "exportCsv": "Exporter CSV",
       "clearSelection": "Effacer la sélection",
       "linksCopied": "{n} liens copiés | Lien copié | {n} liens copiés",
+      "linksCopiedPrivate": "Présentation privée : seules les personnes qui y ont accès l'ouvrent avec ce lien. | Des présentations sont privées : seules les personnes qui y ont accès les ouvrent.",
       "exported": "{n} présentation(s) exportée(s)",
       "viewItem": "Consulter « {title} »",
       "editItem": "Modifier « {title} »"
