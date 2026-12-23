@@ -15,6 +15,7 @@ const LOGIN = Date.UTC(2026, 9, 1, 8)
 const { default: logout } = await import('../../layers/studio/server/routes/auth/logout')
 const { default: changeRole } = await import('../../layers/studio/server/api/admin/users/[id].patch')
 const { default: sessionActivity } = await import('../../layers/studio/server/middleware/session-activity')
+const { default: appSession } = await import('../../layers/studio/server/middleware/app-session')
 
 /** The session configuration of the application, as nuxt-auth-utils reads it. */
 let session: { maxAge: number, seal: { ttl: number } }
@@ -90,6 +91,13 @@ describe('the lifetimes of a session', () => {
     expect(request.sessionSet).toBeUndefined()
   })
 
+  it('gives the session to a page whose query ends with a file name', async () => {
+    await seedAccount(1, 'alice', 'editor')
+    const event = asUser(1, 'alice', { method: 'GET', path: '/login?redirect=%2Ffrozen%2Fdemo%2Findex.html', context: {} })
+    await appSession(event)
+    expect(event.context.appSession.loggedIn).toBe(true)
+  })
+
   it('reads the account once per request', async () => {
     await seedAccount(1, 'alice', 'editor')
     const getAccount = vi.spyOn(useAccountStore(), 'getAccount')
@@ -111,6 +119,18 @@ describe('the session version', () => {
     expect(copy.sessionCleared).toBe(true)
     await expect(getAppSession(asUser(1, 'alice'))).resolves.toEqual({ user: null, loggedIn: false, role: 'anonymous' })
     await expect(getActorFromRequest(await cookie(Date.now()))).resolves.toEqual({ role: 'anonymous' })
+  })
+
+  it('ends at a logout that leads to a page of the instance, and to the home page for another site', async () => {
+    await seedAccount(1, 'alice', 'editor')
+    const leaving = async (body?: object) => {
+      const event = asUser(1, 'alice', { method: 'POST', body })
+      await logout(event)
+      return event.redirectedTo
+    }
+    await expect(leaving({ redirect: '/login?redirect=%2Fslides%2Fdeck' })).resolves.toBe('/login?redirect=%2Fslides%2Fdeck')
+    await expect(leaving({ redirect: '//other.example' })).resolves.toBe('/')
+    await expect(leaving()).resolves.toBe('/')
   })
 
   it('makes the session route of nuxt-auth-utils answer 401 for an ended session', async () => {

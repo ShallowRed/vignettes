@@ -20,15 +20,14 @@ export default defineOAuthGoogleEventHandler({
     const login = (user.email as string).toLowerCase()
     const roles = serverConfig().roleMap
     const verified = user.email_verified === true
-    const account = await useAccountStore().upsertOAuthLogin(
-      { provider: 'google', providerId: String(user.sub), login, name: user.name, avatarUrl: user.picture },
-      { claimInvited: verified },
-    )
     // A role of `NUXT_OWNER_LOGINS` or `NUXT_EDITOR_LOGINS`, the ownership of
     // the first account of the instance, or a pre-provisioned invited account,
     // goes to a verified email only.
-    const owns = verified && account.first && roles.owner.length === 0
-    const role = await joinAtLogin(account, owns ? 'owner' : verified ? resolveRole(login, roles) : 'viewer')
+    const account = await useAccountStore().upsertOAuthLogin(
+      { provider: 'google', providerId: String(user.sub), login, name: user.name, avatarUrl: user.picture },
+      { claimInvited: verified, firstIsOwner: verified && roles.owner.length === 0 },
+    )
+    const role = await joinAtLogin(account, verified ? resolveRole(login, roles) : 'viewer')
     const id = account.id
 
     await openUserSession(event, { id, login, name: user.name, avatar: user.picture, role })

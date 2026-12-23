@@ -1,4 +1,5 @@
 import type { InstanceStores, SpaceStores } from '../../layers/studio/server/db/ports'
+import type { PostgresDb } from '../../layers/studio/server/db/postgres/index'
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -263,22 +264,26 @@ describe('the migration lock of PostgreSQL', () => {
   })
 })
 
-/** The rows an instance holds before the spaces, in the columns its tables had then. */
+/**
+ * The rows an instance holds before the spaces, in the columns its tables had
+ * then: one row at least gives each column a value other than its default. The
+ * deck and its folder are in the trash.
+ */
 function rowsBeforeSpaces(at: string, yes: string, bytes: string): string[] {
   return [
-    `INSERT INTO users (id, provider_id, login, role, created_at, last_login_at) VALUES (101, '101', 'alice', 'owner', ${at}, ${at}), (202, '202', 'bob', 'editor', ${at}, ${at}), (303, '303', 'carol', 'viewer', ${at}, ${at})`,
-    `INSERT INTO projects (slug, title, created_at, updated_at) VALUES ('atelier', 'Atelier', ${at}, ${at})`,
-    `INSERT INTO decks (slug, alias, title, project, published_version_id, managed, created_at, updated_at) VALUES ('deck', 'old-deck', 'Deck', 'atelier', 1, ${yes}, ${at}, ${at})`,
+    `INSERT INTO users (id, provider, provider_id, login, name, avatar_url, role, created_at, last_login_at, session_version) VALUES (101, 'github', '101', 'alice', 'Alice', 'https://example.org/alice.png', 'owner', ${at}, ${at}, 3), (202, 'github', '202', 'bob', NULL, NULL, 'editor', ${at}, ${at}, 0), (303, 'google', '303', 'carol', NULL, NULL, 'viewer', ${at}, ${at}, 0)`,
+    `INSERT INTO projects (slug, title, "order", color, icon, deleted_at, created_at, updated_at) VALUES ('atelier', 'Atelier', 2, 'blue', 'rocket', ${at}, ${at}, ${at})`,
+    `INSERT INTO decks (slug, alias, title, status, lifecycle, unlisted, project, theme, access_password_hash, frozen_bundle, family, variant_label, superseded_by, published_version_id, managed, deleted_at, created_at, updated_at) VALUES ('deck', 'old-deck', 'Deck', 'protected', 'archived', ${yes}, 'atelier', 'dsfr', 'password-hash', 'deck-bundle', 'talks', 'Short', 'next-deck', 1, ${yes}, ${at}, ${at}, ${at})`,
     `INSERT INTO deck_versions (id, deck_slug, raw, published_by, published_at) VALUES (1, 'deck', '# One', 'alice', ${at})`,
-    `INSERT INTO deck_draft_snapshots (id, deck_slug, raw, authors, created_at) VALUES (1, 'deck', '# Snapshot', '["alice"]', ${at})`,
+    `INSERT INTO deck_draft_snapshots (id, deck_slug, raw, authors, label, created_at) VALUES (1, 'deck', '# Snapshot', '["alice"]', 'Before the talk', ${at})`,
     `INSERT INTO deck_drafts (deck_slug, ydoc, updated_at) VALUES ('deck', ${bytes}, ${at})`,
     `INSERT INTO deck_aliases (alias, deck_slug) VALUES ('older-deck', 'deck')`,
-    `INSERT INTO deck_permissions (deck_slug, user_id, role, granted_by, created_at) VALUES ('deck', 303, 'editor', 'alice', ${at})`,
-    `INSERT INTO project_permissions (project_slug, user_id, role, granted_by, created_at) VALUES ('atelier', 202, 'viewer', 'alice', ${at})`,
+    `INSERT INTO deck_permissions (deck_slug, user_id, role, granted_by, created_at, expires_at) VALUES ('deck', 303, 'editor', 'alice', ${at}, ${at})`,
+    `INSERT INTO project_permissions (project_slug, user_id, role, granted_by, created_at, expires_at) VALUES ('atelier', 202, 'viewer', 'alice', ${at}, ${at})`,
     `INSERT INTO deck_media (media_name, deck_slug, origin, created_at) VALUES ('image.png', 'deck', ${yes}, ${at})`,
-    `INSERT INTO comment_threads (id, deck_slug, version_id, version_number, slide_index_h, author_user_id, author_login, created_at, updated_at) VALUES (1, 'deck', 1, 1, 0, 202, 'bob', ${at}, ${at})`,
-    `INSERT INTO comment_messages (id, thread_id, body, author_user_id, author_login, created_at, updated_at) VALUES (1, 1, 'Hello', 202, 'bob', ${at}, ${at})`,
-    `INSERT INTO personal_tokens (id, user_id, name, token_hash, prefix, scope, created_at, expires_at) VALUES (1, 101, 'CLI', 'hash', 'vgt_00000000', 'write', ${at}, ${at})`,
+    `INSERT INTO comment_threads (id, deck_slug, version_id, version_number, slide_index_h, slide_index_v, slide_slug, slide_title, frame_index, frame_kind, frame_src, frame_label, x_ratio, y_ratio, status, author_user_id, author_login, resolved_by_user_id, resolved_by_login, resolved_at, created_at, updated_at) VALUES (1, 'deck', 1, 1, 4, 2, 'intro', 'Intro', 1, 'story', 'https://example.org/story', 'Button', 0.25, 0.75, 'resolved', 202, 'bob', 101, 'alice', ${at}, ${at}, ${at})`,
+    `INSERT INTO comment_messages (id, thread_id, body, author_user_id, author_login, created_at, updated_at, edited_at) VALUES (1, 1, 'Hello', 202, 'bob', ${at}, ${at}, ${at})`,
+    `INSERT INTO personal_tokens (id, user_id, name, token_hash, prefix, scope, created_at, expires_at, last_used_at, revoked_at) VALUES (1, 101, 'CLI', 'hash', 'vgt_00000000', 'write', ${at}, ${at}, ${at}, ${at})`,
     `INSERT INTO data_migrations (name, applied_at) VALUES ('index-existing-deck-media', ${at})`,
   ]
 }
@@ -304,7 +309,7 @@ async function expectReadableInSpace(stores: SpaceStores, instance: InstanceStor
   expect(await stores.rewrites.appliedMigrations()).toEqual(new Set(['index-existing-deck-media']))
   expect(await instance.tokens.listForUser(101)).toEqual([expect.objectContaining({ name: 'CLI', prefix: 'vgt_00000000' })])
   expect(await Promise.all([101, 202, 303].map(id => instance.accounts.getAccount(id)))).toEqual([
-    { login: 'alice', sessionVersion: 0 },
+    { login: 'alice', sessionVersion: 3 },
     { login: 'bob', sessionVersion: 0 },
     { login: 'carol', sessionVersion: 0 },
   ])
@@ -369,6 +374,15 @@ describe('the migrations of the spaces, on SQLite', () => {
     await atVersionBefore(REPOSITORY_MIGRATIONS, SQLITE_ISOLATION, () => migrateSqlite(db))
     return db
   }
+
+  it('start from rows that fill every column with a value other than its default', () => {
+    const db = databaseBeforeSpaces()
+    const unfilled = TABLES_BEFORE_SPACES.flatMap(table => (db.$client.pragma(`table_info(${table})`) as { name: string, dflt_value: string | null }[])
+      .filter(({ name, dflt_value }) => db.$client.prepare(`select 1 from ${table} where "${name}" is not null and "${name}" is not ${dflt_value}`).get() === undefined)
+      .map(({ name }) => `${table}.${name}`))
+    expect(unfilled).toEqual([])
+    db.$client.close()
+  })
 
   it('add them, keeping every row in space 1 with its content, and every column, key and index', async () => {
     const db = databaseBeforeSpaces()
@@ -451,18 +465,21 @@ describe('the migrations of the spaces, on SQLite', () => {
   })
 })
 
+/** Migrates a PostgreSQL database to the last migration before the spaces, and gives it {@link rowsBeforeSpaces}. */
+async function fillPostgresBeforeSpaces(db: PostgresDb): Promise<void> {
+  const before = migrationsBefore(join(process.cwd(), POSTGRES_MIGRATIONS), '0005_spaces')
+  await migratePgliteFolder(db as Parameters<typeof migratePgliteFolder>[0], { migrationsFolder: before })
+  rmSync(before, { recursive: true })
+  for (const statement of rowsBeforeSpaces(`'2023-11-14T22:13:20Z'`, 'true', `'\\x010203'`))
+    await db.execute(sql.raw(statement))
+}
+
 describe('the migrations of the spaces, on PostgreSQL', () => {
-  const tag = '0005_spaces'
-  const folder = join(process.cwd(), POSTGRES_MIGRATIONS)
   let connection: Awaited<ReturnType<typeof openPglite>>
 
   beforeEach(async () => {
     connection = await openPglite()
-    const before = migrationsBefore(folder, tag)
-    await migratePgliteFolder(connection.db, { migrationsFolder: before })
-    rmSync(before, { recursive: true })
-    for (const statement of rowsBeforeSpaces(`'2023-11-14T22:13:20Z'`, 'true', `'\\x010203'`))
-      await connection.db.execute(sql.raw(statement))
+    await fillPostgresBeforeSpaces(connection.db)
   }, PGLITE_TIMEOUT)
 
   afterEach(() => connection.close(), PGLITE_TIMEOUT)
@@ -559,6 +576,29 @@ describe('the migrations of the spaces, on PostgreSQL', () => {
     expect(await role()).toEqual([{ role: 'editor' }])
     await rowsOf(ACCOUNT_WRITES_BEFORE_SPACES.removeDave)
     expect(await membership()).toEqual([])
+  }, PGLITE_TIMEOUT)
+})
+
+describe('a PGlite directory whose tables belong to the default role', () => {
+  let dir: string
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'slides-pglite-'))
+  })
+
+  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+  it('takes the migrations of the spaces and keeps its rows', async () => {
+    const path = join(dir, 'pglite')
+    const client = await PGlite.create(path)
+    await fillPostgresBeforeSpaces(drizzle({ client, schema: pgSchema }))
+    await client.close()
+
+    const connection = await openPglite(path)
+    await atVersionBefore(POSTGRES_MIGRATIONS, POSTGRES_ISOLATION, () => connection.migrate())
+    await connection.migrate()
+    await expectReadableInSpace(connection.inSpace(1), connection.instance)
+    await connection.close()
   }, PGLITE_TIMEOUT)
 })
 

@@ -6,7 +6,7 @@ definePageMeta({
 })
 
 const { t } = useI18n()
-const { pageAddress } = useSpaceAddress()
+const { loginAddress, pageAddress } = useSpaceAddress()
 const route = useRoute()
 const slug = route.params.slug as string
 
@@ -66,6 +66,7 @@ const unpublished = computed(() => notFound.value && viewer.value.canEdit && vie
       :title="notFound ? t('auth.deckError.notFoundTitle') : undefined"
       :message="notFound ? t('auth.deckError.notFoundMessage') : undefined"
       :account-login="notFound ? user?.login : undefined"
+      :switch-redirect="loginAddress(`/slides/${slug}`)"
     />
   </NuxtLayout>
 </template>

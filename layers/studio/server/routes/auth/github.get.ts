@@ -23,10 +23,10 @@ export default defineOAuthGitHubEventHandler({
     const account = await useAccountStore().upsertOAuthLogin(
       { provider: 'github', providerId: String(user.id), login: user.login, name: user.name, avatarUrl: user.avatar_url },
       // The login is issued by GitHub itself, so it may claim an invitation.
-      { claimInvited: true },
+      // Without an owner in the role map, the first account of the instance owns it.
+      { claimInvited: true, firstIsOwner: roles.owner.length === 0 },
     )
-    // Without an owner in the role map, the first account of the instance owns it.
-    const role = await joinAtLogin(account, account.first && roles.owner.length === 0 ? 'owner' : resolveRole(user.login, roles))
+    const role = await joinAtLogin(account, resolveRole(user.login, roles))
     const id = account.id
 
     await openUserSession(event, { id, login: user.login, name: user.name, avatar: user.avatar_url, role })

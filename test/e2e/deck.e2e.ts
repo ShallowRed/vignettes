@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 import { DECK_HIGHLIGHT } from '@vignettes/nuxt/build/highlight'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
-import { openEditor, SERVERS, signInAsOwner, STUDIO } from './fixtures/servers.ts'
+import { openEditor, SERVERS, signInAs, signInAsOwner, STUDIO } from './fixtures/servers.ts'
 import { slideDisplays, slideStyles } from './fixtures/slide-styles.ts'
 
 const DECK = '/slides/composants'
@@ -67,6 +67,22 @@ test('a visitor without a session gets a sign-in command that returns to the cur
   await expect(page.locator('.deck-control[href^="/login"]'))
     .toHaveAttribute('href', `/login?redirect=${encodeURIComponent(`${DECK}#/1/0`)}`)
 })
+
+for (const absent of ['/slides/absent', '/p/absent']) {
+  test(`an account changes from ${absent}, a deck it does not find, and the login page keeps its address`, async ({ page }) => {
+    const origin = `http://${SERVERS.first.host}`
+    await signInAsOwner(page)
+    // Signing out ends every session of the account: the test makes one of its own.
+    const login = `reader-${randomBytes(3).toString('hex')}`
+    const { id } = await (await page.request.post('/api/admin/users/invite', { headers: { origin }, data: { provider: 'github', handle: login } })).json()
+    await signInAs(page, { id, login }, origin)
+
+    await gotoHydrated(page, absent)
+    await page.getByRole('button', { name: 'switch account' }).click()
+    await expect(page).toHaveURL(url => url.pathname === '/login' && url.searchParams.get('redirect') === absent)
+    await expect(page.getByText('Sign in to manage your presentations')).toBeVisible()
+  })
+}
 
 test('a deck without `reveal:` takes the slide size of its theme manifest', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'The slide size does not depend on the browser.')

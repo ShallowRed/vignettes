@@ -1,6 +1,6 @@
 import type { Database } from '../db/open'
 import type { InstanceStores, SpaceStores } from '../db/ports'
-import { isSpaceName, studioLabel } from '#shared/origins/space-address'
+import { spaceNameRefusal, studioLabel } from '#shared/origins/space-address'
 import { FIRST_SPACE } from '#shared/spaces'
 import { openDatabase, singleSpace } from '../db/open'
 import { serverConfig } from './config'
@@ -23,13 +23,14 @@ async function checkDatabase(db: Database): Promise<number> {
     throw new Error(`Row security is not enabled and forced on ${unforced.join(', ')}: the rows of a space would be open to the others.`)
   if (!serverConfig().spaceAddresses)
     return singleSpace(db)
-  const unnamed = (await db.instance.spaces.list()).filter(space => !isSpaceName(space.slug))
+  const { origins } = serverConfig()
+  const unnamed = (await db.instance.spaces.list()).filter(space => spaceNameRefusal(space.slug, origins) === 'not-a-name')
   if (unnamed.length > 0)
     throw new Error(`NUXT_SPACE_ADDRESSES=1 needs a name that an address can hold, and ${unnamed.map(space => `space ${space.id} is named ${space.slug}`).join(', ')}: rename it with scripts/space-rename.ts.`)
-  const { studio, decks } = serverConfig().origins
-  const taken = studioLabel(studio, decks)
+  // An earlier name counts too: a space keeps every name it has had.
+  const taken = studioLabel(origins)
   if (taken && await db.instance.spaces.bySlug(taken))
-    throw new Error(`The studio is ${studio}, and a space has had the name ${taken}, whose deck origin would be the studio: give the studio another address in NUXT_STUDIO_URL, since a space keeps every name it has had.`)
+    throw new Error(`The studio is ${origins.studio}, and a space has had the name ${taken}, whose deck origin would be the studio: give the studio another address in NUXT_STUDIO_URL, since a space keeps every name it has had.`)
   return FIRST_SPACE
 }
 

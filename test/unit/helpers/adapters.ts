@@ -5,12 +5,13 @@ import type { AccountRole } from '../../../layers/studio/shared/access/roles'
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { and, asc, eq, getTableName, is, isNull, sql, Table } from 'drizzle-orm'
+import { drizzle as drizzleNodePostgres } from 'drizzle-orm/node-postgres'
 import { getTableConfig } from 'drizzle-orm/pg-core'
 import { drizzle } from 'drizzle-orm/pglite'
 import { afterAll, beforeAll, beforeEach, inject } from 'vitest'
 import { runDataMigrations } from '../../../layers/studio/server/db/data-migrations'
 import { TABLE_OWNERS } from '../../../layers/studio/server/db/ownership'
-import { drizzleSpaceTransaction, enterSpace, PGLITE_APP_ROLE, postgresInstanceStores, postgresStoresInSpace } from '../../../layers/studio/server/db/postgres/index'
+import { drizzleSpaceTransaction, enterSpace, nodePostgresSpaceTransaction, PGLITE_APP_ROLE, postgresInstanceStores, postgresStoresInSpace } from '../../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../../layers/studio/server/db/postgres/schema'
 import { createSqliteInstanceStores, migrateSqlite, openSqlite, sqliteStoresInSpace } from '../../../layers/studio/server/db/sqlite/index'
 import * as schema from '../../../layers/studio/server/db/sqlite/schema'
@@ -193,6 +194,34 @@ export async function freshPglite(): Promise<{ db: PostgresDb, inSpace: (spaceId
   const db = drizzle({ client, schema: pgSchema })
   const transaction = drizzleSpaceTransaction(db)
   return { db, inSpace: spaceId => postgresStoresInSpace(db, transaction, spaceId), close: () => client.close() }
+}
+
+/**
+ * The stores of two spaces through the transactions of node-postgres: its pool
+ * has one client, which sends its queries to a PGlite database, and refuses a
+ * query sent outside that client.
+ */
+export async function freshNodePostgres(): Promise<{ inSpace: (spaceId: 1 | 2) => SpaceStores, close: () => Promise<void> }> {
+  const pglite = await PGlite.create({ loadDataDir: templateDump() })
+  await pglite.exec(`insert into spaces (slug, name) values ('second', 'Second'); set role ${PGLITE_APP_ROLE}`)
+  const client = {
+    async query(query: string | { text: string, rowMode?: 'array' }, values: unknown[] = []) {
+      if (typeof query === 'string')
+        return pglite.exec(query)
+      const { rows, affectedRows } = await pglite.query(query.text, values, { rowMode: query.rowMode })
+      return { rows, rowCount: affectedRows }
+    },
+    release() {},
+  }
+  const pool = {
+    connect: async () => client,
+    async query() {
+      throw new Error('a query left the client of the transaction')
+    },
+  } as unknown as Parameters<typeof nodePostgresSpaceTransaction>[0]
+  const db = drizzleNodePostgres({ client: pool, schema: pgSchema })
+  const transaction = nodePostgresSpaceTransaction(pool, db)
+  return { inSpace: spaceId => postgresStoresInSpace(db, transaction, spaceId), close: () => pglite.close() }
 }
 
 async function setupPglite(): Promise<AdapterFixture> {

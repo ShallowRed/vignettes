@@ -14,11 +14,11 @@ describe.each(ADAPTERS)('joinCurrentSpace ($name)', (adapter) => {
 
   it('gives a created account the role it joins with, and keeps it at the next login', async () => {
     const identity = { provider: 'github' as const, providerId: '1', login: 'ann' }
-    const { id, created } = await db.instance.accounts.upsertOAuthLogin(identity)
-    await expect(joinCurrentSpace({ id, created }, 'owner')).resolves.toBe('owner')
+    const { id } = await db.instance.accounts.upsertOAuthLogin(identity)
+    await expect(joinCurrentSpace({ id }, 'owner')).resolves.toBe('owner')
 
-    const again = await db.instance.accounts.upsertOAuthLogin(identity)
-    await expect(joinCurrentSpace({ id, created: again.created }, 'viewer')).resolves.toBe('owner')
+    await db.instance.accounts.upsertOAuthLogin(identity)
+    await expect(joinCurrentSpace({ id }, 'viewer')).resolves.toBe('owner')
     await expect(db.stores.members.roleOf(id)).resolves.toBe('owner')
   })
 })

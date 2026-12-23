@@ -59,10 +59,12 @@ export interface AccountSpace {
 export interface AccountStore {
   /**
    * Record a login for a provider identity. A new identity gets a minted
-   * internal id, which sessions and grants reference. Returns that id, and
-   * whether the login created the first account of the instance, counted in the
-   * transaction of its insertion. SQLite runs that transaction alone; under PostgreSQL in READ COMMITTED, two first
-   * logins at the same time may each count no other account and both be first.
+   * internal id, which sessions and grants reference. Returns that id.
+   *
+   * With `firstIsOwner`, the first account of the instance becomes an owner of
+   * the first space in the transaction that creates it. SQLite runs that
+   * transaction alone; under PostgreSQL in READ COMMITTED, two first logins at
+   * the same time may each count no other account, and both become owners.
    *
    * With `claimInvited` (set by the handler only when the provider vouches for
    * the handle: a verified email, or the provider-issued username), a first login
@@ -70,7 +72,7 @@ export interface AccountStore {
    * placeholder identity becomes the real one and every grant already attached
    * to the account applies.
    */
-  upsertOAuthLogin: (identity: OAuthIdentity, opts?: { claimInvited?: boolean }) => Promise<{ id: number, first: boolean }>
+  upsertOAuthLogin: (identity: OAuthIdentity, opts?: { claimInvited?: boolean, firstIsOwner?: boolean }) => Promise<{ id: number }>
   /**
    * Pre-provision an account by its provider handle (Google email or GitHub
    * username) so it can be granted access before its first login. Idempotent:

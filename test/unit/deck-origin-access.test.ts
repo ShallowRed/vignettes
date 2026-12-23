@@ -26,6 +26,8 @@ afterAll(() => {
 const { default: getDeck } = await import('../../layers/studio/server/api/presentations/[slug].get')
 const { default: getViewer } = await import('../../layers/studio/server/api/presentations/[slug]/viewer.get')
 
+const { default: mayOpen } = await import('../../layers/studio/server/api/auth/deck.get')
+
 const DECKS = { host: 'decks.example' }
 
 /** A request of the deck origin, with the pass a ticket for this account and deck set. */
@@ -42,6 +44,26 @@ beforeEach(async () => {
     await useDeckMeta().update(slug, { title: slug, status: 'private', published: true })
   }
   await usePermissionStore().set('secret', 2, 'viewer', 'boss')
+})
+
+describe('the check of the login page before it leads to a deck', () => {
+  const ask = (page: unknown) => mayOpen(asUser(2, 'ana', { query: { page } }))
+
+  it('opens a deck shared with the account, by its slug or its alias, and one that asks for a password', async () => {
+    await useDeckMeta().update('secret', { alias: 'partage' })
+    await useDeckMeta().update('other', { status: 'semi-private', accessPasswordHash: 'hash' })
+    for (const page of ['/slides/secret', '/slides/secret?draft', '/p/partage', '/slides/other'])
+      await expect(ask(page), page).resolves.toEqual({ open: true })
+  })
+
+  it('answers a private deck as a deck that does not exist, and asks a visitor to sign in', async () => {
+    const closed = await ask('/slides/other').then(() => null, (error: unknown) => error)
+    expect(closed).toMatchObject({ statusCode: 404 })
+    for (const page of ['/slides/absent', '/p/absent', '/edit/other', undefined])
+      await expect(ask(page), page).rejects.toEqual(closed)
+    for (const page of ['/slides/other', '/slides/absent'])
+      await expect(mayOpen(anon({ query: { page } })), page).rejects.toMatchObject({ statusCode: 401 })
+  })
 })
 
 describe('the deck origin', () => {

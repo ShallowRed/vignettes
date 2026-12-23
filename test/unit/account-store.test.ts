@@ -70,19 +70,39 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
     it('finds the account back by (provider, providerId)', async () => {
       const first = await store().upsertOAuthLogin(carol)
       const again = await store().upsertOAuthLogin({ ...carol, name: 'C.' })
-      expect(again).toEqual({ id: first.id, first: false })
+      expect(again).toEqual({ id: first.id })
       expect((await user(first.id)).name).toBe('C.')
     })
 
-    it('tells the first account of the instance', async () => {
-      await expect(store().upsertOAuthLogin(carol)).resolves.toMatchObject({ first: true })
-      const second = await store().upsertOAuthLogin({ provider: 'github', providerId: '7', login: 'dave' })
-      expect(second).toMatchObject({ first: false })
+    it('makes the first account of the instance alone an owner of the first space', async () => {
+      const first = await store().upsertOAuthLogin(carol, { firstIsOwner: true })
+      await expect(db.stores.members.roleOf(first.id)).resolves.toBe('owner')
+      const second = await store().upsertOAuthLogin({ provider: 'github', providerId: '7', login: 'dave' }, { firstIsOwner: true })
+      await expect(db.stores.members.roleOf(second.id)).resolves.toBeNull()
+    })
+
+    it('gives the first account no role unless asked', async () => {
+      const { id } = await store().upsertOAuthLogin(carol)
+      await expect(db.stores.members.roleOf(id)).resolves.toBeNull()
     })
 
     it('counts an invited account, so a guest signing in first is not the first', async () => {
       await store().invite({ provider: 'google', handle: 'dave@example.com' })
-      await expect(store().upsertOAuthLogin(carol)).resolves.toMatchObject({ first: false })
+      const { id } = await store().upsertOAuthLogin(carol, { firstIsOwner: true })
+      await expect(db.stores.members.roleOf(id)).resolves.toBeNull()
+    })
+
+    it('keeps no first account when its role is not written, so that the next login owns the instance', async () => {
+      await db.execute('alter table space_members rename to space_members_away')
+      try {
+        await expect(store().upsertOAuthLogin(carol, { firstIsOwner: true })).rejects.toThrow()
+      }
+      finally {
+        await db.execute('alter table space_members_away rename to space_members')
+      }
+      await expect(db.rows.select('users')).resolves.toEqual([])
+      const { id } = await store().upsertOAuthLogin(carol, { firstIsOwner: true })
+      await expect(db.stores.members.roleOf(id)).resolves.toBe('owner')
     })
 
     it('keeps github and google identities with the same numeric tail distinct', async () => {
@@ -109,7 +129,7 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
       const identity = { provider: 'google' as const, providerId: '999999999999999999999', login: 'dave@example.com', name: 'Dave' }
       const claimed = await store().upsertOAuthLogin(identity, { claimInvited: true })
       // Grants attached to the invited account apply: it IS the same account.
-      expect(claimed).toEqual({ id: stub.id, first: false })
+      expect(claimed).toEqual({ id: stub.id })
       const relogin = await store().upsertOAuthLogin(identity)
       expect(relogin.id).toBe(stub.id)
       expect((await user(stub.id)).providerId).toBe(identity.providerId)

@@ -2,7 +2,8 @@
  * Give a space another name in its addresses, and with `--title`, the title the
  * studio shows. The earlier names stay its own: their addresses keep answering,
  * and no other space takes them. The current name as the new one changes the
- * title alone.
+ * title alone. The script needs NUXT_STUDIO_URL and NUXT_PUBLIC_DECKS_URL, which
+ * give the name of the studio under the deck domain, a name that no space takes.
  *
  *   node scripts/space-rename.ts <current or earlier name> <new name> [--title="Équipe design"]
  */
@@ -10,8 +11,9 @@ import process from 'node:process'
 import { parseArgs } from 'node:util'
 import { describeDatabase } from '../layers/studio/server/db/config.ts'
 import { openDatabaseFile } from '../layers/studio/server/db/open.ts'
-import { isSpaceName, studioLabel } from '../layers/studio/shared/origins/space-address.ts'
+import { isSpaceName } from '../layers/studio/shared/origins/space-address.ts'
 import { scriptDatabaseConfig } from './lib/database.ts'
+import { refusedSpaceName } from './lib/space-name.ts'
 
 const { positionals: [from, to], values: { title } } = parseArgs({ allowPositionals: true, options: { title: { type: 'string' } } })
 if (!from || !to || title === '') {
@@ -19,8 +21,9 @@ if (!from || !to || title === '') {
   process.exit(2)
 }
 
-if (to === studioLabel(process.env.NUXT_STUDIO_URL, process.env.NUXT_PUBLIC_DECKS_URL)) {
-  console.error(`${to} : le studio porte ce nom sous le domaine des decks.`)
+const refused = refusedSpaceName(to)
+if (refused) {
+  console.error(refused)
   process.exit(2)
 }
 

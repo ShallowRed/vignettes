@@ -190,6 +190,15 @@ describe('the space of a command (packages/cli/src/space.ts)', () => {
     expect(calls).toEqual([])
   })
 
+  it.each([...Object.entries(IN_A_SPACE), ['pull', { ...IN_A_SPACE.pull, options: { draft: true } }], ['comments resolve', { ...IN_A_SPACE['comments resolve'], options: { reply: 'Done' } }]] as [CommandName, { operands?: string[], options?: Record<string, string | boolean> }][])('sends each request of %s to the space --space names (%j)', async (name, { operands, options }) => {
+    writeFileSync(join(home, 'talk.md'), textOf('mine'))
+    await run(name, await secretOf('ann'), { space: 'equipe', ...options, ...(name === 'pull' ? { out: home } : {}) }, inHome(operands))
+    expect(calls.filter(call => !call.includes(' /equipe/'))).toEqual([])
+    // Past the read of the token, `default-folder` reads a file of this machine alone.
+    if (name !== 'default-folder')
+      expect(calls.length).toBeGreaterThan(1)
+  })
+
   it.each([[403, ROUTE_REFUSED], [404, 'Not found']])('refuses --space on an instance whose addresses name no space, which answers %s', async (statusCode, statusMessage) => {
     const earlier: typeof fetch = async () => Response.json({ statusCode, statusMessage }, { status: statusCode })
     expect((await run('list', 'vgt_earlier-secret', { space: 'equipe' }, [], earlier)).document).toMatchObject({ error: { code: 'unknown-space' } })

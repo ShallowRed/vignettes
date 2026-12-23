@@ -7,12 +7,14 @@ import { deckImageUrl } from '../../packages/nuxt/src/runtime/composables/useDec
 let space: string | null
 let linkedSpace: string | null
 let side: string
-vi.stubGlobal('useState', (key: string) => ref(key === 'space-name' ? space : linkedSpace))
+let session: { spaces?: object[] } | null
+vi.stubGlobal('useState', (key: string) => ref({ 'space-name': space, 'linked-space-name': linkedSpace, 'app-session': session }[key]))
 vi.stubGlobal('useOriginSide', () => ref(side))
 beforeEach(() => {
   space = 'atelier'
   linkedSpace = 'atelier'
   side = 'studio'
+  session = null
 })
 
 describe('the addresses of a page of a space', () => {
@@ -55,6 +57,14 @@ describe('the addresses of a page of a space', () => {
     expect(useSpaceAddress().spaceLink('/users')).toEqual({ to: '/atelier/users', external: true })
     expect(useSpaceAddress().spaceLink('/', 'club')).toEqual({ to: '/club/', external: true })
     expect(useSpaceAddress().loginAddress('/tokens')).toBe('/login?redirect=%2Ftokens')
+  })
+
+  it('leaves a page that knows no space to the server for a member, and within the router for another account', () => {
+    space = linkedSpace = null
+    session = { spaces: [{ id: 2 }] }
+    expect(useSpaceAddress().spaceLink('/')).toEqual({ to: '/', external: true })
+    session = { spaces: [] }
+    expect(useSpaceAddress().spaceLink('/')).toEqual({ to: '/' })
   })
 
   it('writes the paths alone without the space addresses', () => {

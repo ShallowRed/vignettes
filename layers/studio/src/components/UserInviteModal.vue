@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AccountRole, IdentityProvider, UserAccount } from '#shared/access'
+import type { AccountRole, AccountSummary, IdentityProvider } from '#shared/access'
 import { ACCOUNT_ROLES, handleField, IDENTITY_PROVIDER_ITEMS, isProviderHandle } from '#shared/access'
 import { useMutation, useQueryCache } from '@pinia/colada'
 import { usersApi } from '../api'
@@ -13,7 +13,7 @@ import { requestErrorMessage } from '../utils/request-error'
  * email or GitHub username) and give it a global role. The account exists right
  * away, so it can be granted deck or folder access before its first login.
  */
-const emit = defineEmits<{ invited: [account: UserAccount] }>()
+const emit = defineEmits<{ invited: [account: AccountSummary] }>()
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()

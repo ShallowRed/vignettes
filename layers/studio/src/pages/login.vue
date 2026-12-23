@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { outsideSpaces, safeRedirectPath } from '#shared/access'
 import { isDeckPage } from '#shared/origins'
-import { splitSpacePath } from '#shared/origins/space-address'
+import { spacePath, splitSpacePath } from '#shared/origins/space-address'
 import { presentationAddress } from '../utils/presentation-address'
 
 definePageMeta({
@@ -9,7 +9,6 @@ definePageMeta({
 })
 
 const { t, locale } = useI18n()
-useHead({ title: () => t('auth.login.pageTitle') })
 const route = useRoute()
 const error = computed(() => route.query.error as string | undefined)
 
@@ -25,10 +24,25 @@ onMounted(() => {
 // On an instance that serves its decks apart, a signed-in person sent here on
 // their way to a deck opens it with a click in the studio, the navigation that
 // receives the ticket of the deck origin.
-const { session, loggedIn } = useAppSession()
+const { session, loggedIn, user } = useAppSession()
 const { spaceLink } = useSpaceAddress()
 const originSide = useOriginSide()
 const deckToOpen = computed(() => originSide.value === 'studio' && loggedIn.value && redirect.value && isDeckPage(splitSpacePath(redirect.value).path) ? redirect.value : undefined)
+
+// The deck origin answers a deck closed to the account by asking to sign in,
+// since it does not know the account of a request without a ticket: this page
+// says that the account cannot open it, in the words of an address that names
+// no deck. Any other failure leaves the deck to its page.
+const requestFetch = useRequestFetch()
+const { data: closed } = await useAsyncData('login-deck-closed', async () => {
+  if (!deckToOpen.value)
+    return false
+  const { space, path } = splitSpacePath(deckToOpen.value)
+  const check = '/api/auth/deck'
+  return await requestFetch(space ? spacePath(space, check) : check, { query: { page: path } })
+    .then(() => false, error => error?.statusCode === 404)
+})
+useHead({ title: () => closed.value ? t('auth.deckError.notFoundTitle') : t('auth.login.pageTitle') })
 
 // With the space addresses, the studio leads a visitor here from its own
 // address: the page says how a space opens to a person who is in none, and links
@@ -71,7 +85,22 @@ const devRoles = computed(() => [
 </script>
 
 <template>
-  <div class="tailwind-app min-h-dvh bg-muted flex items-center justify-center p-8">
+  <NuxtLayout
+    v-if="closed"
+    name="default"
+  >
+    <DeckError
+      icon="i-lucide-file-question"
+      :title="t('auth.deckError.notFoundTitle')"
+      :message="t('auth.deckError.notFoundMessage')"
+      :account-login="user?.login"
+      :switch-redirect="route.fullPath"
+    />
+  </NuxtLayout>
+  <div
+    v-else
+    class="tailwind-app min-h-dvh bg-muted flex items-center justify-center p-8"
+  >
     <UCard
       class="w-full max-w-md"
       :ui="{ root: 'ring-0 border-0 shadow-lg' }"

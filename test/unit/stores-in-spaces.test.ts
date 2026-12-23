@@ -3,7 +3,7 @@ import type { PostgresDb } from '../../layers/studio/server/db/postgres/index'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { drizzleSpaceTransaction, nodePostgresSpaceTransaction } from '../../layers/studio/server/db/postgres/index'
 import { markdownToYDocUpdate } from '../../layers/studio/shared/collab/ydoc'
-import { ADAPTERS, NOW, useAdapter } from './helpers/adapters'
+import { ADAPTERS, freshNodePostgres, NOW, PGLITE_TIMEOUT, useAdapter } from './helpers/adapters'
 
 const [SQLITE, PGLITE] = ['sqlite', 'pglite'].map(name => ADAPTERS.find(adapter => adapter.name === name)!)
 
@@ -180,6 +180,14 @@ describe('the transaction of a call in a space on node-postgres', () => {
     await expect(transaction(2, async () => log.push('work'))).rejects.toThrow(`${OPEN} failed`)
     expect(log).toEqual([OPEN, 'rollback', 'release'])
   })
+
+  it('runs the queries of the stores in the transaction, so in their space', async () => {
+    const { inSpace, close } = await freshNodePostgres()
+    await inSpace(2).projects.create({ title: 'Atelier' })
+    await expect(inSpace(2).projects.slugExists('atelier')).resolves.toBe(true)
+    await expect(inSpace(1).projects.slugExists('atelier')).resolves.toBe(false)
+    await close()
+  }, PGLITE_TIMEOUT)
 })
 
 describe('the single space of SQLite', () => {
