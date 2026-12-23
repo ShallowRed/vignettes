@@ -337,6 +337,14 @@ describe('the content routes', () => {
     expect((await testRows().select('decks', { slug: 'elsewhere' }))[0]!.project).toBeNull()
   })
 
+  it('push reports a folder of the trash as missing', async () => {
+    await useProjectStore().create({ title: 'Jetée', slug: 'jetee' })
+    await useProjectStore().softDelete('jetee')
+    await expect(push(token({ body: { stubs: [stub('filed-in-trash', '---\ntitle: T\nproject: jetee\n---\n\n# T')], apply: false } })))
+      .resolves
+      .toEqual([{ slug: 'filed-in-trash', action: 'create', folderMissing: 'jetee' }])
+  })
+
   it('pull answers the live decks without their access password', async () => {
     await push(token({ body: { stubs: [stub('shared', '---\ntitle: Shared\n---\n\n# S')], apply: true } }))
     const [deck, missing] = await pull(token({ query: { slugs: 'shared,unknown' } }))

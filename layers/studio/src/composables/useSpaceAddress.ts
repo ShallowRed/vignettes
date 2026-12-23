@@ -11,7 +11,7 @@ import { spacePath } from '#shared/origins/space-address'
  * addresses gives none: each address is then the path.
  */
 export function useSpaceAddress() {
-  const space = useState<string | null>('space-name', () => (import.meta.server ? useRequestEvent()?.context.requestSpace?.name : undefined) ?? null)
+  const space = useState<string | null>('space-name', () => (import.meta.server ? useRequestEvent()?.context.requestSpace?.slug : undefined) ?? null)
   // A page of the instance has no space in its address: its links lead to the
   // last space of the account, which the server gives with the session.
   const linkedSpace = useState<string | null>('linked-space-name', () => space.value ?? (import.meta.server ? useRequestEvent()?.context.appSession?.space?.slug : undefined) ?? null)

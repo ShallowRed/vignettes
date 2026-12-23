@@ -1,7 +1,6 @@
 import type { ReadingResults } from './reading-queue'
 import type { VersionCache } from './version-cache'
 import { readOutline } from './deck-reading'
-import { currentSpace } from './space'
 import { createVersionCache } from './version-cache'
 
 type DeckOutline = ReadingResults['outline']
@@ -17,10 +16,9 @@ const outlines = createVersionCache<DeckOutline>()
 
 /** Reads the outline of a version, which stays after the request that asked for it. A text that cannot be read has none. */
 async function read(id: number, raw: string): Promise<void> {
-  const space = currentSpace()
   const outline = await readOutline(raw).catch(() => undefined)
   if (outline)
-    outlines.set(id, outline, space)
+    outlines.set(id, outline)
 }
 
 /**

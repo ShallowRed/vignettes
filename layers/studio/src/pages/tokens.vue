@@ -5,6 +5,7 @@ import { tokensApi } from '../api'
 import { useAppSession } from '../composables/useAppSession'
 import { tokensQuery } from '../queries'
 import { tokenKeys } from '../queries/keys'
+import { refetchAfterWrite } from '../queries/refetch'
 import { requestErrorMessage } from '../utils/request-error'
 import { shortDate } from '../utils/short-date'
 
@@ -64,7 +65,7 @@ const { mutate: remove, isLoading: removing } = useMutation({
     revokeTarget.value = null
   },
   onError: error => toast.add({ title: requestErrorMessage(error, t('account.tokens.actionFailed')), icon: 'i-lucide-triangle-alert', color: 'error' }),
-  onSettled: () => queryCache.invalidateQueries({ key: tokenKeys.all }),
+  onSettled: () => refetchAfterWrite(queryCache, tokenKeys.all),
 })
 </script>
 

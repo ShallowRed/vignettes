@@ -9,7 +9,7 @@ const STATUSES: PublicationStatus[] = ['public', 'private', 'semi-private']
 const LEGACY_STATUS = 'draft' as PublicationStatus
 
 function input(over: Partial<AccessInput> & Pick<AccessInput, 'status' | 'role'>): AccessInput {
-  return { hasPassword: false, passwordGranted: false, ...over }
+  return { hasPassword: false, passwordGranted: false, asksToSignIn: over.role === 'anonymous', ...over }
 }
 
 describe('decideAccess — view matrix', () => {

@@ -153,7 +153,7 @@ arg "<id>" help="The number of the account"
 run = "node scripts/account-remove.ts \"$usage_id\""
 
 [tasks."db:copy-sqlite"]
-description = "Copy a local SQLite database (.data/slides.db, or --from) into the empty PGlite or PostgreSQL database of the environment"
+description = "Copy a local SQLite database (.data/slides.db, or --from) into the empty PGlite or PostgreSQL database of the environment; stop the instance that writes to it first"
 depends = [ "install" ]
 usage = """
 flag "--from <file>" help="The SQLite file to copy"

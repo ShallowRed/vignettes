@@ -111,10 +111,8 @@ async function downloadBy(page: Page, command: Locator) {
   const file = await download
   return { name: file.suggestedFilename(), bytes: new Uint8Array(readFileSync(await file.path())) }
 }
-async function downloadByMenu(page: Page) {
-  await menu(page).click()
-  return downloadBy(page, page.getByRole('menuitem', { name: 'Télécharger' }))
-}
+const downloadButton = (page: Page) => page.locator('header').filter({ has: page.getByRole('heading', { level: 1 }) }).getByRole('button', { name: 'Télécharger', exact: true })
+const downloadDeck = (page: Page) => downloadBy(page, downloadButton(page))
 const notice = (page: Page, text: string) => page.getByLabel(/^Notifications/).getByRole('listitem').filter({ hasText: text })
 
 /** The toast that says why an image stays out of the deck. */
@@ -158,9 +156,9 @@ function keptImages(page: Page) {
 const drawn = (page: Page, scheme: 'blob' | 'data') => expect(slide(page).locator(`img[src^="${scheme}:"]`)).toHaveJSProperty('complete', true)
 
 test('the sandbox opens the example deck in the language of the page, without the header of the site', async ({ page }) => {
-  for (const { path, title, deck, docs, contact, subject } of [
-    { path: FRENCH, title: 'Bac à sable', deck: 'La randonnée de l\'équipe', docs: '/fr/docs', contact: 'Nous écrire', subject: 'Vignettes : message depuis le bac à sable' },
-    { path: '/en/playground', title: 'Playground', deck: 'The team hike', docs: '/en/docs', contact: 'Write to us', subject: 'Vignettes: message from the playground' },
+  for (const { path, title, deck, advice, docs, contact, subject } of [
+    { path: FRENCH, title: 'Bac à sable', deck: 'La randonnée de l\'équipe', advice: 'gardez-en une copie', docs: '/fr/docs', contact: 'Nous écrire', subject: 'Vignettes : message depuis le bac à sable' },
+    { path: '/en/playground', title: 'Playground', deck: 'The team hike', advice: 'keep a copy', docs: '/en/docs', contact: 'Write to us', subject: 'Vignettes: message from the playground' },
   ]) {
     await openSandbox(page, { path })
     await expect(page).toHaveTitle(new RegExp(`^${title}`))
@@ -169,6 +167,7 @@ test('the sandbox opens the example deck in the language of the page, without th
     await expect(page.getByRole('banner')).toHaveCount(0)
     await expect(page.getByRole('contentinfo')).toHaveCount(0)
     await menu(page).click()
+    await expect(page.getByRole('menu').getByText(advice)).toBeVisible()
     await expect(page.getByRole('menuitem', { name: 'Documentation' })).toHaveAttribute('href', docs)
     await expect(page.getByRole('menuitem', { name: contact })).toHaveAttribute('href', `mailto:contact@vignettes.io?subject=${encodeURIComponent(subject)}`)
     // A visit that changes nothing keeps nothing: the other language opens its own example.
@@ -317,8 +316,13 @@ test('a deck the browser does not keep stays in the editor, with a notice', asyn
   expect(question.type()).toBe('beforeunload')
   await question.dismiss()
   await expect(source(page)).toContainText('Une ligne de plus')
-  const file = await downloadBy(page, page.getByRole('button', { name: 'Télécharger', exact: true }))
+  // The header keeps its download beside the one of the notice, which the outline covers on a phone.
+  await expect(page.getByRole('button', { name: 'Télécharger', exact: true })).toHaveCount(2)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Plan', exact: true }).click()
+  const file = await downloadDeck(page)
   expect([file.name, Buffer.from(file.bytes).toString()]).toEqual(['la-randonnee-de-lequipe.md', `${EXAMPLE}Une ligne de plus`])
+  await page.getByRole('button', { name: 'Fermer le plan' }).click()
 
   // No other deck takes the place of this one, which is in this tab alone.
   await openDeck(page, 'autre.md', '# Autre\n')
@@ -356,7 +360,7 @@ test('a browser that blocks the data of the site leaves the deck writable, and t
   await openDeck(page, 'autre.md', '# Autre\n')
   await expect(source(page)).toHaveText('# Autre')
   await expect(page.getByText('Ce navigateur bloque l\'enregistrement')).toBeVisible()
-  expect(Buffer.from((await downloadBy(page, page.getByRole('button', { name: 'Télécharger', exact: true }))).bytes).toString()).toBe('# Autre\n')
+  expect(Buffer.from((await downloadDeck(page)).bytes).toString()).toBe('# Autre\n')
 
   // The rest of the site opens too.
   await page.goto('/fr')
@@ -466,6 +470,9 @@ test('each attribute of a deck that takes an image has the address of the page',
 test('the « Insérer » menu opens inside a phone screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openSandbox(page)
+  // The buttons of the header show their icon alone, and keep their name.
+  await expect(downloadButton(page)).toBeVisible()
+  await expect(menu(page)).toBeVisible()
   await page.getByRole('button', { name: 'Insérer', exact: true }).click()
   await expect(page.getByPlaceholder('Rechercher par nom')).toBeInViewport({ ratio: 1 })
   await page.keyboard.press('Escape')
@@ -708,6 +715,8 @@ test('« Recommencer » puts the example back after a confirmation, with an empt
   await confirmation.getByRole('button', { name: 'Recommencer' }).click()
   await expect(source(page)).toContainText('La randonnée')
   expect(await storedDeck(page)).toBe(EXAMPLE)
+  await expect(menu(page)).toBeFocused()
+  await expect(page.locator('p[aria-live]', { hasText: 'L\'exemple est de retour.' })).toHaveCount(1)
 
   await source(page).click()
   await page.keyboard.press('ControlOrMeta+z')
@@ -746,13 +755,13 @@ test('the archive downloaded before « Recommencer » puts the deck back with it
 
   await chooseDeck(page, file.name, file.bytes)
   await drawn(page, 'blob')
-  expect(await readDeckArchive((await downloadByMenu(page)).bytes)).toMatchObject({ description: { origin } })
+  expect(await readDeckArchive((await downloadDeck(page)).bytes)).toMatchObject({ description: { origin } })
   // A .md has no origin, and the earlier images leave with their deck.
   await openDeck(page, 'notes.md', `# Notes\n\n![](${SVG_SOURCE})\n\n![](photos/plage.jpg)\n`)
   await expect(notice(page, 'Une image de « notes.md » n\'a pas été trouvée')).toContainText('photos/plage.jpg')
   await drawn(page, 'data')
   await expect.poll(() => keptImages(page)).toEqual([SVG_SOURCE])
-  expect(await readDeckArchive((await downloadByMenu(page)).bytes)).toMatchObject({ slug: 'presentation', description: { format: 1 } })
+  expect(await readDeckArchive((await downloadDeck(page)).bytes)).toMatchObject({ slug: 'presentation', description: { format: 1 } })
   // The browser asks no one for the image the page has not.
   expect(new Set(faults)).toEqual(new Set(['Not allowed to load local resource: blob:absent/photos/plage.jpg']))
 })
@@ -930,7 +939,7 @@ test('a file being opened when another tab takes the writing leaves the deck of 
   await menu(first).click()
   await expect(first.getByRole('menuitem', { name: 'Ouvrir un fichier' })).toHaveAttribute('aria-disabled', 'true')
   await first.keyboard.press('Escape')
-  expect(Buffer.from((await downloadByMenu(first)).bytes).toString()).toBe(`${EXAMPLE}Du premier onglet. Du second onglet.`)
+  expect(Buffer.from((await downloadDeck(first)).bytes).toString()).toBe(`${EXAMPLE}Du premier onglet. Du second onglet.`)
 })
 
 test('the question about a file closes when another tab takes the writing', async ({ context }) => {
@@ -956,7 +965,7 @@ test('the question about a file closes when another tab takes the writing', asyn
 
 test('a deck downloaded without an image that the browser lost says so', async ({ page }) => {
   await openSandbox(page, { deck: `# Un\n\n![](${PNG_SOURCE})\n` })
-  const file = await downloadByMenu(page)
+  const file = await downloadDeck(page)
   expect([file.name, Buffer.from(file.bytes).toString()]).toEqual(['presentation.md', `# Un\n\n![](${PNG_SOURCE})\n`])
   await expect(notice(page, 'Une image manque dans « presentation.md »')).toContainText(PNG_SOURCE)
 })
@@ -973,8 +982,7 @@ test('a download and an opening that fail say so, and leave the deck', async ({ 
       },
     })
   })
-  await menu(page).click()
-  await page.getByRole('menuitem', { name: 'Télécharger' }).click()
+  await downloadButton(page).click()
   await expect(notice(page, 'La présentation n\'a pas été téléchargée')).toContainText('copiez le texte')
   await openDeck(page, 'autre.md', '# Autre\n')
   await expect(notice(page, '« autre.md » n\'a pas été ouvert')).toContainText('Une erreur inattendue s\'est produite. Votre présentation n\'a pas changé.')
@@ -1607,7 +1615,7 @@ test('a session sends to Umami its page views and its gestures, and nothing of t
   await typeAtEnd(page, '\n---\n\n### Pictogrammes\n\n![](/pictograms/salamandre.svg)\n\n:::Diagram\n::Area{at="1,1" picto="salamandre" title="Zone"}\n::\n::Node{id="a" at="1,1" picto="salamandre" title="Carte"}\n::\n:::\n')
   await expect(slide(page).locator('img[src="blob:absent//pictograms/salamandre.svg"]')).toHaveCount(3)
   await page.keyboard.press('ControlOrMeta+Home')
-  expect((await downloadByMenu(page)).name).toBe('voyage-a-zanzibar.md')
+  expect((await downloadDeck(page)).name).toBe('voyage-a-zanzibar.md')
   await menu(page).click()
   await page.evaluate(() => document.addEventListener('click', event => (event.target as Element).closest('a[href^="mailto:"]') && event.preventDefault(), true))
   await page.getByRole('menuitem', { name: 'Nous écrire' }).click()

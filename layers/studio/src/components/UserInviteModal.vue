@@ -3,7 +3,9 @@ import type { AccountRole, IdentityProvider, UserAccount } from '#shared/access'
 import { ACCOUNT_ROLES, handleField, IDENTITY_PROVIDER_ITEMS, isProviderHandle } from '#shared/access'
 import { useMutation, useQueryCache } from '@pinia/colada'
 import { usersApi } from '../api'
+import { useSentWindow } from '../composables/useFormModal'
 import { usersKeys } from '../queries/keys'
+import { refetchAfterWrite } from '../queries/refetch'
 import { requestErrorMessage } from '../utils/request-error'
 
 /**
@@ -34,28 +36,34 @@ watch(open, (isOpen) => {
   }
 })
 
+const { markSent, openSinceSent } = useSentWindow(open)
+// The mutation receives the account it adds: the window may open again on an
+// empty form before the server answers.
 const { mutate: submit, isLoading: busy } = useMutation({
-  async mutation() {
-    const account = await usersApi.invite(requestFetch, provider.value, handle.value.trim())
+  async mutation(invited: { provider: IdentityProvider, handle: string, role: AccountRole }) {
+    const account = await usersApi.invite(requestFetch, invited.provider, invited.handle)
     // `invite` always creates a viewer; a stronger role is a second, explicit step.
-    if (role.value !== 'viewer' && account.role !== role.value)
-      await usersApi.setRole(requestFetch, account.id, role.value)
+    if (invited.role !== 'viewer' && account.role !== invited.role)
+      await usersApi.setRole(requestFetch, account.id, invited.role)
     return account
   },
   async onSuccess(account) {
-    await queryCache.invalidateQueries({ key: usersKeys.all })
+    await refetchAfterWrite(queryCache, usersKeys.all)
     toast.add({ title: t('admin.invite.added'), description: t('admin.invite.addedDescription', { login: account.login }), icon: 'i-lucide-user-plus', color: 'success' })
-    open.value = false
+    if (openSinceSent())
+      open.value = false
     emit('invited', account)
   },
-  onError(error: any) {
-    toast.add({ title: requestErrorMessage(error, t('admin.invite.addFailed')), icon: 'i-lucide-triangle-alert', color: 'error' })
+  onError(error: any, invited) {
+    toast.add({ title: requestErrorMessage(error, t('admin.invite.addFailed')), description: invited.handle, icon: 'i-lucide-triangle-alert', color: 'error' })
   },
 })
 
 function add() {
-  if (!blockedReason.value && !busy.value)
-    submit()
+  if (blockedReason.value || busy.value)
+    return
+  markSent()
+  submit({ provider: provider.value, handle: handle.value.trim(), role: role.value })
 }
 </script>
 

@@ -1,11 +1,14 @@
-import type { EditorView } from '@codemirror/view'
+import type { TransactionSpec } from '@codemirror/state'
 import { EditorState } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
+import { PLACEHOLDER_IMAGE } from '@vignettes/core/deck'
 import { sniffImageType } from '@vignettes/core/media'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { imageUploadFailure } from '../../layers/studio/src/utils/image-upload-failure'
 import { useImageInput } from '../../packages/editor/src/composables/useImageInput'
 import { imageDirectiveInsertion } from '../../packages/editor/src/utils/editor-commands'
+import { deckStructure } from '../../packages/editor/src/utils/editor-slides'
 
 function insertAt(doc: string, at: number) {
   const state = EditorState.create({ doc })
@@ -43,6 +46,44 @@ describe('an image kept once the text takes none', () => {
     await insertImages(view(true, true), [{ name: 'read-only.png' } as File], 'toolbar')
     expect(add.mock.calls.map(([notice]) => notice.title)).toEqual(['read-only.png'])
     vi.unstubAllGlobals()
+  })
+})
+
+describe('an image brought into a slide that shows the placeholder image', () => {
+  const doc = `## Un\n\n:layout{media="right" src="${PLACEHOLDER_IMAGE}"}\n\nTexte\n\n`
+  const images = (...names: string[]) => names.map(name => ({ name, type: 'image/png' })) as File[]
+  const slide = () => ({
+    state: EditorState.create({ doc, selection: { anchor: doc.length }, extensions: deckStructure((key: string) => key) }),
+    dom: { isConnected: true },
+    dispatch(change: TransactionSpec) {
+      this.state = this.state.update(change).state
+    },
+    focus() {},
+    posAtCoords: () => doc.indexOf('Texte') + 'Texte'.length,
+  })
+  const imageInput = () => useImageInput({ writable: ref(true), keep: async file => `/media/${file.name}`, refused: () => ({ title: '' }), notInserted: () => undefined })
+
+  beforeEach(() => vi.stubGlobal('useToast', () => ({ add: vi.fn() })))
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('takes its place, and the next one goes in at the caret', async () => {
+    const view = slide()
+    await imageInput().insertImages(view as unknown as EditorView, images('a.png', 'b.png'), 'toolbar')
+    expect(view.state.doc.toString()).toBe('## Un\n\n:layout{media="right" src="/media/a.png"}\n\nTexte\n\n::Image{src="/media/b.png" alt=""}\n::\n')
+  })
+
+  it('goes in at the point of a drop in the text, and leaves the placeholder image', async () => {
+    const handlers = vi.spyOn(EditorView, 'domEventHandlers')
+    imageInput()
+    const view = slide()
+    const event = { dataTransfer: { files: images('a.png') }, preventDefault() {} } as unknown as DragEvent
+    const { drop } = handlers.mock.calls[0]![0] as { drop: (event: DragEvent, view: EditorView) => boolean }
+    drop(event, view as unknown as EditorView)
+    await vi.waitFor(() => expect(view.state.doc.toString()).toContain('/media/a.png'))
+    expect(view.state.doc.toString()).toBe(`## Un\n\n:layout{media="right" src="${PLACEHOLDER_IMAGE}"}\n\nTexte\n\n::Image{src="/media/a.png" alt=""}\n::\n\n\n`)
   })
 })
 

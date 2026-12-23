@@ -92,7 +92,7 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
     })
     expect(run('space-create', ['ancien', '--title=Design', OWNER])).toMatchObject({ status: 1, stderr: expect.stringContaining('Un espace porte ou a porté le nom ancien.') })
     expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 0, stdout: expect.stringContaining('complété sous le nom equipe') })
-    const members = await onDatabase(async database => database.inSpace((await database.instance.spaces.byName('equipe'))!.id).members.list())
+    const members = await onDatabase(async database => database.inSpace((await database.instance.spaces.bySlug('equipe'))!.id).members.list())
     expect(members.map(({ login, role }) => [login, role])).toEqual([['zoe', 'owner']])
   })
 })

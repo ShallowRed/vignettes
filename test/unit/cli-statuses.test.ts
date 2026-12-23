@@ -620,14 +620,14 @@ describe('the answers of an instance to set (packages/cli/src/commands/set.ts)',
       family: null,
       variant: 'FR',
       replacedBy: null,
-      message: `Set ${slug}: folder vrac/drafts, alias none, family none, variant FR, replaced by none.`,
+      message: `Set ${slug}: folder vrac/drafts, family none, variant FR.`,
     })))
   })
 
   it('sends ?dry-run under --dry-run, and gives the settings each deck would have with would-set', async () => {
     const run = await setDecks(['first'], { 'alias': 'first-stable', 'replaced-by': 'second', 'dry-run': true })
     expect(run.calls).toEqual(['GET /api/tokens/current', 'PATCH /api/admin/decks/first?dry-run'])
-    expect(run.document.results).toEqual([{ slug: 'first', action: 'would-set', folder: 'atelier', alias: 'first-stable', family: 'Old', variant: null, replacedBy: 'second', message: 'Would set first: folder atelier, alias first-stable, family Old, variant none, replaced by second.' }])
+    expect(run.document.results).toEqual([{ slug: 'first', action: 'would-set', folder: 'atelier', alias: 'first-stable', family: 'Old', variant: null, replacedBy: 'second', message: 'Would set first: folder atelier, alias first-stable, family Old, replaced by second.' }])
   })
 
   it('refuses a deck on a 400 or a lifecycle 409 with the message of the server and with forbidden on a 403 or a 404, sends the next decks, and exits with the code of the first refusal', async () => {
@@ -686,9 +686,15 @@ describe('the answers of an instance to set (packages/cli/src/commands/set.ts)',
     }
   })
 
+  it('refuses under --dry-run a deck outside the folder that the first deck gives a new family', async () => {
+    const run = await setDecks(['first', 'second', 'third'], { 'family': 'Conf', 'dry-run': true }, filing(slug => slug === 'second' ? Response.json({ slug, project: 'vrac', family: 'Conf' }) : undefined))
+    expect(run.document.results.map((result: { action: string }) => result.action)).toEqual(['would-set', 'refused', 'would-set'])
+    expect(run.code).toBe(EXIT_CODES.deckError)
+  })
+
   it('writes a line per deck in the text output', async () => {
     const run = await runCommand('set', { operands: ['first'], fetch: filing().fetch, options: { instance: ORIGIN, family: 'Conf' }, environment: { token: SECRET, configHome: folder } })
-    expect(run.stdout).toBe('first  set  Set first: folder atelier, alias none, family Conf, variant none, replaced by none.\n')
+    expect(run.stdout).toBe('first  set  Set first: folder atelier, family Conf.\n')
   })
 })
 

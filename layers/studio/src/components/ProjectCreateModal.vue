@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Project, ProjectIcon } from '#shared/projects'
+import type { CreateProjectInput, Project, ProjectIcon } from '#shared/projects'
 import { slugifyProject } from '#shared/projects'
 import { useMutation } from '@pinia/colada'
 import { isDeckSlug, joinFolderPath } from '@vignettes/core/deck'
@@ -19,7 +19,7 @@ const { t } = useI18n()
 const toast = useToast()
 const { invalidateAll } = useCatalogCache()
 
-const { state, errorMessage, runIfValid, onReset } = useFormModal(
+const { state, errorMessage, runIfValid, onReset, openSinceSent, showRefusal } = useFormModal(
   open,
   () => ({ title: '', slug: '', color: null as string | null, icon: null as ProjectIcon | null }),
 )
@@ -33,26 +33,25 @@ const labels = computed(() => props.parent
   : { title: t('common.actions.newFolder'), submit: t('catalog.projectCreate.submit'), created: t('catalog.projectCreate.created'), name: t('catalog.projectCreate.namePlaceholder') })
 
 const { track } = useStudioEvent()
+// The mutation receives the folder it creates: the window may close and open
+// again on another form before the server answers.
 const { mutate: runCreate, isLoading: pending } = useMutation({
-  mutation: () => projectApi.create($fetch, {
-    title: state.title.trim(),
-    ...(state.color ? { color: state.color } : {}),
-    ...(state.icon ? { icon: state.icon } : {}),
-    ...(props.parent ? { parent: props.parent.slug } : {}),
-    ...(state.slug ? { slug: state.slug } : {}),
-  }),
+  mutation: (folder: CreateProjectInput) => projectApi.create($fetch, folder),
   async onSuccess(project) {
     track('project-created', {})
     // Refetch the folders query so the new folder is present before we navigate.
     await invalidateAll()
-    open.value = false
     toast.add({ title: labels.value.created, description: project.title, icon: 'i-lucide-folder-plus', color: 'success' })
+    // The page of the folder opens if the window stayed open since the form was sent.
+    if (!openSinceSent())
+      return
+    open.value = false
     emit('created', project)
   },
-  onError(e: any) {
-    errorMessage.value = e?.statusCode === 409
-      ? t('catalog.form.addressTaken', { slug: path.value })
-      : requestErrorMessage(e, t('catalog.form.createFailed'))
+  onError(e: any, folder) {
+    showRefusal(e?.statusCode === 409
+      ? t('catalog.form.addressTaken', { slug: joinFolderPath(folder.parent, folder.slug ?? '…') })
+      : requestErrorMessage(e, t('catalog.form.createFailed')), folder.title)
   },
 })
 
@@ -67,7 +66,13 @@ function close() {
 }
 
 function submit() {
-  runIfValid(!blockedReason.value && !pending.value, runCreate)
+  runIfValid(!blockedReason.value && !pending.value, () => runCreate({
+    title: state.title.trim(),
+    ...(state.color ? { color: state.color } : {}),
+    ...(state.icon ? { icon: state.icon } : {}),
+    ...(props.parent ? { parent: props.parent.slug } : {}),
+    ...(state.slug ? { slug: state.slug } : {}),
+  }))
 }
 </script>
 
@@ -101,13 +106,7 @@ function submit() {
           @regenerate="fillSlug"
         />
 
-        <UAlert
-          v-if="errorMessage"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-triangle-alert"
-          :title="errorMessage"
-        />
+        <FormError :message="errorMessage" />
       </form>
     </template>
 

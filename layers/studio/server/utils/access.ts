@@ -84,7 +84,7 @@ export async function decideDeckAccess(event: H3Event, opts: GateOptions): Promi
     ? await resolvePasswordGrant(event, actor, slug, storedHash!, opts.password)
     : false
 
-  return decideAccess({ status, lifecycle, role: actor.role, grant, hasPassword, passwordGranted, signedIn: !asksToSignIn(actor) })
+  return decideAccess({ status, lifecycle, role: actor.role, grant, hasPassword, passwordGranted, asksToSignIn: asksToSignIn(actor) })
 }
 
 /**

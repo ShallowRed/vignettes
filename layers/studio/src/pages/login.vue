@@ -104,6 +104,7 @@ const devRoles = computed(() => [
 
           <UAlert
             v-if="errorMessage"
+            role="alert"
             color="error"
             variant="subtle"
             icon="i-lucide-circle-alert"

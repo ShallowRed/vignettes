@@ -24,6 +24,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const body = await readBody(event)
+  // A client that predates decision 0030 sends `unlisted`, which has no effect:
+  // every public deck is in the public catalog.
+  delete body?.unlisted
   if (actor.token && typeof body === 'object' && body !== null && !Array.isArray(body)) {
     const refused = SESSION_META_FIELDS.filter(key => Object.hasOwn(body, key))
     if (refused.length)
@@ -88,11 +91,8 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // A studio tab loaded before this version of the studio still sends
-  // `unlisted`: the schema accepts it and the patch drops it, since every
-  // public deck is in the public catalog (decision 0030).
   // null clears an optional column; undefined leaves it untouched.
-  const { accessPassword, unlisted: _unlisted, ...rest } = data
+  const { accessPassword, ...rest } = data
   const written = Object.entries(rest).filter(([, v]) => v !== undefined)
   const answer = (row: DeckMetaRecord) => actor.token ? tokenDeckMeta(row) : row
 

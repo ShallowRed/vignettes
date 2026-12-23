@@ -1,4 +1,4 @@
-import type { Locator, Page, Request } from '@playwright/test'
+import type { Locator, Page, Request, Route } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -46,22 +46,32 @@ test('an archive whose deck has no title keeps its slug as the address when a ti
   const modal = await openArchive(page, file)
   await modal.getByRole('textbox', { name: 'Title' }).fill('Typed title')
   await expect(modal.getByRole('textbox', { name: /address/i })).toHaveValue(file.slug)
+  await expect(modal.getByText(`Name of the .md file of the archive: /slides/${file.slug}`)).toBeVisible()
 })
 
 for (const [failure, answer, reason] of [
-  ['refuses', { status: 503, json: { statusCode: 503, statusMessage: 'Unavailable', data: { reason: 'storage' } } }, 'The image storage is unavailable.'],
-  ['stores under another name', { status: 200, json: { src: '/media/0000000000000000.png' } }, 'The studio stored the image under another name: open the presentation and add the image from the editor.'],
+  ['refuses', (route: Route) => route.fulfill({ status: 503, json: { statusCode: 503, statusMessage: 'Unavailable', data: { reason: 'storage' } } }), 'The image storage is unavailable.'],
+  ['stores under another name', (route: Route) => route.fulfill({ status: 200, json: { src: '/media/0000000000000000.png' } }), 'The studio stored the image under another name: open the presentation and add the image from the editor.'],
+  ['leaves without an answer', (route: Route) => route.abort(), 'The studio did not answer.'],
 ] as const) {
   test(`an image the instance ${failure} keeps the window open, and sending it again opens the deck`, async ({ page }) => {
     const file = await archive()
     const modal = await openArchive(page, file)
-    await page.route('**/api/media?*', route => route.fulfill(answer))
+    await page.route('**/api/media?*', answer)
     await modal.getByRole('button', { name: 'Create and edit' }).click()
-    await expect(modal.getByText('The presentation is created, but an image was not sent.')).toBeVisible()
-    await expect(modal.getByText(`media/${file.name}`)).toBeVisible()
-    await expect(modal.getByText(reason)).toBeVisible()
+    await expect(modal.getByRole('alert')).toContainText('An image was not sent.')
+    const image = modal.getByRole('listitem')
+    await expect(image).toContainText('Slide 1')
+    await expect(image).toContainText(reason)
+    await expect(image).not.toContainText(file.name)
+    await expect.poll(() => image.locator('img').evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(1)
+    // A second failure shows its alert again, which a screen reader announces.
+    const alert = await modal.getByRole('alert').elementHandle()
+    await modal.getByRole('button', { name: 'Send the image again' }).click()
+    await expect.poll(() => alert!.evaluate(element => element.isConnected)).toBe(false)
+    await expect(modal.getByRole('alert')).toContainText('An image was not sent.')
     await page.unroute('**/api/media?*')
-    await modal.getByRole('button', { name: 'Send the images again' }).click()
+    await modal.getByRole('button', { name: 'Send the image again' }).click()
     await page.waitForURL(`${STUDIO}/edit/${file.slug}`)
     await expect(page.locator(`.reveal img[src="/media/${file.name}"]`).first()).toBeVisible()
   })

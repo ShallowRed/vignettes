@@ -98,16 +98,16 @@ const creatableProjects = computed(() =>
 
 // After a new address or a move to the trash, the old address shows an empty
 // folder: the next page replaces it in the history.
-function onProjectSaved(project: Project) {
+function onProjectSaved(project: Project, previousSlug: string) {
   // The edit mutation invalidated the folders query already; a slug change of
   // the folder shown also moves it to a new URL.
-  if (projectTarget.value?.slug === folderPath.value && project.slug !== folderPath.value)
+  if (previousSlug === folderPath.value && project.slug !== folderPath.value)
     navigateTo(`/projects/${project.slug}`, { replace: true })
 }
-function onProjectDeleted() {
+function onProjectDeleted(slug: string) {
   // The delete mutation optimistically dropped the folder + its subtree and
   // invalidated the caches; leave the (now-gone) folder page for its parent.
-  if (projectTarget.value?.slug === folderPath.value)
+  if (slug === folderPath.value)
     navigateTo(routeSub.value ? `/projects/${routeSlug.value}` : '/', { replace: true })
 }
 

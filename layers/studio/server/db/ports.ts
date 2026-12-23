@@ -384,7 +384,7 @@ export interface ContentArchive {
   /** Every deck row, trashed ones included, by slug. */
   decks: () => Promise<ArchivedDeck[]>
   /** Every project row, trashed ones included, by order then slug. */
-  projects: () => Promise<ArchivedProject[]>
+  projects: () => Promise<(ArchivedProject & { trashed: boolean })[]>
   /** Every historical alias, by alias. */
   aliases: () => Promise<{ alias: string, slug: string }[]>
   /** Applies the writes in their order, in one transaction; `by` signs the versions, `at` dates every write. */
@@ -628,8 +628,8 @@ export class InvalidSpaceNameError extends Error {
 export interface SpaceStore {
   /** Every space, by id. */
   list: () => Promise<Space[]>
-  /** The space that has, or has had, this name, with its current one; null without one. */
-  byName: (name: string) => Promise<Space | null>
+  /** The space that has, or has had, this slug, with its current one; null without one. */
+  bySlug: (slug: string) => Promise<Space | null>
   /** Adds a space without a member. A SQLite database refuses it: it holds a single space. */
   create: (space: Pick<Space, 'slug' | 'name'>) => Promise<Space>
   /** Gives a space a current name, one it has had included, and a title when there is one; the earlier names stay its own. */

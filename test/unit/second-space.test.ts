@@ -58,7 +58,7 @@ describe('an uploaded image', () => {
         return void objects.set(command.input.Key!, command.input.Body as Buffer)
       const body = objects.get(command.input.Key)
       if (!body)
-        throw Object.assign(new Error('missing'), { name: 'NoSuchKey' })
+        throw command.input.Key!.endsWith('down.png') ? new Error('unavailable') : Object.assign(new Error('missing'), { name: 'NoSuchKey' })
       return { Body: { transformToByteArray: async () => body }, ContentType: 'image/png' }
     })
     for (const [name, value] of Object.entries({ NUXT_FROZEN_S3_BUCKET: 'b', NUXT_FROZEN_S3_ACCESS_KEY_ID: 'k', NUXT_FROZEN_S3_SECRET_ACCESS_KEY: 's' }))
@@ -66,6 +66,7 @@ describe('an uploaded image', () => {
     try {
       await storeMedia('a.png', Buffer.from('first'), 'image/png')
       await expect(inSecond(() => readMedia('a.png'))).resolves.toBeUndefined()
+      await expect(readMedia('down.png')).rejects.toThrow('unavailable')
       await inSecond(() => storeMedia('a.png', Buffer.from('second'), 'image/png'))
       expect(String((await inSecond(() => readMedia('a.png')))?.body)).toBe('second')
       expect([...objects.keys()]).toEqual(['media/a.png', 'spaces/2/media/a.png'])

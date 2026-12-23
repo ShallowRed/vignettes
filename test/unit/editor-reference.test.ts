@@ -2,7 +2,7 @@
 import type { ComponentExample } from '@vignettes/core/deck'
 import { readFileSync } from 'node:fs'
 import { CHART_COMPONENTS } from '@vignettes/charts/components'
-import { BUILT_IN_COMPONENTS, componentAttributeIssues, DECK_ANNOTATIONS, exampleOpening, exampleSource, malformedAttributeMentions, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, RevealConfigSchema, unclosedBlocks } from '@vignettes/core/deck'
+import { BUILT_IN_COMPONENTS, componentAttributeIssues, DECK_ANNOTATIONS, exampleOpening, exampleSource, malformedAttributeMentions, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, RevealConfigSchema, unclosedBlocks, yamlHeads } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
@@ -212,10 +212,22 @@ describe('snippets', () => {
     expect(exampleSource('IconInline', { name: 'i', inline: true, attributes: { name: '${ri:home-line}' } }, 'fr')).toBe(':i{name="${ri:home-line}"}')
   })
 
-  it('write the attributes of a block past three in a YAML head, and those of a line component in braces', () => {
-    const attributes = { from: '${a}', to: '${b}', time: '${10 h 00}', label: { fr: '${Demande : envoi}', en: '${Request}' }, open: true as const }
-    expect(exampleSource('Message', { attributes }, 'fr')).toBe('::Message\n---\nfrom: ${a}\nto: ${b}\ntime: ${10 h 00}\nlabel: "${Demande : envoi}"\nopen: true\n---\n::')
-    expect(exampleSource('Message', { attributes, inline: true }, 'en')).toBe(':Message{from="${a}" to="${b}" time="${10 h 00}" label="${Request}" open}')
+  it('write the attributes of a block past three in a YAML head with quoted placeholders, and those of a line component in braces', () => {
+    const attributes = { from: '${a}', to: '${b}', time: '${10 h 00}', label: { fr: '${Demande : envoi}', en: '${Request}' }, mode: 'fixed', open: true as const }
+    expect(exampleSource('Message', { attributes }, 'fr')).toBe('::Message\n---\nfrom: "${a}"\nto: "${b}"\ntime: "${10 h 00}"\nlabel: "${Demande : envoi}"\nmode: fixed\nopen: true\n---\n::')
+    expect(exampleSource('Message', { attributes, inline: true }, 'en')).toBe(':Message{from="${a}" to="${b}" time="${10 h 00}" label="${Request}" mode="fixed" open}')
+  })
+
+  it('keep valid YAML heads when a French colon or hash is typed into a placeholder', () => {
+    registerDeckComponents(STORYBOOK_COMPONENTS)
+    const storySnippet = componentEntries('fr').find(entry => entry.name === 'StoryFrame')!.snippet
+    const filled = storySnippet
+      .replace('${Libellé}', 'Bouton : état survol')
+      .replace('${id-de-la-story}', '#bouton')
+    const [head] = yamlHeads(filled)
+    expect(head?.error).toBeUndefined()
+    expect(head?.attributes.find(attr => attr.name === 'label')?.value).toBe('Bouton : état survol')
+    expect(head?.attributes.find(attr => attr.name === 'story')?.value).toBe('#bouton')
   })
 
   it('write numbers as text: a numeric `${…}` is an empty tab stop', () => {

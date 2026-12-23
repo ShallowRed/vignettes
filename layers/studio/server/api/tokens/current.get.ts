@@ -36,7 +36,7 @@ export default defineEventHandler(async (event): Promise<CurrentToken> => {
   const spaces = await useAccountStore().spaces(actor.id)
   return {
     ...current,
-    ...(space.name !== null && { space: { id: space.id, slug: space.name } }),
+    ...(space.slug !== null && { space: { id: space.id, slug: space.slug } }),
     spaces: spaces.map(({ id, slug, name, role }) => ({ id, slug, name, role: tokenRole(role) })),
   }
 })

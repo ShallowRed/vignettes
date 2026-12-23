@@ -299,23 +299,32 @@ export function lifecycleChangeMessage(change: LifecycleChange): string {
 /** What `set` does with a deck. */
 export type SetAction = 'set' | 'would-set' | 'refused' | 'forbidden' | 'stopped' | 'skipped'
 
-function settingsText(settings: DeckSettings) {
-  return [
-    `folder ${settings.folder ?? 'none'}`,
-    `alias ${settings.alias ?? 'none'}`,
-    `family ${settings.family ?? 'none'}`,
-    `variant ${settings.variant ?? 'none'}`,
-    `replaced by ${settings.replacedBy ?? 'none'}`,
-  ].join(', ')
+const SETTING_NAMES: { [setting in keyof DeckSettings]: string } = { folder: 'folder', alias: 'alias', family: 'family', variant: 'variant', replacedBy: 'replaced by' }
+
+/**
+ * The settings a deck has and the ones the command cleared. The answer leaves
+ * out an empty setting, as an instance of an earlier version leaves out one it
+ * does not report: the text says "none" of a cleared setting alone.
+ */
+function settingsText(settings: DeckSettings, cleared: readonly (keyof DeckSettings)[]) {
+  return (Object.keys(SETTING_NAMES) as (keyof DeckSettings)[])
+    .filter(setting => settings[setting] !== null || cleared.includes(setting))
+    .map(setting => `${SETTING_NAMES[setting]} ${settings[setting] ?? 'none'}`)
+    .join(', ')
 }
 
-/** One sentence per action of the results of `set`; `refusal` is the message of the instance. */
-export function setActionMessage(action: SetAction, deck: { slug: string, settings?: DeckSettings, refusal?: string }): string {
+/** The refusal a deck meets once `head`, set before it, has given the family its folder: the instance checks a dry run against the folders of now. */
+export function familyFolderMessage(slug: string, family: string, head: string): string {
+  return `The instance would refuse the settings of ${slug}: the family "${family}" would belong to the folder of ${head}.`
+}
+
+/** One sentence per action of the results of `set`; `cleared` names the settings the command clears, and `refusal` is the message of the instance. */
+export function setActionMessage(action: SetAction, deck: { slug: string, settings?: DeckSettings, cleared: readonly (keyof DeckSettings)[], refusal?: string }): string {
   switch (action) {
     case 'set':
-      return `Set ${deck.slug}: ${settingsText(deck.settings!)}.`
+      return `Set ${deck.slug}: ${settingsText(deck.settings!, deck.cleared)}.`
     case 'would-set':
-      return `Would set ${deck.slug}: ${settingsText(deck.settings!)}.`
+      return `Would set ${deck.slug}: ${settingsText(deck.settings!, deck.cleared)}.`
     case 'refused':
       return `The instance refused the settings of ${deck.slug}: ${deck.refusal}.`
     case 'forbidden':

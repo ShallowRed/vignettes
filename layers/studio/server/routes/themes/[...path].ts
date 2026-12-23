@@ -1,14 +1,12 @@
-import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import process from 'node:process'
 import { contentTypeOf } from '#shared/storage/content-types'
 import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
 import { themeLocalPath, themeObjectKey } from '#shared/storage/themes-s3'
-import { GetObjectCommand } from '@aws-sdk/client-s3'
 import { serverConfig } from '../../utils/config'
 import { fileUnder, requestPathSegments } from '../../utils/request-path'
-import { makeS3Client } from '../../utils/s3-client'
+import { readObject } from '../../utils/s3-client'
 
 /**
  * Tenant theme files: `/themes/<name>.css` and `/themes/<name>/assets/...`
@@ -22,32 +20,13 @@ export default defineEventHandler(async (event) => {
   const parts = requestPathSegments(event)
 
   const cfg = serverConfig().frozenS3
-  let body: Buffer
-  let contentType: string | undefined
-  if (isS3BucketConfigured(cfg)) {
-    try {
-      const res = await makeS3Client(cfg).send(
-        new GetObjectCommand({ Bucket: cfg.bucket, Key: themeObjectKey(cfg.themesPrefix, ...parts) }),
-      )
-      body = Buffer.from(await res.Body!.transformToByteArray())
-      contentType = res.ContentType
-    }
-    catch (err: unknown) {
-      const status = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode
-      if (status === 404 || (err as { name?: string })?.name === 'NoSuchKey')
-        throw createError({ statusCode: 404, statusMessage: 'Theme not found' })
-      throw err
-    }
-  }
-  else {
-    const file = fileUnder(join(process.cwd(), themeLocalPath()), parts)
-    try {
-      body = await readFile(file)
-    }
-    catch {
-      throw createError({ statusCode: 404, statusMessage: 'Theme not found' })
-    }
-  }
+  const folder = join(process.cwd(), themeLocalPath())
+  const file = isS3BucketConfigured(cfg)
+    ? await readObject(cfg, themeObjectKey(cfg.themesPrefix, ...parts))
+    : await readFile(fileUnder(folder, parts)).then(body => ({ body, contentType: undefined }), () => undefined)
+  if (!file)
+    throw createError({ statusCode: 404, statusMessage: 'Theme not found' })
+  const { body, contentType } = file
 
   setResponseHeader(event, 'Content-Type', contentType || contentTypeOf(parts[parts.length - 1]!))
   setResponseHeader(event, 'Content-Length', body.byteLength)

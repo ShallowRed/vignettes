@@ -9,7 +9,7 @@ import { requestErrorMessage } from '../utils/request-error'
 // Optimistic — the folder and its decks vanish from the catalog immediately,
 // rolling back if the request fails.
 const props = defineProps<{ project: { slug: string, title: string }, deckCount: number, subfolderCount?: number }>()
-const emit = defineEmits<{ deleted: [] }>()
+const emit = defineEmits<{ deleted: [slug: string] }>()
 
 const open = defineModel<boolean>('open', { required: true })
 
@@ -35,20 +35,21 @@ const { mutate: confirm, isLoading: pending } = useMutation({
   mutation: (project: { slug: string, title: string }) => projectApi.trash($fetch, project.slug),
   onMutate: project => removeProjectOptimistic(project.slug),
   onSuccess(_data, project) {
-    open.value = false
+    if (props.project.slug === project.slug)
+      open.value = false
     toast.add({
       title: t('catalog.projectDelete.trashed'),
       description: project.title,
       icon: 'i-lucide-trash-2',
       color: 'success',
     })
-    emit('deleted')
+    emit('deleted', project.slug)
   },
-  onError(error: any, _vars, snapshot) {
+  onError(error: any, project, snapshot) {
     // Roll the optimistic removal back, then surface the failure.
     if (snapshot)
       restoreSnapshot(snapshot)
-    toast.add({ title: requestErrorMessage(error, t('catalog.projectDelete.failed')), icon: 'i-lucide-triangle-alert', color: 'error' })
+    toast.add({ title: requestErrorMessage(error, t('catalog.projectDelete.failed')), description: project.title, icon: 'i-lucide-triangle-alert', color: 'error' })
   },
   onSettled: invalidateAll,
 })

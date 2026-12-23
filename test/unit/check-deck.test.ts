@@ -14,6 +14,42 @@ import { DEMO_CHECK_EXTENSION } from './helpers/demo-check.ts'
 
 const placed = (problem: DeckProblem) => [problem.check, problem.severity, problem.line]
 
+describe('checkDeck on an HTML comment', () => {
+  // The line of each problem counts from the first line below the frontmatter.
+  const codes = (text: string) => checkDeck(`---\ntitle: A\n---\n${text}`).map(problem => [problemCode(problem), problem.line - 3])
+  const LINK = '[a](javascript:alert)'
+
+  it.each([
+    ['a refused link on one line', `<!-- ${LINK} -->`],
+    ['a refused link after a blank line', `<!--\n\n${LINK}\n-->`],
+    ['a block without its closing quote', '<!--\n::Quote{author="X\n-->'],
+    ['a block left open', '<!--\n::Quote\n-->'],
+    ['code left open', '<!--\n```js\n-->\n\n::Quote\n::'],
+    ['a comment after text', `Texte <!-- ${LINK} --> suite`],
+    ['the line that ends a comment', `<!-- a --> ${LINK}`],
+    ['a comment in a block', `::Quote\n<!--\n\n${LINK}\n-->\n::`],
+    ['the YAML head of a block of this comment', '::Quote\n<!--\n::Quote\n---\nhref: "javascript:alert(1)"\n---\n::\n-->\n::'],
+  ])('finds no problem in %s', (_, raw) => {
+    expect(codes(raw)).toEqual([])
+  })
+
+  it.each([
+    ['after the comment on its line', `Texte <!-- a --> ${LINK}`, 1],
+    ['between two comments', `<!-- a -->\n\n${LINK}\n\n<!-- b -->`, 3],
+    ['in a list that follows a comment left open after text', `Texte <!-- a\n- ${LINK}\n-->`, 2],
+    ['past the block of a comment', `::Quote\n<!--\n::\n\n${LINK} -->`, 5],
+    ['after a comment without its end', `<!-- a\n\n---\n\n${LINK}\n\n<!-- b -->`, 5],
+    ['after an escaped opening', `\\<!-- ${LINK} -->`, 1],
+    ['after an opening in inline code', `\`<!--\` ${LINK} -->`, 1],
+  ])('finds a refused link %s', (_, raw, line) => {
+    expect(codes(raw)).toEqual([[PROBLEM_CODES.refused, line]])
+  })
+
+  it('finds the missing frontmatter of a deck that starts with a comment', () => {
+    expect(checkDeck('<!-- relu -->\n---\ntitle: A\n---\n\n## Un\n').map(problem => [problem.check, problem.line, problem.severity])).toEqual([['frontmatter', 1, 'error']])
+  })
+})
+
 describe('checkDeck on the icons of the theme', () => {
   beforeEach(() => registerDeckComponents(SCHEMA_COMPONENTS))
   afterEach(() => {

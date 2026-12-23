@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Project } from '#shared/projects'
+import type { Project, ProjectPatch } from '#shared/projects'
 import { lastFolderSegment, PROJECT_ICONS, slugifyProject } from '#shared/projects'
 import { useMutation } from '@pinia/colada'
 import { isDeckSlug, joinFolderPath, parentOf } from '@vignettes/core/deck'
@@ -12,14 +12,15 @@ import { requestErrorMessage } from '../utils/request-error'
 // the folder's subtree and grants; old /projects/<slug> links stop resolving.
 // The slug field edits the last segment of the path; a subfolder keeps its parent.
 const props = defineProps<{ project: { slug: string, title: string, color?: string | null, icon?: string | null } }>()
-const emit = defineEmits<{ saved: [Project] }>()
+/** `saved` gives the folder and the address it had before. */
+const emit = defineEmits<{ saved: [project: Project, previousSlug: string] }>()
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
 const toast = useToast()
 const { invalidateAll } = useCatalogCache()
 
 const parent = computed(() => parentOf(props.project.slug))
-const { state, errorMessage, runIfValid } = useFormModal(open, () => ({
+const { state, errorMessage, runIfValid, showRefusal } = useFormModal(open, () => ({
   title: props.project.title,
   slug: lastFolderSegment(props.project.slug),
   color: props.project.color ?? null,
@@ -30,25 +31,24 @@ const slugValid = computed(() => isDeckSlug(state.slug))
 const path = computed(() => joinFolderPath(parent.value, state.slug || '…'))
 const slugChanged = computed(() => path.value !== props.project.slug)
 
+// The mutation receives the folder it changes: the page may open this modal, or
+// another, on a second folder before the server answers.
 const { mutate: runSave, isLoading: pending } = useMutation({
-  mutation: () => projectApi.update($fetch, props.project.slug, {
-    title: state.title.trim(),
-    color: state.color,
-    icon: state.icon,
-    ...(slugChanged.value ? { slug: path.value } : {}),
-  }),
-  async onSuccess(project) {
+  mutation: ({ slug, patch }: { slug: string, title: string, patch: ProjectPatch }) => projectApi.update($fetch, slug, patch),
+  async onSuccess(project, { slug }) {
     // Title/color/slug all change the folders query; a slug change also cascades
     // to the decks' project, so refresh both catalog queries.
     await invalidateAll()
-    open.value = false
+    // Opened again on the same folder, the form still holds the earlier values.
+    if (props.project.slug === slug)
+      open.value = false
     toast.add({ title: t('catalog.projectEdit.saved'), description: project.title, icon: 'i-lucide-check', color: 'success' })
-    emit('saved', project)
+    emit('saved', project, slug)
   },
-  onError(e: any) {
-    errorMessage.value = e?.statusCode === 409
-      ? t('catalog.form.addressTaken', { slug: path.value })
-      : requestErrorMessage(e, t('catalog.projectEdit.saveFailed'))
+  onError(e: any, { title, patch }) {
+    showRefusal(e?.statusCode === 409
+      ? t('catalog.form.addressTaken', { slug: patch.slug })
+      : requestErrorMessage(e, t('catalog.projectEdit.saveFailed')), title)
   },
 })
 
@@ -61,7 +61,16 @@ const blockedReason = computed(() => {
 })
 
 function submit() {
-  runIfValid(!blockedReason.value && !pending.value, runSave)
+  runIfValid(!blockedReason.value && !pending.value, () => runSave({
+    slug: props.project.slug,
+    title: props.project.title,
+    patch: {
+      title: state.title.trim(),
+      color: state.color,
+      icon: state.icon,
+      ...(slugChanged.value ? { slug: path.value } : {}),
+    },
+  }))
 }
 
 function close() {
@@ -90,13 +99,7 @@ function close() {
           @regenerate="state.slug = slugifyProject(state.title)"
         />
 
-        <UAlert
-          v-if="errorMessage"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-triangle-alert"
-          :title="errorMessage"
-        />
+        <FormError :message="errorMessage" />
       </form>
     </template>
 

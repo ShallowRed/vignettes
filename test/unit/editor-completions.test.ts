@@ -116,6 +116,15 @@ describe('component list', () => {
     expect(labels(':::Columns\n::')).toEqual(['::Column'])
   })
 
+  it('opens no list by itself on the colons that close an open block', () => {
+    const typed = (doc: string) => source(new CompletionContext(EditorState.create({ doc }), doc.length, false))
+    expect(typed('::Quote\nTexte\n::')).toBeNull()
+    expect(typed(':::Columns\n::Column\nTexte\n:::')).toBeNull()
+    expect(typed('::Quote\nTexte\n::\n\n::')).not.toBeNull()
+    expect(typed(':::Columns\n::')).not.toBeNull()
+    expect(typed('::Quote\nTexte\n::St')).not.toBeNull()
+  })
+
   it('offers the annotations on a lone colon at the start of a line, and nothing on a colon in a sentence', () => {
     expect(labels('# Slide\n\n:')).toEqual(expect.arrayContaining([':pretitle', ':layout', ':i']))
     expect(labels('# Slide\n\n:')).not.toContain(':::Columns')

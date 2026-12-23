@@ -1,7 +1,8 @@
-import type { Extension } from '@codemirror/state'
+import type { EditorState, Extension, TransactionSpec } from '@codemirror/state'
 import type { Ref } from 'vue'
 import { dropCursor, EditorView } from '@codemirror/view'
 import { imageDirectiveInsertion } from '../utils/editor-commands'
+import { slideImageChange } from '../utils/editor-layout'
 
 /** The gesture that brings an image file into the deck. */
 export type ImageGesture = 'toolbar' | 'drop' | 'paste'
@@ -29,16 +30,17 @@ export function imageFilesFrom(list: Iterable<File> | null | undefined): File[] 
 
 /**
  * The image files a person brings into the text of a deck, by a drop, a paste
- * or the file chooser of the toolbar: the host keeps each one, and an `::Image`
- * directive cites it at the caret, or at the point of the drop, which a bar
- * shows during the gesture. `inputHandlers` goes to the prop of `DeckEditor`,
+ * or the file chooser of the toolbar: the host keeps each one, and it takes the
+ * place of the placeholder image of the slide, or an `::Image` directive cites
+ * it at the caret. A drop in the text writes that directive at its point, which
+ * a bar shows during the gesture. `inputHandlers` goes to the prop of `DeckEditor`,
  * and `insertImages` takes the files of its `upload-images`, with their gesture.
  */
 export function useImageInput({ writable, keep, refused, notInserted, inserted }: ImageInputOptions) {
   const toast = useToast()
   const warn = (notice: ImageNotice) => toast.add({ ...notice, icon: 'i-lucide-triangle-alert', color: 'error' })
 
-  async function insertImages(view: EditorView, files: readonly File[], gesture: ImageGesture): Promise<void> {
+  async function insertImages(view: EditorView, files: readonly File[], gesture: ImageGesture, change: (state: EditorState, src: string) => TransactionSpec = slideImageChange): Promise<void> {
     let some = false
     for (const file of files) {
       let src: string
@@ -56,7 +58,7 @@ export function useImageInput({ writable, keep, refused, notInserted, inserted }
           warn(notice)
         continue
       }
-      view.dispatch(imageDirectiveInsertion(view.state, view.state.selection.main.head, src))
+      view.dispatch(change(view.state, src))
       view.focus()
       some = true
     }
@@ -89,7 +91,7 @@ export function useImageInput({ writable, keep, refused, notInserted, inserted }
         const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
         if (pos != null)
           view.dispatch({ selection: { anchor: pos } })
-        insertImages(view, files, 'drop')
+        insertImages(view, files, 'drop', (state, src) => imageDirectiveInsertion(state, state.selection.main.head, src))
         return true
       },
     }),

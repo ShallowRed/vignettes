@@ -6,7 +6,7 @@ import { mayEdit } from '../../layers/studio/shared/access/decide'
 import { RoleSchema } from '../../layers/studio/shared/access/roles'
 import { tokenRole } from '../../layers/studio/shared/access/tokens'
 import { ACTION_EXIT_CODES, ACTIONS, archiveBase, canCreateDeckIn, classifyRemote, isDraftSeen, isPublishedAhead, mayCreateDeckIn, planDeck, plannedWrites, planWarnings, requestBudget, unknownUploads } from '../../packages/cli/src/push-plan.ts'
-import { spaceKey } from '../../packages/cli/src/space.ts'
+import { spaceKey } from '../../packages/cli/src/space-key.ts'
 import { planRemoteRepublish } from '../../scripts/lib/remote-republish.ts'
 
 const SENT = '---\ntitle: Talk\nstatus: public\n---\n\n# One\n\n![a](/media/0123456789abcdef0123456789abcdef.png)\n'

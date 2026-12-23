@@ -3,6 +3,7 @@ import type { Project } from '#shared/projects'
 import { isInSubtree } from '#shared/projects'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { catalogKeys, presentationsQuery, projectsQuery } from '../queries'
+import { refetchAfterWrite } from '../queries/refetch'
 import { useAppSession } from './useAppSession'
 
 /**
@@ -86,14 +87,11 @@ export function useCatalogCache() {
 
   /** Refetch both catalog queries — the default "a write happened" reaction. */
   function invalidateAll() {
-    return Promise.all([
-      queryCache.invalidateQueries({ key: catalogKeys.presentations }),
-      queryCache.invalidateQueries({ key: catalogKeys.projects }),
-    ])
+    return refetchAfterWrite(queryCache, catalogKeys.presentations, catalogKeys.projects)
   }
 
   function invalidatePresentations() {
-    return queryCache.invalidateQueries({ key: catalogKeys.presentations })
+    return refetchAfterWrite(queryCache, catalogKeys.presentations)
   }
 
   /**

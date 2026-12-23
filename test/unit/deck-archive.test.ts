@@ -83,6 +83,11 @@ describe('the archive of a deck written then read', () => {
     expect([...bytes.subarray(10, 14)]).toEqual([0, 0, 33, 0])
   })
 
+  it('gives back the text without its byte order mark, which would hide its frontmatter', async () => {
+    const read = await readDeckArchive(writeDeckArchive(deckArchiveEntries({ slug: 'deck', raw: '\uFEFF---\ntitle: Bilan\n---\n', images: [] })))
+    expect(read).toMatchObject({ text: '---\ntitle: Bilan\n---\n' })
+  })
+
   it('gives back each image of a deck of two images with its own bytes', async () => {
     const other = new Uint8Array([...PNG.subarray(0, 8), 4, 5, 6])
     const images = await Promise.all([PNG, other].map(async data => ({ name: await mediaName(data, 'image/png'), data })))

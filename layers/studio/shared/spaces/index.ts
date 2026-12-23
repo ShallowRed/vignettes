@@ -3,4 +3,4 @@
  * instance had before. Its rooms and its files keep the names they had then, so
  * that an open tab keeps saving and no object of the bucket moves.
  */
-export const FIRST_SPACE = 1
+export { FIRST_SPACE } from '@vignettes/core/deck'

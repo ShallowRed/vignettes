@@ -157,29 +157,38 @@ function close() {
 }
 
 const { track } = useStudioEvent()
-const { mutate: save, isLoading: saving } = useMutation({
-  mutation: async () => {
-    const body: DeckMetaPatch = {
-      ...changedMeta(opened, metaOf()),
-      ...(passwordReady.value ? { accessPassword: state.password.trim() } : {}),
-    }
-    const changedStatus = body.status ?? null
+// The mutation receives the settings it saves: the page may open this panel on
+// another deck before the server answers.
+const { mutate: runSave, isLoading: saving } = useMutation({
+  mutation: async ({ slug, body }: { slug: string, title: string, body: DeckMetaPatch }) => {
     if (Object.keys(body).length)
-      await deckApi.updateMeta($fetch, props.item.slug, body)
-    return changedStatus
+      await deckApi.updateMeta($fetch, slug, body)
   },
-  async onSuccess(changedStatus) {
-    if (changedStatus)
-      track('deck-status-changed', { status: changedStatus })
-    toast.add({ title: t('deck.meta.saved'), icon: 'i-lucide-check', color: 'success' })
+  async onSuccess(_data, { slug, title, body }) {
+    if (body.status)
+      track('deck-status-changed', { status: body.status })
+    toast.add({ title: t('deck.meta.saved'), description: title, icon: 'i-lucide-check', color: 'success' })
     await invalidatePresentations()
-    open.value = false
+    // Opened again on the same deck, the form still holds the earlier settings.
+    if (props.item.slug === slug)
+      open.value = false
     emit('saved')
   },
-  onError(e: any) {
-    toast.add({ title: lifecycleRefusalMessage(e, t('deck.meta.saveFailed'), t), icon: 'i-lucide-triangle-alert', color: 'error' })
+  onError(e: any, { title }) {
+    toast.add({ title: lifecycleRefusalMessage(e, t('deck.meta.saveFailed'), t), description: title, icon: 'i-lucide-triangle-alert', color: 'error' })
   },
 })
+
+function save() {
+  runSave({
+    slug: props.item.slug,
+    title: props.item.title,
+    body: {
+      ...changedMeta(opened, metaOf()),
+      ...(passwordReady.value ? { accessPassword: state.password.trim() } : {}),
+    },
+  })
+}
 
 // ── Sharing (per-deck grants, whoever may share the deck) ───────────────────
 // Delegated to the shared `useSharing`; grants load only while the panel is open
@@ -201,7 +210,7 @@ watch(() => open.value && props.focus === 'sharing', (focus) => {
 // The end of the sharer's own access, read from the two lists below once both
 // loaded (undefined until then).
 const ownLimit = shallowRef<Date | null | undefined>(undefined)
-const sharing = useSharing(() => ({ kind: 'deck', slug: props.item.slug }), () => open.value && canShare.value, () => isOwner.value, () => ownLimit.value)
+const sharing = useSharing(() => ({ kind: 'deck', slug: props.item.slug, title: props.item.title }), () => open.value && canShare.value, () => isOwner.value, () => ownLimit.value)
 const { grants, grantsStatus, refetchGrants, grantRoleItemsOf, changeGrantRole, removeGrant, busy: sharingBusy } = sharing
 
 // The folder's master keys open this deck too: surface them here (read-only,
@@ -404,6 +413,7 @@ const audience = computed(() => {
                 <UAlert
                   v-for="failure in loadFailures"
                   :key="failure.title"
+                  role="alert"
                   color="error"
                   variant="subtle"
                   icon="i-lucide-triangle-alert"

@@ -25,11 +25,11 @@ export interface AccessInput {
   hasPassword: boolean
   passwordGranted: boolean
   /**
-   * Whether a refusal treats the actor as signed in: false for a visitor, and
-   * for an account without a role in the space on an instance without the
-   * space addresses (`asksToSignIn` of `server/utils/access.ts`).
+   * Whether a refusal asks the actor to sign in: true for a visitor, and for an
+   * account without a role in the space on an instance without the space
+   * addresses (`asksToSignIn` of `server/utils/access.ts`).
    */
-  signedIn?: boolean
+  asksToSignIn: boolean
 }
 
 export type AccessDecision
@@ -74,11 +74,11 @@ export function decideAccess(input: AccessInput): AccessDecision {
 }
 
 /**
- * Anonymous is asked to sign in; a signed-in actor is refused. The HTTP adapter
+ * An actor is asked to sign in, or refused. The HTTP adapter
  * maps the two to 401 and, on the view gate, to the 404 of an absent deck.
  */
-function denyFor({ role, signedIn }: Pick<AccessInput, 'role' | 'signedIn'>): AccessDecision {
-  return { outcome: 'deny', reason: role === 'anonymous' && !signedIn ? 'auth-required' : 'forbidden' }
+function denyFor({ asksToSignIn }: Pick<AccessInput, 'asksToSignIn'>): AccessDecision {
+  return { outcome: 'deny', reason: asksToSignIn ? 'auth-required' : 'forbidden' }
 }
 
 export interface ListInput {
@@ -112,7 +112,7 @@ export function canList(input: ListInput): boolean {
  * goes through this one rule.
  */
 export function mayEdit(role: Role, grant?: DeckGrant, lifecycle?: Lifecycle): boolean {
-  return decideAccess({ status: 'private', lifecycle, role, action: 'edit', grant, hasPassword: false, passwordGranted: false }).outcome === 'allow'
+  return decideAccess({ status: 'private', lifecycle, role, action: 'edit', grant, hasPassword: false, passwordGranted: false, asksToSignIn: false }).outcome === 'allow'
 }
 
 /**

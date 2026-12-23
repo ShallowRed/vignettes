@@ -88,7 +88,7 @@ useGesture(() => props.active, {
           height="1080"
         >
       </Transition>
-      <figcaption>vignettes.page/slides/{{ copy.file }}</figcaption>
+      <figcaption>{{ copy.address }}</figcaption>
     </figure>
   </div>
 </template>

@@ -1,24 +1,26 @@
 <script setup lang="ts">
-import type { TokenScope } from '#shared/access'
+import type { TokenRequest, TokenScope } from '#shared/access'
 import { DEFAULT_TOKEN_DAYS, TOKEN_DURATIONS, TOKEN_NAME_MAX_LENGTH } from '#shared/access'
 import { useMutation, useQueryCache } from '@pinia/colada'
 import { tokensApi } from '../api'
 import { useFormModal } from '../composables/useFormModal'
 import { tokenKeys } from '../queries/keys'
+import { refetchAfterWrite } from '../queries/refetch'
 import { requestErrorMessage } from '../utils/request-error'
 
 /**
  * Create a personal access token: a name, a scope and a duration. Once created,
  * the modal shows the secret with a copy button; the server keeps its hash only.
  * The secret lives in a local ref, emptied when the modal closes, and stays out
- * of the mutation's cached result.
+ * of the mutation's cached result. The modal stays open until the server answers,
+ * since it is the only place that shows the secret.
  */
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
 const queryCache = useQueryCache()
 
 const secret = ref<string | null>(null)
-const { state, errorMessage, runIfValid, onReset } = useFormModal(
+const { state, errorMessage, runIfValid, onReset, showRefusal } = useFormModal(
   open,
   () => ({ name: '', scope: 'write' as TokenScope, days: DEFAULT_TOKEN_DAYS }),
 )
@@ -38,25 +40,25 @@ const scopeItems = computed(() => (['read', 'write'] as const).map(scope => ({
 const durationItems = computed(() => TOKEN_DURATIONS.map(days => ({ value: days, label: t('account.tokens.form.days', { n: days }) })))
 
 const { mutate: runCreate, isLoading: pending } = useMutation({
-  async mutation() {
-    const created = await tokensApi.create($fetch, { name: state.name.trim(), scope: state.scope, days: state.days })
+  async mutation(token: TokenRequest) {
+    const created = await tokensApi.create($fetch, token)
     secret.value = created.secret
     return created.token
   },
   async onSuccess() {
-    await queryCache.invalidateQueries({ key: tokenKeys.all })
+    await refetchAfterWrite(queryCache, tokenKeys.all)
   },
-  onError(error: any) {
-    errorMessage.value = error?.statusCode === 429
+  onError(error: any, token) {
+    showRefusal(error?.statusCode === 429
       ? t('account.tokens.form.tooMany')
-      : requestErrorMessage(error, t('account.tokens.form.failed'))
+      : requestErrorMessage(error, t('account.tokens.form.failed')), token.name)
   },
 })
 
 const blockedReason = computed(() => state.name.trim() ? undefined : t('catalog.form.missing.name'))
 
 function submit() {
-  runIfValid(!blockedReason.value && !pending.value, runCreate)
+  runIfValid(!blockedReason.value && !pending.value, () => runCreate({ name: state.name.trim(), scope: state.scope, days: state.days }))
 }
 </script>
 
@@ -64,8 +66,8 @@ function submit() {
   <UModal
     v-model:open="open"
     :title="secret ? t('account.tokens.created.title') : t('account.tokens.create')"
-    :dismissible="!secret"
-    :close="!secret"
+    :dismissible="!secret && !pending"
+    :close="!secret && !pending"
   >
     <template #body>
       <div
@@ -121,13 +123,7 @@ function submit() {
           />
         </UFormField>
 
-        <UAlert
-          v-if="errorMessage"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-triangle-alert"
-          :title="errorMessage"
-        />
+        <FormError :message="errorMessage" />
       </form>
     </template>
 
@@ -146,6 +142,7 @@ function submit() {
         :label="t('account.tokens.form.submit')"
         icon="i-lucide-key-round"
         :loading="pending"
+        :held="pending"
         :blocked-reason="blockedReason"
         @cancel="() => { open = false }"
         @submit="submit"

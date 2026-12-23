@@ -44,7 +44,7 @@ Sign in with `/auth/dev-login?role=owner`, which answers in development only and
 
 Without mise, `pnpm install && pnpm dev` works once `.env` exists with a `NUXT_SESSION_PASSWORD` of at least 32 characters. Copy `.env.example` and fill that one line.
 
-The database is PostgreSQL. Locally it runs inside the app through PGlite, in `.data/pglite`, and a single process opens that directory at a time: stop the development server before any task that opens it, such as `content:import`. A checkout whose decks are in `.data/slides.db` copies them with `mise run db:copy-sqlite`, or keeps SQLite with `NUXT_DATABASE_DRIVER=sqlite` in `.env`. A PostgreSQL server that `NUXT_DATABASE_URL` names is reached under a role that owns the tables and is neither a superuser nor `BYPASSRLS`: the app refuses to start on another one.
+The database is PostgreSQL. Locally it runs inside the app through PGlite, in `.data/pglite`, and a single process opens that directory at a time: stop the development server before any task that opens it, such as `content:import`. A checkout whose decks are in `.data/slides.db` copies them with `mise run db:copy-sqlite`, once the instance that writes there is stopped, or keeps SQLite with `NUXT_DATABASE_DRIVER=sqlite` in `.env`. A PostgreSQL server that `NUXT_DATABASE_URL` names is reached under a role that owns the tables and is neither a superuser nor `BYPASSRLS`: the app refuses to start on another one.
 
 ## Writing a deck
 
