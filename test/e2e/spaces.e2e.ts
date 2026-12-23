@@ -82,7 +82,7 @@ test('the owner edits a deck of the second space, with an image and a background
   const slug = await createDeck(page, title)
 
   // The catalog of the second space shows its deck, and none of the first space.
-  await page.goto(`${SPACE}/`)
+  await gotoHydrated(page, `${SPACE}/`)
   await page.getByRole('link', { name: 'No folder', exact: true }).locator('span').click()
   await expect(page).toHaveURL(`${SPACE}/projects/divers`)
   const link = page.locator(`a[href="/${SPACES.second}/edit/${slug}"]`).first()
@@ -151,12 +151,18 @@ test('an account of two spaces changes space from the header, and the studio lea
   const header = page.getByRole('banner')
   await header.getByRole('button', { name: 'Switch space, Équipe' }).click()
   await expect(page.getByRole('menuitemcheckbox', { name: 'Équipe' })).toBeChecked()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Équipe' })).toContainText('Owner')
   await page.getByRole('menuitemcheckbox', { name: 'Atelier' }).click()
   await expect(page).toHaveURL(`${SPACES.studio}/${SPACES.first}/`)
   await expect(header.getByRole('button', { name: 'Switch space, Atelier' })).toBeVisible()
   expect((await page.request.get(`${SPACES.studio}/`)).url()).toBe(`${SPACES.studio}/${SPACES.first}/`)
 
   // A page of the instance has an address without a space, and links to the last one.
+  await gotoHydrated(page, `${SPACE}/`)
+  await gotoHydrated(page, `${SPACES.studio}/tokens`)
+  await header.getByRole('button', { name: CLI_ACCOUNTS.owner.login }).click()
+  await expect(page.getByRole('menuitem', { name: 'Trash' })).toHaveAttribute('href', `/${SPACES.second}/trash`)
+  await gotoHydrated(page, `${SPACES.studio}/${SPACES.first}/`)
   await gotoHydrated(page, `${SPACE}/tokens`)
   await expect(page).toHaveURL(`${SPACES.studio}/tokens`)
   await expect(header.getByRole('button', { name: 'Switch space, Atelier' })).toBeVisible()
@@ -173,6 +179,28 @@ test('a visitor reads the name of the space in the header, without a menu', asyn
   const header = page.getByRole('banner')
   await expect(header.getByText('Équipe', { exact: true })).toBeVisible()
   await expect(header.getByRole('button', { name: /^Switch space/ })).toHaveCount(0)
+
+  await gotoHydrated(page, `${SPACE}/projects/divers`)
+  await expect(header.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', `/${SPACES.second}/login?redirect=/${SPACES.second}/projects/divers`)
+  await gotoHydrated(page, `${SPACES.studio}/confidentialite`)
+  await expect(page.getByText('A cookie of the same kind keeps the last space you opened.')).toBeVisible()
+})
+
+test('an account of one space reads its name without a menu there, and a menu leads back to it from another space', async ({ page }) => {
+  opened.push(SPACES.first)
+  await signInAs(page, CLI_ACCOUNTS.collaborator, SPACES.studio)
+  const header = page.getByRole('banner')
+  await gotoHydrated(page, `${SPACES.studio}/${SPACES.first}/`)
+  await expect(header.getByText('Atelier', { exact: true })).toBeVisible()
+  await expect(header.getByRole('button', { name: /^Switch space/ })).toHaveCount(0)
+
+  await gotoHydrated(page, `${SPACE}/`)
+  await header.getByRole('button', { name: 'Switch space, Équipe' }).click()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Équipe' })).toHaveCount(0)
+  const own = page.getByRole('menuitemcheckbox', { name: 'Atelier' })
+  await expect(own).toContainText('Viewer')
+  await own.click()
+  await expect(page).toHaveURL(`${SPACES.studio}/${SPACES.first}/`)
 })
 
 test('the address of the studio leads a visitor to the login page, which leads back to the space it was opened from', async ({ page }) => {
@@ -198,20 +226,26 @@ test('the address of the studio leads a visitor to the login page, which leads b
   await expect(page).toHaveURL(`${SPACE}/`)
 })
 
-test('an account without a space reads the handle to give to the owner of a space', async ({ page, context }) => {
+test('an account without a space reads the handle to give to the owner of a space, and where to ask for one', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: SPACES.studio })
   // An account whose only space takes it out keeps its session.
   await signInAsOwner(page, SPACES.studio)
   const login = `outsider-${randomBytes(3).toString('hex')}`
+  const google = `${login}@example.org`
   const write = { headers: { origin: SPACES.studio } }
-  const invited = await (await page.request.post(`${SPACE}/api/admin/users/invite`, { ...write, data: { provider: 'github', handle: login } })).json()
-  expect((await page.request.delete(`${SPACE}/api/admin/users/${invited.id}`, write)).ok()).toBe(true)
+  const outside = async (provider: 'github' | 'google', handle: string) => {
+    const { id } = await (await page.request.post(`${SPACE}/api/admin/users/invite`, { ...write, data: { provider, handle } })).json()
+    expect((await page.request.delete(`${SPACE}/api/admin/users/${id}`, write)).ok()).toBe(true)
+    return { id, login: handle }
+  }
+  const accounts = [await outside('github', login), await outside('google', google)] as const
   await context.clearCookies()
-  await signInAs(page, { id: invited.id, login }, SPACES.studio)
+  await signInAs(page, accounts[0], SPACES.studio)
 
   await gotoHydrated(page, `${SPACES.studio}/`)
   await expect(page).toHaveURL(`${SPACES.studio}/`)
   await expect(page.getByRole('heading', { name: 'Your account is not in any space' })).toBeVisible()
+  await expect(page.getByText('Your team has no space? Write to contact@example.org.')).toBeVisible()
   await expect(page.getByLabel('GitHub username')).toHaveValue(login)
   await page.getByRole('button', { name: 'Copy the identifier' }).click()
   await expect(page.getByText('Identifier copied', { exact: true })).toBeVisible()
@@ -219,4 +253,8 @@ test('an account without a space reads the handle to give to the owner of a spac
 
   await gotoHydrated(page, `${SPACE}/`)
   await expect(page.getByText(`Your account ${login} is not a member of this space.`)).toBeVisible()
+
+  await signInAs(page, accounts[1], SPACES.studio)
+  await gotoHydrated(page, `${SPACES.studio}/`)
+  await expect(page.getByLabel('Google account address')).toHaveValue(google)
 })

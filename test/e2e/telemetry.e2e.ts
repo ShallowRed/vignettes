@@ -1,26 +1,14 @@
 import type { Page } from '@playwright/test'
+import type { Sent } from './fixtures/umami.ts'
 import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
 import { DECKS, openEditor, STUDIO } from './fixtures/servers.ts'
+import { interceptPageViews } from './fixtures/umami.ts'
 
 // The Umami host of the second server of `playwright.config.ts`.
 const UMAMI = 'https://stats.test'
 const DECK_TITLE = 'Composants'
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' }
-
-interface SentPageView {
-  payload: { website: string, url: string, title: string, referrer: string }
-}
-
-async function collectPageViews<Sent = SentPageView>(page: Page): Promise<Sent[]> {
-  const sent: Sent[] = []
-  await page.route(`${UMAMI}/api/send`, (route) => {
-    if (route.request().method() === 'POST')
-      sent.push(route.request().postDataJSON())
-    return route.fulfill({ status: 200, headers: CORS, json: {} })
-  })
-  return sent
-}
 
 function pushRoute(page: Page, path: string) {
   return page.evaluate((path) => {
@@ -30,16 +18,16 @@ function pushRoute(page: Page, path: string) {
 }
 
 test('a public deck sends one page view, without its query', async ({ page }) => {
-  const sent = await collectPageViews(page)
+  const sent = await interceptPageViews(page)
   await page.goto(`${DECKS}/slides/composants?utm=secret#/1`)
   await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
   await expect.poll(() => sent.length).toBe(1)
-  expect(sent[0]!.payload).toMatchObject({ website: 'decks-website', url: '/slides/composants', title: DECK_TITLE })
-  expect(JSON.stringify(sent[0])).not.toContain('secret')
+  expect(sent[0]).toMatchObject({ address: `${UMAMI}/api/send`, payload: { website: 'decks-website', url: '/slides/composants', title: DECK_TITLE } })
+  expect(sent[0]!.body).not.toContain('secret')
 })
 
 test('a navigation in the page to a public deck sends its page view', async ({ page }) => {
-  const sent = await collectPageViews(page)
+  const sent = await interceptPageViews(page)
   await page.goto(`${DECKS}/slides/composants`)
   await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
   await expect.poll(() => sent.length).toBe(1)
@@ -48,7 +36,7 @@ test('a navigation in the page to a public deck sends its page view', async ({ p
 })
 
 test('a deck protected by a password sends no page view', async ({ page }) => {
-  const sent = await collectPageViews(page)
+  const sent = await interceptPageViews(page)
   await page.goto(`${DECKS}/slides/composants`)
   await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
   await expect.poll(() => sent.length).toBe(1)
@@ -65,7 +53,7 @@ test('a deck protected by a password sends no page view', async ({ page }) => {
 })
 
 test('a page of the studio sends its template once', async ({ page }) => {
-  const sent = await collectPageViews(page)
+  const sent = await interceptPageViews(page)
   await page.goto(`${STUDIO}/login`)
   await expect(page.locator('.tailwind-app')).toBeVisible()
   await expect.poll(() => sent.length).toBe(1)
@@ -75,7 +63,7 @@ test('a page of the studio sends its template once', async ({ page }) => {
 })
 
 test('the referrer of another site goes with the first page view alone', async ({ page }) => {
-  const sent = await collectPageViews(page)
+  const sent = await interceptPageViews(page)
   await page.goto(`${STUDIO}/login`, { referer: 'https://other.test/article?id=secret' })
   await expect(page.locator('.tailwind-app')).toBeVisible()
   await expect.poll(() => sent.length).toBe(1)
@@ -84,7 +72,7 @@ test('the referrer of another site goes with the first page view alone', async (
 })
 
 test('a navigation inside a page sends no page view', async ({ page }) => {
-  const sent = await collectPageViews(page)
+  const sent = await interceptPageViews(page)
   await page.goto(`${STUDIO}/login`)
   await expect(page.locator('.tailwind-app')).toBeVisible()
   await expect.poll(() => sent.length).toBe(1)
@@ -94,20 +82,20 @@ test('a navigation inside a page sends no page view', async ({ page }) => {
 })
 
 test('the privacy page states the retention period an instance sets', async ({ page }) => {
-  await collectPageViews(page)
+  await interceptPageViews(page)
   await page.goto(`${STUDIO}/confidentialite`)
   await expect(page.getByText(/25 (mois|months)/)).toBeVisible()
   await expect(page.getByText(/\d+ (jours?|days?)/)).toHaveCount(0)
 })
 
 test('the privacy page states the traces of an instance that sends them', async ({ page }) => {
-  await collectPageViews(page)
+  await interceptPageViews(page)
   await page.goto(`${STUDIO}/confidentialite`)
   await expect(page.getByText(/(modèle de la route|template of the route)/)).toBeVisible()
 })
 
 test('an error of a page reaches the error tracker without the query of the page', async ({ page }) => {
-  await collectPageViews(page)
+  await interceptPageViews(page)
   const envelopes: string[] = []
   await page.route('https://errors.test/api/1/envelope/**', (route) => {
     envelopes.push(route.request().postData() ?? '')
@@ -128,20 +116,15 @@ test('an error of a page reaches the error tracker without the query of the page
 
 // The gestures of the editor, in solo: the draft of the fixture deck stays as it is.
 
-interface SentEvent {
-  type: string
-  payload: { website: string, url: string, name?: string, data?: Record<string, string | boolean> }
-}
-
-async function collectEditorEvents(page: Page): Promise<SentEvent[]> {
-  const sent = await collectPageViews<SentEvent>(page)
+async function collectEditorEvents(page: Page): Promise<Sent[]> {
+  const sent = await interceptPageViews(page)
   await openEditor(page, '/edit/composants?solo')
   return sent
 }
 
-async function expectEvent(sent: SentEvent[], name: string, data: Record<string, string | boolean>) {
+async function expectEvent(sent: Sent[], name: string, data: Record<string, string | boolean>) {
   await expect.poll(() => sent.filter(event => event.payload.name)).toEqual([
-    { type: 'event', payload: expect.objectContaining({ website: 'studio-website', url: '/edit/:slug', name, data }) },
+    expect.objectContaining({ type: 'event', payload: expect.objectContaining({ website: 'studio-website', url: '/edit/:slug', name, data }) }),
   ])
 }
 
