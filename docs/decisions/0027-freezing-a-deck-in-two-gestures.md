@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-12-04
+date: 2026-12-23
 decision-makers: Lucas Poulain
 ---
 
@@ -21,6 +21,8 @@ Who changes whether a deck is frozen, and what does the instance check before it
 A deck is frozen in two gestures. The people who run the instance build the bundle from the published version of the deck and publish it, with `mise run freeze` and `mise run freeze:push`. Then an account of the owner or editor role freezes the deck, from its menu in the studio or with `vignettes freeze <slug>`, by a session or a `write` token: to the question of who freezes, Lucas answered « Owner et editor » on 2026-12-03.
 
 `POST /api/presentations/:slug/freeze` freezes a deck, and archives it with `archive: true`: an archived deck is frozen and leaves the public catalog. The route refuses, with a code of `LIFECYCLE_REFUSALS` in the `data.reason` of a 409, a deck without an alias, a bundle without the page of the deck, a bundle without a publication mark on an instance that has a static bucket, a bundle whose text differs from the published version, and a bundle name that another deck of the alias directory answers to. `POST /api/presentations/:slug/unfreeze` makes a frozen or archived deck live again, by the same roles: to the question « Dégeler un deck entre-t-il dans ce chantier, avec les mêmes rôles ? », Lucas answered « Oui, dégeler aussi » on 2026-12-04.
+
+[0039](0039-an-instance-serves-several-spaces-from-one-database.md) amends this decision: a deck is frozen in the first space of an instance alone, and the freeze route refuses a deck of another space with a 409 that has no code of `LIFECYCLE_REFUSALS`, whose message gives the reason.
 
 These two routes are the one way a request writes the `lifecycle` and the `frozenBundle` of an existing deck, through `server/utils/deck-lifecycle.ts`, and each accepted change writes a line in the security log. The metadata patch refuses both fields and a change of the alias of a frozen or archived deck. Two requests create decks: `content/push` creates a live deck, writes the alias of a `registry` entry, and leaves a frozen or archived deck as it is; `POST /api/recette/seed` creates the trial decks of the acceptance kit archived, on a development instance. The tools of the operator that copy the state of a database, `scripts/content-pull.ts` and `scripts/content-import.ts`, and the data migrations write these fields outside a request.
 

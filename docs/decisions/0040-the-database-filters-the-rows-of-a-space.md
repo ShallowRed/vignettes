@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-12-20
+date: 2026-12-23
 decision-makers: Lucas Poulain
 ---
 
@@ -18,7 +18,7 @@ How do we make sure that a request for one space never reads or writes a row of 
 
 ## Decision
 
-On PostgreSQL, each table whose rows belong to a space has row level security enabled and forced, with a policy that keeps the rows whose space is the one the transaction names in the setting `vignettes.space`. The server runs each call of a store in a transaction that sets this value, under a role that is neither a superuser nor `BYPASSRLS`; forced row security applies to the owner of the tables too. At start, the server refuses to serve on a superuser or `BYPASSRLS` role, or while a table of a space lacks forced row security. The column of the space takes this value by default, so an insert writes the space of its transaction. An instance on SQLite holds exactly one space, which a trigger keeps alone.
+On PostgreSQL, each table whose rows belong to a space has row level security enabled and forced, with a policy that keeps the rows whose space is the one the transaction names in the setting `vignettes.space`. The server runs each call of a store in a transaction that sets this value, under a role that is neither a superuser nor `BYPASSRLS`; forced row security applies to the owner of the tables too. At start, the server refuses to serve on a superuser or `BYPASSRLS` role, or while a table of a space lacks forced row security. The column of the space takes this value by default, so an insert writes the space of its transaction. An instance on SQLite holds exactly one space, which a trigger keeps alone. [0041](0041-an-account-belongs-to-the-instance-and-joins-spaces.md) amends this decision: a second policy, on the memberships, lets an account read its own in every space.
 
 ## Consequences
 

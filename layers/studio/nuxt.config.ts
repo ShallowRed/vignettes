@@ -74,6 +74,7 @@ export default defineNuxtConfig({
       welcome: '',
       // The name of the instance after the product name, in the header, the
       // page titles and the link previews; `NUXT_PUBLIC_INSTANCE_NAME` sets it.
+      // The header of a space shows the title of the space.
       instanceName: '',
       // The interface theme of the instance, one of `UI_THEMES` in
       // src/utils/ui-themes.ts; `NUXT_PUBLIC_UI_THEME` sets it.
