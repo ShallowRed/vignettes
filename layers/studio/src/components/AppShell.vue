@@ -27,7 +27,11 @@ defineOgImage('Studio', { description: t('common.og.description'), instanceName,
 <template>
   <!-- Around `UApp`, which also draws the windows of `useOverlay`. -->
   <UTheme :props="WINDOWS_RETURN_FOCUS">
-    <UApp :locale="uiLocale">
+    <!-- A tooltip opens on the pointer or the keyboard, not on a focus given after a click. -->
+    <UApp
+      :locale="uiLocale"
+      :tooltip="{ ignoreNonKeyboardFocus: true }"
+    >
       <slot />
     </UApp>
   </UTheme>

@@ -62,10 +62,14 @@ const { mutate: runRemove, isLoading: removing } = useMutation({
   mutation: (id: number) => usersApi.remove(requestFetch, id),
   onSuccess() {
     toast.add({ title: t('admin.users.removed'), icon: 'i-lucide-check', color: 'success' })
-    removeTarget.value = null
   },
   onError: e => onError(e, t('admin.users.removeFailed')),
-  onSettled: invalidate,
+  // The window closes on the new list, where the focus goes back.
+  async onSettled(_data, error) {
+    await invalidate()
+    if (!error)
+      removeTarget.value = null
+  },
 })
 
 // Revoking the tokens of an account goes through a confirmation too: its scripts stop working.
@@ -81,13 +85,17 @@ const { mutate: runRevokeTokens, isLoading: revoking } = useMutation({
   mutation: (id: number) => usersApi.revokeTokens(requestFetch, id),
   onSuccess(result) {
     toast.add({ title: t('admin.users.tokensRevoked', result.revoked), icon: 'i-lucide-check', color: 'success' })
-    revokeTarget.value = null
   },
   onError: e => onError(e, t('admin.users.revokeTokensFailed')),
-  onSettled: invalidate,
+  async onSettled(_data, error) {
+    await invalidate()
+    if (!error)
+      revokeTarget.value = null
+  },
 })
 
 const busy = computed(() => changingRole.value || removing.value || revoking.value)
+useFocusAfterWait(() => busy.value)
 
 const inviteOpen = ref(false)
 </script>

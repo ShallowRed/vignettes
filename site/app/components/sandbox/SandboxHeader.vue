@@ -80,7 +80,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
 
     <span
       v-if="kept"
-      class="inline-flex items-center gap-1.5 text-xs text-muted max-md:hidden"
+      class="inline-flex items-center gap-1.5 text-xs text-muted max-lg:hidden"
     >
       <UIcon
         name="i-lucide-hard-drive"
@@ -108,13 +108,13 @@ const items = computed<DropdownMenuItem[][]>(() => [
       :content="{ align: 'end' }"
       :ui="{ content: 'max-w-72' }"
     >
-      <!-- A touch opens no tooltip, and below the `md` width the header leaves its sentence to the menu. -->
+      <!-- A touch opens no tooltip, and below the `lg` width the header leaves its sentence to the menu. -->
       <template #content-top>
         <p
           v-if="kept"
           class="px-2.5 py-2 text-xs text-muted border-b border-default"
         >
-          <span class="md:hidden">{{ t('site.sandbox.kept') }}</span> {{ t('site.sandbox.erasable') }}
+          <span class="lg:hidden">{{ t('site.sandbox.kept') }}</span> {{ t('site.sandbox.erasable') }}
         </p>
       </template>
       <UButton

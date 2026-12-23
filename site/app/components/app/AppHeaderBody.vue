@@ -9,18 +9,16 @@ const localePath = useLocalePath()
 
 <template>
   <div>
-    <div class="sm:hidden mb-4 pb-3 border-b border-default">
-      <UButton
-        :to="localePath('sandbox')"
-        :label="t('site.sandbox.title')"
-        external
-        icon="i-lucide-square-play"
-        color="neutral"
-        variant="link"
-        class="px-0.5 gap-2 font-semibold text-highlighted"
-        :ui="{ leadingIcon: 'size-4' }"
-      />
-    </div>
+    <UButton
+      :to="localePath('sandbox')"
+      :label="t('site.sandbox.title')"
+      external
+      block
+      icon="i-lucide-square-play"
+      color="neutral"
+      variant="soft"
+      class="sm:hidden mb-4"
+    />
     <DocusHeaderBody />
   </div>
 </template>

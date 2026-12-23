@@ -289,7 +289,10 @@ test('pins on slide, contain/cover images, vertical stack, overview, lightbox, s
   await sidebar.getByRole('tab', { name: /Resolved/ }).click()
   const resolvedCard = sidebar.locator('[data-comment-thread]').first()
   await expect(resolvedCard).toContainText('Fixed spacing, closing now')
-  await resolvedCard.getByRole('button', { name: 'Reopen' }).click()
+  await resolvedCard.getByRole('button', { name: 'Reopen' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(resolvedCard).toHaveCount(0)
+  await expect(sidebar.locator(':focus')).toHaveCount(1)
   await sidebar.getByRole('tab', { name: /Open/ }).click()
 
   // Navigate to vertical stack v=0 (iframe StoryFrame) and post a whole-frame comment without spatial pin.

@@ -13,7 +13,7 @@ const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
 const toast = useToast()
-const { invalidatePresentations } = useCatalogCache()
+const { invalidatePresentations, removePresentation } = useCatalogCache()
 
 function close() {
   open.value = false
@@ -24,6 +24,7 @@ function close() {
 const { mutate: confirm, isLoading: pending } = useMutation({
   mutation: (item: PresentationListItem) => deckApi.trash($fetch, item.slug),
   onSuccess(_data, item) {
+    removePresentation(item.slug)
     if (props.item.slug === item.slug)
       open.value = false
     toast.add({
@@ -36,7 +37,6 @@ const { mutate: confirm, isLoading: pending } = useMutation({
   onError(error: any, item) {
     toast.add({ title: requestErrorMessage(error, t('deck.delete.failed')), description: item.title, icon: 'i-lucide-triangle-alert', color: 'error' })
   },
-  // Refetch the deck listing so the trashed deck disappears from the catalog.
   onSettled: invalidatePresentations,
 })
 </script>
