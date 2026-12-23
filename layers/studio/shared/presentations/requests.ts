@@ -50,8 +50,6 @@ export const DeckMetaPatchSchema = z.object({
   project: z.string().min(1).nullable().optional(),
   // A path segment of `/p/`.
   alias: DeckSlugSchema.nullable().optional(),
-  // Accepted and ignored by the route, for a studio tab that still sends it.
-  unlisted: z.boolean().optional(),
   family: z.string().trim().min(1).max(120).nullable().optional(),
   variantLabel: VariantLabelSchema.nullable().optional(),
   supersededBy: DeckSlugSchema.nullable().optional(),
@@ -68,7 +66,7 @@ export const TOKEN_META_FIELDS = ['project', 'alias', 'family', 'variantLabel', 
 export type TokenMetaField = typeof TOKEN_META_FIELDS[number]
 
 /** The settings of a deck that open or close it, which a person changes in the studio. */
-export const SESSION_META_FIELDS = ['status', 'unlisted', 'accessPassword'] as const satisfies readonly (keyof DeckMetaPatch)[]
+export const SESSION_META_FIELDS = ['status', 'accessPassword'] as const satisfies readonly (keyof DeckMetaPatch)[]
 
 /** The prefix of the 403 message when a personal token sends a field of `SESSION_META_FIELDS`. */
 export const TOKEN_FIELD_REFUSED_PREFIX = 'A personal token cannot change '
