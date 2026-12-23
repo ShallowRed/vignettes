@@ -1,6 +1,6 @@
 # @vignettes/editor
 
-The editor of a deck, as a Nuxt layer: the CodeMirror source with its toolbar, its completion and its outline, the panels « Propriétés », « Mise en page », symbols and help, the list of problems and the preview. The application of a host extends the layer, and a page of that host mounts `DeckEditor`: the edit page of the studio (`layers/studio/src/pages/edit/[slug].vue`) and the sandbox of the documentation site (`site/app/pages/bac-a-sable/index.vue`).
+The editor of a deck, as a Nuxt layer: the CodeMirror source with its toolbar, its completion and its outline, the panels « Propriétés », « Mise en page », symbols and help, the list of problems and the preview. The application of a host extends the layer, and a page of that host mounts `DeckEditor`: the edit page of the studio (`layers/studio/src/pages/edit/[slug].vue`) and the sandbox of the documentation site (`site/app/pages/sandbox/index.vue`).
 
 ```ts
 export default defineNuxtConfig({
@@ -22,5 +22,7 @@ const events = {
   'panel-opened': panelOpenedSchema([]),
 }
 ```
+
+The `app.config.ts` of the layer sets, on every page of the host, the opacity of a disabled button and the width of a tooltip of Nuxt UI.
 
 The layer adds its messages, in French and English, to the locales of the host through `@nuxtjs/i18n`. A page that carries `globalThis.__vignettesMissingMessages` before it loads writes each key a locale lacks to the console, for the end-to-end tests.

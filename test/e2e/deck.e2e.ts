@@ -479,7 +479,7 @@ test('a Markdown image of a deck draws its address in an img element', async ({ 
   ])
 })
 
-// The theme, and Reveal for a stack, set this display in the studio; `site/app/app.css` writes it again for the decks of the documentation site.
+// `host-isolation.css` gives a hidden slide the display that the theme, and Reveal for a stack, set.
 for (const deck of ['composants', 'mise-en-page']) {
   test(`the slides of ${deck} off the screen keep the display of their theme on the deck page`, async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
@@ -495,6 +495,19 @@ for (const deck of ['composants', 'mise-en-page']) {
     expect(await slideDisplays(page.locator('.reveal'))).toMatchSnapshot(`deck-displays-${deck}.json`)
   })
 }
+
+test('the slides with a media stack their panes when the window of an open deck narrows to a phone', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await page.goto(`${STUDIO}/slides/mise-en-page`)
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('.reveal.reveal-scroll')).toHaveCount(1)
+  const slides = page.locator('.reveal section.layout-media:not(.layout-media-behind)')
+  // Reveal leaves `hidden` on the slides it hid before the window narrowed.
+  await expect(slides.and(page.locator('[hidden]'))).not.toHaveCount(0)
+  expect(await slides.evaluateAll(sections => [...new Set(sections.map(section => getComputedStyle(section).display))])).toEqual(['flex'])
+})
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`in ${colorScheme} mode, a slide takes the computed styles of the deck page`, () => {

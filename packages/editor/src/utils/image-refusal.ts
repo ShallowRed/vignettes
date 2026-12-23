@@ -1,9 +1,9 @@
-import type { MediaRefusal } from '@vignettes/core/media'
+import type { ImageRefusal } from '@vignettes/core/media'
 import type { Translate } from '../config/editor-reference'
 import { IMAGE_FORMAT_NAMES, MAX_MEDIA_MEGABYTES } from '@vignettes/core/media'
 
-/** Why a file cannot be an image of a deck, whatever its host: its type, its weight or its content. */
-export function imageRefusal(reason: Exclude<MediaRefusal, 'storage'>, file: File, t: Translate, locale: string): string {
+/** The sentence a person reads for a file refused by its type, its weight or its content. */
+export function imageRefusal(reason: ImageRefusal, file: File, t: Translate, locale: string): string {
   if (reason === 'type')
     return t('editor.imageUpload.type', { formats: IMAGE_FORMAT_NAMES.join(', ') })
   if (reason === 'content')

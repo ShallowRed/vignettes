@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { bodyReading } from '@vignettes/editor/preview-overflow'
+import { bodyReading } from '../../packages/editor/src/utils/preview-overflow.ts'
 import { LAYOUT_DECKS } from './fixtures/layout-decks'
 
 /** The body of the slide at `h` as the layout panel measures it, by the editor's own function. */

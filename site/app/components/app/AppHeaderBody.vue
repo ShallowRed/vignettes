@@ -10,7 +10,7 @@ const localePath = useLocalePath()
 <template>
   <div>
     <UButton
-      :to="localePath('bac-a-sable')"
+      :to="localePath('sandbox')"
       :label="t('site.sandbox.title')"
       external
       icon="i-lucide-pencil"

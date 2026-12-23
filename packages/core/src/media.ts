@@ -129,6 +129,23 @@ export const MAX_MEDIA_BYTES = MAX_MEDIA_MEGABYTES * 1024 * 1024
 /** Why `POST /api/media` refused an image, sent in the `data` of its error. */
 export const MEDIA_REFUSALS = ['type', 'size', 'content', 'storage'] as const
 export type MediaRefusal = typeof MEDIA_REFUSALS[number]
+/** Why a file cannot be an image of a deck, whatever its host. */
+export type ImageRefusal = Exclude<MediaRefusal, 'storage'>
+
+/**
+ * Reads the image a person gives: the type and the name it is stored under, or
+ * why it is refused, from its declared type, its size, then its bytes, which an
+ * image refused by its type or its size leaves unread.
+ */
+export async function readImage<Bytes extends Uint8Array>({ type: declared, size, bytes: read }: { type: string, size: number, bytes: () => Bytes | Promise<Bytes> }): Promise<{ bytes: Bytes, type: ImageType, name: string } | { refusal: ImageRefusal }> {
+  if (!imageExtFor(declared))
+    return { refusal: 'type' }
+  if (size > MAX_MEDIA_BYTES)
+    return { refusal: 'size' }
+  const bytes = await read()
+  const type = acceptedImageType(declared, bytes)
+  return type ? { bytes, type, name: await mediaName(bytes, type) } : { refusal: 'content' }
+}
 
 /** Whether `bytes` are the image an instance stores under `name`: the name `mediaName` gives them, with the type of its extension. */
 export async function isImageNamed(bytes: Uint8Array, name: string): Promise<boolean> {

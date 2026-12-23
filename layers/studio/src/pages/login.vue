@@ -2,7 +2,7 @@
 import { outsideSpaces, safeRedirectPath } from '#shared/access'
 import { isDeckPage } from '#shared/origins'
 import { splitSpacePath } from '#shared/origins/space-address'
-import { presentationAddress } from '@vignettes/editor/editor-reference'
+import { presentationAddress } from '../utils/presentation-address'
 
 definePageMeta({
   layout: false,

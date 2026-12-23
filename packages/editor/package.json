@@ -18,7 +18,7 @@
     "./editor-issues": "./src/utils/editor-issues.ts",
     "./editor-symbols": "./src/utils/editor-symbols.ts",
     "./reveal-arrows": "./src/utils/reveal-arrows.ts",
-    "./preview-overflow": "./src/utils/preview-overflow.ts"
+    "./docs-address": "./src/utils/docs-address.ts"
   },
   "files": [
     "i18n",
