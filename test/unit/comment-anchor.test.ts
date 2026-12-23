@@ -70,6 +70,19 @@ describe('resolveThreadPlacement', () => {
       pinState: 'exact',
       matchedFrameIndex: 0,
     })
+
+    const onLast = resolveThreadPlacement(baseThread({
+      slideIndexV: 2,
+      slideSlug: 'etape-validation',
+      frameSrc: IMG_V2,
+    }), VERTICAL_STACK, 10)
+    expect(onLast).toEqual({
+      slideKey: '1/2',
+      orphaned: false,
+      staleVersion: false,
+      pinState: 'exact',
+      matchedFrameIndex: 0,
+    })
   })
 
   it('keeps an image frame pin exact across republication when slides move and the capture source stays identical', () => {
