@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-11-26
+date: 2026-12-23
 decision-makers: Lucas Poulain
 ---
 
@@ -18,7 +18,7 @@ How does an instance store its rows so that it runs on a platform that starts th
 
 The studio reaches its rows through the ports of `layers/studio/server/db/ports.ts`: one interface per store, and an operation that must be atomic is one method, which the adapter runs in one transaction. Two adapters implement them: `server/db/postgres/`, which node-postgres runs against a PostgreSQL server and PGlite runs locally and in the tests, and `server/db/sqlite/`. An instance that deploys with two containers running together, as on Scalingo, runs on PostgreSQL. A light instance on one machine, without a database server, can run on the SQLite adapter, which we keep for it. We track the move of the production instance to PostgreSQL in [issue 9](https://github.com/ShallowRed/vignettes/issues/9).
 
-The adapters, the test helpers and `test/unit/migrations.test.ts` import drizzle-orm and the database drivers; any other code reaches the rows through a port.
+The adapters and the tests that `DRIVER_TESTS` of `eslint.config.js` lists, the test helpers among them, import drizzle-orm and the database drivers; any other code reaches the rows through a port.
 
 ## Consequences
 
@@ -28,6 +28,6 @@ The adapters, the test helpers and `test/unit/migrations.test.ts` import drizzle
 
 ## Confirmation
 
-- The `DATABASE_DRIVER` pattern of `eslint.config.js` refuses an import of drizzle-orm or of a driver outside the adapters and the tests, in error.
+- The `DATABASE_DRIVER` pattern of `eslint.config.js` refuses an import of drizzle-orm or of a driver outside the adapters and the tests of `DRIVER_TESTS`, in error.
 - The store tests are contracts: each suite runs over `ADAPTERS` of `test/unit/helpers/adapters.ts`, SQLite and PGlite, in error in the CI.
 - No check reads the database each instance runs on: we set it when we deploy an instance, following the guide of its platform.

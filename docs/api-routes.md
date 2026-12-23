@@ -111,7 +111,7 @@ A grant never lowers what the global role already allows; `strongerGrant` in `sh
 
 ## Session
 
-A session ends eight hours after the login, or after two hours without a `GET` request whose response is not cached publicly (`runtimeConfig.session` in `nuxt.config.ts`). A logout or a change of role ends every session of the account. A collaboration socket that is already open stays open until it reconnects: the session is checked when the socket opens, and the messages of the socket do not count as requests.
+A session ends eight hours after the login, or after two hours without a `GET` request whose response is not cached publicly (`runtimeConfig.session` in `nuxt.config.ts`). A logout ends every session of the account, and so does a change of role without `NUXT_SPACE_ADDRESSES`. The server checks the session and the edit right of an open collaboration socket again at its first message 30 seconds or more after the last check, and closes a socket that lost the right. The messages of the socket do not count as requests.
 
 | Route | Effect |
 |-------|--------|

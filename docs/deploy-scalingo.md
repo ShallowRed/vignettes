@@ -82,7 +82,7 @@ Then set the other variables in the Environment tab of the dashboard, or with `s
 - `NUXT_PUBLIC_DEFAULT_THEME`: the theme of a deck that declares none, `dsfr` by default.
 - `NUXT_PUBLIC_HELP_URL=<address of the documentation>`: the « Documentation » link, the address of the documentation on a copy of the Vignettes documentation site, `https://vignettes.io/{lang}/docs` by default. The studio replaces `{lang}` with the language of its interface, `fr` or `en`; an address without `{lang}`, such as `https://vignettes.io/fr/docs`, keeps one language. The editor adds the paths of the pages of the documentation. With the space addresses, the login page links to the home page of that site, the address without its last `/docs`.
 - `NUXT_PUBLIC_FEEDBACK_URL`: the « Envoyer un retour » link, for example the address of a Tchap room.
-- `NUXT_PUBLIC_INSTANCE_NAME`: the name of the instance, after « Vignettes » in the header of the home page, in the page titles and in the link previews.
+- `NUXT_PUBLIC_INSTANCE_NAME`: the name of the instance, after « Vignettes » in the header of the home page, in the page titles and in the link previews. With `NUXT_SPACE_ADDRESSES`, the header of a space shows the title of the space in place of both.
 - `NUXT_PUBLIC_UI_THEME`: the interface theme of the instance, `vignettes` (default), `dsfr` or `lasuite`.
 - `NUXT_PUBLIC_UMAMI_HOST`, `NUXT_PUBLIC_UMAMI_STUDIO_WEBSITE_ID`, `NUXT_PUBLIC_UMAMI_DECKS_WEBSITE_ID`: the Umami service of the instance. Set them to count page views and the events of the studio.
 - `NUXT_PUBLIC_ERROR_TRACKING_DSN`, `NUXT_PUBLIC_ERROR_TRACKING_ENVIRONMENT`: the DSN of the GlitchTip project of the instance and the name of its environment. Set the DSN to report errors.
