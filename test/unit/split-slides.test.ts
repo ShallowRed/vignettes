@@ -458,6 +458,8 @@ describe('opensBlock and escapeBlockStart', () => {
     expect(escapeBlockStart('1. x')).toBe('1\\. x')
     expect(escapeBlockStart('::Nom')).toBe('\\:\\:Nom')
     expect(escapeBlockStart('  - x')).toBe('  \\- x')
+    expect(escapeBlockStart('- Objectif : livrer')).toBe('\\- Objectif : livrer')
+    expect(escapeBlockStart('- Étape 2. Livrer')).toBe('\\- Étape 2. Livrer')
   })
 
   it('escapes each of them into text MDC keeps in the paragraph', async () => {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { EditorView } from '@codemirror/view'
 import type { CommandPaletteGroup, CommandPaletteItem, DropdownMenuItem } from '@nuxt/ui'
-import type { ParserId } from '@vignettes/core/deck'
+import type { ParserId, SymbolKind } from '@vignettes/core/deck'
 import type { ImageGesture } from '../composables/useImageInput'
 import type { SketchShape } from '../config/editor-reference'
 import type { EditorTrack } from '../events'
@@ -22,13 +22,13 @@ const props = defineProps<{
   parser?: ParserId
   /** The help panel is open. */
   helpOpen?: boolean
-  /** The deck draws the icons and the pictograms: the bar shows a button that opens their panel. */
-  symbols?: boolean
+  /** The symbol kinds the deck draws; when non-empty, the bar shows a button that opens their panel. */
+  symbols?: readonly SymbolKind[]
   /** The panel of the icons and the pictograms is open. */
   symbolsOpen?: boolean
   /** The address of a documentation section, none when the host has no documentation. */
   docsUrl: (docs?: string) => string | undefined
-  /** Takes the images a person picks; without it, the insert menu offers none. */
+  /** Takes the images a person picks; without it, the toolbar offers an image by its address only. */
   onUploadImages?: (files: File[], gesture: ImageGesture) => void
   track: EditorTrack
 }>()
@@ -101,13 +101,16 @@ const slideChoices = computed<{ key: string, label: string, description?: string
 ])
 
 // Discoverability menu, searched by name, description and syntax: an image from
-// a file, then every engine component/annotation by group, inserted as a
+// a file or from its address, then every engine component/annotation by group, inserted as a
 // tabbable snippet from the same reference the autocompletion uses, and the
 // documentation of the components.
 const insertGroups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
   const docs = props.docsUrl(DOCS_SECTIONS.components)
   return [
-    ...(props.onUploadImages ? [{ id: 'upload', items: [{ label: t('editor.toolbar.uploadImage'), icon: 'i-lucide-image-up', onSelect: () => chooseImages() }] }] : []),
+    { id: 'image', items: [
+      ...(props.onUploadImages ? [{ label: t('editor.toolbar.uploadImage'), icon: 'i-lucide-image-up', onSelect: () => chooseImages() }] : []),
+      { label: t('editor.toolbar.image'), icon: 'i-lucide-image', onSelect: () => writeFromPopover('insert', insertImageFromAddress) },
+    ] },
     ...groupedEntries(t, locale.value).map(({ group, label, entries }) => ({
       id: group,
       label,
@@ -132,6 +135,11 @@ const headingItems = computed<DropdownMenuItem[]>(() => [1, 2, 3].map(level => (
   onSelect: () => writeFromMenu(view => setHeading(view, level)),
 })))
 
+function insertImageFromAddress(view: EditorView) {
+  insertImage(view, t('editor.placeholders.imageDescription'))
+  props.track('editor-inserted', { kind: 'image', source: 'placeholder', via: 'toolbar' })
+}
+
 const groups = computed<{ tooltip: string, kbds?: string[], icon: string, action: (view: EditorView) => void }[][]>(() => [
   [
     { tooltip: t('editor.toolbar.bold'), kbds: ['meta', 'B'], icon: 'i-lucide-bold', action: view => wrapSelection(view, '**', t('editor.placeholders.text')) },
@@ -146,10 +154,9 @@ const groups = computed<{ tooltip: string, kbds?: string[], icon: string, action
   ],
   [
     { tooltip: t('editor.toolbar.link'), icon: 'i-lucide-link', action: view => insertLink(view, t('editor.placeholders.text')) },
-    { tooltip: t('editor.toolbar.image'), icon: 'i-lucide-image', action: (view) => {
-      insertImage(view, t('editor.placeholders.imageDescription'))
-      props.track('editor-inserted', { kind: 'image', source: 'placeholder', via: 'toolbar' })
-    } },
+    props.onUploadImages
+      ? { tooltip: t('editor.toolbar.uploadImage'), icon: 'i-lucide-image-up', action: chooseImages }
+      : { tooltip: t('editor.toolbar.image'), icon: 'i-lucide-image', action: insertImageFromAddress },
   ],
 ])
 </script>
@@ -245,13 +252,13 @@ const groups = computed<{ tooltip: string, kbds?: string[], icon: string, action
       </UPopover>
 
       <UButton
-        v-if="symbols"
+        v-if="symbols?.length"
         icon="i-lucide-smile-plus"
         color="neutral"
         :variant="symbolsOpen ? 'soft' : 'ghost'"
         size="sm"
         :class="symbolsOpen ? 'text-primary' : ''"
-        :label="t('editor.toolbar.symbols')"
+        :label="symbols.length === 1 ? t(`editor.symbols.tabs.${symbols[0]}`) : t('editor.toolbar.symbols')"
         :ui="{ label: 'max-sm:sr-only' }"
         :aria-pressed="symbolsOpen"
         :disabled="disabled || !view"

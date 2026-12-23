@@ -21,7 +21,7 @@ const trialItems = computed<DropdownMenuItem[]>(() => uiThemeMenuItems(uiTheme.t
   />
   <!-- `external`: the sandbox opens in a document of its own, and a link of the router would load its editor on every page. -->
   <UButton
-    :to="localePath('bac-a-sable')"
+    :to="localePath('sandbox')"
     :label="t('site.sandbox.title')"
     external
     color="neutral"

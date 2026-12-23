@@ -36,6 +36,11 @@ const RUNS: Record<CommandName, CommandRun> = {
   'comments resolve': resolveComment,
 }
 
+/** The answer of `GET /api/tokens/current` for the token of ann, on an instance whose addresses name no space. */
+export function currentTokenAnswer({ role = 'editor', scope = 'write' }: { role?: string, scope?: string } = {}) {
+  return { login: 'ann', role, name: 'CLI', prefix: 'vgt_witness-', scope, expiresAt: '2027-01-01T00:00:00.000Z' }
+}
+
 export type RunInput = Partial<Omit<CommandInput, 'output' | 'environment'>> & { environment?: Partial<CommandInput['environment']> }
 
 /** Runs a command in the process as the entry point does, and gives its outputs and its exit code. */

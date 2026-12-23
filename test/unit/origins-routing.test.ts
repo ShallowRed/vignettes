@@ -136,9 +136,10 @@ describe('the addresses of the spaces', () => {
     expect(changed).toEqual([])
   })
 
-  it('sends another host to the studio, in the space of the address, and leaves a health check where it asks', async () => {
+  it('sends a read on another host to the studio, in the space of the address, refuses a write there, and leaves a health check where it asks', async () => {
     await expect(redirect('other.example', '/edit/secret', CURRENT)).resolves.toBe('http://app.example/atelier/edit/secret')
     await expect(redirect('127.0.0.1:3000', '/', FIRST)).resolves.toBeUndefined()
+    await expect(redirect('other.example', '/api/presentations/secret', CURRENT, 'PUT')).rejects.toMatchObject({ statusCode: 404 })
   })
 })
 

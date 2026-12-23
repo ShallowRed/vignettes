@@ -6,7 +6,7 @@ import type { ComponentAttributeEntry, FrontmatterKey, HasMessage, ReferenceEntr
 import type { PictogramList } from './editor-symbols'
 import { autocompletion, CompletionContext, completionStatus, snippet, snippetCompletion, startCompletion } from '@codemirror/autocomplete'
 import { Decoration, keymap, ViewPlugin, WidgetType } from '@codemirror/view'
-import { attributedDirective, blocksAround, codeLines, componentKey } from '@vignettes/core/deck'
+import { attributedDirective, blocksAround, closedValues, codeLines, componentKey } from '@vignettes/core/deck'
 import { annotationEntries, childEntries, componentAttributeEntries, componentEntries, frontmatterKeyDescription } from '../config/editor-reference'
 import { emptyValueKey, frontmatterGuide, inFrontmatter as inFrontmatterLine } from './editor-frontmatter'
 import { directiveAt } from './editor-properties'
@@ -137,7 +137,8 @@ export function bodySource(options: CompletionOptions, t: Translate) {
     if (valueOf) {
       const [, tag = '', name = '', quote, typed = ''] = valueOf
       const attribute = componentAttributeEntries(tag, lang)?.find(entry => componentKey(entry.name) === componentKey(name.replace(/^:/, '')))
-      const values = attribute?.values ?? (attribute?.boolean && name.startsWith(':') ? ['true', 'false'] : undefined)
+      // Between braces, `true` and `false` complete a bound attribute alone.
+      const values = attribute && (name.startsWith(':') ? closedValues(attribute) : attribute.values)
       if (attribute && values)
         return { from: context.pos - typed.length, options: valueCompletions(values, attribute.default, quote ? '' : '"', t) }
       const symbol = attribute?.symbol
@@ -171,7 +172,7 @@ export function bodySource(options: CompletionOptions, t: Translate) {
       const yamlValue = /^\s*([\w-]+):\s*(\S*)$/.exec(before)
       if (yamlValue) {
         const attribute = yamlAttributes.find(entry => componentKey(entry.name) === componentKey(yamlValue[1]!))
-        const values = attribute?.values ?? (attribute?.boolean ? ['true', 'false'] : undefined)
+        const values = attribute && closedValues(attribute)
         if (attribute && values)
           return { from: context.pos - yamlValue[2]!.length, options: valueCompletions(values, attribute.default, '', t), validFor: /^\S*$/ }
         const symbol = attribute?.symbol

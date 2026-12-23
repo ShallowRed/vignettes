@@ -110,6 +110,7 @@ describe('the blocks a check reads', () => {
 
   it.each([
     ['in a comment', ['<!--', ...chart(...BROKEN_CSV), '-->']],
+    ['in a comment, between blank lines', ['<!--', '', ...chart(...BROKEN_CSV), '', '-->']],
     ['in a comment of a list item', ['- <!--', ...indent(2, [...chart(...BROKEN_CSV), '-->'])]],
     ['in a comment after a tag', ['<div><!--', ...chart(...BROKEN_CSV), '--></div>']],
     ['whose code holds a carriage return', chart('```csv', 'a,b\rx,1\rz', '```')],

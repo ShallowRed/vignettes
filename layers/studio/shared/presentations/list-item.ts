@@ -30,7 +30,7 @@ export interface PresentationListItem {
   alias?: string
   /** frozen/archived serve a static bundle. */
   lifecycle?: Lifecycle
-  /** Privileged only: false until a first publish gives the deck servable content. */
+  /** Privileged, or whoever may edit: false until a first publish gives the deck servable content. */
   published?: boolean
   /**
    * This actor may edit this deck: a global editor/owner, or the holder of an

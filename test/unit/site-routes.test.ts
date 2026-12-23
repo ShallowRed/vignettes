@@ -45,10 +45,10 @@ describe('the routes of the documentation site', () => {
     }
   })
   it('give the sandbox its address in each language', () => {
-    expect(resolve('/fr/bac-a-sable')).toBe('bac-a-sable___fr')
-    expect(resolve('/en/playground')).toBe('bac-a-sable___en')
-    expect(resolve('/fr/bac-a-sable/presenter')).toBe('bac-a-sable-presenter___fr')
-    expect(resolve('/en/playground/presenter')).toBe('bac-a-sable-presenter___en')
+    expect(resolve('/fr/bac-a-sable')).toBe('sandbox___fr')
+    expect(resolve('/en/playground')).toBe('sandbox___en')
+    expect(resolve('/fr/bac-a-sable/presenter')).toBe('sandbox-presenter___fr')
+    expect(resolve('/en/playground/presenter')).toBe('sandbox-presenter___en')
     expect(redirects['/bac-a-sable']).toBe('/fr/bac-a-sable')
   })
   it('lead to the sandbox in the language of the page, from the landing page and the first tutorial', () => {

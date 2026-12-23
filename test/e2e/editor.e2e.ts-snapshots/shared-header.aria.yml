@@ -8,6 +8,7 @@
           - /url: /
       - listitem: Composants
   - button "Versions"
+  - button "Share"
   - button "Settings"
   - separator
   - button "recette-editeur"

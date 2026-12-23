@@ -1,7 +1,7 @@
 import type { ArchiveOrigin, ArchiveProblem, LocalImage } from '@vignettes/core/deck'
 import type { MediaRefusal } from '@vignettes/core/media'
 import { archiveBoundsProblem, classifyImageSource, deckArchiveEntries, pulledImageNames } from '@vignettes/core/deck'
-import { acceptedImageType, imageExtFor, MAX_MEDIA_BYTES, mediaName, mediaNamesIn } from '@vignettes/core/media'
+import { mediaNamesIn, readImage } from '@vignettes/core/media'
 import { readAsDataUrl } from '@vignettes/nuxt/read-as-data-url'
 import { onScopeDispose, shallowReactive } from 'vue'
 import { deleteSandboxMedia, readSandboxMedia, writeSandboxMedia } from '../utils/sandbox-media-store'
@@ -197,13 +197,10 @@ export function useSandboxMedia({ pictograms, text, writing }: SandboxMediaOptio
 
   /** Keeps an image file and gives the address the deck cites it by; throws a `SandboxImageRefusal`. */
   const keep = (file: File) => inTurn(async () => {
-    if (!imageExtFor(file.type))
-      refuse('type')
-    if (file.size > MAX_MEDIA_BYTES)
-      refuse('size')
-    const bytes = new Uint8Array(await file.arrayBuffer().catch(() => refuse('content')))
-    const type = acceptedImageType(file.type, bytes) ?? refuse('content')
-    const name = await mediaName(bytes, type)
+    const read = await readImage({ type: file.type, size: file.size, bytes: async () => new Uint8Array(await file.arrayBuffer().catch(() => refuse('content'))) })
+    if ('refusal' in read)
+      return refuse(read.refusal)
+    const { bytes, type, name } = read
     const image = new Blob([bytes], { type })
     const address = await addressOf(image)
     try {

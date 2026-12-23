@@ -1,4 +1,4 @@
-import type { Locator, Page, Request } from '@playwright/test'
+import type { Locator, Page, Request, Route } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -8,18 +8,16 @@ import { deckArchiveEntries, isArchiveProblem } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
 import { mediaName } from '@vignettes/core/media'
 import { gotoHydrated } from './fixtures/hydration.ts'
+import { PIXEL } from './fixtures/pixel.ts'
 import { signInAsEditor, STUDIO } from './fixtures/servers.ts'
-import { interceptPageViews } from './site/umami.ts'
-
-// A PNG of one pixel.
-const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'))
+import { interceptPageViews } from './fixtures/umami.ts'
 
 /** The archive of a deck of one image, under a slug of its own: a server kept between two runs holds the decks of the earlier run. */
-async function archive(frontmatter = true) {
+async function archive({ frontmatter = true, citedTwice = false } = {}) {
   const slug = `archive-${randomBytes(3).toString('hex')}`
-  const name = await mediaName(PNG, 'image/png')
-  const raw = `${frontmatter ? `---\ntitle: Archive ${slug}\n---\n\n` : ''}# One image\n\n![One pixel](/media/${name})\n`
-  return { slug, name, buffer: Buffer.from(writeDeckArchive(deckArchiveEntries({ slug, raw, images: [{ name, data: PNG }] }))) }
+  const name = await mediaName(PIXEL, 'image/png')
+  const raw = `${frontmatter ? `---\ntitle: Archive ${slug}\n---\n\n` : ''}# One image\n\n![One pixel](/media/${name})\n${citedTwice ? `\n![The same pixel](./media/${name})\n` : ''}`
+  return { slug, name, buffer: Buffer.from(writeDeckArchive(deckArchiveEntries({ slug, raw, images: [{ name, data: PIXEL }] }))) }
 }
 
 async function openArchive(page: Page, file: { slug: string, buffer: Buffer }) {
@@ -40,37 +38,57 @@ test('an archive opened in the creation window creates its deck, whose image sho
   await page.waitForURL(`${STUDIO}/edit/${file.slug}`)
   const image = page.locator(`.reveal img[src="/media/${file.name}"]`).first()
   await expect(image).toBeVisible()
-  expect(await image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(1)
+  await expect(image).toHaveJSProperty('naturalWidth', 1)
 })
 
 test('an archive whose deck has no title keeps its slug as the address when a title is typed', async ({ page }) => {
-  const file = await archive(false)
+  const file = await archive({ frontmatter: false })
   const modal = await openArchive(page, file)
   await modal.getByRole('textbox', { name: 'Title' }).fill('Typed title')
   await expect(modal.getByRole('textbox', { name: /address/i })).toHaveValue(file.slug)
   await expect(modal.getByText(`Name of the .md file of the archive: /slides/${file.slug}`)).toBeVisible()
 })
 
-test('an image the instance refuses keeps the window open, and sending it again opens the deck', async ({ page }) => {
-  const file = await archive()
+for (const [failure, answer, reason] of [
+  ['refuses', (route: Route) => route.fulfill({ status: 503, json: { statusCode: 503, statusMessage: 'Unavailable', data: { reason: 'storage' } } }), 'The image storage is unavailable.'],
+  ['stores under another name', (route: Route) => route.fulfill({ status: 200, json: { src: '/media/0000000000000000.png' } }), 'The studio stored the image under another name: open the presentation and add the image from the editor.'],
+  ['leaves without an answer', (route: Route) => route.abort(), 'The studio did not answer.'],
+] as const) {
+  test(`an image the instance ${failure} keeps the window open, and sending it again opens the deck`, async ({ page }) => {
+    const file = await archive()
+    const modal = await openArchive(page, file)
+    await page.route('**/api/media?*', answer)
+    await modal.getByRole('button', { name: 'Create and edit' }).click()
+    await expect(modal.getByRole('alert')).toContainText('An image was not sent.')
+    const image = modal.getByRole('listitem')
+    await expect(image).toContainText('Slide 1')
+    await expect(image).toContainText(reason)
+    await expect(image).not.toContainText(file.name)
+    await expect.poll(() => image.locator('img').evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(1)
+    // A second failure shows its alert again, which a screen reader announces.
+    const alert = await modal.getByRole('alert').elementHandle()
+    await page.route('**/api/media?*', route => route.fulfill({ status: 403, json: { statusCode: 403, statusMessage: 'Forbidden' } }))
+    await modal.getByRole('button', { name: 'Send the image again' }).click()
+    await expect.poll(() => alert!.evaluate(element => element.isConnected)).toBe(false)
+    await expect(modal.getByRole('alert')).toContainText('An image was not sent.')
+    await expect(image).toContainText('Forbidden')
+    await expect(image).not.toContainText(reason)
+    await page.unroute('**/api/media?*')
+    await modal.getByRole('button', { name: 'Send the image again' }).click()
+    await page.waitForURL(`${STUDIO}/edit/${file.slug}`)
+    await expect(page.locator(`.reveal img[src="/media/${file.name}"]`).first()).toBeVisible()
+  })
+}
+
+test('an image that the text of an archive cites by two paths is sent once', async ({ page }) => {
+  const file = await archive({ citedTwice: true })
   const modal = await openArchive(page, file)
-  await page.route('**/api/media?*', route => route.fulfill({ status: 503, json: { statusCode: 503, statusMessage: 'Unavailable' } }))
+  const media: string[] = []
+  page.on('request', request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/media' && media.push(request.url()))
   await modal.getByRole('button', { name: 'Create and edit' }).click()
-  await expect(modal.getByRole('alert')).toContainText('An image was not sent.')
-  await expect(modal.getByRole('listitem')).toHaveText(/^\s*Slide 1\s*Unavailable\s*$/)
-  await expect.poll(() => modal.getByRole('listitem').locator('img').evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(1)
-  // A second refusal shows its alert again, which a screen reader announces.
-  const alert = await modal.getByRole('alert').elementHandle()
-  await page.unroute('**/api/media?*')
-  await page.route('**/api/media?*', route => route.abort())
-  await modal.getByRole('button', { name: 'Send the image again' }).click()
-  await expect.poll(() => alert!.evaluate(element => element.isConnected)).toBe(false)
-  await expect(modal.getByRole('alert')).toContainText('An image was not sent.')
-  await expect(modal.getByRole('listitem')).toHaveText(/^\s*Slide 1\s*The studio did not answer\.\s*$/)
-  await page.unroute('**/api/media?*')
-  await modal.getByRole('button', { name: 'Send the image again' }).click()
   await page.waitForURL(`${STUDIO}/edit/${file.slug}`)
-  await expect(page.locator(`.reveal img[src="/media/${file.name}"]`).first()).toBeVisible()
+  await expect(page.locator(`.reveal img[src="/media/${file.name}"]`)).toHaveCount(2)
+  expect(media).toHaveLength(1)
 })
 
 test('a deck created from a template after an archive was chosen sends none of the images of the archive, and counts as a template', async ({ page }) => {
@@ -162,18 +180,18 @@ test('an archive the studio refuses names its reason and blocks the creation', a
   await expect(modal.getByRole('button', { name: 'Create and edit' })).toBeDisabled()
 })
 
-/** Clicks `button`, then reads the file the browser downloads: its name, and its archive when it is one. */
+/** Clicks `button`, then reads the file the browser downloads: its name, its bytes, and its archive when it is one. */
 async function download(page: Page, button: Locator) {
   const downloading = page.waitForEvent('download')
   await button.click()
   const file = await downloading
   const bytes = new Uint8Array(await readFile((await file.path())!))
   if (!file.suggestedFilename().endsWith('.zip'))
-    return { name: file.suggestedFilename(), archive: undefined }
+    return { name: file.suggestedFilename(), bytes, archive: undefined }
   const archive = await readDeckArchive(bytes)
   if (isArchiveProblem(archive))
     throw new Error(archive.problem)
-  return { name: file.suggestedFilename(), archive }
+  return { name: file.suggestedFilename(), bytes, archive }
 }
 
 /** The draft and the published version the instance holds for a deck, as `vignettes push` reads them. */
@@ -187,13 +205,20 @@ test('the draft of a deck with images downloads as its archive, which names the 
   await modal.getByRole('button', { name: 'Create and edit' }).click()
   await page.waitForURL(`${STUDIO}/edit/${file.slug}`)
   await page.getByRole('button', { name: 'Versions' }).click()
-  const { name, archive: read } = await download(page, page.getByRole('button', { name: 'Download', exact: true }))
+  const { name, bytes, archive: read } = await download(page, page.getByRole('button', { name: 'Download', exact: true }))
   expect(name).toBe(`${file.slug}-draft.zip`)
   expect(read!.slug).toBe(file.slug)
   expect(read!.text).toContain(`![One pixel](media/${file.name})`)
   expect(read!.entries.map(entry => entry.path)).toEqual([`media/${file.name}`])
   const source = await deckSource(page, file.slug)
   expect(read!.description.origin).toEqual({ instance: STUDIO, slug: file.slug, published: null, draft: await textDigest(source.content) })
+
+  // The menu of the deck in the catalog gives the same file.
+  await gotoHydrated(page, `${STUDIO}/projects/divers`)
+  await page.getByRole('button', { name: `Actions for “Archive ${file.slug}”` }).click()
+  const fromCatalog = await download(page, page.getByRole('menuitem', { name: 'Download the draft' }))
+  expect(fromCatalog.name).toBe(name)
+  expect(Buffer.from(fromCatalog.bytes).equals(bytes)).toBe(true)
 })
 
 /** Publishes the draft of a deck. */

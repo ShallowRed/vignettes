@@ -1,11 +1,17 @@
-import type { MediaRefusal } from '@vignettes/core/media'
+import type { ImageRefusal, MediaRefusal } from '@vignettes/core/media'
 import { isPrivileged } from '#shared/access'
 import { isDeckSlug } from '@vignettes/core/deck'
-import { acceptedImageType, IMAGE_FORMAT_NAMES, imageExtFor, MAX_MEDIA_BYTES, MAX_MEDIA_MEGABYTES, mediaName } from '@vignettes/core/media'
+import { IMAGE_FORMAT_NAMES, MAX_MEDIA_MEGABYTES, readImage } from '@vignettes/core/media'
 import { assertCanEditDeck, roleRefusal } from '../utils/access'
 import { getActor } from '../utils/actor'
 import { storeMedia } from '../utils/media-store'
 import { useDeckMeta, useMediaIndex } from '../utils/sources'
+
+const IMAGE_REFUSALS: Record<ImageRefusal, (mime: string) => { statusCode: number, statusMessage: string }> = {
+  type: mime => ({ statusCode: 415, statusMessage: `Unsupported image type ${mime || '(none)'}: the accepted formats are ${IMAGE_FORMAT_NAMES.join(', ')}` }),
+  size: () => ({ statusCode: 413, statusMessage: `The image weighs more than the ${MAX_MEDIA_MEGABYTES} MB limit` }),
+  content: mime => ({ statusCode: 415, statusMessage: `The content of the file does not match its declared type ${mime}` }),
+}
 
 /**
  * POST /api/media?deck=<slug> — upload an image. Allowed to privileged roles, and
@@ -38,30 +44,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Expected a `file` upload' })
 
   const mime = file.type || ''
-  if (!imageExtFor(mime)) {
-    throw createError({
-      statusCode: 415,
-      statusMessage: `Unsupported image type ${mime || '(none)'}: the accepted formats are ${IMAGE_FORMAT_NAMES.join(', ')}`,
-      data: { reason: 'type' satisfies MediaRefusal },
-    })
-  }
-  if (file.data.length > MAX_MEDIA_BYTES) {
-    throw createError({
-      statusCode: 413,
-      statusMessage: `The image weighs more than the ${MAX_MEDIA_MEGABYTES} MB limit`,
-      data: { reason: 'size' satisfies MediaRefusal },
-    })
-  }
-  const type = acceptedImageType(mime, file.data)
-  if (!type) {
-    throw createError({
-      statusCode: 415,
-      statusMessage: `The content of the file does not match its declared type ${mime}`,
-      data: { reason: 'content' satisfies MediaRefusal },
-    })
-  }
+  const image = await readImage({ type: mime, size: file.data.length, bytes: () => file.data })
+  if ('refusal' in image)
+    throw createError({ ...IMAGE_REFUSALS[image.refusal](mime), data: { reason: image.refusal satisfies MediaRefusal } })
 
-  const name = await mediaName(file.data, type)
+  const { name, type } = image
   try {
     await storeMedia(name, file.data, type)
   }

@@ -140,5 +140,8 @@ describe('sniffImageType', () => {
     expect(sniffImageType(bytes('<svgx/>'))).toBeUndefined()
     expect(sniffImageType(bytes('plain text'))).toBeUndefined()
     expect(sniffImageType(bytes('ftyp'))).toBeUndefined()
+    // A HEIC photo and a WAV sound, whose containers are those of AVIF and WebP.
+    expect(sniffImageType(bytes([0, 0, 0, 24], 'ftypheic', [0, 0, 0, 0], 'mif1heic'))).toBeUndefined()
+    expect(sniffImageType(bytes('RIFF', [0, 0, 0, 0], 'WAVEfmt '))).toBeUndefined()
   })
 })

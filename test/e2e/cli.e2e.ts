@@ -15,6 +15,7 @@ import { mediaName } from '@vignettes/core/media'
 import { applyRemoteRepublish, planRemoteRepublish } from '../../scripts/lib/remote-republish.ts'
 import { CLI_FOLDER } from './fixtures/cli-cases.ts'
 import { startRelay, writes } from './fixtures/cli-relay.ts'
+import { PIXEL } from './fixtures/pixel.ts'
 import { SERVERS, signInAsEditor, SPACES, STUDIO, token } from './fixtures/servers.ts'
 
 // The command line against the servers of playwright.config.ts, through a
@@ -23,7 +24,6 @@ import { SERVERS, signInAsEditor, SPACES, STUDIO, token } from './fixtures/serve
 
 const CLI = resolve('packages/cli/src/cli.ts')
 const CONTENT_TOKEN = 'e2e-content-token-not-a-secret-0000'
-const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'))
 // A server kept between two runs, or a retry, holds the decks of the earlier run.
 const RUN = randomBytes(3).toString('hex')
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>\n'
@@ -120,7 +120,7 @@ test.describe('vignettes push', () => {
     const c = await setup('first', 'create')
     try {
       c.write('logo.svg', SVG)
-      c.write('photo.png', PNG)
+      c.write('photo.png', PIXEL)
       c.write(`cli-create-${RUN}.md`, deck('Created', '![photo](./photo.png)', 'brand:\n  operator: ./logo.svg\n'))
       const run = await c.push([`cli-create-${RUN}.md`], 2 + 5 + 2)
       expect(run.status).toBe(0)
@@ -155,7 +155,7 @@ test.describe('vignettes push', () => {
   test('reads alone under --dry-run, and the next run sends the writes it listed', async () => {
     const c = await setup('first', 'dry-run')
     try {
-      c.write('photo.png', PNG)
+      c.write('photo.png', PIXEL)
       c.write(`cli-dry-run-${RUN}.md`, deck('Dry run', '![photo](./photo.png)'))
       const dry = await c.push([`cli-dry-run-${RUN}.md`, '--dry-run'])
       expect(dry.status).toBe(0)
@@ -174,7 +174,7 @@ test.describe('vignettes push', () => {
   test('publishes when it runs again after an answer lost at each write, and the deck stays private', async () => {
     const c = await setup('first', 'resume')
     try {
-      c.write('photo.png', PNG)
+      c.write('photo.png', PIXEL)
       const source = readFileSync('test/e2e/fixtures/decks/composants.md', 'utf8').replace('title: "Composants"', 'title: "Composants"\nproject: cli')
       for (const [index, path] of [/^\/api\/presentations$/, /^\/api\/media/, /^\/api\/presentations\/[^/]+$/, /\/publish$/].entries()) {
         const slug = `cli-resume-${index}-${RUN}`
@@ -216,7 +216,7 @@ test.describe('vignettes push', () => {
   test('uploads each image again after an upload refused, and the instance serves each image of the published text', async ({ page }) => {
     const c = await setup('origins', 'upload-resume')
     try {
-      c.write('photo.png', PNG)
+      c.write('photo.png', PIXEL)
       // The form of `stringifyDocument`, which a pulled file has.
       c.write(`cli-upload-${RUN}.md`, `---\ntitle: Upload\nproject: cli\n---\n\n# Upload\n\n![photo](./photo.png)\n`)
       c.relay.rule({ matches: writes(/^\/api\/media/), refuse: true })
@@ -231,7 +231,7 @@ test.describe('vignettes push', () => {
       for (const name of names) {
         const response = await page.goto(`${STUDIO}${name}`)
         expect(response!.status()).toBe(200)
-        expect(new Uint8Array(await response!.body())).toEqual(PNG)
+        expect(new Uint8Array(await response!.body())).toEqual(PIXEL)
       }
     }
     finally {
@@ -242,7 +242,7 @@ test.describe('vignettes push', () => {
   test('uploads an image the published version cites already under the same name, and finds the deck identical', async () => {
     const c = await setup('first', 'same-image')
     try {
-      c.write('photo.png', PNG)
+      c.write('photo.png', PIXEL)
       c.write(`cli-same-${RUN}.md`, deck('Same', '![photo](./photo.png)'))
       expect((await c.push([`cli-same-${RUN}.md`])).document.results[0]!.action).toBe('created')
       const from = c.relay.requests.length
@@ -332,14 +332,14 @@ test.describe('vignettes push', () => {
     const c = await setup('first', 'images')
     const slug = `cli-images-${RUN}`
     try {
-      c.write('logo.png', PNG)
+      c.write('logo.png', PIXEL)
       c.write(`${slug}.md`, deck('Images', '![Logo](./logo.png)'))
       expect((await c.push([`${slug}.md`])).document.results[0]!.action).toBe('created')
       mkdirSync(join(c.folder, 'pulled'))
       const pulled = await c.pull([slug, '--out', 'pulled'])
       expect(pulled.document.results[0]).toMatchObject({ action: 'written', warnings: [] })
       const [name] = readdirSync(join(c.folder, 'pulled', 'media'))
-      expect(Buffer.from(readFileSync(join(c.folder, 'pulled', 'media', name!))).equals(Buffer.from(PNG))).toBe(true)
+      expect(Buffer.from(readFileSync(join(c.folder, 'pulled', 'media', name!))).equals(Buffer.from(PIXEL))).toBe(true)
       expect(readFileSync(join(c.folder, 'pulled', `${slug}.md`), 'utf8')).toBe(deck('Images', `![Logo](media/${name})`))
       expect((await c.pull([slug, '--out', 'pulled'])).document.results[0]!.action).toBe('identical')
       expect((await c.push([`pulled/${slug}.md`])).document.results[0]!.action).toBe('identical')
@@ -350,7 +350,7 @@ test.describe('vignettes push', () => {
       expect(await (await c.owner('GET', `/api/presentations/${slug}/markdown`)).text()).toBe(deck('Images', `![Logo](/media/${name})\n\nAdded after the pull.`))
 
       // An image uploaded for a private deck of the owner, which the collaborator does not read, keeps its address.
-      const hidden = Uint8Array.from([...PNG, 0])
+      const hidden = Uint8Array.from([...PIXEL, 0])
       const hiddenName = await mediaName(hidden, 'image/png')
       mkdirSync(join(c.folder, 'owner'))
       writeFileSync(join(c.folder, 'owner', 'hidden.png'), hidden)
@@ -377,7 +377,7 @@ test.describe('vignettes push', () => {
       const before = c.relay.requests.length
       const listed = await c.list()
       expect(listed.status).toBe(0)
-      expect(listed.document.results).toContainEqual({ slug, title: 'Listed', folder: 'cli', alias: null, status: 'private', lifecycle: 'live', published: null, editable: true, unpublishedChanges: false, theme: expect.any(String), family: null, variant: null, replacedBy: null, updatedAt: expect.any(String) })
+      expect(listed.document.results).toContainEqual({ slug, title: 'Listed', folder: 'cli', alias: null, status: 'private', lifecycle: 'live', published: true, editable: true, unpublishedChanges: false, theme: expect.any(String), family: null, variant: null, replacedBy: null, updatedAt: expect.any(String) })
       expect(c.relay.requests.slice(before).map(request => `${request.method} ${request.path}`)).toEqual(['GET /api/tokens/current', 'GET /api/presentations'])
     }
     finally {
@@ -647,7 +647,7 @@ test.describe('vignettes --space', () => {
     const c = await setup('spaces', 'spaces')
     try {
       const slug = `cli-space-${RUN}`
-      c.write('photo.png', PNG)
+      c.write('photo.png', PIXEL)
       c.write(`${slug}.md`, `---\ntitle: Space\n---\n\n# Space\n\n![photo](./photo.png)\n`)
       const unnamed = await c.push([`${slug}.md`])
       expect(unnamed.status).toBe(2)
@@ -664,7 +664,7 @@ test.describe('vignettes --space', () => {
       mkdirSync(join(c.folder, 'pulled'))
       const pulled = await c.pull([slug, ...inSecond, '--out', 'pulled'])
       expect(pulled.document.results[0]).toMatchObject({ action: 'written', warnings: [] })
-      expect(readdirSync(join(c.folder, 'pulled', 'media'))).toEqual([await mediaName(PNG, 'image/png')])
+      expect(readdirSync(join(c.folder, 'pulled', 'media'))).toEqual([await mediaName(PIXEL, 'image/png')])
       expect((await c.push([join('pulled', `${slug}.md`), ...inSecond])).document.results[0]!.action).toBe('identical')
       // The bundles of an instance belong to its first space.
       expect((await c.command(['freeze', slug, ...inSecond])).document.error!.message).toContain('409 (A deck is frozen in the first space of the instance alone)')

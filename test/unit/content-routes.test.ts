@@ -109,15 +109,18 @@ describe('the content routes', () => {
     expect(await testRows().select('decks', { slug: 'fresh' })).toEqual([])
   })
 
-  it('push leaves out a deck frozen while the server reads the batch', async () => {
+  it.each([
+    ['frozen', { lifecycle: 'frozen' }],
+    ['trashed', { deletedAt: NOW }],
+  ] as const)('push leaves out a deck %s while the server reads the batch', async (action, change) => {
     await push(token({ body: { stubs: [stub('owned', V1)], apply: true } }))
     readInProcess(async (request) => {
-      await testRows().update('decks', { lifecycle: 'frozen' }, { slug: 'owned' })
+      await testRows().update('decks', change, { slug: 'owned' })
       return answerTo(request)
     })
-    await expect(push(token({ body: { stubs: [stub('owned', V2)], apply: true } }))).resolves.toEqual([{ slug: 'owned', action: 'frozen', folderMissing: null }])
+    await expect(push(token({ body: { stubs: [stub('owned', V2)], apply: true } }))).resolves.toEqual([{ slug: 'owned', action, folderMissing: null }])
     readInProcess(answerTo)
-    expect((await useDbContent().source.load('owned'))!.raw).toBe(V1)
+    expect(await testRows().select('deckVersions', { deckSlug: 'owned' })).toHaveLength(1)
   })
 
   it('push writes nothing once its time is over, and says what to do', async () => {

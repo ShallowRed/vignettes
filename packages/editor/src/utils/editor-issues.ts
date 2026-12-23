@@ -2,7 +2,7 @@ import type { AttributeMention, ComponentAttributeIssue, ComponentMention, DeckP
 import type { Translate } from '../config/editor-reference'
 import type { LineProblem, ProblemFix, Severity } from './editor-problems'
 import type { RenderFailureMention } from './render-failures'
-import { DECK_FILE_CHECKS, deckComponentNamed, inLanguage, LEGACY_FORMS, legacyMentions, PARAGRAPH_BRACKET_LIMIT, splitFrontmatter, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
+import { DECK_FILE_CHECKS, deckComponentNamed, inLanguage, layoutValueProposal, LEGACY_FORMS, legacyMentions, PARAGRAPH_BRACKET_LIMIT, splitFrontmatter, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
 import { DOCS_SECTIONS } from '../config/editor-reference'
 import { refusedValueMessage } from './editor-frontmatter'
 
@@ -45,13 +45,28 @@ const COMPONENT_ATTRIBUTE_MESSAGES: Record<ComponentAttributeIssue['kind'], stri
   'duplicate': 'attributeDuplicate',
 }
 
-const LAYOUT_MESSAGES: Record<LayoutMention['kind'], string> = {
+const LAYOUT_MESSAGES: Record<Exclude<LayoutMention['kind'], 'invalid-value'>, string> = {
   'unknown-attribute': 'editor.diagnostics.layoutUnknownAttribute',
-  'invalid-value': 'editor.diagnostics.layoutInvalidValue',
   'missing-source': 'editor.diagnostics.layoutMissingSource',
   'unused': 'editor.diagnostics.layoutUnused',
   'behind-needs-image': 'editor.diagnostics.layoutBehindNeedsImage',
   'unknown-scheme': 'editor.diagnostics.layoutUnknownScheme',
+}
+
+/** The messages of a value that `:layout` refuses, with the values the attribute takes or an example. */
+function layoutValueMessages({ line, attribute: name }: LayoutMention, t: Translate): { short: string, message: string } {
+  const proposal = layoutValueProposal(name)
+  if ('example' in proposal) {
+    return {
+      short: t('editor.diagnostics.layoutInvalidTextShort', { line, name }),
+      message: t('editor.diagnostics.layoutInvalidText', { name, example: proposal.example }),
+    }
+  }
+  const values = proposal.values.join(', ')
+  return {
+    short: t('editor.diagnostics.layoutInvalidValueShort', { line, name, values }),
+    message: t('editor.diagnostics.layoutInvalidValue', { name, values }),
+  }
 }
 
 const SEVERITY_RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 }
@@ -155,6 +170,8 @@ function deckIssue(problem: ListedDeckProblem, t: Translate, lang: string, docsU
         docs: docsUrl(DOCS_SECTIONS.refusedAttribute),
       }
     case 'layout':
+      if (problem.kind === 'invalid-value')
+        return { ...place, ...layoutValueMessages(problem, t), docs: docsUrl(DOCS_SECTIONS.layout) }
       return {
         ...place,
         short: t(`${LAYOUT_MESSAGES[problem.kind]}Short`, { line: problem.line, name: problem.attribute }),

@@ -303,38 +303,6 @@ export const DOCS_SECTIONS = {
   refusedAttribute: '/studio/troubleshooting#refused-address',
 } as const
 
-/**
- * The help address of the instance for an interface in `lang`: `{lang}` in
- * `helpUrl` stands for the language of the interface.
- */
-export function helpAddress(helpUrl: string, lang: string): string {
-  return helpUrl.replaceAll('{lang}', lang)
-}
-
-/**
- * The home page of the site that holds the documentation at `/docs`, which
- * presents Vignettes; undefined for a help address of another form.
- */
-export function presentationAddress(helpUrl: string, lang: string): string | undefined {
-  return /^(.+)\/docs\/?$/.exec(helpAddress(helpUrl, lang))?.[1]
-}
-
-/**
- * The address of a documentation section: a path of the documentation site
- * under `helpUrl`, the help address of the instance, or a full address. An
- * instance without a help address shows no link to a path.
- */
-export function docsAddress(docs: string | undefined, helpUrl: string, lang: string): string | undefined {
-  if (!docs)
-    return undefined
-  if (/^https?:\/\//.test(docs))
-    return docs
-  if (!helpUrl)
-    return undefined
-  const base = helpAddress(helpUrl, lang)
-  return new URL(docs.replace(/^\//, ''), base.endsWith('/') ? base : `${base}/`).href
-}
-
 export const title = (x: number, y: number, width: number, height = 5): SketchShape => ({ x, y, width, height, kind: 'title' })
 export const text = (x: number, y: number, width: number): SketchShape => ({ x, y, width, height: 2.5, kind: 'text' })
 const media = (x: number, y: number, width: number, height: number): SketchShape => ({ x, y, width, height, kind: 'media' })

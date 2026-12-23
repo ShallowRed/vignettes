@@ -11,8 +11,10 @@ import { pictogramNames } from '@vignettes/core/deck-assets'
 import { SPEAKER_VIEW_SCRIPT_HASHES } from '@vignettes/core/render'
 import { DECK_HIGHLIGHT } from '@vignettes/nuxt/build/highlight'
 import { dragFile, recordDrags } from '../fixtures/file-drag.ts'
+import { gotoHydrated } from '../fixtures/hydration.ts'
+import { PIXEL } from '../fixtures/pixel.ts'
 import { slideDisplays, slideStyles } from '../fixtures/slide-styles.ts'
-import { interceptPageViews, umamiOfBuild } from './umami.ts'
+import { interceptPageViews, umamiOfBuild } from '../fixtures/umami.ts'
 
 // The sandbox on the generated site: a deck written without an account, kept
 // by the browser, under the policy its pages carry.
@@ -81,7 +83,7 @@ async function typeAtEnd(page: Page, text: string) {
 /** An image on the disk of the person. */
 interface ImageFile { name: string, mimeType: string, buffer: Buffer }
 // A PNG of one pixel, and an SVG of the repository.
-const PNG: ImageFile = { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') }
+const PNG: ImageFile = { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(PIXEL) }
 const SVG: ImageFile = { name: 'plan.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(read('../../../public/images/placeholder.svg')) }
 /** The address a deck cites an image by (`mediaName` of the core). */
 const sourceOf = ({ buffer }: ImageFile, extension: string) => `/media/${createHash('sha256').update(buffer).digest('hex').slice(0, 32)}.${extension}`
@@ -1023,7 +1025,7 @@ test('a code block of each language takes the classes of its roles', async ({ pa
   expect(faults).toEqual([])
 })
 
-for (const deck of ['composants', 'mise-en-page']) {
+for (const deck of ['composants', 'mise-en-page', 'diapositives-sans-titre']) {
   test(`the slides of ${deck} off the screen keep the display they have in the studio`, async ({ page }) => {
     await openSandbox(page, { deck: fixture(deck) })
     expect(await slideDisplays(page.locator('.reveal'))).toMatchSnapshot(`deck-displays-${deck}.json`)
@@ -1078,7 +1080,7 @@ test('the header, the landing page and the first tutorial lead to the sandbox, a
     ['/fr', () => page.getByRole('main').getByRole('link', { name: 'Essayer' })],
     [tutorial, () => page.getByRole('main').getByRole('link', { name: 'bac à sable', exact: true })],
   ] as const) {
-    await page.goto(path)
+    await gotoHydrated(page, path)
     await expect(link()).toBeInViewport()
     await page.waitForLoadState('networkidle')
     expect((await Promise.all(loaded.splice(0))).filter(text => text.includes('vignettes:sandbox')), path).toEqual([])
@@ -1090,7 +1092,7 @@ test('the header, the landing page and the first tutorial lead to the sandbox, a
   }
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/en')
+  await gotoHydrated(page, '/en')
   await expect(banner.getByRole('link', { name: 'Playground' })).toBeHidden()
   await banner.getByRole('button', { name: /menu/i }).click()
   await page.getByRole('dialog').getByRole('link', { name: 'Playground' }).click()
@@ -1291,6 +1293,22 @@ test('a text the browser refused to keep is told in the presentation, and not pr
   await presentation.getByRole('button', { name: 'Fermer' }).click()
   await expect(olderText(presentation)).toHaveCount(0)
   expect(faults).toEqual([])
+})
+
+test.describe('in a browser that does not print the decks', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0' })
+
+  test('the print view names the browsers that do, opens no print dialog and counts no export', async ({ page }) => {
+    await notePrints(page.context())
+    const sent = await openSandbox(page)
+    const presentation = await present(page)
+    await (await command(presentation, 'Imprimer ou exporter en PDF')).click()
+    await presentation.waitForURL(url => url.searchParams.has('print-pdf'))
+    await expect(presentation.getByText('L’export PDF fonctionne dans Chrome, Edge ou Brave')).toBeVisible()
+    await expect(presentation.getByText('ouvrez le fichier dans le bac à sable avec l\'un de ces navigateurs')).toBeVisible()
+    expect(await printed(presentation)).toBe(false)
+    expect(sent.filter(({ payload }) => payload.name === 'sandbox-exported')).toEqual([])
+  })
 })
 
 test('an export names the errors of the deck and waits for the confirmation', async ({ page }) => {

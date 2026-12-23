@@ -227,7 +227,11 @@ const PPTX_WRITER_MESSAGE = '@vignettes/pptx writes a PPTX from the slides of a 
 
 // The archive of a deck runs in the browser and in Node, and reaches no resource itself.
 const ARCHIVE_MESSAGE = '@vignettes/archive reads and writes the zip of a deck: it imports @vignettes/core and fflate. Reading the file and the download belong to the command line and the studio.'
-const EDITOR_WITHOUT_SERVER_MESSAGE = 'The editor (packages/editor) reaches no route of its host: its host page passes what it reads from a server as a prop of DeckEditor (layers/studio/src/pages/edit/[slug].vue, site/app/pages/bac-a-sable/index.vue).'
+const EDITOR_ENTRIES = {
+  name: [repo('./packages/editor/**'), ...withSubpaths(['@vignettes/editor']).map(name => `!${name}`)],
+  message: 'A host of the editor imports the modules that packages/editor/package.json lists under exports, by the name of the package.',
+}
+const EDITOR_WITHOUT_SERVER_MESSAGE = 'The editor (packages/editor) reaches no route of its host: its host page passes what it reads from a server as a prop of DeckEditor (layers/studio/src/pages/edit/[slug].vue, site/app/pages/sandbox/index.vue).'
 // The Nuxt composables are auto-imported: a call without an import reads a global
 // name, and an explicit import comes from `#imports`, `#app` or `nuxt/app`.
 const EDITOR_SERVER_CALLS = ['fetch', '$fetch', 'useFetch', 'useLazyFetch', 'useRequestFetch', 'useAsyncData', 'useLazyAsyncData', 'useQuery', 'useMutation', 'useCookie', 'useRuntimeConfig', 'useRequestEvent', 'WebSocket', 'EventSource', 'XMLHttpRequest']
@@ -384,6 +388,11 @@ export default antfu({
   rules: {
     'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES]],
   },
+}, {
+  files: ['layers/studio/src/**'],
+  rules: {
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, EDITOR_ENTRIES]],
+  },
 }, ...EXTENSION_PACKAGES.map(own => ({
   files: [`packages/${own}/src/**`],
   rules: {
@@ -507,7 +516,7 @@ export default antfu({
 }, {
   files: SITE_HOME,
   rules: {
-    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, STUDIO_FOR_SITE]],
+    'node/no-restricted-import': ['error', [MDC_READER, DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES, STUDIO_FOR_SITE, EDITOR_ENTRIES]],
   },
 }, {
   files: ['packages/editor/**'],

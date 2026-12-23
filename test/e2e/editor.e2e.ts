@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { dragFile, recordDrags } from './fixtures/file-drag.ts'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
-import { DECKS, openEditor, signInAsEditor, STUDIO } from './fixtures/servers.ts'
+import { createDeck, DECKS, gotoEditor, openEditor, signInAsEditor, STUDIO } from './fixtures/servers.ts'
 
 // The plugin `missing-messages.client.ts` of the editor writes each key a locale
 // lacks once the page carries its flag; a key of the messages of the editor fails the test.
@@ -259,6 +259,13 @@ test('a text typed in the shared draft comes back after a reload', async ({ page
   await expect(line).toHaveText(text)
 })
 
+/** Saves with ⌘S and waits for the answer of the server: the button is disabled while the request runs too. */
+async function saveWithKeyboard(page: Page) {
+  const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/api/presentations/'))
+  await page.keyboard.press('ControlOrMeta+s')
+  expect((await saved).ok()).toBe(true)
+}
+
 test('in solo, ⌘S saves the text, which the reload shows', async ({ page }) => {
   await openEditor(page, '/edit/ecrans?solo')
   const { line, text } = await titleLine(page)
@@ -268,14 +275,14 @@ test('in solo, ⌘S saves the text, which the reload shows', async ({ page }) =>
   await page.keyboard.press('End')
   await page.keyboard.type(mark)
   await expect(save).toBeEnabled()
-  await page.keyboard.press('ControlOrMeta+s')
+  await saveWithKeyboard(page)
   await expect(save).toBeDisabled()
 
   await page.reload()
   await expect(line).toHaveText(`${text}${mark}`)
 
   await eraseAtEnd(page, line, mark.length)
-  await page.keyboard.press('ControlOrMeta+s')
+  await saveWithKeyboard(page)
   await expect(save).toBeDisabled()
   await page.reload()
   await expect(line).toHaveText(text)
@@ -283,11 +290,8 @@ test('in solo, ⌘S saves the text, which the reload shows', async ({ page }) =>
 
 /** Opens in solo a deck that no one published. */
 async function openNewDeck(page: Page, raw = '---\ntitle: Solo\n---\n\n# Solo\n'): Promise<string> {
-  await signInAsEditor(page)
-  const slug = `solo-${randomBytes(3).toString('hex')}`
-  await page.evaluate(([slug, raw]) => fetch('/api/presentations', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, raw }) }), [slug, raw])
-  await page.goto(`${STUDIO}/edit/${slug}?solo`)
-  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+  const slug = await createDeck(page, 'solo', raw)
+  await gotoEditor(page, `/edit/${slug}?solo`)
   return slug
 }
 
@@ -312,12 +316,60 @@ test('in solo, a text typed while the server publishes stays to publish', async 
   await expect(publish).toBeEnabled()
 })
 
+test('a private presentation whose draft changed names the version it presents, and says who can open its link', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const slug = await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\n::Fragments\n- One\n- Two\n::\n')
+  const share = page.getByRole('banner').getByRole('button', { name: 'Share', exact: true })
+  const copyLink = page.getByRole('button', { name: 'Copy the link' })
+  await share.click()
+  await copyLink.click()
+  await expect(page.getByText('Presentation never published: this link opens it once it is published. Private presentation: only the people who have access can open it with this link.', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(copyLink).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Publish', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Present', exact: true })).toBeVisible()
+  await page.locator('.cm-line', { hasText: '# Solo' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' typed')
+  await expect(page.getByRole('link', { name: 'Present the live version' })).toBeVisible()
+
+  // The bar stays inside its pane, with the button of the steps of the slide too.
+  const bar = page.getByRole('toolbar', { name: 'Preview controls' })
+  await expect(bar.getByRole('button', { name: 'Show the items one by one' })).toBeVisible()
+  for (const width of [1440, 1240, 1010]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect.poll(() => bar.evaluate(element => window.innerWidth - element.getBoundingClientRect().right)).toBeGreaterThan(0)
+    await expect(bar.getByText('Present the live version', { exact: true })).toBeVisible()
+  }
+
+  await page.setViewportSize({ width: 390, height: 664 })
+  await share.click()
+  await expect(page.locator(':focus').getByRole('textbox', { name: 'Link' })).toBeInViewport({ ratio: 1 })
+  await copyLink.click()
+  await expect(page.getByText('Private presentation: only the people who have access can open it with this link.', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${DECKS}/slides/${slug}`)
+})
+
 test('in solo, a publication whose save is refused speaks of the draft', async ({ page }) => {
   const slug = await openNewDeck(page)
   await page.evaluate(slug => fetch(`/api/presentations/${slug}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ raw: '---\ntitle: Solo\n---\n\n# Other\n' }) }), slug)
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByText('Someone saved this draft in the meantime').first()).toBeVisible()
 })
+
+for (const [reason, statusCode, message] of [
+  ['another person published the deck', 409, 'Someone else published this presentation in the meantime. Read the online version, then publish again.'],
+  ['the person publishes too much at once', 429, 'The server is already reading several of your presentations. Try again in a few minutes.'],
+  ['the server reads other decks', 503, 'The server is busy reading other presentations. Try again in a moment.'],
+] as const) {
+  test(`a publication refused because ${reason} says so`, async ({ page }) => {
+    const slug = await openNewDeck(page)
+    await page.route(`**/api/presentations/${slug}/publish`, route => route.fulfill({ status: statusCode, json: { statusCode } }))
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(page.getByLabel(/^Notifications/).getByText(message)).toBeVisible()
+  })
+}
 
 for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
   test(`in the ${mode} mode, Mod-z undoes the last keystroke`, async ({ page }) => {

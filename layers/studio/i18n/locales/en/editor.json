@@ -66,9 +66,10 @@
     },
     "preview": {
       "present": "Present",
+      "presentVersion": "Present the live version",
       "preview": "Preview",
       "previewTip": "The draft full screen, as it would be published",
-      "presentVersionTip": "The live version, full screen",
+      "presentVersionTip": "The published version, without the changes of the draft",
       "presentNeverPublished": "Publish the presentation to present it."
     },
     "imageUpload": {

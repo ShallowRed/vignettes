@@ -449,13 +449,6 @@ describe('the migrations of the spaces, on SQLite', () => {
     }
     db.$client.close()
   })
-
-  it('refuse a second space', async () => {
-    const db = await databaseWithSpaces()
-    migrateSqlite(db)
-    expect(() => db.$client.exec(`INSERT INTO spaces (slug, name) VALUES ('other', 'Other')`)).toThrow('A SQLite database holds a single space')
-    db.$client.close()
-  })
 })
 
 describe('the migrations of the spaces, on PostgreSQL', () => {

@@ -16,6 +16,29 @@
   .reveal.reveal :where(*)::after {
     all: revert-layer;
   }
+
+  /* Reveal marks `hidden` each slide that is not on screen, and moves it during
+   * a transition. The Tailwind preflight hides such an element by an
+   * `!important` declaration of this layer, which wins over the theme. A slide
+   * takes back the display of the theme kit (`_slide-structure.scss`,
+   * `_media-layouts.scss`), and a stack the one Reveal writes in its style:
+   * `deck.e2e.ts` and `sandbox.e2e.ts` compare the slides of the studio and of
+   * the site to one snapshot. */
+  .reveal .slides section[hidden][style*="display: block"] {
+    display: block !important;
+  }
+
+  .reveal .slides section[hidden]:is(.slide-h1, .slide-h2, .slide-h3, .media-card) {
+    display: flex !important;
+  }
+
+  .reveal .slides section[hidden].layout-media:not(.layout-media-behind) {
+    display: grid !important;
+  }
+
+  .reveal-scroll .slides .scroll-page section[hidden].layout-media:not(.layout-media-behind) {
+    display: flex !important;
+  }
 }
 
 /* A host page styles its own code blocks through `.shiki span`: MDC writes

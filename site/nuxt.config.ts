@@ -31,7 +31,7 @@ const SANDBOX_POLICY = {
   'object-src': ['\'none\''],
 }
 
-/** The address of the sandbox in each language, which `app/pages/bac-a-sable` declares. */
+/** The address of the sandbox in each language, which `app/pages/sandbox` declares. */
 const SANDBOX_PAGES = ['/fr/bac-a-sable', '/en/playground']
 const SANDBOX_RULE = { security: { headers: { contentSecurityPolicy: SANDBOX_POLICY } } }
 

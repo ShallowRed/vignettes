@@ -99,7 +99,7 @@ useHead({ titleTemplate: '%s' })
 const slide = ref<string>()
 /** That slide in the text of the editor, none when the text changed too much to tell, or when this page cannot read it. */
 const slideToEdit = () => slide.value && !deck.refused() ? slideInText(slide.value, text.value!, deck.kept()) : undefined
-const editorAt = (target?: string) => `${localePath('bac-a-sable')}${target ? `#/${target}` : ''}`
+const editorAt = (target?: string) => `${localePath('sandbox')}${target ? `#/${target}` : ''}`
 // A click finds the slide in the text of that moment.
 const editHref = computed(() => editorAt(changed.value || older.value ? undefined : slide.value))
 
@@ -258,7 +258,7 @@ watch(notice, async () => {
       size="lg"
       :actions="[
         { label: t('site.sandbox.presenter.openEditor'), icon: 'i-lucide-pencil', to: editHref, external: true, onClick: onEditClick },
-        ...(printView ? [{ label: t('site.sandbox.presenter.back'), to: `${localePath('bac-a-sable-presenter')}${hash}`, external: true, color: 'neutral' as const, variant: 'subtle' as const }] : []),
+        ...(printView ? [{ label: t('site.sandbox.presenter.back'), to: `${localePath('sandbox-presenter')}${hash}`, external: true, color: 'neutral' as const, variant: 'subtle' as const }] : []),
       ]"
     />
     <template v-else-if="data">

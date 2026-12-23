@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { gotoHydrated } from '../fixtures/hydration.ts'
 import { slideStyles } from '../fixtures/slide-styles.ts'
-import { interceptPageViews, umamiOfBuild } from './umami.ts'
+import { interceptPageViews, umamiOfBuild } from '../fixtures/umami.ts'
 
 // The generated pages of the documentation, on which Nuxt Security writes
 // nothing: they load, search and draw their decks without a console error.
@@ -20,7 +21,7 @@ for (const { path, decks, search, query, dark } of PAGES) {
     page.on('console', message => message.type() === 'error' && errors.push(message.text()))
     page.on('pageerror', error => errors.push(error.message))
     await interceptPageViews(page)
-    await page.goto(path)
+    await gotoHydrated(page, path)
 
     await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(0)
     await expect(page.locator('[integrity]')).toHaveCount(0)

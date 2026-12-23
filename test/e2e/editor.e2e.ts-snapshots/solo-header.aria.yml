@@ -11,6 +11,7 @@
     - /url: /edit/composants
   - button "Save" [disabled]
   - button "Versions"
+  - button "Share"
   - button "Settings"
   - separator
   - button "recette-editeur"

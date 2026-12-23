@@ -6,7 +6,7 @@ Read: [docs/design](../design/README.md), the neighbouring components of `layers
 
 Rules of the studio:
 
-- In a header, the main action is a filled button, the frequent actions are quiet buttons with their label from the `md` width, the rare actions are in a menu, a state is a text with an icon, and the preferences and help links are in the account menu.
+- In a header, the main action is a filled button, the frequent actions are quiet buttons with their label from the width that leaves the title its place (`xl` in the editor), the rare actions are in a menu, a state is a text with an icon, and the preferences and help links are in the account menu.
 - A screen holds the texts of the real service: no caption that repeats the title or the fields, no instruction that a button already says, no text about how the screen was designed.
 - Few borders and nested containers, few animations; no thick line along a single side of a rounded element.
 

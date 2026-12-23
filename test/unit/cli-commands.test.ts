@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { writeDeckArchive } from '@vignettes/archive'
-import { blockChecks, checkDeck, deckArchiveEntries, deckChecks, PROBLEM_CODES, problemCode, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
+import { blockChecks, checkDeck, deckArchiveEntries, deckChecks, MEDIA_SIZES, PROBLEM_CODES, problemCode, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
 import { mediaName } from '@vignettes/core/media'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -20,7 +20,7 @@ import { PUSH_PROBLEM_CODES } from '../../packages/cli/src/push-plan.ts'
 import { readCheckAddresses } from '../../packages/cli/src/remote.ts'
 import { commandHelp, COMMANDS, COMMON_OPTIONS, mainHelp } from '../../packages/cli/src/usage.ts'
 import editor from '../../packages/editor/i18n/locales/en/editor.json' with { type: 'json' }
-import { runCommand } from './helpers/cli-run.ts'
+import { currentTokenAnswer, runCommand } from './helpers/cli-run.ts'
 import { DEMO_CHECK_EXTENSION } from './helpers/demo-check.ts'
 
 const CLI = resolve('packages/cli/src/cli.ts')
@@ -381,7 +381,7 @@ describe('freeze and unfreeze (packages/cli/src/commands/freeze.ts)', () => {
     const fetch: typeof globalThis.fetch = async (input, init = {}) => {
       const { pathname } = new URL(String(input))
       if (pathname === '/api/tokens/current')
-        return Response.json({ login: 'ann', role: 'editor', name: 'CLI', prefix: 'vgt_freeze-', scope: 'write', expiresAt: '2027-01-01T00:00:00.000Z' })
+        return Response.json(currentTokenAnswer())
       calls.push({ route: `${init.method} ${pathname}`, body: JSON.parse(String(init.body)) })
       return answer()
     }
@@ -532,12 +532,15 @@ const EDITOR_SENTENCES: [DeckProblem, string, Record<string, string>][] = [
   [{ ...place, check: 'too-many-brackets', severity: 'error' }, 'tooManyBrackets', { limit: '2,000' }],
   [{ ...place, check: 'too-many-table-cells', severity: 'error' }, 'tooManyTableCells', { limit: '1,000' }],
   ...([['url', 'refusedUrl'], ['binding', 'refusedBinding'], ['http', 'refusedEmbed']] as const).map(([reason, key]) => [{ ...place, check: 'refused', severity: 'error', name: 'src', reason }, key, {}] as [DeckProblem, string, Record<string, string>]),
-  ...([['unknown-attribute', 'layoutUnknownAttribute'], ['invalid-value', 'layoutInvalidValue'], ['missing-source', 'layoutMissingSource'], ['unused', 'layoutUnused'], ['behind-needs-image', 'layoutBehindNeedsImage'], ['unknown-scheme', 'layoutUnknownScheme']] as const).map(([kind, key]) => [{ ...place, check: 'layout', severity: 'warning', kind, attribute: 'size' }, key, { name: 'size' }] as [DeckProblem, string, Record<string, string>]),
+  [{ ...place, check: 'layout', severity: 'warning', kind: 'invalid-value', attribute: 'size' }, 'layoutInvalidValue', { name: 'size', values: MEDIA_SIZES.join(', ') }],
+  [{ ...place, check: 'layout', severity: 'warning', kind: 'invalid-value', attribute: 'screen' }, 'layoutInvalidValue', { name: 'screen', values: 'true, false' }],
+  [{ ...place, check: 'layout', severity: 'warning', kind: 'invalid-value', attribute: 'veil' }, 'layoutInvalidText', { name: 'veil', example: '40%' }],
+  ...([['unknown-attribute', 'layoutUnknownAttribute'], ['missing-source', 'layoutMissingSource'], ['unused', 'layoutUnused'], ['behind-needs-image', 'layoutBehindNeedsImage'], ['unknown-scheme', 'layoutUnknownScheme']] as const).map(([kind, key]) => [{ ...place, check: 'layout', severity: 'warning', kind, attribute: 'size' }, key, { name: 'size' }] as [DeckProblem, string, Record<string, string>]),
 ]
 
 // Keys whose second sentence is a help of the screen of the studio: the command
 // line keeps the first one.
-const STUDIO_HELP_KEYS = ['attributeUnknown', 'layoutUnknownAttribute', 'layoutInvalidValue']
+const STUDIO_HELP_KEYS = ['attributeUnknown', 'layoutUnknownAttribute']
 
 // The editor writes no sentence of its own for these: the earlier forms carry
 // their description in the core, the editor finds the unknown components and

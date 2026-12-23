@@ -173,6 +173,7 @@ describe('the check of a YAML head', () => {
 
   it('reports a head that YAML cannot read, and one left open', () => {
     expect(problems(deck('::Quote', '---', 'author: [Ada', '---', 'Text', '::'))).toContainEqual(['malformed', 'error', 9, 'yaml'])
+    expect(problems(deck('::Quote', '---', 'author', '---', 'Text', '::'))).toContainEqual(['malformed', 'error', 9, 'yaml'])
     // The head takes in the rest of the text, the closing line of the block included.
     expect(problems(deck('::Quote', '---', 'author: Ada', 'Text', '::'))).toEqual([['unclosed', 'error', 7, undefined], ['malformed', 'error', 8, 'yaml']])
   })
