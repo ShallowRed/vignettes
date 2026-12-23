@@ -9,8 +9,9 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
   const alice = { id: 1, login: 'alice', name: 'Alice', avatarUrl: 'https://a.example/1' }
 
   it('creates an id-keyed account once', async () => {
-    await expect(store().upsertOnLogin(alice)).resolves.toEqual({ created: true })
-    await expect(store().upsertOnLogin(alice)).resolves.toEqual({ created: false })
+    await store().upsertOnLogin(alice)
+    await store().upsertOnLogin(alice)
+    await expect(db.rows.select('users')).resolves.toHaveLength(1)
     await expect(store().getAccount(1)).resolves.toEqual({ login: 'alice', sessionVersion: 0 })
   })
 
@@ -28,7 +29,8 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
     // upsertOnLogin must mirror the 0010 backfill: without a per-row providerId
     // the second insert would collide on ('github', '').
     await store().upsertOnLogin({ id: 900_000_001, login: 'dev-owner' })
-    await expect(store().upsertOnLogin({ id: 900_000_002, login: 'dev-editor' })).resolves.toEqual({ created: true })
+    await store().upsertOnLogin({ id: 900_000_002, login: 'dev-editor' })
+    await expect(db.rows.select('users')).resolves.toHaveLength(2)
   })
 
   it('never gives the id of a removed account again', async () => {
@@ -58,9 +60,8 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
 
     it('mints an internal id above existing rows for a new identity', async () => {
       await store().upsertOnLogin({ ...alice, id: 12345 })
-      const { id, created } = await store().upsertOAuthLogin(carol)
+      const { id } = await store().upsertOAuthLogin(carol)
       expect(id).toBeGreaterThan(12345)
-      expect(created).toBe(true)
       const row = await user(id)
       expect(row.provider).toBe('google')
       expect(row.providerId).toBe(SUB)
@@ -69,19 +70,19 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
     it('finds the account back by (provider, providerId)', async () => {
       const first = await store().upsertOAuthLogin(carol)
       const again = await store().upsertOAuthLogin({ ...carol, name: 'C.' })
-      expect(again).toEqual({ id: first.id, created: false, first: false })
+      expect(again).toEqual({ id: first.id, first: false })
       expect((await user(first.id)).name).toBe('C.')
     })
 
     it('tells the first account of the instance', async () => {
-      await expect(store().upsertOAuthLogin(carol)).resolves.toMatchObject({ created: true, first: true })
+      await expect(store().upsertOAuthLogin(carol)).resolves.toMatchObject({ first: true })
       const second = await store().upsertOAuthLogin({ provider: 'github', providerId: '7', login: 'dave' })
-      expect(second).toMatchObject({ created: true, first: false })
+      expect(second).toMatchObject({ first: false })
     })
 
     it('counts an invited account, so a guest signing in first is not the first', async () => {
       await store().invite({ provider: 'google', handle: 'dave@example.com' })
-      await expect(store().upsertOAuthLogin(carol)).resolves.toMatchObject({ created: true, first: false })
+      await expect(store().upsertOAuthLogin(carol)).resolves.toMatchObject({ first: false })
     })
 
     it('keeps github and google identities with the same numeric tail distinct', async () => {
@@ -94,13 +95,13 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
   describe('invite', () => {
     it('pre-provisions a stub, normalized and flagged invited', async () => {
       const account = await store().invite({ provider: 'google', handle: '  Dave@Example.COM ' })
-      expect(account).toMatchObject({ login: 'dave@example.com', invited: true, created: true })
+      expect(account).toMatchObject({ login: 'dave@example.com', invited: true })
     })
 
     it('is idempotent and never resets an existing account', async () => {
       const first = await store().invite({ provider: 'google', handle: 'dave@example.com' })
       const again = await store().invite({ provider: 'google', handle: 'dave@example.com' })
-      expect(again).toMatchObject({ id: first.id, created: false })
+      expect(again.id).toBe(first.id)
     })
 
     it('claim at first verified login: same id, real sub installed', async () => {
@@ -108,7 +109,7 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
       const identity = { provider: 'google' as const, providerId: '999999999999999999999', login: 'dave@example.com', name: 'Dave' }
       const claimed = await store().upsertOAuthLogin(identity, { claimInvited: true })
       // Grants attached to the invited account apply: it IS the same account.
-      expect(claimed).toEqual({ id: stub.id, created: false, first: false })
+      expect(claimed).toEqual({ id: stub.id, first: false })
       const relogin = await store().upsertOAuthLogin(identity)
       expect(relogin.id).toBe(stub.id)
       expect((await user(stub.id)).providerId).toBe(identity.providerId)
@@ -138,7 +139,7 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
     it('inviting a spelling of an already-claimed inbox returns the real account', async () => {
       const real = await store().upsertOAuthLogin({ provider: 'google', providerId: '271828182845904523536', login: 'mariedurand2@gmail.com' })
       const invited = await store().invite({ provider: 'google', handle: 'marie.durand2@gmail.com' })
-      expect(invited).toMatchObject({ id: real.id, invited: false, created: false })
+      expect(invited).toMatchObject({ id: real.id, invited: false })
     })
 
     it('an unverified email cannot inherit the invitation (fail closed)', async () => {

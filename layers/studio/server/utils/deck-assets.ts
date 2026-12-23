@@ -1,17 +1,17 @@
 import type { H3Event } from 'h3'
-import { Buffer } from 'node:buffer'
+import type { Buffer } from 'node:buffer'
 import { readdir, readFile } from 'node:fs/promises'
 import { relative, resolve, sep } from 'node:path'
 import process from 'node:process'
 import { contentTypeOf } from '#shared/storage/content-types'
 import { assetKey } from '#shared/storage/media-refs'
 import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
-import { GetObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3'
+import { ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { deckAssetKey, deckAssetLocalPath } from '@vignettes/core/deck-assets'
 import { decideMediaAccess } from './access'
 import { serverConfig } from './config'
 import { fileUnder, requestPathSegments } from './request-path'
-import { makeS3Client } from './s3-client'
+import { makeS3Client, readObject } from './s3-client'
 
 /**
  * Serve a deck asset of the content directory (`presentations/assets/<prefix>/...`,
@@ -32,32 +32,13 @@ export async function serveDeckAsset(event: H3Event, prefix: string, { gated = f
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
 
   const cfg = serverConfig().frozenS3
-  let body: Buffer
-  let contentType: string | undefined
-  if (isS3BucketConfigured(cfg)) {
-    try {
-      const res = await makeS3Client(cfg).send(
-        new GetObjectCommand({ Bucket: cfg.bucket, Key: deckAssetKey(prefix, ...parts) }),
-      )
-      body = Buffer.from(await res.Body!.transformToByteArray())
-      contentType = res.ContentType
-    }
-    catch (err: unknown) {
-      const status = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode
-      if (status === 404 || (err as { name?: string })?.name === 'NoSuchKey')
-        throw createError({ statusCode: 404, statusMessage: 'Asset not found' })
-      throw err
-    }
-  }
-  else {
-    const file = fileUnder(resolve(process.cwd(), deckAssetLocalPath(serverConfig().contentDir, prefix)), parts)
-    try {
-      body = await readFile(file)
-    }
-    catch {
-      throw createError({ statusCode: 404, statusMessage: 'Asset not found' })
-    }
-  }
+  const folder = resolve(process.cwd(), deckAssetLocalPath(serverConfig().contentDir, prefix))
+  const file = isS3BucketConfigured(cfg)
+    ? await readObject(cfg, deckAssetKey(prefix, ...parts))
+    : await readFile(fileUnder(folder, parts)).then(body => ({ body, contentType: undefined }), () => undefined)
+  if (!file)
+    throw createError({ statusCode: 404, statusMessage: 'Asset not found' })
+  const { body, contentType } = file
 
   setResponseHeader(event, 'Content-Type', contentType || contentTypeOf(parts[parts.length - 1]!))
   setResponseHeader(event, 'Content-Length', body.byteLength)

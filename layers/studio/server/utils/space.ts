@@ -71,14 +71,14 @@ export function assertFirstSpace(): void {
 
 /** The space that has, or has had, this name. */
 async function spaceNamed(name: string): Promise<Space | null> {
-  return isSpaceName(name) ? await useInstanceStores().spaces.byName(name) : null
+  return isSpaceName(name) ? await useInstanceStores().spaces.bySlug(name) : null
 }
 
-/** The space a request reaches, and when its address names it, its current name, its title and the name the address writes. */
+/** The space a request reaches and, when its address names it, its row (`Space`) and the name the address writes. */
 export interface RequestSpace {
   id: number
+  slug: string | null
   name: string | null
-  title: string | null
   written: string | null
 }
 
@@ -92,11 +92,11 @@ export async function spaceOfRequest(event: H3Event): Promise<RequestSpace> {
   await databaseReady()
   const name = deckSpaceName(event) ?? event.context.spaceSlug as string | undefined
   if (name === undefined)
-    return { id: servedSpace(), name: null, title: null, written: null }
+    return { id: servedSpace(), slug: null, name: null, written: null }
   const space = await spaceNamed(name)
   if (!space)
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
-  return { id: space.id, name: space.slug, title: space.name, written: name }
+  return { ...space, written: name }
 }
 
 /** The current name of the first space, where an address without a name leads. */

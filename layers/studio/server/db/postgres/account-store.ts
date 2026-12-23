@@ -34,7 +34,7 @@ export function createAccountStore(db: PostgresDb): AccountStore {
             lastLoginAt: now,
           })
           .where(eq(users.id, existing.id))
-        return { id: existing.id, created: false, first: false }
+        return { id: existing.id, first: false }
       }
       // First login may claim an invited account; `../sqlite/account-store.ts` gives the rules.
       if (opts?.claimInvited) {
@@ -52,7 +52,7 @@ export function createAccountStore(db: PostgresDb): AccountStore {
               lastLoginAt: now,
             })
             .where(eq(users.id, stub.id))
-          return { id: stub.id, created: false, first: false }
+          return { id: stub.id, first: false }
         }
       }
       return db.transaction(async (tx) => {
@@ -66,14 +66,13 @@ export function createAccountStore(db: PostgresDb): AccountStore {
           createdAt: now,
           lastLoginAt: now,
         })
-        return { id: row.id, created: true, first }
+        return { id: row.id, first }
       })
     },
 
     async upsertOnLogin(profile) {
       const now = new Date()
       return db.transaction(async (tx) => {
-        const [existing] = await tx.select({ id: users.id }).from(users).where(eq(users.id, profile.id))
         await tx.insert(users)
           .values({
             id: profile.id,
@@ -101,7 +100,6 @@ export function createAccountStore(db: PostgresDb): AccountStore {
         // new id is above every id given, as with the SQLite AUTOINCREMENT.
         const sequence = sql`pg_get_serial_sequence('users', 'id')`
         await tx.execute(sql`select setval(${sequence}, greatest(${profile.id}, nextval(${sequence})))`)
-        return { created: !existing }
       })
     },
 
@@ -126,7 +124,6 @@ export function createAccountStore(db: PostgresDb): AccountStore {
         avatarUrl: row.avatarUrl,
         lastLoginAt: row.lastLoginAt,
         invited: isInvitedPlaceholder(row.providerId),
-        created: !existing,
       }
     },
 

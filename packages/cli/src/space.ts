@@ -5,14 +5,8 @@ import type { CommandInput } from './usage.ts'
 import { CURRENT_TOKEN } from './api.ts'
 import { CliError } from './messages.ts'
 import { callInstance } from './remote.ts'
+import { spaceKey } from './space-key.ts'
 import { resolveTarget } from './target.ts'
-
-/**
- * The id of the first space of an instance, the one an address without a space
- * reaches: a copy of `FIRST_SPACE` of layers/studio/shared/spaces, which
- * test/unit/cli-spaces.test.ts compares.
- */
-export const FIRST_SPACE = 1
 
 /** The space a command works in, or the whole of an instance whose addresses name no space. */
 export interface OpenSpace {
@@ -30,16 +24,6 @@ export interface OpenSpace {
 /** The address of a space on the studio, as `spacePath` of the studio writes it, without a final slash. */
 export function spaceAddress(origin: string, name: string): string {
   return `${origin}/${encodeURIComponent(name)}`
-}
-
-/**
- * The key of a space in `state.json` and in `folders.json`: the origin of the
- * instance for its first space, which keeps the records of an instance without
- * space addresses, and the id of the space after it for another one, since a
- * space may change its name.
- */
-export function spaceKey(origin: string, id: number = FIRST_SPACE): string {
-  return id === FIRST_SPACE ? origin : `${origin}#${id}`
 }
 
 /** The space a command works in, and the role of the account there; no space on an instance whose addresses name none. */
