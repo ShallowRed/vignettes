@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { createFolder } from './fixtures/folders.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
-import { signInAsOwner } from './fixtures/servers.ts'
+import { SERVERS, signInAs, signInAsOwner } from './fixtures/servers.ts'
 
 // The windows of the catalog: the focus they give back, and what a request
 // that ends late leaves on the screen.
@@ -63,6 +63,40 @@ test('a window opened from a menu, closed with Escape, gives the focus back to t
   await gotoHydrated(page, '/projects/divers')
   await expectFocusBack(page, 'Actions for “Images”', 'Settings…', 'Settings')
   await expectFocusBack(page, 'Actions for “Gel”', 'Archive…', 'Archive the presentation?')
+})
+
+test('a presentation that goes to the trash gives the focus to the one that takes its place', async ({ page }) => {
+  const mark = randomBytes(3).toString('hex')
+  const folder = { slug: `e2e-heir-${mark}`, title: `Heir ${mark}` }
+  await signInAsOwner(page)
+  await gotoHydrated(page, '/')
+  await createFolder(page, folder)
+  const titles = ['First', 'Second', 'Third'].map(title => `${title} ${mark}`)
+  for (const [index, title] of titles.entries()) {
+    const slug = `heir-${index}-${mark}`
+    expect(await page.evaluate(async ([slug, title, project]) => {
+      const send = (url: string, method: string, body: object) => fetch(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      await send('/api/presentations', 'POST', { slug, raw: `---\ntitle: ${title}\n---\n\n# ${title}\n` })
+      return (await send(`/api/admin/decks/${slug}`, 'PATCH', { project })).status
+    }, [slug, title, folder.slug] as const)).toBe(200)
+  }
+
+  await gotoHydrated(page, `/projects/${folder.slug}`)
+  const cards = page.getByRole('button', { name: /^Actions for “(First|Second|Third)/ })
+  await expect(cards).toHaveCount(3)
+  // The order of the folder: the card in the middle leaves its place to the last one, which then leaves it to the first.
+  for (const left of [2, 1]) {
+    const next = (await cards.nth(left === 2 ? 2 : 0).getAttribute('aria-label'))!
+    await cards.nth(1).focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('menuitem', { name: 'Move to trash…' }).focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(cards).toHaveCount(left)
+    await expect(page.getByRole('button', { name: next, exact: true })).toBeFocused()
+  }
 })
 
 test('a folder the server refuses late says so apart from the window of another folder', async ({ page }) => {
@@ -248,9 +282,11 @@ test('a grant added late leaves the choice made for another presentation, and a 
   await expect(account).toContainText(`second-${mark}@`)
 
   await page.route(url => /^\/api\/admin\/decks\/images\/permissions\/\d+$/.test(url.pathname), route => route.fulfill({ status: 503, json: {} }))
-  await settings.getByRole('button', { name: 'Add the grant' }).click()
+  await settings.getByRole('button', { name: 'Add the grant' }).focus()
+  await page.keyboard.press('Enter')
   const message = page.getByRole('region', { name: /notifications/i, includeHidden: true })
   await expect(message.getByText('Images', { exact: true })).toBeVisible()
+  await expect(settings.getByRole('button', { name: 'Add the grant' })).toBeFocused()
 
   await page.keyboard.press('Escape')
   await expect(settings).toHaveCount(0)
@@ -284,6 +320,62 @@ test('an account added late keeps the role chosen for it, and leaves open the wi
   await invite.getByRole('button', { name: 'Cancel' }).click()
   await expect(invite).toHaveCount(0)
   await expect(page.getByRole('combobox', { name: `first-${mark}@example.com` })).toHaveText('Editor')
+})
+
+test('the focus stays in the list of accounts when the tokens of an account are revoked, then the account removed', async ({ page, browser }) => {
+  const login = `tokens-${randomBytes(3).toString('hex')}@example.com`
+  const studio = `http://${SERVERS.first.host}`
+  await signInAsOwner(page)
+  await gotoHydrated(page, '/')
+  const post = (page: Page, path: string, body: object) => page.evaluate(([path, body]) => fetch(path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then(response => response.json()), [path, body] as const)
+  const { id } = await post(page, '/api/admin/users/invite', { provider: 'google', handle: login })
+  const other = await browser.newPage()
+  await signInAs(other, { id, login }, studio)
+  await gotoHydrated(other, `${studio}/tokens`)
+  expect((await post(other, '/api/tokens', { name: 'Focus', scope: 'read', days: 30 })).secret).toBeTruthy()
+  await other.context().close()
+
+  await gotoHydrated(page, '/users')
+  // The list comes back after the window would have closed.
+  await page.route(url => url.pathname === '/api/admin/users', async (route) => {
+    await new Promise(resolve => setTimeout(resolve, 500))
+    await route.continue()
+  })
+  const account = page.getByRole('listitem').filter({ hasText: login })
+  const confirm = async (opener: string, action: string) => {
+    await account.getByRole('button', { name: opener }).focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('dialog').getByRole('button', { name: action }).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  await confirm('Revoke the tokens of', 'Revoke the tokens')
+  await expect(account.getByRole('button', { name: 'Revoke the tokens of' })).toBeDisabled()
+  await expect(account.getByRole('combobox')).toBeFocused()
+  await confirm('Remove', 'Remove')
+  await expect(account).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('listitem').locator(':focus')).toHaveCount(1)
+})
+
+test('an item restored from the trash gives the focus to the one that takes its place', async ({ page }) => {
+  const mark = randomBytes(3).toString('hex')
+  await signInAsOwner(page)
+  await gotoHydrated(page, '/')
+  for (const name of ['first', 'second']) {
+    const slug = `e2e-restore-${name}-${mark}`
+    await createFolder(page, { slug, title: `Restore ${name} ${mark}` })
+    expect(await page.evaluate(slug => fetch(`/api/admin/projects/${slug}`, { method: 'DELETE' }).then(response => response.ok), slug)).toBe(true)
+  }
+  await gotoHydrated(page, '/trash')
+  const first = page.getByRole('listitem').filter({ hasText: `Restore first ${mark}` })
+  await first.getByRole('button', { name: 'Restore', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(first).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('button', { name: 'Restore', exact: true }).and(page.locator(':focus'))).toHaveCount(1)
 })
 
 test('the window of a permanent deletion closes when the list of the trash does not come back', async ({ page }) => {

@@ -271,7 +271,7 @@ watch(notice, async () => {
         :actions="notice.actions"
         close
         orientation="horizontal"
-        :ui="{ wrapper: 'max-md:basis-3/4', title: 'text-highlighted' }"
+        :ui="{ wrapper: 'max-md:basis-3/4' }"
         class="sandbox-presenter__notice rounded-none max-md:flex-wrap"
         @update:open="notice.close()"
       />

@@ -18,6 +18,7 @@
     "./editor-issues": "./src/utils/editor-issues.ts",
     "./editor-symbols": "./src/utils/editor-symbols.ts",
     "./reveal-arrows": "./src/utils/reveal-arrows.ts",
+    "./focus-place": "./src/utils/focus-place.ts",
     "./window-focus": "./src/utils/window-focus.ts",
     "./docs-address": "./src/utils/docs-address.ts"
   },

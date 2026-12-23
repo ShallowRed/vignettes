@@ -56,6 +56,7 @@ const notSent = ref<ImageNotSent[]>([])
 /** The sendings that left an image: a new one shows its alert again, which a screen reader announces. */
 const sendings = ref(0)
 const sending = ref(false)
+useFocusAfterWait(() => sending.value)
 // The slug the server refused as taken, shown on its field until it changes.
 const takenSlug = ref('')
 

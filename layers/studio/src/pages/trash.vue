@@ -14,6 +14,7 @@ const { owner: isOwner } = useAppSession()
 
 // Query + restore/purge mutations (cross-invalidate the catalog on restore).
 const { projects, decks, isEmpty, status, error, refresh, canView, busy, restore, purge } = useTrash()
+useFocusAfterWait(() => busy.value)
 
 const breadcrumb = computed(() => [
   { label: t('common.home'), to: '/' },

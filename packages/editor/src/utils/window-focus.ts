@@ -1,25 +1,20 @@
-/** What held the focus when each window opened, by the content of the window. */
-const openers = new WeakMap<EventTarget, HTMLElement>()
+import type { Place } from './focus-place'
+import { focusPlace, placesOfFocus } from './focus-place'
 
-/** `element`, or the button of the menu that holds it: the menu closes when the window opens. */
-function openerOf(element: Element | null): HTMLElement | null {
-  let opener = element
-  for (let menu = opener?.closest('[role="menu"]'); menu; menu = opener?.closest('[role="menu"]'))
-    opener = document.getElementById(menu.getAttribute('aria-labelledby') ?? '')
-  return opener instanceof HTMLElement && opener !== document.body ? opener : null
-}
+/** Where the focus was when each window opened, by the content of the window. */
+const openers = new WeakMap<EventTarget, Place[]>()
 
 const content = {
+  // The menu that opens a window closes when the window opens.
   onOpenAutoFocus({ target }: Event) {
-    const opener = openerOf(document.activeElement)
-    if (target && opener)
-      openers.set(target, opener)
+    if (target)
+      openers.set(target, placesOfFocus())
   },
   onCloseAutoFocus({ target }: Event) {
     const { activeElement, body } = document
     // The window that closes may have given the focus itself, to the text of the editor for example.
     if (target instanceof Element && (activeElement === body || target.contains(activeElement)))
-      openers.get(target)?.focus()
+      focusPlace(openers.get(target) ?? [])
   },
 }
 
