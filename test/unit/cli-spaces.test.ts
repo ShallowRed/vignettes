@@ -3,6 +3,7 @@ import type { CommandName } from '../../packages/cli/src/usage.ts'
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
 import { spacePath, splitSpacePath } from '#shared/origins/space-address'
 import { writeDeckArchive } from '@vignettes/archive'
 import { deckArchiveEntries } from '@vignettes/core/deck'
@@ -17,6 +18,7 @@ import { spaceAddress } from '../../packages/cli/src/space.ts'
 import { COMMANDS } from '../../packages/cli/src/usage.ts'
 import { ADAPTERS, useAdapter } from './helpers/adapters'
 import { runCommand } from './helpers/cli-run'
+import { fakeKeyring } from './helpers/keyring'
 import { anon, asUser, stubH3Globals } from './helpers/server-db'
 
 // The command line against an instance of two spaces: the token route is the
@@ -177,7 +179,15 @@ describe('the space of a command (packages/cli/src/space.ts)', () => {
       expect(refused.code, name).toBe(EXIT_CODES.permission)
       expect(refused.document, name).toMatchObject({ error: { code: 'unknown-space', message: expect.stringContaining('vignettes whoami') } })
     }
+    // ann has a role in the first space, the one the path leads to.
+    expect((await run('folders', await secretOf('ann'), { space: '..' })).document).toMatchObject({ error: { code: 'unknown-space' } })
     expect(calls.filter(call => call.includes('projects'))).toEqual([])
+  })
+
+  it.each(Object.entries(IN_A_SPACE) as [CommandName, typeof IN_A_SPACE[CommandName] & object][])('stops %s without a request when the machine has no token', async (name, { operands, options }) => {
+    writeFileSync(join(home, 'talk.md'), textOf('mine'))
+    expect((await run(name, '', { space: 'equipe', ...options }, inHome(operands))).document).toMatchObject({ error: { code: 'not-signed-in' } })
+    expect(calls).toEqual([])
   })
 
   it.each([[403, ROUTE_REFUSED], [404, 'Not found']])('refuses --space on an instance whose addresses name no space, which answers %s', async (statusCode, statusMessage) => {
@@ -206,6 +216,14 @@ describe('the space of a command (packages/cli/src/space.ts)', () => {
     expect(text).toMatch(/^Space {5}equipe \(.*\), role editor$/m)
     expect(text).not.toMatch(/^Role/m)
     expect((await run('whoami', await secretOf('nob'), { json: false })).stdout).toContain('Space     none')
+  })
+
+  it('lists them in login too', async () => {
+    const secret = await secretOf('ann')
+    const signedIn = await runCommand('login', { fetch: studio, keyring: fakeKeyring().load, stdin: Readable.from([secret]), options: { 'instance': ORIGIN, 'json': true, 'token-stdin': true }, environment: { configHome: home } })
+    const [result] = JSON.parse(signedIn.stdout).results
+    expect(result).not.toHaveProperty('role')
+    expect(result.spaces.map(({ name }: { name: string }) => name)).toEqual(['atelier', 'equipe'])
   })
 })
 
@@ -257,6 +275,7 @@ describe('the files of this machine for two spaces', () => {
     for (const name of ['atelier', 'equipe'])
       expect((await run('default-folder', token, { space: name }, [`notes-${name}`])).document.results).toEqual([{ folder: `notes-${name}` }])
     expect(JSON.parse(readFileSync(join(home, 'vignettes', 'folders.json'), 'utf8'))).toEqual({ [ORIGIN]: 'notes-atelier', [`${ORIGIN}#${EQUIPE}`]: 'notes-equipe' })
+    expect((await run('folders', token, { space: 'equipe' })).document.results).toEqual([expect.objectContaining({ slug: 'notes-equipe', default: true })])
     writeFileSync(join(home, 'new.md'), textOf('mine'))
     const created = await run('push', token, { 'space': 'equipe', 'dry-run': true }, [join(home, 'new.md')])
     expect(created.document.results[0]).toMatchObject({ action: 'create', folder: 'notes-equipe' })

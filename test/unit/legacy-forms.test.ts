@@ -121,6 +121,8 @@ describe('the conversion of the components of the earlier format', () => {
   it('leaves for the author a block on a slide that writes :layout, or whose content would cut other slides', () => {
     const raw = '## A\n\n:layout{heading="compact"}\n\n::SplitSlide{src="/page"}\n::\n\n## B\n\nText\n\n::FullScreenImage{src="/a.png"}\n## C\n::\n'
     expect(legacyMentions(raw).map(({ form, changes }) => [form, changes])).toEqual([['SplitSlide', []], ['FullScreenImage', []]])
+    const heading = '---\nparser: heading\n---\n\n### A\n\n::SplitSlide{src="/a.png" type="image"}\n## B\n::\n'
+    expect(legacyMentions(heading).filter(({ form }) => form === 'SplitSlide').map(({ changes }) => changes)).toEqual([[]])
   })
 })
 

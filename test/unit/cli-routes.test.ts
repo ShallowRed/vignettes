@@ -16,7 +16,7 @@ import { CREATE_DECK, CREATE_FOLDER, CURRENT_TOKEN, DECK_DRAFT, DeckMetaAnswerSc
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
 import { TOKEN_REQUEST_LIMIT, TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
 import { createStorage } from '../../packages/cli/src/storage.ts'
-import { runCommand } from './helpers/cli-run'
+import { currentTokenAnswer, runCommand } from './helpers/cli-run'
 import { fakeKeyring } from './helpers/keyring'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
 
@@ -388,10 +388,9 @@ describe('the answers of an instance (packages/cli/src/remote.ts)', () => {
 })
 
 describe('the texts pull reads (packages/cli/src/commands/pull.ts)', () => {
-  const account = { login: 'ann', role: 'editor', name: 'CLI', prefix: 'vgt_witness-', scope: 'read', expiresAt: '2027-01-01T00:00:00.000Z' }
   const markdown = (text: string, type = 'text/markdown; charset=utf-8'): typeof fetch => async (input, init) => {
     const { url } = record(input, init)
-    return url.pathname === '/api/tokens/current' ? Response.json(account) : new Response(text, { headers: { 'content-type': type } })
+    return url.pathname === '/api/tokens/current' ? Response.json(currentTokenAnswer({ scope: 'read' })) : new Response(text, { headers: { 'content-type': type } })
   }
 
   it('writes nothing of a text that holds the secret, or of an answer that is not markdown', async () => {
@@ -413,7 +412,7 @@ describe('list against an instance (packages/cli/src/commands/list.ts)', () => {
       const { pathname } = new URL(String(input))
       calls.push(`${init.method ?? 'GET'} ${pathname}`)
       return pathname === '/api/tokens/current'
-        ? Response.json({ login: 'ann', role: 'editor', name: 'CLI', prefix: 'vgt_list-', scope: 'read', expiresAt: '2027-01-01T00:00:00.000Z' })
+        ? Response.json(currentTokenAnswer({ scope: 'read' }))
         : Response.json(body, { status })
     }
     return { fetch, calls }
@@ -453,7 +452,6 @@ describe('list against an instance (packages/cli/src/commands/list.ts)', () => {
 
 describe('folders, create-folder and default-folder against an instance (packages/cli/src/commands)', () => {
   const SECRET = 'vgt_folders-secret-of-the-route-tests'
-  const account = (scope: string, role = 'editor') => ({ login: 'ann', role, name: 'CLI', prefix: 'vgt_folders-', scope, expiresAt: '2027-01-01T00:00:00.000Z' })
   /** An instance that answers each route by its `METHOD path`, and 404 elsewhere. */
   const routes = (answers: Record<string, () => Response>) => {
     const calls: string[] = []
@@ -470,7 +468,7 @@ describe('folders, create-folder and default-folder against an instance (package
 
   it('lists the folders in the order of the answer, with the grant, the right to create a deck and the default folder', async () => {
     await createStorage({ configHome: home }).setDefaultFolder(ORIGIN, 'cli')
-    const token = { 'GET /api/tokens/current': () => Response.json(account('read')) }
+    const token = { 'GET /api/tokens/current': () => Response.json(currentTokenAnswer({ scope: 'read' })) }
     const { fetch, calls } = routes({ ...token, 'GET /api/projects': () => Response.json([
       { slug: 'cli', title: 'Command line', myGrant: 'editor', canCreateDeck: true },
       { slug: 'cli/drafts', parent: 'cli', title: 'Drafts', myGrant: 'editor', canCreateDeck: true },
@@ -525,7 +523,7 @@ describe('folders, create-folder and default-folder against an instance (package
   it('names the refusal of a subfolder by an instance without subfolders, and leaves the 400 of a top-level folder to instance-error', async () => {
     // The body schema of an instance before subfolders is strict and refuses `parent`.
     const earlier = routes({
-      'GET /api/tokens/current': () => Response.json(account('write')),
+      'GET /api/tokens/current': () => Response.json(currentTokenAnswer()),
       'POST /api/admin/projects': () => Response.json({ statusCode: 400, statusMessage: 'Body must be { title, color?, icon? , slug? }' }, { status: 400 }),
     }).fetch
     const sub = await run('create-folder', earlier, { operands: ['vrac/drafts'] })
@@ -545,7 +543,7 @@ describe('folders, create-folder and default-folder against an instance (package
       }
     }
     expect(silent.calls).toEqual([])
-    const { fetch, calls: sent } = routes({ 'GET /api/tokens/current': () => Response.json(account('read')) })
+    const { fetch, calls: sent } = routes({ 'GET /api/tokens/current': () => Response.json(currentTokenAnswer({ scope: 'read' })) })
     const read = await run('create-folder', fetch, { operands: ['vrac'] })
     expect(read.code).toBe(EXIT_CODES.permission)
     expect(JSON.parse(read.stdout)).toMatchObject({ error: { code: 'folder-read-scope' } })
@@ -557,7 +555,7 @@ describe('folders, create-folder and default-folder against an instance (package
     const viewer = await run('create-folder', studio, { operands: ['vrac'], token: await createdSecret('write', [2, 'vic']) })
     expect(viewer.code).toBe(EXIT_CODES.permission)
     expect(JSON.parse(viewer.stdout)).toMatchObject({ error: { code: 'token-forbidden' } })
-    const answering = (answer: () => Response) => routes({ 'GET /api/tokens/current': () => Response.json(account('write')), 'POST /api/admin/projects': answer }).fetch
+    const answering = (answer: () => Response) => routes({ 'GET /api/tokens/current': () => Response.json(currentTokenAnswer()), 'POST /api/admin/projects': answer }).fetch
     const earlier = await run('create-folder', answering(() => Response.json({ statusCode: 403, statusMessage: ROUTE_REFUSED }, { status: 403 })), { operands: ['vrac'] })
     expect(earlier.code).toBe(EXIT_CODES.permission)
     expect(JSON.parse(earlier.stdout)).toMatchObject({ error: { code: 'route-refused' } })
@@ -569,7 +567,7 @@ describe('folders, create-folder and default-folder against an instance (package
   it('sets as default a folder the instance lists where the account may create a deck, for its origin alone', async () => {
     await createStorage({ configHome: home }).setDefaultFolder('https://other.example.test', 'notes')
     const { fetch, calls: sent } = routes({
-      'GET /api/tokens/current': () => Response.json(account('read', 'viewer')),
+      'GET /api/tokens/current': () => Response.json(currentTokenAnswer({ scope: 'read', role: 'viewer' })),
       'GET /api/projects': () => Response.json([{ slug: 'cli', myGrant: 'editor' }, { slug: 'cli/drafts', parent: 'cli', canCreateDeck: true }, { slug: 'notes', myGrant: 'viewer' }, { slug: 'shut', myGrant: 'editor', canCreateDeck: false }]),
     })
     const sub = await run('default-folder', fetch, { operands: ['cli/drafts'] })
@@ -593,7 +591,7 @@ describe('folders, create-folder and default-folder against an instance (package
 
   it('shows and removes the default folder after the read of the token alone', async () => {
     await createStorage({ configHome: home }).setDefaultFolder(ORIGIN, 'vrac')
-    const { fetch, calls: sent } = routes({ 'GET /api/tokens/current': () => Response.json(account('read')) })
+    const { fetch, calls: sent } = routes({ 'GET /api/tokens/current': () => Response.json(currentTokenAnswer({ scope: 'read' })) })
     const shown = await run('default-folder', fetch)
     expect(shown.code).toBe(EXIT_CODES.success)
     expect(JSON.parse(shown.stdout)).toMatchObject({ instance: ORIGIN, results: [{ folder: 'vrac' }] })

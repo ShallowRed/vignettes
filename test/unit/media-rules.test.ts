@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { sha256Hex, textBase, textDigest } from '@vignettes/core/digest'
-import { acceptedImageType, IMAGE_EXTENSIONS, IMAGE_FORMAT_NAMES, IMAGE_MIME_TYPES, imageExtFor, MAX_MEDIA_BYTES, MAX_MEDIA_MEGABYTES, mediaName, mediaNamesIn } from '@vignettes/core/media'
+import { acceptedImageType, IMAGE_EXTENSIONS, IMAGE_FORMAT_NAMES, IMAGE_MIME_TYPES, imageExtFor, isImageNamed, MAX_MEDIA_BYTES, MAX_MEDIA_MEGABYTES, mediaName, mediaNamesIn } from '@vignettes/core/media'
 import { describe, expect, it } from 'vitest'
 
 const bytes = (...parts: (string | number[])[]) => Buffer.from(parts.flatMap(part => typeof part === 'string' ? [...Buffer.from(part)] : part))
@@ -51,6 +51,12 @@ describe('the rules of an uploaded image', () => {
     const hash = createHash('sha256').update(data).digest('hex').slice(0, 32)
     expect(await mediaName(data, 'image/png')).toBe(`${hash}.png`)
     expect(await mediaName(data, 'image/jpeg')).toBe(`${hash}.jpg`)
+  })
+
+  it.each(IMAGE_MIME_TYPES)('recognizes an image of the type %s by its name', async (type) => {
+    const name = await mediaName(SAMPLES[type]!, type)
+    expect(await isImageNamed(SAMPLES[type]!, name)).toBe(true)
+    expect(await isImageNamed(bytes('other'), name)).toBe(false)
   })
 })
 

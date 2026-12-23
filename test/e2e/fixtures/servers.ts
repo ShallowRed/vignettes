@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { CliCase, SeededToken } from './cli-cases.ts'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { sealSession } from 'h3'
@@ -60,9 +60,31 @@ export async function signInAsEditor(page: Page) {
   expect(answered).toBe('opaqueredirect')
 }
 
+/**
+ * Creates a deck in the studio of the second server as the persona `editor`, and
+ * gives its slug: `name` and a mark, as a server kept between two runs, or a
+ * retry, holds the decks of the earlier run.
+ */
+export async function createDeck(page: Page, name: string, raw: string): Promise<string> {
+  await signInAsEditor(page)
+  const slug = `${name}-${randomBytes(3).toString('hex')}`
+  const created = await page.evaluate(deck => fetch('/api/presentations', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(deck),
+  }).then(response => response.status), { slug, raw })
+  expect(created).toBe(201)
+  return slug
+}
+
 /** Opens the edit page at `path` of the studio of the second server as the persona `editor`, once its editor has loaded. */
 export async function openEditor(page: Page, path: string) {
   await signInAsEditor(page)
+  await gotoEditor(page, path)
+}
+
+/** Opens the edit page at `path` of the studio of the second server in the session of the page, once its editor has loaded. */
+export async function gotoEditor(page: Page, path: string) {
   await page.goto(`${STUDIO}${path}`)
   await expect(page.getByText('Loading the editor…')).toHaveCount(0)
 }

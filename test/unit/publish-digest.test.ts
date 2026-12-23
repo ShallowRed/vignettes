@@ -152,6 +152,15 @@ describe('the published version a publication expects (expectedPublished)', () =
     expect(await useDbContent().publishedVersion('deck')).toBe(version)
   })
 
+  it('refuses a deck sent to the trash while the server reads its text', async () => {
+    readInProcess(async (request) => {
+      await testRows().update('decks', { deletedAt: new Date() }, { slug: 'deck' })
+      return answerTo(request)
+    })
+    await expect(publish()).rejects.toMatchObject({ statusCode: 404 })
+    expect(await testRows().select('deckVersions', { deckSlug: 'deck' })).toEqual([])
+  })
+
   it('refuses a value of another form (400) without publishing', async () => {
     for (const malformed of [42, '', (await textDigest(RAW)).toUpperCase()])
       await expect(publish({ expectedPublished: malformed })).rejects.toMatchObject({ statusCode: 400, statusMessage: 'expectedPublished must be null or the SHA-256 of the published text, in lowercase hexadecimal' })

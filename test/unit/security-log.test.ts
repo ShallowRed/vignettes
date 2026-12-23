@@ -31,6 +31,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
 })
 
 const boss = (over: Record<string, unknown> = {}) => asUser(1, 'boss', { ip: '203.0.113.7', ...over })
@@ -45,6 +46,12 @@ describe('the security log', () => {
       '[security] account-removal account=2 by boss from 203.0.113.7',
       '[security] logout account=1 by boss from 203.0.113.7',
     ])
+  })
+
+  it('writes a line for a member who leaves a space, on an instance with the space addresses', async () => {
+    vi.stubEnv('NUXT_SPACE_ADDRESSES', '1')
+    await removeUser(boss({ params: { id: '2' } }))
+    expect(lines).toEqual(['[security] membership-removal account=2 by boss from 203.0.113.7'])
   })
 
   it('writes a line for a grant given and taken back, on a deck and on a folder', async () => {

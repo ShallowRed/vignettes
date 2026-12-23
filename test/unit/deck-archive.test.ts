@@ -120,7 +120,7 @@ describe('the refusals of the reading of an archive (readDeckArchive)', () => {
 
   it('refuses a name that leaves the root, before reading its content', async () => {
     for (const name of ['../x.md', '/x.md', 'media\\x.png', 'media/../a.md'])
-      expect(await readDeckArchive(handZip([{ name, data: 'x' }, deck, description]))).toEqual({ problem: 'unsafe-name', name })
+      expect(await readDeckArchive(handZip([{ name, data: new Uint8Array(20 * 1024 * 1024), deflate: true }, deck, description]))).toEqual({ problem: 'unsafe-name', name })
   })
 
   it('refuses two entries of the same name, an unknown entry and a second deck', async () => {

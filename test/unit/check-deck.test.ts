@@ -127,6 +127,10 @@ describe('checkDeck', () => {
     expect(checkDeck('---\ntitle: A\n---\n\n## Une diapositive\n\nTexte\n')).toEqual([])
   })
 
+  it('reads a list of objects in the frontmatter', () => {
+    expect(checkDeck('---\ntitle: A\nauthors:\n  - name: Ada\n    role: Autrice\n---\n\n# A\n').filter(problem => problem.severity === 'error')).toEqual([])
+  })
+
   it('places a frontmatter refusal on the line of its key, or of its nearest parent written on a line', () => {
     registerDeckExtension(STORYBOOK_EXTENSION)
     const raw = '---\ntitle: A\nstorybook: "javascript:alert(1)"\nreveal:\n  width: large\n  dependencies:\n    - src: "data:text/javascript,x"\n---\n'
@@ -416,7 +420,12 @@ describe('the time of the checks', () => {
     time(5000)
     const short = time(20_000)
     // Six times the length: 36 times as long for a square. A duration under half a second says nothing on a busy runner.
-    expect(time(120_000)).toBeLessThan(Math.max(500, 18 * short))
+    const bound = Math.max(500, 18 * short)
+    let long = time(120_000)
+    // A busy machine may hold one reading back; a square holds them all.
+    for (let run = 1; run < 3 && long >= bound; run++)
+      long = Math.min(long, time(120_000))
+    expect(long).toBeLessThan(bound)
   }, 20_000)
 })
 

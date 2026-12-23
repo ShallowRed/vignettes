@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { dragFile, recordDrags } from './fixtures/file-drag.ts'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
-import { DECKS, openEditor, signInAsEditor, STUDIO } from './fixtures/servers.ts'
+import { createDeck, DECKS, gotoEditor, openEditor, signInAsEditor, STUDIO } from './fixtures/servers.ts'
 
 // The plugin `missing-messages.client.ts` of the editor writes each key a locale
 // lacks once the page carries its flag; a key of the messages of the editor fails the test.
@@ -259,6 +259,13 @@ test('a text typed in the shared draft comes back after a reload', async ({ page
   await expect(line).toHaveText(text)
 })
 
+/** Saves with ⌘S and waits for the answer of the server: the button is disabled while the request runs too. */
+async function saveWithKeyboard(page: Page) {
+  const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/api/presentations/'))
+  await page.keyboard.press('ControlOrMeta+s')
+  expect((await saved).ok()).toBe(true)
+}
+
 test('in solo, ⌘S saves the text, which the reload shows', async ({ page }) => {
   await openEditor(page, '/edit/ecrans?solo')
   const { line, text } = await titleLine(page)
@@ -268,14 +275,14 @@ test('in solo, ⌘S saves the text, which the reload shows', async ({ page }) =>
   await page.keyboard.press('End')
   await page.keyboard.type(mark)
   await expect(save).toBeEnabled()
-  await page.keyboard.press('ControlOrMeta+s')
+  await saveWithKeyboard(page)
   await expect(save).toBeDisabled()
 
   await page.reload()
   await expect(line).toHaveText(`${text}${mark}`)
 
   await eraseAtEnd(page, line, mark.length)
-  await page.keyboard.press('ControlOrMeta+s')
+  await saveWithKeyboard(page)
   await expect(save).toBeDisabled()
   await page.reload()
   await expect(line).toHaveText(text)
@@ -283,11 +290,8 @@ test('in solo, ⌘S saves the text, which the reload shows', async ({ page }) =>
 
 /** Opens in solo a deck that no one published. */
 async function openNewDeck(page: Page, raw = '---\ntitle: Solo\n---\n\n# Solo\n'): Promise<string> {
-  await signInAsEditor(page)
-  const slug = `solo-${randomBytes(3).toString('hex')}`
-  await page.evaluate(([slug, raw]) => fetch('/api/presentations', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, raw }) }), [slug, raw])
-  await page.goto(`${STUDIO}/edit/${slug}?solo`)
-  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+  const slug = await createDeck(page, 'solo', raw)
+  await gotoEditor(page, `/edit/${slug}?solo`)
   return slug
 }
 
@@ -353,6 +357,19 @@ test('in solo, a publication whose save is refused speaks of the draft', async (
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByText('Someone saved this draft in the meantime').first()).toBeVisible()
 })
+
+for (const [reason, statusCode, message] of [
+  ['another person published the deck', 409, 'Someone else published this presentation in the meantime. Read the online version, then publish again.'],
+  ['the person publishes too much at once', 429, 'The server is already reading several of your presentations. Try again in a few minutes.'],
+  ['the server reads other decks', 503, 'The server is busy reading other presentations. Try again in a moment.'],
+] as const) {
+  test(`a publication refused because ${reason} says so`, async ({ page }) => {
+    const slug = await openNewDeck(page)
+    await page.route(`**/api/presentations/${slug}/publish`, route => route.fulfill({ status: statusCode, json: { statusCode } }))
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(page.getByLabel(/^Notifications/).getByText(message)).toBeVisible()
+  })
+}
 
 for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
   test(`in the ${mode} mode, Mod-z undoes the last keystroke`, async ({ page }) => {
