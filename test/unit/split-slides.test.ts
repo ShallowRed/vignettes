@@ -103,6 +103,17 @@ describe('splitSlides, heading decks', () => {
       expect(splitSlides(raw, parser).map(slide => slide.text.trim())).toEqual([`## Un\n\n<!--\n${hidden}\n-->`, ...(parser === 'heading' ? ['---', '## Deux'] : ['## Deux'])])
   })
 
+  it.each([
+    ['of the same length', '::Fragments', '::Image{src="/x.png"}\n::', '::'],
+    ['written as code', '::Fragments', '```md\n::\n```', '::'],
+  ])('keeps a block open past the end of a block %s in its comment', (_, block, hidden, close) => {
+    expect(splitSlides(`## Un\n\n${block}\n- a\n\n<!--\n${hidden}\n-->\n\n### Suite\n\n- b\n${close}\n\n## Deux\n`, 'heading')).toHaveLength(2)
+  })
+
+  it('cuts the slides that follow an unindented line under the comment of a list item', () => {
+    expect(splitSlides('## Un\n\n- a\n\n  <!-- note\n\n---\n\nb\n\n---\n\nc\n  -->\n', 'separator')).toHaveLength(3)
+  })
+
   it.each(['<!-- b -->', '```mermaid\nA --> B\n```'])('keeps the slides that follow a comment without its end, before %j', (text) => {
     expect(splitSlides(`## Un\n\n<!-- a\n\n## Deux\n\n${text}\n\n## Trois\n`, 'heading')).toHaveLength(3)
   })

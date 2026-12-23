@@ -19,8 +19,9 @@ const ENCODED_RE = /[&\\]/
 
 /**
  * Whether an HTML comment may stay open after the line, from its state before
- * it. The walk opens no block in a comment that starts its line. One that opens
- * after text, or in a list item, may hide the blocks that follow it or not.
+ * it. Outside the blocks, the walk opens no block in a comment that starts its
+ * line. One that opens after text, or in a list item, may hide the blocks that
+ * follow it or not.
  */
 function commentAfter(text: string, comment: boolean): boolean {
   const opening = text.lastIndexOf('<!--')

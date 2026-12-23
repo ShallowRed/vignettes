@@ -264,13 +264,11 @@ function outsideComments(problems: DeckProblem[], comments: readonly CommentRang
 /**
  * The problems found in the text of a deck alone, those of the block checks of
  * the extensions included, in the order of the text. An HTML comment holds none,
- * except a text too slow to read.
+ * except a text too slow to read, and hides none of the frontmatter.
  */
 export function checkDeck(raw: string): DeckProblem[] {
   const unknown = writtenComponentNames(raw).filter(name => !deckComponentNamed(name))
   const written: DeckProblem[] = [
-    ...frontmatterProblems(raw).map(problem => ({ ...problem, check: 'frontmatter' as const, severity: TEXT_SEVERITIES.frontmatter })),
-    ...unknownThemes(raw).map(theme => ({ ...theme, check: 'unknown-theme' as const, severity: TEXT_SEVERITIES['unknown-theme'] })),
     ...iconsOutsideTheme(raw).map(icon => ({ ...icon, check: 'icon-outside-theme' as const, severity: TEXT_SEVERITIES['icon-outside-theme'] })),
     ...malformedAttributeMentions(raw).map(mention => ({ ...mention, check: 'malformed' as const, severity: TEXT_SEVERITIES.malformed })),
     ...componentAttributeIssues(raw).map(issue => ({ ...issue, check: 'component-attribute' as const, severity: TEXT_SEVERITIES['component-attribute'] })),
@@ -282,6 +280,8 @@ export function checkDeck(raw: string): DeckProblem[] {
     ...componentMentions(raw, unknown).map(mention => ({ ...mention, check: 'unknown-component' as const, severity: TEXT_SEVERITIES['unknown-component'] })),
   ]
   const problems = [
+    ...frontmatterProblems(raw).map(problem => ({ ...problem, check: 'frontmatter' as const, severity: TEXT_SEVERITIES.frontmatter })),
+    ...unknownThemes(raw).map(theme => ({ ...theme, check: 'unknown-theme' as const, severity: TEXT_SEVERITIES['unknown-theme'] })),
     ...outsideComments(written, commentRanges(raw)),
     ...slowParagraphs(raw).map(place => ({ ...place, check: 'too-many-brackets' as const, severity: TEXT_SEVERITIES['too-many-brackets'] })),
     ...longTables(raw).map(place => ({ ...place, check: 'too-many-table-cells' as const, severity: TEXT_SEVERITIES['too-many-table-cells'] })),

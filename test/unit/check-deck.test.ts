@@ -28,6 +28,7 @@ describe('checkDeck on an HTML comment', () => {
     ['a comment after text', `Texte <!-- ${LINK} --> suite`],
     ['the line that ends a comment', `<!-- a --> ${LINK}`],
     ['a comment in a block', `::Quote\n<!--\n\n${LINK}\n-->\n::`],
+    ['the YAML head of a block of this comment', '::Quote\n<!--\n::Quote\n---\nhref: "javascript:alert(1)"\n---\n::\n-->\n::'],
   ])('finds no problem in %s', (_, raw) => {
     expect(codes(raw)).toEqual([])
   })
@@ -42,6 +43,10 @@ describe('checkDeck on an HTML comment', () => {
     ['after an opening in inline code', `\`<!--\` ${LINK} -->`, 1],
   ])('finds a refused link %s', (_, raw, line) => {
     expect(codes(raw)).toEqual([[PROBLEM_CODES.refused, line]])
+  })
+
+  it('finds the missing frontmatter of a deck that starts with a comment', () => {
+    expect(checkDeck('<!-- relu -->\n---\ntitle: A\n---\n\n## Un\n').map(problem => [problem.check, problem.line, problem.severity])).toEqual([['frontmatter', 1, 'error']])
   })
 })
 

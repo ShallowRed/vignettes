@@ -86,7 +86,8 @@ interface WalkedLine {
   yaml?: true
   /**
    * The line belongs to an HTML comment that starts its line and has an end. No
-   * fence, heading or opening line of a block is read there.
+   * heading is read there and, outside the blocks, no fence or opening line of a
+   * block.
    */
   comment?: true
   /** The blocks still open once the line is read, until the walk reads the next line. */
@@ -121,7 +122,8 @@ function indentedFence(lines: readonly string[], index: number): { ticks: string
   return { ticks, column, end, closed: false }
 }
 
-const COMMENT_BLOCK_RE = /^ {0,3}<!--/
+// A comment further than its margin may belong to a list item, whose end it follows: it is read as text.
+const COMMENT_BLOCK_RE = /^<!--/
 // Markdown also closes a comment at `<!-->`.
 const COMMENT_OPEN_LENGTH = 2
 
@@ -145,7 +147,11 @@ function commentEnd(lines: readonly string[], index: number): number | undefined
   return undefined
 }
 
-/** Reads the lines from `from` on, following fenced code, the MDC blocks and the HTML comments. */
+/**
+ * Reads the lines from `from` on, following fenced code, the MDC blocks and the
+ * HTML comments. The page looks for the end of a block before it reads the
+ * comments inside, so the code and the blocks of these comments count.
+ */
 export function* walk(lines: string[], from: number): Generator<WalkedLine> {
   const open: OpenBlock[] = []
   // The open blocks, by their number of colons.
@@ -163,29 +169,30 @@ export function* walk(lines: string[], from: number): Generator<WalkedLine> {
   let comment: { end: number, multiline: boolean, depth: number } | undefined
   for (let index = from; index < lines.length; index++) {
     const text = lines[index]!.replace(/\r$/, '')
+    // The line that closes a block around the comment ends the comment too.
+    if (comment && (index > comment.end || open.length < comment.depth))
+      comment = undefined
     if (head !== undefined || (opened !== undefined && isYamlHeadEdge(text, opened))) {
       if (head === undefined)
         head = opened
       else if (isYamlHeadEdge(text, head))
         head = undefined
       opened = undefined
-      yield { index, text, code: false, nested: true, yaml: true, open }
+      yield { index, text, code: false, nested: true, yaml: true, ...(comment && { comment: true }), open }
       continue
     }
     opened = undefined
     const column = open.at(-1)?.column ?? 0
     const content = fromColumn(text, fence ? fenceColumn : column)
-    // The line that closes a block around the comment ends the comment too.
-    if (comment && (index > comment.end || open.length < comment.depth))
-      comment = undefined
     if (!comment && !fence && COMMENT_BLOCK_RE.test(content)) {
       const end = commentEnd(lines, index)
       comment = end === undefined ? undefined : { end, multiline: end > index, depth: open.length }
     }
-    let fenceOpen = fence || comment ? undefined : FENCE_RE.exec(content)?.[1]
+    const hidden = comment?.depth === 0
+    let fenceOpen = fence || hidden ? undefined : FENCE_RE.exec(content)?.[1]
     if (fenceOpen)
       fenceColumn = column
-    const indented = fence || fenceOpen || comment || index < searched ? undefined : indentedFence(lines, index)
+    const indented = fence || fenceOpen || hidden || index < searched ? undefined : indentedFence(lines, index)
     if (indented?.closed) {
       fenceOpen = indented.ticks
       fenceColumn = indented.column
@@ -194,7 +201,7 @@ export function* walk(lines: string[], from: number): Generator<WalkedLine> {
       searched = indented.end
     }
     const close = fence || fenceOpen ? undefined : BLOCK_CLOSE_RE.exec(text)
-    const name = fence || fenceOpen || close || comment ? undefined : BLOCK_OPEN_RE.exec(text)
+    const name = fence || fenceOpen || close || hidden ? undefined : BLOCK_OPEN_RE.exec(text)
     const code = Boolean(fence || fenceOpen)
     const nested = code || Boolean(name) || open.length > 0 || Boolean(comment?.multiline)
     let edge: WalkedLine['fence']
