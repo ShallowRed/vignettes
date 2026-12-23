@@ -14,7 +14,7 @@ describe('access policy — golden', () => {
     for (const role of ROLES) {
       for (const status of PUBLICATION_STATUSES) {
         for (const action of ACTIONS) {
-          const d = decideAccess({ role, status, action, hasPassword: false, passwordGranted: false })
+          const d = decideAccess({ role, status, action, hasPassword: false, passwordGranted: false, asksToSignIn: role === 'anonymous' })
           table[`${role} | ${status} | ${action}`]
             = d.outcome === 'deny' ? `deny:${d.reason}` : d.outcome
         }

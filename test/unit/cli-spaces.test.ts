@@ -4,7 +4,6 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spacePath, splitSpacePath } from '#shared/origins/space-address'
-import { FIRST_SPACE } from '#shared/spaces'
 import { writeDeckArchive } from '@vignettes/archive'
 import { deckArchiveEntries } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
@@ -14,7 +13,7 @@ import { currentSpace } from '../../layers/studio/server/utils/space'
 import { ROUTE_REFUSED } from '../../packages/cli/src/api.ts'
 import { STATE_FILE } from '../../packages/cli/src/files.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
-import { FIRST_SPACE as CLI_FIRST_SPACE, spaceAddress } from '../../packages/cli/src/space.ts'
+import { spaceAddress } from '../../packages/cli/src/space.ts'
 import { COMMANDS } from '../../packages/cli/src/usage.ts'
 import { ADAPTERS, useAdapter } from './helpers/adapters'
 import { runCommand } from './helpers/cli-run'
@@ -133,8 +132,7 @@ const IN_A_SPACE: Partial<Record<CommandName, { operands?: string[], options?: R
 const inHome = (operands: string[] = []) => operands.map(operand => operand.endsWith('.md') ? join(home, operand) : operand)
 
 describe('the space of a command (packages/cli/src/space.ts)', () => {
-  it('copies the id of the first space and the address of a space from the studio', () => {
-    expect(CLI_FIRST_SPACE).toBe(FIRST_SPACE)
+  it('copies the address of a space from the studio', () => {
     expect(`${spaceAddress(ORIGIN, 'equipe')}/api/projects`).toBe(`${ORIGIN}${spacePath('equipe', '/api/projects')}`)
   })
 

@@ -17,6 +17,6 @@ export default defineEventHandler(async (event) => {
   if (!parsed.success)
     throw createError({ statusCode: 400, statusMessage: 'A provider and a valid handle are required' })
 
-  const { created: _created, ...account } = await useAccountStore().invite(parsed.data)
+  const account = await useAccountStore().invite(parsed.data)
   return { ...account, role: await joinCurrentSpace(account, 'viewer') }
 })

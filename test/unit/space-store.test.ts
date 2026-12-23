@@ -11,8 +11,8 @@ describe.each(ADAPTERS)('space store ($name)', (adapter) => {
   const names = async () => (await db.rows.select('spaceNames')).map(row => [row.name, row.spaceId]).toSorted()
 
   it('finds a space by the name the migration gave it', async () => {
-    await expect(store().byName('default')).resolves.toEqual(first('default'))
-    await expect(store().byName('nobody')).resolves.toBeNull()
+    await expect(store().bySlug('default')).resolves.toEqual(first('default'))
+    await expect(store().bySlug('nobody')).resolves.toBeNull()
   })
 
   it('finds a renamed space by each name it has had, and gives its current one', async () => {
@@ -20,7 +20,7 @@ describe.each(ADAPTERS)('space store ($name)', (adapter) => {
     await store().rename(1, 'studio-lilas')
 
     for (const name of ['default', 'atelier', 'studio-lilas'])
-      await expect(store().byName(name)).resolves.toEqual(first('studio-lilas'))
+      await expect(store().bySlug(name)).resolves.toEqual(first('studio-lilas'))
     await expect(store().list()).resolves.toEqual([first('studio-lilas')])
   })
 
@@ -38,7 +38,7 @@ describe.each(ADAPTERS)('space store ($name)', (adapter) => {
     await store().rename(1, 'studio-lilas')
     await store().rename(1, 'atelier')
 
-    await expect(store().byName('studio-lilas')).resolves.toEqual(first('atelier'))
+    await expect(store().bySlug('studio-lilas')).resolves.toEqual(first('atelier'))
     await expect(names()).resolves.toEqual([['atelier', 1], ['default', 1], ['studio-lilas', 1]])
   })
 
@@ -58,7 +58,7 @@ describe('the names of several spaces (pglite)', () => {
   it('records the name of a new space', async () => {
     const atelier = await store().create({ slug: 'atelier', name: 'Atelier' })
     expect(atelier).toEqual({ id: 2, slug: 'atelier', name: 'Atelier' })
-    await expect(store().byName('atelier')).resolves.toEqual(atelier)
+    await expect(store().bySlug('atelier')).resolves.toEqual(atelier)
   })
 
   it('never gives a name of a space, current or earlier, to another', async () => {

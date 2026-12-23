@@ -4,7 +4,7 @@ import type { ExitCode } from './output.ts'
 import { ACCESS_KEYS, creationDraft, deckImageSources, splitFrontmatter } from '@vignettes/core/deck'
 import { CliError } from './messages.ts'
 import { EXIT_CODES } from './output.ts'
-import { spaceKey } from './space.ts'
+import { spaceKey } from './space-key.ts'
 
 // The plan of `push` for a deck: the class of the remote state, the action it
 // leads to, the writes it sends, and the outcome of each answer of a route of

@@ -100,7 +100,7 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     await spaces.create({ slug: 'atelier', name: 'Atelier' })
 
     await expect(copySqliteToPostgres(freshSqlite(), other.db)).rejects.toThrow(/already holds rows in spaces/)
-    await expect(spaces.byName('atelier')).resolves.toMatchObject({ id: 2 })
+    await expect(spaces.bySlug('atelier')).resolves.toMatchObject({ id: 2 })
     await other.close()
   }, PGLITE_TIMEOUT)
 })

@@ -69,7 +69,7 @@ const SPACE_CONTEXT = [
   ...['node:async_hooks', 'async_hooks'].map(name => ({ name, importNames: ['AsyncLocalStorage'], message: SPACE_MESSAGE })),
   ...['nitropack/runtime', '#imports'].map(name => ({ name, importNames: ['useEvent'], message: SPACE_MESSAGE })),
 ]
-const WITH_SPACE_HOME = ['utils/db.ts', 'middleware/00.space.ts', 'plugins/migrations.ts', 'plugins/recette-dataset.ts', 'utils/collab.ts', 'routes/collab.ts', 'utils/users.ts'].map(file => `layers/studio/server/${file}`)
+const WITH_SPACE_HOME = ['plugins/recette-dataset.ts', 'utils/collab.ts', 'routes/collab.ts', 'utils/users.ts'].map(file => `layers/studio/server/${file}`)
 const WITH_SPACE_MESSAGE = `withSpace() of layers/studio/server/utils/space.ts opens a space outside a request, in ${WITH_SPACE_HOME.join(', ')}; server/db/ and the scripts open one through Database.inSpace().`
 const WITH_SPACE = { group: ['**/utils/space', '**/utils/space.ts', './space', './space.ts'], importNames: ['withSpace'], message: WITH_SPACE_MESSAGE }
 const WITH_SPACE_IMPORTS = { name: '#imports', importNames: ['withSpace'], message: WITH_SPACE_MESSAGE }

@@ -56,6 +56,13 @@ export function isArchiveProblem(value: unknown): value is ArchiveProblem {
   return typeof value === 'object' && value !== null && 'problem' in value
 }
 
+/**
+ * The id of the first space of an instance: the one that a migration created
+ * for the decks an instance already had, and that an address or an archive
+ * without a space means.
+ */
+export const FIRST_SPACE = 1
+
 const OriginSchema = BaseSchema.extend({
   /** The origin of the instance the text comes from: `https://slides.example`. */
   instance: z.string().refine(isOrigin),

@@ -59,10 +59,9 @@ export interface AccountSpace {
 export interface AccountStore {
   /**
    * Record a login for a provider identity. A new identity gets a minted
-   * internal id, which sessions and grants reference. Returns that id, whether
-   * the login created the account, and whether the created account is the
-   * first of the instance, counted in the transaction of its insertion. SQLite
-   * runs that transaction alone; under PostgreSQL in READ COMMITTED, two first
+   * internal id, which sessions and grants reference. Returns that id, and
+   * whether the login created the first account of the instance, counted in the
+   * transaction of its insertion. SQLite runs that transaction alone; under PostgreSQL in READ COMMITTED, two first
    * logins at the same time may each count no other account and both be first.
    *
    * With `claimInvited` (set by the handler only when the provider vouches for
@@ -71,15 +70,15 @@ export interface AccountStore {
    * placeholder identity becomes the real one and every grant already attached
    * to the account applies.
    */
-  upsertOAuthLogin: (identity: OAuthIdentity, opts?: { claimInvited?: boolean }) => Promise<{ id: number, created: boolean, first: boolean }>
+  upsertOAuthLogin: (identity: OAuthIdentity, opts?: { claimInvited?: boolean }) => Promise<{ id: number, first: boolean }>
   /**
    * Pre-provision an account by its provider handle (Google email or GitHub
    * username) so it can be granted access before its first login. Idempotent:
    * an existing account (invited or real) for this handle is returned untouched.
    */
-  invite: (identity: { provider: 'github' | 'google', handle: string }) => Promise<Account & { created: boolean }>
+  invite: (identity: { provider: 'github' | 'google', handle: string }) => Promise<Account>
   /** Id-keyed variant for synthetic accounts (dev-login) whose internal id is fixed. */
-  upsertOnLogin: (profile: UserProfile) => Promise<{ created: boolean }>
+  upsertOnLogin: (profile: UserProfile) => Promise<void>
   /**
    * The login and the session version of an account, for checking a session
    * against its row. A session of another version is ended.
