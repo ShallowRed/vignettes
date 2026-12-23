@@ -5,7 +5,7 @@ import { DECK_FILE_EXTENSIONS } from '../../composables/useSandboxArchive'
 
 /**
  * The header of the sandbox: the way back to the site, where the deck is kept,
- * and the menu of the page.
+ * its download, and the menu of the page.
  */
 const props = defineProps<{
   /** This tab writes the deck: the menu offers to put another one in its place. */
@@ -36,9 +36,8 @@ function onFileChosen(event: Event) {
 const items = computed<DropdownMenuItem[][]>(() => [
   [
     { label: t('site.sandbox.open'), icon: 'i-lucide-folder-open', disabled: !props.writable, onSelect: () => fileInput.value?.click() },
-    { label: t('site.sandbox.download'), description: props.kept ? t('site.sandbox.erasable') : undefined, icon: 'i-lucide-download', onSelect: () => emit('download') },
+    { label: t('site.sandbox.restart'), icon: 'i-lucide-rotate-ccw', disabled: !props.writable || props.restarted, onSelect: () => emit('restart') },
   ],
-  [{ label: t('site.sandbox.restart'), icon: 'i-lucide-rotate-ccw', disabled: !props.writable || props.restarted, onSelect: () => emit('restart') }],
   [
     { label: t('site.documentation'), icon: 'i-lucide-book-open', to: localePath('/docs'), target: '_blank' },
     { label: t('site.sandbox.contact'), icon: 'i-lucide-mail', to: `mailto:${contactEmail}?subject=${encodeURIComponent(t('site.sandbox.contactSubject'))}`, onSelect: () => track('contact-opened', {}) },
@@ -81,28 +80,51 @@ const items = computed<DropdownMenuItem[][]>(() => [
 
     <span
       v-if="kept"
-      class="text-xs text-muted max-md:hidden"
-    >{{ t('site.sandbox.kept') }}</span>
+      class="inline-flex items-center gap-1.5 text-xs text-muted max-md:hidden"
+    >
+      <UIcon
+        name="i-lucide-hard-drive"
+        class="size-4 shrink-0"
+      />
+      {{ t('site.sandbox.kept') }}
+    </span>
+    <UTooltip
+      :text="t('site.sandbox.erasable')"
+      :disabled="!kept"
+    >
+      <UButton
+        :label="t('site.sandbox.download')"
+        :aria-label="t('site.sandbox.download')"
+        icon="i-lucide-download"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        :ui="{ base: 'max-md:px-1.5', label: 'max-md:hidden' }"
+        @click="emit('download')"
+      />
+    </UTooltip>
     <UDropdownMenu
       :items="items"
       :content="{ align: 'end' }"
-      :ui="{ content: 'max-w-72', itemDescription: 'whitespace-normal' }"
+      :ui="{ content: 'max-w-72' }"
     >
-      <!-- Below the `md` width, the header leaves this sentence to the menu. -->
+      <!-- A touch opens no tooltip, and below the `md` width the header leaves its sentence to the menu. -->
       <template #content-top>
         <p
           v-if="kept"
-          class="md:hidden px-2.5 py-2 text-xs text-muted border-b border-default"
+          class="px-2.5 py-2 text-xs text-muted border-b border-default"
         >
-          {{ t('site.sandbox.kept') }}
+          <span class="md:hidden">{{ t('site.sandbox.kept') }}</span> {{ t('site.sandbox.erasable') }}
         </p>
       </template>
       <UButton
         :label="t('site.sandbox.menu')"
+        :aria-label="t('site.sandbox.menu')"
         icon="i-lucide-menu"
         color="neutral"
         variant="ghost"
         size="sm"
+        :ui="{ base: 'max-md:px-1.5', label: 'max-md:hidden' }"
       />
     </UDropdownMenu>
     <input

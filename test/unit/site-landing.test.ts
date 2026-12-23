@@ -94,8 +94,9 @@ describe('what the landing page copies from the command line and from the mark',
 
   it('prints what `vignettes push` prints for a published deck, in each language', () => {
     for (const { code } of locales) {
-      const { file: slug, commands } = landingCopy(code)
-      expect(commands[1]!.output).toBe(pushActionMessage('published', { slug, url: `https://app.vignettes.io/edit/${slug}`, origin: 'https://app.vignettes.io', cli: 'vignettes' }))
+      const { file: slug, address, commands } = landingCopy(code)
+      const space = address.split('.')[0]
+      expect(commands[1]!.output).toBe(pushActionMessage('published', { slug, url: `https://app.vignettes.io/${space}/edit/${slug}`, origin: 'https://app.vignettes.io', cli: 'vignettes' }))
     }
   })
 

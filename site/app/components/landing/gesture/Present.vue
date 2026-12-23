@@ -6,7 +6,6 @@ const props = defineProps<{ active: boolean }>()
 
 const copy = useLandingCopy()
 const { t } = useI18n()
-const address = computed(() => `vignettes.page/slides/${copy.value.file}`)
 
 const at = ref(0)
 const hit = ref(0)
@@ -75,7 +74,7 @@ useGesture(() => props.active, {
         class="present__bar"
         aria-hidden="true"
       >
-        <UIcon name="i-lucide-lock" />{{ address }}
+        <UIcon name="i-lucide-lock" /><span class="truncate">{{ copy.address }}</span>
       </p>
       <DeckLive
         class="gesture-deck"
@@ -110,8 +109,6 @@ useGesture(() => props.active, {
   color: var(--landing-dim);
   font-family: var(--font-mono);
   font-size: var(--gesture-text);
-  white-space: nowrap;
-  overflow: hidden;
 }
 
 .present__bar :deep(.iconify) {
