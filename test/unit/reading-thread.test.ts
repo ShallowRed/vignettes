@@ -8,8 +8,9 @@ import { registerFormat } from '../../layers/studio/server/reading/register-form
 import { READING_LIMITS } from '../../layers/studio/server/utils/reading-queue'
 import { readPresentationText } from '../../packages/nuxt/src/runtime/utils/presentation-data.ts'
 
-// The plugin of a module runs as soon as it is imported.
+// A plugin runs as soon as it is imported: a module imports `defineNitroPlugin`, which Nitro auto-imports in the application.
 vi.mock('#imports', () => ({ defineNitroPlugin: (plugin: () => void) => plugin() }))
+vi.stubGlobal('defineNitroPlugin', (plugin: () => void) => plugin())
 
 afterEach(() => resetDeckExtensions())
 
@@ -22,10 +23,16 @@ describe('the reading thread', () => {
     expect(deckFormat()).toBe(core)
 
     const packages = new URL('../../packages/', import.meta.url)
+    const plugins = new URL('../../layers/studio/server/plugins/', import.meta.url)
     const registers = readdirSync(packages).flatMap(name => readdirSync(new URL(`${name}/`, packages), { recursive: true, encoding: 'utf8' })
       .filter(file => /^src\/runtime\/server\/register\.ts$/.test(file))
       .map(file => new URL(`${name}/${file}`, packages).href))
     expect(registers.length).toBeGreaterThan(0)
+    for (const name of readdirSync(plugins)) {
+      const plugin = new URL(name, plugins)
+      if (/registerDeck(?:Components|Extension)/.test(readFileSync(plugin, 'utf8')))
+        registers.push(plugin.href)
+    }
     for (const register of registers)
       await import(register)
     expect(thread).toBe(deckFormat())

@@ -41,10 +41,12 @@ const STRUCTURED_YJS_BINDING = {
   message: 'Every editing mode writes into the Markdown text of the deck through the CodeMirror view (docs/decisions/0011-markdown-text-is-the-source.md): a Yjs binding of another structure would hold a second source.',
 }
 
-// node/no-restricted-import keeps one list of the server for each adapter:
-// this rule of the core reads the static imports, which open a thread here.
-const WORKER_THREADS = {
+// A file takes one list of node/no-restricted-import, and the server has one for
+// each adapter: the core rule `no-restricted-imports` holds the two boundaries of
+// the reading thread. It reads the static imports only.
+const THREAD_OPENING = {
   name: 'node:worker_threads',
+  importNames: ['Worker', 'default'],
   message: 'layers/studio/server/utils/deck-reading.ts opens the one thread of the server, which reads the decks (docs/decisions/0036-the-server-reads-the-decks-in-a-thread.md).',
 }
 const DECK_CHECK = {
@@ -58,7 +60,8 @@ const DECK_READERS = [
   { ...DECK_CHECK, name: '#shared/presentations/title-slide', importNames: ['readTitleSlide'] },
   { ...DECK_CHECK, name: '@vignettes/nuxt/presentation-data', importNames: ['buildPresentationData', 'readPresentationText'] },
 ]
-const WORKER_HOME = ['layers/studio/server/utils/deck-reading.ts', 'layers/studio/server/reading/**', 'layers/studio/server/db/postgres/pglite-lock.ts']
+const THREAD_HOME = ['layers/studio/server/utils/deck-reading.ts']
+const READING_THREAD = ['layers/studio/server/reading/**']
 
 // The current space: server/utils/space.ts reads it from the event of the
 // request, auto-imported by Nitro, or from the space withSpace() sets outside a
@@ -340,24 +343,28 @@ export default antfu({
   },
 }, {
   files: ['layers/studio/server/**'],
-  ignores: WORKER_HOME,
   rules: {
-    'no-restricted-imports': ['error', { paths: [WORKER_THREADS, ...DECK_READERS, ...SPACE_CONTEXT, WITH_SPACE_IMPORTS], patterns: [UMAMI_SENDER, WITH_SPACE] }],
+    'no-restricted-imports': ['error', { paths: [THREAD_OPENING, ...DECK_READERS, ...SPACE_CONTEXT, WITH_SPACE_IMPORTS], patterns: [UMAMI_SENDER, WITH_SPACE] }],
   },
 }, {
   files: WITH_SPACE_HOME,
   rules: {
-    'no-restricted-imports': ['error', { paths: [WORKER_THREADS, ...DECK_READERS, ...SPACE_CONTEXT], patterns: [UMAMI_SENDER] }],
+    'no-restricted-imports': ['error', { paths: [THREAD_OPENING, ...DECK_READERS, ...SPACE_CONTEXT], patterns: [UMAMI_SENDER] }],
   },
 }, {
   files: [SPACE_HOME],
   rules: {
-    'no-restricted-imports': ['error', { paths: [WORKER_THREADS, ...DECK_READERS], patterns: [UMAMI_SENDER] }],
+    'no-restricted-imports': ['error', { paths: [THREAD_OPENING, ...DECK_READERS], patterns: [UMAMI_SENDER] }],
   },
 }, {
-  files: WORKER_HOME,
+  files: THREAD_HOME,
   rules: {
-    'no-restricted-imports': ['error', { paths: [...SPACE_CONTEXT, WITH_SPACE_IMPORTS], patterns: [UMAMI_SENDER, WITH_SPACE] }],
+    'no-restricted-imports': ['error', { paths: [...DECK_READERS, ...SPACE_CONTEXT, WITH_SPACE_IMPORTS], patterns: [UMAMI_SENDER, WITH_SPACE] }],
+  },
+}, {
+  files: READING_THREAD,
+  rules: {
+    'no-restricted-imports': ['error', { paths: [THREAD_OPENING, ...SPACE_CONTEXT, WITH_SPACE_IMPORTS], patterns: [UMAMI_SENDER, WITH_SPACE] }],
   },
 }, {
   files: ['layers/studio/server/**'],
