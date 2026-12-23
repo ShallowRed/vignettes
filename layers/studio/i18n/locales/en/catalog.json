@@ -96,6 +96,8 @@
       "clearSelection": "Clear the selection",
       "linksCopied": "{n} links copied | Link copied | {n} links copied",
       "linksCopiedPrivate": "Private presentation: only the people who have access can open it with this link. | Some presentations are private: only the people who have access can open them.",
+      "linksCopiedUnpublished": "Presentation never published: this link opens it once it is published. | Some presentations were never published: their links open them once they are published.",
+      "linksCopiedPassword": "Presentation with a password: send it with this link. | Some presentations have a password: send it with their link.",
       "exported": "{n} presentation(s) exported",
       "viewItem": "View “{title}”",
       "editItem": "Edit “{title}”"

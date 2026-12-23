@@ -193,7 +193,7 @@ export const LAYOUT_ATTRIBUTES: readonly ComponentAttribute[] = [
   },
 ] as const
 
-const LAYOUT_VALUE_EXAMPLES: Readonly<Record<string, string>> = { viewport: String(DEFAULT_MEDIA_VIEWPORT), veil: '40%' }
+const LAYOUT_VALUE_EXAMPLES: Readonly<Record<string, string>> = { src: 'https://example.com/image.png', viewport: String(DEFAULT_MEDIA_VIEWPORT), veil: '40%' }
 
 /** What the message of a refused value of `:layout` proposes: the values of the attribute, or an example when it takes any text. */
 export function layoutValueProposal(name: string): { values: readonly string[] } | { example: string } {

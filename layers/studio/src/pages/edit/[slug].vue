@@ -266,7 +266,9 @@ for (const [panel, opened] of Object.entries(PANELS) as [StudioPanel, Ref<boolea
 const queryCache = useQueryCache()
 async function deckItem(): Promise<PresentationListItem | null> {
   const { data: list } = await queryCache.refresh(queryCache.ensure(presentationsQuery($fetch)))
-  return list?.find(p => p.slug === slug) ?? null
+  const item = list?.find(p => p.slug === slug)
+  // The list may be older than a publication from this page.
+  return item ? { ...item, published: !neverPublished.value } : null
 }
 
 async function openMeta(focus?: 'sharing') {

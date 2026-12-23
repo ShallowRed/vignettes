@@ -96,6 +96,8 @@
       "clearSelection": "Effacer la sélection",
       "linksCopied": "{n} liens copiés | Lien copié | {n} liens copiés",
       "linksCopiedPrivate": "Présentation privée : seules les personnes qui y ont accès l'ouvrent avec ce lien. | Des présentations sont privées : seules les personnes qui y ont accès les ouvrent.",
+      "linksCopiedUnpublished": "Présentation jamais publiée : ce lien l'ouvre à partir de sa publication. | Des présentations n'ont jamais été publiées : leurs liens les ouvrent à partir de leur publication.",
+      "linksCopiedPassword": "Présentation avec mot de passe : envoyez-le avec ce lien. | Des présentations ont un mot de passe : envoyez-le avec leur lien.",
       "exported": "{n} présentation(s) exportée(s)",
       "viewItem": "Consulter « {title} »",
       "editItem": "Modifier « {title} »"

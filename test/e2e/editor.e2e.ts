@@ -315,6 +315,14 @@ test('in solo, a text typed while the server publishes stays to publish', async 
 test('a private presentation whose draft changed names the version it presents, and says who can open its link', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const slug = await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\n::Fragments\n- One\n- Two\n::\n')
+  const share = page.getByRole('banner').getByRole('button', { name: 'Share', exact: true })
+  const copyLink = page.getByRole('button', { name: 'Copy the link' })
+  await share.click()
+  await copyLink.click()
+  await expect(page.getByText('Presentation never published: this link opens it once it is published. Private presentation: only the people who have access can open it with this link.', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(copyLink).toHaveCount(0)
+
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Present', exact: true })).toBeVisible()
   await page.locator('.cm-line', { hasText: '# Solo' }).click()
@@ -330,9 +338,9 @@ test('a private presentation whose draft changed names the version it presents, 
     await expect.poll(() => bar.evaluate(element => window.innerWidth - element.getBoundingClientRect().right)).toBeGreaterThan(0)
   }
 
-  await page.getByRole('banner').getByRole('button', { name: 'Share', exact: true }).click()
+  await share.click()
   await expect(page.locator(':focus')).toContainText('Individual grants')
-  await page.getByRole('button', { name: 'Copy the link' }).click()
+  await copyLink.click()
   await expect(page.getByText('Private presentation: only the people who have access can open it with this link.', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${DECKS}/slides/${slug}`)
 })

@@ -377,7 +377,7 @@ test.describe('vignettes push', () => {
       const before = c.relay.requests.length
       const listed = await c.list()
       expect(listed.status).toBe(0)
-      expect(listed.document.results).toContainEqual({ slug, title: 'Listed', folder: 'cli', alias: null, status: 'private', lifecycle: 'live', published: null, editable: true, unpublishedChanges: false, theme: expect.any(String), family: null, variant: null, replacedBy: null, updatedAt: expect.any(String) })
+      expect(listed.document.results).toContainEqual({ slug, title: 'Listed', folder: 'cli', alias: null, status: 'private', lifecycle: 'live', published: true, editable: true, unpublishedChanges: false, theme: expect.any(String), family: null, variant: null, replacedBy: null, updatedAt: expect.any(String) })
       expect(c.relay.requests.slice(before).map(request => `${request.method} ${request.path}`)).toEqual(['GET /api/tokens/current', 'GET /api/presentations'])
     }
     finally {
