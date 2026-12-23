@@ -66,9 +66,10 @@
     },
     "preview": {
       "present": "Présenter",
+      "presentVersion": "Présenter la version en ligne",
       "preview": "Prévisualiser",
       "previewTip": "Le brouillon en plein écran, tel qu'il serait publié",
-      "presentVersionTip": "La version en ligne, en plein écran",
+      "presentVersionTip": "La version publiée, sans les modifications du brouillon",
       "presentNeverPublished": "Publiez la présentation pour la présenter."
     },
     "imageUpload": {

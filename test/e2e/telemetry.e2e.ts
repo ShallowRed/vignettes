@@ -169,9 +169,10 @@ test('a component inserted from the help sends its name', async ({ page }) => {
   ])
 })
 
-test('the image of the toolbar sends a placeholder image', async ({ page }) => {
+test('an image from an address sends a placeholder image', async ({ page }) => {
   const sent = await collectEditorEvents(page)
-  await page.getByRole('button', { name: 'Image from an address' }).click()
+  await page.getByRole('button', { name: 'Insert' }).click()
+  await page.getByRole('option', { name: 'Image from an address' }).click()
   await expectEvent(sent, 'editor-inserted', { kind: 'image', source: 'placeholder', via: 'toolbar' })
 })
 
@@ -179,8 +180,7 @@ test('an image file chosen in the toolbar is uploaded, and sends a file image', 
   const sent = await collectEditorEvents(page)
   const uploaded = page.waitForResponse(response => response.url().includes('/api/media') && response.request().method() === 'POST')
   const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Insert' }).click()
-  await page.getByRole('option', { name: 'Add an image' }).click()
+  await page.getByRole('button', { name: 'Add an image' }).click()
   await (await chooser).setFiles({
     name: 'point.svg',
     mimeType: 'image/svg+xml',

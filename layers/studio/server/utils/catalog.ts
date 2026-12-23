@@ -148,14 +148,10 @@ export async function listVisiblePresentations(event: H3Event): Promise<Presenta
       ...deckDates(stats.get(deck.slug), changed.has(deck.slug), unpublishedDrafts.get(deck.slug)),
       ...deckPreview(stats.get(deck.slug), deckThemeName(deck)),
       ...(canEdit(deck) ? { canEdit: true } : {}),
+      ...(privileged || canEdit(deck) ? { published: deck.published } : {}),
       ...(changed.has(deck.slug) ? { unpublishedChanges: true } : {}),
       ...(mayShare(deck.slug) ? { canShare: true, hasPassword: Boolean(deck.accessPasswordHash) } : {}),
-      ...(privileged
-        ? {
-            published: deck.published,
-            sharedCount: shared?.get(deck.slug) ?? 0,
-          }
-        : {}),
+      ...(privileged ? { sharedCount: shared?.get(deck.slug) ?? 0 } : {}),
     } satisfies PresentationListItem))
     .filter(p => canList({
       status: p.status,

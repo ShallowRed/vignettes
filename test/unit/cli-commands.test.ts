@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { writeDeckArchive } from '@vignettes/archive'
-import { blockChecks, checkDeck, deckArchiveEntries, deckChecks, PROBLEM_CODES, problemCode, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
+import { blockChecks, checkDeck, deckArchiveEntries, deckChecks, MEDIA_SIZES, PROBLEM_CODES, problemCode, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
 import { mediaName } from '@vignettes/core/media'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -532,12 +532,15 @@ const EDITOR_SENTENCES: [DeckProblem, string, Record<string, string>][] = [
   [{ ...place, check: 'too-many-brackets', severity: 'error' }, 'tooManyBrackets', { limit: '2,000' }],
   [{ ...place, check: 'too-many-table-cells', severity: 'error' }, 'tooManyTableCells', { limit: '1,000' }],
   ...([['url', 'refusedUrl'], ['binding', 'refusedBinding'], ['http', 'refusedEmbed']] as const).map(([reason, key]) => [{ ...place, check: 'refused', severity: 'error', name: 'src', reason }, key, {}] as [DeckProblem, string, Record<string, string>]),
-  ...([['unknown-attribute', 'layoutUnknownAttribute'], ['invalid-value', 'layoutInvalidValue'], ['missing-source', 'layoutMissingSource'], ['unused', 'layoutUnused'], ['behind-needs-image', 'layoutBehindNeedsImage'], ['unknown-scheme', 'layoutUnknownScheme']] as const).map(([kind, key]) => [{ ...place, check: 'layout', severity: 'warning', kind, attribute: 'size' }, key, { name: 'size' }] as [DeckProblem, string, Record<string, string>]),
+  [{ ...place, check: 'layout', severity: 'warning', kind: 'invalid-value', attribute: 'size' }, 'layoutInvalidValue', { name: 'size', values: MEDIA_SIZES.join(', ') }],
+  [{ ...place, check: 'layout', severity: 'warning', kind: 'invalid-value', attribute: 'screen' }, 'layoutInvalidValue', { name: 'screen', values: 'true, false' }],
+  [{ ...place, check: 'layout', severity: 'warning', kind: 'invalid-value', attribute: 'veil' }, 'layoutInvalidText', { name: 'veil', example: '40%' }],
+  ...([['unknown-attribute', 'layoutUnknownAttribute'], ['missing-source', 'layoutMissingSource'], ['unused', 'layoutUnused'], ['behind-needs-image', 'layoutBehindNeedsImage'], ['unknown-scheme', 'layoutUnknownScheme']] as const).map(([kind, key]) => [{ ...place, check: 'layout', severity: 'warning', kind, attribute: 'size' }, key, { name: 'size' }] as [DeckProblem, string, Record<string, string>]),
 ]
 
 // Keys whose second sentence is a help of the screen of the studio: the command
 // line keeps the first one.
-const STUDIO_HELP_KEYS = ['attributeUnknown', 'layoutUnknownAttribute', 'layoutInvalidValue']
+const STUDIO_HELP_KEYS = ['attributeUnknown', 'layoutUnknownAttribute']
 
 // The editor writes no sentence of its own for these: the earlier forms carry
 // their description in the core, the editor finds the unknown components and

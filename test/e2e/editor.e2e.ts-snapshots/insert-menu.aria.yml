@@ -3,6 +3,7 @@
   - listbox:
     - group:
       - option "Add an image"
+      - option "Image from an address"
     - group "Text":
       - text: ""
       - option "Quote::Quote Quote, with its author"

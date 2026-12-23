@@ -45,7 +45,8 @@ describe('listVisiblePresentations', () => {
     await useProjectPermissionStore().set('client', 10, 'editor', 'boss')
     const listed = await listVisiblePresentations(collab())
     expect(listed.find(d => d.slug === 'published-deck')?.canEdit).toBe(true)
-    expect(listed.map(d => d.slug)).toContain('draft-deck')
+    expect(listed.find(d => d.slug === 'published-deck')?.published).toBe(true)
+    expect(listed.find(d => d.slug === 'draft-deck')?.published).toBe(false)
   })
 
   it('a read-only grant sees published decks only, with no edit affordance', async () => {
@@ -53,6 +54,7 @@ describe('listVisiblePresentations', () => {
     const listed = await listVisiblePresentations(collab())
     expect(listed.map(d => d.slug)).toEqual(['published-deck'])
     expect(listed[0]!.canEdit).toBeUndefined()
+    expect(listed[0]!.published).toBeUndefined()
   })
 
   it('says nothing about editing to an anonymous visitor', async () => {

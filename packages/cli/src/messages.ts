@@ -3,7 +3,7 @@ import type { LifecycleRefusal } from '@vignettes/core/lifecycle-refusals'
 import type { DeckSettings, LifecycleChange } from './api.ts'
 import type { PushAction, PushProblemCode } from './push-plan.ts'
 import { basename, join } from 'node:path'
-import { deckFileSlug, inLanguage, LEGACY_FORMS, MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, MAX_DECK_LENGTH, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
+import { deckFileSlug, inLanguage, layoutValueProposal, LEGACY_FORMS, MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, MAX_DECK_LENGTH, PARAGRAPH_BRACKET_LIMIT, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
 import { IMAGE_FORMAT_NAMES, MAX_MEDIA_MEGABYTES } from '@vignettes/core/media'
 
 type Problem<Check extends DeckProblem['check']> = Extract<DeckProblem, { check: Check }>
@@ -51,7 +51,12 @@ const FRONTMATTER: Record<DeckFileIssueReason, (problem: FrontmatterProblem) => 
 
 const LAYOUT: Record<LayoutMention['kind'], (attribute: string) => string> = {
   'unknown-attribute': attribute => `Unknown :layout attribute: “${attribute}”.`,
-  'invalid-value': attribute => `Unknown value for “${attribute}”.`,
+  'invalid-value': (attribute) => {
+    const proposal = layoutValueProposal(attribute)
+    return 'values' in proposal
+      ? `Unknown value for “${attribute}”: pick one of ${proposal.values.join(', ')}.`
+      : `Refused value for “${attribute}”: write ${attribute}="${proposal.example}".`
+  },
   'missing-source': () => 'Media without an address: add the src attribute.',
   'unused': attribute => `Remove “${attribute}”: this attribute has no effect with this placement of the media.`,
   'behind-needs-image': () => 'Behind the text, the media is an image: enter its address in src.',
