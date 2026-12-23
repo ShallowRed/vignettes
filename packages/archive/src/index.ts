@@ -142,7 +142,7 @@ export async function readDeckArchive(bytes: Uint8Array): Promise<ReadDeckArchiv
   for (const { kind, data } of read) {
     if (kind.kind === 'deck') {
       try {
-        text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data)
+        text = new TextDecoder('utf-8', { fatal: true }).decode(data)
       }
       catch {
         return { problem: 'deck-not-utf8' }

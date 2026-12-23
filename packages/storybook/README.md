@@ -98,10 +98,10 @@ Content: The `::StoryFrame` blocks.
 ```markdown
 ::StoryFrame
 ---
-story: story-id
-ratio: 16/9
+story: "story-id"
+ratio: "16/9"
 viewport: "760"
-label: Label
+label: "Label"
 lightbox: true
 ---
 ::

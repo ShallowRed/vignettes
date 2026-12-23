@@ -76,7 +76,7 @@ interface WalkedLine {
   code: boolean
   /** The line is the fence that opens fenced code, or the one that closes it. */
   fence?: 'open' | 'close'
-  /** The line belongs to fenced code or to an MDC block, its opening and closing lines included. */
+  /** The line belongs to fenced code, to an MDC block, its opening and closing lines included, or to a comment of several lines. */
   nested: boolean
   /**
    * The line belongs to the YAML head of the innermost open block, its `---` lines
@@ -84,6 +84,12 @@ interface WalkedLine {
    * block. No fence, block line or prose is read there.
    */
   yaml?: true
+  /**
+   * The line belongs to an HTML comment that starts its line and has an end. No
+   * heading is read there and, outside the blocks, no fence or opening line of a
+   * block.
+   */
+  comment?: true
   /** The blocks still open once the line is read, until the walk reads the next line. */
   open: readonly OpenBlock[]
 }
@@ -116,7 +122,36 @@ function indentedFence(lines: readonly string[], index: number): { ticks: string
   return { ticks, column, end, closed: false }
 }
 
-/** Reads the lines from `from` on, following fenced code and the MDC blocks. */
+// A comment further than its margin may belong to a list item, whose end it follows: it is read as text.
+const COMMENT_BLOCK_RE = /^<!--/
+// Markdown also closes a comment at `<!-->`.
+const COMMENT_OPEN_LENGTH = 2
+
+/**
+ * The line where the HTML comment ends that starts the line `index`, that of
+ * its `-->`. None when another comment opens before it, or when text follows it,
+ * as in the arrow of a diagram: a forgotten `-->` hides the end of its slide,
+ * and not the slides that follow.
+ */
+function commentEnd(lines: readonly string[], index: number): number | undefined {
+  const opening = lines[index]!
+  if (opening.includes('-->', opening.indexOf('<!--') + COMMENT_OPEN_LENGTH))
+    return index
+  for (let end = index + 1; end < lines.length; end++) {
+    const [comment = '', after] = lines[end]!.split('-->', 2)
+    if (comment.includes('<!--') || after?.trim())
+      return undefined
+    if (after !== undefined)
+      return end
+  }
+  return undefined
+}
+
+/**
+ * Reads the lines from `from` on, following fenced code, the MDC blocks and the
+ * HTML comments. The page looks for the end of a block before it reads the
+ * comments inside, so the code and the blocks of these comments count.
+ */
 export function* walk(lines: string[], from: number): Generator<WalkedLine> {
   const open: OpenBlock[] = []
   // The open blocks, by their number of colons.
@@ -130,24 +165,34 @@ export function* walk(lines: string[], from: number): Generator<WalkedLine> {
   // The indent of the block whose head is being read. A head left open runs to
   // the end of the document, as in remark-mdc.
   let head: number | undefined
+  // The last line of the comment being read, and the number of blocks open around it.
+  let comment: { end: number, multiline: boolean, depth: number } | undefined
   for (let index = from; index < lines.length; index++) {
     const text = lines[index]!.replace(/\r$/, '')
+    // The line that closes a block around the comment ends the comment too.
+    if (comment && (index > comment.end || open.length < comment.depth))
+      comment = undefined
     if (head !== undefined || (opened !== undefined && isYamlHeadEdge(text, opened))) {
       if (head === undefined)
         head = opened
       else if (isYamlHeadEdge(text, head))
         head = undefined
       opened = undefined
-      yield { index, text, code: false, nested: true, yaml: true, open }
+      yield { index, text, code: false, nested: true, yaml: true, ...(comment && { comment: true }), open }
       continue
     }
     opened = undefined
     const column = open.at(-1)?.column ?? 0
     const content = fromColumn(text, fence ? fenceColumn : column)
-    let fenceOpen = fence ? undefined : FENCE_RE.exec(content)?.[1]
+    if (!comment && !fence && COMMENT_BLOCK_RE.test(content)) {
+      const end = commentEnd(lines, index)
+      comment = end === undefined ? undefined : { end, multiline: end > index, depth: open.length }
+    }
+    const hidden = comment?.depth === 0
+    let fenceOpen = fence || hidden ? undefined : FENCE_RE.exec(content)?.[1]
     if (fenceOpen)
       fenceColumn = column
-    const indented = fence || fenceOpen || index < searched ? undefined : indentedFence(lines, index)
+    const indented = fence || fenceOpen || hidden || index < searched ? undefined : indentedFence(lines, index)
     if (indented?.closed) {
       fenceOpen = indented.ticks
       fenceColumn = indented.column
@@ -156,9 +201,9 @@ export function* walk(lines: string[], from: number): Generator<WalkedLine> {
       searched = indented.end
     }
     const close = fence || fenceOpen ? undefined : BLOCK_CLOSE_RE.exec(text)
-    const name = fence || fenceOpen || close ? undefined : BLOCK_OPEN_RE.exec(text)
+    const name = fence || fenceOpen || close || hidden ? undefined : BLOCK_OPEN_RE.exec(text)
     const code = Boolean(fence || fenceOpen)
-    const nested = code || Boolean(name) || open.length > 0
+    const nested = code || Boolean(name) || open.length > 0 || Boolean(comment?.multiline)
     let edge: WalkedLine['fence']
     if (fence && isFenceClose(content, fence)) {
       fence = undefined
@@ -183,7 +228,7 @@ export function* walk(lines: string[], from: number): Generator<WalkedLine> {
       opened = name[1]!.length
       openByColons.set(name[2]!.length, (openByColons.get(name[2]!.length) ?? 0) + 1)
     }
-    yield { index, text, code, ...(edge && { fence: edge }), nested, open }
+    yield { index, text, code, ...(edge && { fence: edge }), nested, ...(comment && { comment: true }), open }
   }
 }
 
@@ -233,11 +278,11 @@ export function scan(lines: string[], from: number): ScannedLine[] {
 }
 
 /**
- * The line with its inline code blanked, so the columns stay those of the
- * source. As in Markdown, a run of backticks opens code that the next run of
- * the same length closes.
+ * The inline code of a line, its backticks included, and their number. As in
+ * Markdown, a run of backticks opens code that the next run of the same length
+ * closes.
  */
-function withoutInlineCode(text: string): string {
+export function inlineCode(text: string): Array<{ from: number, to: number, ticks: number }> {
   const runs = [...text.matchAll(/`+/g)].map(run => ({ from: run.index, to: run.index + run[0].length, length: run[0].length }))
   const nextRun = new Map<number, number>()
   const closing = runs.map(() => -1)
@@ -245,14 +290,22 @@ function withoutInlineCode(text: string): string {
     closing[index] = nextRun.get(runs[index]!.length) ?? -1
     nextRun.set(runs[index]!.length, index)
   }
-  const parts: string[] = []
-  let read = 0
+  const code: Array<{ from: number, to: number, ticks: number }> = []
   for (let index = 0; index < runs.length; index++) {
     if (closing[index] === -1)
       continue
-    const { from } = runs[index]!
+    const { from, length } = runs[index]!
     index = closing[index]!
-    const { to } = runs[index]!
+    code.push({ from, to: runs[index]!.to, ticks: length })
+  }
+  return code
+}
+
+/** The line with its inline code blanked, so the columns stay those of the source. */
+function withoutInlineCode(text: string): string {
+  const parts: string[] = []
+  let read = 0
+  for (const { from, to } of inlineCode(text)) {
     parts.push(text.slice(read, from), ' '.repeat(to - from))
     read = to
   }
@@ -268,6 +321,41 @@ export function* proseLines(raw: string): Generator<{ line: number, prose: strin
     if (!code && !yaml)
       yield { line: index + 1, prose: withoutInlineCode(text) }
   }
+}
+
+/** What HTML comments hide on a line of a deck: 1-based line and 0-based columns, the end excluded. */
+export interface CommentRange {
+  line: number
+  from: number
+  to: number
+}
+
+/**
+ * The HTML comments that Markdown hides, outside the frontmatter, code and the
+ * YAML heads of the blocks: the whole lines of a comment that starts its line,
+ * and a comment that follows text, read on its line alone. A heading, a list or
+ * a block on the next line would show the rest of it.
+ */
+export function commentRanges(raw: string): CommentRange[] {
+  const ranges: CommentRange[] = []
+  for (const { index, text, code, yaml, comment } of walk(raw.split('\n'), frontmatterLineCount(raw))) {
+    const line = index + 1
+    if (comment)
+      ranges.push({ line, from: 0, to: text.length })
+    if (code || yaml || comment)
+      continue
+    const prose = withoutInlineCode(text)
+    for (let from = prose.indexOf('<!--'); from !== -1; from = prose.indexOf('<!--', from + 1)) {
+      if (prose[from - 1] === '\\')
+        continue
+      const close = prose.indexOf('-->', from + COMMENT_OPEN_LENGTH)
+      if (close === -1)
+        break
+      ranges.push({ line, from, to: close + 3 })
+      from = close
+    }
+  }
+  return ranges
 }
 
 // A quoted value keeps its backslash escapes, as `\'` in `'"x\'y"'`. An

@@ -38,9 +38,6 @@ interface SandboxArchiveOptions {
 // Loaded apart from the page, like the studio does.
 const archive = () => import('@vignettes/archive')
 
-// The front matter is read from the first character, and the editor shows this one as a dot.
-const BYTE_ORDER_MARK = /^\uFEFF/
-
 const isUploaded = ({ source }: ImageSource) => source.kind === 'uploaded'
 const uploadedName = ({ value }: ImageSource) => [...mediaNamesIn(value)][0]!
 
@@ -116,7 +113,7 @@ export function useSandboxArchive({ deck, media, untitled }: SandboxArchiveOptio
     const opened = await reader.readDeckArchive(bytes)
     if (isArchiveProblem(opened))
       return opened
-    const carried = await deckFromArchive(opened.text.replace(BYTE_ORDER_MARK, ''), opened.entries)
+    const carried = await deckFromArchive(opened.text, opened.entries)
     return isArchiveProblem(carried) ? carried : { text: carried.text, images: carried.images, origin: opened.description.origin }
   }
 
