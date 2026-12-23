@@ -147,9 +147,12 @@
         "yamlInvalid": "L'en-tête du fichier est illisible : écrivez une clé par ligne, sous la forme clé: valeur, et mettez entre guillemets une valeur qui contient « : »."
       },
       "archive": {
-        "notSent": "La présentation est créée, mais une image n'a pas été envoyée. | La présentation est créée, mais une image n'a pas été envoyée. | La présentation est créée, mais {count} images n'ont pas été envoyées.",
-        "notSentHelp": "Renvoyez-les, ou ouvrez la présentation : sa liste des problèmes signale les images manquantes.",
-        "sendAgain": "Renvoyer les images",
+        "description": "La présentation « {title} » est créée. Elle est privée.",
+        "notSent": "Une image n'a pas été envoyée. | Une image n'a pas été envoyée. | {count} images n'ont pas été envoyées.",
+        "notSentHelp": "Dans l'éditeur, la liste des problèmes signale chaque image manquante.",
+        "slide": "Diapositive {number}",
+        "frontmatter": "En-tête de la présentation",
+        "sendAgain": "Renvoyer l'image | Renvoyer l'image | Renvoyer les images",
         "openDeck": "Ouvrir la présentation",
         "nameDiffers": "Le studio a rangé l'image sous un autre nom : ouvrez la présentation et ajoutez l'image depuis l'éditeur."
       }
@@ -158,6 +161,7 @@
       "slugInvalid": "Lettres, chiffres, tirets et underscores uniquement",
       "createFailed": "Échec de la création",
       "addressTaken": "L'adresse « {slug} » est déjà prise.",
+      "archiveAddressHelp": "Nom du fichier .md de l'archive : /slides/{slug}",
       "deckAddressHelp": "L'adresse suit le titre tant que vous ne la modifiez pas : /slides/{slug}",
       "missing": {
         "file": "Choisissez un fichier .md ou .zip.",

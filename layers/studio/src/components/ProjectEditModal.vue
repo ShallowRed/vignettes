@@ -90,13 +90,7 @@ function close() {
           @regenerate="state.slug = slugifyProject(state.title)"
         />
 
-        <UAlert
-          v-if="errorMessage"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-triangle-alert"
-          :title="errorMessage"
-        />
+        <FormError :message="errorMessage" />
       </form>
     </template>
 

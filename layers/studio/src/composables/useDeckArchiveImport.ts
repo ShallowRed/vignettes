@@ -1,18 +1,23 @@
 import type { ArchiveProblem, LocalImage } from '@vignettes/core/deck'
-import { deckFromArchive, isArchiveProblem, MAX_ARCHIVE_BYTES } from '@vignettes/core/deck'
+import { deckFromArchive, isArchiveProblem, MAX_ARCHIVE_BYTES, uploadedImageSlides } from '@vignettes/core/deck'
 import { mediaApi } from '../api'
+
+/** An image of the archive, with the number of the first slide that shows it: 0 for the front matter, none when the text does not place it. */
+export interface PlacedImage extends LocalImage {
+  slide?: number
+}
 
 /** The deck an archive holds, as the creation window sends it: its slug, the text where each image is `/media/<name>`, and its images. */
 export interface ArchiveImport {
   slug: string
   text: string
   /** The images of the text, each once by its name. */
-  images: LocalImage[]
+  images: PlacedImage[]
 }
 
 /** An image of the archive that the instance did not store, with the file sent and the error of its upload; no error when the instance stored it under another name. */
 export interface ImageNotSent {
-  image: LocalImage
+  image: PlacedImage
   file: File
   error?: unknown
 }
@@ -35,12 +40,13 @@ export function useDeckArchiveImport() {
     const deck = await deckFromArchive(archive.text, archive.entries)
     if (isArchiveProblem(deck))
       return deck
-    const images = [...new Map(deck.images.map(image => [image.name, image])).values()]
+    const slides = uploadedImageSlides(deck.text)
+    const images = [...new Map(deck.images.map(image => [image.name, { ...image, slide: slides.get(image.name) }])).values()]
     return { slug: archive.slug, text: deck.text, images }
   }
 
   /** Sends each image to the media of the deck, and gives those the instance did not store under their name. */
-  async function upload(slug: string, images: readonly LocalImage[]): Promise<ImageNotSent[]> {
+  async function upload(slug: string, images: readonly PlacedImage[]): Promise<ImageNotSent[]> {
     const notSent: ImageNotSent[] = []
     for (const image of images) {
       const file = new File([image.data as Uint8Array<ArrayBuffer>], image.name, { type: image.type })

@@ -85,6 +85,8 @@ export interface ImageSource extends TextPlace {
    * decode: the place is that of the value as written.
    */
   placed: boolean
+  /** For the destination of a reference definition, the line of the first image that uses it. */
+  usedAt?: number
 }
 
 /** A relative path of an image written in a deck, with its place. */
@@ -271,12 +273,14 @@ function imageDefinitionSources(raw: string): ImageSource[] {
   const parser = parserIdFor(splitFrontmatter(raw).data)
   const slides = parser === 'separator' ? splitSlides(raw, parser) : []
   const slideOf = (line: number) => slideIndexAt(slides, line)
-  const labels = new Set<string>()
+  // The line of the first image that uses each label.
+  const labels = new Map<string, number>()
   for (const { line, prose } of proseLines(raw)) {
     for (const match of prose.matchAll(IMAGE_REFERENCE_RE)) {
       // An escaped character is read apart, so that no image starts at an escaped bracket.
-      if (match[1] !== undefined)
-        labels.add(`${slideOf(line)} ${referenceLabel(match[2] || match[1])}`)
+      const label = match[1] !== undefined && `${slideOf(line)} ${referenceLabel(match[2] || match[1])}`
+      if (label && !labels.has(label))
+        labels.set(label, line)
     }
   }
   const frontmatter = frontmatterLineCount(raw)
@@ -300,10 +304,11 @@ function imageDefinitionSources(raw: string): ImageSource[] {
       opening.add(line)
     }
     const definition = definitionDestination(text)
-    if (!definition || !labels.has(`${slideOf(line)} ${referenceLabel(definition.label)}`))
+    const usedAt = definition && labels.get(`${slideOf(line)} ${referenceLabel(definition.label)}`)
+    if (!definition || usedAt === undefined)
       continue
     const { value, column } = definition
-    sources.push({ value, source: classifyImageSource(value), line, column, length: value.length, placed: !CHARACTER_REFERENCE_RE.test(value) })
+    sources.push({ value, source: classifyImageSource(value), line, column, length: value.length, placed: !CHARACTER_REFERENCE_RE.test(value), usedAt })
   }
   return sources
 }
@@ -341,6 +346,24 @@ export function deckImageSources(raw: string): ImageSource[] {
       add(media.src)
   }
   return [...frontmatterSources(raw), ...sources, ...htmlImageSources(raw), ...imageDefinitionSources(raw)].sort((a, b) => a.line - b.line || a.column - b.column)
+}
+
+/**
+ * The number of the first slide that shows each uploaded image, by the name of
+ * the image, or 0 for an image that the front matter alone names.
+ */
+export function uploadedImageSlides(raw: string): Map<string, number> {
+  const slides = splitSlides(raw, parserIdFor(splitFrontmatter(raw).data))
+  const first = new Map<string, number>()
+  for (const { value, source, line, usedAt } of deckImageSources(raw)) {
+    const slide = slideIndexAt(slides, usedAt ?? line) + 1
+    if (source.kind !== 'uploaded')
+      continue
+    const name = parsedForm(value).slice('/media/'.length).replace(/[?#].*$/, '')
+    const known = first.get(name)
+    first.set(name, known && slide ? Math.min(known, slide) : known || slide)
+  }
+  return first
 }
 
 const HTML_TAG_RE = /<[a-z][\w-]*\s/gi

@@ -404,6 +404,7 @@ const audience = computed(() => {
                 <UAlert
                   v-for="failure in loadFailures"
                   :key="failure.title"
+                  role="alert"
                   color="error"
                   variant="subtle"
                   icon="i-lucide-triangle-alert"

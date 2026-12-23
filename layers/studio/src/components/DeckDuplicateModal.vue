@@ -186,13 +186,7 @@ function submit() {
           {{ item.published === false ? t('deck.duplicate.copyNoteDraft') : t('deck.duplicate.copyNotePublished') }}
         </p>
 
-        <UAlert
-          v-if="errorMessage"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-triangle-alert"
-          :title="errorMessage"
-        />
+        <FormError :message="errorMessage" />
       </form>
     </template>
 
