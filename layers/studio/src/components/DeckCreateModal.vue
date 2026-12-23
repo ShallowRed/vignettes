@@ -252,8 +252,7 @@ function notSentPlace({ image }: ImageNotSent) {
 function notSentReason({ file, error }: ImageNotSent) {
   if (error === undefined)
     return t('catalog.deckCreate.archive.nameDiffers')
-  const failure = imageUploadFailure(error, file, t, locale.value)
-  return failure.description ?? failure.title
+  return imageUploadFailure(error, file, t, locale.value).description ?? t('catalog.deckCreate.archive.noAnswer')
 }
 
 // What the form still needs before it can be sent; the fields that hold an
@@ -306,7 +305,6 @@ function submit() {
           variant="subtle"
           icon="i-lucide-image-off"
           :title="t('catalog.deckCreate.archive.notSent', { count: notSent.length }, notSent.length)"
-          :description="t('catalog.deckCreate.archive.notSentHelp')"
         />
         <ul class="flex flex-col gap-3 text-sm">
           <li
@@ -320,7 +318,10 @@ function submit() {
               class="size-12 shrink-0 rounded-sm bg-elevated object-contain"
             >
             <div class="min-w-0">
-              <p class="font-medium text-highlighted">
+              <p
+                v-if="notSentPlace(item)"
+                class="font-medium text-highlighted"
+              >
                 {{ notSentPlace(item) }}
               </p>
               <p class="text-muted">

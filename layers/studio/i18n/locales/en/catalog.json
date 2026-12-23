@@ -149,12 +149,12 @@
       "archive": {
         "description": "The presentation “{title}” is created. It is private.",
         "notSent": "An image was not sent. | An image was not sent. | {count} images were not sent.",
-        "notSentHelp": "In the editor, the list of problems reports each missing image.",
         "slide": "Slide {number}",
         "frontmatter": "Front matter of the presentation",
         "sendAgain": "Send the image again | Send the image again | Send the images again",
         "openDeck": "Open the presentation",
-        "nameDiffers": "The studio stored the image under another name: open the presentation and add the image from the editor."
+        "nameDiffers": "The studio stored the image under another name: open the presentation and add the image from the editor.",
+        "noAnswer": "The studio did not answer."
       }
     },
     "form": {

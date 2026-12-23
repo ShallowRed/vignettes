@@ -149,12 +149,12 @@
       "archive": {
         "description": "La présentation « {title} » est créée. Elle est privée.",
         "notSent": "Une image n'a pas été envoyée. | Une image n'a pas été envoyée. | {count} images n'ont pas été envoyées.",
-        "notSentHelp": "Dans l'éditeur, la liste des problèmes signale chaque image manquante.",
         "slide": "Diapositive {number}",
         "frontmatter": "En-tête de la présentation",
         "sendAgain": "Renvoyer l'image | Renvoyer l'image | Renvoyer les images",
         "openDeck": "Ouvrir la présentation",
-        "nameDiffers": "Le studio a rangé l'image sous un autre nom : ouvrez la présentation et ajoutez l'image depuis l'éditeur."
+        "nameDiffers": "Le studio a rangé l'image sous un autre nom : ouvrez la présentation et ajoutez l'image depuis l'éditeur.",
+        "noAnswer": "Le studio n'a pas répondu."
       }
     },
     "form": {
