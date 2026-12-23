@@ -93,6 +93,20 @@ describe('splitSlides, heading decks', () => {
     expect(positions(':::Screens\n::StoryFrame{story="x"}\n::\n## inside\n:::\n\n## B', 'heading')).toEqual(['1:0.0', '7:1.0'])
   })
 
+  it.each([
+    ['an opening block', '::Quote{author="X'],
+    ['an opening fence', '```js'],
+    ['a heading and a break', '---\n\n## Caché'],
+  ])('cuts no slide in a comment that holds %s, nor joins those that follow', (_, hidden) => {
+    const raw = `## Un\n\n<!--\n${hidden}\n-->\n\n---\n\n## Deux\n`
+    for (const parser of ['heading', 'separator'] as const)
+      expect(splitSlides(raw, parser).map(slide => slide.text.trim())).toEqual([`## Un\n\n<!--\n${hidden}\n-->`, ...(parser === 'heading' ? ['---', '## Deux'] : ['## Deux'])])
+  })
+
+  it.each(['<!-- b -->', '```mermaid\nA --> B\n```'])('keeps the slides that follow a comment without its end, before %j', (text) => {
+    expect(splitSlides(`## Un\n\n<!-- a\n\n## Deux\n\n${text}\n\n## Trois\n`, 'heading')).toHaveLength(3)
+  })
+
   it('lifts the paragraph of a setext heading', () => {
     expect(positions('## A\n\ntext\n\nPara\n---\n\nafter', 'heading')).toEqual(['1:0.0', '5:1.0'])
     expect(positions('Para\n---\n\ntext', 'heading')).toEqual(['1:0.0'])

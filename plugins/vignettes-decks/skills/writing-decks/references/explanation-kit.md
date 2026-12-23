@@ -211,8 +211,8 @@ Also written `sequence`.
 ---
 from: a
 to: b
-time: 10 h 00
-label: Request
+time: "10 h 00"
+label: "Request"
 ---
 ::
 ::State{label="State" values="a=Draft|b=Sent"}
