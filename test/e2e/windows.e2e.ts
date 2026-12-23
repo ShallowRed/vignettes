@@ -142,6 +142,80 @@ test('the settings of a presentation saved late leave open the settings of anoth
   await expect(settings).toHaveCount(0)
 })
 
+test('a window opened again on the item it is saving closes with the answer, since it holds the earlier values', async ({ page }) => {
+  const mark = randomBytes(3).toString('hex')
+  const parent = { slug: `e2e-again-${mark}`, title: `Again ${mark}` }
+  await signInAsOwner(page)
+  await gotoHydrated(page, '/')
+  await createFolder(page, parent)
+  await createFolder(page, { slug: 'before', title: `Before ${mark}`, parent: parent.slug })
+  await gotoHydrated(page, `/projects/${parent.slug}`)
+  const release = await hold(page, /^\/api\/admin\/projects\//)
+  const edit = page.getByRole('dialog', { name: 'Edit the folder' })
+  const name = edit.getByRole('textbox', { name: 'Name' })
+  const openEdit = async () => {
+    await page.getByRole('button', { name: `Actions for the folder “Before ${mark}”` }).click()
+    await page.getByRole('menuitem', { name: 'Edit…' }).click()
+    await expect(name).toHaveValue(`Before ${mark}`)
+  }
+  await openEdit()
+  await name.fill(`After ${mark}`)
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await page.keyboard.press('Escape')
+  await expect(edit).toHaveCount(0)
+  await openEdit()
+  release()
+  await expect(edit).toHaveCount(0)
+  await expect(page.getByRole('button', { name: `Actions for the folder “After ${mark}”` })).toBeVisible()
+
+  await gotoHydrated(page, '/projects/divers')
+  const releaseSettings = await hold(page, /^\/api\/admin\/decks\/cadres$/, { status: 200, json: { ok: true } })
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  const openSettings = async () => {
+    await page.getByRole('button', { name: 'Actions for “Cadres”', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Settings…' }).click()
+    await expect(settings).toBeVisible()
+  }
+  await openSettings()
+  await settings.getByRole('radio', { name: /^Private/ }).click()
+  await settings.getByRole('button', { name: 'Save' }).click()
+  await page.keyboard.press('Escape')
+  await expect(settings).toHaveCount(0)
+  await openSettings()
+  releaseSettings()
+  await expect(settings).toHaveCount(0)
+})
+
+test('a presentation whose answer comes after its page was left opens nothing, and a refusal shows in a message', async ({ page }) => {
+  const mark = randomBytes(3).toString('hex')
+  await signInAsOwner(page)
+  await gotoHydrated(page, '/')
+  const create = page.getByRole('dialog', { name: 'New presentation' })
+  const message = page.getByRole('region', { name: /notifications/i, includeHidden: true })
+  const createAndLeave = async (title: string) => {
+    await page.getByRole('link', { name: 'No folder', exact: true }).press('Enter')
+    await page.waitForURL('**/projects/divers')
+    await page.getByRole('button', { name: 'New presentation' }).first().click()
+    await create.getByRole('textbox', { name: 'Title' }).fill(title)
+    await create.getByRole('button', { name: 'Create' }).click()
+    await page.goBack()
+    await page.waitForURL(url => url.pathname === '/')
+    await expect(create).toHaveCount(0)
+  }
+  const refuse = await hold(page, /^\/api\/presentations$/, { status: 503, json: {} })
+  await createAndLeave(`Refused ${mark}`)
+  refuse()
+  await expect(message.getByText(`Refused ${mark}`, { exact: true })).toBeVisible()
+
+  await page.unrouteAll()
+  const release = await hold(page, /^\/api\/presentations$/)
+  await createAndLeave(`Created ${mark}`)
+  release()
+  await expect(message.getByText(`Created ${mark}`, { exact: true })).toBeVisible()
+  await expect(message.getByText(`Created ${mark}`, { exact: true })).toHaveCount(0, { timeout: 10_000 })
+  expect(new URL(page.url()).pathname).toBe('/')
+})
+
 test('a grant added late leaves the choice made for another presentation, and a refusal names its presentation', async ({ page }) => {
   const mark = randomBytes(3).toString('hex')
   await signInAsOwner(page)

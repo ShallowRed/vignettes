@@ -53,13 +53,19 @@ export function useFormModal<T extends object>(open: Ref<boolean>, initial: () =
   return { state, errorMessage, runIfValid, onReset, openSinceSent, showRefusal }
 }
 
-/** Tells a request that ends whether the window that sent it stayed open since: the window may show another item by then. */
+/**
+ * Tells a request that ends whether the window that sent it stayed open since: by
+ * then the window may show another item, or have gone with its page.
+ */
 export function useSentWindow(open: Readonly<Ref<boolean>>) {
   let closings = 0
   let sentAt = -1
   watch(open, (now) => {
     if (!now)
       closings++
+  })
+  onScopeDispose(() => {
+    closings++
   })
   return {
     markSent: () => { sentAt = closings },

@@ -20,7 +20,7 @@ const toast = useToast()
 const { invalidateAll } = useCatalogCache()
 
 const parent = computed(() => parentOf(props.project.slug))
-const { state, errorMessage, runIfValid, openSinceSent, showRefusal } = useFormModal(open, () => ({
+const { state, errorMessage, runIfValid, showRefusal } = useFormModal(open, () => ({
   title: props.project.title,
   slug: lastFolderSegment(props.project.slug),
   color: props.project.color ?? null,
@@ -39,7 +39,8 @@ const { mutate: runSave, isLoading: pending } = useMutation({
     // Title/color/slug all change the folders query; a slug change also cascades
     // to the decks' project, so refresh both catalog queries.
     await invalidateAll()
-    if (openSinceSent())
+    // Opened again on the same folder, the form still holds the earlier values.
+    if (props.project.slug === slug)
       open.value = false
     toast.add({ title: t('catalog.projectEdit.saved'), description: project.title, icon: 'i-lucide-check', color: 'success' })
     emit('saved', project, slug)

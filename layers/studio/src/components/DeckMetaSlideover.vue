@@ -11,7 +11,6 @@ import { deckApi } from '../api'
 import { useAppSession } from '../composables/useAppSession'
 import { useCatalog, useCatalogCache } from '../composables/useCatalog'
 import { useDeckLinks } from '../composables/useDeckLinks'
-import { useSentWindow } from '../composables/useFormModal'
 import { useSharing } from '../composables/useSharing'
 import { grantsQuery } from '../queries'
 import { countAudience } from '../utils/audience'
@@ -158,7 +157,6 @@ function close() {
 }
 
 const { track } = useStudioEvent()
-const { markSent, openSinceSent } = useSentWindow(open)
 // The mutation receives the settings it saves: the page may open this panel on
 // another deck before the server answers.
 const { mutate: runSave, isLoading: saving } = useMutation({
@@ -166,12 +164,13 @@ const { mutate: runSave, isLoading: saving } = useMutation({
     if (Object.keys(body).length)
       await deckApi.updateMeta($fetch, slug, body)
   },
-  async onSuccess(_data, { title, body }) {
+  async onSuccess(_data, { slug, title, body }) {
     if (body.status)
       track('deck-status-changed', { status: body.status })
     toast.add({ title: t('deck.meta.saved'), description: title, icon: 'i-lucide-check', color: 'success' })
     await invalidatePresentations()
-    if (openSinceSent())
+    // Opened again on the same deck, the form still holds the earlier settings.
+    if (props.item.slug === slug)
       open.value = false
     emit('saved')
   },
@@ -181,7 +180,6 @@ const { mutate: runSave, isLoading: saving } = useMutation({
 })
 
 function save() {
-  markSent()
   runSave({
     slug: props.item.slug,
     title: props.item.title,
