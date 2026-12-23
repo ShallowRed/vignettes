@@ -737,16 +737,25 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
   transform: none;
 }
 
-/* A narrow stage keeps the bar to itself and puts the list below it. */
-@container (max-width: 480px) {
-  .editor-stage__issues {
-    flex-basis: 100%;
+/* On a stage that the bar would pass with its longest labels and the steps of a
+   slide, a labelled command that another one follows shows its icon, and its
+   tooltip names it: the last one says which version it presents. */
+@container (max-width: 620px) {
+  .editor-stage__controls :deep(.deck-control--labelled:has(~ .deck-control--labelled)) {
+    padding: 0 8px;
+  }
+
+  .editor-stage__controls :deep(.deck-control--labelled:has(~ .deck-control--labelled) .deck-control__label) {
+    display: none;
   }
 }
 
-/* The commands show their icon, and their tooltip names them, on a stage that
-   the bar would pass with its longest labels and the steps of a slide. */
-@container (max-width: 620px) {
+/* A narrow stage keeps the bar to itself, with icons alone, and puts the list below it. */
+@container (max-width: 500px) {
+  .editor-stage__issues {
+    flex-basis: 100%;
+  }
+
   .editor-stage__controls :deep(.deck-control--labelled) {
     padding: 0 8px;
   }

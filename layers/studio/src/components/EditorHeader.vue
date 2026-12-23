@@ -38,11 +38,12 @@ const { t } = useI18n()
 const { pageAddress } = useSpaceAddress()
 const { privileged } = useAppSession()
 
-// The header buttons show their label from the `sm` width; below it they keep
+// The header buttons show their label from the `xl` width, which leaves the title
+// of the deck its place after the names of its folders; below it they keep
 // their icon, with the padding of an icon button, and their tooltip and
 // accessible name carry the label.
-const HEADER_LABEL = 'hidden sm:inline'
-const HEADER_BUTTON_UI = { base: 'max-sm:px-1.5', label: HEADER_LABEL }
+const HEADER_BUTTON_UI = { base: 'max-xl:px-1.5', label: 'hidden xl:inline' }
+const HEADER_TOOLTIP_UI = { content: 'xl:hidden' }
 </script>
 
 <template>
@@ -90,7 +91,7 @@ const HEADER_BUTTON_UI = { base: 'max-sm:px-1.5', label: HEADER_LABEL }
           class="size-4 shrink-0"
           :class="indicator.class"
         />
-        <span :class="HEADER_LABEL">{{ indicator.label }}</span>
+        <span class="hidden sm:inline">{{ indicator.label }}</span>
       </span>
       <UButton
         v-if="collabStatus === 'disconnected'"
@@ -121,57 +122,77 @@ const HEADER_BUTTON_UI = { base: 'max-sm:px-1.5', label: HEADER_LABEL }
         color="warning"
         size="lg"
       >
-        <UButton
-          :label="t('common.actions.save')"
-          :aria-label="t('common.actions.save')"
-          :ui="HEADER_BUTTON_UI"
-          icon="i-lucide-save"
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          :loading="saving"
-          :disabled="!dirty"
-          @click="emit('save')"
-        />
+        <UTooltip
+          :text="t('common.actions.save')"
+          :ui="HEADER_TOOLTIP_UI"
+        >
+          <UButton
+            :label="t('common.actions.save')"
+            :aria-label="t('common.actions.save')"
+            :ui="HEADER_BUTTON_UI"
+            icon="i-lucide-save"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            :loading="saving"
+            :disabled="!dirty"
+            @click="emit('save')"
+          />
+        </UTooltip>
       </UChip>
     </template>
 
-    <UButton
+    <UTooltip
       v-if="writable"
-      :label="t('editor.page.versions')"
-      :aria-label="t('editor.page.versions')"
-      :ui="HEADER_BUTTON_UI"
-      icon="i-lucide-history"
-      color="neutral"
-      variant="ghost"
-      size="sm"
-      class="shrink-0"
-      @click="emit('versions')"
-    />
-    <UButton
+      :text="t('editor.page.versions')"
+      :ui="HEADER_TOOLTIP_UI"
+    >
+      <UButton
+        :label="t('editor.page.versions')"
+        :aria-label="t('editor.page.versions')"
+        :ui="HEADER_BUTTON_UI"
+        icon="i-lucide-history"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        class="shrink-0"
+        @click="emit('versions')"
+      />
+    </UTooltip>
+    <UTooltip
       v-if="privileged || canEdit"
-      :label="t('editor.publication.share')"
-      :aria-label="t('editor.publication.share')"
-      :ui="HEADER_BUTTON_UI"
-      icon="i-lucide-share-2"
-      color="neutral"
-      variant="ghost"
-      size="sm"
-      class="shrink-0"
-      @click="emit('share')"
-    />
-    <UButton
-      :label="t('editor.page.settings')"
-      :aria-label="t('editor.page.settings')"
-      :ui="HEADER_BUTTON_UI"
-      icon="i-lucide-settings-2"
-      color="neutral"
-      variant="ghost"
-      size="sm"
-      class="shrink-0"
-      :disabled="!privileged && !canEdit"
-      @click="emit('settings')"
-    />
+      :text="t('editor.publication.share')"
+      :ui="HEADER_TOOLTIP_UI"
+    >
+      <UButton
+        :label="t('editor.publication.share')"
+        :aria-label="t('editor.publication.share')"
+        :ui="HEADER_BUTTON_UI"
+        icon="i-lucide-share-2"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        class="shrink-0"
+        @click="emit('share')"
+      />
+    </UTooltip>
+    <UTooltip
+      :text="t('editor.page.settings')"
+      :ui="HEADER_TOOLTIP_UI"
+    >
+      <UButton
+        :label="t('editor.page.settings')"
+        :aria-label="t('editor.page.settings')"
+        :ui="HEADER_BUTTON_UI"
+        icon="i-lucide-settings-2"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        class="shrink-0"
+        :disabled="!privileged && !canEdit"
+        @click="emit('settings')"
+      />
+    </UTooltip>
 
     <USeparator
       orientation="vertical"

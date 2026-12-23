@@ -185,17 +185,15 @@ const { mutate: save, isLoading: saving } = useMutation({
 // Delegated to the shared `useSharing`; grants load only while the panel is open
 // for a sharer, and the account list for the owner alone. The whole bag also
 // feeds ShareGrantForm.
-// Opened from a "Partager…" entry: bring that section into view instead of
-// leaving the reader at the top of a long panel.
-const sharingSection = useTemplateRef<HTMLElement>('sharingSection')
+// Opened from a "Partager…" entry: the focus goes to the link of the deck, the
+// first row of the tab.
+const linkRow = useTemplateRef<HTMLElement>('linkRow')
 watch(() => open.value && props.focus === 'sharing', (focus) => {
   if (!focus)
     return
   // The panel mounts with `open` already true, so the first evaluation counts.
-  // Focusing the section (rather than scrolling it) survives the slideover's own
-  // focus handling, which otherwise pulls the body back to the top, and it puts
-  // keyboard users at the same place.
-  setTimeout(() => sharingSection.value?.focus(), 300)
+  // The slideover places its own focus as it opens: this one comes after it.
+  setTimeout(() => linkRow.value?.focus(), 300)
 }, { immediate: true, flush: 'post' })
 
 // The end of the sharer's own access, read from the two lists below once both
@@ -321,7 +319,11 @@ const audience = computed(() => {
               :title="t('deck.meta.audienceTitle')"
               :description="audience"
             />
-            <div class="settings__row">
+            <div
+              ref="linkRow"
+              tabindex="-1"
+              class="settings__row outline-none"
+            >
               <div>
                 <p class="settings__label">
                   {{ t('deck.meta.link') }}
@@ -388,9 +390,7 @@ const audience = computed(() => {
 
             <div
               v-if="canShare"
-              ref="sharingSection"
-              tabindex="-1"
-              class="settings__row settings__row--stacked outline-none"
+              class="settings__row settings__row--stacked"
             >
               <div>
                 <p class="settings__label">

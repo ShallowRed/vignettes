@@ -333,13 +333,15 @@ test('a private presentation whose draft changed names the version it presents, 
   // The bar stays inside its pane, with the button of the steps of the slide too.
   const bar = page.getByRole('toolbar', { name: 'Preview controls' })
   await expect(bar.getByRole('button', { name: 'Show the items one by one' })).toBeVisible()
-  for (const width of [1440, 1240, 980]) {
+  for (const width of [1440, 1240, 1010]) {
     await page.setViewportSize({ width, height: 800 })
     await expect.poll(() => bar.evaluate(element => window.innerWidth - element.getBoundingClientRect().right)).toBeGreaterThan(0)
+    await expect(bar.getByText('Present the live version', { exact: true })).toBeVisible()
   }
 
+  await page.setViewportSize({ width: 390, height: 664 })
   await share.click()
-  await expect(page.locator(':focus')).toContainText('Individual grants')
+  await expect(page.locator(':focus').getByRole('textbox', { name: 'Link' })).toBeInViewport({ ratio: 1 })
   await copyLink.click()
   await expect(page.getByText('Private presentation: only the people who have access can open it with this link.', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${DECKS}/slides/${slug}`)
