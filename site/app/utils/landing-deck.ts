@@ -40,6 +40,7 @@ export const LANDING_STORYBOOK = 'https://vignettes.io/storybook'
 const WORDS = {
   fr: {
     file: 'point-du-lundi',
+    space: 'equipe',
     title: 'Le point du lundi',
     date: '8 décembre',
     week: 'Cette semaine',
@@ -74,6 +75,7 @@ const WORDS = {
   },
   en: {
     file: 'monday-update',
+    space: 'team',
     title: 'Monday update',
     date: 'December 8',
     week: 'This week',
@@ -190,6 +192,8 @@ export function landingCopy(locale: Locale) {
   return {
     /** The name of the deck file, without its extension. */
     file: words.file,
+    /** Where the visitors read the deck, on the domain of its space. */
+    address: `${words.space}.vignettes.page/slides/${words.file}`,
     title: words.title,
     /** The folder of the captures of the slides in this language. */
     captures: words.captures,
@@ -208,7 +212,7 @@ export function landingCopy(locale: Locale) {
     /** The two commands the agent runs, with what the command line prints. */
     commands: [
       { command: `npx vignettes check ${words.file}.md`, output: '1 file checked: 0 errors, 0 warnings, 0 info.' },
-      { command: `npx vignettes push ${words.file}.md`, output: `Published ${words.file}: https://app.vignettes.io/edit/${words.file}` },
+      { command: `npx vignettes push ${words.file}.md`, output: `Published ${words.file}: https://app.vignettes.io/${words.space}/edit/${words.file}` },
     ],
     /** The label of the button that publishes, as the studio writes it. */
     publish: words.publish,
