@@ -40,10 +40,15 @@ function comparable(rows: object[]): string[] {
  * space, which the row security policies read. A server that started on the
  * target has recorded its data migrations there: the copy replaces these rows
  * with the ones of the source. The first space of the target takes the names of
- * the one of the source. Returns the number of rows copied per table.
+ * the one of the source. A write to the source during the copy fails it, since
+ * the tables read before it would miss it. Returns the number of rows copied
+ * per table.
  */
 export async function copySqliteToPostgres(source: SqliteDb, target: PostgresDb): Promise<Record<string, number>> {
   const copied: Record<string, number> = {}
+  // Changes once another connection writes to the file.
+  const version = () => source.get<{ data_version: number }>(sql`pragma data_version`).data_version
+  const read = version()
   const spaces = source.select({ id: sqlite.spaces.id }).from(sqlite.spaces).all()
   await target.transaction(async (tx) => {
     const insert = async (name: typeof TABLE_OWNERS[number]['table'], rows: object[]) => {
@@ -86,6 +91,8 @@ export async function copySqliteToPostgres(source: SqliteDb, target: PostgresDb)
       const sequence = sql`pg_get_serial_sequence(${getTableName(table)}, 'id')`
       await tx.execute(sql`select setval(${sequence}, greatest(coalesce(max(${table.id}), 0), ${given}, nextval(${sequence}))) from ${table}`)
     }
+    if (version() !== read)
+      throw new Error('The source changed during the copy: stop its instance, then copy again.')
   })
   return copied
 }

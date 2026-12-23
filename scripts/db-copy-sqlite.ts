@@ -1,6 +1,7 @@
 /**
  * Copy a local SQLite database into the PostgreSQL database of the environment,
- * PGlite in `.data/pglite` by default, which must be empty. The SQLite file
+ * PGlite in `.data/pglite` by default, which must be empty. Stop the instance
+ * that writes to the SQLite file first: the copy misses what it writes later. The SQLite file
  * first takes its pending migrations. The copy reads each table back, and
  * copies no row when one differs from the SQLite file.
  *

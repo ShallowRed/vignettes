@@ -1,8 +1,11 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { copySqliteToPostgres } from '../../layers/studio/server/db/postgres/copy-from-sqlite'
 import { postgresInstanceStores } from '../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../layers/studio/server/db/postgres/schema'
-import { createSqliteInstanceStores, sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
+import { createSqliteInstanceStores, migrateSqlite, openSqlite, sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
 import * as sqliteSchema from '../../layers/studio/server/db/sqlite/schema'
 import { markdownToYDocUpdate, yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
 import { freshPglite, freshSqlite, NOW, PGLITE_TIMEOUT, postgresRows, schemaTableNames, seedUser, sqliteRows } from './helpers/adapters'
@@ -72,6 +75,23 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     await expect(copySqliteToPostgres(source, altered.db)).rejects.toThrow(/deck_drafts/)
     await expect(postgresRows(altered.db).select('users')).resolves.toEqual([])
     await altered.close()
+  }, PGLITE_TIMEOUT)
+
+  it('copies nothing when another connection writes to the source during the copy', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'db-copy-'))
+    const [source, server] = [openSqlite(join(dir, 'slides.db')), openSqlite(join(dir, 'slides.db'))]
+    migrateSqlite(source)
+    const empty = await freshPglite()
+
+    const copy = copySqliteToPostgres(source, empty.db)
+    await sqliteStoresInSpace(server, 1).drafts.create('deck', markdownToYDocUpdate('# Draft'))
+
+    await expect(copy).rejects.toThrow(/changed during the copy/)
+    await expect(postgresRows(empty.db).select('deckDrafts')).resolves.toEqual([])
+    await empty.close()
+    source.$client.close()
+    server.$client.close()
+    rmSync(dir, { recursive: true })
   }, PGLITE_TIMEOUT)
 
   it('refuses a target with a space that the source lacks, whose names it would erase', async () => {
