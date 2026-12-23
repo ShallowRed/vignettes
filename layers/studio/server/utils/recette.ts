@@ -192,11 +192,16 @@ export async function seedRecette(): Promise<SeedSummary> {
   await resetRecette()
 
   const projects = useProjectStore()
-  // A folder the reset left in place, because it holds a deck the kit did not create, is reused.
-  if (!await projects.slugExists(RECETTE_FOLDERS.shared))
-    await projects.create({ slug: RECETTE_FOLDERS.shared, title: 'Recette · Dossier partagé', color: '#2563eb', icon: 'briefcase' })
-  if (!await projects.slugExists(RECETTE_FOLDERS.private))
-    await projects.create({ slug: RECETTE_FOLDERS.private, title: 'Recette · Dossier privé', color: '#9333ea', icon: 'flask-conical' })
+  // A folder the reset left in place, because it holds a deck or a subfolder the kit did not create, is reused.
+  for (const folder of [
+    { slug: RECETTE_FOLDERS.shared, title: 'Recette · Dossier partagé', color: '#2563eb', icon: 'briefcase' },
+    { slug: RECETTE_FOLDERS.private, title: 'Recette · Dossier privé', color: '#9333ea', icon: 'flask-conical' },
+  ]) {
+    if (!await projects.slugExists(folder.slug))
+      await projects.create(folder)
+    else if (!await projects.isLive(folder.slug))
+      await projects.restore(folder.slug)
+  }
 
   const meta = useDeckMeta()
   for (const deck of SEED_DECKS) {
@@ -268,7 +273,7 @@ export async function hasRecetteData(): Promise<boolean> {
 /**
  * Removes what the kit created, named exactly: its decks by slug, its accounts
  * by id, its two folders. A deck that merely starts with the same prefix is
- * someone's work, and a kit folder that still holds such a deck stays with it.
+ * someone's work, and a kit folder that still holds such a deck or a subfolder stays with it.
  */
 export async function resetRecette(): Promise<void> {
   const meta = useDeckMeta()
@@ -277,7 +282,7 @@ export async function resetRecette(): Promise<void> {
 
   const projects = useProjectStore()
   for (const folder of Object.values(RECETTE_FOLDERS)) {
-    const held = await projects.deckSlugs(folder)
+    const held = [...await projects.deckSlugs(folder), ...await projects.children(folder)]
     if (held.length === 0) {
       // `purge` removes a folder of the trash alone.
       await projects.softDelete(folder)

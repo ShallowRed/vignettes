@@ -245,6 +245,21 @@ describe('seed', () => {
     expect(await useDeckMeta().existsIncludingTrashed('recette-de-cuisine')).toBe(true)
   })
 
+  it('keeps a kit folder that holds a subfolder, and a new seed takes it out of the trash', async () => {
+    await seedAccount(1, 'boss', 'owner')
+    await seed(asUser(1, 'boss'))
+    await useProjectStore().create({ title: 'Mine', slug: 'mine', parent: 'recette-prive' })
+
+    await resetRecette()
+
+    expect(await useProjectStore().slugExists('recette-prive/mine')).toBe(true)
+    expect(await useProjectStore().slugExists('recette-partage')).toBe(false)
+
+    await useProjectStore().softDelete('recette-prive')
+    await seed(asUser(1, 'boss'))
+    expect(await useProjectStore().isLive('recette-prive')).toBe(true)
+  })
+
   it('removes the deck of an earlier data set, and the kit folder that held it', async () => {
     await seedAccount(1, 'boss', 'owner')
     await seed(asUser(1, 'boss'))
