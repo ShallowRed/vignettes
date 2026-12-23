@@ -61,6 +61,8 @@ const CASES: Array<[string, string, string | null]> = [
   ['layers/studio/server/api/zz.get.ts', 'import { AsyncLocalStorage } from \'node:async_hooks\'\n\nexport const y = AsyncLocalStorage\n', SPACE],
   ['layers/studio/server/api/zz.get.ts', 'export const y = () => withSpace(2, () => 1)\n', WITH_SPACE],
   ['layers/studio/server/api/zz.get.ts', 'import { withSpace } from \'../utils/space\'\n\nexport const y = withSpace\n', WITH_SPACE],
+  ['layers/studio/server/api/zz.get.ts', 'import { withSpace } from \'#imports\'\n\nexport const y = withSpace\n', WITH_SPACE],
+  ['layers/studio/server/api/zz.get.ts', 'import { useEvent } from \'#imports\'\n\nexport const y = useEvent\n', SPACE],
   ['layers/studio/server/utils/collab.ts', 'import { withSpace } from \'./space\'\n\nexport const y = withSpace\n', null],
   ['layers/studio/server/utils/collab.ts', 'export const y = () => useEvent()\n', SPACE],
   ['layers/studio/server/utils/space.ts', 'import { AsyncLocalStorage } from \'node:async_hooks\'\n\nexport const y = [AsyncLocalStorage, useEvent()]\n', null],
