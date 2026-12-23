@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
 import { readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -12,6 +13,7 @@ import { deckOriginOf, splitSpacePath } from '../../layers/studio/shared/origins
 import { CLI_ACCOUNTS } from './fixtures/cli-cases.ts'
 import { dragFile } from './fixtures/file-drag.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
+import { PIXEL } from './fixtures/pixel.ts'
 import { SERVERS, signInAs, signInAsOwner, SPACES } from './fixtures/servers.ts'
 
 // The second space of the server with the space addresses, which its owner
@@ -25,16 +27,20 @@ const BUILD_FILES = new Set(readdirSync(PUBLIC, { recursive: true, encoding: 'ut
 
 // Each request of a page to a route of a space on the studio names the second
 // space, or one the test opens, and none goes to the deck origin without a space.
-// The home page alone also has an address without a space.
+// The home page alone also has an address without a space, which a test that
+// opens it declares.
 let unnamed: string[] = []
 let opened: string[] = []
+let homeOpened = false
 
 test.beforeEach(({ context }) => {
   unnamed = []
   opened = [SPACES.second]
+  homeOpened = false
   context.on('request', (request) => {
     const { host, pathname } = new URL(request.url())
-    const outside = (host === SERVERS.spaces.host && pathname !== '/' && !opened.includes(splitSpacePath(pathname).space ?? '')) || host === SERVERS.spaces.decksHost
+    const home = homeOpened && pathname === '/' && request.isNavigationRequest()
+    const outside = (host === SERVERS.spaces.host && !home && !opened.includes(splitSpacePath(pathname).space ?? '')) || host === SERVERS.spaces.decksHost
     if (outside && routeOwner(pathname) === 'space' && !BUILD_FILES.has(pathname))
       unnamed.push(`${request.method()} ${request.url()}`)
   })
@@ -44,15 +50,23 @@ test.afterEach(() => {
   expect(unnamed).toEqual([])
 })
 
-/** Creates a deck in the second space as its owner, outside the page, and publishes it when asked. */
-async function createDeck(page: Page, title: string, { publish = false } = {}): Promise<string> {
+/** Creates a deck in the second space as its owner, outside the page, with a background on its title slide and published when asked. */
+async function createDeck(page: Page, title: string, { publish = false, background }: { publish?: boolean, background?: string } = {}): Promise<string> {
   const slug = `equipe-${randomBytes(3).toString('hex')}`
-  const raw = `---\ntitle: ${title}\n---\n\n# ${title}\n\n---\n\n## Image\n\nTexte.\n`
+  const raw = `---\ntitle: ${title}\n---\n\n${background ? `:slide-background{image="${background}"}\n\n` : ''}# ${title}\n\n---\n\n## Image\n\nTexte.\n`
   const write = { headers: { origin: SPACES.studio } }
   expect((await page.request.post(`${SPACE}/api/presentations`, { ...write, data: { slug, raw } })).ok()).toBe(true)
   if (publish)
     expect((await page.request.post(`${SPACE}/api/presentations/${slug}/publish`, { ...write, data: {} })).ok()).toBe(true)
   return slug
+}
+
+/** Creates an account that is a member of no space, as the owner of the second space, outside the page. */
+async function createOutsider(page: Page, provider: 'github' | 'google', handle: string): Promise<{ id: number, login: string }> {
+  const write = { headers: { origin: SPACES.studio } }
+  const { id } = await (await page.request.post(`${SPACE}/api/admin/users/invite`, { ...write, data: { provider, handle } })).json()
+  expect((await page.request.delete(`${SPACE}/api/admin/users/${id}`, write)).ok()).toBe(true)
+  return { id, login: handle }
 }
 
 test('a person who signs in from a private deck of the second space comes back to it there', async ({ page }) => {
@@ -73,6 +87,43 @@ test('a person who signs in from a private deck of the second space comes back t
   await page.getByRole('link', { name: 'Open the presentation' }).click()
   await expect(page).toHaveURL(url => url.origin === DECK_ORIGIN && url.pathname === `/slides/${slug}`)
   await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  await expect(page.locator('.reveal h1')).toHaveText(title)
+})
+
+test('an account that may not read a private deck learns so on the login page, as for a deck that does not exist', async ({ page }) => {
+  opened.push(SPACES.first)
+  await signInAsOwner(page, SPACES.studio)
+  const slug = await createDeck(page, `Fermé ${randomBytes(3).toString('hex')}`, { publish: true })
+  await signInAs(page, CLI_ACCOUNTS.collaborator, SPACES.studio)
+
+  await page.goto(`${SPACE}/slides/${slug}`)
+  await expect(page).toHaveURL(`${DECK_ORIGIN}/slides/${slug}`)
+  const main = page.getByRole('main')
+  await main.getByRole('link', { name: 'Sign in' }).click()
+  await expect(page.getByText('Presentation not found', { exact: true })).toBeVisible()
+  await expect(main.getByText(`Signed in as ${CLI_ACCOUNTS.collaborator.login}`)).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open the presentation' })).toHaveCount(0)
+  const closed = await main.textContent()
+  await gotoHydrated(page, `${SPACES.studio}/login?redirect=/${SPACES.second}/slides/absent`)
+  expect(await main.textContent()).toBe(closed)
+  await main.getByRole('link', { name: 'Back to presentations' }).click()
+  await expect(page).toHaveURL(`${SPACES.studio}/${SPACES.first}/`)
+})
+
+test('an account that may not read a private deck changes account from the login page, which keeps the deck', async ({ page }) => {
+  await signInAsOwner(page, SPACES.studio)
+  const title = `Fermé ${randomBytes(3).toString('hex')}`
+  const slug = await createDeck(page, title, { publish: true })
+  // Signing out ends every session of the account: the test makes one of its own.
+  await signInAs(page, await createOutsider(page, 'github', `outsider-${randomBytes(3).toString('hex')}`), SPACES.studio)
+
+  await gotoHydrated(page, `${SPACES.studio}/login?redirect=/${SPACES.second}/slides/${slug}`)
+  await page.getByRole('button', { name: 'switch account' }).click()
+  await expect(page.getByText('Sign in to manage your presentations')).toBeVisible()
+  await expect(page).toHaveURL(url => url.pathname === '/login' && url.searchParams.get('redirect') === `/${SPACES.second}/slides/${slug}`)
+  await signInAsOwner(page, SPACES.studio)
+  await page.reload()
+  await page.getByRole('link', { name: 'Open the presentation' }).click()
   await expect(page.locator('.reveal h1')).toHaveText(title)
 })
 
@@ -144,6 +195,18 @@ test('the owner edits a deck of the second space, with an image and a background
   expect((await read).status()).toBe(200)
 })
 
+test('the card of a deck in the catalog shows the background of its title slide, read in the space', async ({ page }) => {
+  await signInAsOwner(page, SPACES.studio)
+  const image = { name: 'pixel.png', mimeType: 'image/png', buffer: Buffer.from(PIXEL) }
+  const { src } = await (await page.request.post(`${SPACE}/api/media`, { headers: { origin: SPACES.studio }, multipart: { file: image } })).json()
+  const slug = await createDeck(page, `Fond ${randomBytes(3).toString('hex')}`, { publish: true, background: src })
+
+  const read = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(src))
+  await gotoHydrated(page, `${SPACE}/projects/divers`)
+  await expect(page.locator(`a[href="/${SPACES.second}/edit/${slug}"]`).first()).toBeVisible()
+  expect([(await read).url(), (await read).status()]).toEqual([`${SPACE}${src}`, 200])
+})
+
 test('an account of two spaces changes space from the header, and the studio leads back to the last one', async ({ page }) => {
   opened.push(SPACES.first)
   await signInAsOwner(page, SPACES.studio)
@@ -172,6 +235,20 @@ test('an account of two spaces changes space from the header, and the studio lea
   await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Remove / }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: /^Revoke / })).toHaveCount(0)
+})
+
+test('the error page of an address without a known space leads a member back to the last space', async ({ page }) => {
+  homeOpened = true
+  opened.push('nosuch')
+  await signInAsOwner(page, SPACES.studio)
+  for (const [address, name] of [['/nosuch/', 'Back to presentations'], ['/nosuch/projects/divers', 'Back to home'], ['/tokens/x', 'Back to presentations']] as const) {
+    await gotoHydrated(page, `${SPACE}/`)
+    await gotoHydrated(page, `${SPACES.studio}${address}`)
+    await expect(page.getByText('404')).toBeVisible()
+    await page.getByRole('link', { name }).click()
+    await expect(page, address).toHaveURL(`${SPACE}/`)
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Switch space, Équipe' })).toBeVisible()
+  }
 })
 
 test('a visitor reads the name of the space in the header, without a menu', async ({ page }) => {
@@ -204,6 +281,7 @@ test('an account of one space reads its name without a menu there, and a menu le
 })
 
 test('the address of the studio leads a visitor to the login page, which leads back to the space it was opened from', async ({ page }) => {
+  homeOpened = true
   await gotoHydrated(page, `${SPACES.studio}/`)
   await expect(page).toHaveURL(`${SPACES.studio}/login`)
   await expect(page.getByText('Spaces open by invitation. To ask for one, write to contact@example.org.')).toBeVisible()
@@ -227,18 +305,13 @@ test('the address of the studio leads a visitor to the login page, which leads b
 })
 
 test('an account without a space reads the handle to give to the owner of a space, and where to ask for one', async ({ page, context }) => {
+  homeOpened = true
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: SPACES.studio })
   // An account whose only space takes it out keeps its session.
   await signInAsOwner(page, SPACES.studio)
   const login = `outsider-${randomBytes(3).toString('hex')}`
   const google = `${login}@example.org`
-  const write = { headers: { origin: SPACES.studio } }
-  const outside = async (provider: 'github' | 'google', handle: string) => {
-    const { id } = await (await page.request.post(`${SPACE}/api/admin/users/invite`, { ...write, data: { provider, handle } })).json()
-    expect((await page.request.delete(`${SPACE}/api/admin/users/${id}`, write)).ok()).toBe(true)
-    return { id, login: handle }
-  }
-  const accounts = [await outside('github', login), await outside('google', google)] as const
+  const accounts = [await createOutsider(page, 'github', login), await createOutsider(page, 'google', google)] as const
   await context.clearCookies()
   await signInAs(page, accounts[0], SPACES.studio)
 

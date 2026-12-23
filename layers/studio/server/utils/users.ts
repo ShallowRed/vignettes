@@ -1,4 +1,4 @@
-import type { AccountRole, Role } from '#shared/access'
+import type { AccountRole, AccountSummary, Role, UserAccount } from '#shared/access'
 import { isPrivileged } from '#shared/access'
 import { FIRST_SPACE } from '#shared/spaces'
 import { serverConfig } from './config'
@@ -13,6 +13,14 @@ export function useAccountStore() {
 /** The members of the current space and their roles. */
 export function useMemberStore() {
   return useStores().members
+}
+
+/**
+ * A member as the routes of its space give it: with the space addresses,
+ * without its last login, which belongs to the account in every space.
+ */
+export function accountSummary({ lastLoginAt, ...account }: UserAccount): AccountSummary {
+  return serverConfig().spaceAddresses ? account : { ...account, lastLoginAt }
 }
 
 /** Whether an account is a member of the current space. */
@@ -49,9 +57,9 @@ export async function joinFirstSpace(account: { id: number }, role: Role): Promi
  * The membership a login writes, and the role it gives in the first space.
  * Without the space addresses, the account joins the space with `role`
  * (`joinCurrentSpace`). With them, a login creates an account without a space:
- * `role` makes it a member of the first space only when it is `owner` or
- * `editor`, from the role map or as the first account of a new instance, and a
- * member of the first space keeps its role.
+ * `role` makes it a member of the first space only when the role map gives it
+ * `owner` or `editor`, and a member of the first space keeps its role, as the
+ * first account of a new instance, which `upsertOAuthLogin` makes its owner.
  */
 export async function joinAtLogin(account: { id: number }, role: Role): Promise<Role> {
   if (!serverConfig().spaceAddresses)

@@ -12,6 +12,7 @@ setupServerDb()
 process.env.NUXT_SESSION_PASSWORD = 'accounts-without-space-password-32-chars'
 
 const { default: listUsers } = await import('../../layers/studio/server/api/admin/users.get')
+const { default: invite } = await import('../../layers/studio/server/api/admin/users/invite.post')
 const { default: changeRole } = await import('../../layers/studio/server/api/admin/users/[id].patch')
 const { default: removeUser } = await import('../../layers/studio/server/api/admin/users/[id].delete')
 const { default: revokeTokens } = await import('../../layers/studio/server/api/admin/users/[id]/tokens.delete')
@@ -78,6 +79,10 @@ describe('the accounts of a space, with the space addresses', () => {
       { id: 2, login: 'ann', name: null, avatarUrl: null, role: 'viewer', invited: false },
       { id: 1, login: 'boss', name: null, avatarUrl: null, role: 'owner', invited: false },
     ])
+  })
+
+  it('answer an invitation without the last login of an account that has one', async () => {
+    expect(await invite(owner({ body: { provider: 'github', handle: 'nob' } }))).toEqual({ id: 4, login: 'nob', name: null, avatarUrl: null, role: 'viewer', invited: false })
   })
 
   it('take a member out of the space with its grants, and keep its account', async () => {

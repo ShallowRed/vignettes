@@ -12,7 +12,7 @@ Which names can a space take, and what becomes of a name it leaves? The name of 
 
 ## Decision
 
-The name of a space is a DNS label in lower case that is neither the first segment of a route, a page or a public file of the instance, nor another name of `RESERVED_SPACE_NAMES` in `shared/origins/space-address.ts`. A space keeps every name it has had: a page asked under an earlier name redirects to the current one, the other routes answer under it, and no other space takes it. A space can take back a name it has had.
+The name of a space is a DNS label in lower case that is neither the first segment of a route, a page or a public file of the instance, nor another name of `RESERVED_SPACE_NAMES` in `shared/origins/space-address.ts`. When the studio is a subdomain of the deck domain, no space takes the name of that subdomain either, since the origin of its decks would be the studio: `spaceNameRefusal` of the same module gives the reason of a refusal, and `mise run space:create` and `mise run space:rename` stop without `NUXT_STUDIO_URL` and `NUXT_PUBLIC_DECKS_URL`. A space keeps every name it has had: a page asked under an earlier name redirects to the current one, the other routes answer under it, and no other space takes it. A space can take back a name it has had.
 
 ## Consequences
 
@@ -24,6 +24,7 @@ The name of a space is a DNS label in lower case that is neither the first segme
 ## Confirmation
 
 - `test/unit/space-store.test.ts` checks on each adapter that a space is found by each name it has had and takes back an earlier name, and on PGlite that a name of a space, current or earlier, is never given to another space, in error in the CI.
+- `test/unit/space-scripts.test.ts` checks that the scripts refuse the name of the studio and a missing address, and `test/unit/database-ready.test.ts` that the server refuses to start on a space that has had the name of the studio, in error in the CI.
 - `test/unit/space-addresses.test.ts` checks an earlier name for a read and a write, and a 404 for a name that no space has had, in error in the CI.
 - `test/unit/origins.test.ts` checks that the reserved names hold the first segment of every route, page and public file, in error in the CI.
 

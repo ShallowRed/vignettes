@@ -11,10 +11,12 @@ const props = defineProps<{
   loginRedirect?: string
   /** The signed-in login, on the not-found screen: names the account and offers to switch. */
   accountLogin?: string
+  /** The page to show once the account is signed out, the home page by default. */
+  switchRedirect?: string
 }>()
 
 const { t } = useI18n()
-const { loginAddress } = useSpaceAddress()
+const { loginAddress, spaceLink } = useSpaceAddress()
 
 const actions = computed(() => props.loginRedirect
   ? [{ label: t('common.actions.signIn'), icon: 'i-lucide-log-in', to: loginAddress(props.loginRedirect) }]
@@ -27,7 +29,7 @@ const actions = computed(() => props.loginRedirect
     :title="title || t('auth.deckError.defaultTitle')"
     :description="message || t('auth.deckError.defaultMessage')"
     :actions="actions"
-    :back="{ to: '/' }"
+    :back="spaceLink('/')"
   >
     <i18n-t
       v-if="accountLogin"
@@ -42,7 +44,7 @@ const actions = computed(() => props.loginRedirect
       <template #switchAccount>
         <ULink
           class="underline"
-          @click="postForm('/auth/logout')"
+          @click="postForm('/auth/logout', switchRedirect ? { redirect: switchRedirect } : {})"
         >
           {{ t('auth.deckError.switchAccount') }}
         </ULink>

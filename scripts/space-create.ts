@@ -4,7 +4,9 @@
  * first space has its owner already: on a new instance, the first person who
  * logs in becomes it, and an account this script invites would take that rank.
  * A PGlite database takes one process at a time, so the development server
- * stops first; a SQLite database holds a single space.
+ * stops first; a SQLite database holds a single space. The script needs
+ * NUXT_STUDIO_URL and NUXT_PUBLIC_DECKS_URL, which give the name of the studio
+ * under the deck domain, a name that no space takes.
  *
  *   node scripts/space-create.ts <name> --title="Équipe design" --owner=github:octocat
  *   node scripts/space-create.ts <name> --title="Équipe design" --owner=google:ann@example.org
@@ -14,8 +16,8 @@ import { parseArgs } from 'node:util'
 import { describeDatabase } from '../layers/studio/server/db/config.ts'
 import { firstSpace, openDatabaseFile } from '../layers/studio/server/db/open.ts'
 import { ProviderHandleSchema } from '../layers/studio/shared/access/handles.ts'
-import { isSpaceName, studioLabel } from '../layers/studio/shared/origins/space-address.ts'
 import { scriptDatabaseConfig } from './lib/database.ts'
+import { refusedSpaceName } from './lib/space-name.ts'
 
 function refuse(reason: string): never {
   console.error(reason)
@@ -27,10 +29,9 @@ const [provider, ...handle] = (values.owner ?? '').split(':')
 const identity = ProviderHandleSchema.safeParse({ provider, handle: handle.join(':') })
 if (!slug || !values.title || !identity.success)
   refuse('Usage : node scripts/space-create.ts <nom> --title="<titre>" --owner=<github:identifiant|google:adresse>')
-if (!isSpaceName(slug))
-  refuse(`${slug} : un nom d'espace s'écrit en minuscules, chiffres et tirets, et n'est pas réservé à l'instance.`)
-if (slug === studioLabel(process.env.NUXT_STUDIO_URL, process.env.NUXT_PUBLIC_DECKS_URL))
-  refuse(`${slug} : le studio porte ce nom sous le domaine des decks.`)
+const refused = refusedSpaceName(slug)
+if (refused)
+  refuse(refused)
 // Without the setting, the server refuses to start on a database of several spaces.
 if (process.env.NUXT_SPACE_ADDRESSES !== '1')
   refuse('NUXT_SPACE_ADDRESSES=1 manque : sans ce réglage, le serveur refuse de démarrer sur une base de plusieurs espaces.')

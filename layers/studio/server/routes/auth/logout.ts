@@ -1,11 +1,13 @@
+import { safeRedirectPath } from '#shared/access'
 import { getActor } from '../../utils/actor'
 import { clearRecettePass } from '../../utils/recette'
 import { securityLog } from '../../utils/security-log'
 import { useAccountStore } from '../../utils/users'
 
 /**
- * POST /auth/logout: ends every session of the account, on every device, then
- * clears the cookie. A sealed cookie stays readable after the browser drops it,
+ * POST /auth/logout, body `redirect=<path>`: ends every session of the account,
+ * on every device, clears the cookie, then leads to that page of the instance,
+ * or to the home page. A sealed cookie stays readable after the browser drops it,
  * and the session version is what refuses a copy. Another method answers 405,
  * so that a link or an image on another site cannot sign the visitor out.
  */
@@ -18,5 +20,6 @@ export default defineEventHandler(async (event) => {
   }
   await clearUserSession(event)
   clearRecettePass(event)
-  return sendRedirect(event, '/', 303)
+  const body = await readBody<{ redirect?: unknown }>(event).catch(() => null)
+  return sendRedirect(event, safeRedirectPath(body?.redirect), 303)
 })

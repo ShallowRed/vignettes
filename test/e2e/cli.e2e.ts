@@ -657,6 +657,7 @@ test.describe('vignettes --space', () => {
       const inSecond = ['--space', SPACES.second]
       const pushed = await c.push([`${slug}.md`, ...inSecond])
       expect(pushed.document).toMatchObject({ ok: true, space: SPACES.second, results: [{ action: 'created', url: `${c.relay.origin}/${SPACES.second}/edit/${slug}` }] })
+      expect(writesOf(c.relay).filter(write => !write.includes(` /${SPACES.second}/`))).toEqual([])
       const slugs = async (space: string) => (await c.command(['list', '--space', space])).document.results.map(deck => deck.slug)
       expect(await slugs(SPACES.second)).toContain(slug)
       expect(await slugs(SPACES.first)).not.toContain(slug)

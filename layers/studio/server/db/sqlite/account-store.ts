@@ -1,6 +1,7 @@
 import type { AccountStore } from '#shared/access'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { and, asc, eq, ne, sql } from 'drizzle-orm'
+import { FIRST_SPACE } from '../../../shared/spaces/index.ts'
 import { handleKey, invitedPlaceholder, isInvitedPlaceholder } from '../identities.ts'
 import { readRole } from '../stored-values.ts'
 import { commentMessages, commentThreads, deckPermissions, personalTokens, projectPermissions, spaceMembers, spaces, users } from './schema.ts'
@@ -29,7 +30,7 @@ export function createAccountStore(db: Db): AccountStore {
           })
           .where(eq(users.id, existing.id))
           .run()
-        return { id: existing.id, first: false }
+        return { id: existing.id }
       }
       // First login may claim an invited account: same provider, login matched,
       // and the caller vouched for the email (claimInvited). The placeholder
@@ -52,7 +53,7 @@ export function createAccountStore(db: Db): AccountStore {
             })
             .where(eq(users.id, stub.id))
             .run()
-          return { id: stub.id, first: false }
+          return { id: stub.id }
         }
       }
       return db.transaction((tx) => {
@@ -71,7 +72,9 @@ export function createAccountStore(db: Db): AccountStore {
           })
           .returning({ id: users.id })
           .get()!
-        return { id: row.id, first }
+        if (first && opts?.firstIsOwner)
+          tx.insert(spaceMembers).values({ spaceId: FIRST_SPACE, userId: row.id, role: 'owner' }).run()
+        return { id: row.id }
       })
     },
 

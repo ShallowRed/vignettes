@@ -15,7 +15,7 @@ const requestFetch = useRequestFetch()
 const { data: resolved, error: resolveError } = await useAsyncData(`p-resolve-${alias}`, () =>
   requestFetch<{ lifecycle: string, slug?: string, frozenUrl?: string }>(`/api/p/${alias}`))
 
-const { pageAddress } = useSpaceAddress()
+const { loginAddress, pageAddress } = useSpaceAddress()
 if (resolved.value?.frozenUrl) {
   await navigateTo(pageAddress(resolved.value.frozenUrl), { external: true, redirectCode: 302 })
 }
@@ -58,6 +58,7 @@ const { needsLogin, notFound, tooHeavy, errorShown } = useClosedDeck(error, unlo
       :title="notFound ? t('auth.deckError.notFoundTitle') : undefined"
       :message="notFound ? t('auth.deckError.notFoundMessage') : undefined"
       :account-login="notFound ? user?.login : undefined"
+      :switch-redirect="loginAddress(`/p/${alias}`)"
     />
   </NuxtLayout>
 </template>
