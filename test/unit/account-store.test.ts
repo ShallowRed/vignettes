@@ -183,36 +183,35 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
 
 /**
  * The rows of alice in a space: a membership, a grant on a deck and a folder,
- * and a comment thread on the deck. Until the migration that makes slugs
- * unique per space, each space takes its own deck and folder slugs.
+ * and a comment thread on the deck.
  */
-async function seedAlice(stores: SpaceStores, deck: string, folder: string): Promise<void> {
+async function seedAlice(stores: SpaceStores): Promise<void> {
   await stores.members.setRole(1, 'editor')
-  await stores.content.writer.save({ slug: deck, raw: '# Deck', actor: 'alice', accessFromText: true })
-  await stores.deckGrants.set(deck, 1, 'viewer', 'boss')
-  await stores.projectGrants.set(folder, 1, 'viewer', 'boss')
-  const [version] = await stores.versionHistory.list(deck)
-  const thread = await stores.comments.createThread({ deckSlug: deck, versionId: version!.id, versionNumber: 1, slideIndexH: 0, slideIndexV: 0, slideSlug: null, slideTitle: null, frameIndex: null, frameKind: null, frameSrc: null, frameLabel: null, xRatio: 0.5, yRatio: 0.5, body: 'Note', authorUserId: 1, authorLogin: 'alice', at: NOW }, 10)
+  await stores.content.writer.save({ slug: 'deck', raw: '# Deck', actor: 'alice', accessFromText: true })
+  await stores.deckGrants.set('deck', 1, 'viewer', 'boss')
+  await stores.projectGrants.set('folder', 1, 'viewer', 'boss')
+  const [version] = await stores.versionHistory.list('deck')
+  const thread = await stores.comments.createThread({ deckSlug: 'deck', versionId: version!.id, versionNumber: 1, slideIndexH: 0, slideIndexV: 0, slideSlug: null, slideTitle: null, frameIndex: null, frameKind: null, frameSrc: null, frameLabel: null, xRatio: 0.5, yRatio: 0.5, body: 'Note', authorUserId: 1, authorLogin: 'alice', at: NOW }, 10)
   expect(thread.ok).toBe(true)
 }
 
 describe('account store (pglite), an account member of two spaces', () => {
   const db = useAdapter(ADAPTERS.find(adapter => adapter.name === 'pglite')!)
 
-  it('removes its memberships, grants and identity in each space, then the account', async () => {
-    const spaces = [db.inSpace(1), db.inSpace(await db.addSpace())].map((stores, i) => ({ stores, deck: `deck-${i}`, folder: `folder-${i}` }))
+  it('removes its memberships, grants and identity on the decks and folders of the same slug in each space, then the account', async () => {
+    const spaces = [db.inSpace(1), db.inSpace(await db.addSpace())]
     await db.instance.accounts.upsertOnLogin({ id: 1, login: 'alice' })
-    for (const { stores, deck, folder } of spaces)
-      await seedAlice(stores, deck, folder)
+    for (const stores of spaces)
+      await seedAlice(stores)
 
     await expect(db.instance.accounts.remove(1)).resolves.toBe(true)
 
     await expect(db.instance.accounts.getAccount(1)).resolves.toBeNull()
-    for (const { stores, deck, folder } of spaces) {
+    for (const stores of spaces) {
       await expect(stores.members.roleOf(1)).resolves.toBeNull()
-      await expect(stores.deckGrants.get(deck, 1)).resolves.toBeNull()
-      await expect(stores.projectGrants.get(folder, 1)).resolves.toBeNull()
-      expect(await stores.comments.listForDeck(deck)).toEqual([expect.objectContaining({ authorUserId: null, authorLogin: null })])
+      await expect(stores.deckGrants.get('deck', 1)).resolves.toBeNull()
+      await expect(stores.projectGrants.get('folder', 1)).resolves.toBeNull()
+      expect(await stores.comments.listForDeck('deck')).toEqual([expect.objectContaining({ authorUserId: null, authorLogin: null })])
     }
   })
 })

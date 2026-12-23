@@ -144,7 +144,7 @@ describe('the image sources of a deck (deckImageSources)', () => {
   })
 
   it('reads the image values of the front matter placed between their quotes', () => {
-    const raw = '---\ntitle: T\nbrand:\n  operator: ./o.svg\nbackgrounds:\n  h1: \'./h1.png\'\n  h2: "./h2.png" # a comment\n  default: /images/d.png\n---\n\n# A\n'
+    const raw = '---\ntitle: T\nbrand:\n  operator: ./o.svg\n  operatorAlt: ./Logo\nbackgrounds:\n  h1: \'./h1.png\'\n  h2: "./h2.png" # a comment\n  default: /images/d.png\n---\n\n# A\n'
     expect(deckImageSources(raw).map(({ value, key, placed }) => [value, key, placed])).toEqual([
       ['./o.svg', ['brand', 'operator'], true],
       ['./h1.png', ['backgrounds', 'h1'], true],

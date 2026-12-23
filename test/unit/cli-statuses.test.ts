@@ -14,7 +14,7 @@ import { baseOf, readState, STATE_FILE, writeBase } from '../../packages/cli/src
 import { readLocalDeck } from '../../packages/cli/src/local-deck.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
 import { ACTION_EXIT_CODES, deckOutcome, digestOutcome, outcomeExit, TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
-import { runCommand } from './helpers/cli-run'
+import { currentTokenAnswer, runCommand } from './helpers/cli-run'
 import { DEMO_CHECK_EXTENSION } from './helpers/demo-check.ts'
 
 const ROUTES: DeckRoute[] = ['read', 'projects', 'create', 'reread', 'image', 'save', 'publish', 'markdown', 'meta']
@@ -170,7 +170,7 @@ function instance(replace: Replace, setup: Instance = {}) {
     calls.push(`${method} ${url.pathname}${url.search}`)
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined
     if (url.pathname === '/api/tokens/current')
-      return Response.json({ login: 'ann', role: setup.role ?? 'editor', name: 'CLI', prefix: 'vgt_witness-', scope: 'write', expiresAt: '2027-01-01T00:00:00.000Z' })
+      return Response.json(currentTokenAnswer({ role: setup.role }))
     const slug = url.pathname === '/api/presentations' ? body.slug : url.pathname === '/api/media' ? url.searchParams.get('deck')! : url.pathname.split('/')[3] ?? ''
     let route: DeckRoute
     if (url.pathname === '/api/projects')
@@ -473,7 +473,7 @@ function markdownInstance(replace: (slug: string) => Response | undefined, media
     const url = new URL(String(input))
     calls.push(`${init.method ?? 'GET'} ${url.pathname}${url.search}`)
     if (url.pathname === '/api/tokens/current')
-      return Response.json({ login: 'ann', role: 'editor', name: 'CLI', prefix: 'vgt_witness-', scope: 'write', expiresAt: '2027-01-01T00:00:00.000Z' })
+      return Response.json(currentTokenAnswer())
     if (url.pathname.startsWith('/media/')) {
       const image = media[decodeURIComponent(url.pathname.slice('/media/'.length))]
       if (typeof image === 'function')
@@ -592,7 +592,7 @@ describe('the answers of an instance to set (packages/cli/src/commands/set.ts)',
       const url = new URL(String(input))
       calls.push(`${init.method ?? 'GET'} ${url.pathname}${url.search}`)
       if (url.pathname === '/api/tokens/current')
-        return Response.json({ login: 'ann', role: token.role ?? 'editor', name: 'CLI', prefix: 'vgt_witness-', scope: token.scope ?? 'write', expiresAt: '2027-01-01T00:00:00.000Z' })
+        return Response.json(currentTokenAnswer(token))
       const slug = url.pathname.split('/')[4]!
       const body = JSON.parse(String(init.body)) as Record<string, string | null>
       bodies.push(body)

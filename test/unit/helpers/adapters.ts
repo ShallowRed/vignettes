@@ -175,13 +175,20 @@ export function schemaTableNames(module: Record<string, unknown>): string[] {
 /** PGlite starts a PostgreSQL in WebAssembly: several seconds on a CI runner. */
 export const PGLITE_TIMEOUT = 60_000
 
+const templateDump = () => new Blob([readFileSync(inject('pgliteTemplate'))])
+
+/** Makes the directory of a migrated, empty PGlite database, for the processes a test starts. */
+export async function makePgliteDir(dir: string): Promise<void> {
+  await (await PGlite.create({ dataDir: dir, loadDataDir: templateDump() })).close()
+}
+
 /**
  * An in-memory PGlite database, loaded from the migrated template of the run
  * (`pglite-template.ts`), under the role of the application, which the load
  * does not keep.
  */
 export async function freshPglite(): Promise<{ db: PostgresDb, inSpace: (spaceId: number) => SpaceStores, close: () => Promise<void> }> {
-  const client = await PGlite.create({ loadDataDir: new Blob([readFileSync(inject('pgliteTemplate'))]) })
+  const client = await PGlite.create({ loadDataDir: templateDump() })
   await client.exec(`set role ${PGLITE_APP_ROLE}`)
   const db = drizzle({ client, schema: pgSchema })
   const transaction = drizzleSpaceTransaction(db)

@@ -180,10 +180,11 @@ describe('the images of the sandbox', () => {
     expect(media.follow('# Deck\n')).toBeUndefined()
     await media.follow(other.deck.text)
     expect(media.follow(other.deck.text)).toBeUndefined()
-    expect([first, second].map(media.imageUrl)).not.toContain(undefined)
+    for (const src of [first, second])
+      expect(media.imageUrl(src)).toMatch(/^blob:\d+$/)
     store.kept.delete(nameOf(first))
     await media.load()
-    expect([media.imageUrl(first), typeof media.imageUrl(second)]).toEqual([`blob:absent/${first}`, 'string'])
+    expect([first, second].map(media.imageUrl)).toEqual([`blob:absent/${first}`, expect.stringMatching(/^blob:\d+$/)])
   })
 })
 
@@ -210,6 +211,8 @@ describe('the bounds of the images of the sandbox', () => {
       await add(png(i, MAX_MEDIA_BYTES))
     deck.text += 'x'.repeat(1000)
     await expect(media.keep(png(9, MAX_MEDIA_BYTES))).rejects.toMatchObject({ reason: 'archive-too-large' })
+    // The images and the texts fit without the headers of the archive.
+    await expect(media.keep(png(9, MAX_MEDIA_BYTES - deck.text.length - 1000))).rejects.toMatchObject({ reason: 'archive-too-large' })
     expect(names()).toHaveLength(9)
     await add(png(9, MAX_MEDIA_BYTES - ARCHIVE_HEADERS_BYTES - deck.text.length - 100))
   })

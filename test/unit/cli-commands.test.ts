@@ -20,7 +20,7 @@ import { PUSH_PROBLEM_CODES } from '../../packages/cli/src/push-plan.ts'
 import { readCheckAddresses } from '../../packages/cli/src/remote.ts'
 import { commandHelp, COMMANDS, COMMON_OPTIONS, mainHelp } from '../../packages/cli/src/usage.ts'
 import editor from '../../packages/editor/i18n/locales/en/editor.json' with { type: 'json' }
-import { runCommand } from './helpers/cli-run.ts'
+import { currentTokenAnswer, runCommand } from './helpers/cli-run.ts'
 import { DEMO_CHECK_EXTENSION } from './helpers/demo-check.ts'
 
 const CLI = resolve('packages/cli/src/cli.ts')
@@ -381,7 +381,7 @@ describe('freeze and unfreeze (packages/cli/src/commands/freeze.ts)', () => {
     const fetch: typeof globalThis.fetch = async (input, init = {}) => {
       const { pathname } = new URL(String(input))
       if (pathname === '/api/tokens/current')
-        return Response.json({ login: 'ann', role: 'editor', name: 'CLI', prefix: 'vgt_freeze-', scope: 'write', expiresAt: '2027-01-01T00:00:00.000Z' })
+        return Response.json(currentTokenAnswer())
       calls.push({ route: `${init.method} ${pathname}`, body: JSON.parse(String(init.body)) })
       return answer()
     }

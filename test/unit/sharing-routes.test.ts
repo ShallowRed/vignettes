@@ -340,6 +340,15 @@ describe('the routes the owner keeps', () => {
     await expect(invite(owner({ body: { provider: 'github', handle: 'someone' } }))).resolves.toMatchObject({ id: invited.id, role: 'editor' })
   })
 
+  it('removes another owner once demoted, and refuses it before (400)', async () => {
+    await useMemberStore().setRole(3, 'owner')
+    await expect(removeUser(owner({ params: { id: '3' } }))).rejects.toMatchObject({ statusCode: 400 })
+    await expect(useMemberStore().roleOf(3)).resolves.toBe('owner')
+    await changeRole(owner({ params: { id: '3' }, body: { role: 'viewer' } }))
+    await expect(removeUser(owner({ params: { id: '3' } }))).resolves.toEqual({ removed: true })
+    await expect(useAccountStore().getAccount(3)).resolves.toBeNull()
+  })
+
   it('refuses a folder grant, the account list and an invitation to a global editor (403)', async () => {
     await expect(setFolderGrant(editor({ params: { slug: 'client', userId: '13' }, body: { role: 'viewer' } }))).rejects.toMatchObject({ statusCode: 403 })
     await expect(listUsers(editor())).rejects.toMatchObject({ statusCode: 403 })
