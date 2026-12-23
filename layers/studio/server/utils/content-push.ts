@@ -35,7 +35,7 @@ export interface Republished {
 export interface PushResult {
   slug: string
   action: PushAction
-  /** The folder the frontmatter names when the instance has none of that slug. */
+  /** The folder the frontmatter names when the instance has none of that slug outside the trash. */
   folderMissing: string | null
   draft?: DraftFollow
 }
@@ -99,7 +99,7 @@ async function planPush(archive: ContentArchive, stubs: PushedStub[], folder: st
     deck.alias ? [[deck.slug, { slug: deck.slug, alias: deck.alias, frozenBundle: deck.frozenBundle ?? undefined }] as const] : []))
   // The slugs of the archive, trashed decks included, and those this batch creates.
   const slugs = new Set(decks.keys())
-  const projects = new Set((await archive.projects()).map(project => project.slug))
+  const projects = new Set((await archive.projects()).filter(project => !project.trashed).map(project => project.slug))
   const results: PushResult[] = []
   const republished: Republished[] = []
   const writes: ArchiveWrite[] = []

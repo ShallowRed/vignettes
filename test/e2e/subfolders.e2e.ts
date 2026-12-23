@@ -1,17 +1,8 @@
-import type { Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { createFolder } from './fixtures/folders.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
 import { signInAsOwner } from './fixtures/servers.ts'
-
-async function createFolder(page: Page, folder: { slug: string, title: string, parent?: string }) {
-  const created = await page.evaluate(body => fetch('/api/admin/projects', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  }).then(response => response.status), folder)
-  expect(created).toBe(201)
-}
 
 // A subfolder created on the page of its folder holds a deck, opens at its own
 // address, and goes to the trash and comes back with its folder.
@@ -44,7 +35,7 @@ test('a subfolder holds a deck, opens at its address and comes back from the tra
   const createDeck = page.getByRole('dialog', { name: 'New presentation' })
   await createDeck.getByPlaceholder('Title of the presentation').fill(deckTitle)
   await createDeck.getByRole('button', { name: 'Create and edit' }).click()
-  await expect(page).toHaveURL(/\/edit\/[\w-]+$/)
+  await expect(page).toHaveURL(/\/edit\/[\w-]+(?:#.*)?$/)
 
   // The sharing panel of the deck reads the grants of the deck and of its top-level folder.
   const grants: number[] = []
@@ -140,6 +131,57 @@ test('the trash modal names the folder until the server answers, and Back skips 
   await expect(page).toHaveURL(/\/$/)
   await page.goBack()
   await expect(page).toHaveURL(/\/trash$/)
+})
+
+test('the page follows a renamed folder when the list of folders does not come back', async ({ page }) => {
+  const mark = randomBytes(3).toString('hex')
+  const folder = { slug: `e2e-unlisted-${mark}`, title: `Unlisted ${mark}` }
+  await signInAsOwner(page)
+  await gotoHydrated(page, '/')
+  await createFolder(page, folder)
+
+  await gotoHydrated(page, `/projects/${folder.slug}`)
+  await page.getByRole('button', { name: `Actions for the folder “${folder.title}”` }).click()
+  await page.getByRole('menuitem', { name: 'Edit…' }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit the folder' })
+  await edit.getByPlaceholder('my-folder').fill(`${folder.slug}-moved`)
+  await page.route(url => url.pathname === '/api/projects', route => route.fulfill({ status: 503, json: {} }))
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Folder updated', { exact: true })).toBeVisible()
+  await expect(edit).toBeHidden()
+  await expect(page).toHaveURL(new RegExp(`/projects/${folder.slug}-moved$`))
+})
+
+test('a subfolder that goes to the trash leaves open the window of its folder', async ({ page }) => {
+  const mark = randomBytes(3).toString('hex')
+  const folder = { slug: `e2e-kept-${mark}`, title: `Kept ${mark}` }
+  const subfolder = { slug: `gone-${mark}`, title: `Gone ${mark}`, parent: folder.slug }
+  await signInAsOwner(page)
+  await gotoHydrated(page, '/')
+  await createFolder(page, folder)
+  await createFolder(page, subfolder)
+
+  await gotoHydrated(page, `/projects/${folder.slug}`)
+  let answer = () => {}
+  const held = new Promise<void>(resolve => answer = resolve)
+  await page.route(url => url.pathname.startsWith('/api/admin/projects/'), async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.getByRole('button', { name: `Actions for the folder “${subfolder.title}”` }).click()
+  await page.getByRole('menuitem', { name: 'Move to trash…' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: `Actions for the folder “${folder.title}”` }).click()
+  await page.getByRole('menuitem', { name: 'Move to trash…' }).click()
+  answer()
+  await expect(page.getByText('Folder moved to the trash', { exact: true })).toBeVisible()
+  // The click times out on a window that is closing.
+  const trash = page.getByRole('dialog', { name: 'Move the folder to the trash?' })
+  await expect(trash).toContainText(folder.title)
+  await trash.getByRole('button', { name: 'Cancel' }).click()
+  await expect(trash).toBeHidden()
+  await expect(page).toHaveURL(new RegExp(`/projects/${folder.slug}$`))
 })
 
 test('a subfolder moved to the trash from its page opens the page of its folder', async ({ page }) => {

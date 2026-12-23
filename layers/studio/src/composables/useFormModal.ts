@@ -10,25 +10,22 @@ import type { Ref } from 'vue'
  * current props there. The callbacks given to `onReset` run after the reset, for
  * any extra per-open bookkeeping (e.g. a slug derived from the title).
  * `openSinceSent` tells a request that ends whether the modal stayed open since
- * the form was last sent.
+ * the form was last sent, and `showRefusal` says why the server refused it.
  */
 export function useFormModal<T extends object>(open: Ref<boolean>, initial: () => T) {
   const state = reactive(initial()) as T
   const errorMessage = ref('')
   const resets: Array<() => void> = []
-  let closings = 0
-  let sentAt = -1
+  const toast = useToast()
+  const { markSent, openSinceSent } = useSentWindow(open)
 
   watch(open, (now) => {
-    if (now) {
-      Object.assign(state, initial())
-      errorMessage.value = ''
-      for (const reset of resets)
-        reset()
-    }
-    else {
-      closings++
-    }
+    if (!now)
+      return
+    Object.assign(state, initial())
+    errorMessage.value = ''
+    for (const reset of resets)
+      reset()
   })
 
   /** Run `callback` each time the modal opens, after the reset. */
@@ -41,14 +38,37 @@ export function useFormModal<T extends object>(open: Ref<boolean>, initial: () =
     if (!valid)
       return
     errorMessage.value = ''
-    sentAt = closings
+    markSent()
     action()
   }
 
-  /** Whether the modal is open and has not closed since the form was last sent. */
-  function openSinceSent() {
-    return open.value && sentAt === closings
+  /** Shows a refusal in the modal that sent the form or, once it has closed, in a toast that names `subject`. */
+  function showRefusal(message: string, subject: string) {
+    if (openSinceSent())
+      errorMessage.value = message
+    else
+      toast.add({ title: message, description: subject, icon: 'i-lucide-triangle-alert', color: 'error' })
   }
 
-  return { state, errorMessage, runIfValid, onReset, openSinceSent }
+  return { state, errorMessage, runIfValid, onReset, openSinceSent, showRefusal }
+}
+
+/**
+ * Tells a request that ends whether the window that sent it stayed open since: by
+ * then the window may show another item, or have gone with its page.
+ */
+export function useSentWindow(open: Readonly<Ref<boolean>>) {
+  let closings = 0
+  let sentAt = -1
+  watch(open, (now) => {
+    if (!now)
+      closings++
+  })
+  onScopeDispose(() => {
+    closings++
+  })
+  return {
+    markSent: () => { sentAt = closings },
+    openSinceSent: () => open.value && sentAt === closings,
+  }
 }

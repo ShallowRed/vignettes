@@ -42,9 +42,9 @@ afterAll(() => {
 describe('the addresses of the spaces', () => {
   // The space each request reaches, as `00.space.ts` gives it: the first space
   // without a name, the second space under its current name or an earlier one.
-  const FIRST = { id: 1, name: null, written: null }
-  const CURRENT = { id: 2, name: 'atelier', written: 'atelier' }
-  const EARLIER = { id: 2, name: 'atelier', written: 'ancien' }
+  const FIRST = { id: 1, slug: null, written: null }
+  const CURRENT = { id: 2, slug: 'atelier', written: 'atelier' }
+  const EARLIER = { id: 2, slug: 'atelier', written: 'ancien' }
   async function redirect(host: string, path: string, requestSpace: object, method = 'GET') {
     const event = anon({ context: { requestSpace }, method, path, headers: { host } })
     await origins(event)
@@ -103,7 +103,7 @@ describe('the addresses of the spaces', () => {
   })
 
   it('answers every address of the first space as before, or sends it to the same route in the first space', async () => {
-    const FIRST_NAMED = { id: 1, name: 'lucaspoulain', written: 'lucaspoulain' }
+    const FIRST_NAMED = { id: 1, slug: 'lucaspoulain', written: 'lucaspoulain' }
     // An answer as an address on the origin the request was made to, or 404.
     async function outcome(host: string, method: string, path: string, requestSpace: object) {
       const event = anon({ context: { requestSpace }, method, path, headers: { host } })

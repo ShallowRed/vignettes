@@ -1,13 +1,13 @@
-import { Buffer } from 'node:buffer'
+import type { Buffer } from 'node:buffer'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { mediaObjectKey } from '#shared/storage/media-s3'
 import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
+import { PutObjectCommand } from '@aws-sdk/client-s3'
 import { serverConfig } from './config'
 import { fileUnder } from './request-path'
-import { makeS3Client } from './s3-client'
+import { makeS3Client, readObject } from './s3-client'
 import { currentSpace } from './space'
 
 /** The file of an image without bucket credentials: its key under `.media/`, without the `media/` prefix of the first space. */
@@ -38,14 +38,5 @@ export async function readMedia(name: string): Promise<{ body: Buffer, contentTy
   const cfg = serverConfig().frozenS3
   if (!isS3BucketConfigured(cfg))
     return await readFile(localFile(name)).then(body => ({ body }), () => undefined)
-  try {
-    const res = await makeS3Client(cfg).send(new GetObjectCommand({ Bucket: cfg.bucket, Key: mediaObjectKey(currentSpace(), name) }))
-    return { body: Buffer.from(await res.Body!.transformToByteArray()), contentType: res.ContentType }
-  }
-  catch (err: unknown) {
-    const status = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode
-    if (status === 404 || (err as { name?: string })?.name === 'NoSuchKey')
-      return undefined
-    throw err
-  }
+  return await readObject(cfg, mediaObjectKey(currentSpace(), name))
 }

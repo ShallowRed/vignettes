@@ -69,21 +69,21 @@ export default defineEventHandler(async (event) => {
  */
 async function redirectInSpaces(event: H3Event) {
   const { studio, decks } = serverConfig().origins as { studio: string, decks: string }
-  const { name, written } = event.context.requestSpace as RequestSpace
+  const { slug, written } = event.context.requestSpace as RequestSpace
   const { hostname } = new URL(requestOrigin(event))
   const read = READ.has(event.method)
   const path = event.path
   const page = read ? pageOwner(path) : undefined
   // Whether the address names the space by its current name.
-  const current = written !== null && written === name
+  const current = written !== null && written === slug
   if (requestSide(event) === 'decks') {
     if (routeSide(event.method, path) === 'studio') {
       if (!read)
         throw createError({ statusCode: 404, statusMessage: 'Not found' })
-      return sendRedirect(event, `${studio}${name && routeOwner(path) === 'space' ? spacePath(name, path) : path}`, 302)
+      return sendRedirect(event, `${studio}${slug && routeOwner(path) === 'space' ? spacePath(slug, path) : path}`, 302)
     }
     if (read && isDeckPage(path) && !current)
-      return sendRedirect(event, `${deckOriginOf(name ?? await firstSpaceName(), decks)}${path}`, 302)
+      return sendRedirect(event, `${deckOriginOf(slug ?? await firstSpaceName(), decks)}${path}`, 302)
     return
   }
   if (new URL(requestOrigin(event)).host !== new URL(studio).host) {
@@ -96,13 +96,13 @@ async function redirectInSpaces(event: H3Event) {
   }
   if (read && isDeckPage(path)) {
     const ticket = await ticketFor(event)
-    const origin = deckOriginOf(name ?? await firstSpaceName(), decks)
+    const origin = deckOriginOf(slug ?? await firstSpaceName(), decks)
     return sendRedirect(event, ticket ? `${origin}/deck-pass?${new URLSearchParams({ ticket, to: path })}` : `${origin}${path}`, 302)
   }
   if (page === 'instance' && written)
     return sendRedirect(event, path, 302)
   if (page === 'space' && !current) {
-    const target = name ?? await (pathnameOf(path) === '/' ? lastSpaceName(event) : firstSpaceName())
+    const target = slug ?? await (pathnameOf(path) === '/' ? lastSpaceName(event) : firstSpaceName())
     if (target)
       return sendRedirect(event, spacePath(target, path), 302)
   }

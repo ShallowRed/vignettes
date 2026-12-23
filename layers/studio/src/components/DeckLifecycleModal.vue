@@ -34,6 +34,7 @@ const { mutate: confirm, isLoading: pending } = useMutation({
   onError(error: unknown) {
     toast.add({
       title: lifecycleRefusalMessage(error, t('catalog.lifecycle.failed'), t),
+      description: props.item.title,
       icon: 'i-lucide-triangle-alert',
       color: 'error',
     })

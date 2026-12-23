@@ -87,7 +87,7 @@ const DRAFT_LABEL: Record<DraftFollow, string | null> = {
 try {
   const results = await callInstance<PushResult[]>(instance, '/api/content/push', { stubs: slugs.map(readStub), apply: APPLY, folder: FOLDER })
   for (const r of results)
-    console.log(`  · ${r.slug} : ${LABEL[r.action]}${r.draft && DRAFT_LABEL[r.draft] ? ` ; ${DRAFT_LABEL[r.draft]}` : ''}${r.folderMissing ? ` ; dossier « ${r.folderMissing} » absent de l'instance (à créer dans l'interface)` : ''}`)
+    console.log(`  · ${r.slug} : ${LABEL[r.action]}${r.draft && DRAFT_LABEL[r.draft] ? ` ; ${DRAFT_LABEL[r.draft]}` : ''}${r.folderMissing ? ` ; dossier « ${r.folderMissing} » absent de l'instance ou à la corbeille (à créer ou à restaurer dans l'interface)` : ''}`)
 }
 catch (error) {
   console.error(`✖ ${(error as Error).message}`)

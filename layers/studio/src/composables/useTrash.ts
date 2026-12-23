@@ -1,9 +1,11 @@
 import type { TrashedDeckSummary, TrashedProjectSummary, TrashTarget } from '#shared/trash'
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { trashApi } from '../api'
-import { catalogKeys, trashKeys, trashQuery } from '../queries'
+import { trashKeys, trashQuery } from '../queries'
+import { refetchAfterWrite } from '../queries/refetch'
 import { requestErrorMessage } from '../utils/request-error'
 import { useAppSession } from './useAppSession'
+import { useCatalogCache } from './useCatalog'
 
 /**
  * The trash (corbeille) data layer, on Pinia Colada. One query for the listing,
@@ -18,6 +20,7 @@ export function useTrash() {
   const toast = useToast()
   const { t } = useI18n()
   const { privileged } = useAppSession()
+  const { invalidateAll: invalidateCatalog } = useCatalogCache()
 
   // Trash is privileged-only: gating the query keeps an anonymous SSR pass from
   // hitting a 401 (which would surface as an error response instead of the page's
@@ -29,13 +32,7 @@ export function useTrash() {
   const isEmpty = computed(() => projects.value.length === 0 && decks.value.length === 0)
 
   function invalidateTrash() {
-    return queryCache.invalidateQueries({ key: trashKeys.all })
-  }
-  function invalidateCatalog() {
-    return Promise.all([
-      queryCache.invalidateQueries({ key: catalogKeys.presentations }),
-      queryCache.invalidateQueries({ key: catalogKeys.projects }),
-    ])
+    return refetchAfterWrite(queryCache, trashKeys.all)
   }
   function toastError(error: any) {
     toast.add({ title: requestErrorMessage(error, t('admin.trash.failed')), icon: 'i-lucide-triangle-alert', color: 'error' })

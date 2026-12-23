@@ -8,6 +8,7 @@ import { MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES } from '@vignettes/core/deck'
 import { docsAddress } from '@vignettes/editor/docs-address'
 import { useImageInput } from '@vignettes/editor/image-input'
 import { imageRefusal } from '@vignettes/editor/image-refusal'
+import { WINDOWS_RETURN_FOCUS } from '@vignettes/editor/window-focus'
 import { DECK_IMAGE_URL, KNOWN_THEMES_ONLY } from '@vignettes/nuxt/injection-keys'
 import { deckFileFormat, isDeckFile } from '../../composables/useSandboxArchive'
 
@@ -104,6 +105,8 @@ function addChosenImages(files: File[], gesture: ImageGesture) {
 const next = shallowRef<{ file?: File }>({})
 const confirming = ref(false)
 const downloaded = ref<string>()
+/** Says to screen readers which deck came in the place of the other. */
+const replaced = ref('')
 /** The deck on the page is an example, in either language, and holds nothing of the person. */
 const untouched = computed(() => isSandboxExample(text.value) && !unsaved.value && media.empty() && !deck.origin())
 
@@ -145,13 +148,16 @@ async function download() {
 async function replace() {
   const { file } = next.value
   replacing.value = true
+  replaced.value = ''
   notices.clear()
   try {
     const result = file ? await archive.open(file) : await archive.restart(example)
     if (result && 'problem' in result) {
       notices.refused(result, file?.name)
+      return
     }
-    else if (result && file) {
+    replaced.value = file ? t('site.sandbox.replace.opened', { name: shortName(file.name) }) : t('site.sandbox.replace.restarted')
+    if (result && file) {
       notices.opened(file.name, result.missing)
       track('sandbox-opened', { format: deckFileFormat(file.name) })
     }
@@ -180,93 +186,101 @@ const downloadHere = computed<ButtonProps>(() => ({ label: t('site.sandbox.downl
 </script>
 
 <template>
-  <div class="h-dvh flex flex-col overflow-hidden bg-muted">
-    <SandboxHeader
-      :writable="editable"
-      :restarted="untouched && text === example"
-      :kept="!unsaved && !blocked"
-      @open="askToReplace"
-      @download="download"
-      @restart="askToReplace()"
-    />
+  <UTheme :props="WINDOWS_RETURN_FOCUS">
+    <div class="h-dvh flex flex-col overflow-hidden bg-muted">
+      <SandboxHeader
+        :writable="editable"
+        :restarted="untouched && text === example"
+        :kept="!unsaved && !blocked"
+        @open="askToReplace"
+        @download="download"
+        @restart="askToReplace()"
+      />
 
-    <DeckEditor
-      v-if="ready"
-      ref="editor"
-      :key="replacement"
-      v-model="text"
-      v-model:wrap="wrap"
-      v-model:outline="outline"
-      v-model:fragment-steps="fragmentSteps"
-      document-sync="model"
-      ready
-      :writable="editable"
-      :input-handlers="inputHandlers"
-      :docs-url="docsUrl"
-      :pictograms="pictograms"
-      :initial-slide="replacement === 0 ? shownSlide : undefined"
-      layout-storage="local"
-      :track="track"
-      @upload-images="addChosenImages"
-    >
-      <template #source-notice>
-        <UAlert
-          v-if="blocked || unsaved"
-          color="warning"
-          variant="soft"
-          icon="i-lucide-triangle-alert"
-          :title="blocked ? t('site.sandbox.blocked') : mode === 'reader' ? t('site.sandbox.refused') : t('site.sandbox.unsaved')"
-          :actions="mode === 'reader' ? [downloadHere, writeHere] : [downloadHere]"
-          :ui="{ title: 'text-highlighted' }"
-          class="rounded-none border-b border-default"
-        />
-        <UAlert
-          v-else-if="mode === 'reader'"
-          color="neutral"
-          variant="soft"
-          icon="i-lucide-lock"
-          :title="t('site.sandbox.otherTab')"
-          :actions="[writeHere]"
-          class="rounded-none border-b border-default"
-        />
-      </template>
-      <template #commands="{ slideHash }">
-        <DeckControlButton
-          labelled
-          :label="t('site.sandbox.present')"
-          :tip="blocked ? t('site.sandbox.presentBlocked') : undefined"
-          :disabled="blocked"
-          :to="`${localePath('sandbox-presenter')}${slideHash}`"
-          target="_blank"
-          rel="noopener"
-        >
-          <UIcon name="i-lucide-play" />
-        </DeckControlButton>
-      </template>
-    </DeckEditor>
-    <DeckEditorPending v-else />
+      <DeckEditor
+        v-if="ready"
+        ref="editor"
+        :key="replacement"
+        v-model="text"
+        v-model:wrap="wrap"
+        v-model:outline="outline"
+        v-model:fragment-steps="fragmentSteps"
+        document-sync="model"
+        ready
+        :writable="editable"
+        :input-handlers="inputHandlers"
+        :docs-url="docsUrl"
+        :pictograms="pictograms"
+        :initial-slide="replacement === 0 ? shownSlide : undefined"
+        layout-storage="local"
+        :track="track"
+        @upload-images="addChosenImages"
+      >
+        <template #source-notice>
+          <UAlert
+            v-if="blocked || unsaved"
+            color="warning"
+            variant="soft"
+            icon="i-lucide-triangle-alert"
+            :title="blocked ? t('site.sandbox.blocked') : mode === 'reader' ? t('site.sandbox.refused') : t('site.sandbox.unsaved')"
+            :actions="mode === 'reader' ? [downloadHere, writeHere] : [downloadHere]"
+            :ui="{ title: 'text-highlighted' }"
+            class="rounded-none border-b border-default"
+          />
+          <UAlert
+            v-else-if="mode === 'reader'"
+            color="neutral"
+            variant="soft"
+            icon="i-lucide-lock"
+            :title="t('site.sandbox.otherTab')"
+            :actions="[writeHere]"
+            class="rounded-none border-b border-default"
+          />
+        </template>
+        <template #commands="{ slideHash }">
+          <DeckControlButton
+            labelled
+            :label="t('site.sandbox.present')"
+            :tip="blocked ? t('site.sandbox.presentBlocked') : undefined"
+            :disabled="blocked"
+            :to="`${localePath('sandbox-presenter')}${slideHash}`"
+            target="_blank"
+            rel="noopener"
+          >
+            <UIcon name="i-lucide-play" />
+          </DeckControlButton>
+        </template>
+      </DeckEditor>
+      <DeckEditorPending v-else />
 
-    <SandboxReplaceConfirm
-      v-model:open="confirming"
-      :file="next.file && shortName(next.file.name)"
-      :replacing="replacing"
-      :downloaded="downloaded"
-      @download="async () => downloaded = await download()"
-      @confirm="replace"
-    />
-
-    <!-- The pointer goes through: the gesture keeps its target, and the editor sees it end. -->
-    <div
-      v-if="fileOver"
-      class="fixed inset-0 z-50 pointer-events-none grid place-items-center bg-default/80 outline-2 -outline-offset-8 outline-primary rounded-lg"
-    >
-      <p class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-default shadow-lg font-medium text-highlighted">
-        <UIcon
-          name="i-lucide-folder-open"
-          class="size-5"
-        />
-        {{ t('site.sandbox.dropToOpen') }}
+      <p
+        aria-live="polite"
+        class="sr-only"
+      >
+        {{ replaced }}
       </p>
+      <SandboxReplaceConfirm
+        v-model:open="confirming"
+        :file="next.file && shortName(next.file.name)"
+        :replacing="replacing"
+        :downloaded="downloaded"
+        @download="async () => downloaded = await download()"
+        @confirm="replace"
+      />
+
+      <!-- The pointer goes through: the gesture keeps its target, and the editor sees it end. -->
+      <div
+        v-if="fileOver"
+        class="fixed inset-0 z-50 pointer-events-none grid place-items-center bg-default/80 outline-2 -outline-offset-8 outline-primary rounded-lg"
+      >
+        <p class="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-default shadow-lg font-medium text-highlighted">
+          <UIcon
+            name="i-lucide-folder-open"
+            class="size-5"
+          />
+          {{ t('site.sandbox.dropToOpen') }}
+        </p>
+      </div>
     </div>
-  </div>
+  </UTheme>
 </template>

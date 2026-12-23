@@ -147,17 +147,21 @@
         "yamlInvalid": "The front matter of the file is unreadable: write one key per line, as key: value, and put a value that holds “:” between quotes."
       },
       "archive": {
-        "notSent": "The presentation is created, but an image was not sent. | The presentation is created, but an image was not sent. | The presentation is created, but {count} images were not sent.",
-        "notSentHelp": "Send them again, or open the presentation: its list of problems names the missing images.",
-        "sendAgain": "Send the images again",
+        "description": "The presentation “{title}” is created. It is private.",
+        "notSent": "An image was not sent. | An image was not sent. | {count} images were not sent.",
+        "slide": "Slide {number}",
+        "frontmatter": "Front matter of the presentation",
+        "sendAgain": "Send the image again | Send the image again | Send the images again",
         "openDeck": "Open the presentation",
-        "nameDiffers": "The studio stored the image under another name: open the presentation and add the image from the editor."
+        "nameDiffers": "The studio stored the image under another name: open the presentation and add the image from the editor.",
+        "noAnswer": "The studio did not answer."
       }
     },
     "form": {
       "slugInvalid": "Letters, digits, hyphens and underscores only",
       "createFailed": "Creation failed",
       "addressTaken": "The address “{slug}” is already taken.",
+      "archiveAddressHelp": "Name of the .md file of the archive: /slides/{slug}",
       "deckAddressHelp": "The address follows the title until you change it: /slides/{slug}",
       "missing": {
         "file": "Choose a .md or .zip file.",

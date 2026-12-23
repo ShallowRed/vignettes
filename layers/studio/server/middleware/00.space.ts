@@ -12,12 +12,12 @@ import { keepLastSpace, spaceOfRequest } from '../utils/space'
  * decks. The files of the build keep an address without a space.
  * `useRuntimeConfig(event)` is the copy of one request.
  */
-function addressPage(event: H3Event, name: string): void {
+function addressPage(event: H3Event, slug: string): void {
   const config = useRuntimeConfig(event)
-  config.public.decksUrl = deckOriginOf(name, serverConfig().origins.decks!)
+  config.public.decksUrl = deckOriginOf(slug, serverConfig().origins.decks!)
   if (requestSide(event) !== 'studio')
     return
-  const baseURL = spacePath(name, '/')
+  const baseURL = spacePath(slug, '/')
   config.app.baseURL = baseURL
   config.app.cdnURL ||= '/'
   // The module of the link previews would read the base as the address of the site.
@@ -41,9 +41,9 @@ export default defineEventHandler(async (event) => {
   event.context.space = space.id
   // `01.origins.ts` reads it, and the page through `useSpaceAddress`.
   event.context.requestSpace = space
-  if (!space.name)
+  if (!space.slug)
     return
-  addressPage(event, space.name)
+  addressPage(event, space.slug)
   if (opensStudioPage(event) && (await getActor(event)).role !== 'anonymous')
     keepLastSpace(event)
 })
