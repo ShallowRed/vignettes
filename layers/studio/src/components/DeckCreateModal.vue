@@ -53,6 +53,8 @@ const archiveProblem = ref<ArchiveProblem | null>(null)
 const createdSlug = ref('')
 const createdTitle = ref('')
 const notSent = ref<ImageNotSent[]>([])
+/** The sendings that left an image: a new one shows its alert again, which a screen reader announces. */
+const sendings = ref(0)
 const sending = ref(false)
 // The slug the server refused as taken, shown on its field until it changes.
 const takenSlug = ref('')
@@ -154,6 +156,11 @@ const slugError = computed(() => {
   return state.slug && state.slug === takenSlug.value ? t('catalog.form.addressTaken', { slug: state.slug }) : undefined
 })
 
+const addressHelp = computed(() => t(
+  startArchive.value && state.slug === startArchive.value.slug ? 'catalog.form.archiveAddressHelp' : 'catalog.form.deckAddressHelp',
+  { slug: state.slug || '…' },
+))
+
 const projectItems = computed(() => [
   { label: t('catalog.project.none'), value: NONE },
   ...folderChoices(props.projects ?? []),
@@ -227,13 +234,27 @@ async function sendImages(slug: string, images: ImageNotSent['image'][], title: 
   createdSlug.value = slug
   createdTitle.value = title
   notSent.value = failed
+  sendings.value++
+}
+
+// Each image not sent shows by its bytes, which the window still holds.
+const notSentPreviews = ref<string[]>([])
+watch(notSent, (items, _before, onCleanup) => {
+  const previews = items.map(item => URL.createObjectURL(item.file))
+  notSentPreviews.value = previews
+  onCleanup(() => previews.forEach(preview => URL.revokeObjectURL(preview)))
+})
+
+function notSentPlace({ image }: ImageNotSent) {
+  if (image.slide === undefined)
+    return undefined
+  return image.slide ? t('catalog.deckCreate.archive.slide', { number: image.slide }) : t('catalog.deckCreate.archive.frontmatter')
 }
 
 function notSentReason({ file, error }: ImageNotSent) {
   if (error === undefined)
     return t('catalog.deckCreate.archive.nameDiffers')
-  const failure = imageUploadFailure(error, file, t, locale.value)
-  return failure.description ?? failure.title
+  return imageUploadFailure(error, file, t, locale.value).description ?? t('catalog.deckCreate.archive.noAnswer')
 }
 
 // What the form still needs before it can be sent; the fields that hold an
@@ -272,7 +293,7 @@ function submit() {
   <UModal
     v-model:open="open"
     :title="t('common.actions.newDeck')"
-    :description="t('catalog.deckCreate.description')"
+    :description="createdSlug ? t('catalog.deckCreate.archive.description', { title: createdTitle }) : t('catalog.deckCreate.description')"
   >
     <template #body>
       <div
@@ -280,23 +301,35 @@ function submit() {
         class="flex flex-col gap-3"
       >
         <UAlert
+          :key="sendings"
+          role="alert"
           color="warning"
           variant="subtle"
           icon="i-lucide-image-off"
           :title="t('catalog.deckCreate.archive.notSent', { count: notSent.length }, notSent.length)"
-          :description="t('catalog.deckCreate.archive.notSentHelp')"
         />
-        <ul class="flex flex-col gap-2 text-sm">
+        <ul class="flex flex-col gap-3 text-sm">
           <li
-            v-for="item in notSent"
+            v-for="(item, index) in notSent"
             :key="item.image.name"
+            class="flex items-center gap-3"
           >
-            <p class="break-all">
-              {{ item.image.path }}
-            </p>
-            <p class="text-muted">
-              {{ notSentReason(item) }}
-            </p>
+            <img
+              :src="notSentPreviews[index]"
+              alt=""
+              class="size-12 shrink-0 rounded-sm bg-elevated object-contain"
+            >
+            <div class="min-w-0">
+              <p
+                v-if="notSentPlace(item)"
+                class="font-medium text-highlighted"
+              >
+                {{ notSentPlace(item) }}
+              </p>
+              <p class="text-muted">
+                {{ notSentReason(item) }}
+              </p>
+            </div>
           </li>
         </ul>
       </div>
@@ -356,7 +389,7 @@ function submit() {
         <AddressField
           v-model="slug"
           :error="slugError"
-          :help="t('catalog.form.deckAddressHelp', { slug: state.slug || '…' })"
+          :help="addressHelp"
           :placeholder="t('common.fields.slugPlaceholder')"
           :fill-label="t('common.actions.fillFromTitle')"
           :can-fill="Boolean(title)"
@@ -388,13 +421,7 @@ function submit() {
           </UFormField>
         </div>
 
-        <UAlert
-          v-if="errorMessage"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-triangle-alert"
-          :title="errorMessage"
-        />
+        <FormError :message="errorMessage" />
       </form>
     </template>
 
@@ -411,7 +438,7 @@ function submit() {
           @click="openCreated(createdSlug, createdTitle)"
         />
         <UButton
-          :label="t('catalog.deckCreate.archive.sendAgain')"
+          :label="t('catalog.deckCreate.archive.sendAgain', notSent.length)"
           icon="i-lucide-refresh-cw"
           :loading="sending"
           @click="sendImages(createdSlug, notSent.map(item => item.image), createdTitle)"

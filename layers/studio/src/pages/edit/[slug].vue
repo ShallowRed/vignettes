@@ -354,6 +354,7 @@ async function onMetaSaved() {
       <template #source-notice>
         <UAlert
           v-if="collabEnded"
+          role="alert"
           color="warning"
           variant="subtle"
           icon="i-lucide-cloud-off"
