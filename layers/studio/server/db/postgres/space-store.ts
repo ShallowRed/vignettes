@@ -20,8 +20,8 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
   return {
     list: () => db.select(COLUMNS).from(spaces).orderBy(asc(spaces.id)),
 
-    async byName(name) {
-      const [space] = await db.select(COLUMNS).from(spaceNames).innerJoin(spaces, eq(spaces.id, spaceNames.spaceId)).where(eq(spaceNames.name, name))
+    async bySlug(slug) {
+      const [space] = await db.select(COLUMNS).from(spaceNames).innerJoin(spaces, eq(spaces.id, spaceNames.spaceId)).where(eq(spaceNames.name, slug))
       return space ?? null
     },
 

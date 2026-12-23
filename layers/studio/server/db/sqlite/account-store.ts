@@ -29,7 +29,7 @@ export function createAccountStore(db: Db): AccountStore {
           })
           .where(eq(users.id, existing.id))
           .run()
-        return { id: existing.id, created: false, first: false }
+        return { id: existing.id, first: false }
       }
       // First login may claim an invited account: same provider, login matched,
       // and the caller vouched for the email (claimInvited). The placeholder
@@ -52,7 +52,7 @@ export function createAccountStore(db: Db): AccountStore {
             })
             .where(eq(users.id, stub.id))
             .run()
-          return { id: stub.id, created: false, first: false }
+          return { id: stub.id, first: false }
         }
       }
       return db.transaction((tx) => {
@@ -71,14 +71,13 @@ export function createAccountStore(db: Db): AccountStore {
           })
           .returning({ id: users.id })
           .get()!
-        return { id: row.id, created: true, first }
+        return { id: row.id, first }
       })
     },
 
     async upsertOnLogin(profile) {
       const now = new Date()
       return db.transaction((tx) => {
-        const existing = tx.select({ id: users.id }).from(users).where(eq(users.id, profile.id)).get()
         tx.insert(users)
           .values({
             id: profile.id,
@@ -102,7 +101,6 @@ export function createAccountStore(db: Db): AccountStore {
             },
           })
           .run()
-        return { created: !existing }
       })
     },
 
@@ -132,7 +130,6 @@ export function createAccountStore(db: Db): AccountStore {
         avatarUrl: row.avatarUrl,
         lastLoginAt: row.lastLoginAt,
         invited: isInvitedPlaceholder(row.providerId),
-        created: !existing,
       }
     },
 

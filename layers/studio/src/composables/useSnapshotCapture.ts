@@ -2,6 +2,7 @@ import type { StudioEventData } from '#shared/telemetry/events'
 import { useMutation, useQueryCache } from '@pinia/colada'
 import { historyApi } from '../api'
 import { deckKeys } from '../queries'
+import { refetchAfterWrite } from '../queries/refetch'
 import { requestErrorMessage } from '../utils/request-error'
 
 /**
@@ -29,7 +30,7 @@ export function useSnapshotCapture(slug: string, via: StudioEventData<'snapshot-
     onError(error: any) {
       toast.add({ title: requestErrorMessage(error, t('deck.history.snapshotFailed')), icon: 'i-lucide-triangle-alert', color: 'error' })
     },
-    onSettled: () => queryCache.invalidateQueries({ key: deckKeys.history(slug) }),
+    onSettled: () => refetchAfterWrite(queryCache, deckKeys.history(slug)),
   })
 
   return { capture, capturing }

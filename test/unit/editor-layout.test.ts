@@ -5,7 +5,7 @@ import { MEDIA_PLACEMENTS, MEDIA_SIZES, PLACEHOLDER_IMAGE, registerDeckExtension
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, describe, expect, it } from 'vitest'
 import { SKETCH_FRAME } from '../../packages/editor/src/config/editor-reference'
-import { blockedPlacements, layoutCandidates, placementSketch, proposalSteps, slideLayoutAt, slideLayoutChange, slideLayoutProposal, slideMediaAt, slidePlacementChange } from '../../packages/editor/src/utils/editor-layout'
+import { blockedPlacements, layoutCandidates, placementSketch, proposalSteps, slideImageChange, slideLayoutAt, slideLayoutChange, slideLayoutProposal, slideMediaAt, slidePlacementChange } from '../../packages/editor/src/utils/editor-layout'
 import { deckStructure } from '../../packages/editor/src/utils/editor-slides'
 import { OVERFLOW_THRESHOLD } from '../../packages/editor/src/utils/preview-overflow'
 
@@ -181,6 +181,21 @@ describe('slidePlacementChange', () => {
     const doc = '## Un\n\nTexte.\n'
     expect(at(doc, 3).update(slidePlacementChange(at(doc, 3), 'right')).state.doc.toString())
       .toBe(`## Un\n\n:layout{media="right" src="${PLACEHOLDER_IMAGE}"}\n\nTexte.\n`)
+  })
+
+  it('gives an image sent afterwards the place of the placeholder image, and then writes the next one at the cursor', () => {
+    const doc = '## Un\n\nTexte.\n'
+    const placed = at(doc, 3).update(slidePlacementChange(at(doc, 3), 'right')).state
+    const sent = placed.update(slideImageChange(placed, '/media/a.png')).state
+    expect(sent.doc.toString()).toBe('## Un\n\n:layout{media="right" src="/media/a.png"}\n\nTexte.\n')
+    expect(sent.update(slideImageChange(sent, '/media/b.png')).state.doc.toString()).toContain('::Image{src="/media/b.png" alt=""}')
+  })
+
+  it('leaves the placeholder image of another slide', () => {
+    const doc = `## Un\n\n:layout{media="right" src="${PLACEHOLDER_IMAGE}"}\n\n---\n\n## Deux\n\n`
+    const state = at(doc, 9)
+    const next = state.update(slideImageChange(state, '/media/a.png')).state.doc.toString()
+    expect(next).toBe(`${doc}::Image{src="/media/a.png" alt=""}\n::\n`)
   })
 
   it('moves the media of :layout alone', () => {

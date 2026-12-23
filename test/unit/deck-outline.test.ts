@@ -30,6 +30,19 @@ describe('deckOutline', () => {
     const [first] = deckOutline(raw, 'separator')
     expect(raw.slice(first!.title!.from, first!.title!.to)).toBe('Un **titre** \\# fin')
   })
+
+  it.each([
+    ['Titre<br>suite', 'Titre suite'],
+    ['Prix `a_b*c` et 2 * 3', 'Prix a_b*c et 2 * 3'],
+    ['Le champ a_b et _un_ mot', 'Le champ a_b et un mot'],
+    ['Résultats 2026*', 'Résultats 2026*'],
+    ['**Un** et ***deux***', 'Un et deux'],
+    ['2 \\* 3 et `\\*`', '2 * 3 et \\*'],
+    ['`a`:b et :i{name="x"} fin', 'a:b et fin'],
+    ['Un <!-- note --> [lien](https://a.b){.c} si 1 < 2 > 0', 'Un lien si 1 < 2 > 0'],
+  ])('reads the title %s as its reader does', (source, title) => {
+    expect(titles(`## ${source}`, 'separator')).toEqual([`0.0 ${title}`])
+  })
 })
 
 describe('moveStackEdit', () => {

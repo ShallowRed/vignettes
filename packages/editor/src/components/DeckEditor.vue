@@ -201,7 +201,7 @@ const { onPreviewClick, onPreviewDoubleClick, sourceTracking } = usePreviewSourc
   history: editorHistory,
 })
 
-// An image dropped on the slide goes in at the caret, as one picked in the toolbar.
+// An image dropped on the slide goes in as one picked in the toolbar.
 const { dragging: fileDragged, over: fileOverSlide } = useFileDrop({
   zone: previewFrame,
   accepts: types => Boolean(props.onUploadImages) && editorWritable.value && types.some(type => !type || type.startsWith('image/')),

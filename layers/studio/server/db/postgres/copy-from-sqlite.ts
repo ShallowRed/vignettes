@@ -1,5 +1,7 @@
 import type { SqliteDb } from '../sqlite/index.ts'
 import type { PostgresDb } from './index.ts'
+import { Buffer } from 'node:buffer'
+import { isDeepStrictEqual } from 'node:util'
 import { count, getTableName, sql } from 'drizzle-orm'
 import { TABLE_OWNERS } from '../ownership.ts'
 import * as sqlite from '../sqlite/schema.ts'
@@ -20,17 +22,33 @@ const WRITTEN_AT_START: string[] = ['dataMigrations', 'spaces', 'spaceNames']
 const BATCH = 1000
 
 /**
+ * The rows as sorted text, equal for the same rows in another order. Bytes
+ * become base64, since each driver has its own class for them.
+ */
+function comparable(rows: object[]): string[] {
+  return rows.map(row => JSON.stringify(Object.entries(row)
+    .map(([column, value]) => [column, value instanceof Uint8Array ? Buffer.from(value).toString('base64') : value])
+    .sort(([a], [b]) => a < b ? -1 : 1))).sort()
+}
+
+/**
  * Copies every row of a SQLite database into an empty PostgreSQL one, in one
- * transaction, then moves the id sequences past the ids the source gave, and
- * never back. Both schemas name their columns alike, so a row passes from one
- * to the other as it is. The rows of a space pass under the setting of that
+ * transaction, which reads each table back and fails on a table that differs
+ * from the source, then moves the id sequences past the ids the source gave,
+ * and never back. Both schemas name their columns alike, so a row passes from
+ * one to the other as it is. The rows of a space pass under the setting of that
  * space, which the row security policies read. A server that started on the
  * target has recorded its data migrations there: the copy replaces these rows
  * with the ones of the source. The first space of the target takes the names of
- * the one of the source. Returns the number of rows copied per table.
+ * the one of the source. A write to the source during the copy fails it, since
+ * the tables read before it would miss it. Returns the number of rows copied
+ * per table.
  */
 export async function copySqliteToPostgres(source: SqliteDb, target: PostgresDb): Promise<Record<string, number>> {
   const copied: Record<string, number> = {}
+  // Changes once another connection writes to the file.
+  const version = () => source.get<{ data_version: number }>(sql`pragma data_version`).data_version
+  const read = version()
   const spaces = source.select({ id: sqlite.spaces.id }).from(sqlite.spaces).all()
   await target.transaction(async (tx) => {
     const insert = async (name: typeof TABLE_OWNERS[number]['table'], rows: object[]) => {
@@ -41,6 +59,9 @@ export async function copySqliteToPostgres(source: SqliteDb, target: PostgresDb)
         else
           await statement
       }
+      const written = await tx.select().from(postgres[name])
+      if (!isDeepStrictEqual(comparable(written), comparable(rows)))
+        throw new Error(`The rows of ${getTableName(postgres[name])} in the target differ from the source: nothing is copied.`)
       copied[getTableName(postgres[name])] = (copied[getTableName(postgres[name])] ?? 0) + rows.length
     }
     // The copy replaces the names of the spaces: another space would lose its own.
@@ -70,6 +91,8 @@ export async function copySqliteToPostgres(source: SqliteDb, target: PostgresDb)
       const sequence = sql`pg_get_serial_sequence(${getTableName(table)}, 'id')`
       await tx.execute(sql`select setval(${sequence}, greatest(coalesce(max(${table.id}), 0), ${given}, nextval(${sequence}))) from ${table}`)
     }
+    if (version() !== read)
+      throw new Error('The source changed during the copy: stop its instance, then copy again.')
   })
   return copied
 }

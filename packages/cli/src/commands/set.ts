@@ -5,7 +5,7 @@ import type { CommandRun } from '../usage.ts'
 import { folderSegments, isDeckSlug } from '@vignettes/core/deck'
 import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
 import { ROUTE_REFUSED, SET_DECK_META, settingsOf, TOKEN_FIELD_REFUSED_PREFIX } from '../api.ts'
-import { CliError, setActionMessage } from '../messages.ts'
+import { CliError, familyFolderMessage, setActionMessage } from '../messages.ts'
 import { EXIT_CODES } from '../output.ts'
 import { asStop, deckOutcome, outcomeExit, refusalReason, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
 import { callDeckRoute } from '../remote.ts'
@@ -19,13 +19,13 @@ export interface SetResult extends Partial<DeckSettings> {
   error?: { code: string, message: string }
 }
 
-/** Each option of `set`, the field of the instance it sends and the option that clears it. */
-const SETTINGS: { option: string, negation: string, field: typeof SET_DECK_META_FIELDS[number] }[] = [
-  { option: 'folder', negation: 'no-folder', field: 'project' },
-  { option: 'alias', negation: 'no-alias', field: 'alias' },
-  { option: 'family', negation: 'no-family', field: 'family' },
-  { option: 'variant', negation: 'no-variant', field: 'variantLabel' },
-  { option: 'replaced-by', negation: 'no-replaced-by', field: 'supersededBy' },
+/** Each option of `set`, the option that clears its setting, the field of the instance it sends and the setting in the results. */
+const SETTINGS: { option: string, negation: string, field: typeof SET_DECK_META_FIELDS[number], setting: keyof DeckSettings }[] = [
+  { option: 'folder', negation: 'no-folder', field: 'project', setting: 'folder' },
+  { option: 'alias', negation: 'no-alias', field: 'alias', setting: 'alias' },
+  { option: 'family', negation: 'no-family', field: 'family', setting: 'family' },
+  { option: 'variant', negation: 'no-variant', field: 'variantLabel', setting: 'variant' },
+  { option: 'replaced-by', negation: 'no-replaced-by', field: 'supersededBy', setting: 'replacedBy' },
 ]
 
 const ACTION_EXIT: Record<SetAction, ExitCode> = {
@@ -66,6 +66,7 @@ export const set: CommandRun = async (input) => {
   }
   if (!Object.keys(body).length)
     throw new CliError('nothing-to-set')
+  const cleared = SETTINGS.filter(({ field }) => body[field] === null).map(({ setting }) => setting)
   const requests = operands.length + 1
   if (requests > TOKEN_REQUEST_LIMIT)
     throw new CliError('too-many-requests-planned', String(requests), String(TOKEN_REQUEST_LIMIT))
@@ -81,10 +82,12 @@ export const set: CommandRun = async (input) => {
   const results: SetResult[] = []
   let exit: ExitCode = EXIT_CODES.success
   let stopped = false
+  // Under `--dry-run`, the deck whose folder the family given would take.
+  let familyHead: { slug: string, folder: string | null } | undefined
   for (const slug of operands) {
-    const end = (action: SetAction, over: { settings?: DeckSettings, refusal?: string, error?: CliError } = {}, code: ExitCode = ACTION_EXIT[action]) => {
-      const { settings, refusal, error } = over
-      results.push({ slug, action, ...settings, message: setActionMessage(action, { slug, settings, refusal }), ...(error && { error: { code: error.code, message: error.message } }) })
+    const end = (action: SetAction, over: { settings?: DeckSettings, refusal?: string, message?: string, error?: CliError } = {}, code: ExitCode = ACTION_EXIT[action]) => {
+      const { settings, refusal, error, message = setActionMessage(action, { slug, settings, cleared, refusal }) } = over
+      results.push({ slug, action, ...settings, message, ...(error && { error: { code: error.code, message: error.message } }) })
       if (exit === EXIT_CODES.success)
         exit = code
     }
@@ -94,7 +97,15 @@ export const set: CommandRun = async (input) => {
     }
     const answered = await callDeckRoute(SET_DECK_META, call, { slug, json: body, ...(dryRun && { query: 'dry-run' }) })
     if (answered.ok) {
-      end(dryRun ? 'would-set' : 'set', { settings: settingsOf(answered.answer) })
+      const settings = settingsOf(answered.answer)
+      if (dryRun && body.family) {
+        familyHead ??= { slug, folder: settings.folder }
+        if (settings.folder !== familyHead.folder) {
+          end('refused', { message: familyFolderMessage(slug, body.family, familyHead.slug) })
+          continue
+        }
+      }
+      end(dryRun ? 'would-set' : 'set', { settings })
       continue
     }
     const { failure } = answered

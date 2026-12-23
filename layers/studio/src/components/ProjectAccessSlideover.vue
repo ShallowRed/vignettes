@@ -16,7 +16,7 @@ const { t } = useI18n()
 
 // Grants + users load only while the slideover is open (enabled gate). The
 // whole bag also feeds ShareGrantForm (add + invite-by-email).
-const sharing = useSharing(() => ({ kind: 'project', slug: props.project.slug }), () => open.value, () => true)
+const sharing = useSharing(() => ({ kind: 'project', slug: props.project.slug, title: props.project.title }), () => open.value, () => true)
 const { grants, grantRoleItemsOf, changeGrantRole, removeGrant, busy } = sharing
 </script>
 

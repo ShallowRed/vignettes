@@ -151,6 +151,10 @@ describe('the guards of PATCH /api/admin/decks/:slug for a token and a session',
     expect(lines).toEqual([])
   })
 
+  it('ignores unlisted from a token, as from a session', async () => {
+    await expect(viaToken('talk', { unlisted: true, alias: 'talk-v2' })).resolves.toEqual({ slug: 'talk', project: 'client', alias: 'talk-v2' })
+  })
+
   it('answers a token the slug and the fields a token changes, and a session the row', async () => {
     await useDeckMeta().update('talk', { alias: 'talk-v2', accessPasswordHash: await hashAccessPassword('open-sesame') })
     const answer = await viaToken('talk', { family: 'Conf', variantLabel: 'FR' })

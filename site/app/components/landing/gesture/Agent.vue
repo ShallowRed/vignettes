@@ -83,7 +83,7 @@ useGesture(() => props.active, {
 }
 
 .agent__terminal {
-  /* The five lines the two commands print, so that the gesture keeps its height. */
+  /* The five lines the two commands print, seven on a phone, so that the gesture keeps its height. */
   min-height: calc(1.75em * 5);
   margin-top: 1.1em;
   font-family: var(--font-mono);
@@ -110,6 +110,12 @@ useGesture(() => props.active, {
 
 .agent__slide--shown {
   opacity: 1;
+}
+
+@media (max-width: 430px) {
+  .agent__terminal {
+    min-height: calc(1.75em * 7);
+  }
 }
 
 /* Beside the slide, the request is set for the width of its column. */

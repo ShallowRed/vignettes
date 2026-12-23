@@ -2,7 +2,7 @@ import type { ScannedLine } from './scan.ts'
 import type { ParserId } from './schema.ts'
 import { ANNOTATION_TAGS, componentKey, NOTES_COMPONENT } from './components.ts'
 import { frontmatterLineCount } from './frontmatter.ts'
-import { ATX_RE, COMPONENT_LINE_RE, MARKDOWN_IMAGE_LINE_RE, OTHER_BLOCK_RE, scan } from './scan.ts'
+import { ATX_RE, COMPONENT_LINE_RE, inlineCode, MARKDOWN_IMAGE_LINE_RE, OTHER_BLOCK_RE, scan } from './scan.ts'
 import { headingTextRange, lineStarts } from './text-edits.ts'
 
 /**
@@ -199,14 +199,46 @@ function isStandalone(line: string): boolean {
   return MARKDOWN_IMAGE_LINE_RE.test(line) || COMPONENT_LINE_RE.test(line)
 }
 
-/** The text a reader sees of a markdown line: no link targets, attributes, component names or markup. */
+// An escaped character, a line break, an html tag or comment, the address of a
+// link, the attributes and the name of a component, and the marks.
+const MARKUP_RE = /\\([!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])|(<br\s*\/?>)|<(?:\/?[a-z][^<>]*|!--.*?--)>|\]\([^)]*\)|\{[^}]*\}|:[a-z][\w-]*|[[\]]|\*+|_+/gi
+const WORD_RE = /[\p{L}\p{N}]/u
+
+/**
+ * Whether a mark found in the line is text: a `:name` that follows a character,
+ * and a run of `*` or `_` between two spaces, inside a word for `_`, or alone of
+ * its kind.
+ */
+function isText(line: string, at: number, mark: string): boolean {
+  const before = line[at - 1] ?? ' '
+  const after = line[at + mark.length] ?? ' '
+  if (mark.startsWith(':'))
+    return before.trim() !== ''
+  if (!/^[*_]/.test(mark))
+    return false
+  return (!before.trim() && !after.trim())
+    || (mark.startsWith('_') && WORD_RE.test(before) && WORD_RE.test(after))
+    || line.indexOf(mark) === line.lastIndexOf(mark)
+}
+
+/**
+ * The text a reader sees of a markdown line: no link targets, attributes,
+ * component names or markup. It pairs no `*` or `_`, so a mark left alone among
+ * others goes with them.
+ */
 function displayedText(line: string): string {
-  return line
-    .replace(/\]\([^)]*\)/g, ']')
-    .replace(/\{[^}]*\}/g, '')
-    .replace(/(^|\s):[a-z][\w-]*/gi, '$1')
-    .replace(/<[^>]+>|[*_`[\]]/g, '')
-    .trim()
+  const shown = (from: number, to: number) => line.slice(from, to).replace(MARKUP_RE, (markup, escaped: string | undefined, lineBreak: string | undefined, at: number) => {
+    if (escaped !== undefined || lineBreak)
+      return escaped ?? ' '
+    return isText(line, from + at, markup) ? markup : ''
+  })
+  const parts: string[] = []
+  let read = 0
+  for (const { from, to, ticks } of inlineCode(line)) {
+    parts.push(shown(read, from), line.slice(from + ticks, to - ticks))
+    read = to
+  }
+  return [...parts, shown(read, line.length)].join('').trim()
 }
 
 /**
@@ -255,8 +287,6 @@ export interface SlideTitle {
   underlined: boolean
 }
 
-const ESCAPE_RE = /\\([!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])/g
-
 /**
  * The first heading of a slide, as `splitSlides` cuts its text: a `#` heading
  * of any level, or a setext heading inside the slide, out of fenced code and
@@ -277,7 +307,7 @@ export function slideTitle(text: string): SlideTitle | undefined {
     const to = range.to - (source.length - source.trimEnd().length)
     if (from >= to)
       return undefined
-    return { text: displayedText(text.slice(from, to)).replace(ESCAPE_RE, '$1').replace(/\s+/g, ' '), from, to, underlined }
+    return { text: displayedText(text.slice(from, to)).replace(/\s+/g, ' '), from, to, underlined }
   }
   return undefined
 }

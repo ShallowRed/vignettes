@@ -28,7 +28,7 @@ async function checkDatabase(db: Database): Promise<number> {
     throw new Error(`NUXT_SPACE_ADDRESSES=1 needs a name that an address can hold, and ${unnamed.map(space => `space ${space.id} is named ${space.slug}`).join(', ')}: rename it with scripts/space-rename.ts.`)
   const { studio, decks } = serverConfig().origins
   const taken = studioLabel(studio, decks)
-  if (taken && await db.instance.spaces.byName(taken))
+  if (taken && await db.instance.spaces.bySlug(taken))
     throw new Error(`The studio is ${studio}, and a space has had the name ${taken}, whose deck origin would be the studio: give the studio another address in NUXT_STUDIO_URL, since a space keeps every name it has had.`)
   return FIRST_SPACE
 }

@@ -14,6 +14,7 @@ import {
   resetDeckExtensions,
   splitFrontmatter,
   unreadImagePaths,
+  uploadedImageSlides,
   withImageSources,
   withPulledImages,
 } from '@vignettes/core/deck'
@@ -309,6 +310,24 @@ describe('the images of a deck written by reference (deckImageSources)', () => {
       expect(core).toEqual(readByCore ? rendered : [])
     })
   }
+})
+
+describe('the first slide of each uploaded image (uploadedImageSlides)', () => {
+  const name = (digit: number) => `${String(digit).repeat(32)}.png`
+  const front = `---\nparser: %\nbackgrounds:\n  title: /media/${name(1)}\n---\n\n`
+
+  it.each([
+    ['heading', '## One\n\n', '## Two\n\n', '## Three\n\n'],
+    ['separator', '# One\n\n', '---\n\n# Two\n\n', '---\n\n# Three\n\n'],
+  ])('counts the slides of a %s deck, without the front matter', (parser, one, two, three) => {
+    const raw = `${front.replace('%', parser)}${one}Text\n\n${two}![](/media/${name(2)}) ![](/media/${name(3)}#star)\n\n${three}![](/media/${name(2)}) ![](/media/${name(4)}?v=1)\n`
+    expect(Object.fromEntries(uploadedImageSlides(raw))).toEqual({ [name(1)]: 0, [name(2)]: 2, [name(3)]: 2, [name(4)]: 3 })
+  })
+
+  it('gives an image by reference the slide that uses it first', () => {
+    const raw = `${HEADING}## One\n\nText\n\n## Two\n\n![a][logo]\n\n## Three\n\n![b][logo]\n\n[logo]: /media/${name(2)}\n`
+    expect(Object.fromEntries(uploadedImageSlides(raw))).toEqual({ [name(2)]: 2 })
+  })
 })
 
 describe('the attributes of the registry that take an image', () => {

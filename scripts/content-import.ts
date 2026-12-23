@@ -170,15 +170,20 @@ const { archive } = stores
 
 const existing = new Map((await archive.decks()).map(row => [row.slug, row]))
 const publishedRaw = new Map([...existing.values()].flatMap(row => row.raw === null ? [] : [[row.slug, row.raw] as const]))
-const existingProjects = new Set((await archive.projects()).map(row => row.slug))
+const projectRows = await archive.projects()
+const existingProjects = new Set(projectRows.map(row => row.slug))
+const trashedProjects = new Set(projectRows.filter(row => row.trashed).map(row => row.slug))
 const existingAliases = new Set((await archive.aliases()).map(row => row.alias))
 
 // The archive is refused whole when a folder path has another shape or names a
-// parent that neither projects.yml nor the database holds.
+// parent that neither projects.yml nor the database holds, and when it creates
+// a subfolder under a trashed one.
 const refusedFolders = Object.keys(projectsYml).flatMap((path) => {
   if (!isFolderPath(path))
     return [`dossier "${path}" : chemin refusé, attendu dossier ou dossier/sous-dossier (lettres, chiffres, - et _)`]
   const parent = parentOf(path)
+  if (parent && trashedProjects.has(parent) && !existingProjects.has(path))
+    return [`dossier "${path}" : son dossier parent "${parent}" est à la corbeille, le restaurer d'abord`]
   return parent && !Object.hasOwn(projectsYml, parent) && !existingProjects.has(parent)
     ? [`dossier "${path}" : son dossier parent "${parent}" n'est ni dans projects.yml ni en base`]
     : []
@@ -229,6 +234,9 @@ interface DeckPlan {
 
 const deckPlans: DeckPlan[] = []
 
+/** The archive is also refused whole when it files a deck in a trashed folder that does not hold it already. */
+const refusedDecks: string[] = []
+
 // The studio editor converts these forms once the deck is in the database.
 // A frozen deck keeps its text: the warning skips it.
 function warnLegacyForms(slug: string, raw: string, registryDriven: boolean) {
@@ -270,9 +278,13 @@ for (const stub of stubs) {
     continue
   }
 
-  const project = (data.project as string) ?? null
+  // YAML reads `project: 2024` as a number.
+  const project = data.project == null ? null : String(data.project)
   if (project)
     projectsUsed.add(project)
+  const trashed = project && [project, parentOf(project)].find(path => path && trashedProjects.has(path))
+  if (trashed && row?.project !== project)
+    refusedDecks.push(`deck "${stub.slug}" : son dossier "${trashed}" est à la corbeille, le restaurer d'abord`)
 
   const p: DeckPlan = {
     slug: stub.slug,
@@ -302,6 +314,12 @@ for (const stub of stubs) {
   }
   if (p.alias)
     plan.aliasesCanonical.push(`${p.alias} → ${p.slug}`)
+}
+
+if (refusedDecks.length) {
+  await database.close()
+  console.error(`✖ archive refusée, rien n'est écrit :\n${refusedDecks.map(line => `  · ${line}`).join('\n')}`)
+  process.exit(1)
 }
 
 for (const slug of Object.keys(projectsYml)) {

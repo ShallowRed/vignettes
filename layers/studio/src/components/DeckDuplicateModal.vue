@@ -27,7 +27,7 @@ const { invalidatePresentations } = useCatalogCache()
 
 // The slug the server refused as taken.
 const takenSlug = ref('')
-const { state, errorMessage, runIfValid, onReset, openSinceSent } = useFormModal(
+const { state, errorMessage, runIfValid, onReset, openSinceSent, showRefusal } = useFormModal(
   open,
   () => ({ title: props.item.title, slug: '', variantLabel: '', sourceVariantLabel: props.item.variantLabel ?? '' }),
 )
@@ -82,12 +82,14 @@ const { mutate: runCopy, isLoading: pending } = useMutation({
     open.value = false
     await navigateTo(`/edit/${slug}`)
   },
-  onError(e: any, copy) {
+  onError(e: any, { slug, title = props.item.title }) {
     if (e?.statusCode === 409) {
-      takenSlug.value = copy.slug
+      takenSlug.value = slug
+      if (!openSinceSent())
+        showRefusal(t('catalog.form.addressTaken', { slug }), title)
       return
     }
-    errorMessage.value = requestErrorMessage(e, t('deck.duplicate.failed'))
+    showRefusal(requestErrorMessage(e, t('deck.duplicate.failed')), title)
   },
 })
 
@@ -186,13 +188,7 @@ function submit() {
           {{ item.published === false ? t('deck.duplicate.copyNoteDraft') : t('deck.duplicate.copyNotePublished') }}
         </p>
 
-        <UAlert
-          v-if="errorMessage"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-triangle-alert"
-          :title="errorMessage"
-        />
+        <FormError :message="errorMessage" />
       </form>
     </template>
 

@@ -1,16 +1,15 @@
 import type { BundleState } from '#shared/presentations'
-import { Buffer } from 'node:buffer'
+import type { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import process from 'node:process'
 import { frozenObjectKey } from '#shared/storage/frozen-s3'
 import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
 import { parsePublicationMark, PUBLICATION_MARK } from '#shared/storage/static-s3'
-import { GetObjectCommand } from '@aws-sdk/client-s3'
 import { bundleDeckDir } from '@vignettes/freeze/descriptor'
 import { serverConfig } from './config'
 import { fileUnder } from './request-path'
-import { makeS3Client } from './s3-client'
+import { readObject } from './s3-client'
 
 /**
  * The frozen bundles: the `frozen/<bundle>/` keys of the private bucket, or the
@@ -22,18 +21,8 @@ import { makeS3Client } from './s3-client'
 export async function readBundleFile(bundle: string, parts: string[]): Promise<{ body: Buffer, contentType?: string, source: 's3' | 'local' } | undefined> {
   const cfg = serverConfig().frozenS3
   if (isS3BucketConfigured(cfg)) {
-    try {
-      const res = await makeS3Client(cfg).send(
-        new GetObjectCommand({ Bucket: cfg.bucket, Key: frozenObjectKey(bundle, parts.join('/')) }),
-      )
-      return { body: Buffer.from(await res.Body!.transformToByteArray()), contentType: res.ContentType, source: 's3' }
-    }
-    catch (err: unknown) {
-      const status = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode
-      if (status === 404 || (err as { name?: string })?.name === 'NoSuchKey')
-        return undefined
-      throw err
-    }
+    const object = await readObject(cfg, frozenObjectKey(bundle, parts.join('/')))
+    return object && { ...object, source: 's3' }
   }
   try {
     return { body: await readFile(fileUnder(join(process.cwd(), '.frozen', bundle), parts)), source: 'local' }

@@ -6,6 +6,7 @@ import { usersApi } from '../api'
 import { useAppSession } from '../composables/useAppSession'
 import { usersQuery } from '../queries'
 import { usersKeys } from '../queries/keys'
+import { refetchAfterWrite } from '../queries/refetch'
 import { requestErrorMessage } from '../utils/request-error'
 import { shortDate } from '../utils/short-date'
 
@@ -34,7 +35,7 @@ useHead({ title: () => t('admin.users.title') })
 const roleItems = computed(() => ACCOUNT_ROLES.map(value => ({ label: t(`common.role.${value}`), value })))
 
 function invalidate() {
-  return queryCache.invalidateQueries({ key: usersKeys.all })
+  return refetchAfterWrite(queryCache, usersKeys.all)
 }
 function onError(error: any, fallback: string) {
   toast.add({ title: requestErrorMessage(error, fallback), icon: 'i-lucide-triangle-alert', color: 'error' })

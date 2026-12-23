@@ -202,8 +202,12 @@ export function bodySource(options: CompletionOptions, t: Translate) {
     const lineStart = !before.slice(0, directiveMatch.index! + lead.length).trim()
     if (colons.length === 1 && !lineStart && !word && !context.explicit)
       return null
+    const around = blocksAround(context.state.doc.toString(), line.number)
+    // Colons alone that close an open block: Enter then starts a line, and takes no suggestion.
+    if (lineStart && !word && !context.explicit && around.some(block => block.colons === colons))
+      return null
     const from = context.pos - word.length - colons.length
-    const enclosing = blocksAround(context.state.doc.toString(), line.number).at(-1)
+    const enclosing = around.at(-1)
     const children = enclosing ? childEntries(enclosing.name, lang) : []
     const inline = componentEntries(lang).filter(entry => /^:[^:]/.test(entry.syntax))
     const options = children.length

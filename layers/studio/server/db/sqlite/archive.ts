@@ -38,10 +38,11 @@ export function createContentArchive(db: Db): ContentArchive {
     },
 
     async projects() {
-      return db.select({ slug: projects.slug, title: projects.title, order: projects.order, color: projects.color })
+      return db.select({ slug: projects.slug, title: projects.title, order: projects.order, color: projects.color, deletedAt: projects.deletedAt })
         .from(projects)
         .orderBy(asc(projects.order), asc(projects.slug))
         .all()
+        .map(({ deletedAt, ...row }) => ({ ...row, trashed: deletedAt !== null }))
     },
 
     async aliases() {

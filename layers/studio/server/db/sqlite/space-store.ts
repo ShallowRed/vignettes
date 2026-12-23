@@ -14,8 +14,8 @@ export function createSpaceStore(db: SqliteDb): SpaceStore {
       return db.select(COLUMNS).from(spaces).orderBy(asc(spaces.id)).all()
     },
 
-    async byName(name) {
-      return db.select(COLUMNS).from(spaceNames).innerJoin(spaces, eq(spaces.id, spaceNames.spaceId)).where(eq(spaceNames.name, name)).get() ?? null
+    async bySlug(slug) {
+      return db.select(COLUMNS).from(spaceNames).innerJoin(spaces, eq(spaces.id, spaceNames.spaceId)).where(eq(spaceNames.name, slug)).get() ?? null
     },
 
     async create({ slug, name }) {
