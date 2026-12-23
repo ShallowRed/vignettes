@@ -17,17 +17,9 @@ export function sectionElementAt(
     return null
 
   if (slidesRoot.querySelector('.scroll-page')) {
-    const exact = slidesRoot.querySelector<HTMLElement>(
+    return slidesRoot.querySelector<HTMLElement>(
       `.scroll-page section[data-index-h="${indexH}"][data-index-v="${indexV}"]`,
     )
-    if (exact)
-      return exact
-    if (indexV === 0) {
-      return slidesRoot.querySelector<HTMLElement>(
-        `.scroll-page section[data-index-h="${indexH}"]:not([data-index-v])`,
-      )
-    }
-    return null
   }
 
   const topSections = Array.from(slidesRoot.children).filter((el): el is HTMLElement => el.tagName === 'SECTION')

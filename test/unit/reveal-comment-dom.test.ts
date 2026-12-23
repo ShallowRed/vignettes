@@ -66,12 +66,6 @@ function matches(node: FakeEl, selector: string): boolean {
       && node.attrs['data-index-h'] === scrollExact[1]
       && node.attrs['data-index-v'] === scrollExact[2]
   }
-  const scrollHorizontal = selector.match(/^\.scroll-page section\[data-index-h="(\d+)"\]:not\(\[data-index-v\]\)$/)
-  if (scrollHorizontal) {
-    return node.tagName === 'SECTION'
-      && node.attrs['data-index-h'] === scrollHorizontal[1]
-      && !('data-index-v' in node.attrs)
-  }
   return false
 }
 
