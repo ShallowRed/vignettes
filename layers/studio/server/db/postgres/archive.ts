@@ -35,9 +35,10 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
     },
 
     async projects() {
-      return db.select({ slug: projects.slug, title: projects.title, order: projects.order, color: projects.color })
+      const rows = await db.select({ slug: projects.slug, title: projects.title, order: projects.order, color: projects.color, deletedAt: projects.deletedAt })
         .from(projects)
         .orderBy(asc(projects.order), asc(projects.slug))
+      return rows.map(({ deletedAt, ...row }) => ({ ...row, trashed: deletedAt !== null }))
     },
 
     async aliases() {

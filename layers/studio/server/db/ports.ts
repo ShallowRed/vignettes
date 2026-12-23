@@ -384,7 +384,7 @@ export interface ContentArchive {
   /** Every deck row, trashed ones included, by slug. */
   decks: () => Promise<ArchivedDeck[]>
   /** Every project row, trashed ones included, by order then slug. */
-  projects: () => Promise<ArchivedProject[]>
+  projects: () => Promise<(ArchivedProject & { trashed: boolean })[]>
   /** Every historical alias, by alias. */
   aliases: () => Promise<{ alias: string, slug: string }[]>
   /** Applies the writes in their order, in one transaction; `by` signs the versions, `at` dates every write. */
