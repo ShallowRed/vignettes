@@ -11,8 +11,8 @@ const props = defineProps<{
   title: string
   description?: string
   actions?: ButtonProps[]
-  /** Where the way back goes: a link, or a handler on the error page. */
-  back: Pick<ButtonProps, 'to' | 'onClick'>
+  /** The link of the way back. */
+  back: Pick<ButtonProps, 'to' | 'external'>
 }>()
 
 const { t } = useI18n()

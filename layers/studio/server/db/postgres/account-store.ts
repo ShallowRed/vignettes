@@ -1,6 +1,7 @@
 import type { AccountStore } from '#shared/access'
 import type { PostgresDb } from './index.ts'
 import { and, asc, eq, ne, sql } from 'drizzle-orm'
+import { FIRST_SPACE } from '../../../shared/spaces/index.ts'
 import { handleKey, invitedPlaceholder, isInvitedPlaceholder } from '../identities.ts'
 import { readRole } from '../stored-values.ts'
 import { asAccount, enterSpace } from './index.ts'
@@ -34,7 +35,7 @@ export function createAccountStore(db: PostgresDb): AccountStore {
             lastLoginAt: now,
           })
           .where(eq(users.id, existing.id))
-        return { id: existing.id, first: false }
+        return { id: existing.id }
       }
       // First login may claim an invited account; `../sqlite/account-store.ts` gives the rules.
       if (opts?.claimInvited) {
@@ -52,7 +53,7 @@ export function createAccountStore(db: PostgresDb): AccountStore {
               lastLoginAt: now,
             })
             .where(eq(users.id, stub.id))
-          return { id: stub.id, first: false }
+          return { id: stub.id }
         }
       }
       return db.transaction(async (tx) => {
@@ -66,7 +67,11 @@ export function createAccountStore(db: PostgresDb): AccountStore {
           createdAt: now,
           lastLoginAt: now,
         })
-        return { id: row.id, first }
+        if (first && opts?.firstIsOwner) {
+          await tx.execute(enterSpace(FIRST_SPACE))
+          await tx.insert(spaceMembers).values({ spaceId: FIRST_SPACE, userId: row.id, role: 'owner' })
+        }
+        return { id: row.id }
       })
     },
 

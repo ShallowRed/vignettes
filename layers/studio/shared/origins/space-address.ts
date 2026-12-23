@@ -90,10 +90,27 @@ export function spaceOfHost(host: string, decksHost: string): string | null {
   return label && !label.includes('.') ? label : null
 }
 
+/** The addresses of the studio and of the decks of an instance. */
+interface InstanceAddresses {
+  studio?: string | null
+  decks?: string | null
+}
+
 /**
  * The name no space takes on an instance whose studio is a subdomain of its
  * deck origin: the deck origin of that space would be the studio.
  */
-export function studioLabel(studio: string | null | undefined, decks: string | null | undefined): string | null {
+export function studioLabel({ studio, decks }: InstanceAddresses): string | null {
   return studio && decks ? spaceOfHost(new URL(studio).host, new URL(decks).host) : null
+}
+
+/**
+ * Why no space takes this name on the instance of these addresses:
+ * `not-a-name` for a text that `isSpaceName` refuses, `studio` for the name
+ * the studio has under the deck domain; null for a name a space can take.
+ */
+export function spaceNameRefusal(name: string, addresses: InstanceAddresses): 'not-a-name' | 'studio' | null {
+  if (!isSpaceName(name))
+    return 'not-a-name'
+  return name === studioLabel(addresses) ? 'studio' : null
 }

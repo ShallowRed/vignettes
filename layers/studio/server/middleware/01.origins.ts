@@ -2,12 +2,11 @@ import type { H3Event } from 'h3'
 import type { RequestSpace } from '../utils/space'
 import { isDeckPage, pageOwner, pathnameOf, routeOwner, routeSide } from '#shared/origins'
 import { deckOriginOf, spacePath } from '#shared/origins/space-address'
-import { decideDeckAccess, gateOptionsOf } from '../utils/access'
+import { decidePageAccess } from '../utils/access'
 import { getActor, sessionEndsAt } from '../utils/actor'
 import { serverConfig } from '../utils/config'
 import { requestOrigin, requestSide } from '../utils/deck-origin'
 import { mintDeckTicket } from '../utils/deck-pass'
-import { deckOfPagePath } from '../utils/sources'
 import { firstSpaceName, lastSpaceOf } from '../utils/space'
 import { useAccountStore } from '../utils/users'
 
@@ -134,10 +133,9 @@ async function ticketFor(event: H3Event): Promise<string | null> {
   const endsAt = await sessionEndsAt(event)
   if (!endsAt)
     return null
-  const slug = await deckOfPagePath(event.path)
-  const gate = slug ? await gateOptionsOf(slug) : null
-  if (!slug || !gate || (await decideDeckAccess(event, gate)).outcome !== 'allow')
+  const page = await decidePageAccess(event, event.path)
+  if (page?.decision.outcome !== 'allow')
     return null
   const account = await useAccountStore().getAccount(actor.id)
-  return account ? await mintDeckTicket({ id: actor.id, login: actor.login, sessionVersion: account.sessionVersion }, slug, endsAt) : null
+  return account ? await mintDeckTicket({ id: actor.id, login: actor.login, sessionVersion: account.sessionVersion }, page.slug, endsAt) : null
 }

@@ -44,7 +44,7 @@ describe.each([
   ['google', () => google.onSuccess({}, { user: googleUser }), 'octo@example.org', () => google],
 ])('the %s handler', (provider, signIn, login, handler) => {
   it('seals the internal id, the role and the session version the stores answer', async () => {
-    upsertOAuthLogin.mockResolvedValue({ id: 7, created: false, first: false })
+    upsertOAuthLogin.mockResolvedValue({ id: 7 })
     expect(await signIn()).toBe('/')
     expect(sealed).toHaveBeenCalledWith({}, { user: expect.objectContaining({ id: 7, login, role: 'editor', sessionVersion: 3 }), activeAt: expect.any(Number) })
   })
@@ -52,7 +52,7 @@ describe.each([
   it('writes the login to the security log, and a failure without the message of the provider', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    upsertOAuthLogin.mockResolvedValue({ id: 7, created: false, first: false })
+    upsertOAuthLogin.mockResolvedValue({ id: 7 })
     await signIn()
     const line = info.mock.lastCall![0] as string
     expect(line.startsWith(`[security] login provider=${provider} account=7`)).toBe(true)
@@ -71,7 +71,7 @@ describe.each([
   })
 
   it('returns to the stashed path of this instance, and home for another site', async () => {
-    upsertOAuthLogin.mockResolvedValue({ id: 7, created: false, first: false })
+    upsertOAuthLogin.mockResolvedValue({ id: 7 })
     stashed = '/edit/deck'
     expect(await signIn()).toBe('/edit/deck')
     stashed = '/\\other.example'
@@ -82,10 +82,10 @@ describe.each([
 describe('the google handler with an unverified email', () => {
   it('creates a viewer account, whatever the role map gives the email', async () => {
     vi.stubEnv('NUXT_OWNER_LOGINS', 'octo@example.org')
-    const account = { id: 7, created: true, first: false }
+    const account = { id: 7 }
     upsertOAuthLogin.mockResolvedValue(account)
     await google.onSuccess({}, { user: { ...googleUser, email_verified: false } })
-    expect(upsertOAuthLogin).toHaveBeenCalledWith(expect.objectContaining({ login: 'octo@example.org' }), { claimInvited: false })
+    expect(upsertOAuthLogin).toHaveBeenCalledWith(expect.objectContaining({ login: 'octo@example.org' }), { claimInvited: false, firstIsOwner: false })
     expect(joinAtLogin).toHaveBeenCalledWith(account, 'viewer')
 
     await google.onSuccess({}, { user: googleUser })
@@ -93,22 +93,23 @@ describe('the google handler with an unverified email', () => {
     vi.unstubAllEnvs()
   })
 
-  it('owns the instance as its first account with a verified email only', async () => {
-    upsertOAuthLogin.mockResolvedValue({ id: 7, created: true, first: true })
+  it('asks to own the instance as its first account with a verified email only', async () => {
+    upsertOAuthLogin.mockResolvedValue({ id: 7 })
     await google.onSuccess({}, { user: { ...googleUser, email_verified: false } })
-    expect(joinAtLogin).toHaveBeenLastCalledWith(expect.anything(), 'viewer')
+    expect(upsertOAuthLogin).toHaveBeenLastCalledWith(expect.anything(), { claimInvited: false, firstIsOwner: false })
     await google.onSuccess({}, { user: googleUser })
-    expect(joinAtLogin).toHaveBeenLastCalledWith(expect.anything(), 'owner')
+    expect(upsertOAuthLogin).toHaveBeenLastCalledWith(expect.anything(), { claimInvited: true, firstIsOwner: true })
   })
 })
 
 describe('the github handler', () => {
-  it('makes the first account of the instance its owner when the role map names no owner', async () => {
-    upsertOAuthLogin.mockResolvedValue({ id: 7, created: true, first: true })
+  it('asks to own the instance as its first account when the role map names no owner', async () => {
+    upsertOAuthLogin.mockResolvedValue({ id: 7 })
     await github.onSuccess({}, { user: githubUser })
-    expect(joinAtLogin).toHaveBeenLastCalledWith(expect.anything(), 'owner')
-    upsertOAuthLogin.mockResolvedValue({ id: 8, created: true, first: false })
+    expect(upsertOAuthLogin).toHaveBeenLastCalledWith(expect.anything(), { claimInvited: true, firstIsOwner: true })
+    vi.stubEnv('NUXT_OWNER_LOGINS', 'boss')
     await github.onSuccess({}, { user: githubUser })
-    expect(joinAtLogin).toHaveBeenLastCalledWith(expect.anything(), 'viewer')
+    expect(upsertOAuthLogin).toHaveBeenLastCalledWith(expect.anything(), { claimInvited: true, firstIsOwner: false })
+    vi.unstubAllEnvs()
   })
 })

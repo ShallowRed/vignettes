@@ -258,6 +258,7 @@ const { mutateAsync: restore, isLoading: restoring } = useMutation({
 const { capture, capturing } = useSnapshotCapture(props.slug, 'history', () => {
   naming.value = false
 })
+useFocusAfterWait(() => restoring.value)
 </script>
 
 <template>

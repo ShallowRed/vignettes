@@ -331,6 +331,13 @@ test('a deck the browser does not keep stays in the editor, with a notice', asyn
   await expect(page.getByText('Ce navigateur n\'a pas enregistré')).toBeVisible()
 })
 
+test('the header of the sandbox shows its whole title on a tablet', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await openSandbox(page)
+  const title = page.getByRole('heading', { name: 'Bac à sable', exact: true })
+  expect(await title.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0)
+})
+
 test('a browser that blocks the data of the site leaves the deck writable, and the page says that it keeps nothing', async ({ baseURL }, testInfo) => {
   // The setting « Block all sites from saving data » of Chromium, in the profile the browser starts with.
   const profile = testInfo.outputPath('profile')

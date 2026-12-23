@@ -13,7 +13,7 @@ import { contentTokenActor } from './content-token'
 import { hashAccessPassword, needsRehash, verifyAccessPassword } from './password'
 import { hitRateLimit } from './rate-limit'
 import { securityLog } from './security-log'
-import { folderGrantScope, publishedSource, useDeckMeta, useGrants, useMediaIndex, usePermissionStore, useProjectPermissionStore } from './sources'
+import { deckOfPagePath, folderGrantScope, publishedSource, useDeckMeta, useGrants, useMediaIndex, usePermissionStore, useProjectPermissionStore } from './sources'
 import { currentSpace } from './space'
 
 // Semi-private decks are guarded by a shared password, so throttle guesses per
@@ -72,6 +72,16 @@ export async function resolveGrant(actor: Actor, slug: string): Promise<DeckGran
   if (!account)
     return undefined
   return await useGrants().get(slug, account).catch(() => undefined) ?? undefined
+}
+
+/**
+ * The deck that the path of a page names, by its slug or an alias, and the
+ * access decision for this request on it; null when no deck has that name.
+ */
+export async function decidePageAccess(event: H3Event, path: string): Promise<{ slug: string, decision: AccessDecision } | null> {
+  const slug = await deckOfPagePath(path)
+  const gate = slug ? await gateOptionsOf(slug) : null
+  return slug && gate ? { slug, decision: await decideDeckAccess(event, gate) } : null
 }
 
 /** The access decision for this request on this deck, before its mapping to HTTP. */

@@ -150,17 +150,18 @@ Before you rely on an export or a backup, restore it into an empty database and 
 
 ### Give the instance an owner again
 
-The first account of a new instance is created, then made owner of its space, in two transactions. When the second one fails, the account stays `viewer` and the instance has no owner. Open the console of the database with `scalingo --app <app> pgsql-console`, then make the account of a login owner of the space:
+Without `NUXT_OWNER_LOGINS`, the first account of a new instance becomes an owner of its first space in the transaction that creates it. An instance has no owner when that account signed in with a Google address that Google had not verified, or when no account of `NUXT_OWNER_LOGINS` can sign in: the accounts created then, apart from those of `NUXT_EDITOR_LOGINS`, are `viewer`, or, with `NUXT_SPACE_ADDRESSES`, members of no space. Open the console of the database with `scalingo --app <app> pgsql-console`, then make the account of a login an owner of the first space, whether it is a member of it or not:
 
 ```sql
 begin;
 select set_config('vignettes.space', '1', true);
-update space_members set role = 'owner'
-  where space_id = 1 and user_id = (select id from users where login = '<login>');
+insert into space_members (space_id, user_id, role)
+  select 1, id, 'owner' from users where login = '<login>'
+  on conflict (space_id, user_id) do update set role = 'owner';
 commit;
 ```
 
-The server reads the role from the membership at every request, so the account is owner at its next request.
+The console answers `INSERT 0 1`, and `INSERT 0 0` when no account has this login. The server reads the role from the membership at every request, so the account is owner at its next request.
 
 ## Publish themes and decks
 

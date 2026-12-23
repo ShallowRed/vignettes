@@ -62,11 +62,16 @@ const { mutate: remove, isLoading: removing } = useMutation({
   mutation: (id: number) => tokensApi.remove(requestFetch, id),
   onSuccess(result) {
     toast.add({ title: result.action === 'revoked' ? t('account.tokens.revoked') : t('account.tokens.removed'), icon: 'i-lucide-check', color: 'success' })
-    revokeTarget.value = null
   },
   onError: error => toast.add({ title: requestErrorMessage(error, t('account.tokens.actionFailed')), icon: 'i-lucide-triangle-alert', color: 'error' }),
-  onSettled: () => refetchAfterWrite(queryCache, tokenKeys.all),
+  // The window closes on the new list, where the focus goes back.
+  async onSettled(_data, error) {
+    await refetchAfterWrite(queryCache, tokenKeys.all)
+    if (!error)
+      revokeTarget.value = null
+  },
 })
+useFocusAfterWait(() => removing.value)
 </script>
 
 <template>

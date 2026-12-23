@@ -20,7 +20,7 @@ afterEach(() => rmSync(join(dir, '..'), { recursive: true }))
 const ENVIRONMENT = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:NUXT_|DATABASE_URL)/.test(name)))
 const OWNER = '--owner=github:zoe'
 
-function run(script: 'space-create' | 'space-rename', args: string[], variables: Record<string, string> = {}) {
+function run(script: 'space-create' | 'space-rename' | 'account-remove', args: string[], variables: Record<string, string> = {}) {
   const env = { ...ENVIRONMENT, ...databaseEnv({ driver: 'pglite', dir }), NUXT_SPACE_ADDRESSES: '1', NUXT_STUDIO_URL: 'https://studio-equipe.decks.example', NUXT_PUBLIC_DECKS_URL: 'https://decks.example', ...variables }
   const { status, stdout, stderr } = spawnSync(process.execPath, [`scripts/${script}.ts`, ...args], { encoding: 'utf8', env })
   return { status, stdout, stderr }
@@ -44,6 +44,7 @@ describe('the refusals before the database opens', () => {
     ['no owner', ['equipe', '--title=Équipe'], {}, 'Usage'],
     ['a malformed name', ['Équipe', '--title=Équipe', OWNER], {}, 'minuscules'],
     ['the name of the studio', ['studio-equipe', '--title=Équipe', OWNER], {}, 'le studio porte ce nom'],
+    ['the address of the studio missing', ['equipe', '--title=Équipe', OWNER], { NUXT_STUDIO_URL: '' }, 'NUXT_STUDIO_URL manque'],
     ['the space addresses off', ['equipe', '--title=Équipe', OWNER], { NUXT_SPACE_ADDRESSES: '' }, 'NUXT_SPACE_ADDRESSES=1 manque'],
     ['a SQLite database', ['equipe', '--title=Équipe', OWNER], { NUXT_DATABASE_DRIVER: 'sqlite', NUXT_DB_PATH: 'absent.db' }, 'un seul espace'],
   ])('stop space-create with the code 2: %s', (_, args, variables, reason) => {
@@ -51,11 +52,14 @@ describe('the refusals before the database opens', () => {
   })
 
   it.each([
-    ['one name', ['default'], 'Usage'],
-    ['an empty title', ['default', 'atelier', '--title='], 'Usage'],
-    ['the name of the studio', ['default', 'studio-equipe'], 'le studio porte ce nom'],
-  ])('stop space-rename with the code 2: %s', (_, args, reason) => {
-    expect(run('space-rename', args)).toMatchObject({ status: 2, stderr: expect.stringContaining(reason) })
+    ['one name', ['default'], {}, 'Usage'],
+    ['an empty title', ['default', 'atelier', '--title='], {}, 'Usage'],
+    ['a reserved name', ['default', 'login'], {}, 'réservé'],
+    ['the name of the studio', ['default', 'studio-equipe'], {}, 'le studio porte ce nom'],
+    ['the address of the studio missing', ['default', 'studio-equipe'], { NUXT_STUDIO_URL: '' }, 'NUXT_STUDIO_URL manque'],
+    ['the address of the decks missing', ['default', 'studio-equipe'], { NUXT_PUBLIC_DECKS_URL: '' }, 'NUXT_PUBLIC_DECKS_URL manque'],
+  ])('stop space-rename with the code 2: %s', (_, args, variables, reason) => {
+    expect(run('space-rename', args, variables)).toMatchObject({ status: 2, stderr: expect.stringContaining(reason) })
   })
 })
 
@@ -94,5 +98,23 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
     expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 0, stdout: expect.stringContaining('complété sous le nom equipe') })
     const members = await onDatabase(async database => database.inSpace((await database.instance.spaces.bySlug('equipe'))!.id).members.list())
     expect(members.map(({ login, role }) => [login, role])).toEqual([['zoe', 'owner']])
+  })
+
+  it('delete an account of the instance, unless it owns a space', async () => {
+    await ownFirstSpace()
+    const role = (value: 'owner' | 'viewer') => onDatabase(async ({ instance, inSpace }) => inSpace((await instance.spaces.bySlug('equipe'))!.id).members.setRole(2, value))
+    await onDatabase(async ({ instance }) => {
+      await instance.accounts.upsertOnLogin({ id: 2, login: 'zoe' })
+      await instance.spaces.create({ slug: 'equipe', name: 'Équipe' })
+    })
+    const account = () => onDatabase(({ instance }) => instance.accounts.getAccount(2))
+
+    await role('owner')
+    expect(run('account-remove', ['2'])).toMatchObject({ status: 1, stderr: expect.stringContaining('Le compte 2 (zoe) est propriétaire de equipe') })
+    await expect(account()).resolves.toMatchObject({ login: 'zoe' })
+
+    await role('viewer')
+    expect(run('account-remove', ['2'])).toMatchObject({ status: 0, stdout: expect.stringContaining('compte 2 (zoe) supprimé') })
+    await expect(account()).resolves.toBeNull()
   })
 })

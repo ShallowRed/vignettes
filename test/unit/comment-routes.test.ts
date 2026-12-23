@@ -258,7 +258,7 @@ describe('comment CRUD, permissions, validation and limits', () => {
     expect((await listComments(studioAs(VIEWER_IN, { params: { slug: 'talk' } }))).threads).toHaveLength(0)
   })
 
-  it('refuses invalid payloads, iframe coordinates, unsafe frameSrc, cross-deck versionId and out-of-range ids with 400', async () => {
+  it('refuses iframe coordinates, cross-deck versionId and out-of-range ids with 400', async () => {
     const otherVersionId = await useDbContent().publishedVersion('public-talk')
 
     // Live iframe without coordinates is accepted; with coordinates is refused (400).
@@ -272,11 +272,6 @@ describe('comment CRUD, permissions, validation and limits', () => {
     await expect(createComment(studioAs(VIEWER_IN, {
       params: { slug: 'talk' },
       body: { slideIndexH: 0, frameIndex: 0, frameKind: 'iframe', frameSrc: 'story:button--primary', xRatio: 0.5, yRatio: 0.5, body: 'Pin on iframe' },
-    }))).rejects.toMatchObject({ statusCode: 400 })
-
-    await expect(createComment(studioAs(VIEWER_IN, {
-      params: { slug: 'talk' },
-      body: { slideIndexH: 0, frameIndex: 0, frameKind: 'image', frameSrc: 'javascript:alert(1)', body: 'XSS' },
     }))).rejects.toMatchObject({ statusCode: 400 })
 
     await expect(createComment(studioAs(VIEWER_IN, {

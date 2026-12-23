@@ -60,6 +60,8 @@ watch(() => props.selectedThreadId, (id) => {
   })
 })
 
+useFocusAfterWait(() => props.busy)
+
 watch(() => props.open, (isOpen) => {
   if (!isOpen) {
     replyingThreadId.value = null

@@ -125,7 +125,7 @@ depends = [ "install" ]
 run = "node scripts/db-migrate.ts"
 
 [tasks."space:create"]
-description = "Add a space to the database of the environment, with its owner"
+description = "Add a space to the database of the environment, with its owner; needs NUXT_STUDIO_URL and NUXT_PUBLIC_DECKS_URL"
 depends = [ "install" ]
 usage = """
 arg "<name>" help="The name of the space in its addresses"
@@ -135,7 +135,7 @@ flag "--owner <account>" help="github:<username> or google:<email>"
 run = "node scripts/space-create.ts \"$usage_name\" --title=\"$usage_title\" --owner=\"$usage_owner\""
 
 [tasks."space:rename"]
-description = "Give a space another name in its addresses, and a title; the earlier names stay its own"
+description = "Give a space another name in its addresses, and a title; the earlier names stay its own; needs NUXT_STUDIO_URL and NUXT_PUBLIC_DECKS_URL"
 depends = [ "install" ]
 usage = """
 arg "<from>" help="A name of the space, current or earlier"

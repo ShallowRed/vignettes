@@ -1,3 +1,4 @@
+import { pathnameOf } from '#shared/origins'
 import { getAppSession } from '../utils/actor'
 
 /**
@@ -7,13 +8,13 @@ import { getAppSession } from '../utils/actor'
  * hydration mismatch). Skipped for API/asset requests, which never render chrome.
  */
 export default defineEventHandler(async (event) => {
-  const path = event.path
+  const path = pathnameOf(event.path)
   if (event.method !== 'GET'
     || path.startsWith('/api/')
     || path.startsWith('/_')
     || path.startsWith('/frozen')
     || path.startsWith('/media')
-    || /\.[a-z0-9]+(?:\?|$)/i.test(path)) {
+    || /\.[a-z0-9]+$/i.test(path)) {
     return
   }
   event.context.appSession = await getAppSession(event)

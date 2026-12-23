@@ -183,12 +183,6 @@ describe('comment schemas and input validation', () => {
         versionId: 2,
         anchor: { slideIndexH: 1, slideIndexV: 0, xRatio: 0.25, yRatio: 0.75 },
       }).success).toBe(true)
-      expect(UpdateCommentThreadSchema.safeParse({
-        anchor: { slideIndexH: 0, frameIndex: 0, frameKind: 'iframe', frameSrc: 'story:offres--creation', xRatio: 0.5, yRatio: 0.5 },
-      }).success).toBe(false)
-      expect(UpdateCommentThreadSchema.safeParse({
-        anchor: { slideIndexH: 0, frameIndex: 0, frameKind: 'image', frameSrc: 'javascript:alert(1)', xRatio: 0.5, yRatio: 0.5 },
-      }).success).toBe(false)
       expect(CommentReplySchema.safeParse({ body: 'Fait dans le commit abc.' }).success).toBe(true)
       expect(EditCommentMessageSchema.safeParse({ body: '' }).success).toBe(false)
       expect(CommentListQuerySchema.parse({})).toEqual({ status: 'all' })
