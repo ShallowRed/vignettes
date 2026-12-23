@@ -109,7 +109,7 @@ async function downloadBy(page: Page, command: Locator) {
   const file = await download
   return { name: file.suggestedFilename(), bytes: new Uint8Array(readFileSync(await file.path())) }
 }
-const downloadButton = (page: Page) => page.getByRole('button', { name: 'Télécharger', exact: true })
+const downloadButton = (page: Page) => page.locator('header').filter({ has: page.getByRole('heading', { level: 1 }) }).getByRole('button', { name: 'Télécharger', exact: true })
 const downloadDeck = (page: Page) => downloadBy(page, downloadButton(page))
 const notice = (page: Page, text: string) => page.getByLabel(/^Notifications/).getByRole('listitem').filter({ hasText: text })
 
@@ -154,9 +154,9 @@ function keptImages(page: Page) {
 const drawn = (page: Page, scheme: 'blob' | 'data') => expect(slide(page).locator(`img[src^="${scheme}:"]`)).toHaveJSProperty('complete', true)
 
 test('the sandbox opens the example deck in the language of the page, without the header of the site', async ({ page }) => {
-  for (const { path, title, deck, docs, contact, subject } of [
-    { path: FRENCH, title: 'Bac à sable', deck: 'La randonnée de l\'équipe', docs: '/fr/docs', contact: 'Nous écrire', subject: 'Vignettes : message depuis le bac à sable' },
-    { path: '/en/playground', title: 'Playground', deck: 'The team hike', docs: '/en/docs', contact: 'Write to us', subject: 'Vignettes: message from the playground' },
+  for (const { path, title, deck, advice, docs, contact, subject } of [
+    { path: FRENCH, title: 'Bac à sable', deck: 'La randonnée de l\'équipe', advice: 'gardez-en une copie', docs: '/fr/docs', contact: 'Nous écrire', subject: 'Vignettes : message depuis le bac à sable' },
+    { path: '/en/playground', title: 'Playground', deck: 'The team hike', advice: 'keep a copy', docs: '/en/docs', contact: 'Write to us', subject: 'Vignettes: message from the playground' },
   ]) {
     await openSandbox(page, { path })
     await expect(page).toHaveTitle(new RegExp(`^${title}`))
@@ -165,6 +165,7 @@ test('the sandbox opens the example deck in the language of the page, without th
     await expect(page.getByRole('banner')).toHaveCount(0)
     await expect(page.getByRole('contentinfo')).toHaveCount(0)
     await menu(page).click()
+    await expect(page.getByRole('menu').getByText(advice)).toBeVisible()
     await expect(page.getByRole('menuitem', { name: 'Documentation' })).toHaveAttribute('href', docs)
     await expect(page.getByRole('menuitem', { name: contact })).toHaveAttribute('href', `mailto:contact@vignettes.io?subject=${encodeURIComponent(subject)}`)
     // A visit that changes nothing keeps nothing: the other language opens its own example.
@@ -313,8 +314,13 @@ test('a deck the browser does not keep stays in the editor, with a notice', asyn
   expect(question.type()).toBe('beforeunload')
   await question.dismiss()
   await expect(source(page)).toContainText('Une ligne de plus')
+  // The header keeps its download beside the one of the notice, which the outline covers on a phone.
+  await expect(page.getByRole('button', { name: 'Télécharger', exact: true })).toHaveCount(2)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Plan', exact: true }).click()
   const file = await downloadDeck(page)
   expect([file.name, Buffer.from(file.bytes).toString()]).toEqual(['la-randonnee-de-lequipe.md', `${EXAMPLE}Une ligne de plus`])
+  await page.getByRole('button', { name: 'Fermer le plan' }).click()
 
   // No other deck takes the place of this one, which is in this tab alone.
   await openDeck(page, 'autre.md', '# Autre\n')
