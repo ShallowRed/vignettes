@@ -19,19 +19,22 @@ function close() {
   open.value = false
 }
 
+// The mutation receives the deck it moves: the page may open this modal on
+// another deck before the server answers.
 const { mutate: confirm, isLoading: pending } = useMutation({
-  mutation: () => deckApi.trash($fetch, props.item.slug),
-  onSuccess() {
-    open.value = false
+  mutation: (item: PresentationListItem) => deckApi.trash($fetch, item.slug),
+  onSuccess(_data, item) {
+    if (props.item.slug === item.slug)
+      open.value = false
     toast.add({
       title: t('deck.delete.trashed'),
-      description: props.item.title,
+      description: item.title,
       icon: 'i-lucide-trash-2',
       color: 'success',
     })
   },
-  onError(error: any) {
-    toast.add({ title: requestErrorMessage(error, t('deck.delete.failed')), icon: 'i-lucide-triangle-alert', color: 'error' })
+  onError(error: any, item) {
+    toast.add({ title: requestErrorMessage(error, t('deck.delete.failed')), description: item.title, icon: 'i-lucide-triangle-alert', color: 'error' })
   },
   // Refetch the deck listing so the trashed deck disappears from the catalog.
   onSettled: invalidatePresentations,
@@ -59,7 +62,7 @@ const { mutate: confirm, isLoading: pending } = useMutation({
         icon="i-lucide-trash-2"
         :loading="pending"
         @cancel="close"
-        @submit="() => confirm()"
+        @submit="() => confirm(item)"
       />
     </template>
   </UModal>

@@ -4,9 +4,11 @@ import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { permissionsApi, usersApi } from '../api'
 import { grantsQuery, sharingKey, usersQuery } from '../queries'
 import { usersKeys } from '../queries/keys'
+import { refetchAfterWrite } from '../queries/refetch'
 import { mayChangeRole } from '../utils/grant-role'
 import { requestErrorMessage } from '../utils/request-error'
 import { shortDate } from '../utils/short-date'
+import { useSentWindow } from './useFormModal'
 
 /** Grant duration presets, as day counts (0 = permanent). */
 const GRANT_DURATIONS = [0, 7, 30, 90]
@@ -21,11 +23,16 @@ export interface GrantRoleItem {
   reason?: string
 }
 
+/** What a panel shares, with the title that its messages name. */
+type SharedItem = PermissionScope & { title: string }
+
 /**
  * Sharing (per-deck or per-project grants), unified for both slideovers. The
  * grants + users lists are Pinia Colada queries (deduped app-wide by key), and
  * add/remove are mutations that invalidate the grants query, so the lists reload by themselves.
- * Fetches are gated by `enabled` so a closed slideover stays idle.
+ * Fetches are gated by `enabled` so a closed slideover stays idle, and the form
+ * starts empty each time it turns true. A mutation receives the item it changes:
+ * the slideover may show another one before the server answers.
  *
  * `directory` tells whether the actor reads the list of accounts (the owner):
  * the owner picks an account in it, another sharer of a deck types the handle
@@ -39,7 +46,7 @@ export interface GrantRoleItem {
  * cookie); the queries never run during SSR because the slideover opens on click.
  * All HTTP goes through the `permissionsApi` / `usersApi` service layer.
  */
-export function useSharing(scope: () => PermissionScope, enabled: () => boolean, directory: () => boolean, limit: () => Date | null | undefined = () => null) {
+export function useSharing(scope: () => SharedItem, enabled: () => boolean, directory: () => boolean, limit: () => Date | null | undefined = () => null) {
   const requestFetch = useRequestFetch()
   const queryCache = useQueryCache()
   const toast = useToast()
@@ -105,98 +112,117 @@ export function useSharing(scope: () => PermissionScope, enabled: () => boolean,
     grantDays.value = defaultDays()
   })
 
-  function invalidateGrants() {
-    return queryCache.invalidateQueries({ key: sharingKey(scope) })
+  const inviteProvider = ref<IdentityProvider>('google')
+  const inviteHandle = ref('')
+  const inviteValid = computed(() => isProviderHandle(inviteProvider.value, inviteHandle.value))
+  const typedAccount = () => ({ provider: inviteProvider.value, handle: inviteHandle.value.trim() }) as ProviderHandle
+
+  const shown = computed(enabled)
+  const { markSent, openSinceSent } = useSentWindow(shown)
+  watch(shown, (now) => {
+    if (!now)
+      return
+    grantUserId.value = undefined
+    grantRole.value = 'viewer'
+    grantDays.value = defaultDays()
+    inviteHandle.value = ''
+  })
+
+  function refetchGrantsOf(item: SharedItem) {
+    return refetchAfterWrite(queryCache, sharingKey(() => item))
   }
-  function onError(error: any, action: string) {
-    toast.add({ title: requestErrorMessage(error, action), icon: 'i-lucide-triangle-alert', color: 'error' })
+  function onError(error: any, action: string, subject: string) {
+    toast.add({ title: requestErrorMessage(error, action), description: subject, icon: 'i-lucide-triangle-alert', color: 'error' })
   }
 
   const grantExpiry = () => endOf(grantDays.value!)?.toISOString() ?? null
 
   const { mutate: submitGrant, isLoading: adding } = useMutation({
-    mutation: () => permissionsApi.set(requestFetch, scope(), grantUserId.value!, grantRole.value, grantExpiry()),
-    onSuccess() {
-      track('access-granted', { scope: scope().kind, role: grantRole.value, via: 'account' })
+    mutation: ({ item, userId, role, expiresAt }: { item: SharedItem, userId: number, role: DeckGrant, expiresAt: string | null }) =>
+      permissionsApi.set(requestFetch, item, userId, role, expiresAt),
+    onSuccess(_data, { item, role }) {
+      track('access-granted', { scope: item.kind, role, via: 'account' })
+      if (!openSinceSent())
+        return
       grantUserId.value = undefined
       grantDays.value = defaultDays()
     },
-    onError: e => onError(e, t('deck.sharing.grantFailed')),
-    onSettled: invalidateGrants,
+    onError: (e, { item }) => onError(e, t('deck.sharing.grantFailed'), item.title),
+    onSettled: (_data, _error, { item }) => refetchGrantsOf(item),
   })
   const { mutate: submitRemove, isLoading: removing } = useMutation({
-    mutation: (userId: number) => permissionsApi.remove(requestFetch, scope(), userId),
-    onError: e => onError(e, t('deck.sharing.removeFailed')),
-    onSettled: invalidateGrants,
+    mutation: ({ item, userId }: { item: SharedItem, userId: number }) => permissionsApi.remove(requestFetch, item, userId),
+    onError: (e, { item }) => onError(e, t('deck.sharing.removeFailed'), item.title),
+    onSettled: (_data, _error, { item }) => refetchGrantsOf(item),
   })
 
   // Inline role change on an existing grant: same upsert, keeping its expiry,
   // for the roles `grantRoleItemsOf` offers, and none while the limit is unknown.
   // An expired grant is not editable this way (re-adding it is a conscious act).
   const { mutate: submitRoleChange, isLoading: changingRole } = useMutation({
-    mutation: ({ userId, role, expiresAt }: { userId: number, role: DeckGrant, expiresAt: string | null }) =>
-      permissionsApi.set(requestFetch, scope(), userId, role, expiresAt),
-    onError: e => onError(e, t('deck.sharing.roleChangeFailed')),
-    onSettled: invalidateGrants,
+    mutation: ({ item, userId, role, expiresAt }: { item: SharedItem, userId: number, role: DeckGrant, expiresAt: string | null }) =>
+      permissionsApi.set(requestFetch, item, userId, role, expiresAt),
+    onError: (e, { item }) => onError(e, t('deck.sharing.roleChangeFailed'), item.title),
+    onSettled: (_data, _error, { item }) => refetchGrantsOf(item),
   })
   function changeGrantRole(grant: GrantSummary, role: DeckGrant) {
     if (role !== grant.role && mayChangeRole(limit(), grant, role))
-      submitRoleChange({ userId: grant.userId, role, expiresAt: grant.expiresAt ?? null })
+      submitRoleChange({ item: scope(), userId: grant.userId, role, expiresAt: grant.expiresAt ?? null })
   }
 
   function addGrant() {
-    if (termsReady.value && grantUserId.value != null)
-      submitGrant()
+    if (!termsReady.value || grantUserId.value == null)
+      return
+    markSent()
+    submitGrant({ item: scope(), userId: grantUserId.value, role: grantRole.value, expiresAt: grantExpiry() })
   }
 
   // Invite on the fly: a handle that never logged in becomes a pre-provisioned
   // account (server-side), immediately selectable in the picker — the grant then
   // goes through the normal flow above. Works for both providers: a Google email
   // or a GitHub username.
-  const inviteProvider = ref<IdentityProvider>('google')
-  const inviteHandle = ref('')
-  const inviteValid = computed(() => isProviderHandle(inviteProvider.value, inviteHandle.value))
   const { mutate: submitInvite, isLoading: inviting } = useMutation({
-    mutation: () => usersApi.invite(requestFetch, inviteProvider.value, inviteHandle.value.trim()),
+    mutation: ({ provider, handle }: ProviderHandle) => usersApi.invite(requestFetch, provider, handle),
     async onSuccess(account) {
-      await queryCache.invalidateQueries({ key: usersKeys.all })
-      grantUserId.value = account.id
-      inviteHandle.value = ''
+      await refetchAfterWrite(queryCache, usersKeys.all)
+      if (openSinceSent()) {
+        grantUserId.value = account.id
+        inviteHandle.value = ''
+      }
       toast.add({ title: t('deck.sharing.accountAuthorized'), description: t('deck.sharing.accountAuthorizedDescription', { login: account.login }), icon: 'i-lucide-user-plus', color: 'success' })
     },
-    onError: e => onError(e, t('deck.sharing.authorizeFailed')),
+    onError: (e, { handle }) => onError(e, t('deck.sharing.authorizeFailed'), handle),
   })
   function invite() {
-    if (inviteValid.value && !inviting.value)
-      submitInvite()
+    if (!inviteValid.value || inviting.value)
+      return
+    markSent()
+    submitInvite(typedAccount())
   }
 
   // A deck shared by its handle: the server finds the account or invites it,
   // then grants it, in one request. Folder grants stay with the owner's picker.
   const { mutate: submitHandleGrant, isLoading: sharingByHandle } = useMutation({
-    mutation: () => {
-      const target = scope()
-      if (target.kind !== 'deck')
+    mutation: ({ item, account, role, expiresAt }: { item: SharedItem, account: ProviderHandle, role: DeckGrant, expiresAt: string | null }) => {
+      if (item.kind !== 'deck')
         throw new Error('A folder is shared from the list of accounts')
-      return permissionsApi.shareByHandle(
-        requestFetch,
-        target.slug,
-        { provider: inviteProvider.value, handle: inviteHandle.value.trim() } as ProviderHandle,
-        grantRole.value,
-        grantExpiry(),
-      )
+      return permissionsApi.shareByHandle(requestFetch, item.slug, account, role, expiresAt)
     },
-    onSuccess() {
-      track('access-granted', { scope: 'deck', role: grantRole.value, via: 'handle' })
+    onSuccess(_data, { role }) {
+      track('access-granted', { scope: 'deck', role, via: 'handle' })
+      if (!openSinceSent())
+        return
       inviteHandle.value = ''
       grantDays.value = defaultDays()
     },
-    onError: e => onError(e, t('deck.sharing.grantFailed')),
-    onSettled: invalidateGrants,
+    onError: (e, { item }) => onError(e, t('deck.sharing.grantFailed'), item.title),
+    onSettled: (_data, _error, { item }) => refetchGrantsOf(item),
   })
   function shareByHandle() {
-    if (termsReady.value && inviteValid.value && !sharingByHandle.value)
-      submitHandleGrant()
+    if (!termsReady.value || !inviteValid.value || sharingByHandle.value)
+      return
+    markSent()
+    submitHandleGrant({ item: scope(), account: typedAccount(), role: grantRole.value, expiresAt: grantExpiry() })
   }
 
   const busy = computed(() => adding.value || removing.value || inviting.value || changingRole.value || sharingByHandle.value)
@@ -215,7 +241,7 @@ export function useSharing(scope: () => PermissionScope, enabled: () => boolean,
     grantDurationItems,
     addGrant,
     changeGrantRole,
-    removeGrant: (userId: number) => submitRemove(userId),
+    removeGrant: (userId: number) => submitRemove({ item: scope(), userId }),
     usersReady,
     inviteProvider,
     inviteHandle,
