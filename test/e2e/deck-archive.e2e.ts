@@ -67,9 +67,12 @@ for (const [failure, answer, reason] of [
     await expect.poll(() => image.locator('img').evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(1)
     // A second failure shows its alert again, which a screen reader announces.
     const alert = await modal.getByRole('alert').elementHandle()
+    await page.route('**/api/media?*', route => route.fulfill({ status: 403, json: { statusCode: 403, statusMessage: 'Forbidden' } }))
     await modal.getByRole('button', { name: 'Send the image again' }).click()
     await expect.poll(() => alert!.evaluate(element => element.isConnected)).toBe(false)
     await expect(modal.getByRole('alert')).toContainText('An image was not sent.')
+    await expect(image).toContainText('Forbidden')
+    await expect(image).not.toContainText(reason)
     await page.unroute('**/api/media?*')
     await modal.getByRole('button', { name: 'Send the image again' }).click()
     await page.waitForURL(`${STUDIO}/edit/${file.slug}`)

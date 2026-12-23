@@ -259,6 +259,13 @@ test('a text typed in the shared draft comes back after a reload', async ({ page
   await expect(line).toHaveText(text)
 })
 
+/** Saves with ⌘S and waits for the answer of the server: the button is disabled while the request runs too. */
+async function saveWithKeyboard(page: Page) {
+  const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/api/presentations/'))
+  await page.keyboard.press('ControlOrMeta+s')
+  expect((await saved).ok()).toBe(true)
+}
+
 test('in solo, ⌘S saves the text, which the reload shows', async ({ page }) => {
   await openEditor(page, '/edit/ecrans?solo')
   const { line, text } = await titleLine(page)
@@ -268,14 +275,14 @@ test('in solo, ⌘S saves the text, which the reload shows', async ({ page }) =>
   await page.keyboard.press('End')
   await page.keyboard.type(mark)
   await expect(save).toBeEnabled()
-  await page.keyboard.press('ControlOrMeta+s')
+  await saveWithKeyboard(page)
   await expect(save).toBeDisabled()
 
   await page.reload()
   await expect(line).toHaveText(`${text}${mark}`)
 
   await eraseAtEnd(page, line, mark.length)
-  await page.keyboard.press('ControlOrMeta+s')
+  await saveWithKeyboard(page)
   await expect(save).toBeDisabled()
   await page.reload()
   await expect(line).toHaveText(text)
