@@ -6,6 +6,7 @@ import { PICTOGRAMS } from '#build/pictograms'
 import { blockingProblems, checkDeck } from '@vignettes/core/deck'
 import { deckMessages, inPrintView, inSpeakerViewFrame, printsDecks } from '@vignettes/core/render'
 import { labelRevealArrows } from '@vignettes/editor/reveal-arrows'
+import { WINDOWS_RETURN_FOCUS } from '@vignettes/editor/window-focus'
 import { DECK_IMAGE_URL, KNOWN_THEMES_ONLY } from '@vignettes/nuxt/injection-keys'
 import { buildPresentationData } from '@vignettes/nuxt/presentation-data'
 import { usePresentedSandboxDeck } from '../../composables/useSandboxDeck'
@@ -316,11 +317,13 @@ watch(notice, async () => {
           </DeckControlButton>
         </template>
       </RevealPresentation>
-      <SandboxExportWarning
-        ref="warning"
-        v-model:open="warningOpen"
-        :errors="reservations"
-      />
+      <UTheme :props="WINDOWS_RETURN_FOCUS">
+        <SandboxExportWarning
+          ref="warning"
+          v-model:open="warningOpen"
+          :errors="reservations"
+        />
+      </UTheme>
     </template>
     <DeckVeil
       v-else

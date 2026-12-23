@@ -4,7 +4,7 @@ import type { ImagePath, TextPlace } from './images.ts'
 import type { LayoutMention } from './layout.ts'
 import type { LegacyMention } from './legacy-forms.ts'
 import type { AttributeMention, ComponentAttributeIssue, ComponentMention, MalformedAttributes } from './mentions.ts'
-import type { OpenBlock } from './scan.ts'
+import type { CommentRange, OpenBlock } from './scan.ts'
 import type { DeckFileIssue } from './schema.ts'
 import { MAX_MEDIA_BYTES } from '../media.ts'
 import { iconCollection, themeIconName } from '../theme/icons.ts'
@@ -18,6 +18,7 @@ import { layoutMentions, mediaReferences } from './layout.ts'
 import { legacyMentions } from './legacy-forms.ts'
 import { attributedDirective, attributeMentions, blocksInItems, componentAttributeIssues, componentMentions, malformedAttributeMentions, unclosedBlocks, valueMentions, valuePlace, writtenComponentNames } from './mentions.ts'
 import { longTable, slowParagraph } from './reading-cost.ts'
+import { commentRanges } from './scan.ts'
 import { readDeckFile } from './schema.ts'
 import { DeckWriteError, isDeckSlug, prepareDeckWrite } from './source.ts'
 
@@ -246,15 +247,28 @@ function blockProblems(raw: string): DeckProblem[] {
     .flatMap(check => check.problems(block).map(finding => extensionProblem(check, `the component “${check.component}”`, finding))))
 }
 
+function byPlace(a: Pick<TextPlace, 'line' | 'column'>, b: Pick<TextPlace, 'line' | 'column'>): number {
+  return a.line - b.line || a.column - b.column
+}
+
+/** The problems written outside the comments, in the order of the text. */
+function outsideComments(problems: DeckProblem[], comments: readonly CommentRange[]): DeckProblem[] {
+  let next = 0
+  return problems.sort(byPlace).filter((problem) => {
+    while (next < comments.length && byPlace({ line: comments[next]!.line, column: comments[next]!.to }, problem) <= 0)
+      next++
+    return next === comments.length || byPlace(problem, { line: comments[next]!.line, column: comments[next]!.from }) < 0
+  })
+}
+
 /**
  * The problems found in the text of a deck alone, those of the block checks of
- * the extensions included, in the order of the text.
+ * the extensions included, in the order of the text. An HTML comment holds none,
+ * except a text too slow to read, and hides none of the frontmatter.
  */
 export function checkDeck(raw: string): DeckProblem[] {
   const unknown = writtenComponentNames(raw).filter(name => !deckComponentNamed(name))
-  const problems: DeckProblem[] = [
-    ...frontmatterProblems(raw).map(problem => ({ ...problem, check: 'frontmatter' as const, severity: TEXT_SEVERITIES.frontmatter })),
-    ...unknownThemes(raw).map(theme => ({ ...theme, check: 'unknown-theme' as const, severity: TEXT_SEVERITIES['unknown-theme'] })),
+  const written: DeckProblem[] = [
     ...iconsOutsideTheme(raw).map(icon => ({ ...icon, check: 'icon-outside-theme' as const, severity: TEXT_SEVERITIES['icon-outside-theme'] })),
     ...malformedAttributeMentions(raw).map(mention => ({ ...mention, check: 'malformed' as const, severity: TEXT_SEVERITIES.malformed })),
     ...componentAttributeIssues(raw).map(issue => ({ ...issue, check: 'component-attribute' as const, severity: TEXT_SEVERITIES['component-attribute'] })),
@@ -264,11 +278,16 @@ export function checkDeck(raw: string): DeckProblem[] {
     ...layoutMentions(raw).map(mention => ({ ...mention, check: 'layout' as const, severity: LAYOUT_SEVERITIES[mention.kind] })),
     ...legacyMentions(raw).map(mention => ({ ...mention, check: 'legacy' as const, severity: TEXT_SEVERITIES.legacy })),
     ...componentMentions(raw, unknown).map(mention => ({ ...mention, check: 'unknown-component' as const, severity: TEXT_SEVERITIES['unknown-component'] })),
+  ]
+  const problems = [
+    ...frontmatterProblems(raw).map(problem => ({ ...problem, check: 'frontmatter' as const, severity: TEXT_SEVERITIES.frontmatter })),
+    ...unknownThemes(raw).map(theme => ({ ...theme, check: 'unknown-theme' as const, severity: TEXT_SEVERITIES['unknown-theme'] })),
+    ...outsideComments(written, commentRanges(raw)),
     ...slowParagraphs(raw).map(place => ({ ...place, check: 'too-many-brackets' as const, severity: TEXT_SEVERITIES['too-many-brackets'] })),
     ...longTables(raw).map(place => ({ ...place, check: 'too-many-table-cells' as const, severity: TEXT_SEVERITIES['too-many-table-cells'] })),
     ...blockProblems(raw),
   ]
-  return problems.sort((a, b) => a.line - b.line || a.column - b.column)
+  return problems.sort(byPlace)
 }
 
 /** What a check of an extension asks for a deck: the references of its scheme, the addresses to read, and the frontmatter. */
@@ -297,7 +316,7 @@ export function deckCheckRequests(raw: string): DeckCheckRequest[] {
 export function deckCheckProblems(requests: readonly DeckCheckRequest[], reads: ReadonlyMap<string, AddressRead>): DeckProblem[] {
   const problems = requests.flatMap(({ check, references, meta }) => check.problems(references, reads, meta)
     .map(finding => extensionProblem(check, `the media scheme “${check.scheme}”`, finding)))
-  return problems.sort((a, b) => a.line - b.line || a.column - b.column)
+  return problems.sort(byPlace)
 }
 
 /**
@@ -341,7 +360,7 @@ export function checkDeckFiles(raw: string, facts: ReadonlyMap<string, LocalImag
   }
   for (const path of unreadImagePaths(raw))
     problems.push({ ...path, check: 'image-unread', severity: 'warning' })
-  return problems.sort((a, b) => a.line - b.line || a.column - b.column)
+  return problems.sort(byPlace)
 }
 
 /**
@@ -370,5 +389,5 @@ export function checkDeckWrite(sent: string, { slug, left = [] }: { slug: string
     if (error.reason === 'too-long')
       problems.push({ ...firstLine, check: 'deck-too-long', severity: 'error' })
   }
-  return problems.sort((a, b) => a.line - b.line || a.column - b.column)
+  return problems.sort(byPlace)
 }

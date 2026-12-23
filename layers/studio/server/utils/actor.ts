@@ -223,9 +223,9 @@ export async function getAppSession(event: H3Event): Promise<AppSession> {
   if (!serverConfig().spaceAddresses)
     return { ...identity, role: actor.role }
   const spaces = identity.loggedIn ? await useAccountStore().spaces(actor.id!) : []
-  const { id, name, title } = event.context.requestSpace as RequestSpace
-  if (name !== null)
-    return { ...identity, role: actor.role, space: { id, slug: name, name: title! }, spaces }
+  const { id, slug, name } = event.context.requestSpace as RequestSpace
+  if (slug !== null)
+    return { ...identity, role: actor.role, space: { id, slug, name: name! }, spaces }
   if (pageOwner(event.path) !== 'instance')
     return { ...identity, role: actor.role, spaces }
   const last = lastSpaceOf(event, spaces)

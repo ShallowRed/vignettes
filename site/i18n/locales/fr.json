@@ -28,6 +28,8 @@
         "download": "Télécharger ma présentation",
         "check": "Avant de continuer, vérifiez que votre navigateur a enregistré «\u00a0{name}\u00a0».",
         "openConfirm": "Ouvrir le fichier",
+        "opened": "«\u00a0{name}\u00a0» est ouvert.",
+        "restarted": "L'exemple est de retour.",
         "cancel": "Annuler"
       },
       "image": {

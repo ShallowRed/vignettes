@@ -58,7 +58,7 @@ const database = await openDatabaseFile(DATABASE, { readonly: !APPLY })
 const stores = firstSpace(database)
 const { archive } = stores
 const locals = new Map((await archive.decks()).map(row => [row.slug, row]))
-const localProjects = new Set((await archive.projects()).map(row => row.slug))
+const localProjects = new Set((await archive.projects()).filter(row => !row.trashed).map(row => row.slug))
 const at = new Date()
 const republished: Followed[] = []
 const LABEL: Record<string, string> = {
@@ -81,9 +81,9 @@ for (const [i, deck] of pulled.entries()) {
     continue
   }
   const local = locals.get(slug)
-  const folderMissing = deck.project && !localProjects.has(deck.project)
   const action = local ? (local.trashed ? 'trashed' : local.raw === deck.raw ? 'identical' : 'republish') : 'create'
-  console.log(`  · ${slug} : ${LABEL[action]}${folderMissing ? ` ; dossier « ${deck.project} » absent en local, le deck arrive sans dossier` : ''}`)
+  const folderMissing = (action === 'create' || action === 'republish') && deck.project && !localProjects.has(deck.project)
+  console.log(`  · ${slug} : ${LABEL[action]}${folderMissing ? ` ; dossier « ${deck.project} » absent ou à la corbeille en local, le deck arrive sans dossier` : ''}`)
   if (!APPLY || action === 'trashed' || action === 'identical')
     continue
 

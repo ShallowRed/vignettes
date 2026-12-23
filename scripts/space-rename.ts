@@ -28,7 +28,7 @@ const config = scriptDatabaseConfig([])
 const database = await openDatabaseFile(config, { readonly: false })
 try {
   const { spaces } = database.instance
-  const space = await spaces.byName(from)
+  const space = await spaces.bySlug(from)
   if (!space)
     throw new Error(`Aucun espace ne porte le nom ${from} dans ${describeDatabase(config)}.`)
   await spaces.rename(space.id, to, title)

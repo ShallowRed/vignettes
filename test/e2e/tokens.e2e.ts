@@ -22,3 +22,26 @@ test('a new token is copied whole, and selected when the browser refuses the cop
   await expect(page.getByLabel(/^Notifications/).getByText('The browser refused to copy.')).toBeVisible()
   expect(await field.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart!, input.selectionEnd!))).toBe(token)
 })
+
+test('the window of a new token stays open until the server answers', async ({ page }) => {
+  await signInAsOwner(page)
+  await gotoHydrated(page, `http://${SERVERS.first.host}/tokens`)
+  let answer = () => {}
+  const held = new Promise<void>(resolve => answer = resolve)
+  await page.route(url => url.pathname === '/api/tokens', async (route) => {
+    if (route.request().method() === 'POST')
+      await held
+    await route.continue()
+  })
+  await page.getByRole('button', { name: 'Create a token' }).first().click()
+  const window = page.getByRole('dialog', { name: 'Create a token' })
+  await window.getByLabel('Name').fill('Held')
+  await window.getByRole('button', { name: 'Create the token' }).click()
+  await expect(window.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  // A window that closes stays on the screen until its animation ends.
+  await window.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)))
+  await expect(window).toBeVisible()
+  answer()
+  await expect(page.getByRole('dialog', { name: 'Token created' }).getByLabel('Token', { exact: true })).not.toHaveValue('')
+})

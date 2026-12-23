@@ -41,9 +41,17 @@ function attributesSource(example: ComponentExample, lang: string): string {
   return attributes.length ? `{${attributes.join(' ')}}` : ''
 }
 
+// A snippet placeholder (`${…}`) stays inside double quotes in a YAML head so
+// typing a colon or `#` in place of the placeholder keeps valid YAML.
+const PLACEHOLDER_RE = /\$\{[^}]*\}/
+
+function headValueSource(value: string): string {
+  return PLACEHOLDER_RE.test(value) ? JSON.stringify(value) : yamlValueSource(value)
+}
+
 function headSource(example: ComponentExample, lang: string): string[] {
   const lines = Object.entries(example.attributes ?? {})
-    .map(([name, value]) => `${name}: ${value === true ? 'true' : yamlValueSource(inLanguage(value, lang))}`)
+    .map(([name, value]) => `${name}: ${value === true ? 'true' : headValueSource(inLanguage(value, lang))}`)
   return ['---', ...lines, '---']
 }
 

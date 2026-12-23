@@ -94,7 +94,7 @@ describe('a server with the space addresses', () => {
         await together
       }
       const config = event.context.config ?? { app: {}, public: {} }
-      return { space: event.context.space, path: event.path, side: requestSide(event), base: config.app.baseURL, cdn: config.app.cdnURL, decks: config.public.decksUrl, site: config.site?.url, name: event.context.requestSpace?.name, written: event.context.requestSpace?.written, nested: await event.$fetch('/api/projects') }
+      return { space: event.context.space, path: event.path, side: requestSide(event), base: config.app.baseURL, cdn: config.app.cdnURL, decks: config.public.decksUrl, site: config.site?.url, slug: event.context.requestSpace?.slug, written: event.context.requestSpace?.written, nested: await event.$fetch('/api/projects') }
     }))
     ;(spacePathPlugin as unknown as (nitroApp: unknown) => void)({ h3App })
     server.on('request', toNodeListener(h3App))
@@ -109,22 +109,22 @@ describe('a server with the space addresses', () => {
   }, PGLITE_TIMEOUT)
 
   it('reads the space of a studio address, and hands the path without it to the routes', async () => {
-    await expect(ask('app.example', '/atelier/edit/talk?draft')).resolves.toEqual({ status: 200, space: 2, path: '/edit/talk?draft', side: 'studio', base: '/atelier/', cdn: '/', decks: 'http://atelier.decks.example', site: 'http://app.example', name: 'atelier', written: 'atelier', nested: '/atelier/ /api/projects' })
+    await expect(ask('app.example', '/atelier/edit/talk?draft')).resolves.toEqual({ status: 200, space: 2, path: '/edit/talk?draft', side: 'studio', base: '/atelier/', cdn: '/', decks: 'http://atelier.decks.example', site: 'http://app.example', slug: 'atelier', written: 'atelier', nested: '/atelier/ /api/projects' })
     await expect(ask('app.example', '/lucaspoulain')).resolves.toMatchObject({ space: 1, path: '/', base: '/lucaspoulain/' })
   })
 
   it('reaches the first space without a name', async () => {
     for (const [host, path] of [['app.example', '/api/projects'], ['app.example', '/'], ['decks.example', '/slides/talk'], ['127.0.0.1:3000', '/']] as const) {
       const answer = await ask(host, path)
-      expect(answer, `${host}${path}`).toMatchObject({ status: 200, space: 1, path, name: null, written: null, nested: '/ /api/projects' })
+      expect(answer, `${host}${path}`).toMatchObject({ status: 200, space: 1, path, slug: null, written: null, nested: '/ /api/projects' })
       expect(answer.base).toBeUndefined()
     }
   })
 
   it('keeps an earlier name for a read and a write, and answers under the current one', async () => {
-    await expect(ask('app.example', '/ancien/api/presentations/talk')).resolves.toMatchObject({ space: 2, base: '/atelier/', name: 'atelier', written: 'ancien' })
+    await expect(ask('app.example', '/ancien/api/presentations/talk')).resolves.toMatchObject({ space: 2, base: '/atelier/', slug: 'atelier', written: 'ancien' })
     await expect(ask('app.example', '/ancien/api/presentations/talk', 'PUT')).resolves.toMatchObject({ space: 2, path: '/api/presentations/talk' })
-    await expect(ask('ancien.decks.example', '/api/presentations/talk')).resolves.toMatchObject({ space: 2, decks: 'http://atelier.decks.example', name: 'atelier', written: 'ancien' })
+    await expect(ask('ancien.decks.example', '/api/presentations/talk')).resolves.toMatchObject({ space: 2, decks: 'http://atelier.decks.example', slug: 'atelier', written: 'ancien' })
   })
 
   it('answers 404 for a name that no space has had, and for the name of the migration', async () => {
@@ -134,7 +134,7 @@ describe('a server with the space addresses', () => {
   })
 
   it('reads the space of a deck address in its host alone', async () => {
-    await expect(ask('atelier.decks.example', '/slides/talk')).resolves.toMatchObject({ space: 2, path: '/slides/talk', side: 'decks', name: 'atelier', base: '/', decks: 'http://atelier.decks.example' })
+    await expect(ask('atelier.decks.example', '/slides/talk')).resolves.toMatchObject({ space: 2, path: '/slides/talk', side: 'decks', slug: 'atelier', base: '/', decks: 'http://atelier.decks.example' })
     await expect(ask('atelier.decks.example', '/lucaspoulain/slides/talk')).resolves.toMatchObject({ space: 2, path: '/lucaspoulain/slides/talk' })
   })
 
@@ -180,7 +180,7 @@ describe('a server without the space addresses', () => {
     const cleanup = await useMigratedTestDb()
     await expect(spaceOfUpgrade({ url: 'http://app.example/collab?deck=talk&space=personne' })).resolves.toBe(1)
     // The host of a request stays unread: one that is not valid names no space.
-    await expect(spaceOfRequest({ node: { req: { headers: { host: 'a b' } } }, context: {}, headers: {} } as any)).resolves.toEqual({ id: 1, name: null, title: null, written: null })
+    await expect(spaceOfRequest({ node: { req: { headers: { host: 'a b' } } }, context: {}, headers: {} } as any)).resolves.toEqual({ id: 1, slug: null, name: null, written: null })
     await cleanup()
   })
 })

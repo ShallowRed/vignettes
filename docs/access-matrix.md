@@ -8,7 +8,7 @@ The global role of an account, `owner`, `editor` or `viewer`, is the role of its
 
 1. **Deck in the trash?** (`decks.deleted_at`): 404 everywhere, read and write alike (`isTrashed` in the edit guards and the collab upgrade).
 2. **`managed` row?** The database is the truth for the access axes. Otherwise (a deck never published nor edited by an admin), the frontmatter decides. A publication makes the row managed, with the axes of [Publishing a deck](#publishing-a-deck).
-3. **`decideAccess(status, role, grant, hasPassword, passwordGranted)`**: allow / deny / needs-password (401 + `data.requiresPassword`). On a read, a refusal answers 401 to an anonymous visitor and 404 to a signed-in account, the answer of a slug that does not exist. On an edit, it answers 403 to whoever can read the deck and 404 otherwise.
+3. **`decideAccess(status, role, grant, hasPassword, passwordGranted, asksToSignIn)`**: allow / deny / needs-password (401 + `data.requiresPassword`). On a read, a refusal answers 401 to an anonymous visitor and 404 to a signed-in account, the answer of a slug that does not exist. On an edit, it answers 403 to whoever can read the deck and 404 otherwise.
 4. **`canList(status, lifecycle, role, grant)`**: presence in the catalog. Listing and opening are two distinct axes.
 
 ## The four axes

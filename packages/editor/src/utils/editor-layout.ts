@@ -4,6 +4,7 @@ import type { InjectionKey, Ref } from 'vue'
 import type { SketchShape } from '../config/editor-reference'
 import { bodyMedia, bodyMediaLayout, DEFAULT_SIDE_MEDIA_SIZE, DEFAULT_TEXT_STEP, inferMediaType, layoutAnnotationChange, layoutAnnotations, layoutAnnotationValues, layoutForPlacement, layoutPlacement, layoutSource, MEDIA_PLACEMENTS, MEDIA_SIZES, modernLayoutAttributes, PLACEHOLDER_IMAGE, readLayout, TEXT_STEPS } from '@vignettes/core/deck'
 import { SKETCH_FRAME, text as sketchText, title } from '../config/editor-reference'
+import { imageDirectiveInsertion } from './editor-commands'
 import { frontmatterEnd } from './editor-frontmatter'
 import { HEADING_RE, slideContentAt } from './editor-slides'
 import { OVERFLOW_THRESHOLD } from './preview-overflow'
@@ -157,6 +158,17 @@ export function slidePlacementChange(state: EditorState, placement: MediaPlaceme
   if (!next.src)
     next.src = PLACEHOLDER_IMAGE
   return slideLayoutChange(state, next)
+}
+
+/**
+ * The change that brings an image into the slide under the cursor: it replaces
+ * the placeholder image of its `:layout`, else an `::Image` cites it at the cursor.
+ */
+export function slideImageChange(state: EditorState, src: string): TransactionSpec {
+  const { attributes, outside } = slideLayoutAt(state)
+  if (!outside && attributes.src === PLACEHOLDER_IMAGE)
+    return slideLayoutChange(state, { ...attributes, src })
+  return imageDirectiveInsertion(state, state.selection.main.head, src)
 }
 
 /** A setting of the slide the panel measures: its attributes, the change that writes them, and the text of the annotation, which names it. */

@@ -5,11 +5,10 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
 import { themeLocalPath, themeObjectKey, themeVersionGaps } from '#shared/storage/themes-s3'
-import { GetObjectCommand } from '@aws-sdk/client-s3'
 import { isKnownTheme, setDefaultTheme, setThemeRegistry } from '@vignettes/core/theme'
 import { discoverThemes, registryOf } from '@vignettes/nuxt/build/theme-registry'
 import { serverConfig } from './config'
-import { makeS3Client } from './s3-client'
+import { readObject } from './s3-client'
 
 /**
  * Tenant themes at runtime. Two sources, merged: the content directory on disk
@@ -101,14 +100,11 @@ async function readPublishedIndex(): Promise<Partial<PublishedIndex>> {
     return await readLocalIndex()
   const key = themeObjectKey(cfg.themesPrefix, 'index.json')
   try {
-    const res = await makeS3Client(cfg).send(new GetObjectCommand({ Bucket: cfg.bucket, Key: key }))
-    const text = await res.Body!.transformToString()
-    return JSON.parse(text) as PublishedIndex
+    const index = await readObject(cfg, key)
+    return index ? JSON.parse(index.body.toString()) as PublishedIndex : {}
   }
   catch (err: unknown) {
-    const status = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode
-    if (status !== 404 && (err as { name?: string })?.name !== 'NoSuchKey')
-      console.warn(`[themes] cannot read ${key} from the bucket: ${(err as Error).message}`)
+    console.warn(`[themes] cannot read ${key} from the bucket: ${(err as Error).message}`)
     return {}
   }
 }
