@@ -8,11 +8,17 @@ import { SERVERS, signInAs, signInAsOwner } from './fixtures/servers.ts'
 // The windows of the catalog: the focus they give back, and what a request
 // that ends late leaves on the screen.
 
-/** Holds the answers of the requests on `path` until the function it returns is called. */
+/**
+ * Holds the answers of the writes on `path` until the function it returns is
+ * called. Reads go to the server: a navigation reads the catalog again when its
+ * list is over two seconds old.
+ */
 async function hold(page: Page, path: RegExp, answer?: { status: number, json: object }): Promise<() => void> {
   let release = () => {}
   const held = new Promise<void>(resolve => release = resolve)
   await page.route(url => path.test(url.pathname), async (route) => {
+    if (route.request().method() === 'GET')
+      return await route.continue()
     await held
     await (answer ? route.fulfill(answer) : route.continue())
   })
