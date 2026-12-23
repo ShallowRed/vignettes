@@ -224,7 +224,6 @@ const downloadHere = computed<ButtonProps>(() => ({ label: t('site.sandbox.downl
             icon="i-lucide-triangle-alert"
             :title="blocked ? t('site.sandbox.blocked') : mode === 'reader' ? t('site.sandbox.refused') : t('site.sandbox.unsaved')"
             :actions="mode === 'reader' ? [downloadHere, writeHere] : [downloadHere]"
-            :ui="{ title: 'text-highlighted' }"
             class="rounded-none border-b border-default"
           />
           <UAlert

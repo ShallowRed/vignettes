@@ -24,6 +24,7 @@ useHead({ title: () => t('auth.unlock.title') })
 const password = ref('')
 const errorMessage = ref('')
 const loading = ref(false)
+useFocusAfterWait(() => loading.value)
 
 async function unlock() {
   loading.value = true

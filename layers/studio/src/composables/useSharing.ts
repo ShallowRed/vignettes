@@ -226,6 +226,7 @@ export function useSharing(scope: () => SharedItem, enabled: () => boolean, dire
   }
 
   const busy = computed(() => adding.value || removing.value || inviting.value || changingRole.value || sharingByHandle.value)
+  useFocusAfterWait(() => busy.value)
 
   return {
     grants,

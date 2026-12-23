@@ -2,7 +2,7 @@
 import { SNAPSHOT_LABEL_MAX_LENGTH } from '#shared/presentations'
 
 // The form that captures a snapshot of the draft, with an optional name.
-defineProps<{
+const props = defineProps<{
   loading?: boolean
   /** Shows a cancel button. */
   cancelable?: boolean
@@ -10,6 +10,7 @@ defineProps<{
 const emit = defineEmits<{ capture: [name: string], cancel: [] }>()
 
 const { t } = useI18n()
+useFocusAfterWait(() => props.loading)
 const name = ref('')
 </script>
 

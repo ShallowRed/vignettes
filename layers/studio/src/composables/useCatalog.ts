@@ -94,6 +94,13 @@ export function useCatalogCache() {
     return refetchAfterWrite(queryCache, catalogKeys.presentations)
   }
 
+  /** Drops a deck that went to the trash from the cache, before the catalog comes back. */
+  function removePresentation(slug: string) {
+    const presentations = queryCache.getQueryData<PresentationListItem[]>(catalogKeys.presentations)
+    if (presentations)
+      queryCache.setQueryData(catalogKeys.presentations, presentations.filter(deck => deck.slug !== slug))
+  }
+
   /**
    * Optimistically drop a project, its subfolders and their decks from the caches before the
    * delete resolves. Returns the previous snapshot for rollback on error.
@@ -116,5 +123,5 @@ export function useCatalogCache() {
       queryCache.setQueryData(catalogKeys.presentations, snapshot.previousPresentations)
   }
 
-  return { invalidateAll, invalidatePresentations, removeProjectOptimistic, restoreSnapshot }
+  return { invalidateAll, invalidatePresentations, removePresentation, removeProjectOptimistic, restoreSnapshot }
 }

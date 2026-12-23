@@ -22,6 +22,7 @@ const emit = defineEmits<{ cancel: [], submit: [] }>()
 const { t } = useI18n()
 const reasonId = useId()
 const blocked = computed(() => Boolean(props.blockedReason) && !props.loading)
+useFocusAfterWait(() => props.loading)
 </script>
 
 <template>
