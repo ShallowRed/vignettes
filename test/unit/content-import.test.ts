@@ -97,6 +97,43 @@ describe('content import (scripts/content-import.ts)', () => {
     expect((await stores.archive.decks()).find(d => d.slug === 'bilan')?.project).toBe('a/b')
   })
 
+  describe('with a folder and its subfolder in the trash', () => {
+    async function trashedFolders(name: string) {
+      const content = join(dir, name)
+      const db = join(dir, `${name}.db`)
+      const sqlite = openSqlite(db)
+      migrateSqlite(sqlite)
+      const { projects, archive } = sqliteStoresInSpace(sqlite, 1)
+      await projects.create({ title: 'Base', slug: 'base' })
+      await projects.create({ title: 'Old', slug: 'old', parent: 'base' })
+      await projects.softDelete('base')
+      mkdirSync(content)
+      const run = (yml: string) => {
+        writeFileSync(join(content, 'projects.yml'), yml)
+        return execFileSync(process.execPath, ['scripts/content-import.ts', `--content=${content}`, `--db=${db}`, '--apply'], { encoding: 'utf8', stdio: 'pipe' })
+      }
+      return { archive, run }
+    }
+
+    it.each([
+      ['alone', 'base/new:\n  title: New\n'],
+      ['with its parent', 'base:\n  title: Base\nbase/new:\n  title: New\n'],
+    ])('refuses the whole archive with a new subfolder, %s', async (name, yml) => {
+      const { archive, run } = await trashedFolders(`trashed ${name}`)
+
+      expect(() => run(yml)).toThrow('son dossier parent "base" est à la corbeille')
+      expect((await archive.projects()).map(p => p.slug).sort()).toEqual(['base', 'base/old'])
+    })
+
+    it('updates both and leaves them there', async () => {
+      const { archive, run } = await trashedFolders('trashed update')
+
+      run('base:\n  title: Base\nbase/old:\n  title: Older\n')
+
+      expect(await archive.projects()).toMatchObject([{ slug: 'base', trashed: true }, { slug: 'base/old', title: 'Older', trashed: true }])
+    })
+  })
+
   it.each([
     ['orphan', 'x/y:\n  title: Y\n', 'son dossier parent "x"'],
     ['prototype', 'toString/x:\n  title: X\n', 'son dossier parent "toString"'],

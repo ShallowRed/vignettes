@@ -170,15 +170,20 @@ const { archive } = stores
 
 const existing = new Map((await archive.decks()).map(row => [row.slug, row]))
 const publishedRaw = new Map([...existing.values()].flatMap(row => row.raw === null ? [] : [[row.slug, row.raw] as const]))
-const existingProjects = new Set((await archive.projects()).map(row => row.slug))
+const projectRows = await archive.projects()
+const existingProjects = new Set(projectRows.map(row => row.slug))
+const trashedProjects = new Set(projectRows.filter(row => row.trashed).map(row => row.slug))
 const existingAliases = new Set((await archive.aliases()).map(row => row.alias))
 
 // The archive is refused whole when a folder path has another shape or names a
-// parent that neither projects.yml nor the database holds.
+// parent that neither projects.yml nor the database holds, and when it creates
+// a subfolder under a trashed one.
 const refusedFolders = Object.keys(projectsYml).flatMap((path) => {
   if (!isFolderPath(path))
     return [`dossier "${path}" : chemin refusé, attendu dossier ou dossier/sous-dossier (lettres, chiffres, - et _)`]
   const parent = parentOf(path)
+  if (parent && trashedProjects.has(parent) && !existingProjects.has(path))
+    return [`dossier "${path}" : son dossier parent "${parent}" est à la corbeille, le restaurer d'abord`]
   return parent && !Object.hasOwn(projectsYml, parent) && !existingProjects.has(parent)
     ? [`dossier "${path}" : son dossier parent "${parent}" n'est ni dans projects.yml ni en base`]
     : []

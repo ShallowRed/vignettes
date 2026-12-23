@@ -27,9 +27,9 @@ describe.each(ADAPTERS)('content archive ($name)', (adapter) => {
     await seedDeck(db.rows, 'd')
     await db.rows.insert('deckAliases', [{ alias: 'z/old', deckSlug: 'd' }, { alias: 'a/old', deckSlug: 'd' }])
     expect(await archive().projects()).toEqual([
-      { slug: 'c', title: 'C', order: 0, color: null },
-      { slug: 'a', title: 'A', order: 1, color: '#fff' },
-      { slug: 'b', title: 'B', order: 1, color: null },
+      { slug: 'c', title: 'C', order: 0, color: null, trashed: false },
+      { slug: 'a', title: 'A', order: 1, color: '#fff', trashed: false },
+      { slug: 'b', title: 'B', order: 1, color: null, trashed: true },
     ])
     expect(await archive().aliases()).toEqual([{ alias: 'a/old', slug: 'd' }, { alias: 'z/old', slug: 'd' }])
   })
@@ -91,8 +91,8 @@ describe.each(ADAPTERS)('content archive ($name)', (adapter) => {
     ], { by: 'content-import', at: AT })
 
     expect(await archive().projects()).toEqual([
-      { slug: 'a', title: 'A', order: 0, color: null },
-      { slug: 'a/b', title: 'B', order: 1, color: null },
+      { slug: 'a', title: 'A', order: 0, color: null, trashed: false },
+      { slug: 'a/b', title: 'B', order: 1, color: null, trashed: false },
     ])
     expect((await archive().decks()).map(d => [d.slug, d.project])).toEqual([['in-a', 'a'], ['in-b', 'a/b']])
     expect(await db.stores.projectDirectory.resolve('a/b')).toMatchObject({ slug: 'a/b', parent: 'a' })
