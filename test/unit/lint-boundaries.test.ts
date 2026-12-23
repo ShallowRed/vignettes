@@ -34,6 +34,7 @@ const ARCHIVE_ZIP = 'fflate is read in packages/archive/src'
 const PPTX_ZIP = 'jszip is read in packages/pptx/src'
 const ARCHIVE = '@vignettes/archive reads and writes the zip of a deck'
 const EDITOR = 'The editor (packages/editor) reaches no route of its host'
+const EDITOR_ENTRIES = 'A host of the editor imports the modules that packages/editor/package.json lists under exports'
 const EDITOR_EVENTS = 'packages/editor/src/events.ts imports @vignettes/core and zod only'
 const SHARED_EDITOR = 'shared/ reads the events of the editor through @vignettes/editor/events'
 
@@ -114,6 +115,9 @@ const CASES: Array<[string, string, string | null]> = [
   ['site/app/zz.vue', vue('import { useCatalog } from \'../../layers/studio/src/composables/useCatalog\'\n\nuseCatalog()'), SITE],
   ['site/app/zz.ts', 'export const load = () => import(\'../../layers/studio/shared/access\')\n', SITE],
   ['site/app/zz.vue', vue('import { uiThemeMenuItems } from \'../../layers/studio/src/utils/ui-themes\'\n\nuiThemeMenuItems()'), null],
+  ['site/app/zz.vue', vue('import { docsAddress } from \'../../packages/editor/src/utils/docs-address\'\n\ndocsAddress()'), EDITOR_ENTRIES],
+  ['layers/studio/src/zz.ts', 'import { docsAddress } from \'../../../packages/editor/src/utils/docs-address\'\n\nexport const y = docsAddress\n', EDITOR_ENTRIES],
+  ['layers/studio/src/zz.ts', 'import { docsAddress } from \'@vignettes/editor/docs-address\'\n\nexport const y = docsAddress\n', null],
   ['site/app/composables/useSandboxEvent.ts', 'import { sendToUmami } from \'../../../layers/studio/src/utils/page-view\'\n\nexport const y = sendToUmami\n', null],
   ['site/app/zz.ts', 'import { sendToUmami } from \'../../layers/studio/src/utils/page-view\'\n\nexport const y = sendToUmami\n', UMAMI],
   ['packages/cli/src/zz.ts', 'import * as access from \'../../../layers/studio/shared/access\'\n\nexport const y = access\n', CLI_LAYERS],

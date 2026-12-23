@@ -5,7 +5,7 @@ import type { ImageGesture } from '@vignettes/editor/image-input'
 import type { SandboxImageReason } from '../../composables/useSandboxMedia'
 import { PICTOGRAMS } from '#build/pictograms'
 import { MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES } from '@vignettes/core/deck'
-import { docsAddress } from '@vignettes/editor/editor-reference'
+import { docsAddress } from '@vignettes/editor/docs-address'
 import { useImageInput } from '@vignettes/editor/image-input'
 import { imageRefusal } from '@vignettes/editor/image-refusal'
 import { WINDOWS_RETURN_FOCUS } from '@vignettes/editor/window-focus'
@@ -243,7 +243,7 @@ const downloadHere = computed<ButtonProps>(() => ({ label: t('site.sandbox.downl
             :label="t('site.sandbox.present')"
             :tip="blocked ? t('site.sandbox.presentBlocked') : undefined"
             :disabled="blocked"
-            :to="`${localePath('bac-a-sable-presenter')}${slideHash}`"
+            :to="`${localePath('sandbox-presenter')}${slideHash}`"
             target="_blank"
             rel="noopener"
           >

@@ -1,4 +1,4 @@
-import { docsAddress } from '@vignettes/editor/editor-reference'
+import { docsAddress } from '@vignettes/editor/docs-address'
 
 /**
  * The address of a documentation section under the help address of the

@@ -11,7 +11,7 @@ const localePath = useLocalePath()
   <div>
     <div class="sm:hidden mb-4 pb-3 border-b border-default">
       <UButton
-        :to="localePath('bac-a-sable')"
+        :to="localePath('sandbox')"
         :label="t('site.sandbox.title')"
         external
         icon="i-lucide-square-play"

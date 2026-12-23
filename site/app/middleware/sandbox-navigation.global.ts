@@ -1,6 +1,6 @@
 import type { RouteLocationNormalized } from 'vue-router'
 
-const inSandbox = (route: RouteLocationNormalized) => String(route.name).startsWith('bac-a-sable')
+const inSandbox = (route: RouteLocationNormalized) => String(route.name).startsWith('sandbox')
 
 /**
  * Loads a new document when a visitor enters or leaves the sandbox: the policy
