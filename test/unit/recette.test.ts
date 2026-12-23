@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { decideMediaAccess } from '../../layers/studio/server/utils/access'
 import { mintToken, useTokenStore } from '../../layers/studio/server/utils/personal-token'
 import { hasRecetteData, isRecetteSeeded, recetteImages, resetRecette } from '../../layers/studio/server/utils/recette'
-import { useDbContent, useDeckMeta, useGrants, useMediaIndex } from '../../layers/studio/server/utils/sources'
+import { useDbContent, useDeckMeta, useGrants, useMediaIndex, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { useAccountStore, useMemberStore } from '../../layers/studio/server/utils/users'
 import { RECETTE_INVITED_HANDLE, RECETTE_PERSONAS } from '../../layers/studio/shared/recette/personas'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
@@ -243,6 +243,21 @@ describe('seed', () => {
     // The folder stays with the deck it holds, and a new seed reuses it.
     await expect(seed(asUser(1, 'boss'))).resolves.toBeDefined()
     expect(await useDeckMeta().existsIncludingTrashed('recette-de-cuisine')).toBe(true)
+  })
+
+  it('removes the deck of an earlier data set, and the kit folder that held it', async () => {
+    await seedAccount(1, 'boss', 'owner')
+    await seed(asUser(1, 'boss'))
+    await resetRecette()
+    await useProjectStore().create({ title: 'Privé', slug: 'recette-prive' })
+    await useDbContent().writer.save({ slug: 'recette-non-listee', raw: '---\ntitle: Hidden\nproject: recette-prive\n---\n\n# Hidden', actor: 'boss', accessFromText: true })
+    await useDeckMeta().update('recette-non-listee', { project: 'recette-prive' })
+    expect(await hasRecetteData()).toBe(true)
+
+    await resetRecette()
+
+    expect(await useDeckMeta().existsIncludingTrashed('recette-non-listee')).toBe(false)
+    expect(await useProjectStore().slugExists('recette-prive')).toBe(false)
   })
 
   it('leaves nothing behind when the kit is removed', async () => {

@@ -251,11 +251,14 @@ export async function isRecetteSeeded(): Promise<boolean> {
 /** The decks of the data set, which a trial deck of a branch may not replace. */
 export const SEED_SLUGS = SEED_DECKS.map(deck => deck.slug)
 
-/** Whether the kit left anything behind: a deck of the data set, or one of its accounts. */
+/** The decks the kit may have left: those of the data set, and one of an earlier data set. */
+const KIT_SLUGS = [...SEED_SLUGS, `${RECETTE_PREFIX}non-listee`]
+
+/** Whether the kit left anything behind: one of its decks, or one of its accounts. */
 export async function hasRecetteData(): Promise<boolean> {
   const meta = useDeckMeta()
-  const seeded = await Promise.all(SEED_SLUGS.map(slug => meta.existsIncludingTrashed(slug)))
-  if (seeded.some(Boolean))
+  const kept = await Promise.all(KIT_SLUGS.map(slug => meta.existsIncludingTrashed(slug)))
+  if (kept.some(Boolean))
     return true
   const accounts = useAccountStore()
   const found = await Promise.all(RECETTE_PERSONAS.map(persona => accounts.getAccount(persona.id)))
@@ -269,14 +272,17 @@ export async function hasRecetteData(): Promise<boolean> {
  */
 export async function resetRecette(): Promise<void> {
   const meta = useDeckMeta()
-  for (const slug of SEED_SLUGS)
+  for (const slug of KIT_SLUGS)
     await meta.purge(slug)
 
   const projects = useProjectStore()
   for (const folder of Object.values(RECETTE_FOLDERS)) {
     const held = await projects.deckSlugs(folder)
-    if (held.length === 0)
+    if (held.length === 0) {
+      // `purge` removes a folder of the trash alone.
+      await projects.softDelete(folder)
       await projects.purge(folder)
+    }
   }
 
   const accounts = useAccountStore()
