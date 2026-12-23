@@ -1,7 +1,8 @@
 /**
  * Copy a local SQLite database into the PostgreSQL database of the environment,
  * PGlite in `.data/pglite` by default, which must be empty. The SQLite file
- * first takes its pending migrations.
+ * first takes its pending migrations. The copy reads each table back, and
+ * copies no row when one differs from the SQLite file.
  *
  *   node scripts/db-copy-sqlite.ts                       # .data/slides.db (or NUXT_DB_PATH)
  *   node scripts/db-copy-sqlite.ts --from=/path/to.db
@@ -25,7 +26,7 @@ const target = config.driver === 'pglite' ? await openPglite(config.dir) : conne
 try {
   await target.migrate()
   const copied = await copySqliteToPostgres(source, target.db)
-  console.log(`copie de SQLite ${from} vers ${describeDatabase(config)}`)
+  console.log(`copie de SQLite ${from} vers ${describeDatabase(config)}, relue table par table`)
   for (const [table, rows] of Object.entries(copied))
     console.log(`  · ${table} : ${rows}`)
 }

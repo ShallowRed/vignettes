@@ -61,6 +61,19 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     await expect(copySqliteToPostgres(source, target.db)).rejects.toThrow(/already holds rows/)
   })
 
+  it('copies nothing when a table of the target does not hold the rows of the source', async () => {
+    const altered = await freshPglite()
+    await altered.db.execute('create function crop() returns trigger language plpgsql as $$ begin new.ydoc := substring(new.ydoc from 1 for 4); return new; end $$')
+    await altered.db.execute('create trigger crop before insert on deck_drafts for each row execute function crop()')
+    const source = freshSqlite()
+    await seedUser(sqliteRows(source), 101, 'alice', { role: 'editor' })
+    await sqliteStoresInSpace(source, 1).drafts.create('deck', markdownToYDocUpdate('# Draft'))
+
+    await expect(copySqliteToPostgres(source, altered.db)).rejects.toThrow(/deck_drafts/)
+    await expect(postgresRows(altered.db).select('users')).resolves.toEqual([])
+    await altered.close()
+  }, PGLITE_TIMEOUT)
+
   it('refuses a target with a space that the source lacks, whose names it would erase', async () => {
     const other = await freshPglite()
     const { spaces } = postgresInstanceStores(other.db)
