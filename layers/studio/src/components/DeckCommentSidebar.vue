@@ -1,20 +1,21 @@
 <script setup lang="ts">
 import type { CommentMessageDto, CommentThreadDto } from '#shared/comments'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { CommentFilter, PendingCommentAnchor, PlacedCommentThread } from '../composables/useDeckComments'
+import type { CommentFilter, CommentNotice, PendingCommentAnchor, PlacedCommentThread } from '../composables/useDeckComments'
 import { isClickableFrameSrc } from '#shared/comments'
 import { shortDate } from '../utils/short-date'
 import DeckCommentForm from './DeckCommentForm.vue'
 
 const props = defineProps<{
   open: boolean
-  /** Leaves the deck visible on a narrow window, which the sidebar covers. */
-  aside: boolean
+  /** Off while a narrow window, which the sidebar covers, shows the deck. */
+  shown: boolean
   canComment: boolean
   pinning: boolean
   loading: boolean
   busy: boolean
   error: string | null
+  notice: CommentNotice | null
   filter: CommentFilter
   openCount: number
   resolvedCount: number
@@ -43,8 +44,8 @@ const emit = defineEmits<{
   'writeReply': [threadId: number, text: string | null]
   'writeEdit': [messageId: number, text: string | null]
   'clearError': []
-  'selectThread': [threadId: number]
-  'navigateSlide': [indices: { h: number, v: number }, threadId: number]
+  'selectThread': [item: PlacedCommentThread]
+  'movePin': [item: PlacedCommentThread]
   'openFrameLightbox': [frameIndex: number]
   'createThread': [anchor: PendingCommentAnchor, body: string]
   'reply': [threadId: number, body: string]
@@ -56,20 +57,50 @@ const emit = defineEmits<{
 
 const { t, locale } = useI18n()
 
+const sidebarRef = useTemplateRef<HTMLElement>('sidebar')
 const confirmingDeleteId = ref<number | null>(null)
+/** The thread whose menu asked to move its pin, until that menu closes. */
+let movingItem: PlacedCommentThread | null = null
+
+function threadCard(id: number | null) {
+  return sidebarRef.value?.querySelector<HTMLElement>(`[data-comment-thread="${id}"]`)
+}
 
 watch(() => props.selectedThreadId, (id) => {
-  if (id === null)
-    return
-  nextTick(() => {
-    document.querySelector<HTMLElement>(`[data-comment-thread="${id}"]`)?.scrollIntoView({ block: 'nearest' })
-  })
+  if (id !== null)
+    nextTick(() => threadCard(id)?.scrollIntoView({ block: 'nearest' }))
 })
 
-useFocusAfterWait(() => props.busy)
+watch(() => props.notice, (notice) => {
+  if (notice?.kind === 'posted')
+    nextTick(() => threadCard(notice.threadId)?.focus({ preventScroll: true }))
+})
 
-watch(() => props.open, () => {
+/** Gives the keyboard to the selected thread or to the sidebar, unless a control has it. */
+function focusSidebar() {
+  const { activeElement } = document
+  if (!activeElement || activeElement === document.body)
+    (threadCard(props.selectedThreadId) ?? sidebarRef.value)?.focus({ preventScroll: true })
+}
+
+useFocusAfterWait(() => props.busy)
+// The control that sent the last change of a list has nothing to take its place.
+watch(() => props.busy, busy => !busy && focusSidebar(), { flush: 'post' })
+
+watch(() => props.open, (open) => {
   confirmingDeleteId.value = null
+  if (open)
+    nextTick(() => sidebarRef.value?.focus({ preventScroll: true }))
+})
+
+// The placement mode takes the keyboard, and a narrow window hides the sidebar meanwhile.
+watch(() => props.shown && !props.pinning, (back) => {
+  if (!back)
+    return
+  nextTick(() => {
+    threadCard(props.selectedThreadId)?.scrollIntoView({ block: 'nearest' })
+    focusSidebar()
+  })
 })
 
 /**
@@ -77,7 +108,11 @@ watch(() => props.open, () => {
  * its thread changes section, and leaves the focus where it is.
  */
 function focusForm(place: string) {
-  nextTick(() => document.querySelector<HTMLElement>(`${place} textarea`)?.focus())
+  focusIn(`${place} textarea`)
+}
+
+function focusIn(selector: string) {
+  nextTick(() => sidebarRef.value?.querySelector<HTMLElement>(selector)?.focus())
 }
 
 watch(() => props.pendingAnchor, (anchor) => {
@@ -124,6 +159,27 @@ function submitPendingThread(body: string) {
   emit('createThread', props.pendingAnchor, body)
 }
 
+function cancelPendingThread() {
+  emit('cancelNewComment')
+  focusIn('[data-comment-add]')
+}
+
+function cancelReply(threadId: number) {
+  emit('writeReply', threadId, null)
+  focusIn(`[data-comment-reply="${threadId}"] button`)
+}
+
+function cancelEdit(messageId: number) {
+  emit('writeEdit', messageId, null)
+  focusIn(`[data-comment-menu="${messageId}"]`)
+}
+
+function cancelDelete() {
+  const messageId = confirmingDeleteId.value
+  confirmingDeleteId.value = null
+  focusIn(`[data-comment-menu="${messageId}"]`)
+}
+
 function openClippedFrame(frameIndex: number | null) {
   if (frameIndex !== null)
     emit('openFrameLightbox', frameIndex)
@@ -145,23 +201,42 @@ function isEditing(message: CommentMessageDto) {
   return props.editTexts.has(message.id) && confirmingDeleteId.value !== message.id
 }
 
-/** The menu of a message gives the keyboard back to its button, or to the form of the message being corrected. */
+/** The menu of a message gives the keyboard back to its button, or to what it opened: the form of a correction, the confirmation of a deletion, or the banner that moves a pin. */
 function menuContent(message: CommentMessageDto | undefined) {
   return {
     align: 'end' as const,
     onCloseAutoFocus: (event: Event) => {
-      if (!message || !isEditing(message))
+      if (!message)
         return
+      const place = `[data-comment-message="${message.id}"]`
+      if (movingItem)
+        emit('movePin', movingItem)
+      else if (isEditing(message))
+        focusForm(place)
+      else if (confirmingDeleteId.value === message.id)
+        focusIn(`${place} [data-comment-confirm] button`)
+      else
+        return
+      movingItem = null
       event.preventDefault()
-      focusForm(`[data-comment-message="${message.id}"]`)
     },
   }
 }
 
-function messageMenuItems(message: CommentMessageDto | undefined): DropdownMenuItem[][] {
+/** The commands of a message; those of the first one also move the pin of its thread. */
+function messageMenuItems(message: CommentMessageDto | undefined, item?: PlacedCommentThread): DropdownMenuItem[][] {
   if (!props.canComment || !message)
     return []
   const items: DropdownMenuItem[] = []
+  if (item?.thread.canResolve && item.pinNumber !== null) {
+    items.push({
+      label: t('deck.comments.movePin'),
+      icon: 'i-lucide-map-pin',
+      onSelect: () => {
+        movingItem = item
+      },
+    })
+  }
   if (message.canEdit) {
     items.push({
       label: t('common.actions.edit'),
@@ -187,13 +262,26 @@ function confirmDelete(threadId: number, messageId: number) {
   emit('deleteMessage', threadId, messageId)
 }
 
+/** The sidebar keeps the keys typed in its controls, and leaves the others to the deck. */
 function onSidebarKeydown(event: KeyboardEvent) {
-  event.stopPropagation()
   if (event.key === 'Escape') {
     event.preventDefault()
-    emit('close')
+    event.stopPropagation()
+    if (confirmingDeleteId.value !== null)
+      cancelDelete()
+    else
+      emit('close')
+  }
+  else if ((event.target as Element).matches('a, button, textarea')) {
+    event.stopPropagation()
   }
 }
+
+/** The change of status that took a thread out of the list, and the thread it puts back. */
+const changedThread = computed(() => {
+  const { notice } = props
+  return notice && (notice.kind === 'resolved' || notice.kind === 'reopened') ? notice : null
+})
 
 const filters = computed<{ value: CommentFilter, label: string, count: number }[]>(() => [
   { value: 'open', label: t('deck.comments.filterOpen'), count: props.openCount },
@@ -211,8 +299,10 @@ const sections = computed(() => [
 <template>
   <aside
     v-if="open"
-    class="tailwind-app deck-comment-sidebar print:hidden flex flex-col border-l border-default/70 bg-default text-default"
-    :class="{ 'is-aside': aside || pinning }"
+    ref="sidebar"
+    tabindex="-1"
+    class="tailwind-app deck-comment-sidebar outline-none print:hidden flex flex-col border-l border-default/70 bg-default text-default"
+    :class="{ 'is-aside': !shown }"
     :aria-label="t('deck.comments.title')"
     @keydown="onSidebarKeydown"
   >
@@ -233,6 +323,7 @@ const sections = computed(() => [
             :color="pinning ? 'neutral' : 'primary'"
             :variant="pinning ? 'soft' : 'solid'"
             :icon="pinning ? 'i-lucide-x' : 'i-lucide-message-square-plus'"
+            data-comment-add
             @click="pinning ? emit('cancelPinning') : emit('startPinning')"
           >
             {{ pinning ? t('deck.comments.pinningActive') : t('deck.comments.pinAction') }}
@@ -250,15 +341,14 @@ const sections = computed(() => [
 
       <div
         class="mt-2.5 flex items-center gap-1"
-        role="tablist"
+        role="group"
         :aria-label="t('deck.comments.filterLabel')"
       >
         <button
           v-for="item in filters"
           :key="item.value"
           type="button"
-          role="tab"
-          :aria-selected="filter === item.value"
+          :aria-pressed="filter === item.value"
           class="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           :class="filter === item.value
             ? 'bg-elevated text-highlighted'
@@ -320,7 +410,7 @@ const sections = computed(() => [
           :busy="busy"
           @update:model-value="text => emit('update:newText', text)"
           @submit="submitPendingThread"
-          @cancel="emit('cancelNewComment')"
+          @cancel="cancelPendingThread"
         />
       </section>
 
@@ -375,13 +465,12 @@ const sections = computed(() => [
             v-for="item in section.items"
             :key="item.thread.id"
             :data-comment-thread="item.thread.id"
-            class="group space-y-2.5 px-4 py-3 transition-colors"
+            tabindex="-1"
+            class="group space-y-2.5 px-4 py-3 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
             :class="selectedThreadId === item.thread.id
               ? 'bg-elevated/60'
               : 'hover:bg-elevated/30'"
-            @click="section.clickableSlide && item.targetIndices
-              ? emit('navigateSlide', item.targetIndices, item.thread.id)
-              : emit('selectThread', item.thread.id)"
+            @click="emit('selectThread', item)"
           >
             <div class="flex items-center justify-between gap-2">
               <div class="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -396,7 +485,7 @@ const sections = computed(() => [
                   v-if="section.clickableSlide && item.targetIndices"
                   type="button"
                   class="truncate text-left text-xs font-medium text-highlighted hover:underline"
-                  @click.stop="emit('navigateSlide', item.targetIndices, item.thread.id)"
+                  @click.stop="emit('selectThread', item)"
                 >
                   {{ slideLabel(item.thread) }}
                 </button>
@@ -422,7 +511,7 @@ const sections = computed(() => [
               </div>
 
               <div
-                v-if="canComment && (item.thread.canResolve || messageMenuItems(item.thread.messages[0]).length)"
+                v-if="canComment && (item.thread.canResolve || messageMenuItems(item.thread.messages[0], item).length)"
                 class="flex shrink-0 items-center gap-0.5"
                 @click.stop
               >
@@ -439,8 +528,8 @@ const sections = computed(() => [
                   @click="emit('toggleStatus', item.thread.id)"
                 />
                 <UDropdownMenu
-                  v-if="messageMenuItems(item.thread.messages[0]).length"
-                  :items="messageMenuItems(item.thread.messages[0])"
+                  v-if="messageMenuItems(item.thread.messages[0], item).length"
+                  :items="messageMenuItems(item.thread.messages[0], item)"
                   :content="menuContent(item.thread.messages[0])"
                 >
                   <UButton
@@ -449,6 +538,7 @@ const sections = computed(() => [
                     variant="ghost"
                     class="text-dimmed hover:text-highlighted data-[state=open]:text-highlighted"
                     icon="i-lucide-ellipsis"
+                    :data-comment-menu="item.thread.messages[0]?.id"
                     :aria-label="t('deck.comments.moreActions')"
                     :disabled="busy"
                   />
@@ -532,6 +622,7 @@ const sections = computed(() => [
                         variant="ghost"
                         class="text-dimmed opacity-0 transition-opacity hover:text-highlighted group-hover/msg:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 data-[state=open]:text-highlighted [@media(hover:none)]:opacity-100"
                         icon="i-lucide-ellipsis"
+                        :data-comment-menu="message.id"
                         :aria-label="t('deck.comments.moreActions')"
                         :disabled="busy"
                       />
@@ -550,7 +641,7 @@ const sections = computed(() => [
                   @click.stop
                   @update:model-value="text => emit('writeEdit', message.id, text)"
                   @submit="body => emit('editMessage', item.thread.id, message.id, body)"
-                  @cancel="emit('writeEdit', message.id, null)"
+                  @cancel="cancelEdit(message.id)"
                 />
                 <p
                   v-else
@@ -562,13 +653,14 @@ const sections = computed(() => [
                 <div
                   v-if="confirmingDeleteId === message.id"
                   class="flex items-center justify-end gap-1.5 pl-6.5 pt-1"
+                  data-comment-confirm
                   @click.stop
                 >
                   <UButton
                     size="xs"
                     color="neutral"
                     variant="ghost"
-                    @click="confirmingDeleteId = null"
+                    @click="cancelDelete"
                   >
                     {{ t('common.actions.cancel') }}
                   </UButton>
@@ -586,13 +678,14 @@ const sections = computed(() => [
             </ol>
 
             <div
-              v-if="canComment"
+              v-if="canComment || item.targetIndices"
               :data-comment-reply="item.thread.id"
-              class="pt-0.5"
+              class="flex flex-wrap items-center gap-x-4 gap-y-2 pl-6.5 pt-0.5 text-xs font-medium"
               @click.stop
             >
               <DeckCommentForm
-                v-if="replyTexts.has(item.thread.id)"
+                v-if="canComment && replyTexts.has(item.thread.id)"
+                class="-ml-6.5 w-[calc(100%+--spacing(6.5))] font-normal"
                 :model-value="replyTexts.get(item.thread.id)!"
                 :placeholder="t('deck.comments.replyPlaceholder')"
                 :submit-label="t('deck.comments.reply')"
@@ -603,20 +696,44 @@ const sections = computed(() => [
                 @update:model-value="text => emit('writeReply', item.thread.id, text)"
                 @submit="body => emit('reply', item.thread.id, body)"
                 @submit-secondary="body => emit('replyAndResolve', item.thread.id, body)"
-                @cancel="emit('writeReply', item.thread.id, null)"
+                @cancel="cancelReply(item.thread.id)"
               />
               <button
-                v-else
+                v-else-if="canComment"
                 type="button"
-                class="pl-6.5 text-xs font-medium text-muted hover:text-highlighted"
+                class="text-muted hover:text-highlighted"
                 @click="startReply(item.thread.id)"
               >
                 {{ t('deck.comments.reply') }}
+              </button>
+              <button
+                v-if="item.targetIndices"
+                type="button"
+                class="text-muted hover:text-highlighted md:hidden"
+                @click="emit('selectThread', item)"
+              >
+                {{ t('deck.comments.showOnSlide') }}
               </button>
             </div>
           </article>
         </div>
       </section>
+    </div>
+
+    <div
+      v-if="changedThread"
+      class="flex items-center justify-between gap-2 border-t border-default/60 bg-elevated/50 px-4 py-2 text-xs"
+    >
+      {{ t(`deck.comments.notices.${changedThread.kind}`) }}
+      <UButton
+        size="xs"
+        color="neutral"
+        variant="ghost"
+        :disabled="busy"
+        @click="emit('toggleStatus', changedThread.threadId)"
+      >
+        {{ changedThread.kind === 'resolved' ? t('deck.comments.reopen') : t('deck.comments.resolve') }}
+      </UButton>
     </div>
 
     <footer

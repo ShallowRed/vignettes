@@ -56,6 +56,11 @@ const props = defineProps<{
   ownSlideSlug: (sectionIndex: number, vIndex?: number) => string | undefined
   visible: boolean
   pinning: boolean
+  /** The thread whose pin the placement mode moves. */
+  movingThreadId: number | null
+  /** The thread whose place shows on the slide while the sidebar leaves a narrow window. */
+  shownThread: PlacedCommentThread | null
+  sidebarShown: boolean
   canComment: boolean
   pins: PlacedCommentThread[]
   selectedThreadId: number | null
@@ -68,6 +73,8 @@ const emit = defineEmits<{
   pickAnchor: [anchor: PendingCommentAnchor]
   movePin: [threadId: number, anchor: PendingCommentAnchor]
   draggingChange: [dragging: boolean]
+  startPinning: []
+  openSidebar: []
   commentSlide: []
   cancelPinning: []
   clippedChange: [ids: Set<number>]
@@ -78,13 +85,19 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const layerRef = useTemplateRef<HTMLElement>('layer')
+const bannerRef = useTemplateRef<HTMLElement>('banner')
 const DRAG_THRESHOLD_PX = 5
+const ARROW_STEP_PX = 8
+const ARROW_LONG_STEP_PX = 40
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
 const transitioning = ref(false)
 const inOverview = ref(false)
 const projectedPins = ref<ProjectedPin[]>([])
 const pendingPin = ref<{ left: number, top: number } | null>(null)
 const activeDrag = ref<DragState | null>(null)
+// The way the arrow keys moved the pin the placement mode moves, until Enter leaves it there.
+const arrowOffset = ref({ x: 0, y: 0 })
 
 const lightboxTarget = ref<LightboxTarget | null>(null)
 const lightboxPins = ref<ProjectedPin[]>([])
@@ -138,7 +151,7 @@ function projectImagePin(
   xRatio: number,
   yRatio: number,
   layerRect: DOMRect,
-): { left: number, top: number, visible: boolean } | null {
+): { left: number, top: number, visible: boolean, nearest: { left: number, top: number } } | null {
   const img = mediaEl.querySelector<HTMLImageElement>('img')
   if (!img || !img.complete || img.naturalWidth <= 0 || img.naturalHeight <= 0)
     return null
@@ -154,10 +167,15 @@ function projectImagePin(
   )
   if (!point)
     return null
+  const place = (left: number, top: number) => ({
+    left: (boxRect.left - layerRect.left) + left,
+    top: (boxRect.top - layerRect.top) + top,
+  })
+  const inside = (value: number, size: number) => Math.min(size - 1, Math.max(1, value))
   return {
-    left: (boxRect.left - layerRect.left) + point.left,
-    top: (boxRect.top - layerRect.top) + point.top,
+    ...place(point.left, point.top),
     visible: point.visible,
+    nearest: place(inside(point.left, boxRect.width), inside(point.top, boxRect.height)),
   }
 }
 
@@ -245,13 +263,16 @@ function recomputeNow() {
         continue
       if (!projected.visible) {
         nextClipped.add(thread.id)
-        continue
+        if (thread.id !== props.movingThreadId)
+          continue
       }
+      // A pin the crop hides moves from the nearest point its frame shows.
+      const { left, top } = projected.visible ? projected : projected.nearest
       nextPins.push({
         id: thread.id,
         pinNumber,
-        left: projected.left,
-        top: projected.top,
+        left,
+        top,
         status: thread.status,
         selected: thread.id === props.selectedThreadId,
         movable,
@@ -448,13 +469,14 @@ function handleStageClickCapture(event: MouseEvent) {
   if (!props.canComment)
     return
 
+  const moving = props.movingThreadId !== null
   const anchor = resolveAnchorAtPoint(event.clientX, event.clientY, target, {
-    allowIframe: true,
-    requireInsideSection: false,
+    allowIframe: !moving,
+    requireInsideSection: moving,
   })
   if (!anchor) {
-    // A click beside the enlarged image keeps the lightbox open.
-    if (target.closest('.r-overlay-content'))
+    // A click beside the enlarged image keeps the lightbox open, which its own button closes.
+    if (moving || (target.closest('.r-overlay') && !target.closest('.r-overlay-close')))
       event.stopPropagation()
     return
   }
@@ -467,8 +489,9 @@ function handleStageClickCapture(event: MouseEvent) {
 
 function pinStyle(pin: ProjectedPin) {
   const drag = activeDrag.value
-  const left = drag && drag.threadId === pin.id && drag.moved ? drag.currentLeft : pin.left
-  const top = drag && drag.threadId === pin.id && drag.moved ? drag.currentTop : pin.top
+  const offset = props.movingThreadId === pin.id ? arrowOffset.value : { x: 0, y: 0 }
+  const left = drag && drag.threadId === pin.id && drag.moved ? drag.currentLeft : pin.left + offset.x
+  const top = drag && drag.threadId === pin.id && drag.moved ? drag.currentTop : pin.top + offset.y
   return { transform: `translate(${left}px, ${top}px) translate(-50%, -100%)` }
 }
 
@@ -555,23 +578,23 @@ function onDragPointerUp(event: PointerEvent) {
       suppressNextClickThreadId = null
   })
   emit('draggingChange', false)
-
-  const layerRect = layerRef.value?.getBoundingClientRect()
-  if (!layerRect) {
-    scheduleRecompute()
-    return
-  }
-
   // Project from the pin tip (origin + delta), not the pointer grab point on the pin head.
-  const tipClientX = layerRect.left + drag.currentLeft
-  const tipClientY = layerRect.top + drag.currentTop
-  const target = dropTargetAt(tipClientX, tipClientY)
-  const anchor = resolveAnchorAtPoint(tipClientX, tipClientY, target, {
-    allowIframe: false,
-    requireInsideSection: true,
-  })
-  if (anchor)
-    emit('movePin', drag.threadId, anchor)
+  dropPin(drag.threadId, drag.currentLeft, drag.currentTop)
+}
+
+/** Moves a pin to the point of the layer its tip shows, or leaves it in place outside the slide. */
+function dropPin(threadId: number, left: number, top: number) {
+  const layerRect = layerRef.value?.getBoundingClientRect()
+  if (layerRect) {
+    const tipClientX = layerRect.left + left
+    const tipClientY = layerRect.top + top
+    const anchor = resolveAnchorAtPoint(tipClientX, tipClientY, dropTargetAt(tipClientX, tipClientY), {
+      allowIframe: false,
+      requireInsideSection: true,
+    })
+    if (anchor)
+      emit('movePin', threadId, anchor)
+  }
   scheduleRecompute()
 }
 
@@ -613,7 +636,45 @@ function onPinClick(pinId: number) {
   emit('selectThread', pinId)
 }
 
-function handleEscape(event: KeyboardEvent) {
+/**
+ * Moves the pin of the placement mode with the arrow keys, and leaves it in place
+ * with Enter. A form and a menu keep their keys, and a command its Enter.
+ */
+function moveWithKeys(event: KeyboardEvent) {
+  const arrow = ARROWS[event.key]
+  const target = event.target as Element
+  const kept = arrow ? 'textarea, [role="menu"]' : `a, button:not([data-comment-pin="${props.movingThreadId}"]), textarea, [role="menu"]`
+  if ((!arrow && event.key !== 'Enter') || target.closest?.(kept))
+    return
+  const pin = projectedPins.value.find(({ id }) => id === props.movingThreadId)
+  // On another slide, the arrow keys lead back to the one of the pin.
+  if (!pin && !transitioning.value)
+    return
+  event.preventDefault()
+  event.stopPropagation()
+  if (!pin)
+    return
+  if (!arrow) {
+    const { x, y } = arrowOffset.value
+    if (x || y)
+      dropPin(pin.id, pin.left + x, pin.top + y)
+    else
+      emit('cancelPinning')
+    return
+  }
+  const step = event.shiftKey ? ARROW_LONG_STEP_PX : ARROW_STEP_PX
+  const slide = observedSection!.getBoundingClientRect()
+  const layer = layerRef.value!.getBoundingClientRect()
+  const offset = (tip: number, moved: number, start: number, size: number) => Math.min(start + size - 1, Math.max(start + 1, tip + moved)) - tip
+  arrowOffset.value = {
+    x: offset(pin.left, arrowOffset.value.x + arrow[0] * step, slide.left - layer.left, slide.width),
+    y: offset(pin.top, arrowOffset.value.y + arrow[1] * step, slide.top - layer.top, slide.height),
+  }
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  if (props.movingThreadId !== null)
+    moveWithKeys(event)
   if (event.key !== 'Escape')
     return
   if (activeDrag.value?.moved) {
@@ -659,9 +720,13 @@ function openFrameLightbox(frameIndex: number) {
   scheduleRecompute()
 }
 
-// A pin goes on a capture the lightbox enlarges, or on the slide: any other lightbox closes.
-watch(() => props.pinning, (pinning) => {
-  if (pinning && !lightboxTarget.value)
+// A new pin goes on a capture the lightbox enlarges, or on the slide: any other lightbox closes.
+// A pin moves on the slide.
+watch([() => props.pinning, () => props.movingThreadId], ([pinning, moving]) => {
+  arrowOffset.value = { x: 0, y: 0 }
+  if (moving !== null)
+    nextTick(() => bannerRef.value?.focus({ preventScroll: true }))
+  if (pinning && (!lightboxTarget.value || moving !== null))
     lightboxElement()?.querySelector<HTMLElement>('.r-overlay-close')?.click()
 })
 
@@ -806,7 +871,7 @@ watch(() => props.stageRoot, (stage, previous) => {
 }, { immediate: true })
 
 watch(
-  [() => props.visible, () => props.pins, () => props.selectedThreadId, () => props.pendingAnchor, () => props.currentIndices],
+  [() => props.visible, () => props.pins, () => props.movingThreadId, () => props.selectedThreadId, () => props.pendingAnchor, () => props.currentIndices],
   scheduleRecompute,
   { deep: true },
 )
@@ -828,7 +893,7 @@ watch(() => props.revealRoot, (root) => {
 }, { immediate: true })
 
 onMounted(() => {
-  window.addEventListener('keydown', handleEscape, true)
+  window.addEventListener('keydown', handleKeydown, true)
   window.addEventListener('resize', scheduleRecompute, { passive: true })
 })
 
@@ -837,7 +902,7 @@ onBeforeUnmount(() => {
   cancelDrag()
   if (rafId !== undefined)
     cancelAnimationFrame(rafId)
-  window.removeEventListener('keydown', handleEscape, true)
+  window.removeEventListener('keydown', handleKeydown, true)
   window.removeEventListener('resize', scheduleRecompute)
   props.stageRoot?.removeEventListener('click', handleStageClickCapture, true)
   props.stageRoot?.removeEventListener('load', handleImageLoad, true)
@@ -859,19 +924,27 @@ onBeforeUnmount(() => {
   <div
     ref="layer"
     class="deck-comment-layer print:hidden"
-    :class="{ 'is-pinning': pinning }"
+    :class="{ 'is-pinning': pinning, 'is-moving': movingThreadId !== null }"
   >
     <div
       v-if="pinning"
-      class="tailwind-app deck-comment-pin-banner pointer-events-auto absolute top-3 left-1/2 z-40 flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-lg border border-default bg-default/95 px-3 py-1.5 text-sm text-default shadow-md backdrop-blur-sm"
-      role="status"
+      ref="banner"
+      tabindex="-1"
+      class="tailwind-app deck-comment-pin-banner pointer-events-auto absolute top-3 left-1/2 z-40 flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-lg border border-default bg-default/95 px-3 py-1.5 text-sm text-default shadow-md outline-none backdrop-blur-sm focus-visible:ring-2 focus-visible:ring-primary"
+      :role="movingThreadId === null ? 'status' : 'group'"
+      :aria-label="movingThreadId === null ? undefined : t('deck.comments.moveModeHintKeys')"
     >
       <UIcon
         name="i-lucide-map-pin"
         class="size-4 shrink-0 text-primary"
       />
-      <span>{{ t('deck.comments.pinModeHint') }}</span>
+      <span v-if="movingThreadId === null">{{ t('deck.comments.pinModeHint') }}</span>
+      <template v-else>
+        <span class="md:hidden">{{ t('deck.comments.moveModeHint') }}</span>
+        <span class="max-md:hidden">{{ t('deck.comments.moveModeHintKeys') }}</span>
+      </template>
       <UButton
+        v-if="movingThreadId === null"
         size="xs"
         color="neutral"
         variant="soft"
@@ -898,7 +971,7 @@ onBeforeUnmount(() => {
         'is-resolved': pin.status === 'resolved',
         'is-selected': pin.selected,
         'is-movable': pin.movable,
-        'is-dragging': activeDrag?.threadId === pin.id && activeDrag.moved,
+        'is-dragging': movingThreadId === pin.id || (activeDrag?.threadId === pin.id && activeDrag.moved),
       }"
       :style="pinStyle(pin)"
       :aria-label="pin.label"
@@ -925,12 +998,54 @@ onBeforeUnmount(() => {
         <span class="deck-comment-pin__label">+</span>
       </span>
     </span>
+
+    <div
+      v-if="shownThread && !pinning && !lightboxTarget"
+      class="tailwind-app pointer-events-auto absolute inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-40 flex items-center gap-3 rounded-lg border border-default bg-default/95 px-3 py-2 text-default shadow-md backdrop-blur-sm md:hidden"
+      data-comment-shown
+    >
+      <span
+        v-if="shownThread.pinNumber !== null"
+        class="inline-flex size-5 shrink-0 items-center justify-center rounded-full rounded-bl-xs text-[11px] font-semibold tabular-nums text-white"
+        :class="shownThread.thread.status === 'resolved' ? 'bg-slate-500' : 'bg-primary'"
+      >
+        {{ shownThread.pinNumber }}
+      </span>
+      <p class="line-clamp-2 min-w-0 flex-1 text-sm leading-snug">
+        {{ shownThread.thread.messages[0]?.body }}
+      </p>
+      <UButton
+        class="shrink-0"
+        size="sm"
+        color="neutral"
+        variant="soft"
+        icon="i-lucide-message-square"
+        @click="emit('openSidebar')"
+      >
+        {{ t('deck.comments.title') }}
+      </UButton>
+    </div>
   </div>
 
   <div
-    v-if="lightboxPins.length || lightboxPendingPin"
+    v-if="lightboxTarget"
     class="deck-comment-lightbox-layer print:hidden"
   >
+    <!-- The lightbox covers the commands of the deck. -->
+    <div
+      v-if="canComment && !sidebarShown && !pinning"
+      class="tailwind-app pointer-events-auto absolute top-1.5 left-2"
+    >
+      <UButton
+        size="sm"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-message-square-plus"
+        @click="emit('startPinning')"
+      >
+        {{ t('deck.comments.pinAction') }}
+      </UButton>
+    </div>
     <button
       v-for="pin in lightboxPins"
       :key="`lb-${pin.id}`"
@@ -1015,6 +1130,11 @@ onBeforeUnmount(() => {
   user-select: none;
 }
 
+/* The click that gives the new point of a pin goes through the others. */
+.is-moving .deck-comment-pin {
+  pointer-events: none;
+}
+
 .deck-comment-pin.is-dragging {
   z-index: 5;
   cursor: grabbing;
@@ -1055,8 +1175,7 @@ onBeforeUnmount(() => {
   transform: rotate(45deg);
 }
 
-.deck-comment-pin:hover .deck-comment-pin__head,
-.deck-comment-pin:focus-visible .deck-comment-pin__head {
+.deck-comment-pin:hover .deck-comment-pin__head {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary, #2563eb) 35%, transparent), 0 4px 12px rgba(15, 23, 42, 0.32);
 }
 
@@ -1071,6 +1190,12 @@ onBeforeUnmount(() => {
 
 .deck-comment-pin.is-selected .deck-comment-pin__head {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-primary, #2563eb) 45%, transparent), 0 4px 14px rgba(15, 23, 42, 0.36);
+  opacity: 1;
+}
+
+/* A dark ring in a white one shows on any slide, and on a selected pin. */
+.deck-comment-pin:focus-visible .deck-comment-pin__head {
+  box-shadow: 0 0 0 3px #0f172a, 0 0 0 5px #fff;
   opacity: 1;
 }
 

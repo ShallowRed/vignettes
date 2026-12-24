@@ -202,6 +202,7 @@
     },
     "comments": {
       "title": "Comments",
+      "openTitle": "Comments, {n} open | Comments, {n} open | Comments, {n} open",
       "shortcut": "Toggle comments",
       "close": "Close",
       "delete": "Delete",
@@ -212,6 +213,10 @@
       "commentWithoutPin": "Without pin",
       "pinLabel": "Comment {number}",
       "movePinHint": "Drag to reposition",
+      "movePin": "Move the pin",
+      "moveModeHint": "Click the new spot",
+      "moveModeHintKeys": "Click the new spot, or use the arrow keys then Enter",
+      "showOnSlide": "Show on the slide",
       "moreActions": "More actions",
       "filterLabel": "Filter comments",
       "filterOpen": "Open",
@@ -244,6 +249,15 @@
       "detachedPin": "Capture changed since this comment",
       "viewOriginalCapture": "View original capture",
       "submitShortcut": "⌘/Ctrl+Enter",
+      "notices": {
+        "posted": "Comment posted.",
+        "replied": "Reply posted.",
+        "edited": "Message edited.",
+        "deleted": "Message deleted.",
+        "moved": "Pin moved.",
+        "resolved": "Comment resolved.",
+        "reopened": "Comment reopened."
+      },
       "errors": {
         "loadFailed": "Comments could not be loaded.",
         "createFailed": "The comment could not be posted.",

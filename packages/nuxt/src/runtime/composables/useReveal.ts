@@ -4,6 +4,7 @@ import type { Ref } from 'vue'
 import type { RevealConfig } from '../types/presentation.ts'
 import { isDeckUrl } from '@vignettes/core/deck'
 import { deckMessages, EMBED_REFERRER_POLICY, embedSandbox, frameFocus, inSpeakerViewFrame, localizedNotes, mergeRevealConfig, scrollViewFrames, scrollViewLinks, scrollViewSteps } from '@vignettes/core/render'
+import { watchControlKeys } from '../utils/control-keys.ts'
 
 /**
  * Reveal calls its API for the message of any window, and its overlay writes the
@@ -36,6 +37,7 @@ export function useReveal(
   let revealInstance: RevealApi | null = null
   let overlayObserver: MutationObserver | null = null
   let lateContentObserver: MutationObserver | null = null
+  let controlKeys: ReturnType<typeof watchControlKeys> | null = null
   // One listener per deck, so the teardown of one deck leaves the others theirs.
   const refuseMessage = (event: MessageEvent) => refuseForeignMessage(event)
 
@@ -142,10 +144,19 @@ export function useReveal(
       return
 
     const mergedConfig = mergeRevealConfig(config)
+    controlKeys = watchControlKeys()
+    const { keyboardCondition } = mergedConfig
+    const deckTakesKey = (event: KeyboardEvent) => {
+      if (controlKeys?.controlTakesKey(event))
+        return false
+      return typeof keyboardCondition === 'function'
+        ? keyboardCondition(event)
+        : keyboardCondition !== 'focused' || revealInstance?.isFocused() === true
+    }
 
     window.addEventListener('message', refuseMessage, { capture: true })
 
-    revealInstance = new Reveal(container.value, { ...mergedConfig, plugins: [localizedNotes(RevealNotes(), messages), scrollViewLinks, scrollViewFrames, scrollViewSteps, frameFocus] })
+    revealInstance = new Reveal(container.value, { ...mergedConfig, keyboardCondition: deckTakesKey, plugins: [localizedNotes(RevealNotes(), messages), scrollViewLinks, scrollViewFrames, scrollViewSteps, frameFocus] })
     await revealInstance.initialize()
 
     // Sync to pick up Vue-rendered content (lightbox, previews, fragments won't
@@ -193,6 +204,7 @@ export function useReveal(
       lateContentObserver.disconnect()
       lateContentObserver = null
     }
+    controlKeys?.stop()
     if (revealInstance) {
       revealInstance.destroy()
       revealInstance = null

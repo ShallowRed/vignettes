@@ -202,6 +202,7 @@
     },
     "comments": {
       "title": "Commentaires",
+      "openTitle": "Commentaires, {n} ouvert | Commentaires, {n} ouvert | Commentaires, {n} ouverts",
       "shortcut": "Ouvrir ou fermer les commentaires",
       "close": "Fermer",
       "delete": "Supprimer",
@@ -212,6 +213,10 @@
       "commentWithoutPin": "Sans épingle",
       "pinLabel": "Commentaire {number}",
       "movePinHint": "Glisser pour déplacer",
+      "movePin": "Déplacer l'épingle",
+      "moveModeHint": "Cliquez au nouvel endroit",
+      "moveModeHintKeys": "Cliquez au nouvel endroit, ou employez les flèches puis Entrée",
+      "showOnSlide": "Voir sur la diapositive",
       "moreActions": "Autres actions",
       "filterLabel": "Filtrer les commentaires",
       "filterOpen": "Ouverts",
@@ -244,6 +249,15 @@
       "detachedPin": "Capture modifiée depuis ce commentaire",
       "viewOriginalCapture": "Voir la capture d'origine",
       "submitShortcut": "⌘/Ctrl+Entrée",
+      "notices": {
+        "posted": "Commentaire publié.",
+        "replied": "Réponse publiée.",
+        "edited": "Message modifié.",
+        "deleted": "Message supprimé.",
+        "moved": "Épingle déplacée.",
+        "resolved": "Commentaire résolu.",
+        "reopened": "Commentaire rouvert."
+      },
       "errors": {
         "loadFailed": "Les commentaires n'ont pas pu être chargés.",
         "createFailed": "Le commentaire n'a pas pu être publié.",
