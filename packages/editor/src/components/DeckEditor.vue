@@ -10,6 +10,7 @@
 import type { Extension } from '@codemirror/state'
 import type { KeyBinding } from '@codemirror/view'
 import type { SymbolKind } from '@vignettes/core/deck'
+import type { PresentationData } from '@vignettes/nuxt/types'
 import type { Ref } from 'vue'
 import type { PreviewInstance } from '../composables/useEditorPreview'
 import type { ImageGesture } from '../composables/useImageInput'
@@ -20,6 +21,7 @@ import type { Severity } from '../utils/editor-problems'
 import type { PictogramList } from '../utils/editor-symbols'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { EditorView, highlightActiveLine, keymap } from '@codemirror/view'
+import { deckLanguage as renderedLanguage } from '@vignettes/core/render'
 import { SLIDE_RENDER_FAILURES, UNKNOWN_COMPONENT_LABEL } from '@vignettes/nuxt/injection-keys'
 import Codemirror from 'vue-codemirror6'
 import { useCompletionKeys } from '../composables/useCompletionKeys'
@@ -218,6 +220,9 @@ const { dragging: fileDragged, over: fileOverSlide } = useFileDrop({
 const layoutProbeInstance = useTemplateRef<LayoutProbeInstance>('layoutProbeInstance')
 const layoutProbe = useLayoutProbe({ preview, parserId, instance: layoutProbeInstance })
 provide(LAYOUT_PROBE, layoutProbe)
+
+// A render takes its theme and the typography of its language as it mounts.
+const renderKey = ({ theme, lang }: PresentationData['metadata']) => `${theme} ${renderedLanguage(lang)}`
 
 const { openSlide } = useSlideTarget({
   initial: props.initialSlide,
@@ -578,7 +583,7 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
             <RevealPresentation
               v-if="preview?.slides?.length"
               ref="previewInstance"
-              :key="preview.metadata.theme"
+              :key="renderKey(preview.metadata)"
               :theme="preview.metadata.theme"
               :config="{ ...preview.metadata.reveal, fragments: previewFragments, scrollActivationWidth: null, controls: true, slideNumber: false, progress: false, embedded: true, keyboardCondition: previewHasFocus }"
               :lang="preview.metadata.lang"
@@ -599,7 +604,7 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
               <LayoutProbe
                 v-if="layoutProbe.data.value"
                 ref="layoutProbeInstance"
-                :key="layoutProbe.data.value.metadata.theme"
+                :key="renderKey(layoutProbe.data.value.metadata)"
                 :data="layoutProbe.data.value"
               />
             </Teleport>
