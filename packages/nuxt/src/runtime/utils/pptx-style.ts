@@ -105,6 +105,13 @@ function boxOf(elements: readonly Element[], section: DOMRect, scale: number): B
   return { x: (left - section.left) * scale, y: (top - section.top) * scale, w: (right - left) * scale, h: (bottom - top) * scale }
 }
 
+/** The part of a box inside a slide of this size: a photo runs past its slide to the edge of the screen. */
+function onSlide(box: Box, width: number, height: number): Box {
+  const x = Math.max(0, box.x)
+  const y = Math.max(0, box.y)
+  return { x, y, w: Math.min(width, box.x + box.w) - x, h: Math.min(height, box.y + box.h) - y }
+}
+
 /**
  * Where the pretitle, the title, the body and the media of a slide sit, scaled
  * from the window to the slide. A slide out of the layout has no boxes.
@@ -120,11 +127,12 @@ function slideBoxes(section: HTMLElement, width: number | undefined): PptxSlideB
   const body = article
     ? [...article.children]
     : [...(pane?.children ?? [])].filter(child => !child.matches('header, hgroup, h1, h2, h3') && !child.querySelector('h1, h2, h3'))
+  const media = boxOf([...section.querySelectorAll(':scope > .slide-media-pane')], rect, scale)
   return {
     pretitle: boxOf([...(pane?.querySelectorAll('.slide-pretitle') ?? [])], rect, scale),
     title: heading && boxOf([heading], rect, scale),
     body: boxOf(body, rect, scale),
-    media: boxOf([...section.querySelectorAll(':scope > .slide-media-pane')], rect, scale),
+    media: media && onSlide(media, width, rect.height * scale),
   }
 }
 

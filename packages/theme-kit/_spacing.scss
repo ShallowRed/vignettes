@@ -12,6 +12,11 @@
  * of the text take the whole width. `--slide-inset-x` and `--slide-inset-y`
  * are the insets of a slide once multiplied: its padding, its media bleed and
  * its bloc marque read them.
+ *
+ * `--slide-edge-x` and `--slide-edge-y` are the space Reveal leaves between the
+ * slide and the edge of the screen, or of the printed page, in slide pixels: its
+ * `margin`, and the rest of a screen of another ratio. A photo beside the text
+ * crosses it (`_media-layouts.scss`).
  */
 
 .reveal {
@@ -23,6 +28,24 @@
 .reveal .slides section {
   --slide-inset-x: calc(var(--slide-padding-x) * var(--slide-inset-scale));
   --slide-inset-y: calc(var(--slide-padding-y) * var(--slide-inset-scale));
+}
+
+// Reveal writes the measures of the screen and its scale on the viewport. In the
+// overview the slides stand side by side: there the space is zero.
+.reveal:not(.overview) .slides section {
+  --slide-edge-x: max(0px, (var(--viewport-width, 0px) / var(--slide-scale, 1) - var(--slide-width, 0px)) / 2);
+  --slide-edge-y: max(0px, (var(--viewport-height, 0px) / var(--slide-scale, 1) - var(--slide-height, 0px)) / 2);
+}
+
+// A printed page hides what runs past it. It rounds its sides up to 8 pixels,
+// and the slide keeps its place from the top left: 4 pixels more reach the edge.
+html.reveal-print .reveal .slides .pdf-page {
+  container-type: size;
+
+  > section {
+    --slide-edge-x: calc((100cqw - var(--slide-width)) / 2 + 4px);
+    --slide-edge-y: calc((100cqh - var(--slide-height)) / 2 + 4px);
+  }
 }
 
 .reveal .slides section.inset-tight {

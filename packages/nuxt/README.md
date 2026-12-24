@@ -89,7 +89,7 @@ An annotation is a `:tag{...}` directive the parser reads and removes from the b
 - `media`: `right`, `left`, `top`, `bottom` or `behind`. A `src` without `media` goes to the right.
 - `size`: `1/3`, `1/2`, `2/3` or `3/4`, the share of the slide the media takes, of its width on a side and of its height at the top or the bottom. A side media takes `1/2` by default; at the top or the bottom, the media takes the height the text leaves. At `2/3` and `3/4` on a side, the text shrinks to fit its column.
 - `src` and `type` (`image` or `iframe`). Without `type`, a `src` ending with an image extension is an image and any other a page. A `src` written `<scheme>:<id>` names a media that an extension declares, such as `story:<id>` for a story of the deck's Storybook with `@vignettes/storybook`, and is a page.
-- `fit` (`cover` by default, `contain`) and `position` (`center` by default, `top`, `bottom`, `left`, `right`) frame the media.
+- `fit` (`cover` by default, `contain`) and `position` (`center` by default, `top`, `bottom`, `left`, `right`) frame the media. An image in `cover` fills its side of the screen and can lose its edges; in `contain`, it shows whole, inside the margins of the slide.
 - `alt` describes the media, `lightbox` opens it full screen on a click, `hint` writes a text with an arrow towards it at the bottom of the text column.
 - `viewport`, `1440` by default, is the width in pixels a page or a story is laid out at before it shrinks to its pane.
 - `veil`, behind the text only, lays a dark veil over the image, as a percentage, and writes the text in light colors; without a veil, the text sits on a card.
@@ -97,7 +97,7 @@ An annotation is a `:tag{...}` directive the parser reads and removes from the b
 - `screen`, on a slide without a media pane, gives the screens of the body (`::StoryFrame`, `::Screens` of `@vignettes/storybook`) the whole height the heading leaves, and keeps the heading to one line unless `heading` names another mode.
 - `align`: `top`, `center` or `bottom`, the vertical alignment of the content: of the heading and the text on a title or a section slide, of the body under the heading on a content slide, of the text in its column beside a media, of the text card over an image. By default, the content is centered; a caption column at `3/4` and a text above or below a media start at the top; the card over an image sits at the bottom.
 
-The media pane extends to the edge of the slide and the text keeps its margins. A media behind the text is the slide background, over the whole screen and the printed page. The phone's scroll view stacks the text and the media.
+An image in `cover` beside, above or below the text reaches the three edges of the screen on its side, and those of the printed page: the wider the screen, the more of the image shows. Where the bloc marque of the deck stands in its way, it starts under it. A page, a story and an image in `contain` extend to the edge of the slide on their side and keep a frame and the margins above and below. The text keeps its margins. A media behind the text is the slide background, over the whole screen and the printed page. The phone's scroll view stacks the text and the media.
 
 The parser also reads the attributes of decks written before `media` and `size`: `name="media-right"`, `-wide`, `-xwide`, `media-below`, `media-above`, `media-cover` and `grid-compact`, `previewWidth`, and the `FullScreenImage` and `SplitSlide` components.
 
