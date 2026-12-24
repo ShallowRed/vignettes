@@ -416,6 +416,42 @@ test('a thumbnail of the outline draws a Mermaid diagram as the preview does, an
   expect(shared).toEqual([])
 })
 
+test('a sequence diagram fits its frame, and its numbers read on a light slide and on a veiled photo, under a theme of Mermaid too', async ({ page }) => {
+  const diagram = (init = '') => `::Mermaid\n\`\`\`mermaid\n${init}sequenceDiagram\n  autonumber\n  actor Un\n  Un->>Deux: Demande\n  Deux-->>Un: Réponse\n\`\`\`\n::`
+  const veiled = `:layout{media="behind" src="${PNG_SOURCE}" veil="60%"}`
+  await openSandbox(page, { deck: [
+    `---\ntitle: Séquence\n---\n\n## Fond clair\n\n${diagram()}`,
+    `## Photo sous voile\n\n${veiled}\n\n${diagram()}`,
+    `## Thème sombre, fond clair\n\n${diagram('%%{init: {"theme":"dark"}}%%\n')}`,
+    `## Thème clair, photo sous voile\n\n${veiled}\n\n${diagram('%%{init: {"theme":"forest"}}%%\n')}`,
+  ].join('\n\n---\n\n') })
+  const drawings = page.locator('.reveal.ready .mermaid-container > svg')
+  await expect(drawings).toHaveCount(4)
+
+  const measures = await drawings.evaluateAll(svgs => (svgs as SVGSVGElement[]).map((svg) => {
+    const luminance = (element: Element) => {
+      const [r, g, b] = getComputedStyle(element).fill.match(/[\d.]+/g)!.map((value) => {
+        const channel = Number(value) / 255
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      }) as [number, number, number]
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const number = luminance(svg.querySelector('.sequenceNumber')!)
+    const badge = luminance(svg.querySelector('[id$="-sequencenumber"] circle')!)
+    const { y, height } = svg.viewBox.baseVal
+    const head = svg.querySelector<SVGGraphicsElement>('.actor-man circle')!.getBBox()
+    const badges = [...svg.querySelectorAll('line[marker-start*="sequencenumber"]')].map(line => Number(line.getAttribute('y1')))
+    return { above: head.y - y, below: y + height - Math.max(...badges), lightBadge: badge > number, contrast: (Math.max(badge, number) + 0.05) / (Math.min(badge, number) + 0.05) }
+  }))
+  expect(measures.map(({ lightBadge }) => lightBadge)).toEqual([false, true, false, true])
+  for (const { above, below, contrast } of measures) {
+    // The stroke of the head, and the radius of a badge.
+    expect(above).toBeGreaterThan(2)
+    expect(below).toBeGreaterThan(12.5)
+    expect(contrast).toBeGreaterThan(4.5)
+  }
+})
+
 test('a browser that blocks the data of the site leaves the deck writable, and the page says that it keeps nothing', async ({ baseURL }, testInfo) => {
   // The setting « Block all sites from saving data » of Chromium, in the profile the browser starts with.
   const profile = testInfo.outputPath('profile')

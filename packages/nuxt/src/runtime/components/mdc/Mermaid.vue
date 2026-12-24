@@ -96,7 +96,8 @@ const SLIDE_SEQUENCE = {
   messageMargin: 14,
   boxMargin: 4,
   noteMargin: 6,
-  diagramMarginY: 4,
+  // The badge of a number goes 12 units below the arrow of the last message.
+  diagramMarginY: 14,
   wrap: true,
   width: 180,
 }
@@ -406,6 +407,8 @@ async function draw() {
   const token = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
   const slideToken = (name: string, fallback: string) => slide.getPropertyValue(name).trim() || fallback
   const font = { fontFamily: style.fontFamily, fontSize: style.fontSize }
+  // A slide sets its own text color where its background is not the surface of the theme.
+  const hasOwnTextColor = slideToken('--text-default', '') !== token('--text-default', '')
 
   const source = await withHostImages(code)
   const config: MermaidConfig = {
@@ -425,6 +428,10 @@ async function draw() {
           tertiaryColor: token('--surface', '#ffffff'),
           lineColor: slideToken('--text-mention', '#6b6b6b'),
           textColor: slideToken('--text-default', '#1a1a1a'),
+          // The badge of a number in a sequence, and the number: set together, they
+          // keep their contrast under a theme that the author names in the diagram.
+          signalColor: slideToken('--text-default', '#1a1a1a'),
+          sequenceNumberColor: hasOwnTextColor ? token('--surface-contrast', '#1a1a1a') : token('--surface', '#ffffff'),
           edgeLabelBackground: token('--surface', '#ffffff'),
         },
     fontFamily: style.fontFamily,
