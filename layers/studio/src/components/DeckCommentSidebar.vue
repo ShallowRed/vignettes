@@ -13,6 +13,10 @@ const props = defineProps<{
   canComment: boolean
   pinning: boolean
   loading: boolean
+  /** Why the last reading of the comments failed. */
+  loadError: string | null
+  /** The page shows a version that another one replaced. */
+  newerVersion: boolean
   busy: boolean
   error: string | null
   notice: CommentNotice | null
@@ -31,10 +35,14 @@ const props = defineProps<{
   replyTexts: Map<number, string>
   /** The text of each correction whose form is open, by message. */
   editTexts: Map<number, string>
+  /** Whether a reload of the page would lose a text. */
+  writing: boolean
 }>()
 
 const emit = defineEmits<{
   'close': []
+  'retry': []
+  'reload': []
   'update:filter': [filter: CommentFilter]
   'startPinning': []
   'cancelPinning': []
@@ -86,6 +94,7 @@ function focusSidebar() {
 useFocusAfterWait(() => props.busy)
 // The control that sent the last change of a list has nothing to take its place.
 watch(() => props.busy, busy => !busy && focusSidebar(), { flush: 'post' })
+watch(() => props.loadError, error => !error && focusSidebar(), { flush: 'post' })
 
 watch(() => props.open, (open) => {
   confirmingDeleteId.value = null
@@ -283,6 +292,9 @@ const changedThread = computed(() => {
   return notice && (notice.kind === 'resolved' || notice.kind === 'reopened') ? notice : null
 })
 
+/** A list that never came gives no count. */
+const counted = computed(() => !props.loadError || props.totalCount > 0)
+
 const filters = computed<{ value: CommentFilter, label: string, count: number }[]>(() => [
   { value: 'open', label: t('deck.comments.filterOpen'), count: props.openCount },
   { value: 'resolved', label: t('deck.comments.filterResolved'), count: props.resolvedCount },
@@ -312,7 +324,10 @@ const sections = computed(() => [
           <h2 class="truncate text-sm font-semibold text-highlighted">
             {{ t('deck.comments.title') }}
           </h2>
-          <span class="text-xs font-medium tabular-nums text-muted">
+          <span
+            v-if="counted"
+            class="text-xs font-medium tabular-nums text-muted"
+          >
             {{ openCount }}
           </span>
         </div>
@@ -356,7 +371,10 @@ const sections = computed(() => [
           @click="emit('update:filter', item.value)"
         >
           <span>{{ item.label }}</span>
-          <span class="tabular-nums text-[11px] opacity-70">{{ item.count }}</span>
+          <span
+            v-if="counted"
+            class="tabular-nums text-[11px] opacity-70"
+          >{{ item.count }}</span>
         </button>
       </div>
     </header>
@@ -366,6 +384,39 @@ const sections = computed(() => [
       class="border-b border-default/60 bg-elevated/50 px-4 py-2 text-xs text-muted"
     >
       {{ t('deck.comments.readOnlyNotice') }}
+    </div>
+
+    <div
+      v-if="newerVersion"
+      class="flex items-center justify-between gap-2 border-b border-default/60 bg-elevated/50 px-4 py-2 text-xs"
+      data-comment-newer-version
+    >
+      {{ t('deck.comments.newerVersion') }}
+      <UButton
+        v-if="!writing"
+        size="xs"
+        color="neutral"
+        variant="ghost"
+        @click="emit('reload')"
+      >
+        {{ t('deck.comments.reload') }}
+      </UButton>
+    </div>
+
+    <div
+      v-if="loadError"
+      class="flex items-center justify-between gap-2 border-b border-error/25 bg-error/10 px-4 py-2 text-xs text-error"
+      role="alert"
+    >
+      {{ loadError }}
+      <UButton
+        size="xs"
+        color="error"
+        variant="ghost"
+        @click="emit('retry')"
+      >
+        {{ t('common.actions.retry') }}
+      </UButton>
     </div>
 
     <div
@@ -422,7 +473,7 @@ const sections = computed(() => [
       </div>
 
       <div
-        v-else-if="!hasAnyFiltered && !pendingAnchor"
+        v-else-if="!hasAnyFiltered && !pendingAnchor && !loadError"
         class="space-y-3 px-4 py-10 text-center"
       >
         <p class="text-sm text-muted">

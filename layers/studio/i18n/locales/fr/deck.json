@@ -228,6 +228,8 @@
       "loading": "Chargement des commentaires…",
       "emptyOpen": "Aucun commentaire ouvert sur cette présentation.",
       "emptyResolved": "Aucun commentaire résolu.",
+      "newerVersion": "Une version plus récente de la présentation est publiée.",
+      "reload": "Recharger",
       "readOnlyNotice": "Présentation figée : les commentaires sont en lecture seule.",
       "newPlaceholder": "Écrire un commentaire…",
       "replyPlaceholder": "Écrire une réponse…",
@@ -260,6 +262,8 @@
       },
       "errors": {
         "loadFailed": "Les commentaires n'ont pas pu être chargés.",
+        "unconfirmed": "La connexion a été coupée : votre message est peut-être déjà enregistré. Vérifiez la liste avant de le renvoyer.",
+        "threadGone": "Ce commentaire n'est plus disponible.",
         "createFailed": "Le commentaire n'a pas pu être publié.",
         "replyFailed": "La réponse n'a pas pu être enregistrée.",
         "replyResolveFailed": "La réponse est enregistrée, mais le statut du fil n'a pas pu être modifié.",

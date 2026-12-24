@@ -1,8 +1,10 @@
 import type {
   CommentAnchorSlide,
   CommentFrameKind,
+  CommentMessageDto,
   CommentStatus,
   CommentThreadDto,
+  DeckCommentsResponse,
   ResolvedThreadPlacement,
 } from '#shared/comments'
 import type { Slide } from '@vignettes/nuxt/types'
@@ -10,7 +12,6 @@ import { resolveThreadPlacement } from '#shared/comments'
 import { getTextContent } from '@vignettes/core/slugify'
 import { useSlideIds } from '@vignettes/nuxt/slide-ids'
 import { commentsApi } from '../api'
-import { requestErrorMessage } from '../utils/request-error'
 import { readFramesFromSection, sectionElementAt } from '../utils/reveal-comment-dom'
 import { useStudioEvent } from './useStudioEvent'
 
@@ -52,6 +53,15 @@ interface HttpErrorLike {
 function errorStatus(error: unknown): number | undefined {
   const e = error as HttpErrorLike | null | undefined
   return e?.statusCode ?? e?.status ?? e?.response?.status ?? e?.data?.statusCode
+}
+
+/** A comment or a reply that may be on the instance: neither its answer nor the list came back. */
+class UnconfirmedChange extends Error {}
+
+/** Whether the instance may have done what a request asked without its answer reaching the page. */
+function isUnconfirmed(error: unknown): boolean {
+  const status = errorStatus(error)
+  return status === undefined || status >= 500
 }
 
 export function slideTitleAt(slides: readonly Slide[], indexH: number, indexV: number): string | null {
@@ -114,9 +124,11 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
   const { ownSlideSlug } = useSlideIds(options.slides)
 
   const threads = ref<CommentThreadDto[]>([])
-  const currentVersionId = ref<number | null>(null)
-  const currentVersionNumber = ref<number | null>(null)
-  const loading = ref(false)
+  /** The version published when the list was read, which can be later than the slides on screen. */
+  const publishedVersion = ref<{ id: number | null, number: number | null } | null>(null)
+  const reading = ref(false)
+  const loading = computed(() => reading.value && !publishedVersion.value)
+  const loadError = ref<string | null>(null)
   const busy = ref(false)
   const error = ref<string | null>(null)
   const notice = ref<CommentNotice | null>(null)
@@ -136,6 +148,18 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
   const replyTexts = ref(new Map<number, string>())
   const editTexts = ref(new Map<number, string>())
 
+  function isCorrected(message: CommentMessageDto): boolean {
+    const text = editTexts.value.get(message.id)
+    return Boolean(text?.trim()) && text !== message.body
+  }
+
+  function holdsText(thread: CommentThreadDto): boolean {
+    return Boolean(replyTexts.value.get(thread.id)?.trim()) || thread.messages.some(isCorrected)
+  }
+
+  /** Whether a reload of the page would lose a text. */
+  const writing = computed(() => Boolean(newText.value.trim()) || threads.value.some(holdsText))
+
   // Incremented when Reveal finishes mounting or laying out frames so anchorSlides recomputes from the DOM.
   const domRevision = ref(0)
   function refreshAnchorSlides() {
@@ -148,7 +172,8 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
   })
 
   const slidesByKey = computed(() => new Map(anchorSlides.value.map(slide => [slide.key, slide])))
-  const activeVersionId = computed(() => currentVersionId.value ?? options.viewerVersionId.value)
+  const newerVersion = computed(() => Boolean(publishedVersion.value?.id && options.viewerVersionId.value)
+    && publishedVersion.value!.id !== options.viewerVersionId.value)
   const currentSlideKey = computed(() => `${options.currentIndices.value.h}/${options.currentIndices.value.v}`)
 
   const openCount = computed(() => threads.value.filter(thread => thread.status === 'open').length)
@@ -158,7 +183,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
   const placedThreads = computed<PlacedCommentThread[]>(() => {
     let nextPin = 1
     return threads.value.map((thread) => {
-      const placement = resolveThreadPlacement(thread, anchorSlides.value, activeVersionId.value)
+      const placement = resolveThreadPlacement(thread, anchorSlides.value, options.viewerVersionId.value)
       const slide = placement.slideKey ? slidesByKey.value.get(placement.slideKey) ?? null : null
       const pinNumber = placement.pinState === 'exact' ? nextPin++ : null
       return {
@@ -189,6 +214,8 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     currentSlideThreads.value.filter(item => item.placement.pinState === 'exact'))
 
   function describeMutationError(err: unknown, fallbackKey: string): string {
+    if (err instanceof UnconfirmedChange)
+      return t('deck.comments.errors.unconfirmed')
     const status = errorStatus(err)
     if (status === 401)
       return t('deck.comments.errors.unauthorized')
@@ -198,17 +225,37 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
       return t('deck.comments.errors.conflict')
     if (status === 429)
       return t('deck.comments.errors.rateLimited')
-    return requestErrorMessage(err, t(fallbackKey))
+    return t(fallbackKey)
   }
 
   function clearError() {
     error.value = null
   }
 
+  // A list asked before a change does not hold it: the last change asks for another one.
+  let changes = 0
+  let readAfterChange = false
+
   function startChange() {
+    changes++
     busy.value = true
     error.value = null
     notice.value = null
+  }
+
+  function endChange() {
+    busy.value = false
+    if (readAfterChange)
+      void load()
+  }
+
+  /** Says why a change failed, and reads the list again when the failure shows it is out of date. */
+  function failChange(err: unknown, fallbackKey: string, threadId?: number) {
+    const status = errorStatus(err)
+    const threadGone = status === 404 && threadId !== undefined
+    error.value = threadGone ? t('deck.comments.errors.threadGone') : describeMutationError(err, fallbackKey)
+    if (threadGone || status === 409 || err instanceof UnconfirmedChange)
+      readAfterChange = true
   }
 
   function stopPinning() {
@@ -216,33 +263,97 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     movingThreadId.value = null
   }
 
-  async function load(loadOptions?: { preserveError?: boolean }) {
+  // Threads and messages missing from the last list: each stays on the page as long as it holds a text being written.
+  let goneThreadIds = new Set<number>()
+  let goneMessageIds = new Set<number>()
+
+  function withoutGone(list: CommentThreadDto[]): CommentThreadDto[] {
+    return list
+      .filter(thread => !goneThreadIds.has(thread.id) || holdsText(thread))
+      .map(thread => ({ ...thread, messages: thread.messages.filter(message => !goneMessageIds.has(message.id) || isCorrected(message)) }))
+  }
+
+  function applyList(data: DeckCommentsResponse) {
+    const listed = new Map(data.threads.map(thread => [thread.id, thread]))
+    const merged = [...data.threads]
+    goneThreadIds = new Set()
+    goneMessageIds = new Set()
+    for (const known of threads.value) {
+      const thread = listed.get(known.id)
+      if (!thread) {
+        goneThreadIds.add(known.id)
+        merged.push(known)
+        continue
+      }
+      const missing = known.messages.filter(({ id }) => !thread.messages.some(message => message.id === id))
+      missing.forEach(({ id }) => goneMessageIds.add(id))
+      merged[merged.indexOf(thread)] = { ...thread, messages: [...thread.messages, ...missing].sort((a, b) => a.id - b.id) }
+      // A thread resolved or reopened elsewhere keeps the text being written in view.
+      if (thread.status !== known.status && holdsText(known))
+        filter.value = 'all'
+    }
+    // In the order of the instance: a thread that moves takes the focus out of its form.
+    merged.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id)
+    threads.value = withoutGone(merged)
+    publishedVersion.value = { id: data.currentVersionId, number: data.currentVersionNumber }
+    loadError.value = null
+    const isThere = (id: number | null) => threads.value.some(thread => thread.id === id)
+    if (!isThere(selectedThreadId.value))
+      selectedThreadId.value = null
+    if (movingThreadId.value !== null && !isThere(movingThreadId.value))
+      stopPinning()
+  }
+
+  let lastRead = 0
+
+  async function load() {
     const slug = options.slug.value
-    if (!import.meta.client || !options.enabled.value || !slug)
+    if (!options.enabled.value || !slug)
       return
-    loading.value = true
-    if (!loadOptions?.preserveError)
-      error.value = null
+    readAfterChange = busy.value
+    if (busy.value)
+      return
+    const read = ++lastRead
+    const changesBefore = changes
+    reading.value = true
     try {
       const data = await commentsApi.list($fetch, slug, 'all')
-      threads.value = data.threads
-      currentVersionId.value = data.currentVersionId
-      currentVersionNumber.value = data.currentVersionNumber
+      if (read !== lastRead)
+        return
+      if (changes === changesBefore)
+        applyList(data)
+      else
+        readAfterChange = true
     }
     catch (err) {
-      error.value = describeMutationError(err, 'deck.comments.errors.loadFailed')
+      if (read === lastRead)
+        loadError.value = describeMutationError(err, 'deck.comments.errors.loadFailed')
     }
     finally {
-      loading.value = false
+      if (read === lastRead)
+        reading.value = false
     }
+    if (readAfterChange && !busy.value)
+      await load()
   }
+
+  // The list the page reads as it opens also serves a sidebar opened meanwhile.
+  watch(sidebarOpen, (open) => {
+    if (open && !reading.value)
+      void load()
+  })
 
   watch([options.enabled, options.slug], ([enabled]) => {
     if (enabled) {
-      void load()
+      if (import.meta.client)
+        void load()
     }
     else {
+      lastRead++
+      reading.value = false
       threads.value = []
+      publishedVersion.value = null
+      loadError.value = null
       sidebarOpen.value = false
       stopPinning()
       pendingAnchor.value = null
@@ -271,12 +382,12 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     dropBlankComment()
     for (const [threadId, text] of replyTexts.value) {
       if (!text.trim())
-        replyTexts.value.delete(threadId)
+        writeReply(threadId, null)
     }
     const messages = threads.value.flatMap(thread => thread.messages)
     for (const [messageId, text] of editTexts.value) {
       if (messages.some(message => message.id === messageId && message.body === text))
-        editTexts.value.delete(messageId)
+        writeEdit(messageId, null)
     }
   }
 
@@ -341,18 +452,22 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
 
   /** Keeps the text of a reply, or closes its form with `null`. */
   function writeReply(threadId: number, text: string | null) {
-    if (text === null)
-      replyTexts.value.delete(threadId)
-    else
+    if (text !== null) {
       replyTexts.value.set(threadId, text)
+      return
+    }
+    replyTexts.value.delete(threadId)
+    threads.value = withoutGone(threads.value)
   }
 
   /** Keeps the text of a corrected message, or closes its form with `null`. */
   function writeEdit(messageId: number, text: string | null) {
-    if (text === null)
-      editTexts.value.delete(messageId)
-    else
+    if (text !== null) {
       editTexts.value.set(messageId, text)
+      return
+    }
+    editTexts.value.delete(messageId)
+    threads.value = withoutGone(threads.value)
   }
 
   function setClippedThreadIds(ids: Set<number>) {
@@ -375,14 +490,42 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     }
   }
 
+  /**
+   * Sends a comment or a reply. Without an answer from the instance, the list tells whether it
+   * arrived: a second one would be a double.
+   */
+  async function send<Sent extends { id: number }>(slug: string, request: () => Promise<Sent>, sentIn: (list: CommentThreadDto[]) => Sent[]): Promise<Sent> {
+    const before = new Set(sentIn(threads.value).map(({ id }) => id))
+    try {
+      return await request()
+    }
+    catch (err) {
+      if (!isUnconfirmed(err))
+        throw err
+      const list = await commentsApi.list($fetch, slug, 'all').catch(() => null)
+      if (!list)
+        throw new UnconfirmedChange()
+      const sent = sentIn(list.threads).find(({ id }) => !before.has(id))
+      if (!sent)
+        throw err
+      // Before a first list, an earlier message with the same text looks like this one.
+      if (!publishedVersion.value)
+        throw new UnconfirmedChange()
+      readAfterChange = true
+      return sent
+    }
+  }
+
+  const isOwnMessage = (message: CommentMessageDto | undefined, body: string) => Boolean(message?.canEdit) && message!.body === body
+
   async function createThread(anchor: PendingCommentAnchor, body: string): Promise<CommentThreadDto | null> {
     const slug = options.slug.value
     if (!slug || !options.canComment.value || busy.value)
       return null
     startChange()
     try {
-      const created = await commentsApi.createThread($fetch, slug, {
-        ...(activeVersionId.value !== null ? { versionId: activeVersionId.value } : {}),
+      const created = await send(slug, () => commentsApi.createThread($fetch, slug, {
+        ...(options.viewerVersionId.value !== null ? { versionId: options.viewerVersionId.value } : {}),
         slideIndexH: anchor.slideIndexH,
         slideIndexV: anchor.slideIndexV,
         slideSlug: anchor.slideSlug,
@@ -399,7 +542,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
           ? { xRatio: anchor.xRatio, yRatio: anchor.yRatio }
           : {}),
         body,
-      })
+      }), list => list.filter(({ messages }) => isOwnMessage(messages[0], body)))
       threads.value = [...threads.value, created]
       cancelNewComment()
       selectedThreadId.value = created.id
@@ -410,14 +553,17 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
       return created
     }
     catch (err) {
-      error.value = describeMutationError(err, 'deck.comments.errors.createFailed')
-      if (errorStatus(err) === 409)
-        void load({ preserveError: true })
+      failChange(err, 'deck.comments.errors.createFailed')
       return null
     }
     finally {
-      busy.value = false
+      endChange()
     }
+  }
+
+  function postReply(slug: string, threadId: number, body: string): Promise<CommentMessageDto> {
+    return send(slug, () => commentsApi.reply($fetch, slug, threadId, body), list =>
+      list.find(({ id }) => id === threadId)?.messages.filter(message => isOwnMessage(message, body)) ?? [])
   }
 
   async function replyToThread(threadId: number, body: string): Promise<boolean> {
@@ -427,7 +573,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
       return false
     startChange()
     try {
-      const message = await commentsApi.reply($fetch, slug, threadId, body)
+      const message = await postReply(slug, threadId, body)
       writeReply(threadId, null)
       threads.value = threads.value.map(item =>
         item.id === threadId
@@ -439,13 +585,11 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
       return true
     }
     catch (err) {
-      error.value = describeMutationError(err, 'deck.comments.errors.replyFailed')
-      if (errorStatus(err) === 409)
-        void load({ preserveError: true })
+      failChange(err, 'deck.comments.errors.replyFailed', threadId)
       return false
     }
     finally {
-      busy.value = false
+      endChange()
     }
   }
 
@@ -457,7 +601,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     startChange()
     let postedReply = false
     try {
-      const message = await commentsApi.reply($fetch, slug, threadId, body)
+      const message = await postReply(slug, threadId, body)
       postedReply = true
       writeReply(threadId, null)
       threads.value = threads.value.map(item =>
@@ -474,15 +618,13 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
       return true
     }
     catch (err) {
-      error.value = postedReply
-        ? t('deck.comments.errors.replyResolveFailed')
-        : describeMutationError(err, 'deck.comments.errors.replyFailed')
-      if (errorStatus(err) === 409)
-        void load({ preserveError: true })
+      failChange(err, 'deck.comments.errors.replyFailed', threadId)
+      if (postedReply)
+        error.value = t('deck.comments.errors.replyResolveFailed')
       return postedReply
     }
     finally {
-      busy.value = false
+      endChange()
     }
   }
 
@@ -492,8 +634,8 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     if (!slug || !previous || !options.canComment.value || !previous.canResolve || busy.value)
       return false
 
-    const versionId = currentVersionId.value ?? options.viewerVersionId.value ?? previous.versionId
-    const versionNumber = currentVersionNumber.value ?? previous.versionNumber
+    const versionId = options.viewerVersionId.value ?? previous.versionId
+    const versionNumber = publishedVersion.value?.id === versionId ? publishedVersion.value.number ?? previous.versionNumber : previous.versionNumber
     const optimistic: CommentThreadDto = {
       ...previous,
       versionId,
@@ -546,11 +688,11 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     }
     catch (err) {
       threads.value = threads.value.map(item => item.id === threadId ? previous : item)
-      error.value = describeMutationError(err, 'deck.comments.errors.moveFailed')
+      failChange(err, 'deck.comments.errors.moveFailed', threadId)
       return false
     }
     finally {
-      busy.value = false
+      endChange()
     }
   }
 
@@ -569,11 +711,11 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
       return true
     }
     catch (err) {
-      error.value = describeMutationError(err, 'deck.comments.errors.statusFailed')
+      failChange(err, 'deck.comments.errors.statusFailed', threadId)
       return false
     }
     finally {
-      busy.value = false
+      endChange()
     }
   }
 
@@ -598,11 +740,11 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
       return true
     }
     catch (err) {
-      error.value = describeMutationError(err, 'deck.comments.errors.editFailed')
+      failChange(err, 'deck.comments.errors.editFailed', threadId)
       return false
     }
     finally {
-      busy.value = false
+      endChange()
     }
   }
 
@@ -629,20 +771,20 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
       return true
     }
     catch (err) {
-      error.value = describeMutationError(err, 'deck.comments.errors.deleteFailed')
+      failChange(err, 'deck.comments.errors.deleteFailed', threadId)
       return false
     }
     finally {
-      busy.value = false
+      endChange()
     }
   }
 
   return {
     ownSlideSlug,
     threads,
-    currentVersionId,
-    currentVersionNumber,
+    newerVersion,
     loading,
+    loadError,
     busy,
     error,
     clearError,
@@ -657,6 +799,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     newText,
     replyTexts,
     editTexts,
+    writing,
     openCount,
     resolvedCount,
     totalCount,

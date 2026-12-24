@@ -691,6 +691,54 @@ test.describe('comments pinned and discussed on a published deck', () => {
     await expect(field).toHaveCount(0)
   })
 
+  test('the list follows what others write, and says when it cannot be read or when the page is out of date', async ({ page }) => {
+    await seedComment(page, slug, { slideIndexH: 0, body: 'First comment' })
+    const studio = await page.context().newPage()
+    await gotoHydrated(studio, `http://${SERVERS.first.host}/`)
+
+    const list = `**/api/presentations/${slug}/comments`
+    await page.route(list, route => route.abort())
+    await openDeck(page, `/slides/${slug}`)
+    await toggleComments(page)
+    const { sidebar, threads } = commentsOf(page)
+    await expect(sidebar.getByRole('alert')).toContainText('Comments could not be loaded.')
+    await expect(sidebar).not.toContainText('No open comments')
+    await expect(sidebar.getByRole('button', { name: /^Open/ })).toHaveText('Open')
+    await page.unroute(list)
+    await sidebar.getByRole('button', { name: 'Retry' }).press('Enter')
+    await expect(threads).toHaveText([/First comment/])
+    await expect(sidebar).toBeFocused()
+    await expect(sidebar.getByRole('alert')).toHaveCount(0)
+
+    await seedComment(studio, slug, { slideIndexH: 0, body: 'Second comment' })
+    await sidebar.getByRole('button', { name: 'Close' }).click()
+    await toggleComments(page)
+    await expect(threads).toHaveText([/First comment/, /Second comment/])
+
+    // The instance records the reply, and its answer is lost.
+    await page.route('**/replies', async (route) => {
+      await route.fetch()
+      await route.abort()
+    })
+    await threads.first().getByRole('button', { name: 'Reply' }).click()
+    await threads.first().getByRole('textbox').fill('Only once')
+    await threads.first().getByRole('button', { name: 'Reply', exact: true }).click()
+    await expect(threads.first().getByRole('textbox')).toHaveCount(0)
+    await expect(threads.first().getByText('Only once')).toHaveCount(1)
+    await expect(sidebar.getByRole('alert')).toHaveCount(0)
+
+    // Coming back to the tab reads the list again.
+    await republishDeck(studio, slug, sampleDeck().replace('Pile verticale', 'Pile'))
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    const newer = page.locator('[data-comment-newer-version]')
+    await expect(newer).toBeVisible()
+    await newer.getByRole('button', { name: 'Reload' }).click()
+    await expect(page.locator('.reveal.ready')).toHaveCount(1)
+    await toggleComments(page)
+    await expect(threads).toHaveCount(2)
+    await expect(newer).toHaveCount(0)
+  })
+
   test('after a republication with another capture, a comment loses its pin and links to the capture it was written on', async ({ page }) => {
     const { threads, pin } = commentsOf(page)
     await seedComment(page, slug, captureComment(0.35, 0.45, 'Check spacing'))

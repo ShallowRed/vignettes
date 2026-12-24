@@ -211,6 +211,20 @@ function selectPin(threadId: number) {
   comments.selectThread(threadId)
 }
 
+function reloadPage() {
+  location.reload()
+}
+
+onMounted(() => {
+  // A page left open shows what the others wrote meanwhile.
+  const read = () => {
+    if (!document.hidden)
+      void comments.load()
+  }
+  document.addEventListener('visibilitychange', read)
+  onBeforeUnmount(() => document.removeEventListener('visibilitychange', read))
+})
+
 function commentCurrentSlide() {
   comments.setPendingAnchor(comments.currentSlideAnchor())
 }
@@ -385,6 +399,8 @@ function commentCurrentSlide() {
       :can-comment="canComment"
       :pinning="comments.pinning.value"
       :loading="comments.loading.value"
+      :load-error="comments.loadError.value"
+      :newer-version="comments.newerVersion.value"
       :busy="comments.busy.value"
       :error="comments.error.value"
       :notice="comments.notice.value"
@@ -401,7 +417,10 @@ function commentCurrentSlide() {
       :new-text="comments.newText.value"
       :reply-texts="comments.replyTexts.value"
       :edit-texts="comments.editTexts.value"
+      :writing="comments.writing.value"
       @close="comments.closeSidebar()"
+      @retry="comments.load()"
+      @reload="reloadPage"
       @update:filter="value => comments.filter.value = value"
       @start-pinning="startPinning"
       @cancel-pinning="comments.cancelPinning()"

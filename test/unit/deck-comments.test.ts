@@ -1,7 +1,7 @@
 import type { CommentThreadDto } from '#shared/comments'
 import type { Slide } from '@vignettes/nuxt/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 // What the instance answers to each request, in the order of the test.
 const request = vi.fn<(url: string, options?: { method?: string, body?: unknown }) => Promise<unknown>>()
@@ -14,9 +14,10 @@ vi.mock('../../layers/studio/src/composables/useStudioEvent', () => ({ useStudio
 const { useDeckComments } = await import('../../layers/studio/src/composables/useDeckComments')
 
 const refusal = (statusCode: number) => Object.assign(new Error('refused'), { statusCode })
-const message = (id: number, body: string) => ({ id, body, createdAt: '2026-12-24T09:00:00.000Z', updatedAt: '2026-12-24T09:00:00.000Z' })
+const message = (id: number, body: string) => ({ id, body, canEdit: true, createdAt: '2026-12-24T09:00:00.000Z', updatedAt: '2026-12-24T09:00:00.000Z' })
 const thread = {
   id: 7,
+  createdAt: '2026-12-24T09:00:00.000Z',
   status: 'open',
   versionId: 1,
   versionNumber: 1,
@@ -39,22 +40,26 @@ function openComments() {
   const comments = useDeckComments({
     slug: computed(() => 'talk'),
     slides: computed(() => slides),
-    // The list of the instance is not read here: `threads` holds the thread of the test.
     enabled: computed(() => true),
     canComment: computed(() => true),
     viewerVersionId: computed(() => 1),
     currentIndices: ref({ h: 0, v: 0 }),
     revealRoot: ref(null),
   })
-  comments.threads.value = [thread]
   comments.openSidebar()
   return comments
 }
 
+const listOf = (threads: CommentThreadDto[], currentVersionId = 1) => ({ currentVersionId, currentVersionNumber: currentVersionId, threads })
+const withMessages = (...messages: ReturnType<typeof message>[]) => ({ ...thread, messages }) as unknown as CommentThreadDto
+const cut = new TypeError('Failed to fetch')
+
 let comments: ReturnType<typeof openComments>
-beforeEach(() => {
-  request.mockReset()
+beforeEach(async () => {
+  request.mockReset().mockResolvedValueOnce(listOf([thread]))
   comments = openComments()
+  await vi.waitFor(() => expect(comments.threads.value).toHaveLength(1))
+  request.mockReset()
 })
 
 describe('a write the instance refuses', () => {
@@ -93,6 +98,129 @@ describe('a write the instance refuses', () => {
   })
 })
 
+describe('the list of the comments', () => {
+  it('keeps a comment posted while it was on its way', async () => {
+    const posted = { ...thread, id: 8, messages: [message(80, 'New comment')] }
+    let answer = (_list: unknown) => {}
+    request
+      .mockReturnValueOnce(new Promise(resolve => answer = resolve))
+      .mockResolvedValueOnce(posted)
+      .mockResolvedValueOnce(listOf([thread, posted]))
+    const reading = comments.load()
+    await comments.createThread(comments.currentSlideAnchor(), 'New comment')
+    answer(listOf([thread]))
+    await reading
+    expect(comments.threads.value.map(({ id }) => id)).toEqual([7, 8])
+    expect(request).toHaveBeenCalledTimes(3)
+  })
+
+  it('leaves the pins and a new comment on the version of the page', async () => {
+    request.mockResolvedValueOnce(listOf([thread], 2)).mockResolvedValueOnce({ ...thread, id: 8 })
+    await comments.load()
+    expect(comments.newerVersion.value).toBe(true)
+    expect(comments.placedThreads.value[0]!.placement.staleVersion).toBe(false)
+    await comments.createThread(comments.currentSlideAnchor(), 'New comment')
+    expect(request.mock.lastCall![1]!.body).toMatchObject({ versionId: 1 })
+  })
+
+  it('says that it could not be read until it is', async () => {
+    request.mockRejectedValueOnce(cut).mockResolvedValueOnce(listOf([]))
+    await comments.load()
+    expect(comments.loadError.value).toBe('deck.comments.errors.loadFailed')
+    expect(comments.threads.value).toHaveLength(1)
+    await comments.load()
+    expect(comments.loadError.value).toBeNull()
+    expect(comments.threads.value).toEqual([])
+  })
+
+  it('gives the last answer asked for', async () => {
+    let answer = (_list: unknown) => {}
+    request
+      .mockReturnValueOnce(new Promise(resolve => answer = resolve))
+      .mockResolvedValueOnce(listOf([thread, { ...thread, id: 8 }]))
+    const first = comments.load()
+    await comments.load()
+    answer(listOf([thread]))
+    await first
+    expect(comments.threads.value).toHaveLength(2)
+  })
+
+  it.each([
+    [404, 'deck.comments.errors.threadGone'],
+    [409, 'deck.comments.errors.conflict'],
+  ])('is read again after a refusal with %i', async (status, error) => {
+    request.mockRejectedValueOnce(refusal(status)).mockResolvedValueOnce(listOf([]))
+    await comments.toggleThreadStatus(7)
+    await vi.waitFor(() => expect(comments.threads.value).toEqual([]))
+    expect(comments.error.value).toBe(error)
+  })
+
+  it('leaves on the page what was deleted elsewhere, until its author cancels the text written there', async () => {
+    const first = { ...withMessages(message(60, 'First')), id: 6 }
+    const other = { ...withMessages(message(80, 'Other')), id: 8 }
+    request.mockResolvedValueOnce(listOf([first, withMessages(message(70, 'Check spacing'), message(71, 'Done')), other]))
+    await comments.load()
+    comments.writeEdit(60, 'Correction')
+    comments.writeEdit(71, 'Correction')
+    comments.writeReply(8, 'Reply')
+    request.mockResolvedValue(listOf([thread]))
+    await comments.load()
+    await comments.load()
+    const shown = () => comments.threads.value.map(({ messages }) => messages.map(({ id }) => id))
+    expect(shown()).toEqual([[60], [70, 71], [80]])
+    comments.writeReply(8, null)
+    comments.writeEdit(71, null)
+    comments.writeEdit(60, null)
+    expect(shown()).toEqual([[70]])
+    expect(comments.writing.value).toBe(false)
+  })
+
+  it('keeps in view a thread resolved elsewhere while its reply is written', async () => {
+    comments.writeReply(7, 'Reply')
+    request.mockResolvedValueOnce(listOf([{ ...thread, status: 'resolved' }]))
+    await comments.load()
+    expect(comments.currentSlideThreads.value.length + comments.otherSlideThreads.value.length + comments.orphanedThreads.value.length).toBe(1)
+  })
+})
+
+describe('a comment whose answer never came', () => {
+  it('leaves its form when the list has it, which is read again for the messages of others', async () => {
+    const before = [message(70, 'Check spacing'), message(71, 'Done')]
+    const list = listOf([withMessages(...before, message(72, 'Done'), message(73, 'By another'))])
+    request.mockResolvedValueOnce(listOf([withMessages(...before)]))
+    await comments.load()
+    request.mockRejectedValueOnce(cut).mockResolvedValue(list)
+    comments.writeReply(7, 'Done')
+    expect(await comments.replyToThread(7, 'Done')).toBe(true)
+    expect(comments.replyTexts.value.has(7)).toBe(false)
+    await vi.waitFor(() => expect(comments.threads.value).toEqual(list.threads))
+  })
+
+  it('keeps its text when the list does not have it, or does not come either', async () => {
+    comments.setPendingAnchor(comments.currentSlideAnchor())
+    comments.newText.value = 'New comment'
+    request.mockRejectedValueOnce(refusal(502)).mockResolvedValueOnce(listOf([thread]))
+    await comments.createThread(comments.pendingAnchor.value!, 'New comment')
+    expect(comments.error.value).toBe('deck.comments.errors.createFailed')
+    request.mockRejectedValue(cut)
+    await comments.createThread(comments.pendingAnchor.value!, 'New comment')
+    expect(comments.error.value).toBe('deck.comments.errors.unconfirmed')
+    expect(comments.newText.value).toBe('New comment')
+    await vi.waitFor(() => expect(comments.loadError.value).toBe('deck.comments.errors.loadFailed'))
+  })
+
+  it('keeps its text when no list came before to tell it from an earlier one', async () => {
+    request.mockRejectedValueOnce(cut)
+    comments = openComments()
+    await vi.waitFor(() => expect(comments.loadError.value).not.toBeNull())
+    request.mockRejectedValueOnce(cut).mockResolvedValue(listOf([thread]))
+    comments.newText.value = 'Check spacing'
+    expect(await comments.createThread(comments.currentSlideAnchor(), 'Check spacing')).toBeNull()
+    expect(comments.error.value).toBe('deck.comments.errors.unconfirmed')
+    expect(comments.newText.value).toBe('Check spacing')
+  })
+})
+
 describe('a text being written', () => {
   it('stays with its point when the sidebar closes, and leaves once sent', async () => {
     comments.setPendingAnchor(comments.currentSlideAnchor())
@@ -100,7 +228,11 @@ describe('a text being written', () => {
     comments.writeReply(7, 'Reply')
     comments.writeEdit(70, 'Correction')
     comments.closeSidebar()
+    await nextTick()
+    request.mockResolvedValueOnce(listOf([thread]))
     comments.openSidebar()
+    await new Promise(resolve => setTimeout(resolve))
+    expect(request).toHaveBeenCalledOnce()
     expect(comments.pendingAnchor.value).not.toBeNull()
     expect(comments.newText.value).toBe('New comment')
     expect([...comments.replyTexts.value, ...comments.editTexts.value]).toEqual([[7, 'Reply'], [70, 'Correction']])
