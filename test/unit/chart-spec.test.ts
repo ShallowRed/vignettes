@@ -54,8 +54,6 @@ describe('chartPlan', () => {
     expect(plan({ alt: 'A', marks: [{ mark: 'barX', x: 'scripts', y: 'approche' }] })).toEqual({ panels: [{
       options: {},
       marks: [{ mark: 'barX', options: { x: 'scripts', y: 'approche', fill: 'var(--accent)' } }],
-      numericScales: ['x'],
-      categories: { scale: 'y', count: 2 },
     }] })
   })
 
@@ -67,8 +65,25 @@ describe('chartPlan', () => {
       panels: [{ field: 'scripts', title: 'Scripts', subtitle: 'en ko' }, { field: 'lcp', title: 'LCP' }],
     })
     expect(result).toMatchObject({ panels: [
-      { title: 'Scripts', subtitle: 'en ko', options: { marginLeft: 120 }, categories: { scale: 'y', count: 2 }, marks: [{ options: { x: 'scripts' } }, { options: { text: 'scripts' }, numericText: 'scripts' }] },
-      { title: 'LCP', options: { marginLeft: 0, y: { axis: null } }, marks: [{ options: { x: 'lcp' } }, { numericText: 'lcp' }] },
+      { title: 'Scripts', subtitle: 'en ko', options: { marginLeft: 120 }, marks: [{ options: { x: 'scripts' } }, { options: { text: 'scripts' }, numericText: { field: 'scripts', names: false } }] },
+      { title: 'LCP', options: { marginLeft: 0, y: { axis: null } }, marks: [{ options: { x: 'lcp' } }, { numericText: { field: 'lcp', names: false } }] },
+    ] })
+  })
+
+  it('reads the years of the bars as names, in their texts and on the axis that the first panel alone draws', () => {
+    const years = data('annee,demandes,delai\n2023,2340,12\n2024,2480,9')
+    const bars = { mark: 'barX', x: '$panel', y: 'annee' }
+    expect(plan({ alt: 'A', marks: [bars, { mark: 'text', x: '$panel', y: 'annee', text: 'annee' }], panels: [{ field: 'demandes' }, { field: 'delai' }] }, years)).toMatchObject({ panels: [
+      { marks: [{}, { numericText: { field: 'annee', names: true } }] },
+      { options: { marginLeft: 0, y: { axis: null } } },
+    ] })
+  })
+
+  it('keeps the order of the rows on request, with panels too', () => {
+    const bars = { mark: 'barX', x: '$panel', y: 'approche', sort: { y: null } }
+    expect(plan({ alt: 'A', marks: [bars], panels: [{ field: 'scripts' }, { field: 'score' }] })).toMatchObject({ panels: [
+      { marks: [{ options: { sort: { y: null } } }] },
+      { marks: [{ options: { sort: { y: null } } }] },
     ] })
   })
 
