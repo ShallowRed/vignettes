@@ -36,7 +36,7 @@
         "menu": "Geler…",
         "title": "Geler la présentation ?",
         "noticeTitle": "Version figée en ligne",
-        "noticeDescription": "L'adresse {address} affiche la version figée de la présentation. Personne ne peut la modifier tant qu'elle reste gelée.",
+        "noticeDescription": "L'adresse {address} affiche la version figée de la présentation. Personne ne peut modifier son texte tant qu'elle reste gelée.",
         "confirm": "Geler",
         "done": "Présentation gelée"
       },

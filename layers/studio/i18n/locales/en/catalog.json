@@ -36,7 +36,7 @@
         "menu": "Freeze…",
         "title": "Freeze the presentation?",
         "noticeTitle": "Frozen version online",
-        "noticeDescription": "The address {address} shows the frozen version of the presentation. Nobody can edit it while it stays frozen.",
+        "noticeDescription": "The address {address} shows the frozen version of the presentation. Nobody can edit its text while it stays frozen.",
         "confirm": "Freeze",
         "done": "Presentation frozen"
       },

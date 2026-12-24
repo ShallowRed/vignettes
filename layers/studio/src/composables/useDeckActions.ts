@@ -18,11 +18,11 @@ export interface DeckActionEvents {
 /**
  * The entries of a deck's menu, in groups that the catalog card and the
  * management table arrange. `admin` adds the management entries (privileged
- * roles), which a frozen deck does not take; the share entry follows the deck's
- * own `canShare`, and the draft download its `canEdit`. `lifecycle` holds the
- * freeze, the archiving and the unfreeze, which `lifecycleActions` chooses and
- * a confirmation opens; it is empty outside the first space, where the server
- * freezes no deck.
+ * roles); editing a frozen deck, copying it and moving it to the trash wait for
+ * its unfreeze. The share entry follows the deck's own `canShare`, and the draft
+ * download its `canEdit`. `lifecycle` holds the freeze, the archiving and the
+ * unfreeze, which `lifecycleActions` chooses and a confirmation opens; it is
+ * empty outside the first space, where the server freezes no deck.
  */
 export function useDeckActions(emit: DeckActionEvents) {
   const { t } = useI18n()
@@ -34,17 +34,18 @@ export function useDeckActions(emit: DeckActionEvents) {
 
   function deckActions(item: PresentationListItem, admin: boolean) {
     const manages = admin && !isFrozen(item)
-    const share: DropdownMenuItem[] = item.canShare && !isFrozen(item)
-      ? [{ label: t('catalog.deck.share'), icon: 'i-lucide-users', onSelect: () => emit('share', item) }]
-      : []
     return {
-      manage: manages
-        ? [
-            { label: t('common.actions.edit'), icon: 'i-lucide-pencil', to: `/edit/${item.slug}` },
-            { label: t('catalog.deck.metadata'), icon: 'i-lucide-settings-2', onSelect: () => emit('editMeta', item) },
-            ...share,
-          ]
-        : share,
+      manage: [
+        ...(manages
+          ? [{ label: t('common.actions.edit'), icon: 'i-lucide-pencil', to: `/edit/${item.slug}` }]
+          : []),
+        ...(admin
+          ? [{ label: t('catalog.deck.metadata'), icon: 'i-lucide-settings-2', onSelect: () => emit('editMeta', item) }]
+          : []),
+        ...(item.canShare
+          ? [{ label: t('catalog.deck.share'), icon: 'i-lucide-users', onSelect: () => emit('share', item) }]
+          : []),
+      ] satisfies DropdownMenuItem[],
       downloads: [
         ...(item.published !== false
           ? [{ label: t('catalog.deck.downloadPublished'), icon: 'i-lucide-file-down', onSelect: () => downloadPublished(item.slug) }]

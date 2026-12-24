@@ -3,7 +3,7 @@ import type { GrantSummary, PublicationStatus } from '#shared/access'
 import type { DeckMetaPatch, PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
 import { PUBLICATION_STATUSES, sharingLimit } from '#shared/access'
-import { ACCESS_PASSWORD_MIN_LENGTH, STATUS_CONFIG } from '#shared/presentations'
+import { ACCESS_PASSWORD_MIN_LENGTH, isFrozen, STATUS_CONFIG } from '#shared/presentations'
 import { folderChoices, grantFolderOf } from '#shared/projects'
 import { useMutation, useQuery } from '@pinia/colada'
 import { isDeckSlug, slugifyDeck } from '@vignettes/core/deck'
@@ -40,6 +40,7 @@ const open = defineModel<boolean>('open', { required: true })
 
 const { role, privileged, user, owner: isOwner } = useAppSession()
 const canShare = computed(() => props.item.canShare === true)
+const frozen = computed(() => isFrozen(props.item))
 const { deckUrl, copyLinks } = useDeckLinks()
 const toast = useToast()
 const { invalidatePresentations } = useCatalogCache()
@@ -298,11 +299,12 @@ const audience = computed(() => {
                   {{ t('deck.meta.stableAddress') }}
                 </p>
                 <p class="settings__hint">
-                  {{ t('deck.meta.stableAddressHint') }}
+                  {{ frozen ? t('catalog.lifecycle.refusals.frozen') : t('deck.meta.stableAddressHint') }}
                 </p>
               </div>
               <UInput
                 v-model="state.alias"
+                :disabled="frozen"
                 :placeholder="t('deck.meta.aliasPlaceholder')"
                 class="w-full font-mono"
                 :ui="{ base: 'ps-9', leading: 'ps-3' }"

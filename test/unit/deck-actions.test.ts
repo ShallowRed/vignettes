@@ -20,3 +20,12 @@ it.each([
   const { deckActions } = useDeckActions(() => {})
   expect(deckActions({ slug: 'talk', lifecycle: 'live', alias: 'demo' } as PresentationListItem, true).lifecycle.map(entry => entry.label)).toEqual(labels)
 })
+
+it.each([
+  ['an account that manages the catalog', true, ['catalog.deck.metadata', 'catalog.deck.share']],
+  ['a collaborator who may share it', false, ['catalog.deck.share']],
+])('the menu of a frozen deck, for %s, holds its settings and its sharing', (_, admin, labels) => {
+  const { deckActions } = useDeckActions(() => {})
+  const { manage, family, trash } = deckActions({ slug: 'talk', lifecycle: 'frozen', alias: 'demo', canShare: true } as PresentationListItem, admin)
+  expect([...manage, ...family, ...trash].map(entry => entry.label)).toEqual(labels)
+})
