@@ -2,7 +2,7 @@
 // styles of its slides, and of probe elements laid in a slide for the elements
 // the deck does not hold. The one module of the export that reads the DOM.
 
-import type { Box, PptxRoleStyle, PptxSlideBoxes, PptxStyle, SlideRole } from '@vignettes/pptx'
+import type { Box, PptxRoleStyle, PptxSlideSizes, PptxSlideStyle, PptxStyle, SlideRole } from '@vignettes/pptx'
 import { fontFamilies, fontName, ROLE_LEVELS } from '@vignettes/pptx'
 
 let canvasContext: CanvasRenderingContext2D | null | undefined
@@ -39,13 +39,19 @@ function officeMono(stack: string): string | undefined {
   return OFFICE_MONO.find(font => families.includes(font.toLowerCase()))
 }
 
-/** The computed styles of the elements of `html` laid, hidden, in `host`: one per selector. */
-function probe(host: Element, html: string, selectors: readonly string[]): CSSStyleDeclaration[] {
+/** The elements of `html` laid, hidden, in `host`; the caller removes them. */
+function hiddenIn(host: Element, html: string): HTMLElement {
   const holder = document.createElement('div')
   holder.setAttribute('aria-hidden', 'true')
   holder.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;inset:0;'
   holder.innerHTML = html
   host.append(holder)
+  return holder
+}
+
+/** The computed styles of the elements of `html` laid, hidden, in `host`: one per selector. */
+function probe(host: Element, html: string, selectors: readonly string[]): CSSStyleDeclaration[] {
+  const holder = hiddenIn(host, html)
   try {
     return selectors.map((selector) => {
       const element = holder.querySelector(selector)
@@ -66,6 +72,11 @@ function backgroundImage(style: CSSStyleDeclaration): string | undefined {
   return style.backgroundImage.match(/url\((["']?)(.*?)\1\)/)?.[2]
 }
 
+/** The title of a slide: a `##` or a `###` opens a content slide. */
+function titleOf(section: Element): HTMLElement | undefined {
+  return section.querySelector<HTMLElement>(':scope > .slide-content-pane :is(h1, h2, h3)') ?? undefined
+}
+
 function roleStyle(root: HTMLElement, role: SlideRole, page: string | undefined): Partial<PptxRoleStyle> | undefined {
   const level = ROLE_LEVELS[role]
   const section = root.querySelector<HTMLElement>(`.slides section.slide-${level}`)
@@ -74,7 +85,7 @@ function roleStyle(root: HTMLElement, role: SlideRole, page: string | undefined)
   const sectionStyle = getComputedStyle(section)
   const layer = root.querySelector<HTMLElement>(`.backgrounds .slide-background.slide-${level}`)
   const layerStyle = layer ? getComputedStyle(layer) : undefined
-  const heading = section.querySelector<HTMLElement>(level)
+  const heading = titleOf(section)
   const headingStyle = heading ? getComputedStyle(heading) : sectionStyle
   const text = hex(sectionStyle.color)
   return {
@@ -116,13 +127,13 @@ function onSlide(box: Box, width: number, height: number): Box {
  * Where the pretitle, the title, the body and the media of a slide sit, scaled
  * from the window to the slide. A slide out of the layout has no boxes.
  */
-function slideBoxes(section: HTMLElement, width: number | undefined): PptxSlideBoxes | undefined {
+function slideBoxes(section: HTMLElement, width: number | undefined): PptxSlideStyle | undefined {
   const rect = section.getBoundingClientRect()
   if (!rect.width || !width)
     return undefined
   const scale = width / rect.width
   const pane = section.querySelector('.slide-content-pane')
-  const heading = pane?.querySelector('h1, h2, h3') ?? undefined
+  const heading = titleOf(section)
   const article = pane?.querySelector('article')
   const body = article
     ? [...article.children]
@@ -133,6 +144,36 @@ function slideBoxes(section: HTMLElement, width: number | undefined): PptxSlideB
     title: heading && boxOf([heading], rect, scale),
     body: boxOf(body, rect, scale),
     media: media && onSlide(media, width, rect.height * scale),
+  }
+}
+
+/**
+ * The text sizes of each slide. A paragraph laid in the body gives that of the
+ * text, alone (`lead`) and inside another element (`body`): the theme may size
+ * them apart, and shrinks both beside a large media.
+ */
+function slideSizes(sections: readonly HTMLElement[]): PptxSlideSizes[] {
+  // Every slide takes its paragraphs before the first read: the browser computes the styles once.
+  const holders = sections.map((section) => {
+    const article = section.querySelector(':scope > .slide-content-pane > article')
+    return article ? hiddenIn(article, '<p>p</p><div><p>p</p></div>') : undefined
+  })
+  try {
+    return sections.map((section, index) => {
+      const size = (element: Element | null | undefined) => element ? px(getComputedStyle(element).fontSize) : undefined
+      const pane = section.querySelector(':scope > .slide-content-pane')
+      return {
+        title: size(titleOf(section)),
+        pretitle: size(pane?.querySelector('.slide-pretitle p')),
+        subtitle: size(pane?.querySelector('.slide-subtitle p')),
+        lead: size(holders[index]?.querySelector(':scope > p')),
+        body: size(holders[index]?.querySelector(':scope > div > p')),
+        code: size(pane?.querySelector('pre')),
+      }
+    })
+  }
+  finally {
+    holders.forEach(holder => holder?.remove())
   }
 }
 
@@ -155,7 +196,8 @@ function withSlidesShown<T>(root: HTMLElement, measure: () => T): T {
 /** The look of the deck rendered in `root`, the `.reveal` element; none before its slides are laid out. */
 export function measurePptxStyle(root: HTMLElement): PptxStyle | undefined {
   const slides = root.querySelector<HTMLElement>('.slides')
-  const content = root.querySelector<HTMLElement>('.slides section.slide-h3') ?? root.querySelector<HTMLElement>('.slides section')
+  // A large media shrinks the text beside it: a slide without one gives the look of the deck.
+  const content = root.querySelector<HTMLElement>('.slides section.slide-h3:not(.layout-media)') ?? root.querySelector<HTMLElement>('.slides section.slide-h3') ?? root.querySelector<HTMLElement>('.slides section')
   if (!slides || !content)
     return undefined
   const host = content.querySelector('article') ?? content
@@ -185,6 +227,8 @@ export function measurePptxStyle(root: HTMLElement): PptxStyle | undefined {
     if (measured)
       roles[role] = measured
   }
+  const sections = [...root.querySelectorAll<HTMLElement>('.slides section:not(.stack)')]
+  const sizes = slideSizes(sections)
   const headSurface = hex(head!.backgroundColor)
   return {
     width,
@@ -203,6 +247,6 @@ export function measurePptxStyle(root: HTMLElement): PptxStyle | undefined {
     table: { headSurface, headText: headSurface && hex(head!.color), line: hex(cell!.borderBottomColor) ?? border },
     frame: { surface: accentBg, line: border, text: mentionToken },
     roles,
-    slides: withSlidesShown(root, () => [...root.querySelectorAll<HTMLElement>('.slides section:not(.stack)')].map(section => slideBoxes(section, width))),
+    slides: withSlidesShown(root, () => sections.map((section, index) => ({ ...slideBoxes(section, width), sizes: sizes[index] }))),
   }
 }

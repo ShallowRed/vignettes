@@ -17,12 +17,23 @@ export interface PptxRoleStyle {
   text: string
 }
 
-/** Where the title, the body and the media of one slide sit on the rendered slide; a part the slide does not show has no box. */
-export interface PptxSlideBoxes {
+/** The text sizes of one slide, in slide pixels; `lead` is that of a paragraph of the body that no other element holds. */
+export interface PptxSlideSizes {
+  title?: number
+  pretitle?: number
+  subtitle?: number
+  body?: number
+  lead?: number
+  code?: number
+}
+
+/** Where the title, the body and the media of one slide sit on the rendered slide, and its text sizes; a part the slide does not show has no box. */
+export interface PptxSlideStyle {
   pretitle?: Box
   title?: Box
   body?: Box
   media?: Box
+  sizes?: PptxSlideSizes
 }
 
 /**
@@ -49,8 +60,8 @@ export interface PptxStyle {
   table?: { headSurface?: string, headText?: string, line?: string }
   frame?: { surface?: string, line?: string, text?: string }
   roles?: Partial<Record<SlideRole, Partial<PptxRoleStyle>>>
-  /** The boxes of each slide shown, in the order of the deck. */
-  slides?: (PptxSlideBoxes | undefined)[]
+  /** The look of each slide shown, in the order of the deck. */
+  slides?: (PptxSlideStyle | undefined)[]
 }
 
 /**
@@ -83,6 +94,7 @@ export interface PptxMaster {
     pretitle: number
     subtitle: number
     body: number
+    lead: number
     code: number
     small: number
   }
@@ -140,7 +152,7 @@ function fixedMaster(meta: Readonly<Record<string, unknown>>): PptxMaster {
       section: { ...FIXED_ROLE, titleSize: 48 },
       content: { ...FIXED_ROLE, titleSize: 36 },
     },
-    sizes: { pretitle: 18, subtitle: 26, body: 24, code: 18, small: 14 },
+    sizes: { pretitle: 18, subtitle: 26, body: 24, lead: 24, code: 18, small: 14 },
     slideNumber: Boolean(mergeRevealConfig(reveal).slideNumber),
   }
 }
@@ -189,8 +201,19 @@ export function pptxMaster(meta: Readonly<Record<string, unknown>>, style?: Pptx
       pretitle: positive(style.pretitle?.size) ?? fixed.sizes.pretitle,
       subtitle: bodySize,
       body: bodySize,
+      lead: bodySize,
       code: positive(style.code?.size) ?? fixed.sizes.code,
       small: Math.round(bodySize * 0.6),
     },
+  }
+}
+
+/** The master as a slide of this role shows it: its own text sizes over those of the deck. */
+export function slideMaster(master: PptxMaster, role: SlideRole, sizes: PptxSlideSizes = {}): PptxMaster {
+  const { title, ...text } = sizes
+  return {
+    ...master,
+    sizes: over(master.sizes, text),
+    roles: { ...master.roles, [role]: over(master.roles[role], { titleSize: title }) },
   }
 }

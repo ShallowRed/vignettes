@@ -22,7 +22,8 @@ export interface Run {
   newline?: boolean
 }
 
-export type ParagraphKind = 'text' | 'heading' | 'item' | 'quote' | 'highlight' | 'subtitle' | 'caption'
+/** `lead` is a paragraph of the body of a title slide, which the theme sizes apart from the text of the other slides. */
+export type ParagraphKind = 'text' | 'lead' | 'heading' | 'item' | 'quote' | 'highlight' | 'subtitle' | 'caption'
 
 export interface Paragraph {
   kind: ParagraphKind
@@ -335,8 +336,8 @@ function tableRows(table: Node, context: ReadContext): Run[][][] {
   return rows
 }
 
-/** The blocks of a part of a slide body, with the speaker notes collected aside. */
-function readBlocks(nodes: readonly Node[], context: ReadContext, notes: string[] = []): Block[] {
+/** The blocks of a part of a slide body, with the speaker notes collected aside; `direct` is the kind of the paragraphs that no other element holds. */
+function readBlocks(nodes: readonly Node[], context: ReadContext, notes: string[] = [], direct: ParagraphKind = 'text'): Block[] {
   const blocks: Block[] = []
   for (const node of nodes) {
     if (node.type === 'text') {
@@ -372,7 +373,7 @@ function readBlocks(nodes: readonly Node[], context: ReadContext, notes: string[
     if (tag === 'p') {
       const runs = readRuns(node.children ?? [], context)
       if (runs.some(run => run.text.trim()))
-        pushParagraphs(blocks, [{ kind: 'text', runs }])
+        pushParagraphs(blocks, [{ kind: direct, runs }])
       blocks.push(...inlineImages(node.children ?? [], context))
     }
     else if (/^h[1-6]$/.test(tag)) {
@@ -464,7 +465,7 @@ export function readSlide(slide: Slide, context: ReadContext): SlidePlan {
   const role = (Object.keys(ROLE_LEVELS) as SlideRole[]).find(name => ROLE_LEVELS[name] === level) ?? 'content'
   const heading = headingOf(slide.header)
   const notes: string[] = []
-  const body = readBlocks(childrenOf(slide.body), context, notes)
+  const body = readBlocks(childrenOf(slide.body), context, notes, role === 'title' ? 'lead' : 'text')
   const subtitle = childrenOf(slide.subtitle).flatMap(node => tagOf(node) === 'p' ? node.children ?? [] : [node])
   const subtitleRuns = readRuns(subtitle, context)
   if (subtitleRuns.length) {

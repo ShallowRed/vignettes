@@ -97,6 +97,22 @@ function offsetOf(xml: string, text: string): number | undefined {
   return y === undefined ? undefined : Number(y) / 914400 / (13.333 / 1200)
 }
 
+/** The horizontal offset, in slide pixels of a 1200 pixel wide deck, of the shape of a part that holds `text`. */
+function offsetXOf(xml: string, text: string): number {
+  return Number(xml.split('<p:sp>').find(part => part.includes(text))?.match(/<a:off x="(\d+)"/)?.[1]) / 914400 / (13.333 / 1200)
+}
+
+/** The size of the text that starts with `text`, in slide pixels of a 1200 pixel wide deck. */
+function sizeOf(xml: string, text: string): number {
+  return Number(xml.split('<a:r>').find(run => run.includes(`<a:t>${text}`))?.match(/ sz="(\d+)"/)?.[1]) / 100 / 72 / (13.333 / 1200)
+}
+
+/** The left, the top, the width and the height of the first image, in slide pixels of a 1200 pixel wide deck; empty without an image. */
+function photoOf(xml: string): number[] {
+  const numbers = xml.match(/<p:pic>[\s\S]*?<a:off x="(\d+)" y="(\d+)"\/>\s*<a:ext cx="(\d+)" cy="(\d+)"/)?.slice(1) ?? []
+  return numbers.map(value => Math.round(Number(value) / 914400 / (13.333 / 1200)))
+}
+
 const shown = (slides: readonly Slide[]) => slides.flatMap(slide => slide.verticalSlides?.length ? slide.verticalSlides : [slide])
 
 function slidePaths(zip: JSZip, folder: 'slides' | 'notesSlides', prefix: string): string[] {
@@ -305,6 +321,53 @@ describe('writePptx', () => {
     const unmatched = await write(raw, { ...STYLE, slides: [boxes, boxes] })
     const placeholder = await unmatched.zip.file(slidePaths(unmatched.zip, 'slides', 'slide')[0]!)!.async('string')
     expect(placeholder).toMatch(/<p:ph[^>]*type="body"/)
+  })
+
+  it('keeps the photo of a title slide where the host measured it, beside its title', async () => {
+    const raw = '---\ntitle: Photo\n---\n\n# Un titre\n\n:layout{media="left" src="/images/photo.png"}\n\nUne phrase.\n'
+    const box = async (style: PptxStyle) => {
+      const { zip } = await write(raw, style)
+      const xml = await zip.file(slidePaths(zip, 'slides', 'slide')[0]!)!.async('string')
+      return { zip, photo: photoOf(xml) }
+    }
+    const estimated = await box(STYLE)
+    expect(estimated.photo).toEqual([0, 0, 600, 800])
+    const layouts = await Promise.all(estimated.zip.file(/^ppt\/slideLayouts\/slideLayout\d+\.xml$/).map(file => file.async('string')))
+    // The title stands in the column of the text, right of the photo.
+    expect(offsetXOf(layouts.find(xml => xml.includes('média à gauche'))!, 'type="title"')).toBeCloseTo(664, 0)
+    const measured = await box({ ...STYLE, slides: [{ media: { x: 0, y: 40, w: 480, h: 720 } }] })
+    expect(measured.photo).toEqual([0, 40, 480, 720])
+  })
+
+  it('writes the paragraphs of a title slide in the size the host measured, and its list in the size of the body, right under them', async () => {
+    const raw = '---\ntitle: Couverture\n---\n\n# Un titre\n\nUne phrase.\n\n- un point\n\n---\n\n### Un contenu\n\nUn paragraphe.\n'
+    const { zip } = await write(raw, { ...STYLE, slides: [{ sizes: { body: 24, lead: 36 } }, { sizes: { body: 24, lead: 36 } }] })
+    const xml = (await Promise.all(slidePaths(zip, 'slides', 'slide').map(path => zip.file(path)!.async('string')))).join('')
+    expect(sizeOf(xml, 'Une phrase.')).toBeCloseTo(36, 0)
+    expect(sizeOf(xml, 'un point')).toBeCloseTo(24, 0)
+    expect(sizeOf(xml, 'Un paragraphe.')).toBeCloseTo(24, 0)
+    expect(xml.split('<a:p>').find(paragraph => paragraph.includes('<a:t>un point'))).not.toContain('<a:spcBef>')
+  })
+
+  it.each([['title', '#'], ['content', '##']])('gives each %s slide of one layout its own places and text sizes', async (_, mark) => {
+    const slide = (name: string) => `${mark} Titre ${name}\n\n:pretitle{text="Avant ${name}"}\n:subtitle{text="Sous ${name}"}\n:layout{media="top" src="/images/photo.png"}\n\nTexte ${name}.\n\n~~~\ncode ${name}\n~~~\n`
+    const look = (mediaHeight: number, title: number, body: number) => ({
+      title: { x: 64, y: mediaHeight + 20, w: 1072, h: 60 },
+      body: { x: 64, y: mediaHeight + 100, w: 1072, h: 40 },
+      media: { x: 0, y: 0, w: 1200, h: mediaHeight },
+      sizes: { title, body, lead: body, pretitle: body - 2, subtitle: body - 4, code: body - 6 },
+    })
+    const { zip } = await write(`---\ntitle: Places\n---\n\n${slide('un')}\n---\n\n${slide('deux')}`, { ...STYLE, slides: [look(600, 64, 24), look(400, 40, 16)] })
+    const slides = await Promise.all(slidePaths(zip, 'slides', 'slide').map(path => zip.file(path)!.async('string')))
+    const read = (xml: string, name: string) => {
+      const [y, height] = xml.match(/type="title"[\s\S]*?<a:off x="\d+" y="(\d+)"\/><a:ext cx="\d+" cy="(\d+)"/)!.slice(1).map(value => Number(value) / 914400 / (13.333 / 1200))
+      return [photoOf(xml)[3], y! + height!, offsetOf(xml, `Sous ${name}`)!, ...['Titre', 'Texte', 'Avant', 'Sous', 'code'].map(text => sizeOf(xml, `${text} ${name}`))].map(value => Math.round(value!))
+    }
+    expect(read(slides[0]!, 'un')).toEqual([600, 680, 700, 64, 24, 22, 20, 18])
+    expect(read(slides[1]!, 'deux')).toEqual([400, 480, 500, 40, 16, 14, 12, 10])
+    // The layout of the file takes the size of the title of the first slide.
+    const layout = (await Promise.all(zip.file(/^ppt\/slideLayouts\/slideLayout\d+\.xml$/).map(file => file.async('string')))).find(xml => xml.includes('média en haut'))!
+    expect(Number(layout.match(/type="title"[\s\S]*? sz="(\d+)"/)?.[1]) / 100 / 72 / (13.333 / 1200)).toBeCloseTo(64, 0)
   })
 
   it('embeds the font the host gives under its family, and leaves out a format it does not read', async () => {

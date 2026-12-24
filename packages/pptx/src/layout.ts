@@ -23,62 +23,52 @@ const SIZES: Record<MediaSize, number> = { '1/3': 1 / 3, '1/2': 1 / 2, '2/3': 2 
 const PLACEMENT_NAMES: Record<PaneMedia['placement'], string> = { right: 'à droite', left: 'à gauche', top: 'en haut', bottom: 'en bas' }
 const ROLE_NAMES: Record<SlideRole, string> = { title: 'Titre', section: 'Section', content: 'Contenu' }
 
-/** The layout a slide takes: one per role, and one per media placement and size on a content slide. */
+/** The part of the slide the media leaves to the text, and the box of the media, on the side `:layout` names. */
+function mediaSplit(media: PaneMedia | undefined, W: number, H: number): { text: Box, media?: Box } {
+  if (!media)
+    return { text: { x: 0, y: 0, w: W, h: H } }
+  const share = SIZES[media.size]
+  if (media.placement === 'right' || media.placement === 'left') {
+    const w = W * share
+    const left = media.placement === 'left'
+    return { text: { x: left ? w : 0, y: 0, w: W - w, h: H }, media: { x: left ? 0 : W - w, y: 0, w, h: H } }
+  }
+  const h = H * share
+  const top = media.placement === 'top'
+  return { text: { x: 0, y: top ? h : 0, w: W, h: H - h }, media: { x: 0, y: top ? 0 : H - h, w: W, h } }
+}
+
+/** The layout a slide takes: one per role, media placement and media size. */
 export function layoutFor(role: SlideRole, media: PaneMedia | undefined, master: PptxMaster): LayoutPlan {
   const { width: W, height: H, padding } = master
-  const m = padding.x
-  // The title and the section slides center their title and its paragraph on the height, as the theme does.
-  if (role === 'title' || role === 'section') {
-    const width = W - 2 * m
-    return { name: ROLE_NAMES[role], role, title: { x: m, y: H * 0.2, w: width, h: H * 0.3 }, body: { x: m, y: H * 0.52, w: width, h: H * 0.3 } }
-  }
-  const titleTop = padding.y
-  const bodyTop = titleTop + H * 0.17
-  const title: Box = { x: m, y: titleTop, w: W - 2 * m, h: H * 0.15 }
-  const body: Box = { x: m, y: bodyTop, w: W - 2 * m, h: H - bodyTop - padding.y - H * 0.05 }
-  if (!media)
-    return { name: ROLE_NAMES.content, role, title, body }
-  const share = SIZES[media.size]
-  const name = `${ROLE_NAMES.content}, média ${PLACEMENT_NAMES[media.placement]} ${media.size}`
-  if (media.placement === 'right' || media.placement === 'left') {
-    const mediaWidth = W * share
-    const textX = media.placement === 'left' ? mediaWidth + m : m
-    const textWidth = W - mediaWidth - 2 * m
-    return {
-      name,
-      role,
-      title: { ...title, x: textX, w: textWidth },
-      body: { ...body, x: textX, w: textWidth },
-      media: { x: media.placement === 'left' ? 0 : W - mediaWidth, y: 0, w: mediaWidth, h: H },
-    }
-  }
-  const mediaHeight = H * share
-  if (media.placement === 'top') {
-    const titleY = mediaHeight + H * 0.03
-    return {
-      name,
-      role,
-      title: { ...title, y: titleY, h: H * 0.1 },
-      body: { ...body, y: titleY + H * 0.11, h: Math.max(H * 0.1, H - titleY - H * 0.11 - H * 0.05) },
-      media: { x: 0, y: 0, w: W, h: mediaHeight },
-    }
-  }
-  const bodyBottom = H - mediaHeight - H * 0.03
-  return {
-    name,
+  const { text, media: mediaBox } = mediaSplit(media, W, H)
+  const x = text.x + padding.x
+  const w = text.w - 2 * padding.x
+  const plan = {
+    name: media ? `${ROLE_NAMES[role]}, média ${PLACEMENT_NAMES[media.placement]} ${media.size}` : ROLE_NAMES[role],
     role,
-    title,
-    body: { ...body, h: Math.max(H * 0.1, bodyBottom - body.y) },
-    media: { x: 0, y: H - mediaHeight, w: W, h: mediaHeight },
+    ...(mediaBox ? { media: mediaBox } : {}),
   }
+  // The title and the section slides center their title and its paragraph on the height, as the theme does.
+  if (role === 'title' || role === 'section')
+    return { ...plan, title: { x, y: text.y + text.h * 0.2, w, h: text.h * 0.3 }, body: { x, y: text.y + text.h * 0.52, w, h: text.h * 0.3 } }
+  if (media?.placement === 'top') {
+    const titleY = text.y + H * 0.03
+    return { ...plan, title: { x, y: titleY, w, h: H * 0.1 }, body: { x, y: titleY + H * 0.11, w, h: Math.max(H * 0.1, H - titleY - H * 0.11 - H * 0.05) } }
+  }
+  const bodyY = padding.y + H * 0.17
+  const bodyHeight = media?.placement === 'bottom' ? Math.max(H * 0.1, text.h - H * 0.03 - bodyY) : H - bodyY - padding.y - H * 0.05
+  return { ...plan, title: { x, y: padding.y, w, h: H * 0.15 }, body: { x, y: bodyY, w, h: bodyHeight } }
 }
 
 /** The text size of a paragraph, in slide pixels. */
 export function paragraphSize(paragraph: Paragraph, master: PptxMaster, base = master.sizes.body): number {
   if (paragraph.kind === 'heading')
     return Math.round(base * 1.2)
+  if (paragraph.kind === 'lead')
+    return master.sizes.lead
   if (paragraph.kind === 'subtitle')
-    return Math.max(base, master.sizes.subtitle)
+    return master.sizes.subtitle
   if (paragraph.kind === 'caption')
     return Math.round(base * 0.8)
   return base

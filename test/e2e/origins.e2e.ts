@@ -87,11 +87,38 @@ test('the PowerPoint command, on trial, downloads a file with a slide per slide 
   expect(await zip.file('ppt/slides/slide1.xml')!.async('string')).toContain('<a:t>Composants</a:t>')
 })
 
-test('a photo beside the text fills its side of the PowerPoint slide and stays inside it', async ({ page }) => {
+test('each slide keeps in the PowerPoint file the place of its photo, the size of its text and the weight of its title', async ({ page }) => {
   const { zip } = await exportPowerPoint(page, '/slides/photos')
-  const numbers = async (path: string, pattern: RegExp) => (await zip.file(path)!.async('string')).match(pattern)!.slice(1).map(Number)
-  const [width, height] = await numbers('ppt/presentation.xml', /<p:sldSz cx="(\d+)" cy="(\d+)"/) as [number, number]
-  const [x, y, w, h] = await numbers('ppt/slides/slide2.xml', /<p:pic>.*?<a:off x="(-?\d+)" y="(-?\d+)"\/>\s*<a:ext cx="(\d+)" cy="(\d+)"/s) as [number, number, number, number]
-  // In thousandths of the slide, as the export rounds its measures.
-  expect([(x + w) / width, y / height, h / height].map(share => Math.round(share * 1000))).toEqual([1000, 0, 1000])
+  const numbers = (xml: string, pattern: RegExp) => xml.match(pattern)?.slice(1).map(Number) ?? []
+  const [width, height] = numbers(await zip.file('ppt/presentation.xml')!.async('string'), /<p:sldSz cx="(\d+)" cy="(\d+)"/) as [number, number]
+  const slides = page.locator('.reveal .slides section')
+  for (let index = 0; index < await slides.count(); index++) {
+    const shown = await slides.nth(index).evaluate((section) => {
+      const slide = section.getBoundingClientRect()
+      const hidden = getComputedStyle(section).display === 'none'
+      const media = section.querySelector('.slide-media-pane.fit-cover:not(.is-scaled)')?.getBoundingClientRect()
+      const within = (share: number) => Math.round(Math.min(1, Math.max(0, share)) * 1000)
+      const size = (selector: string) => Number.parseFloat(getComputedStyle(section.querySelector(selector)!).fontSize)
+      return {
+        hidden,
+        photo: media && [(media.left - slide.left) / slide.width, (media.right - slide.left) / slide.width, (media.top - slide.top) / slide.height, (media.bottom - slide.top) / slide.height].map(within),
+        sizes: [size('h1, h2, h3'), size('article p')],
+        bold: Number(getComputedStyle(section.querySelector('h1, h2, h3')!).fontWeight) >= 600,
+        width: Number.parseFloat(getComputedStyle(section.closest('.slides')!).width),
+      }
+    })
+    expect(shown.hidden, `slide ${index + 1} is laid out`).toBe(false)
+    const xml = await zip.file(`ppt/slides/slide${index + 1}.xml`)!.async('string')
+    if (shown.photo) {
+      const [x, y, w, h] = numbers(xml, /<p:pic>.*?<a:off x="(-?\d+)" y="(-?\d+)"\/>\s*<a:ext cx="(\d+)" cy="(\d+)"/s) as [number, number, number, number]
+      const written = [x / width, (x + w) / width, y / height, (y + h) / height].map(share => share * 1000)
+      // In thousandths of the slide, as the export rounds its measures.
+      written.forEach((edge, at) => expect(Math.abs(edge - shown.photo![at]!), `edge ${at} of the photo of slide ${index + 1}`).toBeLessThan(2))
+    }
+    // The first run is the title, and the text of the deck starts with "Le bilan" or "Un paragraphe"; the slide is 13.333 inches wide.
+    const runs = xml.split('<a:r>').slice(1)
+    const texts = [runs[0]!, runs.find(run => /<a:t>(?:Le bilan|Un paragraphe)/.test(run))!]
+    expect(/<a:rPr[^>]* b="1"/.test(runs[0]!), `the title of slide ${index + 1} is bold`).toBe(shown.bold)
+    texts.forEach((run, at) => expect(numbers(run, / sz="(\d+)"/)[0]! / 100, `text ${at} of slide ${index + 1}`).toBeCloseTo(shown.sizes[at]! * 13.333 * 72 / shown.width, 0))
+  }
 })
