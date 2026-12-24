@@ -6,8 +6,8 @@ lang: fr
 syntax:
   split: heading
 brand:
-  ministry: [Ministère, 'de la Transition écologique,', de la Biodiversité et des Négociations climatiques internationales]
-  operator: /pictograms/buildings/city-hall.svg
+  ministry: [Ministère, 'de la Transition écologique, de la Biodiversité, de la Forêt,', de la Mer et des Négociations climatiques internationales]
+  operator: /images/placeholder.svg
   operatorAlt: Agence
   slides: all
 ---

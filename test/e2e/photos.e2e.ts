@@ -58,6 +58,7 @@ function meets(page: Page, selector: string): Promise<boolean> {
 
 test('a photo beside the text leaves the bloc marque in view', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'The geometry comes from the theme stylesheet; Chromium is enough to keep its rules.')
+  // The logo of the operator is an SVG without dimensions, and two lines of the title wrap if it narrows them.
   for (const index of [0, 1, 2, 3, 4]) {
     await page.goto(`/slides/marque-et-photos#/${index}`)
     await expect(page.locator('.reveal.ready')).toHaveCount(1)
