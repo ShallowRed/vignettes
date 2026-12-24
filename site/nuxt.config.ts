@@ -158,6 +158,10 @@ export default defineNuxtConfig({
   },
 
   nitro: {
+    // Nitro writes `.br` and `.gz` files next to the pages, scripts and stylesheets
+    // of 1 KB or more: Caddy sends the one that the browser accepts (`precompressed`
+    // of `file_server`).
+    compressPublicAssets: true,
     prerender: {
       // The crawler follows the links of the pages; none leads to these.
       routes: [...Object.keys(redirects), ...SANDBOX_PAGES.map(page => `${page}/presenter`)],
