@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MermaidConfig } from 'mermaid'
+import { inPrintView } from '@vignettes/core/render'
 import { inject, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { useDeckMessages } from '../../composables/useDeckMessages.ts'
 import { DECK_IMAGE_URL, REVEAL_SYNC } from '../../config/injection-keys.ts'
@@ -14,8 +15,8 @@ const props = defineProps<{
    */
   theme?: 'default' | 'dark' | 'forest' | 'neutral'
   /**
-   * Reveal steps as node-id groups: `A,B|C|D` shows A and B, then C, then D; edges follow their later node.
-   * @fr Étapes d'apparition, en groupes d'identifiants de nœuds : `A,B|C|D` montre A et B, puis C, puis D ; un lien apparaît avec le dernier de ses deux nœuds.
+   * Reveal steps as node-id groups: `A,B|C|D` shows A and B, then C, then D; edges follow their later node, except an edge named in the source (`A e1@--> B`), shown from the start.
+   * @fr Étapes d'apparition, en groupes d'identifiants de nœuds : `A,B|C|D` montre A et B, puis C, puis D ; un lien apparaît avec le dernier de ses deux nœuds, sauf un lien nommé dans la source (`A e1@--> B`), affiché dès le départ.
    */
   steps?: string
 }>()
@@ -33,36 +34,35 @@ const messages = useDeckMessages()
 const revealSync = inject(REVEAL_SYNC, undefined)
 const resolveAddress = inject(DECK_IMAGE_URL, undefined)
 
-// Flowchart node ids look like `flowchart-A-12`, edge paths like `L_A_B_0`; node ids
-// in the source must stay free of `-` and `_` for the edge match.
-function applySteps(svgRoot: SVGElement, steps: string) {
+// Mermaid gives the node `A` of a flowchart the id `<prefix>-flowchart-A-0`, the
+// subgraph `S` the id `<prefix>-S`, and a link the `data-id` `L_A_B_0`, on its line
+// and on its label. An id can hold `_` too: the two ends of a link are the ids
+// drawn that make up its own.
+function applySteps(drawing: Element, prefix: string, steps: string) {
   const groups = steps.split('|').map(g => g.split(',').map(id => id.trim()).filter(Boolean))
-  const stepOf = new Map<string, number>()
-  groups.forEach((ids, i) => ids.forEach(id => stepOf.set(id, i)))
-  const mark = (el: Element, index: number) => {
+  const stepOf = new Map(groups.flatMap((ids, step) => ids.map(id => [id, step] as const)))
+  const mark = (el: Element, ids: string[]) => {
+    const indexes = ids.flatMap(id => stepOf.get(id) ?? [])
+    if (!indexes.length)
+      return
     el.classList.add('fragment')
-    el.setAttribute('data-fragment-index', String(index))
+    el.setAttribute('data-fragment-index', String(Math.max(...indexes)))
   }
-  svgRoot.querySelectorAll('g.node').forEach((g) => {
-    const m = g.id.match(/^(?:flowchart|graph)-(.+)-\d+$/)
-    const step = m ? stepOf.get(m[1]!) : undefined
-    if (step !== undefined)
-      mark(g, step)
-  })
-  const edgeStep = (id: string) => {
-    const m = id.match(/^L[-_]([^-_]+)[-_]([^-_]+)[-_]\d+$/)
-    if (!m)
-      return undefined
-    const a = stepOf.get(m[1]!)
-    const b = stepOf.get(m[2]!)
-    return a === undefined || b === undefined ? undefined : Math.max(a, b)
+  const drawn = new Set([...drawing.querySelectorAll('.cluster')].map(({ id }) => id.slice(prefix.length + 1)))
+  const nodePrefix = `${prefix}-flowchart-`
+  for (const node of drawing.querySelectorAll('.nodes g[id]')) {
+    if (!node.id.startsWith(nodePrefix))
+      continue
+    const id = node.id.slice(nodePrefix.length).replace(/-\d+$/, '')
+    drawn.add(id)
+    mark(node, [id])
   }
-  svgRoot.querySelectorAll('path.flowchart-link, g.edgeLabel').forEach((el) => {
-    const id = el.id || el.getAttribute('data-id') || ''
-    const step = edgeStep(id.replace(/^L-L/, 'L'))
-    if (step !== undefined)
-      mark(el, step)
-  })
+  for (const link of drawing.querySelectorAll('.flowchart-link, .edgeLabel [data-id]')) {
+    const ends = link.getAttribute('data-id')?.match(/^L_(.+)_\d+$/)?.[1] ?? ''
+    const from = [...drawn].find(id => ends.startsWith(`${id}_`) && drawn.has(ends.slice(id.length + 1)))
+    if (from !== undefined)
+      mark(link, [from, ends.slice(from.length + 1)])
+  }
 }
 
 // Mermaid leaves this prefix out of some ids, such as `node-1` in a sankey,
@@ -445,10 +445,10 @@ async function draw() {
     const section = container.value.closest('section')
     if (section)
       watchSlide(section)
-    if (props.steps) {
-      const svgRoot = container.value.querySelector('svg')
-      if (svgRoot)
-        applySteps(svgRoot, props.steps)
+    // Reveal can page the deck before the diagram is drawn, and would print a
+    // step added later as hidden: the print view shows the whole diagram.
+    if (props.steps && !inPrintView(window.location.search)) {
+      applySteps(container.value, diagramId, props.steps)
       await nextTick()
       revealSync?.()
     }

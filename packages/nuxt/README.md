@@ -314,7 +314,7 @@ flowchart LR
 Attributes:
 
 - `theme` (`'default' | 'dark' | 'forest' | 'neutral'`): A Mermaid theme; without it, the diagram takes the colors and the font of the deck theme.
-- `steps` (`string`): Reveal steps as node-id groups: `A,B|C|D` shows A and B, then C, then D; edges follow their later node.
+- `steps` (`string`): Reveal steps as node-id groups: `A,B|C|D` shows A and B, then C, then D; edges follow their later node, except an edge named in the source (`A e1@--> B`), shown from the start.
 
 Content: A fenced code block in `mermaid`.
 

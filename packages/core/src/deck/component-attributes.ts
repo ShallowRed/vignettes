@@ -49,6 +49,6 @@ export const BUILT_IN_ATTRIBUTES: Readonly<Record<string, readonly ComponentAttr
   ],
   Mermaid: [
     { name: 'theme', values: ['default', 'dark', 'forest', 'neutral'], description: { fr: 'Thème Mermaid ; sans lui, le diagramme prend les couleurs et la police du thème de la présentation.', en: 'A Mermaid theme; without it, the diagram takes the colors and the font of the deck theme.' } },
-    { name: 'steps', description: { fr: 'Étapes d\'apparition, en groupes d\'identifiants de nœuds : `A,B|C|D` montre A et B, puis C, puis D ; un lien apparaît avec le dernier de ses deux nœuds.', en: 'Reveal steps as node-id groups: `A,B|C|D` shows A and B, then C, then D; edges follow their later node.' } },
+    { name: 'steps', description: { fr: 'Étapes d\'apparition, en groupes d\'identifiants de nœuds : `A,B|C|D` montre A et B, puis C, puis D ; un lien apparaît avec le dernier de ses deux nœuds, sauf un lien nommé dans la source (`A e1@--> B`), affiché dès le départ.', en: 'Reveal steps as node-id groups: `A,B|C|D` shows A and B, then C, then D; edges follow their later node, except an edge named in the source (`A e1@--> B`), shown from the start.' } },
   ],
 }
