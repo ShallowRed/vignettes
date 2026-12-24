@@ -34,7 +34,7 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 ```json
 {
   "ok": false,
-  "cli": "0.11.1",
+  "cli": "0.11.2",
   "command": "check",
   "instance": null,
   "space": null,
@@ -265,7 +265,7 @@ vignettes comments resolve talk 42 --reopen
 
 `comments resolve <slug> <id>` resolves thread `<id>`, or reopens a resolved thread with `--reopen`, with a token of the scope write. With `--json`, the result gives `slug`, `threadId`, `status`, `thread`, and `reply` when `--reply` is passed. With `--reply <message>`, the command posts the reply first, then updates the thread status; if the reply succeeds and the status change fails, the command reports both the saved reply id and the status error, and its JSON result holds `reply`, `statusChanged` and `error`. `statusChanged` is `false` when the instance refuses the change, and `null` when it does not confirm it: run the command again without `--reply`, which would post the reply a second time. A single operand after `comments` is read as `<slug>`, even when it is `reply` or `resolve`; passing a subcommand argument, `--help`, `--reply` or `--reopen` selects `comments reply` or `comments resolve`.
 
-An unpublished deck, a deck in the trash or a deck outside the account's circle stops the command with `deck-not-found`, code 4; an unknown thread id stops with `comment-not-found`, code 2; a token of the scope read on `reply` or `resolve` stops with `comment-read-scope`, code 4; a frozen or archived deck or an insufficient permission stops with `comment-forbidden`, code 4; reaching the reply limit stops with `comment-limit-reached`, code 5; an instance of an earlier version of Vignettes stops with `route-refused` (code 4) or `route-unknown` (code 6). Version 0.11.0 adds the three commands; version 0.10.0 reports `comments` as an unknown command.
+An unpublished deck, a deck in the trash or a deck outside the account's circle stops the command with `deck-not-found`, code 4; an unknown thread id stops with `comment-not-found`, code 2; a token of the scope read on `reply` or `resolve` stops with `comment-read-scope`, code 4; a frozen or archived deck or an insufficient permission stops with `comment-forbidden`, code 4; reaching the reply limit stops with `comment-limit-reached`, code 5; an instance of an earlier version of Vignettes stops with `route-refused` (code 4) or `route-unknown` (code 6). Version 0.11.0 adds the three commands; version 0.10.0 reports `comments` as an unknown command. Version 0.11.2 adds `comment-reply-unconfirmed` and the `null` of `statusChanged`.
 
 ## Exit codes
 
