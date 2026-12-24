@@ -82,3 +82,11 @@ test('a page sends its page view to the Umami service of the build, and none to 
     ? [[`${host.replace(/\/$/, '')}/api/send`, websiteId, '/en/docs/privacy']]
     : [])
 })
+
+test('the build compresses a page, its script and its stylesheet', async ({ request }) => {
+  const html = await (await request.get('/fr')).text()
+  const [, script] = html.match(/<script type="module" src="([^"]+)"/)!
+  const [, stylesheet] = html.match(/<link rel="stylesheet" href="([^"]+)"/)!
+  for (const address of ['/fr', script!, stylesheet!])
+    expect((await request.get(address)).headers()['content-encoding'], address).toBe('br')
+})
