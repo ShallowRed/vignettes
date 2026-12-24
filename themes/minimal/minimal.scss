@@ -150,6 +150,12 @@ body {
   line-height: 1.7;
 }
 
+// The text of a title slide reads from the back of a room, as its title does.
+.reveal section.slide-h1 :where(article > div > p) {
+  font-size: var(--text-step-2);
+  line-height: 1.4;
+}
+
 .reveal strong {
   font-weight: 700;
   color: $black;
