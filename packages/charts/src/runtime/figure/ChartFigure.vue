@@ -8,6 +8,7 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } fr
 import { readChartData } from '../data.ts'
 import { chartErrorMessage } from '../messages.ts'
 import { chartPlan, readChartSpec } from '../spec.ts'
+import { drawPanels } from './draw-panels.ts'
 
 const props = defineProps<{
   /** The props of `::Chart`, which `readChartSpec` reads as a description. */
@@ -62,39 +63,23 @@ async function draw() {
       return
     }
     const Plot = await import('@observablehq/plot')
-    const number = new Intl.NumberFormat(lang.value)
+    // The drawing measures its texts in the font of the slide, once loaded.
+    await document.fonts.ready
+    // `getBBox` throws on a slide without layout: the observer draws the chart once it has a width.
+    if (!root.value?.offsetWidth)
+      return
     const style = getComputedStyle(root.value)
-    const fontSize = Number.parseFloat(style.fontSize)
-    const gap = panelsElement.value ? Number.parseFloat(getComputedStyle(panelsElement.value).columnGap) || 0 : 0
-    // Each panel draws its marks on the same width; the first one also holds the labels on its left.
-    const left = panels.value.length > 1 ? Number(panels.value[0]!.options.marginLeft ?? 0) : 0
-    const plotWidth = (root.value.offsetWidth - left - gap * (panels.value.length - 1)) / panels.value.length
-    widths.value = panels.value.map((_, index) => Math.max(1, plotWidth + (index === 0 ? left : 0)))
-    panels.value.forEach((panel, index) => {
-      const options: Record<string, unknown> = { ...panel.options }
-      // The text of a slide is larger than the 10 pixels Plot sizes its margins and bands for.
-      options.marginTop ??= fontSize
-      options.marginBottom ??= fontSize * 2
-      // Room for the values a text mark writes past the end of a bar.
-      if (panel.marks.some(mark => mark.mark === 'text'))
-        options.marginRight ??= fontSize * 2.5
-      if (options.height === undefined && panel.categories?.scale === 'y')
-        options.height = Number(options.marginTop) + Number(options.marginBottom) + panel.categories.count * fontSize * 1.8
-      for (const scale of panel.numericScales)
-        options[scale] = { ...options[scale] as object, tickFormat: (value: number) => number.format(value) }
-      const rows = 'data' in data.value ? data.value.data.rows : []
-      const marks = panel.marks.map(({ mark, options: markOptions, numericText }) => {
-        const drawn = numericText ? { ...markOptions, text: (row: Record<string, unknown>) => typeof row[numericText] === 'number' ? number.format(row[numericText] as number) : '' } : markOptions
-        return (Plot[mark] as (data: unknown, options: unknown) => unknown)(rows, drawn)
-      })
-      const svg = Plot.plot({
-        ...options,
-        width: widths.value[index],
-        marks,
-        style: { background: 'transparent', color: 'currentColor', fontFamily: 'inherit', fontSize: 'inherit', overflow: 'visible' },
-      } as Parameters<typeof Plot.plot>[0])
-      svg.setAttribute('aria-hidden', 'true')
-      drawings.value[index]?.replaceChildren(svg)
+    const canvas = document.createElement('canvas').getContext('2d')!
+    // The computed `font` is empty when the theme sets a variant of the digits.
+    canvas.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    widths.value = drawPanels(Plot, {
+      panels: panels.value,
+      rows: table.value?.rows ?? [],
+      places: drawings.value,
+      width: root.value.offsetWidth,
+      gap: panelsElement.value ? Number.parseFloat(getComputedStyle(panelsElement.value).columnGap) || 0 : 0,
+      text: { size: Number.parseFloat(style.fontSize), widthOf: text => canvas.measureText(text).width },
+      lang: lang.value,
     })
     drawFailed.value = false
   }
@@ -110,6 +95,7 @@ async function draw() {
 watch([plan, lang], draw)
 
 onMounted(() => {
+  width = root.value?.offsetWidth ?? 0
   draw()
   resizeObserver = new ResizeObserver(() => {
     if (root.value && root.value.offsetWidth !== width) {
@@ -185,36 +171,39 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
     >
       {{ spec.caption }}
     </figcaption>
-    <table
+    <!-- The hidden box holds the table, whose rows keep their height whatever its own. -->
+    <div
       v-if="table"
       class="slide-media-description"
     >
-      <caption>{{ spec?.title || spec?.alt }}</caption>
-      <thead>
-        <tr>
-          <th
-            v-for="field in table.fields"
-            :key="field"
-            scope="col"
+      <table>
+        <caption>{{ spec?.title || spec?.alt }}</caption>
+        <thead>
+          <tr>
+            <th
+              v-for="field in table.fields"
+              :key="field"
+              scope="col"
+            >
+              {{ field }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="(row, line) in table.written"
+            :key="line"
           >
-            {{ field }}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="(row, line) in table.written"
-          :key="line"
-        >
-          <td
-            v-for="(cell, column) in row"
-            :key="column"
-          >
-            {{ cell }}
-          </td>
-        </tr>
-      </tbody>
-    </table>
+            <td
+              v-for="(cell, column) in row"
+              :key="column"
+            >
+              {{ cell }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </figure>
 </template>
 

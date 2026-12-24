@@ -62,28 +62,28 @@ const props = defineProps<{
    */
   color?: Record<string, unknown>
   /**
-   * Height of each panel, in pixels of the slide.
-   * @fr Hauteur de chaque panneau, en pixels de diapositive.
+   * Height of each panel, in pixels of the slide; it grows when the texts leave the marks less than half of it.
+   * @fr Hauteur de chaque panneau, en pixels de diapositive ; elle augmente quand les textes en laissent moins de la moitié aux marques.
    */
   height?: number
   /**
-   * Room left of the first panel, for long labels.
-   * @fr Place à gauche du premier panneau, pour des libellés longs.
+   * Least room left of the first panel, which takes more when its texts need it.
+   * @fr Place minimale à gauche du premier panneau, qui en prend davantage quand ses textes le demandent.
    */
   marginLeft?: number
   /**
-   * Room right of each panel.
-   * @fr Place à droite de chaque panneau.
+   * Least room right of each panel, as for `marginLeft`.
+   * @fr Place minimale à droite de chaque panneau, comme pour `marginLeft`.
    */
   marginRight?: number
   /**
-   * Room above each panel.
-   * @fr Place au-dessus de chaque panneau.
+   * Least room above each panel, as for `marginLeft`.
+   * @fr Place minimale au-dessus de chaque panneau, comme pour `marginLeft`.
    */
   marginTop?: number
   /**
-   * Room under each panel.
-   * @fr Place sous chaque panneau.
+   * Least room under each panel, as for `marginLeft`.
+   * @fr Place minimale sous chaque panneau, comme pour `marginLeft`.
    */
   marginBottom?: number
   /**

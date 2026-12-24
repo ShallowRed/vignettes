@@ -39,6 +39,11 @@ describe('the check of the charts', () => {
     expect(found(deck([MARKS], ['a,b', 'x']))).toEqual([['component-attribute', 'warning', 7], ['chart-data', 'error', 13]])
   })
 
+  it('accepts the order of the rows, with panels too', () => {
+    expect(found(deck(['alt: A', 'marks: [{ mark: barY, x: a, y: b, sort: { x: null } }]'], ['a,b', 'x,1']))).toEqual([])
+    expect(found(deck(['alt: A', 'marks: [{ mark: barX, x: $panel, y: a, sort: { y: null } }]', 'panels: [{ field: b }, { field: b }]'], ['a,b', 'x,1']))).toEqual([])
+  })
+
   it('finds nothing in the example the editor inserts', () => {
     const example = CHARTS_EXTENSION.components![0]!.example!.content![0] as { fr: string, en: string }
     for (const content of [example.fr, example.en])

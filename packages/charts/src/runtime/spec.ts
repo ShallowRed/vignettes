@@ -33,6 +33,8 @@ const text = z.union([z.string(), z.number().transform(String)])
 const channel = z.union([z.string().min(1), z.number()])
 const SORT_REDUCERS = ['first', 'last', 'count', 'distinct', 'sum', 'min', 'max', 'mean', 'median', 'mode'] as const
 const sortValue = z.union([
+  // The order of the rows.
+  z.null(),
   z.string().regex(/^-?(?:[xyr]|width|height|fill|stroke|data)$/),
   z.strictObject({ value: z.string().regex(/^-?(?:[xyr]|width|height|fill|stroke|data)$/), reduce: z.enum(SORT_REDUCERS).optional(), reverse: z.boolean().optional(), limit: z.number().int().optional() }),
 ])
@@ -112,11 +114,12 @@ export type ChartSpecError
     | { code: 'panel-without-panels' }
     | { code: 'panel-sort' }
 
-/** A mark as `Plot[mark](rows, options)` draws it; `numericText` asks the component to format the numbers of `text`. */
+/** A mark as `Plot[mark](rows, options)` draws it. */
 export interface PlannedMark {
   mark: MarkName
   options: Record<string, unknown>
-  numericText?: string
+  /** The field of `text` when it holds numbers, which the component formats: values, or the names of categories. */
+  numericText?: { field: string, names: boolean }
 }
 
 /** A panel: its texts and the options of `Plot.plot`, without `marks`, which come apart. */
@@ -125,10 +128,6 @@ export interface PlannedPanel {
   subtitle?: string
   options: Record<string, unknown>
   marks: PlannedMark[]
-  /** The position scales that read numbers, whose ticks the component formats. */
-  numericScales: ('x' | 'y')[]
-  /** The scale of the categories and their count, from which the component sizes a panel the description leaves without height. */
-  categories?: { scale: 'x' | 'y', count: number }
 }
 
 /** The tints of the theme kit, in their order, for a categorical color scale. */
@@ -137,6 +136,8 @@ export const CATEGORY_COLORS = ['blue', 'green', 'yellow', 'orange', 'brown', 'p
 const FILLED = new Set<MarkName>(['barX', 'barY', 'areaY', 'cell', 'dot'])
 const STROKED = new Set<MarkName>(['line', 'lineX', 'lineY', 'ruleX', 'ruleY', 'tickX', 'tickY'])
 const SCALE_CHANNELS = { x: ['x', 'x1', 'x2'], y: ['y', 'y1', 'y2'] } as const
+// The channels a mark reads as categories, even when their field holds numbers, such as years.
+const CATEGORY_CHANNELS: Partial<Record<MarkName, readonly ('x' | 'y')[]>> = { barX: ['y'], barY: ['x'], cell: ['x', 'y'], tickX: ['y'], tickY: ['x'] }
 
 /** The field an option of a planned mark names: a text, or the `value` of `{ value }`; with `fields`, only one of them. */
 function fieldOf(option: unknown, fields?: ReadonlySet<string>): string | undefined {
@@ -169,10 +170,11 @@ export function chartPlan(spec: ChartSpec, data: ChartData): { panels: PlannedPa
   if (usesPanel && !spec.panels)
     return { error: { code: 'panel-without-panels' } }
   // Each panel would sort its categories by its own field, and their rows would not line up.
-  if ((spec.panels?.length ?? 0) > 1 && spec.marks.some(mark => mark.sort))
+  if ((spec.panels?.length ?? 0) > 1 && spec.marks.some(mark => Object.values(mark.sort ?? {}).some(order => order !== null)))
     return { error: { code: 'panel-sort' } }
   const fields = new Set(data.fields)
   const panels = spec.panels ?? [{ field: undefined, title: undefined, subtitle: undefined }]
+  const categories = new Set(spec.marks.flatMap(mark => (CATEGORY_CHANNELS[mark.mark] ?? []).map(name => mark[name])))
   const planned: PlannedPanel[] = []
   for (const [index, panel] of panels.entries()) {
     const marks: PlannedMark[] = []
@@ -203,12 +205,12 @@ export function chartPlan(spec: ChartSpec, data: ChartData): { panels: PlannedPa
       if (STROKED.has(mark.mark) && options.stroke === undefined)
         options.stroke = 'var(--accent)'
       const text = fieldOf(options.text)
-      marks.push({ mark: mark.mark, options, ...(text && data.numeric.has(text) && { numericText: text }) })
+      marks.push({ mark: mark.mark, options, ...(text && data.numeric.has(text) && { numericText: { field: text, names: categories.has(text) } }) })
     }
 
     const numericScales = (['x', 'y'] as const).filter(scale => marks.some(mark => SCALE_CHANNELS[scale].some((name) => {
       const field = fieldOf(mark.options[name])
-      return field !== undefined && data.numeric.has(field)
+      return field !== undefined && data.numeric.has(field) && !categories.has(field)
     })))
     const categoryScale = (['y', 'x'] as const).find(scale => !numericScales.includes(scale) && marks.some(mark => SCALE_CHANNELS[scale].some(name => mark.options[name] !== undefined)))
     // A color channel on a text field draws categories; on a numeric one, Plot interpolates and takes its own scheme.
@@ -226,16 +228,14 @@ export function chartPlan(spec: ChartSpec, data: ChartData): { panels: PlannedPa
       if (spec[scale])
         options[scale] = { ...spec[scale] }
     }
-    if (index > 0 && categoryScale)
+    if (index > 0 && categoryScale) {
       options[categoryScale] = { ...options[categoryScale] as object, axis: null }
-    // The first panel holds the labels of the categories on its left: Plot's own margin, unless the description gives one.
-    if (panels.length > 1 && categoryScale === 'y')
-      options.marginLeft = index > 0 ? 0 : spec.marginLeft ?? 40
+      if (categoryScale === 'y')
+        options.marginLeft = 0
+    }
     if (spec.color || coloredByField)
       options.color = { ...(coloredByField && !spec.color?.range && !spec.color?.scheme && { range: CATEGORY_COLORS }), ...spec.color }
-    const categoryField = categoryScale && marks.map(mark => fieldOf(mark.options[categoryScale], fields)).find(Boolean)
-    const categories = categoryScale && categoryField ? { scale: categoryScale, count: new Set(data.rows.map(row => row[categoryField])).size } : undefined
-    planned.push({ ...(panel.title && { title: panel.title }), ...(panel.subtitle && { subtitle: panel.subtitle }), options, marks, numericScales, ...(categories && { categories }) })
+    planned.push({ ...(panel.title && { title: panel.title }), ...(panel.subtitle && { subtitle: panel.subtitle }), options, marks })
   }
   return { panels: planned }
 }
