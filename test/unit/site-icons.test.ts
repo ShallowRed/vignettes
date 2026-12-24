@@ -13,8 +13,8 @@ beforeAll(async () => {
 
 // The scan of @nuxt/icon reads the `.vue` files; an icon outside the bundle of
 // the site draws nothing in the sandbox, which asks no other server for it.
-it('bundles the icons of the interface that the editor names in its TypeScript files', () => {
-  const named = ['packages/core/src', 'packages/editor/src'].flatMap(dir => (readdirSync(join(root, dir), { recursive: true }) as string[])
+it('bundles the icons of the interface that the editor and the extensions name in their TypeScript files', () => {
+  const named = ['core', 'editor', 'charts', 'schemas', 'storybook'].map(name => `packages/${name}/src`).flatMap(dir => (readdirSync(join(root, dir), { recursive: true }) as string[])
     .filter(file => file.endsWith('.ts'))
     .flatMap(file => [...readFileSync(join(root, dir, file), 'utf8').matchAll(/i-lucide-([a-z0-9-]+)/g)].map(match => `lucide:${match[1]}`)))
   expect([...new Set(named)].sort()).toEqual([...bundled].sort())
