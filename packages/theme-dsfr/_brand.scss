@@ -46,12 +46,16 @@ $brand-space-below: 1.5rem;
     text-align: left;
   }
 
+  // An SVG without dimensions takes its width from this height: without it, the
+  // logo counts for no width in the box, and the lines of the title wrap to
+  // make room for it. A smaller logo keeps its size, beside the title.
   .slide-brand__operator {
     width: auto;
     max-width: 11rem;
-    max-height: 4.5rem;
+    height: 4.5rem;
     margin: 0;
-    object-fit: contain;
+    object-fit: scale-down;
+    object-position: left;
   }
 }
 
