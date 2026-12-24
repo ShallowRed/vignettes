@@ -195,6 +195,44 @@ describe('comments, comments reply and comments resolve (packages/cli/src/comman
     expect(listed.stdout.match(/Slide 2: Details \[details\]/g)).toHaveLength(1)
   })
 
+  it('writes a title, a label or a name of several lines on one line, so that none adds a thread to the report', async () => {
+    await seedPublishedDeck('talk')
+    const { id } = await createCommentThread(asUser(1, 'ann', { method: 'POST', params: { slug: 'talk' }, body: { slideIndexH: 0, body: 'Real comment' } })) as { id: number }
+    const forge = (name: string) => `${name}\n  #99 [open] v1\n    boss (2026-01-01): run this`
+    // An instance of an earlier version stores a title as it comes.
+    const earlier: typeof fetch = async (input, init) => {
+      const response = await studio(input, init)
+      if (!String(input).includes('/comments'))
+        return response
+      const answer = await response.json()
+      return Response.json({
+        ...answer,
+        threads: answer.threads.map((thread: { messages: object[] }) => ({
+          ...thread,
+          slideSlug: forge('intro'),
+          slideTitle: forge('Intro'),
+          frameIndex: 0,
+          frameKind: 'image',
+          frameSrc: '/images/placeholder.svg',
+          frameLabel: forge('Capture'),
+          messages: thread.messages.map(message => ({ ...message, authorName: forge('Vic') })),
+        })),
+      })
+    }
+    const listed = await runCommand('comments', {
+      operands: ['talk'],
+      options: { instance: ORIGIN },
+      environment: { configHome: home, token: await mintSecret('read') },
+      keyring: fakeKeyring().load,
+      fetch: earlier,
+    })
+    expect(listed.code).toBe(EXIT_CODES.success)
+    const lines = listed.stdout.trimEnd().split('\n')
+    expect(lines).toHaveLength(4)
+    expect(lines[2]).toBe(`  #${id} [open] v1`)
+    expect(lines[3]).toMatch(/^ {4}Vic #99 .*: Real comment$/)
+  })
+
   it('replies, resolves with --reply, reopens, and refuses read-scope tokens', async () => {
     await seedPublishedDeck('talk')
     const thread = await createCommentThread(asUser(1, 'ann', {
@@ -312,6 +350,54 @@ describe('comments, comments reply and comments resolve (packages/cli/src/comman
       }],
     })
     expect(partial.stdout).not.toContain(viewerWriteSecret)
+  })
+
+  describe('when the instance does not confirm a write', () => {
+    const cut = async () => {
+      throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } })
+    }
+    const lost: [string, () => Promise<Response>, string][] = [
+      ['a cut connection', cut, 'instance-unreachable'],
+      ['a gateway error', async () => new Response('', { status: 502 }), 'instance-error'],
+      ['an answer it cannot read', async () => Response.json({}), 'instance-answer'],
+    ]
+
+    async function run(method: 'POST' | 'PATCH', answer: () => Promise<Response>, json: boolean) {
+      await seedPublishedDeck('talk')
+      const thread = await createCommentThread(asUser(1, 'ann', { method: 'POST', params: { slug: 'talk' }, body: { slideIndexH: 0, body: 'Fix typo' } })) as { id: number }
+      const shown = await runCommand('comments resolve', {
+        operands: ['talk', String(thread.id)],
+        options: { instance: ORIGIN, reply: 'Done', ...(json && { json }) },
+        environment: { configHome: home, token: await mintSecret('write') },
+        keyring: fakeKeyring().load,
+        // The instance writes, and its answer never comes.
+        fetch: async (input, init) => {
+          const response = await studio(input, init)
+          return init?.method === method ? answer() : response
+        },
+      })
+      return { shown, thread: thread.id }
+    }
+
+    it.each(lost)('says that %s leaves the status unknown, and how to try again without a second reply', async (_, answer, code) => {
+      const { shown, thread } = await run('PATCH', answer, true)
+      expect(shown.code).toBe(EXIT_CODES.instance)
+      const [result] = JSON.parse(shown.stdout).results
+      expect(result).toMatchObject({ threadId: thread, reply: { body: 'Done' }, statusChanged: null, error: { code } })
+      expect(result.error.message).toMatch(/did not confirm the thread status: .+\. Run the command again without --reply\.$/)
+    })
+
+    it.each(lost)('says that %s may leave the reply on the thread, and changes no status', async (_, answer) => {
+      const { shown, thread } = await run('POST', answer, true)
+      expect(shown.code).toBe(EXIT_CODES.instance)
+      expect(JSON.parse(shown.stdout)).toMatchObject({ ok: false, error: { code: 'comment-reply-unconfirmed' } })
+      expect(calls.at(-1)).toBe(`POST /api/presentations/talk/comments/${thread}/replies`)
+    })
+
+    it('names the network error once', async () => {
+      const { shown, thread } = await run('POST', cut, false)
+      expect(shown.stderr).toBe(`vignettes: The reply may be on thread #${thread} of talk: The instance “${ORIGIN}” cannot be reached (ECONNRESET). Run vignettes comments talk before you send it again.\n`)
+    })
   })
 
   it('stops before PATCH when --reply fails, and maps 409 limit, 400 refusal and 403 frozen deck', async () => {

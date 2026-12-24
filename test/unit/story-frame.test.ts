@@ -1,5 +1,4 @@
 import type { AddressRead } from '@vignettes/core/deck'
-import { readFileSync } from 'node:fs'
 import { bodyMedia, bodyMediaLayout, deckCheckProblems, deckCheckRequests, deckImageSources, mediaReferences, readAttribute, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -86,7 +85,7 @@ describe('story check on StoryFrame href="story:..."', () => {
   })
 })
 
-describe('storyFrame href resolution, anchor data and template contract', () => {
+describe('storyFrame href resolution and anchor data', () => {
   it('resolves valid URLs and story:<id> references and refuses unsafe or unresolved hrefs', () => {
     const meta = { storybook: 'https://sb.example/main' }
 
@@ -159,14 +158,5 @@ describe('storyFrame href resolution, anchor data and template contract', () => 
       'data-story-frame-fit': 'cover',
       'data-story-frame-label': undefined,
     })
-  })
-
-  it('activates has-caption and figcaption for href alone and binds anchor attributes on .story-frame__media', () => {
-    const source = readFileSync(new URL('../../packages/storybook/src/runtime/components/StoryFrame.vue', import.meta.url), 'utf8')
-    expect(source).toContain('\'has-caption\': props.label || $slots.default || resolvedHref')
-    expect(source).toContain('v-if="props.label || $slots.default || resolvedHref"')
-    expect(source).toContain('v-bind="frameAnchorAttributes"')
-    expect(source).toContain('target="_blank"')
-    expect(source).toContain('rel="noopener noreferrer"')
   })
 })

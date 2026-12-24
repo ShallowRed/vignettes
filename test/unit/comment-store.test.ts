@@ -176,6 +176,41 @@ describe.each(ADAPTERS)('comment store ($name)', (adapter) => {
     expect(await store().listForDeck('offres')).toEqual([])
   })
 
+  it('leaves the other threads, authors and decks as they are', async () => {
+    const { v1, v2, otherV1 } = await seedDeckWithVersions()
+    const create = async (over: Partial<CreateCommentThreadInput>) => {
+      const created = await store().createThread(threadInput(v1, over), 500)
+      if (!created.ok)
+        throw new Error('Failed to create a thread')
+      return created.thread
+    }
+    const thread = await create({ body: 'Alice' })
+    const neighbour = await create({ body: 'Bob', authorUserId: 2, authorLogin: 'bob' })
+    await create({ deckSlug: 'autre', versionId: otherV1, body: 'Bob, on the other deck', authorUserId: 2, authorLogin: 'bob' })
+    const others = async () => [
+      ...(await store().listForDeck('offres')).filter(({ id }) => id !== thread.id),
+      ...await store().listForDeck('autre'),
+    ]
+    const before = await others()
+    expect(before.map(({ messages }) => messages[0]?.authorName)).toEqual(['Bob Durand', 'Bob Durand'])
+
+    await store().setThreadStatus('offres', thread.id, 'resolved', { userId: 1, login: 'alice' }, LATER)
+    const { deckSlug: _, body: __, authorUserId: ___, authorLogin: ____, ...anchor } = threadInput(v2, { versionNumber: 2, xRatio: 0.1, yRatio: 0.1, at: LATER })
+    await store().moveThread('offres', thread.id, anchor)
+    const reply = await store().addMessage('offres', thread.id, { body: 'Reply', authorUserId: 1, authorLogin: 'alice', at: LATER }, 10)
+    await store().editMessage('offres', thread.id, thread.messages[0]!.id, 'Edited', LATER)
+    if (reply.ok)
+      await store().deleteMessage('offres', thread.id, reply.message.id)
+    await db.instance.accounts.remove(1)
+    expect(await others()).toEqual(before)
+
+    await store().deleteMessage('offres', thread.id, thread.messages[0]!.id)
+    expect((await store().listForDeck('offres')).map(({ id }) => id)).toEqual([neighbour.id])
+    await db.stores.deckMeta.purge('offres')
+    expect(await store().listForDeck('offres')).toEqual([])
+    expect(await others()).toEqual(before.slice(1))
+  })
+
   it('fails closed on invalid stored status and frameKind values', async () => {
     const { v1 } = await seedDeckWithVersions()
     const created = await store().createThread(threadInput(v1), 500)

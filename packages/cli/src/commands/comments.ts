@@ -1,10 +1,11 @@
 import type { CommentMessageAnswer, CommentThreadAnswer } from '../api.ts'
 import type { FailedAnswer } from '../push-plan.ts'
+import type { RemoteCall } from '../remote.ts'
 import type { CommandRun } from '../usage.ts'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { LIST_COMMENTS, REPLY_COMMENT, ROUTE_REFUSED, UPDATE_COMMENT_STATUS } from '../api.ts'
 import { CliError } from '../messages.ts'
-import { exitCodeOf } from '../output.ts'
+import { exitCodeOf, oneLine } from '../output.ts'
 import { deckOutcome, stopError } from '../push-plan.ts'
 import { callDeckRoute } from '../remote.ts'
 import { openSpace } from '../space.ts'
@@ -61,11 +62,25 @@ function commentRouteError(failure: FailedAnswer, detail: string, origin: string
   return new CliError('instance-error', origin, failure.kind === 'status' ? String(failure.status) : detail)
 }
 
+/** Whether the instance may have done what a request asked without its answer reaching the command. */
+function isUnconfirmed(failure: FailedAnswer): boolean {
+  return failure.kind !== 'status' || failure.status >= 500
+}
+
+/** Posts a reply; one the instance does not confirm may be on the thread. */
+async function postReply(call: RemoteCall, slug: string, threadId: number, body: string): Promise<CommentMessageAnswer> {
+  const replied = await callDeckRoute(REPLY_COMMENT, call, { slug, id: threadId, json: { body } })
+  if (replied.ok)
+    return replied.answer
+  const error = commentRouteError(replied.failure, replied.detail, call.origin, slug, REPLY_COMMENT.path, threadId)
+  throw isUnconfirmed(replied.failure) ? new CliError('comment-reply-unconfirmed', slug, String(threadId), error.message) : error
+}
+
 function slideRef(thread: CommentThreadAnswer): string {
   const base = thread.slideIndexV > 0 ? `${thread.slideIndexH + 1}.${thread.slideIndexV + 1}` : `${thread.slideIndexH + 1}`
   const title = thread.slideTitle ? `: ${thread.slideTitle}` : ''
   const slug = thread.slideSlug ? ` [${thread.slideSlug}]` : ''
-  return `Slide ${base}${title}${slug}`
+  return oneLine(`Slide ${base}${title}${slug}`)
 }
 
 function frameHeading(thread: CommentThreadAnswer): string | null {
@@ -74,11 +89,11 @@ function frameHeading(thread: CommentThreadAnswer): string | null {
   const name = thread.frameLabel || thread.frameSrc || `Frame ${thread.frameIndex + 1}`
   const src = thread.frameLabel && thread.frameSrc ? ` (${thread.frameSrc})` : ''
   const kind = thread.frameKind === 'iframe' ? ' [iframe]' : ''
-  return `${name}${src}${kind}`
+  return oneLine(`${name}${src}${kind}`)
 }
 
 function formatMessage(message: CommentMessageAnswer): string[] {
-  const author = message.authorName || message.authorLogin || 'Deleted account'
+  const author = oneLine(message.authorName || message.authorLogin || 'Deleted account')
   const date = message.createdAt.slice(0, 10)
   const edited = message.editedAt ? ' (edited)' : ''
   const lines = message.body.split(/\r?\n/)
@@ -181,11 +196,7 @@ export const replyComment: CommandRun = async (input) => {
   if (scope === 'read')
     throw new CliError('comment-read-scope', call.origin)
 
-  const answered = await callDeckRoute(REPLY_COMMENT, call, { slug, id: threadId, json: { body } })
-  if (!answered.ok)
-    throw commentRouteError(answered.failure, answered.detail, call.origin, slug, REPLY_COMMENT.path, threadId)
-
-  const message = answered.answer
+  const message = await postReply(call, slug, threadId, body)
   output.print(`Replied to thread #${threadId} of ${slug} (message #${message.id}).`)
   output.finish([{ slug, threadId, message }])
 }
@@ -204,25 +215,20 @@ export const resolveComment: CommandRun = async (input) => {
   if (scope === 'read')
     throw new CliError('comment-read-scope', call.origin)
 
-  let reply: CommentMessageAnswer | undefined
-  if (replyText !== undefined) {
-    const replied = await callDeckRoute(REPLY_COMMENT, call, { slug, id: threadId, json: { body: replyText } })
-    if (!replied.ok)
-      throw commentRouteError(replied.failure, replied.detail, call.origin, slug, REPLY_COMMENT.path, threadId)
-    reply = replied.answer
-  }
+  const reply = replyText === undefined ? undefined : await postReply(call, slug, threadId, replyText)
 
   const updated = await callDeckRoute(UPDATE_COMMENT_STATUS, call, { slug, id: threadId, json: { status } })
   if (!updated.ok) {
     const err = commentRouteError(updated.failure, updated.detail, call.origin, slug, UPDATE_COMMENT_STATUS.path, threadId)
     if (reply) {
-      const partialMessage = `Reply #${reply.id} was posted on thread #${threadId} of ${slug}, and the thread status did not change: ${err.message}`
+      const unconfirmed = isUnconfirmed(updated.failure)
+      const partialMessage = `Reply #${reply.id} was posted on thread #${threadId} of ${slug}, and ${unconfirmed ? 'the instance did not confirm the thread status' : 'the thread status did not change'}: ${err.message}${unconfirmed ? ' Run the command again without --reply.' : ''}`
       output.print(partialMessage)
       output.finish([{
         slug,
         threadId,
         reply,
-        statusChanged: false,
+        statusChanged: unconfirmed ? null : false,
         error: { code: err.code, message: partialMessage },
       }], exitCodeOf(err))
       return

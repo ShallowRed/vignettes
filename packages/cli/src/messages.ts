@@ -427,6 +427,7 @@ export type CliErrorCode
     | 'comment-forbidden'
     | 'comment-limit-reached'
     | 'comment-refused'
+    | 'comment-reply-unconfirmed'
     | 'internal'
     | 'interrupted'
 
@@ -508,6 +509,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'comment-forbidden': (origin, slug, detail) => `The instance “${origin}” refuses this comment action on ${slug}: ${detail}.`,
   'comment-limit-reached': (origin, slug, id) => `Thread #${id} of ${slug} on “${origin}” has reached its reply limit.`,
   'comment-refused': (origin, detail) => `The instance “${origin}” refused the comment request: ${detail}.`,
+  'comment-reply-unconfirmed': (slug, id, reason) => `The reply may be on thread #${id} of ${slug}: ${reason} Run vignettes comments ${slug} before you send it again.`,
   'internal': detail => `Internal error of the command line: ${detail}`,
   'interrupted': () => 'Stopped by Ctrl+C.',
 }

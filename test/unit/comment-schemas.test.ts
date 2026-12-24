@@ -5,12 +5,13 @@ import {
   EditCommentMessageSchema,
   isAllowedFrameSrc,
   isClickableFrameSrc,
-  MAX_ANCHOR_TEXT_LENGTH,
+  MAX_ANCHOR_LABEL_LENGTH,
   MAX_COMMENT_BODY_LENGTH,
   MAX_FRAME_INDEX,
   MAX_FRAME_SRC_LENGTH,
   MAX_PG_INT,
   MAX_SLIDE_INDEX,
+  MAX_SLIDE_SLUG_LENGTH,
   parsePositiveIntParam,
   UpdateCommentThreadSchema,
 } from '#shared/comments'
@@ -151,11 +152,8 @@ describe('comment schemas and input validation', () => {
         body: 'Frame index too large',
       }).success).toBe(false)
 
-      expect(CreateCommentThreadSchema.safeParse({
-        slideIndexH: 0,
-        slideTitle: 'x'.repeat(MAX_ANCHOR_TEXT_LENGTH + 1),
-        body: 'Title too long',
-      }).success).toBe(false)
+      for (const slideSlug of ['x'.repeat(MAX_SLIDE_SLUG_LENGTH + 1), 'details\n  #7 [open] v1'])
+        expect(CreateCommentThreadSchema.safeParse({ slideIndexH: 0, slideSlug, body: 'No slide has this slug' }).success).toBe(false)
 
       expect(CreateCommentThreadSchema.safeParse({
         slideIndexH: 0,
@@ -166,6 +164,28 @@ describe('comment schemas and input validation', () => {
         slideIndexH: 0,
         body: 'a'.repeat(MAX_COMMENT_BODY_LENGTH + 1),
       }).success).toBe(false)
+    })
+
+    it('takes a comment on a slide or a capture whose title has any length, and keeps the whole slug that finds the slide', () => {
+      const parsed = CreateCommentThreadSchema.parse({
+        slideIndexH: 0,
+        slideSlug: 'long-'.repeat(100),
+        slideTitle: '🙂'.repeat(MAX_ANCHOR_LABEL_LENGTH + 1),
+        frameIndex: 0,
+        frameKind: 'image',
+        frameSrc: VALID_MEDIA,
+        frameLabel: `Vue\r\n  bureau${' détaillée'.repeat(100)}`,
+        body: 'Trop long ?',
+      })
+      expect(parsed.slideSlug).toBe('long-'.repeat(100))
+      expect(parsed.slideTitle).toBe('🙂'.repeat(MAX_ANCHOR_LABEL_LENGTH))
+      expect(parsed.frameLabel).toMatch(/^Vue bureau détaillée/)
+      expect(parsed.frameLabel).toHaveLength(MAX_ANCHOR_LABEL_LENGTH)
+    })
+
+    it('drops the null character, which PostgreSQL refuses, and keeps the lines of a message', () => {
+      expect(CreateCommentThreadSchema.parse({ slideIndexH: 0, slideTitle: 'In\0tro', body: 'a\0b\n\tc' })).toMatchObject({ slideTitle: 'In tro', body: 'ab\n\tc' })
+      expect(CommentReplySchema.safeParse({ body: ' \0 ' }).success).toBe(false)
     })
   })
 

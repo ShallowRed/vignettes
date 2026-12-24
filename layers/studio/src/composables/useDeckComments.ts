@@ -121,6 +121,12 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
   const pendingAnchor = ref<PendingCommentAnchor | null>(null)
   const clippedThreadIds = ref<Set<number>>(new Set())
 
+  // The texts a person is writing: the new comment, a reply by thread and a correction by message. Each
+  // one stays here until its author sends or cancels it, and a reply or a correction has its form open meanwhile.
+  const newText = ref('')
+  const replyTexts = ref(new Map<number, string>())
+  const editTexts = ref(new Map<number, string>())
+
   // Incremented when Reveal finishes mounting or laying out frames so anchorSlides recomputes from the DOM.
   const domRevision = ref(0)
   function refreshAnchorSlides() {
@@ -241,7 +247,16 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
   function closeSidebar() {
     sidebarOpen.value = false
     pinning.value = false
-    pendingAnchor.value = null
+    dropBlankComment()
+    for (const [threadId, text] of replyTexts.value) {
+      if (!text.trim())
+        replyTexts.value.delete(threadId)
+    }
+    const messages = threads.value.flatMap(thread => thread.messages)
+    for (const [messageId, text] of editTexts.value) {
+      if (messages.some(message => message.id === messageId && message.body === text))
+        editTexts.value.delete(messageId)
+    }
   }
 
   function toggleSidebar() {
@@ -256,14 +271,14 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
       return
     sidebarOpen.value = true
     pinning.value = true
-    pendingAnchor.value = null
+    dropBlankComment()
     error.value = null
     refreshAnchorSlides()
   }
 
   function cancelPinning() {
     pinning.value = false
-    pendingAnchor.value = null
+    dropBlankComment()
   }
 
   function selectThread(threadId: number | null) {
@@ -281,8 +296,32 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     error.value = null
   }
 
-  function clearPendingAnchor() {
+  /** Closes the form of the new comment, unless it holds a text. */
+  function dropBlankComment() {
+    if (!newText.value.trim())
+      pendingAnchor.value = null
+  }
+
+  function cancelNewComment() {
+    newText.value = ''
     pendingAnchor.value = null
+    pinning.value = false
+  }
+
+  /** Keeps the text of a reply, or closes its form with `null`. */
+  function writeReply(threadId: number, text: string | null) {
+    if (text === null)
+      replyTexts.value.delete(threadId)
+    else
+      replyTexts.value.set(threadId, text)
+  }
+
+  /** Keeps the text of a corrected message, or closes its form with `null`. */
+  function writeEdit(messageId: number, text: string | null) {
+    if (text === null)
+      editTexts.value.delete(messageId)
+    else
+      editTexts.value.set(messageId, text)
   }
 
   function setClippedThreadIds(ids: Set<number>) {
@@ -332,8 +371,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
         body,
       })
       threads.value = [...threads.value, created]
-      pendingAnchor.value = null
-      pinning.value = false
+      cancelNewComment()
       selectedThreadId.value = created.id
       if (filter.value === 'resolved')
         filter.value = 'open'
@@ -360,6 +398,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     error.value = null
     try {
       const message = await commentsApi.reply($fetch, slug, threadId, body)
+      writeReply(threadId, null)
       threads.value = threads.value.map(item =>
         item.id === threadId
           ? { ...item, updatedAt: message.createdAt, messages: [...item.messages, message] }
@@ -390,6 +429,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     try {
       const message = await commentsApi.reply($fetch, slug, threadId, body)
       postedReply = true
+      writeReply(threadId, null)
       threads.value = threads.value.map(item =>
         item.id === threadId
           ? { ...item, updatedAt: message.createdAt, messages: [...item.messages, message] }
@@ -513,6 +553,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     error.value = null
     try {
       const updated = await commentsApi.editMessage($fetch, slug, threadId, messageId, body)
+      writeEdit(messageId, null)
       threads.value = threads.value.map(item =>
         item.id === threadId
           ? {
@@ -579,6 +620,9 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     selectedThreadId,
     pendingAnchor,
     clippedThreadIds,
+    newText,
+    replyTexts,
+    editTexts,
     openCount,
     resolvedCount,
     totalCount,
@@ -596,7 +640,9 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     cancelPinning,
     selectThread,
     setPendingAnchor,
-    clearPendingAnchor,
+    cancelNewComment,
+    writeReply,
+    writeEdit,
     setClippedThreadIds,
     currentSlideAnchor,
     createThread,

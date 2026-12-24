@@ -570,7 +570,7 @@ describe('the answers of an instance to pull (packages/cli/src/commands/pull.ts)
     const run = await pullBoth(slug => slug === 'second' ? cut() : undefined)
     const [first, second] = run.document.results
     expect(first.action).toBe('written')
-    expect(second).toMatchObject({ action: 'stopped', error: { code: 'instance-unreachable' } })
+    expect(second).toMatchObject({ action: 'stopped', error: { code: 'instance-unreachable', message: `The instance “${ORIGIN}” cannot be reached (ECONNRESET).` } })
     expect(run.code).toBe(EXIT_CODES.instance)
   })
 
@@ -944,7 +944,7 @@ describe('the uploaded images of a pulled deck', () => {
     const second = `${'b'.repeat(32)}.png`
     const cut = () => new Response(new ReadableStream({ start: controller => controller.error(new TypeError('terminated', { cause: { code: 'ECONNRESET' } })) }), { headers: { 'content-type': 'image/png' } })
     const run = await pull({ [name]: PNG, [second]: cut }, {}, `# Deck\n\n![A](/media/${name}) ![B](/media/${second})\n`)
-    expect(run.result).toMatchObject({ action: 'stopped', error: { code: 'instance-unreachable' } })
+    expect(run.result).toMatchObject({ action: 'stopped', error: { code: 'instance-unreachable', message: `The instance “${ORIGIN}” cannot be reached (ECONNRESET).` } })
     expect(existsSync(join(folder, 'media')) ? readdirSync(join(folder, 'media')) : []).toEqual([])
   })
 

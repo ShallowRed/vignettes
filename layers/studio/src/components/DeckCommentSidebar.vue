@@ -25,6 +25,11 @@ const props = defineProps<{
   selectedThreadId: number | null
   pendingAnchor: PendingCommentAnchor | null
   clippedThreadIds: Set<number>
+  newText: string
+  /** The text of each reply whose form is open, by thread. */
+  replyTexts: Map<number, string>
+  /** The text of each correction whose form is open, by message. */
+  editTexts: Map<number, string>
 }>()
 
 const emit = defineEmits<{
@@ -33,23 +38,24 @@ const emit = defineEmits<{
   'startPinning': []
   'cancelPinning': []
   'commentCurrentSlide': []
-  'clearPending': []
+  'cancelNewComment': []
+  'update:newText': [text: string]
+  'writeReply': [threadId: number, text: string | null]
+  'writeEdit': [messageId: number, text: string | null]
   'clearError': []
   'selectThread': [threadId: number]
   'navigateSlide': [indices: { h: number, v: number }, threadId: number]
   'openFrameLightbox': [frameIndex: number]
   'createThread': [anchor: PendingCommentAnchor, body: string]
-  'reply': [threadId: number, body: string, done: (ok: boolean) => void]
-  'replyAndResolve': [threadId: number, body: string, done: (ok: boolean) => void]
+  'reply': [threadId: number, body: string]
+  'replyAndResolve': [threadId: number, body: string]
   'toggleStatus': [threadId: number]
-  'editMessage': [threadId: number, messageId: number, body: string, done: (ok: boolean) => void]
+  'editMessage': [threadId: number, messageId: number, body: string]
   'deleteMessage': [threadId: number, messageId: number]
 }>()
 
 const { t, locale } = useI18n()
 
-const replyingThreadId = ref<number | null>(null)
-const editingMessage = ref<{ threadId: number, messageId: number, body: string } | null>(null)
 const confirmingDeleteId = ref<number | null>(null)
 
 watch(() => props.selectedThreadId, (id) => {
@@ -62,12 +68,21 @@ watch(() => props.selectedThreadId, (id) => {
 
 useFocusAfterWait(() => props.busy)
 
-watch(() => props.open, (isOpen) => {
-  if (!isOpen) {
-    replyingThreadId.value = null
-    editingMessage.value = null
-    confirmingDeleteId.value = null
-  }
+watch(() => props.open, () => {
+  confirmingDeleteId.value = null
+})
+
+/**
+ * Puts the keyboard in the form a person opens. The list builds a form again when
+ * its thread changes section, and leaves the focus where it is.
+ */
+function focusForm(place: string) {
+  nextTick(() => document.querySelector<HTMLElement>(`${place} textarea`)?.focus())
+}
+
+watch(() => props.pendingAnchor, (anchor) => {
+  if (anchor)
+    focusForm('[data-comment-composer]')
 })
 
 const hasAnyFiltered = computed(() =>
@@ -114,36 +129,36 @@ function openClippedFrame(frameIndex: number | null) {
     emit('openFrameLightbox', frameIndex)
 }
 
-function startEdit(threadId: number, message: CommentMessageDto) {
+function startReply(threadId: number) {
+  emit('writeReply', threadId, '')
+  focusForm(`[data-comment-reply="${threadId}"]`)
+}
+
+function startEdit(message: CommentMessageDto) {
   confirmingDeleteId.value = null
-  editingMessage.value = { threadId, messageId: message.id, body: message.body }
+  if (!props.editTexts.has(message.id))
+    emit('writeEdit', message.id, message.body)
 }
 
-function submitEdit(body: string) {
-  if (!editingMessage.value)
-    return
-  const { threadId, messageId } = editingMessage.value
-  emit('editMessage', threadId, messageId, body, (ok) => {
-    if (ok && editingMessage.value?.messageId === messageId)
-      editingMessage.value = null
-  })
+/** The deletion asked for a message being corrected takes the place of its form. */
+function isEditing(message: CommentMessageDto) {
+  return props.editTexts.has(message.id) && confirmingDeleteId.value !== message.id
 }
 
-function submitReply(threadId: number, body: string) {
-  emit('reply', threadId, body, (ok) => {
-    if (ok && replyingThreadId.value === threadId)
-      replyingThreadId.value = null
-  })
+/** The menu of a message gives the keyboard back to its button, or to the form of the message being corrected. */
+function menuContent(message: CommentMessageDto | undefined) {
+  return {
+    align: 'end' as const,
+    onCloseAutoFocus: (event: Event) => {
+      if (!message || !isEditing(message))
+        return
+      event.preventDefault()
+      focusForm(`[data-comment-message="${message.id}"]`)
+    },
+  }
 }
 
-function submitReplyAndResolve(threadId: number, body: string) {
-  emit('replyAndResolve', threadId, body, (ok) => {
-    if (ok && replyingThreadId.value === threadId)
-      replyingThreadId.value = null
-  })
-}
-
-function messageMenuItems(threadId: number, message: CommentMessageDto | undefined): DropdownMenuItem[][] {
+function messageMenuItems(message: CommentMessageDto | undefined): DropdownMenuItem[][] {
   if (!props.canComment || !message)
     return []
   const items: DropdownMenuItem[] = []
@@ -151,7 +166,7 @@ function messageMenuItems(threadId: number, message: CommentMessageDto | undefin
     items.push({
       label: t('common.actions.edit'),
       icon: 'i-lucide-pencil',
-      onSelect: () => startEdit(threadId, message),
+      onSelect: () => startEdit(message),
     })
   }
   if (message.canDelete) {
@@ -160,7 +175,6 @@ function messageMenuItems(threadId: number, message: CommentMessageDto | undefin
       icon: 'i-lucide-trash-2',
       color: 'error',
       onSelect: () => {
-        editingMessage.value = null
         confirmingDeleteId.value = message.id
       },
     })
@@ -175,7 +189,7 @@ function confirmDelete(threadId: number, messageId: number) {
 
 function onSidebarKeydown(event: KeyboardEvent) {
   event.stopPropagation()
-  if (event.key === 'Escape' && !editingMessage.value && replyingThreadId.value === null && !props.pendingAnchor) {
+  if (event.key === 'Escape') {
     event.preventDefault()
     emit('close')
   }
@@ -299,13 +313,14 @@ const sections = computed(() => [
           </span>
         </div>
         <DeckCommentForm
+          :model-value="newText"
           :placeholder="t('deck.comments.newPlaceholder')"
           :submit-label="t('deck.comments.post')"
           :cancel-label="t('common.actions.cancel')"
           :busy="busy"
-          autofocus
+          @update:model-value="text => emit('update:newText', text)"
           @submit="submitPendingThread"
-          @cancel="emit('clearPending')"
+          @cancel="emit('cancelNewComment')"
         />
       </section>
 
@@ -407,7 +422,7 @@ const sections = computed(() => [
               </div>
 
               <div
-                v-if="canComment && (item.thread.canResolve || messageMenuItems(item.thread.id, item.thread.messages[0]).length)"
+                v-if="canComment && (item.thread.canResolve || messageMenuItems(item.thread.messages[0]).length)"
                 class="flex shrink-0 items-center gap-0.5"
                 @click.stop
               >
@@ -424,9 +439,9 @@ const sections = computed(() => [
                   @click="emit('toggleStatus', item.thread.id)"
                 />
                 <UDropdownMenu
-                  v-if="messageMenuItems(item.thread.id, item.thread.messages[0]).length"
-                  :items="messageMenuItems(item.thread.id, item.thread.messages[0])"
-                  :content="{ align: 'end' }"
+                  v-if="messageMenuItems(item.thread.messages[0]).length"
+                  :items="messageMenuItems(item.thread.messages[0])"
+                  :content="menuContent(item.thread.messages[0])"
                 >
                   <UButton
                     size="xs"
@@ -475,6 +490,7 @@ const sections = computed(() => [
               <li
                 v-for="(message, index) in item.thread.messages"
                 :key="message.id"
+                :data-comment-message="message.id"
                 class="group/msg space-y-1"
               >
                 <div class="flex items-center justify-between gap-2">
@@ -502,13 +518,13 @@ const sections = computed(() => [
                   </div>
 
                   <div
-                    v-if="index > 0 && messageMenuItems(item.thread.id, message).length"
+                    v-if="index > 0 && messageMenuItems(message).length"
                     class="shrink-0"
                     @click.stop
                   >
                     <UDropdownMenu
-                      :items="messageMenuItems(item.thread.id, message)"
-                      :content="{ align: 'end' }"
+                      :items="messageMenuItems(message)"
+                      :content="menuContent(message)"
                     >
                       <UButton
                         size="xs"
@@ -524,17 +540,17 @@ const sections = computed(() => [
                 </div>
 
                 <DeckCommentForm
-                  v-if="editingMessage?.messageId === message.id"
-                  :model-value="editingMessage.body"
+                  v-if="isEditing(message)"
+                  :model-value="editTexts.get(message.id)!"
                   :placeholder="t('deck.comments.editPlaceholder')"
                   :submit-label="t('common.actions.save')"
                   :cancel-label="t('common.actions.cancel')"
                   :busy="busy"
                   :rows="2"
-                  autofocus
                   @click.stop
-                  @submit="submitEdit"
-                  @cancel="editingMessage = null"
+                  @update:model-value="text => emit('writeEdit', message.id, text)"
+                  @submit="body => emit('editMessage', item.thread.id, message.id, body)"
+                  @cancel="emit('writeEdit', message.id, null)"
                 />
                 <p
                   v-else
@@ -571,27 +587,29 @@ const sections = computed(() => [
 
             <div
               v-if="canComment"
+              :data-comment-reply="item.thread.id"
               class="pt-0.5"
               @click.stop
             >
               <DeckCommentForm
-                v-if="replyingThreadId === item.thread.id"
+                v-if="replyTexts.has(item.thread.id)"
+                :model-value="replyTexts.get(item.thread.id)!"
                 :placeholder="t('deck.comments.replyPlaceholder')"
                 :submit-label="t('deck.comments.reply')"
                 :secondary-submit-label="item.thread.canResolve && item.thread.status === 'open' ? t('deck.comments.replyAndResolve') : undefined"
                 :cancel-label="t('common.actions.cancel')"
                 :busy="busy"
                 :rows="2"
-                autofocus
-                @submit="body => submitReply(item.thread.id, body)"
-                @submit-secondary="body => submitReplyAndResolve(item.thread.id, body)"
-                @cancel="replyingThreadId = null"
+                @update:model-value="text => emit('writeReply', item.thread.id, text)"
+                @submit="body => emit('reply', item.thread.id, body)"
+                @submit-secondary="body => emit('replyAndResolve', item.thread.id, body)"
+                @cancel="emit('writeReply', item.thread.id, null)"
               />
               <button
                 v-else
                 type="button"
                 class="pl-6.5 text-xs font-medium text-muted hover:text-highlighted"
-                @click="replyingThreadId = item.thread.id"
+                @click="startReply(item.thread.id)"
               >
                 {{ t('deck.comments.reply') }}
               </button>

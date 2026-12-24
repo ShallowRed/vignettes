@@ -64,8 +64,8 @@ function routeUrl(route: Omit<Route<unknown>, 'answer'>, call: RemoteCall, reque
   return url
 }
 
-/** Sends a request with the token; a network error, a closed connection or a timeout throws `instance-unreachable`. */
-async function send(route: Omit<Route<unknown>, 'answer'>, call: RemoteCall, request: RouteRequest, accept = 'application/json'): Promise<{ url: URL, response: Response }> {
+/** Sends a request with the token; a network error, a closed connection or a timeout gives `unreachable`, its code. */
+async function send(route: Omit<Route<unknown>, 'answer'>, call: RemoteCall, request: RouteRequest, accept = 'application/json'): Promise<{ url: URL, response: Response } | { unreachable: string }> {
   const url = routeUrl(route, call, request)
   const headers: Record<string, string> = { 'authorization': `Bearer ${call.token}`, 'accept': accept, 'user-agent': `vignettes-cli/${manifest.version}` }
   if (request.json !== undefined)
@@ -81,7 +81,7 @@ async function send(route: Omit<Route<unknown>, 'answer'>, call: RemoteCall, req
     return { url, response }
   }
   catch (error) {
-    throw new CliError('instance-unreachable', call.origin, networkCode(error))
+    return { unreachable: networkCode(error) }
   }
 }
 
@@ -97,7 +97,10 @@ function redirection(response: Response, url: URL, token: string): string {
  * than a success stops it with the code of its class.
  */
 export async function callInstance<Answer>(route: Route<Answer>, call: RemoteCall, request: RouteRequest = {}): Promise<Answer> {
-  const { url, response } = await send(route, call, request)
+  const sent = await send(route, call, request)
+  if ('unreachable' in sent)
+    throw new CliError('instance-unreachable', call.origin, sent.unreachable)
+  const { url, response } = sent
   if (response.status >= 300 && response.status < 400)
     throw new CliError('instance-redirect', call.origin, redirection(response, url, call.token))
   if (response.status === 401)
@@ -120,7 +123,7 @@ export async function callInstance<Answer>(route: Route<Answer>, call: RemoteCal
   return answer.data
 }
 
-/** The answer of a route of a deck: its success, or what `deckOutcome` classes, with the detail of its message. */
+/** The answer of a route of a deck: its success, or what `deckOutcome` classes, with the detail that `stopError` puts in its message. */
 export type DeckAnswer<Answer>
   = | { ok: true, answer: Answer }
     | { ok: false, failure: FailedAnswer, detail: string }
@@ -140,13 +143,9 @@ async function failedAnswer(response: Response, url: URL, call: RemoteCall): Pro
  * a success the failure `failedAnswer` reads.
  */
 async function answered(route: Omit<Route<unknown>, 'answer'>, call: RemoteCall, request: RouteRequest, accept?: string): Promise<{ ok: true, response: Response } | { ok: false, failure: FailedAnswer, detail: string }> {
-  let sent
-  try {
-    sent = await send(route, call, request, accept)
-  }
-  catch (error) {
-    return { ok: false, failure: { kind: 'unreachable' }, detail: error instanceof CliError ? error.message : String(error) }
-  }
+  const sent = await send(route, call, request, accept)
+  if ('unreachable' in sent)
+    return { ok: false, failure: { kind: 'unreachable' }, detail: sent.unreachable }
   return sent.response.ok ? { ok: true, response: sent.response } : failedAnswer(sent.response, sent.url, call)
 }
 
@@ -182,7 +181,7 @@ export async function callMarkdown(route: typeof DECK_MARKDOWN, call: RemoteCall
     bytes = new Uint8Array(await response.arrayBuffer())
   }
   catch (error) {
-    return { ok: false, failure: { kind: 'unreachable' }, detail: new CliError('instance-unreachable', call.origin, networkCode(error)).message }
+    return { ok: false, failure: { kind: 'unreachable' }, detail: networkCode(error) }
   }
   const markdown = /^text\/markdown\s*(?:;|$)/i.test(response.headers.get('content-type') ?? '')
   if (!markdown || new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes).includes(call.token))
@@ -235,7 +234,7 @@ export async function callMedia(route: typeof MEDIA_FILE, call: RemoteCall, name
     bytes = await limitedBody(sent.response, limit)
   }
   catch (error) {
-    return { ok: false, failure: { kind: 'unreachable' }, detail: new CliError('instance-unreachable', call.origin, networkCode(error)).message }
+    return { ok: false, failure: { kind: 'unreachable' }, detail: networkCode(error) }
   }
   return { ok: true, answer: bytes ? { bytes } : { tooLarge: true } }
 }

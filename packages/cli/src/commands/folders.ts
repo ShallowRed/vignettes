@@ -1,6 +1,7 @@
 import type { CommandRun } from '../usage.ts'
 import { PROJECTS } from '../api.ts'
 import { noFolderMessage } from '../messages.ts'
+import { oneLine } from '../output.ts'
 import { callInstance } from '../remote.ts'
 import { openSpace } from '../space.ts'
 
@@ -37,7 +38,7 @@ export const folders: CommandRun = async (input) => {
     default: folder.slug === fallback,
   }))
   output.print(listed.length
-    ? listed.map(folder => [folder.slug, createText(folder), folder.title, ...(folder.default ? ['(default)'] : [])].join('  ')).join('\n')
+    ? listed.map(folder => [folder.slug, createText(folder), oneLine(folder.title), ...(folder.default ? ['(default)'] : [])].join('  ')).join('\n')
     : noFolderMessage(call.address))
   output.finish(listed)
 }

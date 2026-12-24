@@ -383,6 +383,7 @@ test.describe('comments pinned and discussed on a published deck', () => {
     await reply.hover()
     await reply.getByRole('button', { name: 'More actions' }).click()
     await page.getByRole('menuitem', { name: 'Edit' }).click()
+    await expect(threads.locator('textarea')).toBeFocused()
     await threads.locator('textarea').fill('Updated reply')
     await threads.getByRole('button', { name: 'Save' }).click()
     await expect(threads).toContainText('Updated reply')
@@ -426,6 +427,45 @@ test.describe('comments pinned and discussed on a published deck', () => {
     await expect(sidebar).toBeVisible()
     await sidebar.getByRole('button', { name: 'Close' }).first().click()
     await expect(sidebar).toHaveCount(0)
+  })
+
+  test('a text being written stays while its author changes slide, places the pin again or closes the sidebar', async ({ page }) => {
+    const { sidebar, composer, addComment, threads, pin, capture } = commentsOf(page)
+    const field = threads.locator('textarea')
+    await seedComment(page, slug, captureComment(0.35, 0.45, 'Check spacing'))
+    await openDeck(page, `/slides/${slug}#/0`)
+    await toggleComments(page)
+
+    // The title of the slide leads to it, and the keyboard stays on the deck.
+    await threads.getByRole('button', { name: 'Reply' }).click()
+    await expect(field).toBeFocused()
+    await field.fill('Looking at the slide first')
+    await threads.getByRole('button', { name: 'Slide 2' }).click()
+    await expect(pin).toBeVisible()
+    await expect(field).toHaveValue('Looking at the slide first')
+    await expect(field).not.toBeFocused()
+
+    await addComment.click()
+    await page.mouse.click(...await pointIn(capture, 0.6, 0.6))
+    await expect(composer.locator('textarea')).toBeFocused()
+    await page.keyboard.type('Wrong place')
+    await addComment.click()
+    const target = await pointIn(capture, 0.8, 0.3)
+    await page.mouse.click(...target)
+    await expectTipAt(page.locator('.deck-comment-pin--pending'), async () => target)
+    await expect(composer.locator('textarea')).toBeFocused()
+
+    await sidebar.getByRole('button', { name: 'Close' }).first().click()
+    await expect(sidebar).toHaveCount(0)
+    await toggleComments(page)
+    await expect(composer.locator('textarea')).toHaveValue('Wrong place')
+    await expect(field).toHaveValue('Looking at the slide first')
+
+    await composer.getByRole('button', { name: 'Post' }).click()
+    await expect(composer).toHaveCount(0)
+    await expect(threads).toHaveCount(2)
+    await field.press('Escape')
+    await expect(field).toHaveCount(0)
   })
 
   test('after a republication with another capture, a comment loses its pin and links to the capture it was written on', async ({ page }) => {

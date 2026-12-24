@@ -6,7 +6,8 @@ export const MAX_COMMENT_BODY_LENGTH = 4000
 export const MAX_THREADS_PER_DECK = 500
 export const MAX_MESSAGES_PER_THREAD = 100
 export const MAX_PG_INT = 2_147_483_647
-export const MAX_ANCHOR_TEXT_LENGTH = 256
+export const MAX_ANCHOR_LABEL_LENGTH = 256
+export const MAX_SLIDE_SLUG_LENGTH = 2048
 export const MAX_FRAME_SRC_LENGTH = 2048
 export const MAX_SLIDE_INDEX = 10_000
 export const MAX_FRAME_INDEX = 1000
@@ -67,14 +68,30 @@ export function isClickableFrameSrc(value: string | null | undefined): value is 
   return !parseMediaReference(value)
 }
 
-const optionalAnchorText = z.string()
-  .trim()
-  .max(MAX_ANCHOR_TEXT_LENGTH)
-  .transform(value => value.length > 0 ? value : null)
+/**
+ * A title or a label, which names the place of a comment to a reader: on one
+ * line, and cut, since a deck sets no length to its titles and image descriptions.
+ */
+const optionalAnchorLabel = z.string()
+  .transform(value => [...value.replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, MAX_ANCHOR_LABEL_LENGTH).join('') || null)
   .nullable()
   .optional()
 
-const commentBody = z.string().trim().min(1).max(MAX_COMMENT_BODY_LENGTH)
+/** The slug that finds the slide again, whole: `useSlideIds` derives it from a title of any length. */
+const optionalSlideSlug = z.string()
+  .trim()
+  .max(MAX_SLIDE_SLUG_LENGTH)
+  .regex(/^[\w-]*$/)
+  .transform(value => value || null)
+  .nullable()
+  .optional()
+
+/** PostgreSQL refuses the null character, which SQLite stores. */
+const commentBody = z.string()
+  .overwrite(value => value.replaceAll('\0', ''))
+  .trim()
+  .min(1)
+  .max(MAX_COMMENT_BODY_LENGTH)
 
 const ratio = z.number().finite().min(0).max(1)
 
@@ -84,12 +101,12 @@ export const CommentFrameKindSchema = z.enum(['image', 'iframe'])
 const commentAnchorFields = {
   slideIndexH: z.number().int().min(0).max(MAX_SLIDE_INDEX),
   slideIndexV: z.number().int().min(0).max(MAX_SLIDE_INDEX).default(0),
-  slideSlug: optionalAnchorText,
-  slideTitle: optionalAnchorText,
+  slideSlug: optionalSlideSlug,
+  slideTitle: optionalAnchorLabel,
   frameIndex: z.number().int().min(0).max(MAX_FRAME_INDEX).nullable().optional(),
   frameKind: CommentFrameKindSchema.nullable().optional(),
   frameSrc: z.string().nullable().optional(),
-  frameLabel: optionalAnchorText,
+  frameLabel: optionalAnchorLabel,
   xRatio: ratio.nullable().optional(),
   yRatio: ratio.nullable().optional(),
 }
