@@ -8,6 +8,7 @@ import { FOCUSING_PAGE, FRAMED_PAGE, serveFramedPage } from './fixtures/framed-p
 import { gotoHydrated } from './fixtures/hydration.ts'
 import { openEditor, SERVERS, signInAs, signInAsOwner, STUDIO } from './fixtures/servers.ts'
 import { slideDisplays, slideStyles } from './fixtures/slide-styles.ts'
+import { wideHasSelectors } from './fixtures/wide-has-selectors.ts'
 
 const DECK = '/slides/composants'
 const SCREENS_DECK = '/slides/ecrans'
@@ -466,6 +467,12 @@ test.describe('below 435px, where Reveal lays the deck out as a scrolling page',
         await expect(page.locator(`section#${id} .fragment.visible`), id).toHaveCount(4)
     })
   })
+})
+
+test('no style rule of a deck reaches every element under a `:has()`', async ({ page }) => {
+  await page.goto(DECK)
+  await expect(page.locator('.reveal.ready')).toHaveCount(1)
+  expect(await wideHasSelectors(page)).toEqual([])
 })
 
 test('the deck controls hold no PowerPoint command while the export is on trial, closed in production', async ({ page }) => {

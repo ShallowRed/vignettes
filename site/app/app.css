@@ -10,6 +10,9 @@
 /* The classes of the editor, whose layer is outside the folder Tailwind reads. */
 @source "../../packages/editor/src";
 
+/* Two classes of Nuxt UI that slow each deck down: see the `tailwind.css` of the studio. */
+@source not inline("group-has-focus-visible/{user:scale-115,changelog-version-image:scale-105}");
+
 :root {
   --font-sans: var(--app-font-family);
 }
