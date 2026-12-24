@@ -14,6 +14,35 @@ const text = (textContent: string): any => ({ nodeType: 3, textContent, parentEl
 
 const transformer = new DomTextTransformer({ transform: transformerTexte })
 
+const THIN_SPACE = '\u202F'
+
+describe('the French typography of a text', () => {
+  it.each([
+    'https://exemple.fr/reunion?date=12',
+    'https://storybook.exemple.fr/?path=/story/bouton--principal',
+    'www.exemple.fr/reunion--annuelle',
+    'exemple.fr/reunion?date=12',
+    '18:30',
+  ])('leaves %s as typed', (typed) => {
+    expect(transformerTexte(typed)).toBe(typed)
+  })
+
+  it.each([
+    ['Bilan: fin', `Bilan${THIN_SPACE}: fin`],
+    ['Bilan : fin', `Bilan${THIN_SPACE}: fin`],
+    ['(Vraiment?)', `(Vraiment${THIN_SPACE}?)`],
+    ['Vraiment?!', `Vraiment${THIN_SPACE}?!`],
+    ['Vraiment ?!', `Vraiment${THIN_SPACE}?!`],
+    ['À 18:30: la réunion', `À 18:30${THIN_SPACE}: la réunion`],
+    ['Le lieu est sur https://exemple.fr/reunion?date=12 : on y va?', `Le lieu est sur https://exemple.fr/reunion?date=12${THIN_SPACE}: on y va${THIN_SPACE}?`],
+    ['<<https://exemple.fr>>', `«${THIN_SPACE}https://exemple.fr${THIN_SPACE}»`],
+  ])('sets one thin space where %s takes it', (typed, set) => {
+    expect(transformerTexte(typed)).toBe(set)
+    // A page watches its text, so the rule also reads what it wrote.
+    expect(transformerTexte(set)).toBe(set)
+  })
+})
+
 describe('the French typography of a page', () => {
   it('sets the French spaces of a text', () => {
     const typed = text('Bilan: fin')
