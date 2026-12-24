@@ -29,12 +29,14 @@ const scale = computed(() => width.value / props.size.width)
 const background = ref<{ classes: string, style: Record<string, string> }>({ classes: '', style: {} })
 
 // The preview keeps the ids of its slides: the copies drop theirs, so that an
-// anchor or Reveal finds the slide of the preview.
+// anchor or Reveal finds the slide of the preview. A drawing marked
+// `data-unique-ids` keeps its own, by which it calls its colors and its
+// arrowheads.
 function settle() {
   const root = frame.value
   if (!root)
     return
-  root.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'))
+  root.querySelectorAll('[id]:not([data-unique-ids] *)').forEach(element => element.removeAttribute('id'))
   const section = root.querySelector<HTMLElement>('.slides section')
   const read = (name: string) => section?.getAttribute(`data-background-${name}`) ?? undefined
   const image = read('image')
