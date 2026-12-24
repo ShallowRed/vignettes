@@ -10,7 +10,7 @@ import { useCursorReading } from '../composables/useCursorReading'
 import { LAYOUT_PROBE } from '../composables/useLayoutProbe'
 import { blockedPlacements, heldByFloor, layoutCandidates, placementSketch, slideLayoutAt, slideLayoutChange, slideLayoutProposal, slidePlacementChange } from '../utils/editor-layout'
 import { OVERFLOW_THRESHOLD } from '../utils/preview-overflow'
-import { btnHover, menuWidth } from '../utils/toolbar-buttons'
+import { btnHover, labelFromXl, menuWidth } from '../utils/toolbar-buttons'
 
 // The layout of the slide under the cursor. Each choice rewrites its `:layout`
 // line, so the preview, which follows the cursor, shows it at once.
@@ -296,13 +296,13 @@ const fields = computed((): Field[] => {
     v-model:open="open"
     :content="{ align: 'start', collisionPadding: 8 }"
   >
-    <UButton
+    <BarButton
       icon="i-lucide-layout-panel-left"
       color="neutral"
       variant="ghost"
       size="sm"
       :label="t('editor.layout.open')"
-      :ui="{ label: 'max-sm:sr-only' }"
+      :ui="labelFromXl"
       :disabled="disabled || !view"
     />
 

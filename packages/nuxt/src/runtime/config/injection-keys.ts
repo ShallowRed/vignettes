@@ -1,6 +1,6 @@
 import type { Slide } from '@vignettes/core/deck'
 import type { DeckMessages } from '@vignettes/core/render'
-import type { ComputedRef, InjectionKey } from 'vue'
+import type { Component, ComputedRef, InjectionKey } from 'vue'
 
 // Lets a component of a slide tell Reveal that it added or moved fragments, provided by `RevealPresentation`.
 export const REVEAL_SYNC: InjectionKey<() => void> = Symbol('revealSync')
@@ -16,6 +16,14 @@ export const DECK_METADATA: InjectionKey<ComputedRef<Readonly<Record<string, unk
  */
 export const DECK_IMAGE_URL: InjectionKey<(src: string) => string | undefined>
   = Symbol('deckImageUrl')
+
+/**
+ * Takes the place of each web page and of each story of a slide, provided by a
+ * view that loads none of them, as a thumbnail of the editor. It fills the box
+ * of the frame, and `name` is the component of the deck that shows the page.
+ */
+export const FRAME_STAND_IN: InjectionKey<Component<{ name: string }>>
+  = Symbol('frameStandIn')
 
 /**
  * Says that the host serves the stylesheets of the themes it knows and no other,

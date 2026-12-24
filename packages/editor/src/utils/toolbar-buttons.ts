@@ -10,3 +10,11 @@ export const btnActive = 'bg-default text-highlighted shadow-xs ring ring-defaul
 
 // The width of the menus of the toolbar, inside a phone screen.
 export const menuWidth = 'w-88 max-w-[calc(100vw-1rem)]'
+
+// The first row of the toolbar keeps to one line as its pane narrows. By the
+// container width of the bar, the icons and the help lose their label below
+// `@2xl`, the layout and the properties below `@xl`, and the two menus their
+// chevron below `@sm`.
+export const labelFrom2xl = { base: '@max-2xl:px-1.5', label: '@max-2xl:hidden' }
+export const labelFromXl = { base: '@max-xl:px-1.5', label: '@max-xl:hidden' }
+export const chevronFromSm = { trailingIcon: '@max-sm:hidden' }

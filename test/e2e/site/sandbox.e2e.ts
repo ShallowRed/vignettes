@@ -338,6 +338,49 @@ test('the header of the sandbox shows its whole title on a tablet', async ({ pag
   expect(await title.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0)
 })
 
+test('the first commands of the toolbar keep to one line inside their pane, and a tooltip names an icon alone', async ({ page }) => {
+  await openSandbox(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const commands = ['Diapositive', 'Mise en page', 'Propriétés', 'Insérer', 'Icônes', 'Aide'].map(button)
+  const onOneLine = async (width: number) => {
+    await page.setViewportSize({ width, height: 900 })
+    for (const command of commands)
+      await expect(command).toBeInViewport({ ratio: 1 })
+    const tops = await Promise.all(commands.map(async command => (await command.boundingBox())!.y))
+    expect(new Set(tops).size, `lines at ${width} px`).toBe(1)
+  }
+  for (const width of [390, 1280, 1440])
+    await onOneLine(width)
+  // The outline takes its width from the pane.
+  await button('Plan').click()
+  for (const width of [1440, 1280])
+    await onOneLine(width)
+  await button('Propriétés').hover()
+  await expect(page.getByRole('tooltip', { name: 'Propriétés', exact: true })).toBeAttached()
+})
+
+// An icon shows in a slide of the site when the bundle of the site holds it and
+// when it is an SVG element: `host-isolation.css` keeps the style sheet of the
+// icons off a slide.
+test('a thumbnail of the outline shows the icon of a web page or of a story in the place of its frame', async ({ page }) => {
+  await openSandbox(page, { deck: [
+    '---\ntitle: Cadres\nstorybook: https://sb.example\n---\n\n# Cadres',
+    ':layout{media="right" src="https://example.com"}\n\nUne page.',
+    ':layout{media="right" src="story:button--primary"}\n\nUne story.',
+    '::Iframe{src="https://example.com"}\n::',
+    '::StoryFrame{story="button--primary"}\n::',
+    '::Iframe{src="https://example.com" height="100%"}\n::',
+  ].join('\n\n---\n\n') })
+  await page.getByRole('button', { name: 'Plan', exact: true }).click()
+  await page.getByRole('button', { name: 'Afficher les miniatures' }).click()
+  // The globe of `Iframe` holds a circle, the window of `StoryFrame` a rectangle.
+  for (const [row, shape] of [['1.0', 'circle'], ['2.0', 'rect'], ['3.0', 'circle'], ['4.0', 'rect'], ['5.0', 'circle']]) {
+    const icon = page.locator(`[data-row="${row}"] .outline-thumbnail svg`)
+    await expect(icon).toBeVisible()
+    await expect(icon.locator(shape!)).toHaveCount(1)
+  }
+})
+
 test('a browser that blocks the data of the site leaves the deck writable, and the page says that it keeps nothing', async ({ baseURL }, testInfo) => {
   // The setting « Block all sites from saving data » of Chromium, in the profile the browser starts with.
   const profile = testInfo.outputPath('profile')

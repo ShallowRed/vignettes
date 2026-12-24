@@ -7,7 +7,7 @@ import { behindMedia, resolveSlideMedia } from '@vignettes/core/render'
 import { computed, inject } from 'vue'
 import { useDeckImageUrl } from '../composables/useDeckImageUrl.ts'
 import { useFrameAttributes } from '../composables/useFrameAttributes.ts'
-import { DECK_IMAGE_URL, UNKNOWN_COMPONENT_LABEL } from '../config/injection-keys.ts'
+import { DECK_IMAGE_URL, FRAME_STAND_IN, UNKNOWN_COMPONENT_LABEL } from '../config/injection-keys.ts'
 import { keepKnownComponents, quicklinkParts } from '../utils/slide-rendering.ts'
 
 const props = defineProps<{
@@ -17,6 +17,7 @@ const props = defineProps<{
 }>()
 
 const frameAttributes = useFrameAttributes()
+const frameStandIn = inject(FRAME_STAND_IN, undefined)
 const imageUrl = useDeckImageUrl()
 
 // The `Slide` of the core carries the parsed trees as `unknown`, so it stays free of the
@@ -138,8 +139,13 @@ const parsedQuicklink = computed(() => {
       :data-preview-link="mediaParts.previewLink"
       :data-preview-image="mediaParts.previewImage && imageUrl(mediaParts.previewImage)"
     >
+      <component
+        :is="frameStandIn"
+        v-if="frameStandIn && mediaParts.type === 'iframe'"
+        :name="mediaParts.component"
+      />
       <iframe
-        v-if="mediaParts.type === 'iframe'"
+        v-else-if="mediaParts.type === 'iframe'"
         v-bind="frameAttributes(mediaParts.src)"
         :title="mediaParts.alt"
         frameborder="0"

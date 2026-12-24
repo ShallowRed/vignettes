@@ -33,23 +33,8 @@ function indentJson(view: EditorView) {
 }
 
 // The buttons show their label from the `@xl` container width; below it they
-// keep their icon, with the padding of an icon button, and a tooltip names them.
-// The tooltip follows the label the class shows or hides, so the width is
-// written in the classes alone.
+// keep their icon, with the padding of an icon button.
 const BUTTON_UI = { base: '@max-xl:px-1', label: 'hidden @xl:inline' }
-const bar = useTemplateRef<HTMLElement>('bar')
-const compact = ref(true)
-let observer: ResizeObserver | undefined
-onMounted(() => {
-  if (!bar.value)
-    return
-  const element = bar.value
-  observer = new ResizeObserver(() => {
-    compact.value = !element.querySelector('[data-slot="label"]')?.checkVisibility()
-  })
-  observer.observe(element)
-})
-onBeforeUnmount(() => observer?.disconnect())
 
 function run(action: (view: EditorView) => unknown) {
   if (props.view) {
@@ -60,26 +45,17 @@ function run(action: (view: EditorView) => unknown) {
 </script>
 
 <template>
-  <div
-    ref="bar"
-    class="@container flex items-center gap-1 h-8 px-2 shrink-0 border-t border-default text-xs text-muted"
-  >
-    <UTooltip
-      :text="t('editor.outline.title')"
-      :disabled="!compact"
-    >
-      <UButton
-        icon="i-lucide-list-tree"
-        :label="t('editor.outline.title')"
-        :aria-label="t('editor.outline.title')"
-        :ui="BUTTON_UI"
-        color="neutral"
-        :variant="outline ? 'soft' : 'ghost'"
-        size="xs"
-        :aria-pressed="outline"
-        @click="() => { outline = !outline }"
-      />
-    </UTooltip>
+  <div class="@container flex items-center gap-1 h-8 px-2 shrink-0 border-t border-default text-xs text-muted">
+    <BarButton
+      icon="i-lucide-list-tree"
+      :label="t('editor.outline.title')"
+      :ui="BUTTON_UI"
+      color="neutral"
+      :variant="outline ? 'soft' : 'ghost'"
+      size="xs"
+      :aria-pressed="outline"
+      @click="() => { outline = !outline }"
+    />
     <span class="px-1 tabular-nums whitespace-nowrap">{{ t('editor.statusBar.slidePosition', { slide, total: slideCount }) }}</span>
     <div class="flex-1" />
     <template v-if="inJson">
@@ -104,58 +80,40 @@ function run(action: (view: EditorView) => unknown) {
         class="h-4 mx-1"
       />
     </template>
-    <UTooltip
-      :text="t('editor.statusBar.foldOthers')"
-      :disabled="!compact"
-    >
-      <UButton
-        icon="i-lucide-fold-vertical"
-        :label="t('editor.statusBar.foldOthers')"
-        :aria-label="t('editor.statusBar.foldOthers')"
-        :ui="BUTTON_UI"
-        color="neutral"
-        variant="ghost"
-        size="xs"
-        :disabled="!view"
-        @click="run(foldOtherSlides)"
-      />
-    </UTooltip>
-    <UTooltip
-      :text="t('editor.statusBar.unfoldAll')"
-      :disabled="!compact"
-    >
-      <UButton
-        icon="i-lucide-unfold-vertical"
-        :label="t('editor.statusBar.unfoldAll')"
-        :aria-label="t('editor.statusBar.unfoldAll')"
-        :ui="BUTTON_UI"
-        color="neutral"
-        variant="ghost"
-        size="xs"
-        :disabled="!view"
-        @click="run(unfoldAll)"
-      />
-    </UTooltip>
+    <BarButton
+      icon="i-lucide-fold-vertical"
+      :label="t('editor.statusBar.foldOthers')"
+      :ui="BUTTON_UI"
+      color="neutral"
+      variant="ghost"
+      size="xs"
+      :disabled="!view"
+      @click="run(foldOtherSlides)"
+    />
+    <BarButton
+      icon="i-lucide-unfold-vertical"
+      :label="t('editor.statusBar.unfoldAll')"
+      :ui="BUTTON_UI"
+      color="neutral"
+      variant="ghost"
+      size="xs"
+      :disabled="!view"
+      @click="run(unfoldAll)"
+    />
     <USeparator
       orientation="vertical"
       class="h-4 mx-1"
     />
-    <UTooltip
-      :text="t('editor.statusBar.wrapLines')"
-      :disabled="!compact"
-    >
-      <UButton
-        icon="i-lucide-wrap-text"
-        :label="t('editor.statusBar.wrapLines')"
-        :aria-label="t('editor.statusBar.wrapLines')"
-        :ui="BUTTON_UI"
-        color="neutral"
-        :variant="wrap ? 'soft' : 'ghost'"
-        size="xs"
-        :aria-pressed="wrap"
-        @click="() => { wrap = !wrap }"
-      />
-    </UTooltip>
+    <BarButton
+      icon="i-lucide-wrap-text"
+      :label="t('editor.statusBar.wrapLines')"
+      :ui="BUTTON_UI"
+      color="neutral"
+      :variant="wrap ? 'soft' : 'ghost'"
+      size="xs"
+      :aria-pressed="wrap"
+      @click="() => { wrap = !wrap }"
+    />
     <!-- The links of the instance keep their icon at every width. -->
     <UTooltip
       v-for="link in links"

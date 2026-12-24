@@ -1,7 +1,6 @@
 import { inferMediaType, readLayout, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import {
   behindMedia,
-  mediaSchemeComponent,
   resolveSlideBackground,
   resolveSlideMedia,
 } from '@vignettes/core/render'
@@ -53,9 +52,11 @@ describe('resolveSlideMedia (extracted from SlideContent.mediaParts)', () => {
     registerDeckExtension(STORYBOOK_EXTENSION)
   })
 
-  it('names the component that sends a story to :layout', () => {
-    expect(mediaSchemeComponent('story')).toBe('StoryFrame')
-    expect(mediaSchemeComponent('other')).toBeUndefined()
+  it('names the component that shows the media in the text of a slide', () => {
+    const component = (src: string) => resolveSlideMedia(media({ src }), { storybook: 'https://sb.example' })?.component
+    expect(component('story:a--b')).toBe('StoryFrame')
+    expect(component('https://example.com')).toBe('Iframe')
+    expect(component('/images/x.png')).toBe('Image')
   })
 
   it('honors the viewport and disables scaling on fit=contain', () => {

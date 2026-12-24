@@ -10,7 +10,7 @@ import { IMAGE_MIME_TYPES } from '@vignettes/core/media'
 import { DOCS_SECTIONS, groupedEntries, SLIDE_TEMPLATES } from '../config/editor-reference'
 import { componentEventName } from '../events'
 import { insertImage, insertLink, insertSlideBreak, insertSlideTemplate, insertSnippet, setHeading, slideTemplateFor, toggleLinePrefix, wrapSelection } from '../utils/editor-commands'
-import { btnHover, menuWidth } from '../utils/toolbar-buttons'
+import { btnHover, chevronFromSm, labelFrom2xl, menuWidth } from '../utils/toolbar-buttons'
 
 // The markdown pane's bar: the commands that build the deck first (a slide, its
 // layout, a component), then the formatting of the text; every action targets
@@ -162,8 +162,8 @@ const groups = computed<{ tooltip: string, kbds?: string[], icon: string, action
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-1.5 px-2 py-1.5 border-b border-default">
-    <div class="flex items-center gap-0.5">
+  <div class="@container flex flex-wrap items-center gap-x-2 gap-y-1.5 px-2 py-1.5 border-b border-default">
+    <div class="flex flex-1 flex-wrap items-center gap-0.5">
       <UPopover
         v-model:open="open.slide"
         :content="{ align: 'start', onCloseAutoFocus: keepEditorFocus }"
@@ -175,6 +175,7 @@ const groups = computed<{ tooltip: string, kbds?: string[], icon: string, action
           size="sm"
           :label="t('editor.toolbar.slide')"
           trailing-icon="i-lucide-chevron-down"
+          :ui="chevronFromSm"
           :disabled="disabled || !view"
         />
         <template #content>
@@ -237,6 +238,7 @@ const groups = computed<{ tooltip: string, kbds?: string[], icon: string, action
           size="sm"
           :label="t('editor.toolbar.insert')"
           trailing-icon="i-lucide-chevron-down"
+          :ui="chevronFromSm"
           :disabled="disabled || !view"
         />
         <template #content>
@@ -251,7 +253,7 @@ const groups = computed<{ tooltip: string, kbds?: string[], icon: string, action
         </template>
       </UPopover>
 
-      <UButton
+      <BarButton
         v-if="symbols?.length"
         icon="i-lucide-smile-plus"
         color="neutral"
@@ -259,7 +261,7 @@ const groups = computed<{ tooltip: string, kbds?: string[], icon: string, action
         size="sm"
         :class="symbolsOpen ? 'text-primary' : ''"
         :label="symbols.length === 1 ? t(`editor.symbols.tabs.${symbols[0]}`) : t('editor.toolbar.symbols')"
-        :ui="{ label: 'max-sm:sr-only' }"
+        :ui="labelFrom2xl"
         :aria-pressed="symbolsOpen"
         :disabled="disabled || !view"
         @click="emit('symbols')"
@@ -272,17 +274,17 @@ const groups = computed<{ tooltip: string, kbds?: string[], icon: string, action
         color="neutral"
         :variant="helpOpen ? 'soft' : 'ghost'"
         size="sm"
-        class="ms-auto max-sm:order-last"
+        class="self-start"
         :class="helpOpen ? 'text-primary' : ''"
         :label="t('editor.toolbar.help')"
         :aria-label="t('editor.toolbar.help')"
-        :ui="{ label: 'max-sm:hidden' }"
+        :ui="labelFrom2xl"
         :aria-pressed="helpOpen"
         @click="emit('help')"
       />
     </UTooltip>
 
-    <div class="sm:basis-full flex flex-wrap items-center gap-x-1 sm:gap-x-2">
+    <div class="basis-full flex flex-wrap items-center gap-x-1 @sm:gap-x-2">
       <UDropdownMenu
         :items="headingItems"
         :content="{ onCloseAutoFocus: keepEditorFocus }"
@@ -304,7 +306,7 @@ const groups = computed<{ tooltip: string, kbds?: string[], icon: string, action
       >
         <USeparator
           orientation="vertical"
-          class="h-5 me-0.5 sm:me-1.5"
+          class="h-5 me-0.5 @sm:me-1.5"
         />
         <UTooltip
           v-for="button in group"

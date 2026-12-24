@@ -5,7 +5,7 @@ import { inLanguage } from '@vignettes/core/deck'
 import { useCursorReading } from '../composables/useCursorReading'
 import { directiveEntry } from '../config/editor-reference'
 import { attributeChange, attributeGroups, attributeValue, componentAt } from '../utils/editor-properties'
-import { menuWidth } from '../utils/toolbar-buttons'
+import { labelFromXl, menuWidth } from '../utils/toolbar-buttons'
 
 // The attributes of the component under the cursor. Each choice rewrites its
 // `{…}` block, so the preview shows it at once.
@@ -57,13 +57,13 @@ watch(() => open.value && current.value ? `${current.value.syntax}:${current.val
     v-model:open="open"
     :content="{ align: 'start', collisionPadding: 8 }"
   >
-    <UButton
+    <BarButton
       icon="i-lucide-sliders-horizontal"
       color="neutral"
       variant="ghost"
       size="sm"
       :label="t('editor.properties.open')"
-      :ui="{ label: 'max-sm:sr-only' }"
+      :ui="labelFromXl"
       :disabled="disabled || !view"
     />
 

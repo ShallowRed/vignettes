@@ -124,10 +124,10 @@ export default defineNuxtConfig({
     ...Object.fromEntries(SANDBOX_PAGES.map(page => [`${page}/**`, SANDBOX_RULE])),
   },
 
-  // The icons the editor names in `.ts` files, which the scan of @nuxt/icon leaves out.
+  // The icons the editor and the extensions name in `.ts` files, which the scan of @nuxt/icon leaves out.
   icon: {
     clientBundle: {
-      icons: ['lucide:arrow-down-to-line', 'lucide:arrow-up-to-line', 'lucide:clipboard-check', 'lucide:columns-2', 'lucide:copy', 'lucide:globe', 'lucide:highlighter', 'lucide:image', 'lucide:layout-panel-left', 'lucide:link', 'lucide:list-start', 'lucide:network', 'lucide:notebook-pen', 'lucide:presentation', 'lucide:quote', 'lucide:shapes', 'lucide:smile', 'lucide:triangle-alert', 'lucide:type', 'lucide:wallpaper', 'lucide:workflow'],
+      icons: ['lucide:app-window', 'lucide:arrow-down-to-line', 'lucide:arrow-right-left', 'lucide:arrow-up-to-line', 'lucide:book-open', 'lucide:chart-bar', 'lucide:clipboard-check', 'lucide:columns-2', 'lucide:copy', 'lucide:file-json', 'lucide:globe', 'lucide:highlighter', 'lucide:image', 'lucide:layout-grid', 'lucide:layout-panel-left', 'lucide:link', 'lucide:list-start', 'lucide:network', 'lucide:notebook-pen', 'lucide:presentation', 'lucide:quote', 'lucide:route', 'lucide:shapes', 'lucide:smile', 'lucide:triangle-alert', 'lucide:type', 'lucide:wallpaper', 'lucide:workflow'],
     },
   },
 
