@@ -381,6 +381,37 @@ test('a thumbnail of the outline shows the icon of a web page or of a story in t
   }
 })
 
+// Mermaid calls the colors and the arrowheads of a drawing by id, and the
+// outline comes before the preview in the page.
+test('a thumbnail of the outline draws a Mermaid diagram as the preview does, and an anchor opens the slide of the preview', async ({ page }) => {
+  await openSandbox(page, { deck: [
+    '---\ntitle: Schéma\n---\n\n# Schéma\n\n[Les étapes](#etapes)',
+    '## Étapes\n\n::Mermaid\n```mermaid\nflowchart LR\n  A[Un] --> B[Deux]\n```\n::',
+    '## Flux\n\n::Mermaid\n```mermaid\nsankey-beta\nUn,Deux,10\n```\n::',
+  ].join('\n\n---\n\n') })
+  await page.getByRole('button', { name: 'Plan', exact: true }).click()
+  await page.getByRole('button', { name: 'Afficher les miniatures' }).click()
+  const [copy, drawing] = [page.locator('[data-row="1.0"] .outline-thumbnail'), slide(page)].map(host => host.locator('.mermaid-container > svg'))
+  await expect(copy!).toBeVisible()
+  await slide(page).getByRole('link', { name: 'Les étapes' }).click()
+  await expect(drawing!).toBeVisible()
+
+  /** The colors of the shapes and of the texts of a drawing, and whether it holds the arrowhead of each arrow. */
+  const look = (svg: Locator) => svg.evaluate(root => [...root.querySelectorAll('rect, path, p')].map((element) => {
+    const { fill, stroke, color } = getComputedStyle(element)
+    const arrowhead = element.getAttribute('marker-end')?.replace(/^url\((.*)\)$/, '$1')
+    return { fill, stroke, color, ...(arrowhead && { arrowhead: root.querySelector(arrowhead) !== null }) }
+  }))
+  expect(await look(copy!)).toEqual(await look(drawing!))
+
+  // The title of a slide can give an id as `node-1`, which Mermaid writes in a sankey.
+  await expect(page.locator('[data-row="2.0"] .mermaid-container > svg')).toBeVisible()
+  const ids = await page.locator('.outline-thumbnail [id]').evaluateAll(copies => copies.map(({ id }) => id))
+  expect(ids.filter(id => !id.includes('mermaid-'))).toEqual([])
+  const shared = await page.evaluate(ids => ids.filter(id => document.querySelectorAll(`[id="${id}"]`).length > 1), ids)
+  expect(shared).toEqual([])
+})
+
 test('a browser that blocks the data of the site leaves the deck writable, and the page says that it keeps nothing', async ({ baseURL }, testInfo) => {
   // The setting « Block all sites from saving data » of Chromium, in the profile the browser starts with.
   const profile = testInfo.outputPath('profile')
