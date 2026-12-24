@@ -1,4 +1,4 @@
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import JSZip from 'jszip'
@@ -65,19 +65,33 @@ test('the deck origin sets no session cookie of the studio', async ({ page }) =>
   expect(names).not.toContain('nuxt-session')
 })
 
-test('the PowerPoint command, on trial, downloads a file with a slide per slide of the deck', async ({ page }) => {
-  await page.goto(`${DECKS}${DECK}`)
+/** Exports the deck at `path` with the PowerPoint command, and gives the name and the parts of the file. */
+async function exportPowerPoint(page: Page, path: string) {
+  await page.goto(`${DECKS}${path}`)
   await expect(page.locator('.reveal.ready')).toHaveCount(1)
   await expect(page.locator('.deck-veil')).toBeHidden()
-  const slides = await page.locator('.reveal .slides section:not(.stack)').count()
 
   await page.locator('.deck-controls').hover()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Exporter en PowerPoint' }).click()
   const file = await download
+  return { name: file.suggestedFilename(), zip: await JSZip.loadAsync(await readFile((await file.path())!)) }
+}
 
-  expect(file.suggestedFilename()).toBe('composants.pptx')
-  const zip = await JSZip.loadAsync(await readFile((await file.path())!))
+test('the PowerPoint command, on trial, downloads a file with a slide per slide of the deck', async ({ page }) => {
+  const { name, zip } = await exportPowerPoint(page, DECK)
+  const slides = await page.locator('.reveal .slides section:not(.stack)').count()
+
+  expect(name).toBe('composants.pptx')
   expect(Object.keys(zip.files).filter(path => /^ppt\/slides\/slide\d+\.xml$/.test(path))).toHaveLength(slides)
   expect(await zip.file('ppt/slides/slide1.xml')!.async('string')).toContain('<a:t>Composants</a:t>')
+})
+
+test('a photo beside the text fills its side of the PowerPoint slide and stays inside it', async ({ page }) => {
+  const { zip } = await exportPowerPoint(page, '/slides/photos')
+  const numbers = async (path: string, pattern: RegExp) => (await zip.file(path)!.async('string')).match(pattern)!.slice(1).map(Number)
+  const [width, height] = await numbers('ppt/presentation.xml', /<p:sldSz cx="(\d+)" cy="(\d+)"/) as [number, number]
+  const [x, y, w, h] = await numbers('ppt/slides/slide2.xml', /<p:pic>.*?<a:off x="(-?\d+)" y="(-?\d+)"\/>\s*<a:ext cx="(\d+)" cy="(\d+)"/s) as [number, number, number, number]
+  // In thousandths of the slide, as the export rounds its measures.
+  expect([(x + w) / width, y / height, h / height].map(share => Math.round(share * 1000))).toEqual([1000, 0, 1000])
 })

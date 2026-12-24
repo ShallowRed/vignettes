@@ -95,6 +95,21 @@ $brand-space-below: 1.5rem;
   z-index: 1;
 }
 
+// The bloc marque keeps its corner: a photo on the left or at the top starts
+// under it, and so does a photo on the right that it can reach, from two thirds
+// of the width, or beside the logo of an operator.
+.reveal .slides section.has-brand {
+  &:is(.layout-media-left, .layout-media-top, .media-size-2-3, .media-size-3-4, :has(> .slide-brand > .slide-brand__operator)) > .slide-media-pane.fit-cover:where(:not(.is-scaled)) {
+    margin-top: 0;
+  }
+
+  // Beside a photo of the full height, a long line of the title wraps in the
+  // column of the text.
+  &.layout-media-right:not(.media-size-2-3, .media-size-3-4, :has(> .slide-brand > .slide-brand__operator)):has(> .slide-media-pane.fit-cover:not(.is-scaled)) > .slide-brand {
+    grid-column: auto / 2;
+  }
+}
+
 // Reveal marks a slide whose background color is dark, a media under a veil
 // included, with `has-dark-background`. `data-on-dark` carries `brand.onDark`.
 .reveal .slides section.has-dark-background > .slide-brand[data-on-dark='white'] {

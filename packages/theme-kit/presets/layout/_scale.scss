@@ -72,6 +72,13 @@
     text-wrap: pretty; // avoid orphans/short last lines
   }
 
+  // The text of a title slide reads from the back of a room, as its title does.
+  // `:where` lets a theme size the paragraphs of its cover.
+  section.slide-h1 :where(article > div > p) {
+    font-size: var(--text-step-2);
+    line-height: 1.4;
+  }
+
   strong,
   b {
     font-weight: 700;
