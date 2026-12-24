@@ -8,7 +8,7 @@ import { computed, inject, onMounted, onUnmounted, provide, ref } from 'vue'
 import { useDeckImageUrl } from '../composables/useDeckImageUrl.ts'
 import { useReveal } from '../composables/useReveal.ts'
 import { useTheme } from '../composables/useTheme.ts'
-import { DECK_IMAGE_URL, DECK_MESSAGES_KEY, REVEAL_SYNC } from '../config/injection-keys.ts'
+import { DECK_IMAGE_URL, DECK_MESSAGES_KEY, FRENCH_TYPOGRAPHY, REVEAL_SYNC } from '../config/injection-keys.ts'
 import { resolvedCss } from '../utils/embedded-addresses.ts'
 import DeckControls from './DeckControls.vue'
 import DeckVeil from './DeckVeil.vue'
@@ -88,6 +88,7 @@ const messages = computed(() => deckMessages(props.lang))
 provide(DECK_MESSAGES_KEY, messages)
 
 const frenchTypography = computed(() => deckLanguage(props.lang).startsWith('fr'))
+provide(FRENCH_TYPOGRAPHY, frenchTypography)
 
 // A `?print-pdf` load is detected at setup, before Reveal initializes, so the
 // print config (full-page layout, one slide per page) applies from the start.

@@ -300,7 +300,7 @@ Attributes:
 
 ### Mermaid
 
-`Mermaid` draws a diagram in the colors and the font of the theme, and reduces it, without enlarging it, to fit the width of its column and the height the other blocks of the slide leave; the diagrams of one slide take the same reduction. For sequence diagrams it sets `mirrorActors: false`, `width: 180`, `actorMargin: 30`, `messageMargin: 14`, `boxMargin: 4`, `noteMargin: 6`, `diagramMarginY: 14` and `wrap: true`. A `%%{init: …}%%` block at the top of the diagram overrides these values.
+`Mermaid` draws a diagram in the colors and the font of the theme, and reduces it, without enlarging it, to fit the width of its column and the height the other blocks of the slide leave; the diagrams of one slide take the same reduction. For sequence diagrams it sets `mirrorActors: false`, `width: 180`, `actorMargin: 30`, `messageMargin: 14`, `boxMargin: 4`, `noteMargin: 6`, `diagramMarginY: 14` and `wrap: true`. A `%%{init: …}%%` block at the top of the diagram overrides these values. Under a theme of Mermaid, named in this block or by `theme`, a sequence diagram keeps the colors of the slide for its arrows and for the texts outside its boxes, and for its lines on an image under a veil. The [variables of a sequence](https://mermaid.js.org/config/theming.html#sequence-diagram-variables), among the `themeVariables` of the block, change the colors of the messages, of the conditions, of the arrows and of the lines; the names under a figure keep the color of the slide.
 
 <!-- component: Mermaid -->
 
