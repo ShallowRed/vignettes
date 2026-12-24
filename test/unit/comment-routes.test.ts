@@ -355,7 +355,7 @@ describe('comment CRUD, permissions, validation and limits', () => {
       body: { slideIndexH: 0, body: 'Over thread cap' },
     }))).rejects.toMatchObject({ statusCode: 409, data: { reason: 'limit-reached' } })
 
-    // Rate limit: 60 writes allowed per account per window, 61st returns 429.
+    // Rate limit: 60 writes allowed per account per window, and each write past them returns 429.
     resetRateLimits()
     for (let i = 0; i < COMMENT_WRITES_PER_WINDOW; i++) {
       await patchComment(studioAs(EDITOR, {
@@ -363,10 +363,15 @@ describe('comment CRUD, permissions, validation and limits', () => {
         body: { status: i % 2 === 0 ? 'resolved' : 'open' },
       }))
     }
-    await expect(patchComment(studioAs(EDITOR, {
-      params: { slug: 'talk', id: String(first.id) },
-      body: { status: 'resolved' },
-    }))).rejects.toMatchObject({ statusCode: 429 })
+    const message = { slug: 'talk', id: String(first.id), messageId: String(first.messages[0]!.id) }
+    for (const write of [
+      () => createComment(studioAs(EDITOR, { params: { slug: 'talk' }, body: { slideIndexH: 0, body: 'Over limit' } })),
+      () => patchComment(studioAs(EDITOR, { params: message, body: { status: 'resolved' } })),
+      () => replyComment(studioAs(EDITOR, { params: message, body: { body: 'Over limit' } })),
+      () => editReply(studioAs(EDITOR, { params: message, body: { body: 'Over limit' } })),
+      () => deleteReply(studioAs(EDITOR, { params: message })),
+    ])
+      await expect(write()).rejects.toMatchObject({ statusCode: 429 })
   })
 })
 
@@ -609,6 +614,12 @@ describe('personal tokens and retained media after republication', () => {
       xRatio: 0.8,
       yRatio: 0.2,
     })
+
+    // A version of another deck is refused with 400.
+    await expect(patchComment(studioAs(EDITOR, {
+      params: { slug: 'talk', id: String(created.id) },
+      body: { versionId: await useDbContent().publishedVersion('public-talk'), anchor: { slideIndexH: 0, xRatio: 0.5, yRatio: 0.5 } },
+    }))).rejects.toMatchObject({ statusCode: 400, statusMessage: 'Unknown published version for this deck' })
 
     // Invalid anchor (iframe with coords) is refused with 400.
     await expect(patchComment(studioAs(EDITOR, {

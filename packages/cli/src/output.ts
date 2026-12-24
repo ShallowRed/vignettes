@@ -94,6 +94,7 @@ const ERROR_EXIT_CODES: Record<CliErrorCode, ExitCode> = {
   'comment-forbidden': EXIT_CODES.permission,
   'comment-limit-reached': EXIT_CODES.conflict,
   'comment-refused': EXIT_CODES.usage,
+  'comment-reply-unconfirmed': EXIT_CODES.instance,
   'internal': EXIT_CODES.internal,
   'interrupted': EXIT_CODES.interrupted,
 }
@@ -114,6 +115,9 @@ const CONTROL_RE = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g
 
 /** A text without its control characters, as the command line writes it on the terminal. */
 const withoutControls = (text: string) => text.replace(CONTROL_RE, '')
+
+/** A field of an answer on one line, so that a title of several lines adds none to a report. */
+export const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /** A command asks a question only in a terminal, outside the CI and without `--json`. */
 export function isInteractive(mode: { json: boolean, stdinIsTTY: boolean, ci: boolean }): boolean {

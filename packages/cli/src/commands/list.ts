@@ -1,6 +1,7 @@
 import type { DeckSettings } from '../api.ts'
 import type { CommandRun } from '../usage.ts'
 import { LIST_DECKS, settingsOf } from '../api.ts'
+import { oneLine } from '../output.ts'
 import { callInstance } from '../remote.ts'
 import { openSpace } from '../space.ts'
 
@@ -40,7 +41,7 @@ export const list: CommandRun = async (input) => {
     }
   })
   output.print(decks.length
-    ? decks.map(deck => [deck.slug, deck.status, deck.folder ?? '-', deck.updatedAt?.slice(0, 10) ?? '-', deck.title].join('  ')).join('\n')
+    ? decks.map(deck => [deck.slug, deck.status, deck.folder ?? '-', deck.updatedAt?.slice(0, 10) ?? '-', oneLine(deck.title)].join('  ')).join('\n')
     : `The account of this token sees no deck on ${call.address}.`)
   output.finish(decks)
 }

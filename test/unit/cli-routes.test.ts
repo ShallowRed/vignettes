@@ -434,6 +434,11 @@ describe('list against an instance (packages/cli/src/commands/list.ts)', () => {
     expect((await run(fetch, false)).stdout).toBe('mine  private  cli  2026-12-11  Mine\ntheirs  public  -  -  Theirs\n')
   })
 
+  it('writes a title of several lines on the line of its deck', async () => {
+    const { fetch } = answering([{ slug: 'mine', title: 'Mine\ntheirs  public  -  -  Theirs', status: 'private' }])
+    expect((await run(fetch, false)).stdout).toBe('mine  private  -  -  Mine theirs public - - Theirs\n')
+  })
+
   it('says that the account sees no deck, with the code 0', async () => {
     const empty = await run(answering([]).fetch, false)
     expect(empty).toMatchObject({ code: EXIT_CODES.success, stdout: expect.stringContaining('sees no deck') })
@@ -472,7 +477,7 @@ describe('folders, create-folder and default-folder against an instance (package
     const { fetch, calls } = routes({ ...token, 'GET /api/projects': () => Response.json([
       { slug: 'cli', title: 'Command line', myGrant: 'editor', canCreateDeck: true },
       { slug: 'cli/drafts', parent: 'cli', title: 'Drafts', myGrant: 'editor', canCreateDeck: true },
-      { slug: 'notes', myGrant: 'viewer', canCreateDeck: false },
+      { slug: 'notes', title: 'Notes\n  of the team', myGrant: 'viewer', canCreateDeck: false },
       { slug: 'old' },
     ]) })
     const listed = await run('folders', fetch)
@@ -480,10 +485,10 @@ describe('folders, create-folder and default-folder against an instance (package
     expect(JSON.parse(listed.stdout).results).toEqual([
       { slug: 'cli', parent: null, title: 'Command line', grant: 'editor', canCreateDeck: true, default: true },
       { slug: 'cli/drafts', parent: 'cli', title: 'Drafts', grant: 'editor', canCreateDeck: true, default: false },
-      { slug: 'notes', parent: null, title: 'notes', grant: 'viewer', canCreateDeck: false, default: false },
+      { slug: 'notes', parent: null, title: 'Notes\n  of the team', grant: 'viewer', canCreateDeck: false, default: false },
       { slug: 'old', parent: null, title: 'old', grant: null, canCreateDeck: null, default: false },
     ])
-    expect((await run('folders', fetch, { options: { json: false } })).stdout).toBe('cli  create  Command line  (default)\ncli/drafts  create  Drafts\nnotes  read  notes\nold  -  old\n')
+    expect((await run('folders', fetch, { options: { json: false } })).stdout).toBe('cli  create  Command line  (default)\ncli/drafts  create  Drafts\nnotes  read  Notes of the team\nold  -  old\n')
     expect(calls).toEqual(['GET /api/tokens/current', 'GET /api/projects', 'GET /api/tokens/current', 'GET /api/projects'])
     const empty = await run('folders', routes({ ...token, 'GET /api/projects': () => Response.json([]) }).fetch, { options: { json: false } })
     expect(empty).toMatchObject({ code: EXIT_CODES.success, stdout: expect.stringContaining('sees no folder') })

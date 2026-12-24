@@ -283,6 +283,21 @@ test('a click activates a frame, and a click beside it gives the keyboard back t
   await expect(page).toHaveURL(/#\/fin$/)
 })
 
+test('the link of a frame shows under it, with or without a caption, and leaves the frame its ratio', async ({ page }) => {
+  await page.goto(`${SCREENS_DECK}#/liens-sous-un-ecran`)
+  const slide = page.locator('section#liens-sous-un-ecran')
+  const links = slide.getByRole('link', { name: 'Ouvrir le lien' })
+  await expect(links).toHaveCount(2)
+  for (const [index, href] of ['https://example.com/legende', 'https://example.com/seul'].entries()) {
+    await expect(links.nth(index)).toBeInViewport()
+    await expect(links.nth(index)).toHaveAttribute('href', href)
+    await expect(links.nth(index)).toHaveAttribute('target', '_blank')
+    await expect(links.nth(index)).toHaveAttribute('rel', 'noopener noreferrer')
+  }
+  const frame = (await slide.locator('.story-frame__media').last().boundingBox())!
+  expect(frame.width / frame.height).toBeCloseTo(1 / 2, 2)
+})
+
 test('Tab enters a frame and activates it', async ({ page }) => {
   await openFocusingFrame(page)
   // The deck takes back the focus that the frame takes on load. Firefox then
