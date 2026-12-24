@@ -10,6 +10,7 @@ import { useReveal } from '../composables/useReveal.ts'
 import { useTheme } from '../composables/useTheme.ts'
 import { DECK_IMAGE_URL, DECK_MESSAGES_KEY, REVEAL_SYNC } from '../config/injection-keys.ts'
 import { resolvedCss } from '../utils/embedded-addresses.ts'
+import { toggleFullscreen } from '../utils/fullscreen.ts'
 import DeckControls from './DeckControls.vue'
 import DeckVeil from './DeckVeil.vue'
 import 'reveal.js/dist/reveal.css'
@@ -161,6 +162,7 @@ const pptxFailed = ref(false)
 const pptxStatus = computed(() => exportingPptx.value
   ? messages.value.exportPptxRunning
   : pptxFailed.value ? messages.value.exportPptxFailed : '')
+const showsControls = computed(() => mounted.value && props.controls && !isPrintMode && !speakerViewFrame)
 const pptxExport = computed(() => props.deck && !inFrame.value ? { status: pptxStatus.value } : undefined)
 
 const imageUrl = useDeckImageUrl()
@@ -337,8 +339,12 @@ onMounted(async () => {
   clearTimeout(liftTimer)
   ready.value = true
   const instance = getInstance()
-  if (instance)
+  if (instance) {
+    // F does what its command does: Reveal would give the full screen to the slides alone.
+    if (showsControls.value)
+      instance.addKeyBinding(70, toggleFullscreen)
     emit('ready', instance)
+  }
   revealContainer.value?.addEventListener('click', handleAnchorClick)
 })
 
@@ -416,7 +422,7 @@ onUnmounted(() => {
       {{ pptxStatus }}
     </p>
     <DeckControls
-      v-if="mounted && controls && !isPrintMode && !speakerViewFrame"
+      v-if="showsControls"
       :get-instance="getInstance"
       :pptx-export="pptxExport"
       :copies-link="copiesLink"

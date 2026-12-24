@@ -2,6 +2,7 @@
 import type { DeckVariant } from '#shared/presentations'
 import type { PresentationData } from '@vignettes/nuxt/types'
 import type { RevealApi } from 'reveal.js'
+import type { PendingCommentAnchor, PlacedCommentThread } from '../composables/useDeckComments'
 import { deckPath, parsedTitleSlide, titleSlidePreview } from '#shared/presentations'
 import { inPrintView, inSpeakerViewFrame } from '@vignettes/core/render'
 import { deckThemeName, resolveThemeName } from '@vignettes/core/theme'
@@ -70,8 +71,17 @@ const reveal = shallowRef<RevealApi | null>(null)
 const revealRoot = shallowRef<HTMLElement | null>(null)
 const indices = ref({ h: 0, v: 0 })
 const draggingPin = ref(false)
-// On a narrow window, the sidebar covers the deck: it steps aside for the capture one of its threads enlarges.
-const sidebarAside = ref(false)
+// On a narrow window, the sidebar covers the deck: it steps aside for the place of
+// one of its threads on the slide, or for the capture that thread enlarges.
+const sidebarAside = ref<'place' | 'capture' | null>(null)
+const narrow = ref(false)
+onMounted(() => {
+  const query = window.matchMedia('(max-width: 767px)')
+  const read = () => narrow.value = query.matches
+  read()
+  query.addEventListener('change', read)
+  onBeforeUnmount(() => query.removeEventListener('change', read))
+})
 
 const commentsEnabled = computed(() =>
   Boolean(props.slug) && !props.draft && !speakerViewFrame && !isPrintMode && viewer.value.canReadComments)
@@ -112,12 +122,36 @@ watch([reveal, () => viewer.value.canEdit], ([instance, canEdit]) => {
 })
 
 watch([reveal, commentsEnabled], ([instance, enabled]) => {
-  if (instance && enabled)
-    instance.addKeyBinding({ keyCode: 67, key: 'C', description: t('deck.comments.shortcut') }, () => comments.toggleSidebar())
+  if (!instance || !enabled)
+    return
+  instance.addKeyBinding({ keyCode: 67, key: 'C', description: t('deck.comments.shortcut') }, () => comments.toggleSidebar())
 })
 
-watch(() => comments.sidebarOpen.value, () => {
-  sidebarAside.value = false
+const sidebarShown = computed(() =>
+  comments.sidebarOpen.value && !(narrow.value && (comments.pinning.value || sidebarAside.value !== null)))
+const shownThread = computed(() => sidebarAside.value === 'place'
+  ? comments.placedThreads.value.find(({ thread }) => thread.id === comments.selectedThreadId.value) ?? null
+  : null)
+
+/** The command that opened the comments from the keyboard, which takes the focus back when they close. */
+let opener: HTMLElement | null = null
+
+/** The commands of the deck fold when they lose the focus: their button opens them again. */
+async function focusCommand(command: HTMLElement) {
+  command.closest('[role="toolbar"]')?.querySelector<HTMLElement>('button[aria-expanded]')?.focus()
+  await nextTick()
+  command.focus()
+}
+
+watch(() => comments.sidebarOpen.value, (open) => {
+  const { activeElement } = document
+  if (open) {
+    opener = activeElement instanceof HTMLElement && activeElement.matches('button:focus-visible') ? activeElement : null
+  }
+  else if (opener && activeElement?.closest('.deck-comment-sidebar')) {
+    void nextTick(() => opener && focusCommand(opener))
+  }
+  sidebarAside.value = null
   nextTick(() => {
     if (!reveal.value?.isScrollView?.())
       reveal.value?.layout()
@@ -125,23 +159,55 @@ watch(() => comments.sidebarOpen.value, () => {
   })
 })
 
-function navigateToThreadSlide(target: { h: number, v: number }, threadId: number) {
-  reveal.value?.slide(target.h, target.v)
-  comments.selectThread(threadId)
+function showThread({ thread, targetIndices }: PlacedCommentThread) {
+  if (targetIndices) {
+    const { h, v } = indices.value
+    if (targetIndices.h !== h || targetIndices.v !== v || reveal.value?.isScrollView())
+      reveal.value?.slide(targetIndices.h, targetIndices.v)
+    sidebarAside.value = 'place'
+  }
+  comments.selectThread(thread.id)
 }
 
-function openFrameLightbox(frameIndex: number) {
-  sidebarAside.value = true
+function startMovingPin(item: PlacedCommentThread) {
+  showThread(item)
+  comments.startMoving(item.thread.id)
+}
+
+async function movePin(threadId: number, anchor: PendingCommentAnchor) {
+  // The sidebar says why a move failed.
+  if (!await comments.moveThread(threadId, anchor))
+    sidebarAside.value = null
+}
+
+function pickAnchor(anchor: PendingCommentAnchor) {
+  const moving = comments.movingThreadId.value
+  if (moving === null)
+    comments.setPendingAnchor(anchor)
+  else
+    void movePin(moving, anchor)
+}
+
+function startPinning() {
+  sidebarAside.value = null
+  comments.startPinning()
+}
+
+async function openFrameLightbox(frameIndex: number) {
+  sidebarAside.value = 'capture'
+  // The lightbox takes the focus once the deck is within reach again.
+  await nextTick()
   commentLayerRef.value?.openFrameLightbox(frameIndex)
 }
 
 function onSlideShown(shown: { h: number, v: number }) {
   indices.value = shown
-  sidebarAside.value = false
+  if (sidebarAside.value === 'capture')
+    sidebarAside.value = null
 }
 
 function selectPin(threadId: number) {
-  sidebarAside.value = false
+  sidebarAside.value = null
   comments.selectThread(threadId)
 }
 
@@ -179,6 +245,7 @@ function commentCurrentSlide() {
     <div
       ref="stage"
       class="studio-deck-stage"
+      :inert="narrow && sidebarShown"
     >
       <RevealPresentation
         :class="{ 'has-draft-banner': draftBanner }"
@@ -221,7 +288,7 @@ function commentCurrentSlide() {
           </span>
           <DeckControlButton
             v-if="commentsEnabled"
-            :label="t('deck.comments.title')"
+            :label="comments.openCount.value ? t('deck.comments.openTitle', comments.openCount.value) : t('deck.comments.title')"
             shortcut="C"
             :pressed="comments.sidebarOpen.value"
             :badge="comments.openCount.value > 0"
@@ -241,7 +308,7 @@ function commentCurrentSlide() {
           <!-- A deck never published has no other version to open. -->
           <DeckControlButton
             v-if="viewer.canEdit && !(draft && viewer.published === false)"
-            :label="draft ? t('auth.viewer.viewPublished') : t('auth.viewer.viewDraft')"
+            :label="draft ? t('auth.viewer.viewPublished') : viewer.unpublishedChanges ? t('auth.viewer.viewChangedDraft') : t('auth.viewer.viewDraft')"
             :to="draftHref"
             :badge="!draft && viewer.unpublishedChanges"
           >
@@ -280,6 +347,9 @@ function commentCurrentSlide() {
         :own-slide-slug="comments.ownSlideSlug"
         :visible="comments.sidebarOpen.value || comments.pinning.value"
         :pinning="comments.pinning.value"
+        :moving-thread-id="comments.movingThreadId.value"
+        :shown-thread="shownThread"
+        :sidebar-shown="sidebarShown"
         :can-comment="canComment"
         :pins="comments.currentSlidePins.value"
         :selected-thread-id="comments.selectedThreadId.value"
@@ -287,8 +357,10 @@ function commentCurrentSlide() {
         :current-indices="indices"
         @select-thread="selectPin"
         @slide-shown="onSlideShown"
-        @pick-anchor="comments.setPendingAnchor"
-        @move-pin="comments.moveThread"
+        @pick-anchor="pickAnchor"
+        @move-pin="movePin"
+        @start-pinning="startPinning"
+        @open-sidebar="sidebarAside = null"
         @dragging-change="draggingPin = $event"
         @comment-slide="commentCurrentSlide"
         @cancel-pinning="comments.cancelPinning"
@@ -297,15 +369,25 @@ function commentCurrentSlide() {
       />
     </div>
 
+    <!-- Outside the sidebar, which a narrow window hides while a pin moves. -->
+    <p
+      v-if="commentsEnabled"
+      class="tailwind-app sr-only"
+      role="status"
+      data-comment-notice
+    >
+      {{ comments.notice.value ? t(`deck.comments.notices.${comments.notice.value.kind}`) : '' }}
+    </p>
     <DeckCommentSidebar
       v-if="commentsEnabled"
       :open="comments.sidebarOpen.value"
-      :aside="sidebarAside"
+      :shown="sidebarShown"
       :can-comment="canComment"
       :pinning="comments.pinning.value"
       :loading="comments.loading.value"
       :busy="comments.busy.value"
       :error="comments.error.value"
+      :notice="comments.notice.value"
       :filter="comments.filter.value"
       :open-count="comments.openCount.value"
       :resolved-count="comments.resolvedCount.value"
@@ -321,7 +403,7 @@ function commentCurrentSlide() {
       :edit-texts="comments.editTexts.value"
       @close="comments.closeSidebar()"
       @update:filter="value => comments.filter.value = value"
-      @start-pinning="comments.startPinning()"
+      @start-pinning="startPinning"
       @cancel-pinning="comments.cancelPinning()"
       @comment-current-slide="commentCurrentSlide"
       @cancel-new-comment="comments.cancelNewComment()"
@@ -329,8 +411,8 @@ function commentCurrentSlide() {
       @write-reply="comments.writeReply"
       @write-edit="comments.writeEdit"
       @clear-error="comments.clearError()"
-      @select-thread="comments.selectThread"
-      @navigate-slide="navigateToThreadSlide"
+      @select-thread="showThread"
+      @move-pin="startMovingPin"
       @open-frame-lightbox="openFrameLightbox"
       @create-thread="comments.createThread"
       @reply="comments.replyToThread"
@@ -398,6 +480,13 @@ function commentCurrentSlide() {
 .is-comment-pinning :deep(.reveal .slides *),
 .is-comment-pinning :deep(.r-overlay-content img) {
   cursor: crosshair !important;
+}
+
+/* On a narrow window, the banner of the placement mode takes the place of the commands. */
+@media (max-width: 767px) {
+  .is-comment-pinning :deep(.deck-controls) {
+    display: none;
+  }
 }
 
 .is-comment-dragging {

@@ -99,6 +99,7 @@ function commentsOf(page: Page) {
     threads: sidebar.locator('[data-comment-thread]'),
     pin: page.locator('[data-comment-pin]'),
     banner: page.locator('.deck-comment-pin-banner'),
+    notice: page.locator('[data-comment-notice]'),
     capture: page.locator('.reveal .slides section#capture-principale .story-frame__media img'),
     enlarged: page.locator('.r-overlay img'),
   }
@@ -124,6 +125,16 @@ function captureComment(xRatio: number, yRatio: number, body: string) {
     xRatio,
     yRatio,
     body,
+  }
+}
+
+/** A comment on a point the crop of its frame hides. */
+function clippedComment() {
+  return {
+    ...captureComment(0.05, 0.5, 'Clipped edge detail'),
+    slideIndexH: 2,
+    slideIndexV: 1,
+    slideSlug: 'capture-rognee',
   }
 }
 
@@ -320,12 +331,7 @@ test.describe('comments pinned and discussed on a published deck', () => {
     const { sidebar, threads, pin, enlarged } = commentsOf(page)
     const openFullscreen = sidebar.getByRole('button', { name: 'Open fullscreen' })
     const enlargedPin = page.locator('[data-comment-lightbox-pin]')
-    await seedComment(page, slug, {
-      ...captureComment(0.05, 0.5, 'Clipped edge detail'),
-      slideIndexH: 2,
-      slideIndexV: 1,
-      slideSlug: 'capture-rognee',
-    })
+    await seedComment(page, slug, clippedComment())
     await openDeck(page, `/slides/${slug}#/2/1`)
     // Reveal writes the id of the slide in the address, which the reload reads.
     await expect(page).toHaveURL(/#\/pile-verticale$/)
@@ -398,14 +404,231 @@ test.describe('comments pinned and discussed on a published deck', () => {
     await threads.getByRole('button', { name: 'Reply' }).click()
     await threads.locator('textarea').fill('Fixed spacing, closing now')
     await threads.getByRole('button', { name: 'Reply and resolve' }).click()
-    await sidebar.getByRole('tab', { name: /Resolved/ }).click()
+    await sidebar.getByRole('button', { name: /^Resolved/ }).click()
     await expect(threads).toContainText('Fixed spacing, closing now')
     await threads.getByRole('button', { name: 'Reopen' }).focus()
     await page.keyboard.press('Enter')
     await expect(threads).toHaveCount(0)
     await expect(sidebar.locator(':focus')).toHaveCount(1)
-    await sidebar.getByRole('tab', { name: /Open/ }).click()
+    await sidebar.getByRole('button', { name: /^Open \d/ }).click()
     await expect(threads).toContainText('Fixed spacing, closing now')
+  })
+
+  test('with the keyboard, the focus follows the comments and the keys of a menu stay out of the deck', async ({ page }) => {
+    const { sidebar, composer, addComment, threads, pin, notice } = commentsOf(page)
+    const slide = page.locator('.reveal .slides section.present#capture-principale')
+    await seedComment(page, slug, captureComment(0.35, 0.45, 'Check spacing'))
+    await openDeck(page, `/slides/${slug}#/1`)
+
+    // The arrows still drive the deck from the sidebar, which Escape closes.
+    await page.keyboard.press('c')
+    await expect(sidebar).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(slide).toHaveCount(0)
+    await page.keyboard.press('ArrowRight')
+    await expect(slide).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(sidebar).toHaveCount(0)
+    await expect(page.locator('.reveal.overview')).toHaveCount(0)
+
+    // The command that opens the sidebar takes the focus back.
+    const command = page.getByRole('button', { name: 'Comments, 1 open' })
+    await page.locator('.deck-controls__toggle').focus()
+    await command.focus()
+    await page.keyboard.press('Space')
+    await expect(sidebar).toBeFocused()
+    await expect(slide).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(command).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(sidebar).toBeFocused()
+
+    // In the menu of a comment, the arrows, a letter and Escape act on the menu alone.
+    const menu = threads.getByRole('button', { name: 'More actions' })
+    await menu.press('Enter')
+    await expect(page.getByRole('menu')).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('o')
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeFocused()
+    await expect(slide).toHaveCount(1)
+    await expect(page.locator('.reveal.overview')).toHaveCount(0)
+
+    // A deletion asks first, and Escape gives it up.
+    await menu.press('Enter')
+    await page.getByRole('menuitem', { name: 'Delete' }).press('Enter')
+    await expect(threads.locator('[data-comment-confirm]').getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeFocused()
+
+    await pin.focus()
+    await page.keyboard.press('Space')
+    await expect(slide).toHaveCount(1)
+
+    await sidebar.getByRole('button', { name: 'Comment on this slide' }).press('Enter')
+    await expect(composer.locator('textarea')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(addComment).toBeFocused()
+    await sidebar.getByRole('button', { name: 'Comment on this slide' }).press('Enter')
+    await page.keyboard.type('Second comment')
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await expect(threads.filter({ hasText: 'Second comment' })).toBeFocused()
+
+    // A comment resolved by mistake opens again from the message that says it.
+    await threads.filter({ hasText: 'Check spacing' }).getByRole('button', { name: 'Resolve' }).press('Enter')
+    await expect(notice).toHaveText('Comment resolved.')
+    await expect(threads).toHaveCount(1)
+    await expect(sidebar.locator(':focus')).toHaveCount(1)
+    await sidebar.getByRole('button', { name: 'Reopen' }).press('Enter')
+    await expect(threads).toHaveCount(2)
+
+    await threads.filter({ hasText: 'Second comment' }).getByRole('button', { name: 'More actions' }).press('Enter')
+    await page.getByRole('menuitem', { name: 'Delete' }).press('Enter')
+    await threads.locator('[data-comment-confirm]').getByRole('button', { name: 'Delete' }).press('Enter')
+    await expect(threads).toHaveCount(1)
+    await expect(sidebar.or(sidebar.locator('*')).and(page.locator(':focus'))).toHaveCount(1)
+  })
+
+  test('a button clicked with the mouse leaves the space bar to the deck', async ({ page }) => {
+    await openDeck(page, `/slides/${slug}#/0`)
+    const command = page.getByRole('button', { name: 'Comments' })
+    await page.locator('.deck-controls').hover()
+    await command.click()
+    await command.click()
+    await expect(command).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(page.locator('.reveal .slides section.present#capture-principale')).toHaveCount(1)
+    await expect(page.locator('.deck-comment-sidebar')).toHaveCount(0)
+  })
+
+  test('the pin of a thread moves from its menu, with the arrow keys or with a click', async ({ page }) => {
+    const { sidebar, threads, pin, banner, capture, notice } = commentsOf(page)
+    const move = async () => {
+      await threads.getByRole('button', { name: 'More actions' }).click()
+      await page.getByRole('menuitem', { name: 'Move the pin' }).click()
+      await expect(banner).toContainText('Click the new spot')
+      await expect(banner).toBeFocused()
+    }
+    await seedComment(page, slug, captureComment(0.35, 0.45, 'Check spacing'))
+    // The menu leads to the slide of the pin first.
+    await openDeck(page, `/slides/${slug}#/0`)
+    await toggleComments(page)
+    await move()
+    await expectTipInCapture(capture, [0.35, 0.45])
+    const [x, y] = await pointIn(pin, 0.5, 1)
+    await page.keyboard.press('Shift+ArrowRight')
+    await page.keyboard.press('ArrowDown')
+    await expectTipAt(pin, async () => [x + 40, y + 8])
+    await page.keyboard.press('Escape')
+    await expectTipAt(pin, async () => [x, y])
+
+    // Each button that gives the move up answers Enter itself.
+    for (const cancel of [banner, sidebar.locator('header')]) {
+      await move()
+      await page.keyboard.press('Shift+ArrowRight')
+      await cancel.getByRole('button', { name: 'Cancel' }).press('Enter')
+      await expect(banner).toHaveCount(0)
+      await expectTipAt(pin, async () => [x, y])
+      await expect(notice).toBeEmpty()
+    }
+
+    await move()
+    await page.keyboard.press('Shift+ArrowRight')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(banner).toHaveCount(0)
+    await expect(notice).toHaveText('Pin moved.')
+    await expectTipAt(pin, async () => [x + 40, y + 8])
+
+    // The arrow keys move the pin wherever the focus is, and Enter alone moves nothing.
+    const [left, top] = [x + 40, y + 8]
+    const slide = page.locator('.reveal .slides section.present#capture-principale')
+    const moves: string[] = []
+    page.on('request', request => request.method() === 'PATCH' && moves.push(request.url()))
+    for (const leaveBanner of [
+      () => pin.focus(),
+      () => page.mouse.click(5, 300),
+      () => sidebar.getByRole('heading', { name: 'Comments' }).click(),
+    ]) {
+      await move()
+      await leaveBanner()
+      await page.keyboard.press('ArrowRight')
+      await expectTipAt(pin, async () => [left + 8, top])
+      await expect(slide).toHaveCount(1)
+      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('Enter')
+      await expect(banner).toHaveCount(0)
+      await expectTipAt(pin, async () => [left, top])
+    }
+    await move()
+    for (let i = 0; i < 20; i++)
+      await page.keyboard.press('Shift+ArrowUp')
+    await expect(pin).toBeInViewport()
+    await page.keyboard.press('Escape')
+    expect(moves).toEqual([])
+
+    // A correction being written stays open while its pin moves.
+    await threads.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitem', { name: 'Edit' }).click()
+    await expect(threads.locator('textarea')).toBeFocused()
+    await move()
+    const target = await pointIn(capture, 0.7, 0.3)
+    await page.mouse.click(...target)
+    await expect(banner).toHaveCount(0)
+    await expectTipAt(pin, async () => target)
+    expect(moves).toHaveLength(1)
+  })
+
+  test('a pin the crop of its frame hides moves with the arrow keys from the edge of the frame', async ({ page }) => {
+    const { threads, pin, notice } = commentsOf(page)
+    await seedComment(page, slug, clippedComment())
+    await openDeck(page, `/slides/${slug}#/2/1`)
+    await toggleComments(page)
+    await expect(threads).toContainText('Outside cropped frame')
+    await threads.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitem', { name: 'Move the pin' }).click()
+    await expect(pin).toBeVisible()
+    await page.keyboard.press('Shift+ArrowRight')
+    await page.keyboard.press('Enter')
+    await expect(notice).toHaveText('Pin moved.')
+    await expect(threads).not.toContainText('Outside cropped frame')
+    await expect(pin).toBeVisible()
+  })
+
+  test('on a phone, a thread shows its place on the slide, and its pin moves with a tap', async ({ page }) => {
+    const { sidebar, threads, pin, capture, notice } = commentsOf(page)
+    const shown = page.locator('[data-comment-shown]')
+    await seedComment(page, slug, captureComment(0.68, 0.3, 'Check spacing'))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openDeck(page, `/slides/${slug}`)
+    await page.keyboard.press('c')
+    // The deck under the sidebar is out of reach.
+    await expect(page.locator('.studio-deck-stage')).toHaveAttribute('inert')
+    await threads.getByRole('button', { name: 'Show on the slide' }).click()
+    await expect(sidebar).toBeHidden()
+    await expect(shown).toContainText('Check spacing')
+    await expect(pin).toBeInViewport({ ratio: 1 })
+    await expectTipInCapture(capture, [0.68, 0.3])
+
+    // A capture enlarged meanwhile leaves the sidebar aside.
+    await capture.click()
+    await expect(page.locator('.deck-comment-lightbox-layer').getByRole('button', { name: 'Add comment' })).toBeVisible()
+    await expect(shown).toHaveCount(0)
+    await page.locator('.r-overlay-close').click()
+    await expect(sidebar).toBeHidden()
+
+    await shown.getByRole('button', { name: 'Comments' }).click()
+    await expect(sidebar).toBeVisible()
+    await threads.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitem', { name: 'Move the pin' }).click()
+    await expect(sidebar).toBeHidden()
+    const target = await pointIn(capture, 0.3, 0.6)
+    await page.mouse.click(...target)
+    await expectTipAt(pin, async () => target)
+    await expect(notice).toHaveText('Pin moved.')
+    await expect(shown).toBeVisible()
+    await pin.click()
+    await expect(sidebar).toBeVisible()
   })
 
   test('on a phone, the sidebar covers the deck and leaves it to place a pin', async ({ page }) => {
@@ -563,6 +786,8 @@ test('places a pin on an enlargeable capture, on the slide and in the lightbox',
   await addComment.click()
   await page.mouse.click(...await pointIn(enlarged, 0.5, 0.99))
   await expect(enlarged).toBeVisible()
+  await page.locator('.r-overlay-header').click({ position: { x: 40, y: 8 } })
+  await expect(enlarged).toBeVisible()
   await expect(composer).toHaveCount(0)
   await page.locator('.r-overlay-close').click()
   await expect(enlarged).toHaveCount(0)
@@ -660,9 +885,8 @@ test('in the scroll view, places a pin on an enlarged capture of another slide t
   await other.click()
   const enlarged = page.locator('.r-overlay img')
   await expect(enlarged).toBeVisible()
-  await page.keyboard.press('c')
   const sidebar = page.locator('.deck-comment-sidebar')
-  await sidebar.locator('header').getByRole('button', { name: 'Add comment', exact: true }).click()
+  await page.locator('.deck-comment-lightbox-layer').getByRole('button', { name: 'Add comment' }).click()
   const box = (await enlarged.boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect(sidebar.locator('[data-comment-composer]')).toContainText('Deux · Deux')
