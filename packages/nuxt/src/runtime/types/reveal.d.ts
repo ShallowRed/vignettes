@@ -10,11 +10,12 @@ declare module 'reveal.js' {
     sync: () => void
     layout: () => void
     isScrollView: () => boolean
+    isFocused: () => boolean
     syncSlide: (slide: Element) => void
     configure: (config: Record<string, unknown>) => void
     toggleOverview: () => void
     getPlugin: (id: string) => { open?: () => void } | undefined
-    addKeyBinding: (binding: { keyCode: number, key: string, description: string }, callback: () => void) => void
+    addKeyBinding: (binding: number | { keyCode: number, key: string, description: string }, callback: () => void) => void
     slide: (h: number, v?: number, f?: number) => void
     getIndices: () => { h: number, v: number, f?: number }
     getCurrentSlide: () => HTMLElement | undefined

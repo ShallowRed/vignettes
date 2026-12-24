@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { MermaidConfig } from 'mermaid'
 import { inPrintView } from '@vignettes/core/render'
-import { inject, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { useDeckMessages } from '../../composables/useDeckMessages.ts'
-import { DECK_IMAGE_URL, REVEAL_SYNC } from '../../config/injection-keys.ts'
+import { DECK_IMAGE_URL, FRENCH_TYPOGRAPHY, REVEAL_SYNC } from '../../config/injection-keys.ts'
 import { sharedFitScale } from '../../utils/diagram-fit.ts'
 import { resolvedMermaid } from '../../utils/embedded-addresses.ts'
 import { readAsDataUrl } from '../../utils/read-as-data-url.ts'
@@ -33,6 +33,7 @@ const messages = useDeckMessages()
 
 const revealSync = inject(REVEAL_SYNC, undefined)
 const resolveAddress = inject(DECK_IMAGE_URL, undefined)
+const frenchTypography = inject(FRENCH_TYPOGRAPHY, computed(() => false))
 
 // Mermaid gives the node `A` of a flowchart the id `<prefix>-flowchart-A-0`, the
 // subgraph `S` the id `<prefix>-S`, and a link the `data-id` `L_A_B_0`, on its line
@@ -191,21 +192,24 @@ const dragStart = { x: 0, y: 0 }
 const MIN_SCALE = 0.25
 const MAX_SCALE = 5
 
-// The overlay content exists once `isFullscreen` renders it.
+// The overlay has its own background, light under a dark slide too: the diagram is
+// drawn again, in the colors of a surface. The content of the overlay exists once
+// `isFullscreen` renders it.
 async function openFullscreen() {
-  const svg = container.value?.querySelector('svg')
-  if (!svg)
+  if (!container.value?.querySelector('svg'))
     return
+  const id = `${diagramId}-enlarged`
+  const drawing = await render(sourceText(), id, 'surface')
   isFullscreen.value = true
   await nextTick()
   if (!fullscreenContent.value)
     return
 
-  const clone = svg.cloneNode(true) as SVGSVGElement
-  clone.style.maxWidth = 'none'
-  clone.style.width = `${svg.viewBox.baseVal.width}px`
-  clone.style.height = ''
-  fullscreenContent.value.replaceChildren(clone)
+  fullscreenContent.value.innerHTML = drawing
+  prefixIds(fullscreenContent.value, id)
+  const svg = fullscreenContent.value.querySelector('svg')!
+  svg.style.maxWidth = 'none'
+  svg.style.width = `${svg.viewBox.baseVal.width}px`
 
   scale.value = 1
   panX.value = 0
@@ -367,48 +371,44 @@ async function withHostImages(code: string): Promise<string> {
   return [...kept].reduce((source, [address, data]) => source.replaceAll(address, data), resolved)
 }
 
-async function draw() {
-  await nextTick()
+function sourceText(): string {
+  const slot = hiddenSlot.value
+  const block = slot?.querySelector('pre code') ?? slot?.querySelector('code') ?? slot?.querySelector('pre') ?? slot
+  return block?.textContent?.trim() ?? ''
+}
 
-  if (!container.value || !hiddenSlot.value)
-    return
-
-  const codeElement = hiddenSlot.value.querySelector('pre code') || hiddenSlot.value.querySelector('code')
-  let code = ''
-
-  if (codeElement) {
-    code = codeElement.textContent?.trim() || ''
-  }
-  else {
-    const preElement = hiddenSlot.value.querySelector('pre')
-    if (preElement) {
-      code = preElement.textContent?.trim() || ''
-    }
-    else {
-      code = hiddenSlot.value.textContent?.trim() || ''
-    }
-  }
-
-  if (!code) {
-    console.error('Mermaid: No code found in slot')
-    return
-  }
-
+/** The drawing of `code`, in the colors of the slide or in those of a surface of the theme. */
+async function render(code: string, id: string, ground: 'slide' | 'surface'): Promise<string> {
+  const frame = container.value!
   // Dynamic import to avoid SSR issues.
   const mermaid = (await import('mermaid')).default
 
   // Mermaid sizes each box from the width of its label: it measures with the
   // slide's own font, once loaded, or the labels overflow their boxes.
   await document.fonts.ready
-  const style = getComputedStyle(container.value)
+  const style = getComputedStyle(frame)
   // Lines and free text sit on the slide, whose text colors the parent carries;
   // the container gives the labels, which sit on fills, the surface text colors.
-  const slide = getComputedStyle(container.value.parentElement ?? container.value)
+  const slide = ground === 'slide' ? getComputedStyle(frame.parentElement ?? frame) : style
   const token = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback
   const slideToken = (name: string, fallback: string) => slide.getPropertyValue(name).trim() || fallback
   const font = { fontFamily: style.fontFamily, fontSize: style.fontSize }
   // A slide sets its own text color where its background is not the surface of the theme.
   const hasOwnTextColor = slideToken('--text-default', '') !== token('--text-default', '')
+  // The texts and the arrows that a sequence draws on the slide itself take the colors
+  // of the slide, under a theme of Mermaid too: the colors of such a theme are fixed,
+  // whatever the background. So do its lines where the slide sets its own text color.
+  const sequenceColors = {
+    signalColor: slideToken('--text-default', '#1a1a1a'),
+    signalTextColor: slideToken('--text-default', '#1a1a1a'),
+    loopTextColor: slideToken('--text-title', '#111111'),
+    sequenceNumberColor: hasOwnTextColor ? token('--surface-contrast', '#1a1a1a') : token('--surface', '#ffffff'),
+    ...(hasOwnTextColor && {
+      actorBorder: slideToken('--text-mention', '#6b6b6b'),
+      actorLineColor: slideToken('--text-mention', '#6b6b6b'),
+      labelBoxBorderColor: slideToken('--text-mention', '#6b6b6b'),
+    }),
+  }
 
   const source = await withHostImages(code)
   const config: MermaidConfig = {
@@ -418,9 +418,10 @@ async function draw() {
     // Without a named theme, the diagram takes the colors of the deck's theme.
     theme: props.theme || 'base',
     themeVariables: props.theme
-      ? font
+      ? { ...font, ...sequenceColors }
       : {
           ...font,
+          ...sequenceColors,
           primaryColor: token('--accent-bg', '#f4f6fd'),
           primaryBorderColor: token('--accent', '#1c4fd8'),
           primaryTextColor: token('--text-title', '#111111'),
@@ -428,12 +429,16 @@ async function draw() {
           tertiaryColor: token('--surface', '#ffffff'),
           lineColor: slideToken('--text-mention', '#6b6b6b'),
           textColor: slideToken('--text-default', '#1a1a1a'),
-          // The badge of a number in a sequence, and the number: set together, they
-          // keep their contrast under a theme that the author names in the diagram.
-          signalColor: slideToken('--text-default', '#1a1a1a'),
-          sequenceNumberColor: hasOwnTextColor ? token('--surface-contrast', '#1a1a1a') : token('--surface', '#ffffff'),
           edgeLabelBackground: token('--surface', '#ffffff'),
         },
+    // Mermaid has no variable for the names under a figure, which it gives the color
+    // of the names in a box, nor for the title and the frame of a group. The title of
+    // a sequence, of a journey, of a timeline and of a C4 diagram has no class.
+    themeCSS: `
+      text.actor-man > tspan, [data-type="database"] text > tspan { fill: ${slideToken('--text-title', '#111111')}; }
+      defs ~ text:not([class]), rect.rect[fill="transparent"] ~ text.text { fill: ${slideToken('--text-default', '#1a1a1a')}; }
+      ${hasOwnTextColor ? `g rect.rect { stroke: ${slideToken('--text-mention', '#6b6b6b')}; }` : ''}
+    `,
     fontFamily: style.fontFamily,
     sequence: SLIDE_SEQUENCE,
     // Deck source is author-editable and rendered for every viewer, so keep
@@ -442,12 +447,27 @@ async function draw() {
     securityLevel: 'strict',
   }
 
+  const { svg } = await inTurn(() => {
+    mermaid.initialize(config)
+    return mermaid.render(id, source)
+  })
+  return svg
+}
+
+async function draw() {
+  await nextTick()
+
+  if (!container.value || !hiddenSlot.value)
+    return
+
+  const code = sourceText()
+  if (!code) {
+    console.error('Mermaid: No code found in slot')
+    return
+  }
+
   try {
-    const { svg } = await inTurn(() => {
-      mermaid.initialize(config)
-      return mermaid.render(diagramId, source)
-    })
-    container.value.innerHTML = svg
+    container.value.innerHTML = await render(code, diagramId, 'slide')
     prefixIds(container.value, diagramId)
     const section = container.value.closest('section')
     if (section)
@@ -567,6 +587,7 @@ function inTurn<T>(task: () => Promise<T>): Promise<T> {
         >
           <div
             ref="fullscreenContent"
+            v-french-typography="frenchTypography"
             class="mermaid-fullscreen-content"
           />
         </div>

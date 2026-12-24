@@ -52,6 +52,16 @@ test('the viewer names the arrows of the deck in the language of the interface',
   await expect(page.locator('.reveal .controls .navigate-left')).toHaveAttribute('aria-label', 'Previous slide')
 })
 
+test('F gives the full screen to the whole page, as the command of the bar does', async ({ page }) => {
+  await page.goto(DECK)
+  await expect(page.locator('.deck-veil')).toBeHidden()
+  const fullscreen = () => page.evaluate(() => document.fullscreenElement?.tagName)
+  await page.keyboard.press('f')
+  await expect.poll(fullscreen).toBe('HTML')
+  await page.keyboard.press('f')
+  await expect.poll(fullscreen).toBeUndefined()
+})
+
 test('the deck lifts its loading veil once Reveal is ready', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))

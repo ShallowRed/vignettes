@@ -2,6 +2,7 @@
 import type { RevealApi } from 'reveal.js'
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { useDeckMessages } from '../composables/useDeckMessages.ts'
+import { toggleFullscreen } from '../utils/fullscreen.ts'
 import DeckControlButton from './DeckControlButton.vue'
 
 // The commands of a deck, gathered in the top-right corner: a discreet button
@@ -100,13 +101,6 @@ function toggleOverview() {
 
 function openSpeakerView() {
   props.getInstance()?.getPlugin('notes')?.open?.()
-}
-
-function toggleFullscreen() {
-  if (document.fullscreenElement)
-    document.exitFullscreen()
-  else
-    document.documentElement.requestFullscreen()
 }
 
 async function copyLink() {

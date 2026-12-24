@@ -36,6 +36,12 @@ export interface PlacedCommentThread {
   targetIndices: { h: number, v: number } | null
 }
 
+/** What a change did, for the page to say it. */
+export interface CommentNotice {
+  kind: 'posted' | 'replied' | 'edited' | 'deleted' | 'moved' | 'resolved' | 'reopened'
+  threadId: number
+}
+
 interface HttpErrorLike {
   statusCode?: number
   status?: number
@@ -113,10 +119,13 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
   const loading = ref(false)
   const busy = ref(false)
   const error = ref<string | null>(null)
+  const notice = ref<CommentNotice | null>(null)
 
   const filter = ref<CommentFilter>('open')
   const sidebarOpen = ref(false)
   const pinning = ref(false)
+  // The thread whose pin the placement mode moves; without one, the mode places a new comment.
+  const movingThreadId = ref<number | null>(null)
   const selectedThreadId = ref<number | null>(null)
   const pendingAnchor = ref<PendingCommentAnchor | null>(null)
   const clippedThreadIds = ref<Set<number>>(new Set())
@@ -196,6 +205,17 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     error.value = null
   }
 
+  function startChange() {
+    busy.value = true
+    error.value = null
+    notice.value = null
+  }
+
+  function stopPinning() {
+    pinning.value = false
+    movingThreadId.value = null
+  }
+
   async function load(loadOptions?: { preserveError?: boolean }) {
     const slug = options.slug.value
     if (!import.meta.client || !options.enabled.value || !slug)
@@ -224,7 +244,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     else {
       threads.value = []
       sidebarOpen.value = false
-      pinning.value = false
+      stopPinning()
       pendingAnchor.value = null
       selectedThreadId.value = null
     }
@@ -232,7 +252,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
 
   watch(options.canComment, (allowed) => {
     if (!allowed) {
-      pinning.value = false
+      stopPinning()
       pendingAnchor.value = null
     }
   })
@@ -246,7 +266,8 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
 
   function closeSidebar() {
     sidebarOpen.value = false
-    pinning.value = false
+    notice.value = null
+    stopPinning()
     dropBlankComment()
     for (const [threadId, text] of replyTexts.value) {
       if (!text.trim())
@@ -270,14 +291,24 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     if (!options.canComment.value)
       return
     sidebarOpen.value = true
+    movingThreadId.value = null
     pinning.value = true
     dropBlankComment()
     error.value = null
     refreshAnchorSlides()
   }
 
+  /** Opens the placement mode on the pin of a thread. */
+  function startMoving(threadId: number) {
+    startPinning()
+    if (!pinning.value)
+      return
+    movingThreadId.value = threadId
+    selectedThreadId.value = threadId
+  }
+
   function cancelPinning() {
-    pinning.value = false
+    stopPinning()
     dropBlankComment()
   }
 
@@ -291,7 +322,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     if (!options.canComment.value)
       return
     pendingAnchor.value = anchor
-    pinning.value = false
+    stopPinning()
     sidebarOpen.value = true
     error.value = null
   }
@@ -305,7 +336,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
   function cancelNewComment() {
     newText.value = ''
     pendingAnchor.value = null
-    pinning.value = false
+    stopPinning()
   }
 
   /** Keeps the text of a reply, or closes its form with `null`. */
@@ -348,8 +379,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     const slug = options.slug.value
     if (!slug || !options.canComment.value || busy.value)
       return null
-    busy.value = true
-    error.value = null
+    startChange()
     try {
       const created = await commentsApi.createThread($fetch, slug, {
         ...(activeVersionId.value !== null ? { versionId: activeVersionId.value } : {}),
@@ -375,6 +405,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
       selectedThreadId.value = created.id
       if (filter.value === 'resolved')
         filter.value = 'open'
+      notice.value = { kind: 'posted', threadId: created.id }
       track('comment-posted', { kind: 'thread', target: anchor.frameKind ?? 'slide' })
       return created
     }
@@ -394,8 +425,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     const thread = threads.value.find(item => item.id === threadId)
     if (!slug || !thread || !options.canComment.value || busy.value)
       return false
-    busy.value = true
-    error.value = null
+    startChange()
     try {
       const message = await commentsApi.reply($fetch, slug, threadId, body)
       writeReply(threadId, null)
@@ -404,6 +434,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
           ? { ...item, updatedAt: message.createdAt, messages: [...item.messages, message] }
           : item,
       )
+      notice.value = { kind: 'replied', threadId }
       track('comment-posted', { kind: 'reply', target: thread.frameKind ?? 'slide' })
       return true
     }
@@ -423,8 +454,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     const thread = threads.value.find(item => item.id === threadId)
     if (!slug || !thread || !options.canComment.value || !thread.canResolve || busy.value)
       return false
-    busy.value = true
-    error.value = null
+    startChange()
     let postedReply = false
     try {
       const message = await commentsApi.reply($fetch, slug, threadId, body)
@@ -439,6 +469,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
 
       const updated = await commentsApi.setStatus($fetch, slug, threadId, 'resolved')
       threads.value = threads.value.map(item => item.id === threadId ? updated : item)
+      notice.value = { kind: 'resolved', threadId }
       track('comment-resolved', { status: 'resolved' })
       return true
     }
@@ -479,10 +510,10 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
       yRatio: anchor.yRatio,
     }
 
+    stopPinning()
     threads.value = threads.value.map(item => item.id === threadId ? optimistic : item)
     selectedThreadId.value = threadId
-    busy.value = true
-    error.value = null
+    startChange()
     try {
       const updated = await commentsApi.moveThread($fetch, slug, threadId, {
         ...(versionId ? { versionId } : {}),
@@ -510,6 +541,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
         },
       })
       threads.value = threads.value.map(item => item.id === threadId ? updated : item)
+      notice.value = { kind: 'moved', threadId }
       return true
     }
     catch (err) {
@@ -528,11 +560,11 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     if (!slug || !thread || !options.canComment.value || !thread.canResolve || busy.value)
       return false
     const nextStatus: CommentStatus = thread.status === 'open' ? 'resolved' : 'open'
-    busy.value = true
-    error.value = null
+    startChange()
     try {
       const updated = await commentsApi.setStatus($fetch, slug, threadId, nextStatus)
       threads.value = threads.value.map(item => item.id === threadId ? updated : item)
+      notice.value = { kind: nextStatus === 'resolved' ? 'resolved' : 'reopened', threadId }
       track('comment-resolved', { status: nextStatus })
       return true
     }
@@ -549,8 +581,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     const slug = options.slug.value
     if (!slug || !options.canComment.value || busy.value)
       return false
-    busy.value = true
-    error.value = null
+    startChange()
     try {
       const updated = await commentsApi.editMessage($fetch, slug, threadId, messageId, body)
       writeEdit(messageId, null)
@@ -563,6 +594,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
             }
           : item,
       )
+      notice.value = { kind: 'edited', threadId }
       return true
     }
     catch (err) {
@@ -578,8 +610,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     const slug = options.slug.value
     if (!slug || !options.canComment.value || busy.value)
       return false
-    busy.value = true
-    error.value = null
+    startChange()
     try {
       const result = await commentsApi.deleteMessage($fetch, slug, threadId, messageId)
       if (result.deletedThread) {
@@ -594,6 +625,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
             : item,
         )
       }
+      notice.value = { kind: 'deleted', threadId }
       return true
     }
     catch (err) {
@@ -614,9 +646,11 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     busy,
     error,
     clearError,
+    notice,
     filter,
     sidebarOpen,
     pinning,
+    movingThreadId,
     selectedThreadId,
     pendingAnchor,
     clippedThreadIds,
@@ -637,6 +671,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     closeSidebar,
     toggleSidebar,
     startPinning,
+    startMoving,
     cancelPinning,
     selectThread,
     setPendingAnchor,
