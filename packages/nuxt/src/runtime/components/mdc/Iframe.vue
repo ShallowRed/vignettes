@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { EMBED_FOCUS_POLICY } from '@vignettes/core/render'
+import { inject } from 'vue'
 import { useDeckMessages } from '../../composables/useDeckMessages.ts'
 import { useFrameAttributes } from '../../composables/useFrameAttributes.ts'
+import { FRAME_STAND_IN } from '../../config/injection-keys.ts'
 
 interface Props {
   /**
@@ -58,6 +60,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const messages = useDeckMessages()
 const frameAttributes = useFrameAttributes()
+const frameStandIn = inject(FRAME_STAND_IN, undefined)
 </script>
 
 <template>
@@ -65,8 +68,14 @@ const frameAttributes = useFrameAttributes()
     class="iframe-container"
     :class="{ fullwidth: props.fullwidth }"
   >
+    <component
+      :is="frameStandIn"
+      v-if="frameStandIn"
+      name="Iframe"
+      :style="{ width: props.width, height: props.height }"
+    />
     <a
-      v-if="props.lightbox"
+      v-else-if="props.lightbox"
       :href="props.src"
       data-preview-link
       class="iframe-lightbox-link"

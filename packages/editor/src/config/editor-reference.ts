@@ -195,9 +195,10 @@ export function frontmatterKeyDescription(field: FrontmatterKey, t: Translate, l
   return field.description ? inLanguage(field.description, lang) : t(field.descriptionKey ?? '')
 }
 
-/** The icon of a component that declares none. */
-function groupIcon(group?: string): string {
-  return componentGroups().find(declared => declared.name === group)?.icon ?? GROUP_ICONS[DECK_COMPONENT_GROUPS.find(name => name === group) ?? 'other']
+/** The icon the menus give a component: its own, or the one of its group. */
+export function componentIcon(component?: DeckComponent): string {
+  const group = component?.group
+  return component?.icon ?? componentGroups().find(({ name }) => name === group)?.icon ?? GROUP_ICONS[DECK_COMPONENT_GROUPS.find(name => name === group) ?? 'other']
 }
 
 /** A component with its texts in the interface language, written with `syntax`; its name stands for a missing label. */
@@ -208,7 +209,7 @@ function componentEntry(component: DeckComponent, syntax: string, lang: string):
     label: inLanguage(component.label, lang) || component.name,
     description: inLanguage(component.description, lang),
     group: component.group,
-    icon: component.icon ?? groupIcon(component.group),
+    icon: componentIcon(component),
     docs: component.docs,
     attributes: component.attributes?.map(attribute => attribute.name),
   }

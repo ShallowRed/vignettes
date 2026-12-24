@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { PresentationData, PresentationMetadata, Slide } from '@vignettes/nuxt/types'
+import { FRAME_STAND_IN } from '@vignettes/nuxt/injection-keys'
+import OutlineThumbnailFrame from './OutlineThumbnailFrame.vue'
 
 // One slide of the deck drawn small, as the preview draws it, without Reveal:
 // the slide sits in a `.reveal .slides` frame at the size of the deck, scaled
@@ -17,6 +19,8 @@ const props = defineProps<{
 }>()
 
 const data = computed<PresentationData | undefined>(() => props.slide && props.metadata ? { metadata: props.metadata, slides: [props.slide] } : undefined)
+
+provide(FRAME_STAND_IN, OutlineThumbnailFrame)
 
 const frame = useTemplateRef<HTMLElement>('frame')
 const width = ref(0)
@@ -94,7 +98,7 @@ onBeforeUnmount(() => {
       <div
         v-if="width"
         class="slides"
-        :style="{ width: `${size.width}px`, height: `${size.height}px`, transform: `scale(${scale})` }"
+        :style="{ 'width': `${size.width}px`, 'height': `${size.height}px`, 'transform': `scale(${scale})`, '--thumbnail-scale': scale }"
       >
         <RevealSlides :presentation-data="data" />
       </div>
