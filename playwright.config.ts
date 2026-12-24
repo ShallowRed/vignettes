@@ -24,7 +24,7 @@ function server({ port, loopback, database }: { port: number, loopback: string, 
     // the system may not know; `/login` answers on every host.
     url: `${loopback}/login`,
     stdout: 'pipe' as const,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     env: {
       PORT: String(port),
       NUXT_PGLITE_DIR: database,

@@ -48,7 +48,7 @@ test('a frame of the slide on screen loads again once the text of the slide chan
   const slide = page.locator('.reveal .slides section.present')
   await expect(slide.locator('iframe')).toHaveAttribute('src', FRAMED_PAGE)
 
-  // A server kept between two runs, or a retry, holds the title of the earlier run.
+  // A retry holds the title of the earlier attempt.
   const mark = randomBytes(3).toString('hex')
   await page.keyboard.press('End')
   await page.keyboard.type(` ${mark}`)

@@ -4,7 +4,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { DECK_HIGHLIGHT } from '@vignettes/nuxt/build/highlight'
-import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
+import { FOCUSING_PAGE, FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
 import { openEditor, SERVERS, signInAs, signInAsOwner, STUDIO } from './fixtures/servers.ts'
 import { slideDisplays, slideStyles } from './fixtures/slide-styles.ts'
@@ -258,8 +258,6 @@ test('a frame loads when its slide is shown', async ({ page }) => {
   await expect(frame).toHaveAttribute('src', FRAMED_PAGE)
 })
 
-const FOCUSING_PAGE = `${SERVERS.first.loopback}/page-focus.html`
-
 // A page that focuses its own field once loaded, as a story's `play` function does.
 function serveFocusingPage(page: Page) {
   return page.route(FOCUSING_PAGE, route => route.fulfill({
@@ -506,7 +504,7 @@ test('a deck read outside the editor shows the content of an unknown component w
 
 test('the settings panel of a deck sends the settings that changed alone', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'The body of the request does not depend on the browser.')
-  // A server kept between two runs, or a retry, holds the decks of the earlier run.
+  // A retry holds the decks of the earlier attempt.
   const mark = randomBytes(3).toString('hex')
   const folder = `e2e-settings-${mark}`
   const deck = { slug: `e2e-settings-${mark}`, title: `Settings ${mark}` }

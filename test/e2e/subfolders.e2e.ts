@@ -8,7 +8,7 @@ import { signInAsOwner } from './fixtures/servers.ts'
 // address, and goes to the trash and comes back with its folder.
 
 test('a subfolder holds a deck, opens at its address and comes back from the trash with its folder', async ({ page }) => {
-  // A server kept between two runs, or a retry, holds the folders of the earlier run.
+  // A retry holds the folders of the earlier attempt.
   const mark = randomBytes(3).toString('hex')
   const folder = { slug: `e2e-folder-${mark}`, title: `Folder ${mark}` }
   const subfolderTitle = `Subfolder ${mark}`

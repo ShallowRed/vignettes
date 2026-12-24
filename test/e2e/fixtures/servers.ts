@@ -5,14 +5,14 @@ import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { sealSession } from 'h3'
 import { CLI_ACCOUNTS, tokensFile } from './cli-cases.ts'
+import { firstPort } from './ports.ts'
 
 // The ports and the addresses of the servers that playwright.config.ts starts,
 // the tokens the seed wrote beside their database, and the session of a persona.
-// The fixture deck `cadres` frames pages from the loopback address of the first server too.
 
-const FIRST_PORT = 3210
-const ORIGINS_PORT = 3211
-const SPACES_PORT = 3213
+const FIRST_PORT = firstPort()
+const ORIGINS_PORT = FIRST_PORT + 1
+const SPACES_PORT = FIRST_PORT + 3
 
 export const SERVERS = {
   first: { port: FIRST_PORT, host: `localhost:${FIRST_PORT}`, loopback: `http://127.0.0.1:${FIRST_PORT}`, database: '.data/e2e-pglite' },
@@ -62,8 +62,8 @@ export async function signInAsEditor(page: Page) {
 
 /**
  * Creates a deck in the studio of the second server as the persona `editor`, and
- * gives its slug: `name` and a mark, as a server kept between two runs, or a
- * retry, holds the decks of the earlier run.
+ * gives its slug: `name` and a mark, as a retry
+ * holds the decks of the earlier attempt.
  */
 export async function createDeck(page: Page, name: string, raw: string): Promise<string> {
   await signInAsEditor(page)
