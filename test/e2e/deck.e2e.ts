@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -213,6 +213,38 @@ test('the enlarge button opens a Mermaid diagram on a click and on Enter', async
   await expect(page).toHaveURL(/#\/mermaid$/)
 })
 
+const STEPS_DECK = '/slides/schema-par-etapes'
+
+/** The texts of the nodes and of the links that a Mermaid diagram shows, and the `data-id` of its lines. */
+function shownParts(drawing: Locator): Promise<string[]> {
+  return drawing.evaluate(svg => [...svg.querySelectorAll('.nodes > g, .edgeLabels .label, .flowchart-link')]
+    .filter(part => getComputedStyle(part).visibility === 'visible')
+    .map(part => part.getAttribute('data-id')?.concat(part.textContent) ?? part.textContent.trim())
+    .sort())
+}
+
+// The deck names the node « Trouver une idée » in no step, and the id of its
+// last node, `ligne`, ends the id of another, `mise_en_ligne`.
+const DIAGRAM_STEPS = [
+  ['Trouver une idée'],
+  ['Rédiger', 'L_idee_A_0', 'L_idee_A_0'],
+  ['Corriger', 'L_A_B_0', 'L_A_B_0une relecture'],
+  ['Publier', 'L_B_mise_en_ligne_0', 'L_B_mise_en_ligne_0'],
+  ['Mesurer', 'L_mise_en_ligne_ligne_0', 'L_mise_en_ligne_ligne_0'],
+]
+
+test('the steps of a Mermaid diagram show its nodes, then each link with the later of its two nodes', async ({ page }) => {
+  await page.goto(`${STEPS_DECK}#/0/1`)
+  await expect(page.locator('.reveal.ready')).toHaveCount(1)
+  const drawing = page.locator('section.present .mermaid-container > svg')
+  await expect(drawing).toHaveCount(1)
+  for (const step of DIAGRAM_STEPS.keys()) {
+    if (step)
+      await page.keyboard.press('ArrowRight')
+    await expect.poll(() => shownParts(drawing)).toEqual(DIAGRAM_STEPS.slice(0, step + 1).flat().sort())
+  }
+})
+
 const FRAMES_DECK = '/slides/cadres'
 
 test('a frame loads when its slide is shown', async ({ page }) => {
@@ -328,6 +360,18 @@ test('the print view opens the dialog once every diagram is drawn', async ({ pag
   })
   await page.goto(`${DECK}?print-pdf`)
   await expect.poll(() => page.evaluate(() => (window as any).__pendingAtPrint)).toBe(0)
+})
+
+test('the print view shows a Mermaid diagram whole, on one page', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The print view opens the dialog in Chromium only.')
+  await page.addInitScript(() => {
+    window.print = () => document.documentElement.setAttribute('data-printed', '')
+  })
+  await page.goto(`${STEPS_DECK}?print-pdf`)
+  await expect(page.locator('html[data-printed]')).toHaveCount(1, { timeout: 30_000 })
+  const drawing = page.locator('.pdf-page .mermaid-container > svg')
+  await expect(drawing).toHaveCount(1)
+  expect(await shownParts(drawing)).toEqual(DIAGRAM_STEPS.flat().sort())
 })
 
 test.describe('below 435px, where Reveal lays the deck out as a scrolling page', () => {
