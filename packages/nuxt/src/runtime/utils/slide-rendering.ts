@@ -170,14 +170,6 @@ export function unknownComponents(tree: MDCRoot, known: Iterable<string>): strin
   return [...found]
 }
 
-// "Pressé·e ? Ce qui a changé" -> { prefix: "Pressé·e ?", label: "Ce qui a changé" }; null if no " ? ".
-export function quicklinkParts(text: string): { prefix: string, label: string } | null {
-  const idx = text.indexOf(' ? ')
-  if (idx === -1)
-    return null
-  return { prefix: text.slice(0, idx + 2), label: text.slice(idx + 3) }
-}
-
 export function getSlideClasses(slide: Pick<Slide, 'headingLevel' | 'section' | 'layout' | 'fullSlide'>): string[] {
   const classes: string[] = []
   const surface = surfaceLevel(slide)

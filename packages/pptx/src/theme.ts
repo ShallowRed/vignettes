@@ -25,14 +25,30 @@ export interface PptxSlideSizes {
   body?: number
   lead?: number
   code?: number
+  quicklink?: number
+  brand?: number
 }
 
-/** Where the title, the body and the media of one slide sit on the rendered slide, and its text sizes; a part the slide does not show has no box. */
+/** The bloc marque as one slide shows it. The deck gives the lines of its title and the logo of its operator. */
+export interface PptxSlideBrand {
+  title: { box: Box, color?: string, lineHeight?: number }
+  /** The images the theme draws around the title, Marianne and the motto, each at an address `loadImage` reads. */
+  images: { src: string, alt: string, box: Box }[]
+  operator?: Box
+  /** The surface the theme lays under the bloc marque. */
+  plate?: { box: Box, color: string }
+}
+
+/** Where the parts of one slide sit on the rendered slide, and its text sizes; a part the slide does not show has no box. */
 export interface PptxSlideStyle {
   pretitle?: Box
   title?: Box
+  subtitle?: { box: Box, color?: string, italic?: boolean }
   body?: Box
   media?: Box
+  /** The colors of the link pinned at the bottom and of the text before it, and whether a dark halo sets them apart from a photo. */
+  quicklink?: { text?: string, link?: string, halo?: boolean }
+  brand?: PptxSlideBrand
   sizes?: PptxSlideSizes
 }
 
@@ -96,6 +112,8 @@ export interface PptxMaster {
     body: number
     lead: number
     code: number
+    quicklink: number
+    brand: number
     small: number
   }
   slideNumber: boolean
@@ -152,7 +170,7 @@ function fixedMaster(meta: Readonly<Record<string, unknown>>): PptxMaster {
       section: { ...FIXED_ROLE, titleSize: 48 },
       content: { ...FIXED_ROLE, titleSize: 36 },
     },
-    sizes: { pretitle: 18, subtitle: 26, body: 24, lead: 24, code: 18, small: 14 },
+    sizes: { pretitle: 18, subtitle: 26, body: 24, lead: 24, code: 18, quicklink: 14, brand: 18, small: 14 },
     slideNumber: Boolean(mergeRevealConfig(reveal).slideNumber),
   }
 }
@@ -203,6 +221,7 @@ export function pptxMaster(meta: Readonly<Record<string, unknown>>, style?: Pptx
       body: bodySize,
       lead: bodySize,
       code: positive(style.code?.size) ?? fixed.sizes.code,
+      quicklink: Math.round(bodySize * 0.6),
       small: Math.round(bodySize * 0.6),
     },
   }

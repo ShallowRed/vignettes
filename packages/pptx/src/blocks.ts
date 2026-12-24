@@ -1,6 +1,6 @@
 import type { DeckComponent, MediaPlacement, MediaSize, Slide } from '@vignettes/core/deck'
 import { bindingPath, columnGroups, componentKey, deckComponentNamed, inferMediaType, inLanguage, isDeckUrl, readLayout, surfaceLevel, urlKindOf } from '@vignettes/core/deck'
-import { behindMedia, deckLanguage, resolveSlideMedia } from '@vignettes/core/render'
+import { behindMedia, deckLanguage, quicklinkParts, resolveSlideMedia } from '@vignettes/core/render'
 
 /**
  * The components of the deck contract that the writer writes as PowerPoint
@@ -66,12 +66,14 @@ export interface SlidePlan {
   title: Run[]
   titleHidden: boolean
   pretitle: Run[]
+  subtitle: Run[]
   body: Block[]
   notes: string
   media?: PaneMedia
   /** The image of `:slide-background` or behind the text, and the share of black laid over it. */
   background?: { src: string, veil?: number }
-  quicklink?: { text: string, href?: string }
+  /** The link pinned at the bottom: the question before it, and its label. */
+  quicklink?: { prefix?: string, label: string, href?: string }
 }
 
 export interface ReadContext {
@@ -459,6 +461,14 @@ function paneMedia(slide: Slide, context: ReadContext): PaneMedia | undefined {
   return { placement: layout.placement, size, frame: { label: cleanText(label), href: linkAddress(resolved.src, context) } }
 }
 
+function pinnedLink(slide: Slide, context: ReadContext): SlidePlan['quicklink'] {
+  if (!slide.quicklink || !isDeckUrl(slide.quicklink.href))
+    return undefined
+  const { prefix, label } = quicklinkParts(slide.quicklink.text) ?? { prefix: undefined, label: slide.quicklink.text }
+  const written = (text: string) => cleanText(context.transformText(text))
+  return { ...(prefix ? { prefix: written(prefix) } : {}), label: written(label), href: linkAddress(slide.quicklink.href, context) }
+}
+
 /** What the writer puts on a slide of the model: a slide shown on its own, not the stack of vertical slides. */
 export function readSlide(slide: Slide, context: ReadContext): SlidePlan {
   const level = surfaceLevel(slide)
@@ -466,32 +476,21 @@ export function readSlide(slide: Slide, context: ReadContext): SlidePlan {
   const heading = headingOf(slide.header)
   const notes: string[] = []
   const body = readBlocks(childrenOf(slide.body), context, notes, role === 'title' ? 'lead' : 'text')
-  const subtitle = childrenOf(slide.subtitle).flatMap(node => tagOf(node) === 'p' ? node.children ?? [] : [node])
-  const subtitleRuns = readRuns(subtitle, context)
-  if (subtitleRuns.length) {
-    const first = body[0]
-    const paragraph: Paragraph = { kind: 'subtitle', runs: subtitleRuns }
-    if (first?.kind === 'text')
-      first.paragraphs.unshift(paragraph)
-    else
-      body.unshift({ kind: 'text', paragraphs: [paragraph] })
-  }
   const behind = behindMedia(slide)
   const backgroundSrc = behind?.src ?? (isDeckUrl(slide.backgroundImage, 'image') ? slide.backgroundImage : undefined)
-  const quicklink = slide.quicklink && isDeckUrl(slide.quicklink.href)
-    ? { text: cleanText(context.transformText(slide.quicklink.text)), href: linkAddress(slide.quicklink.href, context) }
-    : undefined
+  const annotationRuns = (tree: unknown) => readRuns(childrenOf(tree).flatMap(node => tagOf(node) === 'p' ? node.children ?? [] : [node]), context)
   return {
     role,
     section: Boolean(slide.section),
     title: heading ? readRuns(heading.children ?? [], context) : [],
     titleHidden: slide.layout?.heading === 'hidden',
-    pretitle: readRuns(childrenOf(slide.pretitle).flatMap(node => tagOf(node) === 'p' ? node.children ?? [] : [node]), context),
+    pretitle: annotationRuns(slide.pretitle),
+    subtitle: annotationRuns(slide.subtitle),
     body,
     notes: notes.filter(Boolean).join('\n\n'),
     media: paneMedia(slide, context),
     background: backgroundSrc ? { src: backgroundSrc, veil: behind?.veil } : undefined,
-    quicklink,
+    quicklink: pinnedLink(slide, context),
   }
 }
 

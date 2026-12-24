@@ -3,12 +3,12 @@ import type { MDCRoot } from '@nuxtjs/mdc'
 import type { PresentationMetadata, Slide } from '../types/presentation.ts'
 import MDCRenderer from '@nuxtjs/mdc/runtime/components/MDCRenderer.vue'
 import { isDeckUrl } from '@vignettes/core/deck'
-import { behindMedia, resolveSlideMedia } from '@vignettes/core/render'
+import { behindMedia, quicklinkParts, resolveSlideMedia } from '@vignettes/core/render'
 import { computed, inject } from 'vue'
 import { useDeckImageUrl } from '../composables/useDeckImageUrl.ts'
 import { useFrameAttributes } from '../composables/useFrameAttributes.ts'
 import { DECK_IMAGE_URL, FRAME_STAND_IN, UNKNOWN_COMPONENT_LABEL } from '../config/injection-keys.ts'
-import { keepKnownComponents, quicklinkParts } from '../utils/slide-rendering.ts'
+import { keepKnownComponents } from '../utils/slide-rendering.ts'
 
 const props = defineProps<{
   slide: Slide
