@@ -58,7 +58,7 @@ const facts = computed<Fact[]>(() => {
   const { lifecycle, status, published, unpublishedChanges, sharedCount } = deck.value
   const list: (Fact | false | undefined)[] = [
     frozen.value && { key: 'lifecycle', text: t(lifecycle === 'archived' ? 'catalog.deck.archived' : 'catalog.deck.frozen') },
-    !frozen.value && full && statusDisplay.value && status !== 'public' && { key: 'status', text: t(statusDisplay.value.labelKey) },
+    full && statusDisplay.value && status !== 'public' && { key: 'status', text: t(statusDisplay.value.labelKey) },
     full && props.admin && published === false && { key: 'unpublished', text: t('catalog.deck.unpublished') },
     full && canEdit.value && unpublishedChanges && { key: 'changes', text: t('catalog.card.unpublishedChanges'), warning: true },
     full && props.admin && sharedCount ? { key: 'shared', text: String(sharedCount), icon: 'i-lucide-users', title: t('catalog.deck.sharedAccess', sharedCount) } : false,

@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { DECK_HIGHLIGHT } from '@vignettes/nuxt/build/highlight'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
@@ -441,6 +443,46 @@ test('the settings panel of a deck sends the settings that changed alone', async
   const request = page.waitForRequest(request => request.method() === 'PATCH' && new URL(request.url()).pathname === `/api/admin/decks/${deck.slug}`)
   await settings.getByRole('button', { name: 'Save' }).click()
   expect((await request).postDataJSON()).toEqual({ family: `Conf ${mark}` })
+})
+
+test('a frozen deck is closed from its settings, which lock its stable address', async ({ page, request }) => {
+  const slug = `e2e-frozen-${randomBytes(3).toString('hex')}`
+  const deck = { slug, title: `Frozen ${slug}` }
+  const bundle = resolve('.frozen', slug)
+  const send = (method: string, path: string, body = {}) => page.evaluate(async ([method, path, body]) => {
+    const response = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body })
+    return response.ok
+  }, [method, path, JSON.stringify(body)] as const)
+  await signInAsOwner(page)
+  await gotoHydrated(page, '/')
+  try {
+    expect(await send('POST', '/api/admin/projects', { slug, title: slug })).toBe(true)
+    expect(await send('POST', '/api/presentations', { ...deck, project: slug })).toBe(true)
+    expect(await send('POST', `/api/presentations/${slug}/publish`)).toBe(true)
+    expect(await send('PATCH', `/api/admin/decks/${slug}`, { alias: slug, status: 'public' })).toBe(true)
+    mkdirSync(join(bundle, 'slides', `${slug}--standalone`), { recursive: true })
+    mkdirSync(join(bundle, 'source'))
+    writeFileSync(join(bundle, 'slides', `${slug}--standalone`, 'index.html'), '<h1>Frozen page</h1>')
+    writeFileSync(join(bundle, 'source', `${slug}.md`), await (await request.get(`/api/presentations/${slug}/markdown`)).text())
+    expect(await send('POST', `/api/presentations/${slug}/freeze`, { bundle: slug })).toBe(true)
+    const frozenPage = `/frozen/${slug}/slides/${slug}--standalone/`
+    expect((await request.get(frozenPage)).ok()).toBe(true)
+
+    await gotoHydrated(page, `/projects/${slug}`)
+    await page.getByRole('button', { name: `Actions for “${deck.title}”` }).click()
+    await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toHaveCount(0)
+    await page.getByRole('menuitem', { name: 'Settings…' }).click()
+    const settings = page.getByRole('dialog', { name: 'Settings' })
+    await settings.getByRole('radio', { name: 'Private' }).click()
+    await settings.getByRole('tab', { name: 'Location' }).click()
+    await expect(settings.getByRole('textbox', { name: 'Stable address' })).toBeDisabled()
+    await settings.getByRole('button', { name: 'Save' }).click()
+    await expect(settings).toHaveCount(0)
+    expect((await request.get(frozenPage)).ok()).toBe(false)
+  }
+  finally {
+    rmSync(bundle, { recursive: true, force: true })
+  }
 })
 
 test('a deck draws the icons of the collections of its theme, and no other', async ({ page }) => {
