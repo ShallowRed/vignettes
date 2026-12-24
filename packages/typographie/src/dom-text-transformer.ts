@@ -36,6 +36,16 @@ export class DomTextTransformer {
     )
   }
 
+  private isSkipped(node: Node): boolean {
+    let element = node.nodeType === ELEMENT_NODE ? node as Element : node.parentElement
+    while (element) {
+      if (this.skipElements.has(element.tagName.toLowerCase()))
+        return true
+      element = element.parentElement
+    }
+    return false
+  }
+
   processNode(node: Node): void {
     if (isEditable(node))
       return
@@ -73,6 +83,9 @@ export class DomTextTransformer {
 
   /** Transforms the nodes a mutation added and the text it changed. */
   processMutation(mutation: Pick<MutationRecord, 'type' | 'target' | 'addedNodes'>): void {
+    if (this.isSkipped(mutation.target))
+      return
+
     mutation.addedNodes.forEach((node) => {
       this.processNode(node)
     })

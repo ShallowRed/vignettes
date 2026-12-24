@@ -388,6 +388,7 @@ test('a thumbnail of the outline draws a Mermaid diagram as the preview does, an
     '---\ntitle: Schéma\n---\n\n# Schéma\n\n[Les étapes](#etapes)',
     '## Étapes\n\n::Mermaid\n```mermaid\nflowchart LR\n  A[Un] --> B[Deux]\n```\n::',
     '## Flux\n\n::Mermaid\n```mermaid\nsankey-beta\nUn,Deux,10\n```\n::',
+    '## Séquence\n\n::Mermaid\n```mermaid\nsequenceDiagram\n  Un->>Deux: Demande\n```\n::',
   ].join('\n\n---\n\n') })
   await page.getByRole('button', { name: 'Plan', exact: true }).click()
   await page.getByRole('button', { name: 'Afficher les miniatures' }).click()
@@ -397,12 +398,15 @@ test('a thumbnail of the outline draws a Mermaid diagram as the preview does, an
   await expect(drawing!).toBeVisible()
 
   /** The colors of the shapes and of the texts of a drawing, and whether it holds the arrowhead of each arrow. */
-  const look = (svg: Locator) => svg.evaluate(root => [...root.querySelectorAll('rect, path, p')].map((element) => {
+  const look = (svg: Locator) => svg.evaluate(root => [...root.querySelectorAll('rect, path, line, text, p')].map((element) => {
     const { fill, stroke, color } = getComputedStyle(element)
     const arrowhead = element.getAttribute('marker-end')?.replace(/^url\((.*)\)$/, '$1')
     return { fill, stroke, color, ...(arrowhead && { arrowhead: root.querySelector(arrowhead) !== null }) }
   }))
   expect(await look(copy!)).toEqual(await look(drawing!))
+  const sequence = '.mermaid-container > svg[aria-roledescription="sequence"]'
+  await expect(page.locator(`[data-row="3.0"] ${sequence}`)).toBeVisible()
+  expect(await look(page.locator(`[data-row="3.0"] ${sequence}`))).toEqual(await look(page.locator(`.reveal.ready ${sequence}`)))
 
   // The title of a slide can give an id as `node-1`, which Mermaid writes in a sankey.
   await expect(page.locator('[data-row="2.0"] .mermaid-container > svg')).toBeVisible()
