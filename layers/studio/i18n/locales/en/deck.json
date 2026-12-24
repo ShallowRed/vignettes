@@ -228,6 +228,8 @@
       "loading": "Loading comments…",
       "emptyOpen": "No open comments on this presentation.",
       "emptyResolved": "No resolved comments.",
+      "newerVersion": "A newer version of the presentation is published.",
+      "reload": "Reload",
       "readOnlyNotice": "This presentation is frozen: comments are read-only.",
       "newPlaceholder": "Write a comment…",
       "replyPlaceholder": "Write a reply…",
@@ -260,6 +262,8 @@
       },
       "errors": {
         "loadFailed": "Comments could not be loaded.",
+        "unconfirmed": "The connection was lost: your message may already be posted. Check the list before you send it again.",
+        "threadGone": "This comment is no longer available.",
         "createFailed": "The comment could not be posted.",
         "replyFailed": "The reply could not be saved.",
         "replyResolveFailed": "The reply was posted, but the thread status could not be updated.",
