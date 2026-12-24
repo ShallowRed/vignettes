@@ -43,7 +43,7 @@ export function inFrontmatter(state: EditorState, line: number): boolean {
 }
 
 const KEY_LINE_RE = /^(\s*)([\w.-]+)\s*:(.*)$/
-const indentOf = (text: string) => text.length - text.trimStart().length
+export const indentOf = (text: string) => text.length - text.trimStart().length
 
 /** The keys that a line at `indent` completes among: top-level, or its parent's children. */
 function fieldsAt(state: EditorState, line: number, indent: number): { fields: readonly FrontmatterKey[], parent?: FrontmatterKey } | null {

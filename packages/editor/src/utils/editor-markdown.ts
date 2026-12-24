@@ -84,10 +84,9 @@ function deckTree(text: string): Tree {
   const head = source.replace(/\n$/, '')
   const contentFrom = head.indexOf('\n') + 1
   const closeFrom = head.length - 3
-  const contentTo = Math.max(contentFrom, closeFrom - 1)
   const frontmatter = new Tree(
     frontmatterType,
-    [leaf(edgeType, 3), leaf(contentType, contentTo - contentFrom), leaf(edgeType, 3)],
+    [leaf(edgeType, 3), leaf(contentType, closeFrom - contentFrom), leaf(edgeType, 3)],
     [0, contentFrom, closeFrom],
     head.length,
   )

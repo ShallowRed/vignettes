@@ -410,6 +410,19 @@ test('speaker notes inserted at the end of a list start after a blank line', asy
   }).toEqual(['- Two', '', '::Notes'])
 })
 
+test('in the frontmatter, Enter opens the next item of a list and an apostrophe stays in its value', async ({ page }) => {
+  await openNewDeck(page, '---\ntitle: Solo\nbrand:\n  operatorAlt: \'Logo: Solo\'\n  ministry:\n    - One\n---\n\n# Solo\n')
+  await page.locator('.cm-line', { hasText: '- One' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Two')
+  await page.locator('.cm-line', { hasText: 'operatorAlt:' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.type(' l\'été')
+  await expect.poll(async () => (await page.locator('.cm-line').allTextContents()).slice(2, 8)).toEqual(['brand:', '  operatorAlt: \'Logo: Solo l\'\'été\'', '  ministry:', '    - One', '    - Two', '---'])
+})
+
 // A row of the outline renders again only when what it shows changes: a click
 // and F2 still reach its slide once a text typed above it has moved the slide.
 test('a click and F2 on a row of the outline reach its slide after a text typed above it', async ({ page }) => {

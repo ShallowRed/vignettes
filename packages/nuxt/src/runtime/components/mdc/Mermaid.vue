@@ -65,6 +65,30 @@ function applySteps(svgRoot: SVGElement, steps: string) {
   })
 }
 
+// Mermaid leaves this prefix out of some ids, such as `node-1` in a sankey,
+// which the title of a slide can give too.
+function prefixIds(drawing: Element, prefix: string) {
+  const renamed = new Map<string, string>()
+  for (const element of drawing.querySelectorAll('[id]')) {
+    if (element.id.includes(prefix))
+      continue
+    renamed.set(element.id, `${prefix}-${element.id}`)
+    element.id = `${prefix}-${element.id}`
+  }
+  if (!renamed.size)
+    return
+  const follow = (text: string, call = /(?<=url\(["']?#)[^"')]+/g) => text.replace(call, id => renamed.get(id) ?? id)
+  for (const element of drawing.querySelectorAll('*')) {
+    if (element.localName === 'style')
+      element.textContent = follow(element.textContent)
+    for (const attribute of element.attributes) {
+      const value = follow(attribute.value, attribute.name.endsWith('href') ? /(?<=^#).+/g : undefined)
+      if (value !== attribute.value)
+        attribute.value = value
+    }
+  }
+}
+
 // A `%%{init}%%` block in the diagram overrides these.
 const SLIDE_SEQUENCE = {
   mirrorActors: false,
@@ -152,6 +176,8 @@ const container = ref<HTMLElement | null>(null)
 const hiddenSlot = ref<HTMLElement | null>(null)
 const fullscreenOverlay = ref<HTMLElement | null>(null)
 const fullscreenContent = ref<HTMLElement | null>(null)
+// The ids of the drawing carry this one, unique in the page (`prefixIds`):
+// `data-unique-ids` tells a copy of the slide to keep them.
 const diagramId = `mermaid-${useId()}`
 
 const isFullscreen = ref(false)
@@ -415,6 +441,7 @@ async function draw() {
       return mermaid.render(diagramId, source)
     })
     container.value.innerHTML = svg
+    prefixIds(container.value, diagramId)
     const section = container.value.closest('section')
     if (section)
       watchSlide(section)
@@ -479,6 +506,7 @@ function inTurn<T>(task: () => Promise<T>): Promise<T> {
       <div
         ref="container"
         class="mermaid-container"
+        data-unique-ids
       />
       <button
         class="expand-button"
