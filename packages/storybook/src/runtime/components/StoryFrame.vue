@@ -4,7 +4,7 @@ import { deckLanguage } from '@vignettes/core/render'
 import { useDeckImageUrl } from '@vignettes/nuxt/deck-image-url'
 import { useDeckMessages } from '@vignettes/nuxt/deck-messages'
 import { useFrameAttributes } from '@vignettes/nuxt/frame-attributes'
-import { DECK_METADATA } from '@vignettes/nuxt/injection-keys'
+import { DECK_METADATA, FRAME_STAND_IN } from '@vignettes/nuxt/injection-keys'
 import { computed, inject } from 'vue'
 import { buildStoryUrl, deckStorybook, FRAME_LINK_LABEL, resolveAspectRatio, resolveFrameHref, STORY_LINK_LABEL, STORY_MISSING, storyFrameAnchorAttributes } from '../../story-url.ts'
 
@@ -101,6 +101,7 @@ defineSlots<{
 
 const messages = useDeckMessages()
 const frameAttributes = useFrameAttributes()
+const frameStandIn = inject(FRAME_STAND_IN, undefined)
 const imageUrl = useDeckImageUrl()
 
 const metadata = inject(DECK_METADATA, undefined)
@@ -169,6 +170,12 @@ const scaledFrameStyle = computed(() =>
       >
         {{ missingText }}
       </p>
+
+      <component
+        :is="frameStandIn"
+        v-else-if="isIframe && frameStandIn"
+        name="StoryFrame"
+      />
 
       <a
         v-else-if="isIframe && props.lightbox"

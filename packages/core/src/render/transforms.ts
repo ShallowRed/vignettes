@@ -15,6 +15,8 @@ import { getThemeTokens } from '../theme/tokens.ts'
 export interface SlideMedia {
   src: string
   type: 'iframe' | 'image'
+  /** The component that shows this media in the text of a slide. */
+  component: string
   alt: string
   fit: 'cover' | 'contain'
   position: MediaPosition
@@ -32,12 +34,12 @@ export interface SlideMedia {
  * media reference resolves, which the page must be able to load, or `src` with
  * the type `inferMediaType` gives.
  */
-function mediaSource(media: MediaLayout, meta: DeckMetadata): { src: string, type: MediaType } | undefined {
+function mediaSource(media: MediaLayout, meta: DeckMetadata): { src: string, type: MediaType, component?: string } | undefined {
   const reference = parseMediaReference(media.src)
   if (!reference)
     return media.src ? { src: media.src, type: inferMediaType(media.src, media.type) } : undefined
   const src = mediaSchemes().find(scheme => scheme.name === reference.scheme)?.resolve(reference.id, meta)
-  return isDeckUrl(src, 'page') && !isRefusedEmbedUrl(src) ? { src, type: 'iframe' } : undefined
+  return isDeckUrl(src, 'page') && !isRefusedEmbedUrl(src) ? { src, type: 'iframe', component: mediaSchemeComponent(reference.scheme) } : undefined
 }
 
 /**
@@ -63,6 +65,7 @@ export function resolveSlideMedia(
   return {
     src,
     type,
+    component: source.component ?? (type === 'image' ? 'Image' : 'Iframe'),
     alt: media.alt,
     fit: media.fit,
     position: media.position,
@@ -78,7 +81,7 @@ export function resolveSlideMedia(
 }
 
 /** The name of the component whose `layout` key sends its references of `scheme` to `:layout`; undefined when none does. */
-export function mediaSchemeComponent(scheme: string): string | undefined {
+function mediaSchemeComponent(scheme: string): string | undefined {
   return deckComponents().find(component => Object.values(component.layout?.references ?? {}).includes(scheme))?.name
 }
 

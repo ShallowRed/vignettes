@@ -1,6 +1,6 @@
 import type { DeckComponent, MediaPlacement, MediaSize, Slide } from '@vignettes/core/deck'
-import { bindingPath, columnGroups, componentKey, deckComponentNamed, inferMediaType, inLanguage, isDeckUrl, parseMediaReference, readLayout, surfaceLevel, urlKindOf } from '@vignettes/core/deck'
-import { behindMedia, deckLanguage, mediaSchemeComponent, resolveSlideMedia } from '@vignettes/core/render'
+import { bindingPath, columnGroups, componentKey, deckComponentNamed, inferMediaType, inLanguage, isDeckUrl, readLayout, surfaceLevel, urlKindOf } from '@vignettes/core/deck'
+import { behindMedia, deckLanguage, resolveSlideMedia } from '@vignettes/core/render'
 
 /**
  * The components of the deck contract that the writer writes as PowerPoint
@@ -453,8 +453,7 @@ function paneMedia(slide: Slide, context: ReadContext): PaneMedia | undefined {
   const size = layout.size ?? '1/2'
   if (resolved.type === 'image')
     return { placement: layout.placement, size, image: { src: resolved.src, alt: cleanText(resolved.alt), fit: resolved.fit } }
-  const scheme = parseMediaReference(layout.src)?.scheme
-  const component = deckComponentNamed((scheme && mediaSchemeComponent(scheme)) || 'Iframe')
+  const component = deckComponentNamed(resolved.component)
   const label = component ? inLanguage(component.label, deckLanguage(context.lang)) || component.name : 'Page'
   return { placement: layout.placement, size, frame: { label: cleanText(label), href: linkAddress(resolved.src, context) } }
 }
