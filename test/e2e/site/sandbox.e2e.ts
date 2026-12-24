@@ -338,6 +338,27 @@ test('the header of the sandbox shows its whole title on a tablet', async ({ pag
   expect(await title.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0)
 })
 
+test('the first commands of the toolbar keep to one line inside their pane, and a tooltip names an icon alone', async ({ page }) => {
+  await openSandbox(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const commands = ['Diapositive', 'Mise en page', 'Propriétés', 'Insérer', 'Icônes', 'Aide'].map(button)
+  const onOneLine = async (width: number) => {
+    await page.setViewportSize({ width, height: 900 })
+    for (const command of commands)
+      await expect(command).toBeInViewport({ ratio: 1 })
+    const tops = await Promise.all(commands.map(async command => (await command.boundingBox())!.y))
+    expect(new Set(tops).size, `lines at ${width} px`).toBe(1)
+  }
+  for (const width of [390, 1280, 1440])
+    await onOneLine(width)
+  // The outline takes its width from the pane.
+  await button('Plan').click()
+  for (const width of [1440, 1280])
+    await onOneLine(width)
+  await button('Propriétés').hover()
+  await expect(page.getByRole('tooltip', { name: 'Propriétés', exact: true })).toBeAttached()
+})
+
 test('a browser that blocks the data of the site leaves the deck writable, and the page says that it keeps nothing', async ({ baseURL }, testInfo) => {
   // The setting « Block all sites from saving data » of Chromium, in the profile the browser starts with.
   const profile = testInfo.outputPath('profile')
