@@ -43,6 +43,7 @@ on:
       - test/e2e/fixtures/file-drag.ts
       - test/e2e/fixtures/hydration.ts
       - test/e2e/fixtures/pixel.ts
+      - test/e2e/fixtures/ports.ts
       - test/e2e/fixtures/umami.ts
       - 'test/e2e/fixtures/decks/**'
       - 'test/e2e/__snapshots__/**'
@@ -80,6 +81,7 @@ jobs:
       - name: Pack the site
         run: tar -czf site.tar.gz -C public .
 
+      # `rerun-publish.yml` finds this step by the word Infisical of its name.
       - name: Fetch the deploy key from Infisical (OIDC)
         uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
         with:

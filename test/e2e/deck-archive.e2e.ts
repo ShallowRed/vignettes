@@ -12,7 +12,7 @@ import { PIXEL } from './fixtures/pixel.ts'
 import { signInAsEditor, STUDIO } from './fixtures/servers.ts'
 import { interceptPageViews } from './fixtures/umami.ts'
 
-/** The archive of a deck of one image, under a slug of its own: a server kept between two runs holds the decks of the earlier run. */
+/** The archive of a deck of one image, under a slug of its own: a test imports several, and a retry holds those of the earlier attempt. */
 async function archive({ frontmatter = true, citedTwice = false } = {}) {
   const slug = `archive-${randomBytes(3).toString('hex')}`
   const name = await mediaName(PIXEL, 'image/png')

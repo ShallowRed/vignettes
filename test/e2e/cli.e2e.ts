@@ -24,7 +24,7 @@ import { SERVERS, signInAsEditor, SPACES, STUDIO, token } from './fixtures/serve
 
 const CLI = resolve('packages/cli/src/cli.ts')
 const CONTENT_TOKEN = 'e2e-content-token-not-a-secret-0000'
-// A server kept between two runs, or a retry, holds the decks of the earlier run.
+// A retry holds the decks of the earlier attempt.
 const RUN = randomBytes(3).toString('hex')
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>\n'
 

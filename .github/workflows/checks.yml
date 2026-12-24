@@ -65,7 +65,7 @@ jobs:
             if printf '%s\n' "$files" | grep -vE '^(site/|docs/|[^/]+\.md$)' | grep -q . || printf '%s\n' "$files" | grep -qx docs/theme-system.md; then
               code=true
             fi
-            if printf '%s\n' "$files" | grep -v '^packages/cli/' | grep -qE '^(site/|packages/|themes/|examples/|public/(pictograms|images)/|layers/studio/src/utils/(page-view|ui-themes)\.ts$|layers/studio/src/components/VignettesIcon\.vue$|layers/studio/src/assets/css/themes/|layers/studio/shared/origins/routes\.ts$|docs/theme-system\.md$|playwright\.site\.config\.ts$|test/e2e/(site|fixtures/decks|__snapshots__)/|test/e2e/fixtures/(slide-styles|file-drag|hydration|pixel|umami)\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$)'; then
+            if printf '%s\n' "$files" | grep -v '^packages/cli/' | grep -qE '^(site/|packages/|themes/|examples/|public/(pictograms|images)/|layers/studio/src/utils/(page-view|ui-themes)\.ts$|layers/studio/src/components/VignettesIcon\.vue$|layers/studio/src/assets/css/themes/|layers/studio/shared/origins/routes\.ts$|docs/theme-system\.md$|playwright\.site\.config\.ts$|test/e2e/(site|fixtures/decks|__snapshots__)/|test/e2e/fixtures/(slide-styles|file-drag|hydration|pixel|ports|umami)\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$)'; then
               site=true
             fi
             if printf '%s\n' "$files" | grep -qE '^(packages/(cli|core|schemas|storybook)/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$)'; then
@@ -155,7 +155,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The slowest complete runs of December 2026 took 19 minutes.
+    timeout-minutes: 30
     # The Playwright image holds the browsers and the system packages they need.
     # Its tag follows `@playwright/test` in the catalog of pnpm-workspace.yaml.
     # https://playwright.dev/docs/ci#via-containers

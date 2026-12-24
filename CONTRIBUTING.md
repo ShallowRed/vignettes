@@ -10,7 +10,7 @@ mise run test:e2e      # playwright, on the production build
 mise run test:e2e:site # playwright, on the generated documentation site
 ```
 
-The end-to-end suite needs its browsers once: `pnpm exec playwright install chromium firefox`.
+The end-to-end suite needs its browsers once: `pnpm exec playwright install chromium firefox`. Each worktree has its own ports for the servers of the suite (`test/e2e/fixtures/ports.ts`), so two worktrees can run it at the same time; when the suite of another worktree already answers on one of them, Playwright stops and names the address.
 
 `mise run setup` installs a git `pre-push` hook that runs `mise run check`. The CI checks a pull request into `main` once it leaves draft, with the end-to-end tests in Chromium, those of the documentation site when the pull request touches what the site reads; a pull request higher in a stack is checked when it targets `main`. A push to `staging` builds and deploys the studio without checking, so run the commands above before it. `main` runs every check, Firefox included, before it deploys production.
 

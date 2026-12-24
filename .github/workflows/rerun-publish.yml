@@ -1,0 +1,61 @@
+name: Rerun a publication
+
+# The publishing workflows read their deploy key from Infisical. Some machines of
+# GitHub do not reach its server, for a cause still unknown: over the runs of 11
+# to 24 December 2026, the step failed on 21 of 31 machines hosted by AWS, and on
+# 5 of 145 hosted by Azure. This workflow reruns the failed jobs, on the same
+# commit, and each job starts on a new machine:
+# https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs
+# https://docs.github.com/en/actions/concepts/runners/github-hosted-runners
+#
+# It reruns nothing when another step failed, nor when a later run of the same
+# workflow exists on the branch: the older version would replace the newer one.
+on:
+  workflow_run:
+    workflows: [Build and publish Docker image, Documentation site]
+    types: [completed]
+    branches: [main, staging]
+
+permissions: {}
+
+jobs:
+  rerun:
+    # The job below follows the later attempts itself.
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: write # reruns the failed jobs
+    steps:
+      - name: Rerun the jobs that failed at the Infisical step
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          LATER_RUNS: repos/${{ github.repository }}/actions/workflows/${{ github.event.workflow_run.workflow_id }}/runs?branch=${{ github.event.workflow_run.head_branch }}&per_page=1
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            failed=$(gh api "$RUN/jobs" --jq '.jobs[].steps[] | select(.conclusion == "failure") | .name')
+            if [ -z "$failed" ] || grep -qv Infisical <<< "$failed"; then
+              echo "Not a failure of the Infisical step alone: ${failed:-no failed step}"
+              exit 0
+            fi
+            if [ "$(gh api "$LATER_RUNS" --jq '.workflow_runs[0].id')" != "$RUN_ID" ]; then
+              echo "A later run publishes this branch"
+              exit 0
+            fi
+            echo "Attempt $attempt failed at the Infisical step"
+            gh api -X POST "$RUN/rerun-failed-jobs" --silent
+            state=
+            until [ "$state" = "$((attempt + 1)) completed" ]; do
+              sleep 20
+              state=$(gh api "$RUN" --jq '"\(.run_attempt) \(.status)"')
+            done
+            if [ "$(gh api "$RUN" --jq .conclusion)" = success ]; then
+              echo "Attempt $((attempt + 1)) succeeded"
+              exit 0
+            fi
+          done
+          echo "::error::Four attempts failed at the Infisical step"
+          exit 1

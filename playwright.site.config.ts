@@ -1,10 +1,11 @@
 import process from 'node:process'
 import { defineConfig, devices } from '@playwright/test'
+import { firstPort } from './test/e2e/fixtures/ports.ts'
 
 // Runs on the documentation site generated in `site/.output/public`
 // (`mise run test:e2e:site` generates it first), apart from
 // `playwright.config.ts`, whose servers hold the production build of the studio.
-const PORT = 3212
+const PORT = firstPort() + 2
 const SITE = `http://localhost:${PORT}`
 
 export default defineConfig({
@@ -23,7 +24,7 @@ export default defineConfig({
   webServer: {
     command: 'node test/e2e/site/serve.ts',
     url: `${SITE}/fr`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     env: { PORT: String(PORT) },
   },
 })

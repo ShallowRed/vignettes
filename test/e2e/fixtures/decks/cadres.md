@@ -19,12 +19,12 @@ syntax:
 
 ## Page intégrée
 
-::Iframe{src="http://127.0.0.1:3210/page-integree.html" height="300px"}
+::Iframe{src="https://frames.test/page-integree.html" height="300px"}
 ::
 
 ## Page qui prend le focus
 
-::Iframe{src="http://127.0.0.1:3210/page-focus.html" height="300px"}
+::Iframe{src="https://frames.test/page-focus.html" height="300px"}
 ::
 
 ## Fin

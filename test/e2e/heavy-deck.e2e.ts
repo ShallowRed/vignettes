@@ -31,7 +31,7 @@ test('the page of a draft with too many elements says so, and the server answers
   const other = () => request.get(`${DECKS}/slides/composants`).then(response => response.status())
   expect(await other()).toBe(200)
   // The server refuses at once a text it could not read a moment ago: this one is new at each run. Each run
-  // spends reading time of the account (`reading-queue.ts`), which a server kept between many runs refuses.
+  // spends reading time of the account (`reading-queue.ts`).
   const slug = await saveDraft(page, `- ${randomUUID()}\n${'- a\n'.repeat(24_000)}`)
   const address = `${STUDIO}/slides/${slug}?draft`
   const asked = page.waitForRequest(address)
