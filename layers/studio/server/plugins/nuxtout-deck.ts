@@ -5,7 +5,7 @@
  * `@vignettes/freeze`.
  */
 
-import { DEFAULT_REVEAL_CONFIG, frameFocus, rebaseAssetUrls, scrollViewFrames, scrollViewLinks } from '@vignettes/core/render'
+import { DEFAULT_REVEAL_CONFIG, frameFocus, rebaseAssetUrls, scrollViewFrames, scrollViewLinks, scrollViewSteps } from '@vignettes/core/render'
 import { BUNDLE_STORYBOOK_DIR } from '@vignettes/freeze/descriptor'
 import { serverConfig } from '../utils/config'
 
@@ -67,7 +67,7 @@ export default defineNitroPlugin((nitroApp) => {
       html.head.push(`<link rel="stylesheet" href="${prefix}/themes/${theme}.css">`)
     html.bodyAppend.push(
       `<script src="${prefix}/reveal/reveal.js"></script>`,
-      `<script>${LIFT_VEIL}\nReveal.initialize(Object.assign(${revealInitExpr}, { plugins: [${scrollViewLinks}, ${scrollViewFrames}, ${frameFocus}] }))`
+      `<script>${LIFT_VEIL}\nReveal.initialize(Object.assign(${revealInitExpr}, { plugins: [${scrollViewLinks}, ${scrollViewFrames}, ${scrollViewSteps}, ${frameFocus}] }))`
       + `.then(function(){return document.fonts.ready;}).then(liftVeil);\n${INLINE_SCALER}</script>`,
     )
     // Rebase the deck's own root-absolute asset URLs under the bundle prefix.

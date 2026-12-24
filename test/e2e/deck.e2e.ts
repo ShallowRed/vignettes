@@ -383,6 +383,47 @@ test.describe('below 435px, where Reveal lays the deck out as a scrolling page',
       expect(served.count).toBe(1)
     })
   }
+
+  test.describe('the steps of a slide', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.goto('/slides/etapes')
+      await expect(page.locator('.reveal.reveal-scroll.ready')).toHaveCount(1)
+      await expect(page.locator('.slides .fragment')).toHaveCount(15)
+      // Snapping would move the scroll away from the positions the tests read.
+      await page.locator('.reveal-viewport').evaluate(viewport => viewport.style.setProperty('scroll-snap-type', 'none', 'important'))
+    })
+
+    const scrollTo = (page: Page, top: number) => page.locator('.reveal-viewport').evaluate((viewport, top) => {
+      viewport.scrollTop = top
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    }, top)
+    // The scroll holds a slide on screen from the top of its page to one screen above the end of its page.
+    const held = (page: Page, id: string) => page.locator(`section#${id}`).evaluate((slide) => {
+      const viewport = slide.closest('.reveal-viewport')!
+      const { top, height } = slide.closest('.scroll-page')!.getBoundingClientRect()
+      return { top: viewport.scrollTop + top, length: height - viewport.clientHeight }
+    })
+
+    test('show one by one while the scroll holds the slide, up to the end of the deck', async ({ page }) => {
+      for (const [id, steps] of [['premiere-liste', 4], ['deuxieme-liste', 4], ['troisieme-liste', 4], ['derniere-liste', 3]] as const) {
+        const { top, length } = await held(page, id)
+        for (let step = 0; step <= steps; step++) {
+          await scrollTo(page, top + length * step / steps)
+          await expect(page.locator(`section#${id} .fragment.visible`), `${id}, step ${step}`).toHaveCount(step)
+        }
+      }
+      expect(await page.locator('.reveal-viewport').evaluate(viewport => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop)).toBeLessThanOrEqual(1)
+    })
+
+    test('all show once a fast scroll has passed the slide', async ({ page }) => {
+      await scrollTo(page, (await held(page, 'troisieme-liste')).top)
+      await expect(page.locator('section#troisieme-liste .fragment.visible')).toHaveCount(0)
+      const { top } = await held(page, 'derniere-liste')
+      await scrollTo(page, top - 600)
+      for (const id of ['premiere-liste', 'deuxieme-liste', 'troisieme-liste'])
+        await expect(page.locator(`section#${id} .fragment.visible`), id).toHaveCount(4)
+    })
+  })
 })
 
 test('the deck controls hold no PowerPoint command while the export is on trial, closed in production', async ({ page }) => {

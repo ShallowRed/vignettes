@@ -9,6 +9,10 @@ interface RevealDeck {
   getCurrentSlide: () => HTMLElement | undefined
   setCurrentScrollPage: (slide: HTMLElement, h: number, v: number) => void
   scroll: {
+    slideTriggers: (ScrollTrigger & { page: ScrollPage })[]
+    scrollTriggerHeight: number
+    setTriggerRanges: () => void
+    deactivateTrigger: (trigger: ScrollTrigger) => void
     activate: () => void
     isActive: () => boolean
     layout: () => void
@@ -16,6 +20,20 @@ interface RevealDeck {
     syncScrollPosition: () => void
     restoreScrollPosition: () => void
   }
+}
+
+/** A length of the scroll that opens a slide or shows one of its steps, from 0 to 1. */
+interface ScrollTrigger {
+  range: [start: number, end: number]
+  activate: () => void
+}
+
+/** The page of a slide. A slide with steps has a trigger for each, after the one that hides them all. */
+interface ScrollPage {
+  pageHeight: number
+  totalHeight: number
+  scrollTriggers: ScrollTrigger[]
+  fragments?: HTMLElement[]
 }
 
 /**
@@ -120,6 +138,67 @@ export function scrollViewFrames() {
           frame.removeAttribute('data-src')
           frame.removeAttribute('data-lazy-loaded')
         })
+      }
+    },
+  }
+}
+
+/**
+ * Reveal plugin that shows every step of a slide in the scroll view while the
+ * scroll holds the slide on screen.
+ *
+ * Reveal gives an equal share of the scroll to each step and to each slide
+ * without steps. In the compact layout, a slide with steps takes the height of
+ * the screen on top of the scroll of its steps, and the others their own height:
+ * a slide would leave before its last steps, and the deck end before those of
+ * its last slide. The plugin computes the ranges from the heights of the pages.
+ * Reveal compares the range of a slide with the share of the scroll done, and
+ * the range of a step with the position of the middle of the screen.
+ *
+ * Reveal updates the steps of the current slide alone. A fast scroll or a link
+ * can pass a slide before its last step: the plugin shows its remaining steps.
+ *
+ * The frozen bundle inlines the source of this function, so its body refers to
+ * nothing outside it.
+ */
+export function scrollViewSteps() {
+  return {
+    id: 'scroll-view-steps',
+    init(deck: RevealDeck) {
+      const scrollView = deck.scroll
+      const setTriggerRanges = scrollView.setTriggerRanges.bind(scrollView)
+      scrollView.setTriggerRanges = () => {
+        setTriggerRanges()
+        const { scrollHeight } = deck.getViewportElement()
+        const stepHeight = scrollView.scrollTriggerHeight
+        let top = 0
+        for (const slide of scrollView.slideTriggers) {
+          const { pageHeight, totalHeight, scrollTriggers } = slide.page
+          const bottom = top + totalHeight
+          slide.range = [top / scrollHeight, bottom / scrollHeight]
+          let start = top
+          scrollTriggers.forEach((trigger, index) => {
+            const end = index === scrollTriggers.length - 1 ? bottom : top + pageHeight / 2 + (index + 0.5) * stepHeight
+            trigger.range = [start / scrollHeight, end / scrollHeight]
+            start = end
+          })
+          top = bottom
+        }
+        // Rounding could end the last slide before the end of the scroll.
+        scrollView.slideTriggers.at(-1)!.range[1] = 1
+      }
+      const syncScrollPosition = scrollView.syncScrollPosition.bind(scrollView)
+      scrollView.syncScrollPosition = () => {
+        syncScrollPosition()
+        const { offsetHeight, scrollHeight, scrollTop } = deck.getViewportElement()
+        const middle = (scrollTop + offsetHeight / 2) / scrollHeight
+        for (const { page: { fragments, scrollTriggers } } of scrollView.slideTriggers) {
+          const last = scrollTriggers.at(-1)
+          if (last && middle >= last.range[0] && fragments?.some(fragment => !fragment.classList.contains('visible'))) {
+            scrollTriggers.forEach(trigger => scrollView.deactivateTrigger(trigger))
+            last.activate()
+          }
+        }
       }
     },
   }
