@@ -2,7 +2,7 @@
 // styles of its slides, and of probe elements laid in a slide for the elements
 // the deck does not hold. The one module of the export that reads the DOM.
 
-import type { Box, PptxRoleStyle, PptxSlideSizes, PptxSlideStyle, PptxStyle, SlideRole } from '@vignettes/pptx'
+import type { Box, PptxRoleStyle, PptxSlideBrand, PptxSlideSizes, PptxSlideStyle, PptxStyle, SlideRole } from '@vignettes/pptx'
 import { fontFamilies, fontName, ROLE_LEVELS } from '@vignettes/pptx'
 
 let canvasContext: CanvasRenderingContext2D | null | undefined
@@ -123,9 +123,60 @@ function onSlide(box: Box, width: number, height: number): Box {
   return { x, y, w: Math.min(width, box.x + box.w) - x, h: Math.min(height, box.y + box.h) - y }
 }
 
+const IMAGE_DENSITY = 4
+
+/** The background of an element of this size, as the address of an SVG the browser draws: the DSFR draws Marianne and the motto as backgrounds. */
+function backgroundAddress(style: CSSStyleDeclaration, { w, h }: Box): string {
+  const drawn = ['background-image', 'background-size', 'background-position', 'background-repeat']
+    .map(name => `${name}:${style.getPropertyValue(name)}`)
+    .join(';')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w * IMAGE_DENSITY}" height="${h * IMAGE_DENSITY}" viewBox="0 0 ${w} ${h}"><foreignObject width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px;height:${h}px;${drawn}"></div></foreignObject></svg>`)}`
+}
+
+/** The box an image fills inside its element, smaller than it, on the left and in the middle: the theme sets `object-fit: scale-down`. */
+function scaledDown(image: HTMLImageElement, box: Box): Box {
+  const { naturalWidth, naturalHeight } = image
+  if (!naturalWidth || !naturalHeight)
+    return box
+  const scale = Math.min(1, box.w / naturalWidth, box.h / naturalHeight)
+  const h = naturalHeight * scale
+  return { x: box.x, y: box.y + (box.h - h) / 2, w: naturalWidth * scale, h }
+}
+
+/** The bloc marque of a slide, in the markup of `SlideBrand.vue`; none under a theme that hides it. */
+function slideBrand(section: HTMLElement, rect: DOMRect, scale: number): PptxSlideBrand | undefined {
+  const header = section.querySelector<HTMLElement>(':scope > .slide-brand')
+  const mark = header?.querySelector<HTMLElement>('.slide-brand__mark')
+  const box = mark && boxOf([mark], rect, scale)
+  if (!header || !mark || !box)
+    return undefined
+  const [before, after] = ['::before', '::after'].map(part => getComputedStyle(mark, part)) as [CSSStyleDeclaration, CSSStyleDeclaration]
+  // Marianne opens the box and the motto closes it, the title between them.
+  const marianne = { x: box.x, y: box.y, w: px(before.width) ?? 0, h: px(before.height) ?? 0 }
+  const mottoHeight = px(after.paddingTop) ?? 0
+  const motto = { x: box.x, y: box.y + box.h - mottoHeight, w: box.w, h: mottoHeight }
+  const top = marianne.y + marianne.h + (px(before.marginBottom) ?? 0)
+  const images = ([[before, marianne, 'Marianne'], [after, motto, 'Liberté, Égalité, Fraternité']] as const)
+    .filter(([style, { w, h }]) => w && h && style.backgroundImage !== 'none')
+    .map(([style, place, alt]) => ({ src: backgroundAddress(style, place), alt, box: place }))
+  const operator = header.querySelector<HTMLImageElement>('.slide-brand__operator')
+  const operatorBox = operator && boxOf([operator], rect, scale)
+  const plate = hex(getComputedStyle(header).backgroundColor)
+  const markStyle = getComputedStyle(mark)
+  const plateBox = boxOf([header], rect, scale)
+  return {
+    title: { box: { x: box.x, y: top, w: box.w, h: motto.y - top }, color: hex(markStyle.color), lineHeight: px(markStyle.lineHeight) },
+    images,
+    ...(operator && operatorBox ? { operator: scaledDown(operator, operatorBox) } : {}),
+    ...(plate && plateBox ? { plate: { box: plateBox, color: plate } } : {}),
+  }
+}
+
 /**
- * Where the pretitle, the title, the body and the media of a slide sit, scaled
- * from the window to the slide. A slide out of the layout has no boxes.
+ * Where the parts of a slide and its bloc marque sit, scaled from the window to
+ * the slide. A slide out of the layout has no boxes.
  */
 function slideBoxes(section: HTMLElement, width: number | undefined): PptxSlideStyle | undefined {
   const rect = section.getBoundingClientRect()
@@ -139,10 +190,18 @@ function slideBoxes(section: HTMLElement, width: number | undefined): PptxSlideS
     ? [...article.children]
     : [...(pane?.children ?? [])].filter(child => !child.matches('header, hgroup, h1, h2, h3') && !child.querySelector('h1, h2, h3'))
   const media = boxOf([...section.querySelectorAll(':scope > .slide-media-pane')], rect, scale)
+  const subtitle = pane?.querySelector('.slide-subtitle p')
+  const subtitleBox = subtitle && boxOf([subtitle], rect, scale)
+  const subtitleStyle = subtitle && getComputedStyle(subtitle)
+  const pinned = section.querySelector(':scope > .slide-quicklink-wrapper')
+  const colorOf = (element: Element | null | undefined) => element ? hex(getComputedStyle(element).color) : undefined
   return {
     pretitle: boxOf([...(pane?.querySelectorAll('.slide-pretitle') ?? [])], rect, scale),
     title: heading && boxOf([heading], rect, scale),
+    subtitle: subtitleBox && subtitleStyle ? { box: subtitleBox, color: hex(subtitleStyle.color), italic: subtitleStyle.fontStyle === 'italic' } : undefined,
     body: boxOf(body, rect, scale),
+    quicklink: { text: colorOf(pinned?.querySelector('.slide-quicklink-prefix')), link: colorOf(pinned?.querySelector('.slide-quicklink')), halo: pinned ? getComputedStyle(pinned).textShadow !== 'none' : undefined },
+    brand: slideBrand(section, rect, scale),
     media: media && onSlide(media, width, rect.height * scale),
   }
 }
@@ -169,6 +228,8 @@ function slideSizes(sections: readonly HTMLElement[]): PptxSlideSizes[] {
         lead: size(holders[index]?.querySelector(':scope > p')),
         body: size(holders[index]?.querySelector(':scope > div > p')),
         code: size(pane?.querySelector('pre')),
+        quicklink: size(section.querySelector(':scope > .slide-quicklink-wrapper .slide-quicklink')),
+        brand: size(section.querySelector(':scope > .slide-brand .slide-brand__mark')),
       }
     })
   }

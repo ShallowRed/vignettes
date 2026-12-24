@@ -122,3 +122,43 @@ test('each slide keeps in the PowerPoint file the place of its photo, the size o
     texts.forEach((run, at) => expect(numbers(run, / sz="(\d+)"/)[0]! / 100, `text ${at} of slide ${index + 1}`).toBeCloseTo(shown.sizes[at]! * 13.333 * 72 / shown.width, 0))
   }
 })
+
+test('the PowerPoint file keeps the place and the size of the bloc marque and of the subtitle, and the size of the pinned link', async ({ page }) => {
+  /** The top of the elements, in thousandths of the height of the first slide, and the size of their text in points of the file. */
+  const shown = (selector: string) => page.locator('.reveal .slides section').first().evaluate((section, selector) => {
+    const slide = section.getBoundingClientRect()
+    const width = Number.parseFloat(getComputedStyle(section.closest('.slides')!).width)
+    return [...section.querySelectorAll(selector)].map(element => ({
+      top: (element.getBoundingClientRect().top - slide.top) / slide.height * 1000,
+      size: Number.parseFloat(getComputedStyle(element).fontSize) * 13.333 * 72 / width,
+    }))
+  }, selector)
+  /** The top of a shape of the first slide that holds `mark`, in the same unit, and the size of its text. */
+  const written = async (zip: JSZip, mark: string) => {
+    const height = Number((await zip.file('ppt/presentation.xml')!.async('string')).match(/<p:sldSz cx="\d+" cy="(\d+)"/)![1])
+    const shape = (await zip.file('ppt/slides/slide1.xml')!.async('string')).split(/<p:(?:sp|pic)>/).find(part => part.includes(mark))!
+    return { top: Number(shape.match(/<a:off x="-?\d+" y="(-?\d+)"/)![1]) / height * 1000, size: Number(shape.match(/ sz="(\d+)"/)?.[1]) / 100 }
+  }
+
+  const branded = await exportPowerPoint(page, '/slides/marque-et-photos')
+  const [mark] = await shown('.slide-brand__mark')
+  const emblem = await written(branded.zip, 'descr="Marianne"')
+  expect(Math.abs(emblem.top - mark!.top)).toBeLessThan(2)
+  const title = await written(branded.zip, '<a:t>MINISTÈRE')
+  expect(title.size).toBeCloseTo(mark!.size, 0)
+  expect(title.top).toBeGreaterThan(emblem.top)
+  expect((await written(branded.zip, 'descr="Liberté, Égalité, Fraternité"')).top).toBeGreaterThan(title.top)
+  await written(branded.zip, 'descr="Agence"')
+
+  const subtitled = await exportPowerPoint(page, '/slides/composants')
+  const [subtitle] = await shown('.slide-subtitle p')
+  const line = await written(subtitled.zip, '<a:t>Une diapositive par composant')
+  expect(Math.abs(line.top - subtitle!.top)).toBeLessThan(2)
+  expect(line.size).toBeCloseTo(subtitle!.size, 0)
+
+  const { zip } = await exportPowerPoint(page, '/slides/photos')
+  const xml = await zip.file('ppt/slides/slide3.xml')!.async('string')
+  const link = page.locator('.reveal .slides section').nth(2).locator('.slide-quicklink')
+  const size = await link.evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize) * 13.333 * 72 / Number.parseFloat(getComputedStyle(element.closest('.slides')!).width))
+  expect(Number(xml.split('<a:r>').find(run => run.includes('<a:t>Lire la synthèse'))!.match(/ sz="(\d+)"/)![1]) / 100).toBeCloseTo(size, 0)
+})

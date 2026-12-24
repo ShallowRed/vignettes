@@ -1349,9 +1349,9 @@ test('the images of the person show in the presentation, in the print view and i
   await openSandbox(page, { path: PRESENTER, deck: fixture('images-du-bac-a-sable').replaceAll('/images/placeholder-dark.svg', SVG_SOURCE).replaceAll('/images/placeholder.svg', PNG_SOURCE) })
   const { name, bytes } = await downloadBy(page, await command(page, 'Exporter en PowerPoint'))
   expect(name).toBe('images-du-bac-a-sable.pptx')
-  // The zip names its entries in clear: an image of the deck by slide, six in all, the logo, the portrait and the shot of a frame apart.
+  // The zip names its entries in clear: an image of the deck by slide, six in all, and the three of the bloc marque, Marianne, the motto and the logo; the portrait and the shot of a frame stay apart.
   const entries = new Set(Buffer.from(bytes).toString('latin1').match(/ppt\/media\/image-\d+-\d+\.png/g))
-  expect(entries.size).toBe(6)
+  expect(entries.size).toBe(9)
 
   await (await command(page, 'Imprimer ou exporter en PDF')).click()
   await page.waitForURL(url => url.searchParams.has('print-pdf'))
