@@ -65,6 +65,15 @@ describe('the French typography of a page', () => {
     expect(typed.textContent).toBe('Bilan: fin')
   })
 
+  it.each(['style', 'code', 'pre'])('leaves a text added or changed in a %s element as typed', (tagName) => {
+    const [added, changed] = [text('a: b'), text('a: b')]
+    const nested = element('span', [changed])
+    const skipped = element(tagName, [added, nested])
+    transformer.processMutation({ type: 'childList', target: skipped, addedNodes: [added] as any })
+    transformer.processMutation({ type: 'characterData', target: changed, addedNodes: [] as any })
+    expect([added.textContent, changed.textContent]).toEqual(['a: b', 'a: b'])
+  })
+
   it('transforms a text changed outside an editable element', () => {
     const changed = text('Oui?')
     element('p', [changed])
