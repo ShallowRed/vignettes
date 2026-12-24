@@ -211,6 +211,22 @@ describe('checkDeck', () => {
     expect(found('```md\n- un\n::Notes\n```')).toEqual([])
   })
 
+  it.each([
+    ['- # Titre'],
+    ['-     code'],
+    ['> un\n>'],
+    ['> ## Titre'],
+    ['> ```\n> code\n> ```'],
+    ['> - # Titre'],
+    ['> | a | b |\n> | --- | --- |\n> | 1 | 2 |'],
+  ])('reports nothing for a block under %j, which holds no open paragraph', (above) => {
+    expect(checkDeck(`---\ntitle: A\n---\n\n## Un\n\n${above}\n::Notes\nTexte\n::\n`)).toEqual([])
+  })
+
+  it.each([['-  un\n  ::Notes'], ['> - un\n::Notes'], ['> ```\n> code\n> ```\n> un\n::Notes'], ['- un\n  - deux\n::Notes'], ['- # Titre\n  suite\n::Notes'], ['- un\n\n  suite\n::Notes']])('reports a block that enters the item or the quote in %j', (text) => {
+    expect(checkDeck(`---\ntitle: A\n---\n\n## Un\n\n${text}\nTexte\n::\n`).map(problemCode)).toEqual(['block-in-item'])
+  })
+
   it('names one public code for each problem', () => {
     expect(Object.values(PROBLEM_CODES).flatMap(code => typeof code === 'string' ? [code] : Object.values(code))).toEqual([
       'malformed',

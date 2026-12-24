@@ -43,6 +43,7 @@ import { deckStructure } from '../utils/editor-slides'
 import { offeredSymbols } from '../utils/editor-symbols'
 import { editorTheme } from '../utils/editor-theme'
 import { wrappedLines } from '../utils/editor-wrap'
+import { yamlTyping } from '../utils/editor-yaml'
 
 type SharedHistory = Parameters<typeof useEditorHistory>[0]['shared']
 
@@ -264,6 +265,7 @@ const editorKeys: KeyBinding[] = [
 ]
 
 const extensions = computed<Extension[]>(() => [
+  yamlTyping(),
   deckLanguage(),
   ...(wrap.value ? [wrappedLines()] : []),
   highlightActiveLine(),
