@@ -469,6 +469,23 @@ test.describe('below 435px, where Reveal lays the deck out as a scrolling page',
   })
 })
 
+test('the diagrams of a deck share the syncs of Reveal', async ({ page }) => {
+  // A sync empties the layer of the backgrounds, then fills it again.
+  await page.addInitScript(() => {
+    const counted = { syncs: 0 }
+    Object.assign(window, { counted })
+    new MutationObserver(records => records.forEach((record) => {
+      if (record.removedNodes.length && (record.target as Element).matches('.reveal > .backgrounds'))
+        counted.syncs++
+    })).observe(document, { childList: true, subtree: true })
+  })
+  await page.goto('/slides/diagrammes')
+  await expect(page.locator('.reveal.ready')).toHaveCount(1)
+  await expect(page.locator('.diagram-node.fragment')).toHaveCount(12)
+  // Two syncs open the deck, and one follows the six diagrams.
+  expect(await page.evaluate(() => (window as unknown as { counted: { syncs: number } }).counted.syncs)).toBeLessThanOrEqual(3)
+})
+
 test('no style rule of a deck reaches every element under a `:has()`', async ({ page }) => {
   await page.goto(DECK)
   await expect(page.locator('.reveal.ready')).toHaveCount(1)

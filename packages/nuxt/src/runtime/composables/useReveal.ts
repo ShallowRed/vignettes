@@ -178,6 +178,15 @@ export function useReveal(
     }
   }
 
+  // Each sync creates the backgrounds of the deck again, and reads their style
+  // one by one. The components that draw after mount ask for one each: the
+  // requests of the same moment share a sync.
+  let requestedSync: ReturnType<typeof setTimeout> | undefined
+  function requestSync() {
+    clearTimeout(requestedSync)
+    requestedSync = setTimeout(sync)
+  }
+
   function syncSlide(slide: HTMLElement) {
     if (revealInstance) {
       revealInstance.syncSlide(slide)
@@ -185,6 +194,7 @@ export function useReveal(
   }
 
   function destroy() {
+    clearTimeout(requestedSync)
     if (overlayObserver) {
       overlayObserver.disconnect()
       overlayObserver = null
@@ -231,6 +241,7 @@ export function useReveal(
     destroy,
     getInstance,
     sync,
+    requestSync,
     syncSlide,
     slide,
     getIndices,

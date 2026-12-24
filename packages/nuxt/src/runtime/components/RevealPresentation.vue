@@ -193,10 +193,10 @@ async function exportPptxFile() {
   }
 }
 
-const { initialize, destroy, getInstance, sync, slide, getIndices } = useReveal(revealContainer, effectiveConfig, messages.value)
+const { initialize, destroy, getInstance, sync, requestSync, slide, getIndices } = useReveal(revealContainer, effectiveConfig, messages.value)
 
 // Let MDC components trigger a Reveal sync after dynamic content changes.
-provide(REVEAL_SYNC, sync)
+provide(REVEAL_SYNC, requestSync)
 
 /** Exports the deck as the command of the bar does. */
 const exportDeck = (format: 'pdf' | 'pptx') => format === 'pdf' ? openPrintView() : exportPptxFile()
