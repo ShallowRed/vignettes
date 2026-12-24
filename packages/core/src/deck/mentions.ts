@@ -8,7 +8,7 @@ import { ANNOTATION_TAGS, attributeNamed, componentKey, DECK_ANNOTATIONS, deckCo
 import { frontmatterLineCount } from './frontmatter.ts'
 import { HTML_TAGS } from './html-tags.ts'
 import { LAYOUT_ATTRIBUTES, legacyComponentLayout } from './layout.ts'
-import { ATX_RE, BLOCK_CLOSE_RE, BLOCK_OPEN_RE, blockAttributes, fromColumn, LIST_MARKER, proseLines, THEMATIC_BREAK_RE, walk } from './scan.ts'
+import { ATX_RE, BLOCK_CLOSE_RE, BLOCK_OPEN_RE, blockAttributes, FENCE_RE, fromColumn, LIST_MARKER, OTHER_BLOCK_RE, proseLines, THEMATIC_BREAK_RE, walk } from './scan.ts'
 import { slideIndexAt } from './split.ts'
 import { yamlHeads } from './yaml-attributes.ts'
 
@@ -46,28 +46,65 @@ export function unclosedBlocks(raw: string): OpenBlock[] {
 
 // An html comment ends the paragraph of an item, as any html block that interrupts a paragraph.
 const HTML_COMMENT_RE = /^ {0,3}<!--/
-const ITEM_RE = new RegExp(`^( {0,3})(?:(${LIST_MARKER})[ \\t]+\\S|>)`)
+// A list marker or a quote mark, with the spaces before its text: past four, they belong to the code of the item.
+const MARKER_RE = new RegExp(`^ {0,3}(?:${LIST_MARKER}(?:[ \\t]{1,4}(?=\\S)|[ \\t])|>[ \\t]?)`)
+
+/** The text of a line after its list markers and its quote marks. */
+function markedText(content: string): { text: string, marked: boolean, quoted: boolean } {
+  let text = content
+  let quoted = false
+  for (let marker = MARKER_RE.exec(text); marker; marker = MARKER_RE.exec(text)) {
+    quoted ||= marker[0].includes('>')
+    text = text.slice(marker[0].length)
+  }
+  return { text, marked: text.length < content.length, quoted }
+}
+
+/** A text of an item or a quote that opens a paragraph, which the next line continues. */
+const opensParagraph = (text: string) => Boolean(text.trim()) && !/^ {4}|^\t/.test(text) && !OTHER_BLOCK_RE.test(text) && !THEMATIC_BREAK_RE.test(text) && !FENCE_RE.test(text)
 
 /**
- * The blocks whose opening line follows the text of a list item or a quote
+ * The blocks whose opening line follows the paragraph of a list item or a quote
  * without a blank line, less indented than the text of the item: MDC reads
  * them into that item, at the end of its last line. The development build of
  * micromark, which the studio of `mise run dev` loads, stops on them instead.
  */
 export function blocksInItems(raw: string): OpenBlock[] {
   const found: OpenBlock[] = []
-  // The column of the text of the item whose paragraph runs on, while it does;
-  // any line that does not start with `>` continues a quote.
+  // The column of the text of the last item, or `Infinity` in a quote, whose
+  // paragraph takes any line that does not start with `>`.
   let item: number | undefined
+  let paragraph = false
+  let quotedCode = false
   for (const { index, text, code, yaml, open } of walk(raw.split('\n'), frontmatterLineCount(raw))) {
     const opened = open.at(-1)
-    if (!code && !yaml && opened?.line === index + 1 && item !== undefined && opened.column < item)
+    if (code || yaml) {
+      paragraph = false
+      continue
+    }
+    if (paragraph && item !== undefined && opened?.line === index + 1 && opened.column < item)
       found.push(opened)
-    const content = fromColumn(text, open.at(-1)?.column ?? 0)
-    const marker = code || yaml ? undefined : ITEM_RE.exec(content)
-    if (marker)
-      item = marker[2] ? marker[1]!.length + marker[2].length + 1 : Infinity
-    else if (code || yaml || !text.trim() || HTML_COMMENT_RE.test(text) || BLOCK_OPEN_RE.test(text) || BLOCK_CLOSE_RE.test(text) || ATX_RE.test(text) || THEMATIC_BREAK_RE.test(text))
+    if (BLOCK_OPEN_RE.test(text) || BLOCK_CLOSE_RE.test(text)) {
+      item = undefined
+      paragraph = false
+      continue
+    }
+    const content = fromColumn(text, opened?.column ?? 0)
+    const inside = fromColumn(content, item !== undefined && item < Infinity ? item : 0)
+    const line = markedText(inside)
+    const fence = line.quoted && FENCE_RE.test(line.text)
+    quotedCode = line.quoted && quotedCode !== fence
+    if (line.marked) {
+      item = line.quoted ? Infinity : content.length - line.text.length
+      paragraph = !quotedCode && opensParagraph(line.text)
+      continue
+    }
+    const indented = content.length - inside.length === item
+    paragraph = paragraph
+      ? Boolean(text.trim()) && !HTML_COMMENT_RE.test(inside) && !ATX_RE.test(inside) && !THEMATIC_BREAK_RE.test(inside)
+      : indented && opensParagraph(inside)
+    // A line at the margin that continues no paragraph is out of the item.
+    if (!paragraph && !indented && text.trim())
       item = undefined
   }
   return found
