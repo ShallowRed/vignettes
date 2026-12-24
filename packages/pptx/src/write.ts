@@ -2,14 +2,14 @@ import type { Slide } from '@vignettes/core/deck'
 import type { Block, Frame, Paragraph, ParagraphKind, Run, SlidePlan } from './blocks.ts'
 import type { PptxFont } from './font.ts'
 import type { Box, LayoutPlan } from './layout.ts'
-import type { PptxMaster, PptxSlideBoxes, PptxStyle } from './theme.ts'
+import type { PptxMaster, PptxSlideStyle, PptxStyle } from './theme.ts'
 import { deckMessages } from '@vignettes/core/render'
 import PptxGenJS from 'pptxgenjs'
 import { cleanText, readSlide, runsText, shownSlides } from './blocks.ts'
 import { conformPptx } from './conform.ts'
 import { embedFont } from './font.ts'
 import { blockSpace, columnBoxes, flow, layoutFor, paragraphSize, paragraphSpace } from './layout.ts'
-import { pptxMaster } from './theme.ts'
+import { pptxMaster, slideMaster } from './theme.ts'
 
 /** An image the host loaded: a `data:` URL of a PNG, a JPEG or a GIF, and its size in pixels. */
 export interface PptxImage {
@@ -82,7 +82,7 @@ function textProps(runs: readonly Run[], writer: Writer, base: Partial<PptxGenJS
 function opensGroup(previous: ParagraphKind | undefined, kind: ParagraphKind): boolean {
   if (previous === undefined || previous === kind)
     return false
-  return !(previous === 'quote' && kind === 'caption') && !(previous === 'text' && kind === 'item')
+  return !(previous === 'quote' && kind === 'caption') && !((previous === 'text' || previous === 'lead') && kind === 'item')
 }
 
 /**
@@ -214,7 +214,7 @@ function writeBlocks(writer: Writer, slide: PptxGenJS.Slide, blocks: readonly Bl
   })
 }
 
-function writeSlide(writer: Writer, plan: SlidePlan, layout: LayoutPlan, boxes: PptxSlideBoxes | undefined, sectionTitle?: string): void {
+function writeSlide(writer: Writer, plan: SlidePlan, layout: LayoutPlan, boxes: PptxSlideStyle | undefined, sectionTitle?: string): void {
   const { master } = writer
   const slide = writer.pptx.addSlide({ masterName: layout.name, ...(sectionTitle ? { sectionTitle } : {}) })
   const role = master.roles[plan.role]
@@ -235,8 +235,7 @@ function writeSlide(writer: Writer, plan: SlidePlan, layout: LayoutPlan, boxes: 
 
   if (!plan.titleHidden && plan.title.length) {
     const title = textProps(plan.title, writer)
-    if (veiled)
-      title.forEach(run => run.options = { color: master.onVeil, ...run.options })
+    title.forEach(run => run.options = { fontSize: writer.point(role.titleSize), ...(veiled ? { color: master.onVeil } : {}), ...run.options })
     slide.addText(title, { placeholder: 'title' })
   }
   if (plan.pretitle.length) {
@@ -274,7 +273,7 @@ function sharesHeight(block: Block): boolean {
  * A layout with the boxes of a measured slide. The title box keeps the bottom
  * of the measured title and grows upward, as a heading of two lines does.
  */
-function measuredLayout(layout: LayoutPlan, boxes: PptxSlideBoxes | undefined): LayoutPlan {
+function measuredLayout(layout: LayoutPlan, boxes: PptxSlideStyle | undefined): LayoutPlan {
   const title = boxes?.title
   return {
     ...layout,
@@ -352,15 +351,15 @@ export async function writePptx(deck: PptxDeck, options: WritePptxOptions): Prom
   }
 
   const measured = options.style?.slides?.length === plans.length ? options.style.slides : undefined
-  const layouts = plans.map(plan => layoutFor(plan.role, plan.media, master))
-  // The first slide of a layout that the host measured gives the title and the media boxes of the layout.
-  const defined = new Map<string, LayoutPlan>()
+  const layouts = plans.map((plan, index) => measuredLayout(layoutFor(plan.role, plan.media, master), measured?.[index]))
+  const writers = plans.map((plan, index) => ({ ...writer, master: slideMaster(master, plan.role, measured?.[index]?.sizes) }))
+  // A layout of the file takes the boxes and the text sizes of its first slide.
+  const defined = new Set<string>()
   layouts.forEach((layout, index) => {
     if (!defined.has(layout.name))
-      defined.set(layout.name, measuredLayout(layout, measured?.[index]))
+      defineLayout(writers[index]!, layout)
+    defined.add(layout.name)
   })
-  for (const layout of defined.values())
-    defineLayout(writer, layout)
 
   // Every slide names its section: pptxgenjs gives a slide without one a section of its own.
   const sectioned = plans.some(plan => plan.section)
@@ -372,9 +371,9 @@ export async function writePptx(deck: PptxDeck, options: WritePptxOptions): Prom
       sectionTitle = uniqueName(name, sectionTitles)
       pptx.addSection({ title: sectionTitle })
     }
-    writeSlide(writer, plan, defined.get(layouts[index]!.name)!, measured?.[index], sectionTitle)
+    writeSlide(writers[index]!, plan, layouts[index]!, measured?.[index], sectionTitle)
   })
 
   const bytes = await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer
-  return await conformPptx(options.font ? await embedFont(bytes, options.font) : bytes)
+  return await conformPptx(options.font ? await embedFont(bytes, options.font) : bytes, layouts.map(layout => boxInches(writer, layout.title)))
 }
