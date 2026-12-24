@@ -416,21 +416,22 @@ test('a thumbnail of the outline draws a Mermaid diagram as the preview does, an
   expect(shared).toEqual([])
 })
 
-test('a sequence diagram fits its frame, and its numbers read on a light slide and on a veiled photo, under a theme of Mermaid too', async ({ page }) => {
-  const diagram = (init = '') => `::Mermaid\n\`\`\`mermaid\n${init}sequenceDiagram\n  autonumber\n  actor Un\n  Un->>Deux: Demande\n  Deux-->>Un: Réponse\n\`\`\`\n::`
+test('a sequence diagram fits its frame, and its texts read on a light slide and on a veiled photo, under a theme of Mermaid too', async ({ page }) => {
+  const diagram = (init = '', theme = '', group = '') => `::Mermaid${theme}\n\`\`\`mermaid\n${init}sequenceDiagram\n  title Demandes\n  autonumber\n  actor Un\n${group}  loop Chaque jour\n    Un->>Deux: Demande\n  end\n  Deux-->>Un: Réponse\n\`\`\`\n::`
   const veiled = `:layout{media="behind" src="${PNG_SOURCE}" veil="60%"}`
   await openSandbox(page, { deck: [
     `---\ntitle: Séquence\n---\n\n## Fond clair\n\n${diagram()}`,
     `## Photo sous voile\n\n${veiled}\n\n${diagram()}`,
     `## Thème sombre, fond clair\n\n${diagram('%%{init: {"theme":"dark"}}%%\n')}`,
     `## Thème clair, photo sous voile\n\n${veiled}\n\n${diagram('%%{init: {"theme":"forest"}}%%\n')}`,
+    `## Thème clair en attribut, photo sous voile\n\n${veiled}\n\n${diagram('', '{theme="forest"}', '  box transparent Groupe\n  participant Trois@{ "type": "entity" }\n  participant Quatre@{ "type": "database" }\n  end\n')}`,
   ].join('\n\n---\n\n') })
   const drawings = page.locator('.reveal.ready .mermaid-container > svg')
-  await expect(drawings).toHaveCount(4)
+  await expect(drawings).toHaveCount(5)
 
   const measures = await drawings.evaluateAll(svgs => (svgs as SVGSVGElement[]).map((svg) => {
-    const luminance = (element: Element) => {
-      const [r, g, b] = getComputedStyle(element).fill.match(/[\d.]+/g)!.map((value) => {
+    const luminance = (element: Element, paint: 'fill' | 'stroke' = 'fill') => {
+      const [r, g, b] = getComputedStyle(element)[paint].match(/[\d.]+/g)!.map((value) => {
         const channel = Number(value) / 255
         return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
       }) as [number, number, number]
@@ -441,15 +442,51 @@ test('a sequence diagram fits its frame, and its numbers read on a light slide a
     const { y, height } = svg.viewBox.baseVal
     const head = svg.querySelector<SVGGraphicsElement>('.actor-man circle')!.getBBox()
     const badges = [...svg.querySelectorAll('line[marker-start*="sequencenumber"]')].map(line => Number(line.getAttribute('y1')))
-    return { above: head.y - y, below: y + height - Math.max(...badges), lightBadge: badge > number, contrast: (Math.max(badge, number) + 0.05) / (Math.min(badge, number) + 0.05) }
+    const texts = [...svg.querySelectorAll('.messageText, .loopText > tspan, .actor-man tspan, [data-type="database"] tspan, text.text tspan, :scope > text:not([class])')].map(text => luminance(text))
+    const lines = [...svg.querySelectorAll('.actor-line, .loopLine, .actor-man line, rect.rect')].map(line => luminance(line, 'stroke'))
+    return { lines: new Set(lines).size, darkest: Math.min(...texts, ...lines), lightestText: Math.max(...texts), above: head.y - y, below: y + height - Math.max(...badges), lightBadge: badge > number, contrast: (Math.max(badge, number) + 0.05) / (Math.min(badge, number) + 0.05) }
   }))
-  expect(measures.map(({ lightBadge }) => lightBadge)).toEqual([false, true, false, true])
-  for (const { above, below, contrast } of measures) {
+  expect(measures.map(({ lightBadge }) => lightBadge)).toEqual([false, true, false, true, true])
+  for (const { above, below, contrast, lightBadge, lines, darkest, lightestText } of measures) {
     // The stroke of the head, and the radius of a badge.
     expect(above).toBeGreaterThan(2)
     expect(below).toBeGreaterThan(12.5)
     expect(contrast).toBeGreaterThan(4.5)
+    if (lightBadge) {
+      expect(darkest).toBeGreaterThan(0.5)
+      expect(lines).toBe(1)
+    }
+    else {
+      expect(lightestText).toBeLessThan(0.1)
+    }
   }
+})
+
+test('the enlarged view of a diagram reads on its white background, from a veiled photo and under a theme of Mermaid too, in the typography of the deck', async ({ page }) => {
+  const diagrams = ['sequenceDiagram\n  Un->>Deux: Demande...', 'flowchart LR\n  A -->|Demande...| B']
+  const slides = ['', '{theme="forest"}'].flatMap(theme => diagrams.map(diagram =>
+    `## Photo sous voile\n\n:layout{media="behind" src="${PNG_SOURCE}" veil="60%"}\n\n::Mermaid${theme}\n\`\`\`mermaid\n${diagram}\n\`\`\`\n::`)).join('\n\n---\n\n')
+  await openSandbox(page, { deck: slides })
+  await expect(page.locator('.reveal.ready .mermaid-container > svg')).toHaveCount(4)
+  const enlarged = page.locator('.mermaid-fullscreen-space')
+  for (const slide of [0, 1, 2, 3]) {
+    await page.locator('.reveal.ready .expand-button').nth(slide).dispatchEvent('click')
+    await expect(enlarged.locator('svg')).toHaveCount(1)
+    await expect(enlarged).toContainText('Demande…')
+    await expect(enlarged).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    const lightest = await enlarged.locator('.messageText, .messageLine0, .flowchart-link').evaluateAll(parts => Math.max(...parts.map((part) => {
+      const { fill, stroke } = getComputedStyle(part)
+      const channels = (part.matches('text') ? fill : stroke).match(/[\d.]+/g)!
+      return Math.max(...channels.slice(0, 3).map(Number))
+    })))
+    expect(lightest).toBeLessThan(120)
+    await page.keyboard.press('Escape')
+    await expect(enlarged).toHaveCount(0)
+  }
+
+  await openSandbox(page, { deck: `---\nlang: en\n---\n\n${slides}` })
+  await page.locator('.reveal.ready .expand-button').first().dispatchEvent('click')
+  await expect(enlarged).toContainText('Demande...')
 })
 
 test('a browser that blocks the data of the site leaves the deck writable, and the page says that it keeps nothing', async ({ baseURL }, testInfo) => {
@@ -1349,9 +1386,9 @@ test('the images of the person show in the presentation, in the print view and i
   await openSandbox(page, { path: PRESENTER, deck: fixture('images-du-bac-a-sable').replaceAll('/images/placeholder-dark.svg', SVG_SOURCE).replaceAll('/images/placeholder.svg', PNG_SOURCE) })
   const { name, bytes } = await downloadBy(page, await command(page, 'Exporter en PowerPoint'))
   expect(name).toBe('images-du-bac-a-sable.pptx')
-  // The zip names its entries in clear: an image of the deck by slide, six in all, the logo, the portrait and the shot of a frame apart.
+  // The zip names its entries in clear: an image of the deck by slide, six in all, and the three of the bloc marque, Marianne, the motto and the logo; the portrait and the shot of a frame stay apart.
   const entries = new Set(Buffer.from(bytes).toString('latin1').match(/ppt\/media\/image-\d+-\d+\.png/g))
-  expect(entries.size).toBe(6)
+  expect(entries.size).toBe(9)
 
   await (await command(page, 'Imprimer ou exporter en PDF')).click()
   await page.waitForURL(url => url.searchParams.has('print-pdf'))

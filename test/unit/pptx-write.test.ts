@@ -102,6 +102,11 @@ function offsetXOf(xml: string, text: string): number {
   return Number(xml.split('<p:sp>').find(part => part.includes(text))?.match(/<a:off x="(\d+)"/)?.[1]) / 914400 / (13.333 / 1200)
 }
 
+/** The width, in slide pixels of a 1200 pixel wide deck, of the box whose text starts with `text`. */
+function boxWidthOf(xml: string, text: string): number {
+  return Math.round(Number(xml.split('<p:sp>').find(part => part.includes(`<a:t>${text}`))?.match(/<a:ext cx="(\d+)"/)?.[1]) / 914400 / (13.333 / 1200))
+}
+
 /** The size of the text that starts with `text`, in slide pixels of a 1200 pixel wide deck. */
 function sizeOf(xml: string, text: string): number {
   return Number(xml.split('<a:r>').find(run => run.includes(`<a:t>${text}`))?.match(/ sz="(\d+)"/)?.[1]) / 100 / 72 / (13.333 / 1200)
@@ -337,6 +342,88 @@ describe('writePptx', () => {
     expect(offsetXOf(layouts.find(xml => xml.includes('média à gauche'))!, 'type="title"')).toBeCloseTo(664, 0)
     const measured = await box({ ...STYLE, slides: [{ media: { x: 0, y: 40, w: 480, h: 720 } }] })
     expect(measured.photo).toEqual([0, 40, 480, 720])
+  })
+
+  it('writes the subtitle of a slide where the host measured it, and its pinned link, in their sizes and their colors', async () => {
+    const raw = '---\ntitle: Textes\n---\n\n### Un titre\n\n:subtitle{text="Un sous-titre"}\n:quicklink{text="Pressé ? Le bilan" href="https://example.test/bilan"}\n\nUn paragraphe.\n'
+    const measured = {
+      title: { x: 64, y: 28, w: 1072, h: 44 },
+      subtitle: { box: { x: 64, y: 80, w: 1072, h: 24 }, color: '666666', italic: true },
+      body: { x: 64, y: 300, w: 1072, h: 40 },
+      quicklink: { text: '3A3A3A', link: '000091', halo: true },
+      sizes: { body: 24, subtitle: 18, quicklink: 20 },
+    }
+    const { zip } = await write(raw, { ...STYLE, slides: [measured] })
+    const xml = await zip.file(slidePaths(zip, 'slides', 'slide')[0]!)!.async('string')
+    const runOf = (text: string) => xml.split('<a:r>').find(run => run.includes(`<a:t>${text}`))
+    expect(['Un sous-titre', 'Un paragraphe'].map(text => Math.round(offsetOf(xml, text)!))).toEqual([80, 300])
+    expect(['Un sous-titre', 'Un paragraphe', 'Pressé ?', 'Le bilan\u00A0→'].map(text => Math.round(sizeOf(xml, text)))).toEqual([18, 24, 20, 20])
+    expect(runOf('Un sous-titre')).toMatch(/ i="1"[\s\S]*val="666666"/)
+    expect(runOf('Pressé ?')).toContain('val="3A3A3A"')
+    expect(runOf('Pressé ?')).not.toContain('hlinkClick')
+    expect(runOf('Pressé ?')).toContain('<a:glow')
+    // The title, at the bottom of its box, ends above the subtitle.
+    const [, y, height] = xml.match(/type="title"[\s\S]*?<a:off x="\d+" y="(\d+)"\/><a:ext cx="\d+" cy="(\d+)"/)!.map(Number)
+    expect((y! + height!) / 914400 / (13.333 / 1200)).toBeCloseTo(72, 0)
+    expect(runOf('Le bilan\u00A0→')).toMatch(/val="000091"[\s\S]*hlinkClick/)
+    // The link stands in the column of the text, its last line on that of the slide number.
+    const link = xml.split('<p:sp>').find(shape => shape.includes('<a:t>Pressé ?'))!
+    expect(link).toContain('anchor="b"')
+    const [x, top] = link.match(/<a:off x="(\d+)" y="(\d+)"/)!.slice(1).map(value => Math.round(Number(value) / 914400 / (13.333 / 1200)))
+    expect([x, top]).toEqual([64, 744])
+    // Without a measure, the subtitle opens the body.
+    const estimated = await write(raw, STYLE)
+    const body = await estimated.zip.file(slidePaths(estimated.zip, 'slides', 'slide')[0]!)!.async('string')
+    expect(body).toMatch(/type="body"[\s\S]*Un sous-titre[\s\S]*Un paragraphe/)
+  })
+
+  it('gives the pretitle and the subtitle of a title slide the width of the title column, wider than their measured text', async () => {
+    const raw = '---\ntitle: Couverture\n---\n\n# Un titre\n\n:pretitle{text="Un surtitre"}\n:subtitle{text="Un sous-titre"}\n'
+    const measured = { title: { x: 64, y: 300, w: 500, h: 80 }, pretitle: { x: 64, y: 260, w: 120, h: 24 }, subtitle: { box: { x: 64, y: 400, w: 500, h: 30 } } }
+    const { zip } = await write(raw, { ...STYLE, slides: [measured] })
+    const xml = await zip.file(slidePaths(zip, 'slides', 'slide')[0]!)!.async('string')
+    const widths = ['Un surtitre', 'Un titre', 'Un sous-titre'].map(text => boxWidthOf(xml, text))
+    expect(widths).toEqual([1072, 1072, 1072])
+  })
+
+  it('writes an image of the body under a title that the bloc marque pushes down', async () => {
+    const raw = '---\ntitle: Image\n---\n\n### Un titre\n\n![Une image](/images/photo.png)\n'
+    const { zip } = await write(raw, { ...STYLE, slides: [{ title: { x: 64, y: 180, w: 1072, h: 60 } }] })
+    const [, y] = photoOf(await zip.file(slidePaths(zip, 'slides', 'slide')[0]!)!.async('string'))
+    expect(y).toBeGreaterThanOrEqual(240)
+    // A title that ends under the box of the body, above a media at the bottom, leaves the image a height.
+    const crowded = await write(raw.replace('![', ':layout{media="bottom" size="3/4" src="/images/bas.png"}\n\n!['), { ...STYLE, slides: [{ title: { x: 64, y: 160, w: 1072, h: 160 } }] })
+    const xml = await crowded.zip.file(slidePaths(crowded.zip, 'slides', 'slide')[0]!)!.async('string')
+    const images = xml.split('<p:pic>').slice(1).map(image => photoOf(`<p:pic>${image}`))
+    expect(images).toHaveLength(2)
+    expect(images.find(([,, width]) => width! < 1200)).toEqual([expect.any(Number), 320, expect.any(Number), 80])
+  })
+
+  it('writes the bloc marque where the page shows it: its images, its title in capitals, the logo of the operator and its plate', async () => {
+    // A deck may write its language in a form that names no locale.
+    const raw = '---\ntitle: Marque\nlang: fr_FR\nbrand:\n  ministry: [Ministère, de l\'Intérieur]\n  operator: /images/operateur.png\n  operatorAlt: Agence\n---\n\n# Un titre\n\n---\n\n### Un contenu\n\nUn paragraphe.\n'
+    const emblem = 'data:image/svg+xml,marianne'
+    const brand = {
+      title: { box: { x: 64, y: 50, w: 160, h: 36 }, color: '161616', lineHeight: 18 },
+      images: [{ src: emblem, alt: 'Marianne', box: { x: 64, y: 28, w: 44, h: 33 } }],
+      operator: { x: 260, y: 28, w: 80, h: 60 },
+      plate: { box: { x: 48, y: 16, w: 310, h: 90 }, color: 'FFFFFF' },
+    }
+    const { zip, loaded } = await write(raw, { ...STYLE, slides: [{ brand, sizes: { brand: 17 } }, {}] })
+    const [cover, content] = await Promise.all(slidePaths(zip, 'slides', 'slide').map(path => zip.file(path)!.async('string'))) as [string, string]
+    expect(loaded).toEqual(expect.arrayContaining([emblem, 'https://studio.example/images/operateur.png']))
+    expect(xmlText(cover)).toMatch(/MINISTÈRE\s+DE L'INTÉRIEUR/)
+    expect(sizeOf(cover, 'MINISTÈRE')).toBeCloseTo(17, 0)
+    expect(offsetOf(cover, 'MINISTÈRE')).toBeCloseTo(50, 0)
+    const images = cover.split('<p:pic>').slice(1).map(image => photoOf(`<p:pic>${image}`))
+    expect(images).toEqual([[64, 28, 44, 33], [260, 28, 80, 60]])
+    expect(cover).toContain('<a:lnSpc><a:spcPts val="1440"/>')
+    expect(boxWidthOf(cover, 'MINISTÈRE')).toBe(168)
+    // The plate, written before the images, lies under them.
+    const plate = cover.slice(0, cover.indexOf('<p:pic>')).split('<p:sp>').find(shape => shape.includes('val="FFFFFF"'))!
+    expect(plate.match(/<a:off x="(\d+)" y="(\d+)"/)!.slice(1).map(value => Math.round(Number(value) / 914400 / (13.333 / 1200)))).toEqual([48, 16])
+    expect([...cover.matchAll(/descr="([^"]*)"/g)].map(match => match[1])).toEqual(['Marianne', 'Agence'])
+    expect(xmlText(content)).not.toContain('MINISTÈRE')
   })
 
   it('writes the paragraphs of a title slide in the size the host measured, and its list in the size of the body, right under them', async () => {

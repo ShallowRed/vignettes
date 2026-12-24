@@ -1,9 +1,11 @@
 import type { Slide } from '@vignettes/core/deck'
+import type { SlideBrand } from '@vignettes/core/render'
 import type { Block, Frame, Paragraph, ParagraphKind, Run, SlidePlan } from './blocks.ts'
 import type { PptxFont } from './font.ts'
 import type { Box, LayoutPlan } from './layout.ts'
-import type { PptxMaster, PptxSlideStyle, PptxStyle } from './theme.ts'
-import { deckMessages } from '@vignettes/core/render'
+import type { PptxMaster, PptxSlideBrand, PptxSlideStyle, PptxStyle } from './theme.ts'
+import { deckBrand, deckMessages } from '@vignettes/core/render'
+import { deckThemeName } from '@vignettes/core/theme'
 import PptxGenJS from 'pptxgenjs'
 import { cleanText, readSlide, runsText, shownSlides } from './blocks.ts'
 import { conformPptx } from './conform.ts'
@@ -50,6 +52,8 @@ interface Writer {
   point: (px: number) => number
   /** The images of the deck by their address as written: the resolved address, and the image when the host loaded it. */
   images: Map<string, { url?: string, image?: PptxImage }>
+  /** The bloc marque of the deck, its title in capitals as the DSFR writes it. */
+  brand?: SlideBrand
 }
 
 function boxInches(writer: Writer, box: Box): { x: number, y: number, w: number, h: number } {
@@ -114,6 +118,11 @@ function paragraphProps(paragraphs: readonly Paragraph[], writer: Writer, color:
   })
 }
 
+/** The box of the slide number, at the bottom right. */
+function slideNumberBox({ width, height, padding }: PptxMaster): Box {
+  return { x: width - padding.x - width * 0.04, y: height * 0.93, w: width * 0.04, h: height * 0.05 }
+}
+
 function defineLayout(writer: Writer, layout: LayoutPlan): void {
   const { master } = writer
   const role = master.roles[layout.role]
@@ -122,7 +131,7 @@ function defineLayout(writer: Writer, layout: LayoutPlan): void {
     title: layout.name,
     background: image ? { data: image.data } : { color: role.background },
     ...(master.slideNumber
-      ? { slideNumber: { ...boxInches(writer, { x: master.width - master.padding.x - master.width * 0.06, y: master.height * 0.93, w: master.width * 0.06, h: master.height * 0.05 }), fontFace: master.font, fontSize: writer.point(master.sizes.small), color: role.text, align: 'right' } }
+      ? { slideNumber: { ...boxInches(writer, slideNumberBox(master)), fontFace: master.font, fontSize: writer.point(master.sizes.small), color: role.text, align: 'right' } }
       : {}),
     objects: [
       { placeholder: { options: { name: 'title', type: 'title', ...boxInches(writer, layout.title), fontFace: master.font, fontSize: writer.point(role.titleSize), bold: role.titleBold, color: role.title, align: 'left', valign: 'bottom', margin: 0 }, text: '' } },
@@ -214,6 +223,34 @@ function writeBlocks(writer: Writer, slide: PptxGenJS.Slide, blocks: readonly Bl
   })
 }
 
+/** The bloc marque where the slide shows it: its plate, its images, its title and the logo of the operator. */
+function writeBrand(writer: Writer, slide: PptxGenJS.Slide, shown: PptxSlideBrand): void {
+  const { master, brand } = writer
+  if (!brand)
+    return
+  if (shown.plate)
+    slide.addShape('rect', { ...boxInches(writer, shown.plate.box), fill: { color: shown.plate.color }, line: { type: 'none' } })
+  for (const { src, alt, box } of shown.images) {
+    if (writer.images.get(src)?.image)
+      writeImage(writer, slide, box, src, alt)
+  }
+  // The box is a little wider than the measured title, whose lines another renderer may set a few pixels longer.
+  const box = { ...shown.title.box, w: shown.title.box.w * 1.05 }
+  const lines = brand.lines.map((text, index) => ({ text, options: { breakLine: index < brand.lines.length - 1 } }))
+  slide.addText(lines, { ...boxInches(writer, box), fontFace: master.font, fontSize: writer.point(master.sizes.brand), bold: true, color: shown.title.color ?? master.text, ...(shown.title.lineHeight ? { lineSpacing: writer.point(shown.title.lineHeight) } : {}), valign: 'top', margin: 0 })
+  if (brand.operator && shown.operator)
+    writeImage(writer, slide, shown.operator, brand.operator.src, brand.operator.alt)
+}
+
+/** The link pinned at the bottom, after the question that introduces it, with the arrow the page writes. */
+function writeQuicklink(writer: Writer, slide: PptxGenJS.Slide, quicklink: NonNullable<SlidePlan['quicklink']>, box: Box, look: { text: string, link: string, halo?: boolean }): void {
+  const runs: PptxGenJS.TextProps[] = [
+    ...(quicklink.prefix ? [{ text: `${quicklink.prefix} `, options: { color: look.text } }] : []),
+    { text: `${quicklink.label}\u00A0→`, options: { color: look.link, ...(quicklink.href ? { hyperlink: { url: quicklink.href } } : {}) } },
+  ]
+  slide.addText(runs, { ...boxInches(writer, box), fontFace: writer.master.font, fontSize: writer.point(writer.master.sizes.quicklink), valign: 'bottom', margin: 0, ...(look.halo ? { glow: { size: 4, color: writer.master.veil, opacity: 0.6 } } : {}) })
+}
+
 function writeSlide(writer: Writer, plan: SlidePlan, layout: LayoutPlan, boxes: PptxSlideStyle | undefined, sectionTitle?: string): void {
   const { master } = writer
   const slide = writer.pptx.addSlide({ masterName: layout.name, ...(sectionTitle ? { sectionTitle } : {}) })
@@ -240,8 +277,13 @@ function writeSlide(writer: Writer, plan: SlidePlan, layout: LayoutPlan, boxes: 
   }
   if (plan.pretitle.length) {
     // The title sits at the bottom of its box, so the top of the box holds the pretitle.
-    const box = boxes?.pretitle ?? { x: layout.title.x, y: layout.title.y, w: layout.title.w, h: master.sizes.pretitle * 1.6 }
+    const box = boxes?.pretitle ? atLeastAsWide(boxes.pretitle, layout.title) : { x: layout.title.x, y: layout.title.y, w: layout.title.w, h: master.sizes.pretitle * 1.6 }
     slide.addText(textProps(plan.pretitle, writer), { ...boxInches(writer, box), fontFace: master.font, fontSize: writer.point(master.sizes.pretitle), color: veiled ? color : master.pretitle, margin: 0 })
+  }
+
+  if (plan.subtitle.length && boxes?.subtitle) {
+    const { box, color: own, italic } = boxes.subtitle
+    slide.addText(textProps(plan.subtitle, writer), { ...boxInches(writer, atLeastAsWide(box, layout.title)), fontFace: master.font, fontSize: writer.point(master.sizes.subtitle), color: own ?? color, italic, valign: 'middle', margin: 0 })
   }
 
   if (plan.media && layout.media) {
@@ -253,15 +295,50 @@ function writeSlide(writer: Writer, plan: SlidePlan, layout: LayoutPlan, boxes: 
 
   // A body the host measured keeps its place on the rendered slide, in text boxes; the body placeholder holds an estimated one.
   // An image or a frame takes the height left in the body box: its body keeps the box of the layout.
-  const body = plan.body.some(sharesHeight) ? undefined : boxes?.body
-  writeBlocks(writer, slide, plan.body, body ?? layout.body, color, master.sizes.body, !body && plan.body[0]?.kind === 'text')
+  const blocks = boxes?.subtitle ? plan.body : withSubtitle(plan)
+  const body = (blocks.some(sharesHeight) ? undefined : boxes?.body) ?? below(layout.body, boxes?.subtitle?.box ?? boxes?.title, master)
+  writeBlocks(writer, slide, blocks, body, color, master.sizes.body, body === layout.body && blocks[0]?.kind === 'text')
 
   if (plan.quicklink) {
-    const box = { x: layout.body.x, y: master.height * 0.93, w: layout.body.w * 0.8, h: master.height * 0.05 }
-    slide.addText([{ text: plan.quicklink.text, options: plan.quicklink.href ? { hyperlink: { url: plan.quicklink.href }, color: veiled ? color : master.accent } : {} }], { ...boxInches(writer, box), fontFace: master.font, fontSize: writer.point(master.sizes.small), color, margin: 0 })
+    // In the column of the text, up to the slide number; its lines go up from the line of that number.
+    const { x, w } = layout.title
+    const right = Math.min(x + w + master.padding.x, slideNumberBox(master).x)
+    const box = { ...slideNumberBox(master), x, w: right - x }
+    writeQuicklink(writer, slide, plan.quicklink, box, { text: boxes?.quicklink?.text ?? color, link: boxes?.quicklink?.link ?? (veiled ? color : master.accent), halo: boxes?.quicklink?.halo })
   }
+  if (boxes?.brand)
+    writeBrand(writer, slide, boxes.brand)
   if (plan.notes)
     slide.addNotes(plan.notes)
+}
+
+/**
+ * The part of a box under another one: under the bloc marque, the title of a
+ * slide reaches into the box of the body. It keeps a tenth of the slide, past
+ * the bottom of the box when the title leaves less.
+ */
+function below(box: Box, above: Box | undefined, { height }: PptxMaster): Box {
+  const y = above ? above.y + above.h : 0
+  return y > box.y ? { ...box, y, h: Math.max(height * 0.1, box.y + box.h - y) } : box
+}
+
+/**
+ * A measured box as wide as the column of the text: on a title or a section
+ * slide, a heading is as wide as its text, and another renderer would wrap it.
+ */
+function atLeastAsWide(box: Box, column: Box): Box {
+  return { ...box, w: Math.max(box.w, column.w) }
+}
+
+/** The body opened by the subtitle, whose place the host did not measure. */
+function withSubtitle(plan: SlidePlan): Block[] {
+  if (!plan.subtitle.length)
+    return plan.body
+  const subtitle: Paragraph = { kind: 'subtitle', runs: plan.subtitle }
+  const [first, ...others] = plan.body
+  return first?.kind === 'text'
+    ? [{ ...first, paragraphs: [subtitle, ...first.paragraphs] }, ...others]
+    : [{ kind: 'text', paragraphs: [subtitle] }, ...plan.body]
 }
 
 /** Whether a block takes a share of the height left in its box: an image or a frame, in the body or in a column. */
@@ -275,10 +352,11 @@ function sharesHeight(block: Block): boolean {
  */
 function measuredLayout(layout: LayoutPlan, boxes: PptxSlideStyle | undefined): LayoutPlan {
   const title = boxes?.title
+  const bottom = title ? title.y + title.h : 0
+  const top = title ? Math.max(0, Math.min(title.y, bottom - layout.title.h)) : 0
   return {
     ...layout,
-    // A title of the title or of a section slide is as wide as its text: the box keeps the width of the layout.
-    ...(title ? { title: { x: title.x, w: Math.max(title.w, layout.title.w), h: Math.max(title.h, layout.title.h), y: Math.max(0, title.y + title.h - Math.max(title.h, layout.title.h)) } } : {}),
+    ...(title ? { title: atLeastAsWide({ ...title, y: top, h: bottom - top }, layout.title) } : {}),
     ...(boxes?.media && layout.media ? { media: boxes.media } : {}),
   }
 }
@@ -324,12 +402,14 @@ export async function writePptx(deck: PptxDeck, options: WritePptxOptions): Prom
 
   const pptx = new PptxGenJS()
   const scale = SLIDE_INCHES / master.width
+  const brand = deckBrand({ ...meta, theme: deckThemeName(meta) })
   const writer: Writer = {
     pptx,
     master,
     inch: px => px * scale,
     point: px => Math.round(px * scale * 72 * 10) / 10,
     images: new Map(),
+    brand: brand && { ...brand, lines: brand.lines.map(line => cleanText(line).toUpperCase()) },
   }
   pptx.defineLayout({ name: 'DECK', width: SLIDE_INCHES, height: master.height * scale })
   pptx.layout = 'DECK'
@@ -339,7 +419,9 @@ export async function writePptx(deck: PptxDeck, options: WritePptxOptions): Prom
     pptx.title = title
 
   const roleImages = Object.values(master.roles).flatMap(role => role.backgroundImage ? [role.backgroundImage] : [])
-  for (const src of new Set([...roleImages, ...plans.flatMap(imageSources)])) {
+  const measured = options.style?.slides?.length === plans.length ? options.style.slides : undefined
+  const brandImages = (measured ?? []).flatMap(slide => slide?.brand ? [...slide.brand.images.map(image => image.src), ...(brand?.operator ? [brand.operator.src] : [])] : [])
+  for (const src of new Set([...roleImages, ...brandImages, ...plans.flatMap(imageSources)])) {
     let url: string | undefined
     try {
       url = (options.resolveImageUrl ?? options.resolveUrl)(src)
@@ -350,7 +432,6 @@ export async function writePptx(deck: PptxDeck, options: WritePptxOptions): Prom
     }
   }
 
-  const measured = options.style?.slides?.length === plans.length ? options.style.slides : undefined
   const layouts = plans.map((plan, index) => measuredLayout(layoutFor(plan.role, plan.media, master), measured?.[index]))
   const writers = plans.map((plan, index) => ({ ...writer, master: slideMaster(master, plan.role, measured?.[index]?.sizes) }))
   // A layout of the file takes the boxes and the text sizes of its first slide.
