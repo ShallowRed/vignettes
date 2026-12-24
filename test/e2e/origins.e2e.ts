@@ -123,6 +123,19 @@ test('each slide keeps in the PowerPoint file the place of its photo, the size o
   }
 })
 
+test('the PowerPoint file writes the links of a dark slide in the color the page shows', async ({ page }) => {
+  const { zip } = await exportPowerPoint(page, '/slides/liens-sur-fond-sombre')
+  const colors = await Promise.all([1, 2, 3, 4, 5].map(async (number) => {
+    const runs = (await zip.file(`ppt/slides/slide${number}.xml`)!.async('string')).split('<a:r>').filter(run => run.includes('<a:hlinkClick'))
+    return runs.map(run => run.match(/<a:srgbClr val="(\w+)"/)![1])
+  }))
+  expect(colors).toEqual([['000091', '000091'], ['FFFFFF', 'FFFFFF'], ['FFFFFF', 'FFFFFF'], ['000091', '000091'], ['FFFFFF']])
+  // The link on the image and the card stand on the light surface of the theme, though a slide under a veil comes first.
+  const card = await zip.file('ppt/slides/slide4.xml')!.async('string')
+  expect(card.match(/<\/a:prstGeom><a:solidFill><a:srgbClr val="FFFFFF"/g)).toHaveLength(2)
+  expect(card.split('<a:r>').find(run => run.includes('<a:t>Une carte'))).toMatch(/<a:srgbClr val="666666"/)
+})
+
 test('the PowerPoint file keeps the place and the size of the bloc marque and of the subtitle, and the size of the pinned link', async ({ page }) => {
   /** The top of the elements, in thousandths of the height of the first slide, and the size of their text in points of the file. */
   const shown = (selector: string) => page.locator('.reveal .slides section').first().evaluate((section, selector) => {
