@@ -37,6 +37,10 @@ export const KNOWN_THEMES_ONLY: InjectionKey<boolean>
 export const DECK_MESSAGES_KEY: InjectionKey<ComputedRef<DeckMessages>>
   = Symbol('deckMessages')
 
+/** Whether the texts of the deck follow the French typography, provided by `RevealPresentation`. */
+export const FRENCH_TYPOGRAPHY: InjectionKey<ComputedRef<boolean>>
+  = Symbol('frenchTypography')
+
 /** A component of a slide that threw while it rendered, which the slide draws without it. */
 export interface SlideRenderFailure {
   slide: Slide
