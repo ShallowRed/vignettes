@@ -2,6 +2,7 @@ import type { LifecycleRefusal } from '@vignettes/core/lifecycle-refusals'
 import type { LifecycleChange, Route } from '../api.ts'
 import type { LifecycleContext } from '../messages.ts'
 import type { FailedAnswer } from '../push-plan.ts'
+import type { OpenSpace } from '../space.ts'
 import type { CommandInput, CommandRun } from '../usage.ts'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
@@ -18,14 +19,14 @@ export type LifecycleResult
     | { slug: string, reason: LifecycleRefusal, message: string }
 
 /** The error of an answer that is neither a success nor a refusal of `LIFECYCLE_REFUSALS`. */
-function answerError(failure: FailedAnswer, detail: string, origin: string, slug: string, path: string): CliError {
+function answerError(failure: FailedAnswer, detail: string, { origin, address }: OpenSpace['call'], slug: string, path: string): CliError {
   if (failure.kind === 'status' && failure.status === 403 && failure.statusMessage === ROUTE_REFUSED)
     return new CliError('route-refused', origin, path)
   const outcome = deckOutcome('lifecycle', failure)
   if (outcome.action === 'stopped')
     return stopError(outcome, origin, detail)
   if (outcome.action === 'forbidden')
-    return new CliError('lifecycle-forbidden', origin, slug)
+    return new CliError('lifecycle-forbidden', address, slug)
   if (failure.kind !== 'status')
     return new CliError('instance-error', origin, detail)
   // A freeze outside the first space is a 409 whose message alone gives its reason.
@@ -49,7 +50,7 @@ async function changeLifecycle(input: CommandInput, route: Route<LifecycleChange
   const { failure } = answered
   const reason = failure.kind === 'status' && failure.status === 409 ? refusalReason(failure, LIFECYCLE_REFUSALS) : undefined
   if (!reason)
-    throw answerError(failure, answered.detail, call.origin, slug, route.path)
+    throw answerError(failure, answered.detail, call, slug, route.path)
   const result: LifecycleResult = { slug, reason, message: lifecycleRefusalMessage(reason, { slug, target }) }
   output.print(`${reason}  ${result.message}`)
   output.finish([result], EXIT_CODES.conflict)

@@ -6,6 +6,7 @@ import type { AheadContext, DeckContext } from '../messages.ts'
 import type { ExitCode } from '../output.ts'
 import type { DeckOutcome, PlannedAction, PushAction, PushProblemCode, RemoteCase, RemoteDraft } from '../push-plan.ts'
 import type { DeckAnswer, RemoteCall } from '../remote.ts'
+import type { OpenSpace } from '../space.ts'
 import type { Storage } from '../storage.ts'
 import type { CommandRun } from '../usage.ts'
 import type { CheckedProblem } from './check.ts'
@@ -16,13 +17,14 @@ import { MEDIA_REFUSALS } from '@vignettes/core/media'
 import manifest from '../../package.json' with { type: 'json' }
 import { CREATE_DECK, DECK_DRAFT, PROJECTS, PUBLISH_DECK, SAVE_DRAFT, UPLOAD_MEDIA } from '../api.ts'
 import { registerKnownComponents } from '../components.ts'
-import { baseOf, deckFolder, readState, STATE_FILE, writeBase, writeReplacedCopy } from '../files.ts'
+import { baseOf, deckFolder, otherKeysOf, readState, STATE_FILE, writeBase, writeReplacedCopy } from '../files.ts'
 import { localDeckSlug, readLocalDeck, withCheckProblems } from '../local-deck.ts'
 import { CliError, passwordMessage, pushActionMessage, pushProblemMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
 import { ACTION_EXIT_CODES, archiveBase, canCreateDeckIn, classifyRemote, deckOutcome, digestOutcome, isDraftSeen, isPublishedAhead, outcomeExit, planDeck, plannedWrites, planWarnings, refusalReason, requestBudget, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
 import { callDeckRoute, IMAGE_TIMEOUT_MS } from '../remote.ts'
 import { checkSlugs } from '../slugs.ts'
+import { spaceKey } from '../space-key.ts'
 import { openSpace } from '../space.ts'
 import { checked, problemLine } from './check.ts'
 
@@ -159,7 +161,7 @@ export const push: CommandRun = async (input) => {
       warnings: [],
     }))
     for (const result of results)
-      result.message = pushActionMessage(result.action, { slug: result.slug, url: '', origin: '', cli: manifest.version })
+      result.message = pushActionMessage(result.action, { slug: result.slug, url: '', origin: '', address: '', cli: manifest.version })
     output.print(report(results, dryRun))
     return output.finish(results, EXIT_CODES.deckError)
   }
@@ -167,7 +169,7 @@ export const push: CommandRun = async (input) => {
   if (budget > TOKEN_REQUEST_LIMIT)
     throw new CliError('too-many-requests-planned', String(budget), String(TOKEN_REQUEST_LIMIT))
 
-  const { call, key, role, scope, storage } = await openSpace(input)
+  const { call, key, spaceOptions, placeOf, role, scope, storage } = await openSpace(input)
   if (scope === 'read' && !dryRun)
     throw new CliError('read-scope', call.origin)
   const privileged = role === 'editor'
@@ -178,7 +180,7 @@ export const push: CommandRun = async (input) => {
   let exit: ExitCode = EXIT_CODES.success
   let stopped = false
   for (const deck of decks) {
-    const context: DeckContext = { slug: deck.slug, url: `${call.address}/edit/${deck.slug}`, origin: call.origin, cli: manifest.version }
+    const context: DeckContext = { slug: deck.slug, url: `${call.address}/edit/${deck.slug}`, origin: call.origin, address: call.address, cli: manifest.version }
     if (stopped) {
       results.push({ file: deck.file, slug: deck.slug, action: 'skipped', url: context.url, message: pushActionMessage('skipped', context), problems: [], warnings: [] })
       continue
@@ -186,6 +188,8 @@ export const push: CommandRun = async (input) => {
     const pushed = await pushDeck(deck, {
       call,
       key,
+      spaceOptions,
+      placeOf,
       context,
       dryRun,
       force,
@@ -207,6 +211,8 @@ interface DeckRun {
   call: RemoteCall
   /** The key of the space in the files of this machine, from `openSpace`. */
   key: string
+  spaceOptions: OpenSpace['spaceOptions']
+  placeOf: OpenSpace['placeOf']
   context: DeckContext
   dryRun: boolean
   force: boolean
@@ -292,7 +298,7 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
       fromDefault = folder !== null
     }
     if (!run.privileged && !folder)
-      return refusedHere(new CliError('folder-required', slug))
+      return refusedHere(new CliError('folder-required', context.address, slug))
     if (folder) {
       // A failure of the list stops this deck as a failure of its own route, and keeps the results of the decks before it.
       const listed = await run.projects()
@@ -300,13 +306,14 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
         return failure(deckOutcome('projects', listed.failure), listed.detail)
       const found = listed.answer.find(project => project.slug === folder)
       if (!found || !canCreateDeckIn(found, run.privileged)) {
-        const error = new CliError('folder-refused', context.origin, folder, ...(fromDefault ? ['default'] : []))
+        const error = new CliError('folder-refused', context.address, folder, ...(fromDefault ? ['default'] : []))
         return done('forbidden', { error: { code: error.code, message: error.message } })
       }
     }
   }
 
-  fileRecord = { file: deck.file, folder: deck.home, recorded: base !== undefined, archive: local.archive }
+  const others = deck.state ? otherKeysOf(deck.state, key, slug) : local.origin?.slug === slug ? [spaceKey(local.origin.instance, local.origin.space)] : []
+  fileRecord = { file: deck.file, folder: deck.home, recorded: base !== undefined, archive: local.archive, ...(!base && others[0] && { elsewhere: { ...run.placeOf(others[0]), options: run.spaceOptions } }) }
   if (run.dryRun) {
     const writes = plannedWrites(slug, remote, action, local.images.map(image => image.name)).map(writeText)
     return done(action, { writes, files: local.images.map(({ path, name }) => ({ path, name })) })

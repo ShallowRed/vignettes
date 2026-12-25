@@ -73,11 +73,11 @@ export const set: CommandRun = async (input) => {
   const dryRun = Boolean(options['dry-run'])
 
   const { call, role, scope } = await openSpace(input)
-  const { origin } = call
+  const { origin, address } = call
   if (scope === 'read')
     throw new CliError('set-read-scope', origin)
   if (role !== 'editor')
-    throw new CliError('token-forbidden', origin)
+    throw new CliError('token-forbidden', address)
 
   const results: SetResult[] = []
   let exit: ExitCode = EXIT_CODES.success
@@ -86,7 +86,7 @@ export const set: CommandRun = async (input) => {
   let familyHead: { slug: string, folder: string | null } | undefined
   for (const slug of operands) {
     const end = (action: SetAction, over: { settings?: DeckSettings, refusal?: string, message?: string, error?: CliError } = {}, code: ExitCode = ACTION_EXIT[action]) => {
-      const { settings, refusal, error, message = setActionMessage(action, { slug, settings, cleared, refusal }) } = over
+      const { settings, refusal, error, message = setActionMessage(action, { slug, address, settings, cleared, refusal }) } = over
       results.push({ slug, action, ...settings, message, ...(error && { error: { code: error.code, message: error.message } }) })
       if (exit === EXIT_CODES.success)
         exit = code

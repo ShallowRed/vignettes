@@ -1,6 +1,6 @@
 import type { CommentMessageAnswer, CommentThreadAnswer } from '../api.ts'
 import type { FailedAnswer } from '../push-plan.ts'
-import type { RemoteCall } from '../remote.ts'
+import type { OpenSpace } from '../space.ts'
 import type { CommandRun } from '../usage.ts'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { LIST_COMMENTS, REPLY_COMMENT, ROUTE_REFUSED, UPDATE_COMMENT_STATUS } from '../api.ts'
@@ -38,23 +38,23 @@ function requireBody(raw: string): string {
   return raw
 }
 
-function commentRouteError(failure: FailedAnswer, detail: string, origin: string, slug: string, path: string, threadId?: number): CliError {
+function commentRouteError(failure: FailedAnswer, detail: string, { origin, address }: OpenSpace['call'], slug: string, path: string, threadId?: number): CliError {
   if (failure.kind === 'status') {
     if (failure.status === 403 && failure.statusMessage === ROUTE_REFUSED)
       return new CliError('route-refused', origin, path)
     if (failure.status === 404) {
       if (failure.statusMessage === 'Comment thread not found' && threadId !== undefined)
-        return new CliError('comment-not-found', origin, slug, String(threadId))
+        return new CliError('comment-not-found', address, slug, String(threadId))
       if (failure.statusMessage === 'Not found')
-        return new CliError('deck-not-found', origin, slug)
+        return new CliError('deck-not-found', address, slug)
       return new CliError('route-unknown', origin, path)
     }
     if (failure.status === 403)
-      return new CliError('comment-forbidden', origin, slug, detail)
+      return new CliError('comment-forbidden', address, slug, detail)
     if (failure.status === 409 && threadId !== undefined)
-      return new CliError('comment-limit-reached', origin, slug, String(threadId))
+      return new CliError('comment-limit-reached', address, slug, String(threadId))
     if (failure.status === 400)
-      return new CliError('comment-refused', origin, detail)
+      return new CliError('comment-refused', address, detail)
   }
   const outcome = deckOutcome('read', failure)
   if (outcome.action === 'stopped')
@@ -68,11 +68,11 @@ function isUnconfirmed(failure: FailedAnswer): boolean {
 }
 
 /** Posts a reply; one the instance does not confirm may be on the thread. */
-async function postReply(call: RemoteCall, slug: string, threadId: number, body: string): Promise<CommentMessageAnswer> {
+async function postReply(call: OpenSpace['call'], slug: string, threadId: number, body: string): Promise<CommentMessageAnswer> {
   const replied = await callDeckRoute(REPLY_COMMENT, call, { slug, id: threadId, json: { body } })
   if (replied.ok)
     return replied.answer
-  const error = commentRouteError(replied.failure, replied.detail, call.origin, slug, REPLY_COMMENT.path, threadId)
+  const error = commentRouteError(replied.failure, replied.detail, call, slug, REPLY_COMMENT.path, threadId)
   throw isUnconfirmed(replied.failure) ? new CliError('comment-reply-unconfirmed', slug, String(threadId), error.message) : error
 }
 
@@ -178,7 +178,7 @@ export const comments: CommandRun = async (input) => {
     query: `status=${encodeURIComponent(status)}`,
   })
   if (!answered.ok)
-    throw commentRouteError(answered.failure, answered.detail, call.origin, slug, LIST_COMMENTS.path)
+    throw commentRouteError(answered.failure, answered.detail, call, slug, LIST_COMMENTS.path)
 
   const { currentVersionId, currentVersionNumber, threads } = answered.answer
   output.print(formatCommentsReport(slug, status, currentVersionNumber, threads))
@@ -221,7 +221,7 @@ export const resolveComment: CommandRun = async (input) => {
 
   const updated = await callDeckRoute(UPDATE_COMMENT_STATUS, call, { slug, id: threadId, json: { status } })
   if (!updated.ok) {
-    const err = commentRouteError(updated.failure, updated.detail, call.origin, slug, UPDATE_COMMENT_STATUS.path, threadId)
+    const err = commentRouteError(updated.failure, updated.detail, call, slug, UPDATE_COMMENT_STATUS.path, threadId)
     if (reply) {
       const unconfirmed = isUnconfirmed(updated.failure)
       const partialMessage = `Reply #${reply.id} was posted on thread #${threadId} of ${slug}, and ${unconfirmed ? 'the instance did not confirm the thread status' : 'the thread status did not change'}: ${err.message}${unconfirmed ? ' Run the command again without --reply.' : ''}`

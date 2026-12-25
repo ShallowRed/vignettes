@@ -30,7 +30,7 @@ export const defaultFolder: CommandRun = async (input) => {
 
   const folder = (await callInstance(PROJECTS, call)).find(project => project.slug === slug)
   if (!folder || !canCreateDeckIn(folder, role === 'editor'))
-    throw new CliError('folder-refused', call.origin, slug)
+    throw new CliError('folder-refused', call.address, slug)
   await storage.setDefaultFolder(key, slug)
   output.print(`The default folder of ${call.address} on this machine is ${slug}: push creates in it each deck whose folder neither --folder nor the project key names.`)
   output.finish([{ folder: slug }])
