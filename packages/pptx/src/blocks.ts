@@ -72,6 +72,8 @@ export interface SlidePlan {
   media?: PaneMedia
   /** The image of `:slide-background` or behind the text, and the share of black laid over it. */
   background?: { src: string, veil?: number }
+  /** The background image, or a photo on the right or at the bottom, lies under the slide number. */
+  numberOnImage: boolean
   /** The link pinned at the bottom: the question before it, and its label. */
   quicklink?: { prefix?: string, label: string, href?: string }
 }
@@ -478,6 +480,7 @@ export function readSlide(slide: Slide, context: ReadContext): SlidePlan {
   const body = readBlocks(childrenOf(slide.body), context, notes, role === 'title' ? 'lead' : 'text')
   const behind = behindMedia(slide)
   const backgroundSrc = behind?.src ?? (isDeckUrl(slide.backgroundImage, 'image') ? slide.backgroundImage : undefined)
+  const media = paneMedia(slide, context)
   const annotationRuns = (tree: unknown) => readRuns(childrenOf(tree).flatMap(node => tagOf(node) === 'p' ? node.children ?? [] : [node]), context)
   return {
     role,
@@ -488,8 +491,9 @@ export function readSlide(slide: Slide, context: ReadContext): SlidePlan {
     subtitle: annotationRuns(slide.subtitle),
     body,
     notes: notes.filter(Boolean).join('\n\n'),
-    media: paneMedia(slide, context),
+    media,
     background: backgroundSrc ? { src: backgroundSrc, veil: behind?.veil } : undefined,
+    numberOnImage: Boolean(backgroundSrc) || (media?.image?.fit === 'cover' && ['right', 'bottom'].includes(media.placement)),
     quicklink: pinnedLink(slide, context),
   }
 }

@@ -3,7 +3,7 @@ import type { SlideBrand } from '@vignettes/core/render'
 import type { Block, Frame, Paragraph, ParagraphKind, Run, SlidePlan } from './blocks.ts'
 import type { PptxFont } from './font.ts'
 import type { Box, LayoutPlan } from './layout.ts'
-import type { PptxMaster, PptxSlideBrand, PptxSlideStyle, PptxStyle } from './theme.ts'
+import type { PptxMaster, PptxRoleStyle, PptxSlideBrand, PptxSlideStyle, PptxStyle } from './theme.ts'
 import { deckBrand, deckMessages } from '@vignettes/core/render'
 import { deckThemeName } from '@vignettes/core/theme'
 import PptxGenJS from 'pptxgenjs'
@@ -123,6 +123,25 @@ function slideNumberBox({ width, height, padding }: PptxMaster): Box {
   return { x: width - padding.x - width * 0.04, y: height * 0.93, w: width * 0.04, h: height * 0.05 }
 }
 
+// The number of a slide also becomes that of the master in pptxgenjs, and a number without margins takes those of the master: each one names its own, in points.
+function slideNumber(writer: Writer, color: string, box = slideNumberBox(writer.master)): PptxGenJS.SlideNumberProps {
+  return { ...boxInches(writer, box), fontFace: writer.master.font, fontSize: writer.point(writer.master.sizes.small), color, align: 'right', valign: 'top', margin: [3.6, 7.2, 3.6, 7.2] }
+}
+
+/** The slide number over an image: white under a veil, or in the color of its layout on a plate of the surface of the slide. */
+function writeNumberOnImage(writer: Writer, slide: PptxGenJS.Slide, { background, text }: PptxRoleStyle, veiled: boolean): void {
+  const { master } = writer
+  if (veiled) {
+    slide.slideNumber = slideNumber(writer, master.onVeil)
+    return
+  }
+  const { x, y, w, h } = slideNumberBox(master)
+  const size = master.sizes.small
+  const plate = { x: x + w - size * 2.4, y: y + (h - size * 1.8) / 2, w: size * 2.4, h: size * 1.8 }
+  slide.addShape('rect', { ...boxInches(writer, plate), fill: { color: background }, line: { type: 'none' } })
+  slide.slideNumber = { ...slideNumber(writer, text, plate), align: 'center', valign: 'middle', margin: 0 }
+}
+
 function defineLayout(writer: Writer, layout: LayoutPlan): void {
   const { master } = writer
   const role = master.roles[layout.role]
@@ -130,9 +149,7 @@ function defineLayout(writer: Writer, layout: LayoutPlan): void {
   writer.pptx.defineSlideMaster({
     title: layout.name,
     background: image ? { data: image.data } : { color: role.background },
-    ...(master.slideNumber
-      ? { slideNumber: { ...boxInches(writer, slideNumberBox(master)), fontFace: master.font, fontSize: writer.point(master.sizes.small), color: role.text, align: 'right' } }
-      : {}),
+    ...(master.slideNumber ? { slideNumber: slideNumber(writer, role.text) } : {}),
     objects: [
       { placeholder: { options: { name: 'title', type: 'title', ...boxInches(writer, layout.title), fontFace: master.font, fontSize: writer.point(role.titleSize), bold: role.titleBold, color: role.title, align: 'left', valign: 'bottom', margin: 0 }, text: '' } },
       { placeholder: { options: { name: 'body', type: 'body', ...boxInches(writer, layout.body), fontFace: master.font, fontSize: writer.point(master.sizes.body), color: role.text, align: 'left', valign: 'top', margin: 0 }, text: '' } },
@@ -317,6 +334,8 @@ function writeSlide(writer: Writer, plan: SlidePlan, layout: LayoutPlan, boxes: 
   }
   if (boxes?.brand)
     writeBrand(writer, slide, boxes.brand)
+  if (master.slideNumber && plan.numberOnImage)
+    writeNumberOnImage(writer, slide, role, veiled)
   if (plan.notes)
     slide.addNotes(plan.notes)
 }

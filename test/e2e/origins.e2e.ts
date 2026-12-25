@@ -130,9 +130,9 @@ test('the PowerPoint file writes the links of a dark slide in the color the page
     return runs.map(run => run.match(/<a:srgbClr val="(\w+)"/)![1])
   }))
   expect(colors).toEqual([['000091', '000091'], ['FFFFFF', 'FFFFFF'], ['FFFFFF', 'FFFFFF'], ['000091', '000091'], ['FFFFFF']])
-  // The link on the image and the card stand on the light surface of the theme, though a slide under a veil comes first.
+  // The link on the image, the card and the slide number stand on the light surface of the theme, though a slide under a veil comes first.
   const card = await zip.file('ppt/slides/slide4.xml')!.async('string')
-  expect(card.match(/<\/a:prstGeom><a:solidFill><a:srgbClr val="FFFFFF"/g)).toHaveLength(2)
+  expect(card.match(/<\/a:prstGeom><a:solidFill><a:srgbClr val="FFFFFF"/g)).toHaveLength(3)
   expect(card.split('<a:r>').find(run => run.includes('<a:t>Une carte'))).toMatch(/<a:srgbClr val="666666"/)
 })
 

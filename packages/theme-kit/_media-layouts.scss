@@ -402,20 +402,21 @@
   }
 }
 
-// A photo on the right or at the bottom reaches the corner of the arrows and of
-// the slide number: white under a dark halo, they read on a light photo as on a
-// dark one. The overview shows them beside the slides.
+// An image behind the text, or a photo on the right or at the bottom, reaches the
+// corner of the arrows and of the slide number: white under a dark halo, they
+// read on a light image as on a dark one. The overview shows them beside the
+// slides.
 $corner-photo: ':is(.layout-media-right, .layout-media-bottom) > .slide-media-pane.fit-cover:not(.is-scaled)';
 $text-halo: 0 0 3px rgb(0 0 0 / 90%), 0 0 1px rgb(0 0 0 / 90%);
-$corner-photo-shown: '.reveal:not(.overview):has(.slides > section.present#{$corner-photo}, .slides > section.present > section.present#{$corner-photo})';
+$corner-image-shown: '.reveal:not(.overview):has(.slides > section.present#{$corner-photo}, .slides > section.present > section.present#{$corner-photo}, .slides > section.present.layout-media-behind, .slides > section.present > section.present.layout-media-behind)';
 
-#{$corner-photo-shown} .controls {
+#{$corner-image-shown} .controls {
   color: #ffffff;
-  filter: drop-shadow(0 0 2px rgb(0 0 0 / 80%));
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 90%)) drop-shadow(0 0 2px rgb(0 0 0 / 80%));
 }
 
-#{$corner-photo-shown} > .slide-number,
-html.reveal-print .reveal .slides .pdf-page:has(> section#{$corner-photo}) > .slide-number {
+#{$corner-image-shown} > .slide-number,
+html.reveal-print .reveal .slides .pdf-page:has(> section#{$corner-photo}, > section.layout-media-behind) > .slide-number {
   color: #ffffff;
   text-shadow: $text-halo;
 }
