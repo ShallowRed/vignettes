@@ -31,6 +31,9 @@ export function useFileDrop(options?: FileDropOptions) {
   // An image dragged from the page itself carries a file too, which the deck holds
   // already. Once this element has left the page, the browser sends no `dragend`.
   let dragged: Node | undefined
+  // What the last move decided. Before version 26.5, Safari leaves an element without
+  // naming the next one, as it leaves the window, even when the drop follows.
+  let taken = false
 
   const inZone = (event: DragEvent) => !dragged?.isConnected && Boolean(options?.zone.value?.contains(event.target as Node) && options.accepts(draggedFileTypes(event)))
 
@@ -42,7 +45,7 @@ export function useFileDrop(options?: FileDropOptions) {
     if (!draggedFileTypes(event).length)
       return
     dragging.value = true
-    over.value = inZone(event)
+    taken = over.value = inZone(event)
     // The source shows where the file lands, and takes it.
     if (event.defaultPrevented || (event.target as Element).closest?.('.cm-content:not([aria-readonly="true"])'))
       return
@@ -54,7 +57,6 @@ export function useFileDrop(options?: FileDropOptions) {
       stop()
   }
   function onDrop(event: DragEvent) {
-    const taken = over.value
     dragged = undefined
     stop()
     if (!draggedFileTypes(event).length || event.defaultPrevented)

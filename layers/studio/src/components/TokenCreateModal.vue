@@ -12,8 +12,8 @@ import { requestErrorMessage } from '../utils/request-error'
  * Create a personal access token: a name, a scope and a duration. Once created,
  * the modal shows the secret with a copy button; the server keeps its hash only.
  * The secret lives in a local ref, emptied when the modal closes, and stays out
- * of the mutation's cached result. The modal stays open until the server answers,
- * since it is the only place that shows the secret.
+ * of the mutation's cached result. The modal and its page stay from the sending to
+ * the "Done" button, since this is the only place that shows the secret.
  */
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
@@ -55,6 +55,15 @@ const { mutate: runCreate, isLoading: pending } = useMutation({
   },
 })
 
+const held = computed(() => pending.value || secret.value !== null)
+onBeforeRouteLeave(() => !held.value)
+function beforeUnload(event: BeforeUnloadEvent) {
+  if (held.value)
+    event.preventDefault()
+}
+onMounted(() => window.addEventListener('beforeunload', beforeUnload))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
+
 const blockedReason = computed(() => state.name.trim() ? undefined : t('catalog.form.missing.name'))
 
 function submit() {
@@ -66,8 +75,8 @@ function submit() {
   <UModal
     v-model:open="open"
     :title="secret ? t('account.tokens.created.title') : t('account.tokens.create')"
-    :dismissible="!secret && !pending"
-    :close="!secret && !pending"
+    :dismissible="!held"
+    :close="!held"
   >
     <template #body>
       <div

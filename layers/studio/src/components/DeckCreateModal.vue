@@ -220,7 +220,8 @@ async function openCreated(slug: string, title: string) {
 }
 
 // The images of an archive go once its deck exists; the window stays open on
-// those the instance did not store, which can be sent again.
+// those the instance did not store, which can be sent again. Once it has closed,
+// a notice that stays gives their number.
 async function sendImages(slug: string, images: ImageNotSent['image'][], title: string) {
   sending.value = true
   let failed: ImageNotSent[]
@@ -230,8 +231,19 @@ async function sendImages(slug: string, images: ImageNotSent['image'][], title: 
   finally {
     sending.value = false
   }
-  if (!failed.length || !openSinceSent())
+  if (!failed.length)
     return openCreated(slug, title)
+  if (!openSinceSent()) {
+    toast.add({
+      title: t('catalog.deckCreate.archive.notSent', { count: failed.length }, failed.length),
+      description: t('catalog.deckCreate.archive.description', { title }),
+      icon: 'i-lucide-image-off',
+      color: 'warning',
+      duration: 0,
+      actions: [{ label: t('catalog.deckCreate.archive.openDeck'), color: 'neutral', variant: 'outline', to: `/edit/${slug}` }],
+    })
+    return
+  }
   createdSlug.value = slug
   createdTitle.value = title
   notSent.value = failed

@@ -24,9 +24,11 @@ test('a new token is copied whole, and selected when the browser refuses the cop
   expect(await field.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart!, input.selectionEnd!))).toBe(token)
 })
 
-test('the window of a new token stays open until the server answers', async ({ page }) => {
+test('the window of a new token and its page stay until the token is read', async ({ page }) => {
   await signInAsOwner(page)
-  await gotoHydrated(page, `http://${SERVERS.first.host}/tokens`)
+  await gotoHydrated(page, `http://${SERVERS.first.host}/`)
+  await page.getByRole('button', { name: CLI_ACCOUNTS.owner.login }).click()
+  await page.getByRole('menuitem', { name: 'Access tokens' }).click()
   let answer = () => {}
   const held = new Promise<void>(resolve => answer = resolve)
   await page.route(url => url.pathname === '/api/tokens', async (route) => {
@@ -43,8 +45,22 @@ test('the window of a new token stays open until the server answers', async ({ p
   // A window that closes stays on the screen until its animation ends.
   await window.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)))
   await expect(window).toBeVisible()
+  await page.evaluate(() => history.back())
   answer()
-  await expect(page.getByRole('dialog', { name: 'Token created' }).getByLabel('Token', { exact: true })).not.toHaveValue('')
+  const created = page.getByRole('dialog', { name: 'Token created' })
+  await expect(created.getByLabel('Token', { exact: true })).not.toHaveValue('')
+  await page.evaluate(() => history.back())
+  await expect(page).toHaveURL(/\/tokens$/)
+  await expect(created).toBeVisible()
+
+  const asked = page.waitForEvent('dialog')
+  await page.close({ runBeforeUnload: true })
+  const question = await asked
+  expect(question.type()).toBe('beforeunload')
+  await question.dismiss()
+  await created.getByRole('button', { name: 'Done' }).click()
+  await page.evaluate(() => history.back())
+  await expect(page).toHaveURL(`http://${SERVERS.first.host}/`)
 })
 
 test('the owner of an instance without space addresses may revoke the tokens of an account', async ({ page }) => {
