@@ -13,12 +13,16 @@ const route = useRoute()
 const error = computed(() => route.query.error as string | undefined)
 
 // Carry the intended destination across the OAuth round-trip: stash it in a
-// short-lived cookie the GitHub onSuccess handler reads to redirect back.
-const redirectCookie = useCookie('auth_redirect', { maxAge: 600, sameSite: 'lax' })
+// short-lived cookie the GitHub onSuccess handler reads to redirect back. A login
+// opened without a destination drops the one of a login the person gave up; the
+// page keeps it after a failed login, which they may try again.
+const redirectCookie = useCookie<string | null>('auth_redirect', { maxAge: 600, sameSite: 'lax' })
 const redirect = computed(() => route.query.redirect ? safeRedirectPath(route.query.redirect) : undefined)
 onMounted(() => {
   if (redirect.value)
     redirectCookie.value = redirect.value
+  else if (!error.value)
+    redirectCookie.value = null
 })
 
 // On an instance that serves its decks apart, a signed-in person sent here on

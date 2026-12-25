@@ -245,6 +245,11 @@ test('the error page of an address without a known space leads a member back to 
     await gotoHydrated(page, `${SPACE}/`)
     await gotoHydrated(page, `${SPACES.studio}${address}`)
     await expect(page.getByText('404')).toBeVisible()
+    const account = page.getByRole('banner').getByRole('button', { name: CLI_ACCOUNTS.owner.login })
+    await account.click()
+    for (const [item, path] of [['Accounts', 'users'], ['Trash', 'trash']] as const)
+      await expect(page.getByRole('menuitem', { name: item }), address).toHaveAttribute('href', `/${SPACES.second}/${path}`)
+    await page.keyboard.press('Escape')
     await page.getByRole('link', { name }).click()
     await expect(page, address).toHaveURL(`${SPACE}/`)
     await expect(page.getByRole('banner').getByRole('button', { name: 'Switch space, Équipe' })).toBeVisible()
@@ -302,6 +307,19 @@ test('the address of the studio leads a visitor to the login page, which leads b
   await expect(page).toHaveURL(url => url.origin === SPACES.studio && url.pathname === '/login' && url.searchParams.get('redirect') === `/${SPACES.second}/`)
   await back.click()
   await expect(page).toHaveURL(`${SPACE}/`)
+})
+
+test('a login given up leaves no address to the next one, and a failed login keeps its own', async ({ page, context }) => {
+  homeOpened = true
+  const destination = async () => (await context.cookies(SPACES.studio)).find(({ name }) => name === 'auth_redirect')?.value
+  await gotoHydrated(page, `${SPACES.studio}/login?redirect=/${SPACES.second}/`)
+  await expect.poll(destination).toBe(encodeURIComponent(`/${SPACES.second}/`))
+  await gotoHydrated(page, `${SPACES.studio}/login?error=oauth_failed`)
+  await expect(page.getByText(/^Authentication failed/)).toBeVisible()
+  expect(await destination()).toBe(encodeURIComponent(`/${SPACES.second}/`))
+  await gotoHydrated(page, `${SPACES.studio}/`)
+  await expect(page).toHaveURL(`${SPACES.studio}/login`)
+  await expect.poll(destination).toBeUndefined()
 })
 
 test('an account without a space reads the handle to give to the owner of a space, and where to ask for one', async ({ page, context }) => {

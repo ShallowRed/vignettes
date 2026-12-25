@@ -2,7 +2,7 @@ import type { AppSession, Role, TokenScope } from '#shared/access'
 import type { H3Event } from 'h3'
 import type { RequestSpace } from './space'
 import { tokenRole } from '#shared/access'
-import { pageOwner } from '#shared/origins'
+import { isErrorPage, pageOwner } from '#shared/origins'
 import { unsealSession } from 'h3'
 import { measureActorRead } from './actor-read'
 import { serverConfig, sessionSettings } from './config'
@@ -214,7 +214,8 @@ export async function sessionEndsAt(event: H3Event): Promise<number | null> {
  * runtime role (database-first). The single source for both `/api/auth/session`
  * and the SSR seed, so the header renders the same branch on server and client.
  * With the space addresses, it names the spaces of the account and the one the
- * header shows: a page of the instance shows the last space, with its role there.
+ * header shows: a page of the instance, and the error page of an address that
+ * names no space, show the last space, with its role there.
  */
 export async function getAppSession(event: H3Event): Promise<AppSession> {
   const actor = await getActor(event)
@@ -226,7 +227,7 @@ export async function getAppSession(event: H3Event): Promise<AppSession> {
   const { id, slug, name } = event.context.requestSpace as RequestSpace
   if (slug !== null)
     return { ...identity, role: actor.role, space: { id, slug, name: name! }, spaces }
-  if (pageOwner(event.path) !== 'instance')
+  if (pageOwner(event.path) !== 'instance' && !isErrorPage(event.path))
     return { ...identity, role: actor.role, spaces }
   const last = lastSpaceOf(event, spaces)
   return { ...identity, role: last?.role ?? 'anonymous', space: last && { id: last.id, slug: last.slug, name: last.name }, spaces }

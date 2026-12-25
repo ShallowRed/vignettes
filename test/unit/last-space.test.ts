@@ -27,6 +27,7 @@ vi.stubEnv('NUXT_PUBLIC_DECKS_URL', 'http://decks.example')
 
 const { default: space } = await import('../../layers/studio/server/middleware/00.space')
 const { default: origins } = await import('../../layers/studio/server/middleware/01.origins')
+const { default: appSession } = await import('../../layers/studio/server/middleware/app-session')
 const { getAppSession } = await import('../../layers/studio/server/utils/actor')
 
 const db = useAdapter(ADAPTERS.find(adapter => adapter.name === 'pglite')!)
@@ -62,6 +63,13 @@ async function open(visitor: Visitor, path: string, { named, last, method = 'GET
   await space(event)
   await origins(event)
   return { redirect: event.redirectedTo, kept: event.setCookies?.last_space, session: await getAppSession(event) }
+}
+
+/** The session the render of a page starts from, which its header reads. */
+async function rendered(...request: Parameters<typeof open>): Promise<AppSession | undefined> {
+  await open(...request)
+  await appSession(event)
+  return event.context.appSession
 }
 
 describe('the last space of an account', () => {
@@ -108,6 +116,7 @@ describe('the address of the studio', () => {
 
   it('leads any other page asked without a space to the first one', async () => {
     expect((await open(eve, '/trash', { last: CLUB })).redirect).toBe('/atelier/trash')
+    expect((await open(eve, '/projects/divers/?q=a', { last: CLUB })).redirect).toBe('/atelier/projects/divers/?q=a')
   })
 })
 
@@ -126,6 +135,14 @@ describe('the session a page shows', () => {
     await expect(open(eve, '/tokens')).resolves.toMatchObject({ session: { role: 'viewer', space: { slug: 'equipe' } } })
     for (const visitor of [nob, anon])
       expect((await open(visitor, '/tokens', { last: CLUB })).session).toMatchObject({ role: 'anonymous', space: undefined, spaces: [] })
+  })
+
+  it('names the last space on the error page of an address without a space, and the space of the address on any other', async () => {
+    const error = '/__nuxt_error?statusCode=404'
+    await expect(rendered(eve, error, { last: CLUB })).resolves.toMatchObject({ role: 'owner', space: { id: CLUB, slug: 'club' } })
+    await expect(rendered(eve, error, { named: 'equipe', last: CLUB })).resolves.toMatchObject({ role: 'viewer', space: { slug: 'equipe' } })
+    for (const visitor of [nob, anon])
+      await expect(rendered(visitor, error, { last: CLUB })).resolves.toMatchObject({ role: 'anonymous', space: undefined, spaces: [] })
   })
 
   it('reads the role of the first space for a route asked without a space', async () => {
