@@ -3,13 +3,13 @@ import type { Extension, Range } from '@codemirror/state'
 import type { DecorationSet, EditorView, ViewUpdate } from '@codemirror/view'
 import type { FrontmatterKey, Translate } from '../config/editor-reference'
 import type { LineProblem, Problem } from './editor-problems'
-import { snippetCompletion } from '@codemirror/autocomplete'
 import { EditorState } from '@codemirror/state'
 import { Decoration, hoverTooltip, ViewPlugin } from '@codemirror/view'
 import { DECK_FILE_EXPECTED_TYPES, DECK_URL_MESSAGE, deckMetaSchema, frontmatterEmbedKeys, frontmatterKeyLines, frontmatterLineCount, headerKeys, inLanguage, isFrontmatterUnclosed, isRefusedEmbedUrl, LEGACY_FRONTMATTER_KEYS, RevealConfigSchema, splitFrontmatter, unclosedFrontmatterLine } from '@vignettes/core/deck'
 import { isKnownTheme, knownThemes, resolveThemeName } from '@vignettes/core/theme'
 import { DOCS_SECTIONS, frontmatterKeyDescription, frontmatterKeys } from '../config/editor-reference'
 import { problemMarks, problemMessage } from './editor-problems'
+import { templateSnippet } from './editor-snippets'
 import { docsLink, referenceCard } from './editor-tooltip'
 
 /**
@@ -136,11 +136,12 @@ function completionSource(options: FrontmatterOptions) {
     const written = siblingKeys(state, line.number, indent)
     const completions: Completion[] = scope.fields
       .filter(field => !written.has(field.key))
-      .map(field => snippetCompletion(inLanguage(field.snippet, options.lang).replaceAll('\n', `\n${' '.repeat(indent)}`), {
+      .map(field => ({
         label: field.key,
         detail: field.values ? field.values.join(' | ') : field.children ? blockLabel : undefined,
         info: describe(field, t, options.lang),
         type: 'property',
+        apply: templateSnippet(inLanguage(field.snippet, options.lang).replaceAll('\n', `\n${' '.repeat(indent)}`)),
       }))
     return { from: line.from + indent, options: completions, validFor: /^[\w-]*$/ }
   }

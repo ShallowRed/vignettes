@@ -9,6 +9,7 @@ import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { bodySource, hintAt } from '../../packages/editor/src/utils/editor-completions'
 import { frontmatterGuide } from '../../packages/editor/src/utils/editor-frontmatter'
+import { nextTemplateStop } from '../../packages/editor/src/utils/editor-snippets'
 
 const t = ((key: string, named?: Record<string, unknown>) => named ? `${key} ${JSON.stringify(named)}` : key) as Parameters<typeof bodySource>[1]
 const source = bodySource({ lang: 'fr', docsUrl: () => undefined, te: () => false, pictograms: async () => ['digital/coding', 'equipe/atelier'] }, t)
@@ -64,6 +65,19 @@ describe('attribute completion cases', () => {
     expect(at(':::Columns\n---\n|\n---')?.options.map(option => option.apply)).toEqual(['size: '])
     expect(at(':::Columns\n---\nsize: |\n---')?.options.map(option => option.label)).toEqual(['xs', 'sm', 'md', 'lg', 'xl'])
   })
+})
+
+it('leads Tab through the texts of a component it writes, then out of the last one', () => {
+  const view = {
+    state: EditorState.create({ doc: '::Quo' }),
+    dispatch(change: TransactionSpec) {
+      view.state = view.state.update(change).state
+    },
+  }
+  const quote = complete('::Quo')!.options.find(({ label }) => label === '::Quote')!
+  ;(quote.apply as Exclude<Completion['apply'], string | undefined>)(view as unknown as EditorView, quote, 0, 5)
+  // Its author, its role, its text and its end.
+  expect([1, 2, 3, 4].map(() => nextTemplateStop(view as unknown as EditorView))).toEqual([true, true, true, false])
 })
 
 describe('symbol completion', () => {

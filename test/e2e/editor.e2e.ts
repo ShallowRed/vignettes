@@ -398,6 +398,18 @@ for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
   })
 }
 
+test('Tab goes from one text of a slide template to the next, and leaves its settings whole', async ({ page }) => {
+  await openNewDeck(page)
+  await page.getByRole('button', { name: 'Slide', exact: true }).click()
+  await page.getByRole('button', { name: 'Media + text' }).click()
+  for (const text of ['Bilan', 'Trois écrans.', 'Une vue']) {
+    await page.keyboard.type(text)
+    await page.keyboard.press('Tab')
+  }
+  await page.keyboard.type('!')
+  await expect(page.locator('.cm-content')).toContainText('### Bilan:layout{media="right" size="1/2" src="/images/placeholder.svg" alt="Une vue"}Trois écrans.')
+})
+
 test('speaker notes inserted at the end of a list start after a blank line', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\n- One\n- Two\n')
   await page.locator('.cm-line', { hasText: '- Two' }).click()

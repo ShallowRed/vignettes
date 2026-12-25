@@ -1,9 +1,9 @@
 import type { EditorState, Text, TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import type { ParserId } from '@vignettes/core/deck'
-import { snippet } from '@codemirror/autocomplete'
 import { ATX_RE, BLOCK_CLOSE_RE, BLOCK_OPEN_RE, blockEndAround, blocksAround, FENCE_RE, frontmatterLineCount, LIST_MARKER, THEMATIC_BREAK_RE } from '@vignettes/core/deck'
 import { indentOf } from './editor-frontmatter'
+import { templateSnippet } from './editor-snippets'
 
 /**
  * Markdown insertion helpers for the writer toolbar. Each command edits the
@@ -159,7 +159,7 @@ function blockPlace({ doc }: EditorState, from: number, to: number): BlockPlace 
 function insertTemplate(view: EditorView, { from, to, lead, tail }: Omit<BlockPlace, 'indent'>, template: string): void {
   const at = from + lead.length
   const around = view.state.update({ changes: { from, to, insert: lead + tail }, selection: { anchor: at } })
-  snippet(template)({
+  templateSnippet(template)({
     state: around.state,
     dispatch: ({ changes, newSelection, effects }) => view.dispatch({
       changes: around.changes.compose(changes),
@@ -182,7 +182,7 @@ export function insertSnippet(view: EditorView, template: string): void {
   const { from, to } = view.state.selection.main
   const pos = safeInsertPos(view.state.doc, from)
   if (pos === from && !template.includes('\n')) {
-    snippet(template)(view, null, from, to)
+    templateSnippet(template)(view, null, from, to)
     view.focus()
     return
   }
