@@ -1012,7 +1012,7 @@ onBeforeUnmount(() => {
         {{ shownThread.pinNumber }}
       </span>
       <p class="line-clamp-2 min-w-0 flex-1 text-sm leading-snug">
-        {{ shownThread.thread.messages[0]?.body }}
+        {{ shownThread.thread.messages.find(message => !message.deletedAt)?.body ?? t('deck.comments.deletedMessage') }}
       </p>
       <UButton
         class="shrink-0"

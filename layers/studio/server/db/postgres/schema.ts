@@ -244,6 +244,7 @@ export const commentMessages = pgTable('comment_messages', {
   createdAt: date('created_at').notNull(),
   updatedAt: date('updated_at').notNull(),
   editedAt: date('edited_at'),
+  deletedAt: date('deleted_at'),
 }, table => [
   foreignKey({ columns: [table.spaceId, table.threadId], foreignColumns: [commentThreads.spaceId, commentThreads.id], name: 'comment_messages_thread_fk' }),
   index('comment_messages_thread_id_idx').on(table.threadId, table.id),

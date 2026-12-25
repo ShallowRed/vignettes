@@ -42,6 +42,7 @@ export interface CommentMessageRow {
   createdAt: Date
   updatedAt: Date
   editedAt: Date | null
+  deletedAt: Date | null
 }
 
 export function referencedUserIds(threads: readonly CommentThreadRow[], messages: readonly CommentMessageRow[]): number[] {
@@ -72,7 +73,26 @@ export function hydrateCommentMessage(row: CommentMessageRow, profiles: Readonly
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     editedAt: row.editedAt,
+    deletedAt: row.deletedAt,
   }
+}
+
+/**
+ * What the deletion of a message takes from the rows of its thread, in the order of their ids: the whole thread with
+ * its last message, the text of a root message that has replies, or the row of a reply. Null without that message.
+ */
+export function deletionOf(rows: readonly Pick<CommentMessageRow, 'id' | 'deletedAt'>[], messageId: number): 'thread' | 'text' | 'row' | null {
+  const left = rows.filter(row => row.deletedAt === null)
+  if (!left.some(row => row.id === messageId))
+    return null
+  if (left.length === 1)
+    return 'thread'
+  return rows[0]?.id === messageId ? 'text' : 'row'
+}
+
+/** The values of a root message deleted under its replies. */
+export function deletedMessageValues(at: Date) {
+  return { body: '', authorUserId: null, authorLogin: null, updatedAt: at, editedAt: null, deletedAt: at }
 }
 
 export function hydrateCommentThreads(

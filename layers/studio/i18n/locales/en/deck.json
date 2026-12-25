@@ -242,6 +242,7 @@
       "statusResolved": "Resolved",
       "edited": "edited",
       "deletedAuthor": "Deleted account",
+      "deletedMessage": "Message deleted",
       "slideNumber": "Slide {index}",
       "targetImage": "Capture",
       "targetIframe": "Interactive frame",

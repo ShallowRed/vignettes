@@ -183,6 +183,62 @@ describe('the list of the comments', () => {
   })
 })
 
+describe('the deletion of a message', () => {
+  const deleted = { ...message(70, ''), canEdit: false, authorLogin: null, deletedAt: '2026-12-25T09:00:00.000Z' }
+
+  it('leaves the replies under the place of the first message, whose correction goes with it', async () => {
+    request.mockResolvedValueOnce(listOf([withMessages(message(70, 'Check spacing'), message(71, 'Done'))]))
+    await comments.load()
+    comments.writeEdit(70, 'Check the spacing')
+    request.mockResolvedValueOnce({ deleted: true, deletedThread: false, message: deleted })
+    expect(await comments.deleteMessage(7, 70)).toBe(true)
+    expect(comments.threads.value[0]?.messages).toEqual([deleted, message(71, 'Done')])
+    expect(comments.editTexts.value.size).toBe(0)
+    expect(comments.writing.value).toBe(false)
+  })
+
+  it('takes a reply off its thread, and the thread with its last message', async () => {
+    request.mockResolvedValueOnce(listOf([withMessages(message(70, 'Check spacing'), message(71, 'Done'))]))
+    await comments.load()
+    request.mockResolvedValueOnce({ deleted: true, deletedThread: false, message: null })
+    await comments.deleteMessage(7, 71)
+    expect(comments.threads.value[0]?.messages).toEqual([message(70, 'Check spacing')])
+    request.mockResolvedValueOnce({ deleted: true, deletedThread: true, message: null })
+    await comments.deleteMessage(7, 70)
+    expect(comments.threads.value).toEqual([])
+  })
+
+  it('keeps the thread of its last message while a reply is written there', async () => {
+    request.mockResolvedValueOnce(listOf([withMessages(deleted, message(71, 'Done'))]))
+    await comments.load()
+    comments.writeReply(7, 'Another reply')
+    comments.selectedThreadId.value = 7
+    request.mockResolvedValueOnce({ deleted: true, deletedThread: true, message: null })
+    await comments.deleteMessage(7, 71)
+    expect(comments.threads.value[0]?.messages).toEqual([deleted])
+    expect(comments.selectedThreadId.value).toBe(7)
+    expect(comments.writing.value).toBe(true)
+    comments.writeReply(7, null)
+    expect(comments.threads.value).toEqual([])
+  })
+
+  it('closes elsewhere the correction that changes nothing, and keeps the other', async () => {
+    const answered = listOf([withMessages(message(70, 'Check spacing'), message(71, 'Done'))])
+    const emptied = listOf([withMessages(deleted, message(71, 'Done'))])
+    for (const [text, kept] of [['Check spacing', false], ['Check the spacing', true]] as const) {
+      request.mockResolvedValueOnce(answered).mockResolvedValueOnce(answered)
+      await comments.load()
+      comments.writeEdit(70, text)
+      await comments.load()
+      expect(comments.editTexts.value.has(70)).toBe(true)
+      request.mockResolvedValueOnce(emptied)
+      await comments.load()
+      expect(comments.editTexts.value.has(70)).toBe(kept)
+      expect(comments.writing.value).toBe(kept)
+    }
+  })
+})
+
 describe('a comment whose answer never came', () => {
   it('leaves its form when the list has it, which is read again for the messages of others', async () => {
     const before = [message(70, 'Check spacing'), message(71, 'Done')]

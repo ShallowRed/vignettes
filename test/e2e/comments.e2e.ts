@@ -489,6 +489,38 @@ test.describe('comments pinned and discussed on a published deck', () => {
     await expect(sidebar.or(sidebar.locator('*')).and(page.locator(':focus'))).toHaveCount(1)
   })
 
+  test('the replies stay when the first message of a comment is deleted', async ({ page }) => {
+    const { sidebar, threads } = commentsOf(page)
+    const messages = threads.locator('[data-comment-message]')
+    const deleteFrom = async (menu: Locator) => {
+      await menu.press('Enter')
+      await page.getByRole('menuitem', { name: 'Delete' }).press('Enter')
+      await threads.locator('[data-comment-confirm]').getByRole('button', { name: 'Delete' }).press('Enter')
+    }
+    await seedComment(page, slug, captureComment(0.35, 0.45, 'Check spacing'))
+    await openDeck(page, `/slides/${slug}#/1`)
+    await toggleComments(page)
+    await threads.getByRole('button', { name: 'Reply' }).click()
+    await page.keyboard.type('Aligned')
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await expect(messages).toHaveCount(2)
+
+    await deleteFrom(threads.getByRole('button', { name: 'More actions' }).first())
+    await expect(messages).toHaveText(['Message deleted', /Aligned/])
+    await expect(sidebar.or(sidebar.locator('*')).and(page.locator(':focus'))).toHaveCount(1)
+    await page.reload()
+    await toggleComments(page)
+    await expect(messages).toHaveText(['Message deleted', /Aligned/])
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await threads.getByRole('button', { name: 'Show on the slide' }).click()
+    await expect(page.locator('[data-comment-shown] p')).toHaveText('Aligned')
+    await page.locator('[data-comment-shown] button').click()
+
+    await deleteFrom(messages.last().getByRole('button', { name: 'More actions' }))
+    await expect(threads).toHaveCount(0)
+  })
+
   test('a button clicked with the mouse leaves the space bar to the deck', async ({ page }) => {
     await openDeck(page, `/slides/${slug}#/0`)
     const command = page.getByRole('button', { name: 'Comments' })

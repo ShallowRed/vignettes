@@ -634,7 +634,16 @@ const sections = computed(() => [
                 :data-comment-message="message.id"
                 class="group/msg space-y-1"
               >
-                <div class="flex items-center justify-between gap-2">
+                <p
+                  v-if="message.deletedAt"
+                  class="py-0.5 pl-6.5 text-xs text-muted"
+                >
+                  {{ t('deck.comments.deletedMessage') }}
+                </p>
+                <div
+                  v-else
+                  class="flex items-center justify-between gap-2"
+                >
                   <div class="flex min-w-0 items-center gap-1.5">
                     <UAvatar
                       :src="message.authorAvatarUrl ?? undefined"
@@ -695,7 +704,7 @@ const sections = computed(() => [
                   @cancel="cancelEdit(message.id)"
                 />
                 <p
-                  v-else
+                  v-else-if="!message.deletedAt"
                   class="whitespace-pre-wrap break-words pl-6.5 text-sm leading-snug text-default"
                 >
                   {{ message.body }}

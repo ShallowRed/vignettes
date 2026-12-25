@@ -242,6 +242,7 @@
       "statusResolved": "Résolu",
       "edited": "modifié",
       "deletedAuthor": "Compte supprimé",
+      "deletedMessage": "Message supprimé",
       "slideNumber": "Diapositive {index}",
       "targetImage": "Capture",
       "targetIframe": "Cadre interactif",

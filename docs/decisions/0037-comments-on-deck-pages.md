@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-12-17
+date: 2026-12-25
 decision-makers: Lucas Poulain
 ---
 
@@ -35,7 +35,7 @@ We revise this decision if we introduce cross-origin iframe pinning, or if comme
 - A team shares one link per presentation for meetings, tickets and review; on a public or password-protected deck opened outside the studio, a member signs in through the studio link to receive a view pass.
 - Comment bodies are stored and rendered as plain text without HTML interpretation.
 - Comment persistence goes through a `CommentStore` port in SQLite and PostgreSQL (`comment_threads` and `comment_messages`), included in deck purge, account removal (clearing author and resolver identity to `null`) and `copySqliteToPostgres`.
-- Deleting the root message (`min(id)`) deletes its thread; a frozen or archived deck redirects to its static bundle without Vue, so its comments remain readable through the API and the CLI.
+- Deleting a root message (`min(id)`) that has replies erases its text and its author and keeps its place, so that nobody deletes the text of another account with their own; the thread keeps its own author, who may still resolve it, and goes with its last message. A frozen or archived deck redirects to its static bundle without Vue, so its comments remain readable through the API and the CLI.
 
 ## Confirmation
 

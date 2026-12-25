@@ -93,6 +93,8 @@ function frameHeading(thread: CommentThreadAnswer): string | null {
 }
 
 function formatMessage(message: CommentMessageAnswer): string[] {
+  if (message.deletedAt)
+    return ['    Message deleted']
   const author = oneLine(message.authorName || message.authorLogin || 'Deleted account')
   const date = message.createdAt.slice(0, 10)
   const edited = message.editedAt ? ' (edited)' : ''

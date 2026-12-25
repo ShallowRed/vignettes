@@ -50,8 +50,9 @@ export function toCommentMessageDto(message: StoredCommentMessage, ctx: CommentC
     createdAt: message.createdAt.toISOString(),
     updatedAt: message.updatedAt.toISOString(),
     editedAt: message.editedAt ? message.editedAt.toISOString() : null,
+    deletedAt: message.deletedAt ? message.deletedAt.toISOString() : null,
     canEdit: canEditCommentMessage(ctx.actor, message.authorUserId, ctx.grant, ctx.meta.lifecycle),
-    canDelete: canDeleteCommentMessage(ctx.actor, message.authorUserId, ctx.grant, ctx.meta.lifecycle),
+    canDelete: !message.deletedAt && canDeleteCommentMessage(ctx.actor, message.authorUserId, ctx.grant, ctx.meta.lifecycle),
   }
 }
 

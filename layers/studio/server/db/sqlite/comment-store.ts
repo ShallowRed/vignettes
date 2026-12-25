@@ -1,8 +1,8 @@
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { CommentUserProfile } from '../comment-records.ts'
 import type { CommentStore, StoredCommentThread } from '../ports.ts'
-import { and, asc, count, eq, inArray, lte } from 'drizzle-orm'
-import { hydrateCommentMessage, hydrateCommentThreads, referencedUserIds } from '../comment-records.ts'
+import { and, asc, count, eq, inArray, isNull, lte } from 'drizzle-orm'
+import { deletedMessageValues, deletionOf, hydrateCommentMessage, hydrateCommentThreads, referencedUserIds } from '../comment-records.ts'
 import { commentMessages, commentThreads, deckVersions, users } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
@@ -163,7 +163,7 @@ export function createCommentStore(db: Db): CommentStore {
           return null
         const row = tx.update(commentMessages)
           .set({ body, updatedAt: at, editedAt: at })
-          .where(and(eq(commentMessages.id, messageId), eq(commentMessages.threadId, threadId)))
+          .where(and(eq(commentMessages.id, messageId), eq(commentMessages.threadId, threadId), isNull(commentMessages.deletedAt)))
           .returning()
           .get()
         if (!row)
@@ -174,21 +174,27 @@ export function createCommentStore(db: Db): CommentStore {
       })
     },
 
-    async deleteMessage(slug, threadId, messageId) {
+    async deleteMessage(slug, threadId, messageId, at) {
       return db.transaction((tx) => {
         const thread = tx.select({ id: commentThreads.id }).from(commentThreads).where(and(eq(commentThreads.deckSlug, slug), eq(commentThreads.id, threadId))).get()
         if (!thread)
           return null
-        const rows = tx.select({ id: commentMessages.id }).from(commentMessages).where(eq(commentMessages.threadId, threadId)).orderBy(asc(commentMessages.id)).all()
-        if (!rows.some(row => row.id === messageId))
+        const rows = tx.select({ id: commentMessages.id, deletedAt: commentMessages.deletedAt }).from(commentMessages).where(eq(commentMessages.threadId, threadId)).orderBy(asc(commentMessages.id)).all()
+        const deletion = deletionOf(rows, messageId)
+        if (deletion === null)
           return null
-        if (rows[0]?.id === messageId) {
+        if (deletion === 'thread') {
           tx.delete(commentMessages).where(eq(commentMessages.threadId, threadId)).run()
           tx.delete(commentThreads).where(eq(commentThreads.id, threadId)).run()
-          return { deletedThread: true }
+          return { deletedThread: true, message: null }
         }
-        tx.delete(commentMessages).where(and(eq(commentMessages.id, messageId), eq(commentMessages.threadId, threadId))).run()
-        return { deletedThread: false }
+        const target = and(eq(commentMessages.id, messageId), eq(commentMessages.threadId, threadId))
+        if (deletion === 'row') {
+          tx.delete(commentMessages).where(target).run()
+          return { deletedThread: false, message: null }
+        }
+        const row = tx.update(commentMessages).set(deletedMessageValues(at)).where(target).returning().get()
+        return { deletedThread: false, message: row ? hydrateCommentMessage(row, new Map()) : null }
       })
     },
 

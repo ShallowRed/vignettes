@@ -12,6 +12,8 @@ export interface CommentMessageDto {
   createdAt: string
   updatedAt: string
   editedAt: string | null
+  /** Set on a first message deleted under its replies, which has neither text nor author. */
+  deletedAt: string | null
   canEdit: boolean
   canDelete: boolean
 }
