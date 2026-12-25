@@ -13,7 +13,7 @@ import type { SymbolKind } from '@vignettes/core/deck'
 import type { PresentationData } from '@vignettes/nuxt/types'
 import type { Ref } from 'vue'
 import type { PreviewInstance } from '../composables/useEditorPreview'
-import type { ImageGesture } from '../composables/useImageInput'
+import type { ImageGesture, ImagePlace } from '../composables/useImageInput'
 import type { LayoutProbeInstance } from '../composables/useLayoutProbe'
 import type { Translate } from '../config/editor-reference'
 import type { EditorPanel, EditorTrack } from '../events'
@@ -82,7 +82,7 @@ const props = withDefaults(defineProps<{
   /** Where the width of the source pane is kept. */
   layoutStorage: 'cookie' | 'local'
   /** Takes the images a person picks in the toolbar or drops on the slide, which the editor offers only to a host that takes them. */
-  onUploadImages?: (files: File[], gesture: ImageGesture) => void
+  onUploadImages?: (files: File[], gesture: ImageGesture, place?: ImagePlace) => void
   track: EditorTrack
 }>(), {
   hostKeys: () => [],
@@ -192,7 +192,7 @@ const editorHistory = useEditorHistory({
 
 // A click on an element of the preview selects its source in the editor, and a
 // double-click on a heading, a paragraph or a list item edits its text on the slide.
-const { onPreviewClick, onPreviewDoubleClick, sourceTracking } = usePreviewSource({
+const { onPreviewClick, onPreviewDoubleClick, droppedImagePlace, sourceTracking } = usePreviewSource({
   previewFrame,
   previewInstance,
   editorView,
@@ -204,14 +204,15 @@ const { onPreviewClick, onPreviewDoubleClick, sourceTracking } = usePreviewSourc
   history: editorHistory,
 })
 
-// An image dropped on the slide goes in as one picked in the toolbar.
+// An image dropped on the slide goes in as one picked in the toolbar, in the
+// place of the image of its layout when it falls on it.
 const { dragging: fileDragged, over: fileOverSlide } = useFileDrop({
   zone: previewFrame,
   accepts: types => Boolean(props.onUploadImages) && editorWritable.value && types.some(type => !type || type.startsWith('image/')),
-  take: (files) => {
+  take: (files, target) => {
     const images = imageFilesFrom(files)
     // The host says why it refuses a file whose type came at the drop.
-    props.onUploadImages?.(images.length ? images : files, 'drop')
+    props.onUploadImages?.(images.length ? images : files, 'drop', droppedImagePlace(target))
   },
 })
 

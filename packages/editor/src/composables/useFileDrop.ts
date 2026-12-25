@@ -14,7 +14,8 @@ interface FileDropOptions {
   zone: Readonly<Ref<HTMLElement | null>>
   /** The zone takes files of these types at this moment; a type is empty when the browser gives it at the drop alone. */
   accepts: (types: readonly string[]) => boolean
-  take: (files: File[]) => void
+  /** Takes the files dropped on `target`, a node of the zone. */
+  take: (files: File[], target: EventTarget | null) => void
 }
 
 /**
@@ -60,7 +61,7 @@ export function useFileDrop(options?: FileDropOptions) {
       return
     event.preventDefault()
     if (taken)
-      options!.take([...event.dataTransfer!.files])
+      options!.take([...event.dataTransfer!.files], event.target)
   }
   const onDragStart = (event: DragEvent) => {
     dragged = event.target as Node

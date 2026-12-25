@@ -1,8 +1,9 @@
 import type { TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
+import { foldedRanges } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { deckStructure, foldSummary, openOnFirstSlide, yamlLines } from '../../packages/editor/src/utils/editor-slides'
+import { deckStructure, foldOtherSlides, foldSummary, openOnFirstSlide, yamlLines } from '../../packages/editor/src/utils/editor-slides'
 
 describe('the label of a fold', () => {
   const state = EditorState.create({ doc: ['# T', '---', '## Slide', 'text', '### Point', 'detail'].join('\n'), extensions: deckStructure((key: string) => key) })
@@ -15,6 +16,19 @@ describe('the label of a fold', () => {
   it('names nothing for a heading inside a slide', () => {
     expect(fold(3, 6)).toEqual({ label: '', lines: 3 })
   })
+})
+
+it('a folded frontmatter takes the blank line below, so that a text typed beside it comes on the first slide', () => {
+  const view = {
+    state: EditorState.create({ doc: '---\ntitle: A\n---\n\n# A', selection: { anchor: 19 }, extensions: deckStructure((key: string) => key) }),
+    dispatch(change: TransactionSpec) {
+      this.state = this.state.update(change).state
+    },
+  }
+  foldOtherSlides(view as unknown as EditorView)
+  const hidden: string[] = []
+  foldedRanges(view.state).between(0, view.state.doc.length, (from, to) => void hidden.push(view.state.sliceDoc(from, to)))
+  expect(hidden).toEqual(['\ntitle: A\n---\n'])
 })
 
 describe('the opening of a deck', () => {

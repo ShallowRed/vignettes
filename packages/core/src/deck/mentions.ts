@@ -110,21 +110,16 @@ export function blocksInItems(raw: string): OpenBlock[] {
   return found
 }
 
-/**
- * The 1-based line after which a new slide goes, from the 1-based `line` of the
- * caret: the line that closes the outermost block around it, or the last line
- * when that block stays open. Undefined outside a block.
- */
+/** The 1-based line that closes the outermost block open at the 1-based `line`: none outside a block, or when no line closes it. */
 export function blockEndAround(raw: string, line: number): number | undefined {
-  const lines = raw.split('\n')
   let outer: OpenBlock | undefined
-  for (const { index, open } of walk(lines, frontmatterLineCount(raw))) {
+  for (const { index, open } of walk(raw.split('\n'), frontmatterLineCount(raw))) {
     if (index + 1 === line && open.length)
       outer = open[0]
     if (outer && index + 1 > line && !open.includes(outer))
       return index + 1
   }
-  return outer ? lines.length : undefined
+  return undefined
 }
 
 /** The 0-based indexes of the lines of a markdown text that belong to fenced code, its fences included. */

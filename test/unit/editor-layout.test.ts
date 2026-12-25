@@ -5,15 +5,15 @@ import { MEDIA_PLACEMENTS, MEDIA_SIZES, PLACEHOLDER_IMAGE, registerDeckExtension
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, describe, expect, it } from 'vitest'
 import { SKETCH_FRAME } from '../../packages/editor/src/config/editor-reference'
-import { blockedPlacements, layoutCandidates, placementSketch, proposalSteps, slideImageChange, slideLayoutAt, slideLayoutChange, slideLayoutProposal, slideMediaAt, slidePlacementChange } from '../../packages/editor/src/utils/editor-layout'
+import { blockedPlacements, caretImagePlace, layoutCandidates, layoutImagePlace, placementSketch, proposalSteps, slideImageChange, slideLayoutAt, slideLayoutChange, slideLayoutProposal, slideMediaAt, slidePlacementChange } from '../../packages/editor/src/utils/editor-layout'
 import { deckStructure } from '../../packages/editor/src/utils/editor-slides'
 import { OVERFLOW_THRESHOLD } from '../../packages/editor/src/utils/preview-overflow'
 
 const DECK = '---\ntitle: Essai\n---\n\n## Un\n\n:layout{media="left" src="/a.png"}\n\nTexte.\n\n---\n\n## Deux\n\nTexte.\n'
 
-function at(doc: string, line: number) {
+function at(doc: string, line: number, column = 0) {
   const state = EditorState.create({ doc, extensions: deckStructure((key: string) => key) })
-  return state.update({ selection: { anchor: state.doc.line(line).from } }).state
+  return state.update({ selection: { anchor: state.doc.line(line).from + column } }).state
 }
 
 function applied(state: EditorState, attributes: Record<string, unknown>) {
@@ -65,8 +65,18 @@ describe('slideLayoutChange', () => {
   })
 
   it('writes the annotation of the first slide when the cursor is in the frontmatter', () => {
-    expect(applied(at('---\ntitle: Essai\n---\n\nTexte seul.\n', 2), { heading: 'hidden' }))
-      .toBe('---\ntitle: Essai\n---\n\n:layout{heading="hidden"}\n\nTexte seul.\n')
+    const next = '\n---\n\n:layout{align="top"}\n\n## Deux\n'
+    expect(applied(at(`---\ntitle: Essai\n---\n\nTexte seul.\n${next}`, 2), { heading: 'hidden' }))
+      .toBe(`---\ntitle: Essai\n---\n\n:layout{heading="hidden"}\n\nTexte seul.\n${next}`)
+  })
+
+  it('writes the annotation of a slide still empty in it, and leaves the one before it as it is', () => {
+    for (const parser of ['', '---\nparser: heading\n---\n\n']) {
+      const before = `${parser}## Un\n\n:layout{media="left" src="/a.png"}\n\n---\n`
+      const state = at(`${before}\n`, before.split('\n').length)
+      expect(slideLayoutAt(state)).toMatchObject({ attributes: {}, empty: true })
+      expect(applied(state, { align: 'top' })).toBe(`${before}\n:layout{align="top"}\n`)
+    }
   })
 
   it('writes an annotation at the start of a slide without a heading', () => {
@@ -186,15 +196,44 @@ describe('slidePlacementChange', () => {
   it('gives an image sent afterwards the place of the placeholder image, and then writes the next one at the cursor', () => {
     const doc = '## Un\n\nTexte.\n'
     const placed = at(doc, 3).update(slidePlacementChange(at(doc, 3), 'right')).state
-    const sent = placed.update(slideImageChange(placed, '/media/a.png')).state
+    const sent = placed.update(slideImageChange(placed, placed.selection.main.head, '/media/a.png')).state
     expect(sent.doc.toString()).toBe('## Un\n\n:layout{media="right" src="/media/a.png"}\n\nTexte.\n')
-    expect(sent.update(slideImageChange(sent, '/media/b.png')).state.doc.toString()).toContain('::Image{src="/media/b.png" alt=""}')
+    expect(sent.update(slideImageChange(sent, sent.selection.main.head, '/media/b.png')).state.doc.toString()).toContain('::Image{src="/media/b.png" alt=""}')
+  })
+
+  it('gives an image the place of the one of the :layout at a position, and leaves the caret in its description', () => {
+    const doc = '## Un\n\n:layout{media="right" src="/a.png" fit="contain" alt="Une vue"}\n\nTexte.\n'
+    const state = at(doc, 3, doc.split('\n')[2]!.indexOf('vue'))
+    const line = state.doc.line(3)
+    for (const pos of [line.from, line.from + 12, line.to]) {
+      const { at, change } = layoutImagePlace(state, pos)!
+      const next = state.update(change(state, at, '/media/b.png')).state
+      expect(next.doc.toString()).toBe(doc.replace('/a.png', '/media/b.png'))
+      expect(next.sliceDoc(next.selection.main.head)).toBe('vue"}\n\nTexte.\n')
+      expect(state.update(slideImageChange(state, pos, '/media/b.png')).state.doc.toString()).toContain('src="/a.png"')
+    }
+    expect(layoutImagePlace(state, state.doc.line(5).to)).toBeUndefined()
+  })
+
+  it('gives an image brought where the caret is the end of the selected text, selected either way or by a triple click on its line', () => {
+    const doc = '# Un mot\n## Deux\n'
+    for (const [anchor, head, end] of [[5, 8, 8], [8, 5, 8], [0, 9, 8], [9, 9, 9]] as const)
+      expect(caretImagePlace(EditorState.create({ doc, selection: { anchor, head } })).at, `${anchor} ${head}`).toBe(end)
+  })
+
+  it('leaves a page, a story and a text size of :layout in place', () => {
+    for (const attributes of ['media="right" src="https://exemple.fr" type="iframe"', 'media="right" src="story:page--home"', 'text="lg"']) {
+      const state = at(`## Un\n\n:layout{${attributes}}\n`, 3, 10)
+      expect(layoutImagePlace(state, state.selection.main.head)).toBeUndefined()
+      const next = state.update(slideImageChange(state, state.selection.main.head, '/media/b.png')).state.doc.toString()
+      expect(next).toBe(`## Un\n\n:layout{${attributes}}\n\n::Image{src="/media/b.png" alt=""}\n::\n\n`)
+    }
   })
 
   it('leaves the placeholder image of another slide', () => {
     const doc = `## Un\n\n:layout{media="right" src="${PLACEHOLDER_IMAGE}"}\n\n---\n\n## Deux\n\n`
     const state = at(doc, 9)
-    const next = state.update(slideImageChange(state, '/media/a.png')).state.doc.toString()
+    const next = state.update(slideImageChange(state, state.selection.main.head, '/media/a.png')).state.doc.toString()
     expect(next).toBe(`${doc}::Image{src="/media/a.png" alt=""}\n::\n`)
   })
 
@@ -218,6 +257,12 @@ describe('slidePlacementChange', () => {
     expect(at(page, 3).update(slidePlacementChange(at(page, 3), 'behind')).state.doc.toString()).toBe(page)
     expect(at(page, 3).update(slidePlacementChange(at(page, 3), 'right')).state.doc.toString()).toBe('## Un\n\n:layout{media="right" src="https://exemple.fr"}\n\nTexte.\n')
   })
+})
+
+it('has nothing to measure in a slide still empty', () => {
+  const state = at(`${DECK}\n---\n\n`, DECK.split('\n').length + 2)
+  expect(layoutCandidates(state)).toEqual({ sizes: {}, steps: {} })
+  expect(proposalSteps(state).next()).toEqual({ done: true, value: undefined })
 })
 
 describe('proposalSteps', () => {

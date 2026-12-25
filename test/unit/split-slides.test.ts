@@ -1,6 +1,6 @@
 import type { MDCNode } from '@nuxtjs/mdc'
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
-import { attributeMentions, blockEndAround, bodyMedia, componentAttributeIssues, componentAttributeMentions, componentMentions, containerPrefix, directiveMentions, escapeBlockStart, escapeHeadingClose, headingTextRange, isSectionSlide, listItemTextStart, malformedAttributeMentions, opensBlock, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, slideSourceAt, slideTitle, splitSlides, unclosedBlocks, valueMentions } from '@vignettes/core/deck'
+import { attributeMentions, blockEndAround, bodyMedia, componentAttributeIssues, componentAttributeMentions, componentMentions, containerPrefix, directiveMentions, escapeBlockStart, escapeHeadingClose, headingTextRange, isSectionSlide, listItemTextStart, malformedAttributeMentions, opensBlock, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, slideOpenings, slideRanges, slideSourceAt, slideTitle, splitSlides, unclosedBlocks, valueMentions } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -349,9 +349,9 @@ describe('blockEndAround', () => {
     expect(blockEndAround(raw, 11)).toBe(13)
   })
 
-  it('gives nothing outside a block, and the last line in a block left open', () => {
+  it('gives nothing outside a block, nor in a block left open', () => {
     expect(blockEndAround(raw, 1)).toBeUndefined()
-    expect(blockEndAround('::Notes\nA\nB', 2)).toBe(3)
+    expect(blockEndAround('::Notes\nA\nB', 2)).toBeUndefined()
   })
 })
 
@@ -419,6 +419,22 @@ describe('bodyMedia', () => {
     ])
     expect(bodyMedia(slide('::StoryFrame{story="page--home" label="Accueil"}', '::')).map(media => media.movable)).toEqual([false])
     expect(bodyMedia(slide('![x](/a.png)', '', '::StoryFrame{story="page--home"}', '::')).map(media => media.movable)).toEqual([false, false])
+  })
+})
+
+describe('slideOpenings', () => {
+  const lines = (raw: string) => slideOpenings(raw, 'separator').map(({ startLine, separatorLine }) => [separatorLine, startLine])
+
+  it('adds, at its separator, each slide that a separator opens and that the deck does not show yet', () => {
+    expect(lines('A\n\n---\n')).toEqual([[undefined, 1], [3, 3]])
+    expect(lines('A\n\n---\n\n---\n\nB\n\n----\n\n----\n\nC\n\n---')).toEqual([[undefined, 1], [3, 3], [5, 6], [9, 9], [11, 12], [15, 15]])
+    // The only filled part of a stack keeps the separator above it in its text.
+    expect(lines('---\ntitle: T\n---\n\n----\n\nA')).toEqual([[undefined, 4], [5, 5]])
+  })
+
+  it('gives the slides of a deck as slideRanges does when none is empty, or when its headings cut it', () => {
+    for (const [raw, parser] of [['A\n\n---\n\n::Chart\n---\ntype: bar\n---\n::\n\n```\n---\n```', 'separator'], ['', 'separator'], ['## A\n\n---\n\n---\n', 'heading']] as const)
+      expect(slideOpenings(raw, parser)).toEqual(slideRanges(raw, parser))
   })
 })
 

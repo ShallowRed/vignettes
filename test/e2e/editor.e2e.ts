@@ -549,6 +549,60 @@ test('a file dropped outside the text leaves the page in place, and an image dro
   expect(uploads).toBe(1)
 })
 
+test('an image dropped on the photo of a slide takes its place, though the text grew while it was uploaded', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The drag of a file goes through the DevTools of Chromium.')
+  const slug = await createDeck(page, 'photo', '---\ntitle: Photo\n---\n\n# Bilan\n\n:layout{media="right" src="/images/placeholder.svg" alt="Une vue"}\n\nTexte\n')
+  await gotoEditor(page, `/edit/${slug}?solo`)
+  const kept = Promise.withResolvers<void>()
+  await page.route('**/api/media?*', async (route) => {
+    await kept.promise
+    await route.fulfill({ json: { src: '/media/0123456789abcdef0123456789abcdef.svg' } })
+  })
+  const asked = page.waitForRequest('**/api/media?*')
+  await (await dragFile(page, page.locator('.reveal .slide-media-pane'), fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url)))).drop()
+  await asked
+  await page.locator('.cm-line', { hasText: '# Bilan' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' de juin')
+  await expect(page.locator('.reveal section.present h1')).toHaveText('Bilan de juin')
+  kept.resolve()
+  await expect(page.locator('.cm-line', { hasText: ':layout' })).toHaveText(':layout{media="right" src="/media/0123456789abcdef0123456789abcdef.svg" alt="Une vue"}')
+  await expect(page.locator('.cm-content')).not.toContainText('::Image')
+})
+
+test('an image dropped around the text of a slide takes the place of the photo behind it, and one dropped on the text joins the slide', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The drag of a file goes through the DevTools of Chromium.')
+  const slug = await createDeck(page, 'fond', '---\ntitle: Fond\n---\n\n### Bilan\n\n:layout{media="behind" src="/images/placeholder.svg" alt="Une vue"}\n')
+  await gotoEditor(page, `/edit/${slug}?solo`)
+  await page.route('**/api/media?*', route => route.fulfill({ json: { src: '/media/0123456789abcdef0123456789abcdef.svg' } }))
+  const image = fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url))
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  await (await dragFile(page, page.getByRole('group', { name: 'Slide' }), image)).drop()
+  await expect(page.locator('.cm-line', { hasText: ':layout' })).toHaveText(':layout{media="behind" src="/media/0123456789abcdef0123456789abcdef.svg" alt="Une vue"}')
+  await expect(page.locator('.cm-content')).not.toContainText('::Image')
+  await expect(page.locator('.reveal section.present')).toHaveAttribute('data-background-image', /\/media\//)
+  await (await dragFile(page, page.locator('.reveal section.present h3'), image)).drop()
+  await expect(page.locator('.cm-content')).toContainText('::Image{src="/media/0123456789abcdef0123456789abcdef.svg"')
+})
+
+test('in the shared mode, an image that comes right after some words is undone without them', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The drag of a file goes through the DevTools of Chromium.')
+  const slug = await createDeck(page, 'annuler', '---\ntitle: Annuler\n---\n\n### Bilan\n\nTexte\n')
+  await gotoEditor(page, `/edit/${slug}`)
+  await page.route('**/api/media?*', route => route.fulfill({ json: { src: '/media/0123456789abcdef0123456789abcdef.svg' } }))
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  const image = await dragFile(page, page.getByRole('group', { name: 'Slide' }), fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url)))
+  const text = page.locator('.cm-line', { hasText: 'Texte' })
+  await text.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' de juin')
+  await image.drop()
+  await expect(page.locator('.cm-content')).toContainText('::Image')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('.cm-content')).not.toContainText('::Image')
+  await expect(text).toHaveText('Texte de juin')
+})
+
 test('the preview takes the size that the header gives to the slides while the person writes it', async ({ page }) => {
   const slug = await createDeck(page, 'taille', '---\ntitle: Taille\ntheme: dsfr\nreveal:\n  width: 1000\n---\n\n# Titre\n')
   await gotoEditor(page, `/edit/${slug}?solo`)

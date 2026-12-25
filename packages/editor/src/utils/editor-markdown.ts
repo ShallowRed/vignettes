@@ -5,6 +5,7 @@ import { yamlLanguage } from '@codemirror/lang-yaml'
 import { defineLanguageFacet, Language, languageDataProp, LanguageSupport } from '@codemirror/language'
 import { NodeSet, NodeType, parseMixed, Parser, Tree } from '@lezer/common'
 import { styleTags, tags } from '@lezer/highlight'
+import { Strikethrough } from '@lezer/markdown'
 import { BLOCK_CLOSE_RE, BLOCK_OPEN_RE, frontmatterSource, isYamlHeadEdge } from '@vignettes/core/deck'
 import { CODE_LANGUAGES } from './editor-code-languages'
 
@@ -128,6 +129,6 @@ class DeckParser extends Parser {
 
 /** The language of the deck pane: the frontmatter in YAML, the slides in markdown. */
 export function deckLanguage() {
-  const body = markdown({ codeLanguages: CODE_LANGUAGES, extensions: [mdcBlocks] })
+  const body = markdown({ codeLanguages: CODE_LANGUAGES, extensions: [mdcBlocks, Strikethrough] })
   return new LanguageSupport(new Language(deckData, new DeckParser(body.language.parser), [], 'deck'), body.support)
 }

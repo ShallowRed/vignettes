@@ -101,12 +101,14 @@ function headingSlides(lines: string[], scanned: ScannedLine[]): SlideSource[] {
 
 interface Range { start: number, end: number }
 
+const isSeparator = ({ kind, text }: ScannedLine, separator: string) => kind !== 'nested' && text === separator
+
 function splitAt(scanned: ScannedLine[], range: Range, separator: string): Range[] {
   const parts: Range[] = []
   let start = range.start
   const first = scanned[0]?.index ?? 0
   for (const line of scanned.slice(range.start - first, range.end - first)) {
-    if (line.kind !== 'nested' && line.text === separator) {
+    if (isSeparator(line, separator)) {
       parts.push({ start, end: line.index })
       start = line.index + 1
     }
@@ -133,21 +135,32 @@ function separatorSlides(lines: string[], scanned: ScannedLine[], from: number):
   return slides
 }
 
+interface Cut {
+  raw: string
+  parser: ParserId
+  slides: readonly SlideSource[]
+  /** The 1-based lines of the separators; none in a deck cut by its headings, where a break is the text of the slide it opens. */
+  separators: readonly number[]
+}
+
 // The editor reads the slides of the same text several times per keystroke:
 // the last cut is kept.
-let lastCut: { raw: string, parser: ParserId, slides: readonly SlideSource[] } | undefined
+let lastCut: Cut | undefined
 
-export function splitSlides(raw: string, parser: ParserId): readonly SlideSource[] {
+function cut(raw: string, parser: ParserId): Cut {
   if (lastCut?.raw === raw && lastCut.parser === parser)
-    return lastCut.slides
+    return lastCut
   const lines = raw.split('\n')
   const from = frontmatterLineCount(raw)
   const scanned = scan(lines, from)
-  const slides = parser === 'separator'
-    ? separatorSlides(lines, scanned, from)
-    : headingSlides(lines, scanned)
-  lastCut = { raw, parser, slides }
-  return slides
+  lastCut = parser === 'separator'
+    ? { raw, parser, slides: separatorSlides(lines, scanned, from), separators: scanned.filter(line => isSeparator(line, '---') || isSeparator(line, '----')).map(line => line.index + 1) }
+    : { raw, parser, slides: headingSlides(lines, scanned), separators: [] }
+  return lastCut
+}
+
+export function splitSlides(raw: string, parser: ParserId): readonly SlideSource[] {
+  return cut(raw, parser).slides
 }
 
 /** The rank of the slide that holds the 1-based `line`, -1 before the first one. */
@@ -176,6 +189,18 @@ export interface SlideRange {
 export function slideRanges(raw: string, parser: ParserId): SlideRange[] {
   const ranges = splitSlides(raw, parser).map(({ startLine, separatorLine, h, v }) => ({ startLine, ...(separatorLine ? { separatorLine } : {}), h, v }))
   return ranges.length ? ranges : [{ startLine: frontmatterLineCount(raw) + 1, h: 0, v: 0 }]
+}
+
+/**
+ * Where the slides of a deck start, with one for each separator: a person opens
+ * a slide before writing in it, and the deck shows it once it holds text. A
+ * slide that the deck does not show yet starts at its separator.
+ */
+export function slideOpenings(raw: string, parser: ParserId): Pick<SlideRange, 'startLine' | 'separatorLine'>[] {
+  const ranges = slideRanges(raw, parser)
+  const shown = new Set(ranges.map(({ separatorLine }) => separatorLine))
+  const waiting = cut(raw, parser).separators.filter(line => !shown.has(line)).map(line => ({ startLine: line, separatorLine: line }))
+  return [...ranges, ...waiting].sort((a, b) => a.startLine - b.startLine)
 }
 
 /** The offset in `raw` where the text of the slide at `h`, `v` starts, with that text. */

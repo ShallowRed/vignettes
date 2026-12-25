@@ -3,11 +3,13 @@ import type { SourceRange } from '@vignettes/core/render'
 import type { Ref, ShallowRef } from 'vue'
 import type { EditorHistory } from './useEditorHistory'
 import type { PreviewInstance } from './useEditorPreview'
+import type { ImagePlace } from './useImageInput'
 import { EditorView } from '@codemirror/view'
 import { typedTextChange } from '@vignettes/core/deck'
 import { readSourceRange, SOURCE_ATTRIBUTE, SOURCE_TEXT_ATTRIBUTE, TASK_BOX_TAG, TEXT_END_TAGS } from '@vignettes/core/render'
 import { transformerTexte } from '@vignettes/typographie'
-import { deckRange, followRange, textBlock } from '../utils/preview-source'
+import { caretImagePlace, layoutImagePlace } from '../utils/editor-layout'
+import { deckRange, followRange, layoutPlace, textBlock } from '../utils/preview-source'
 
 interface PreviewSourceOptions {
   previewFrame: Readonly<ShallowRef<HTMLElement | null>>
@@ -28,6 +30,9 @@ interface PreviewSourceOptions {
 
 // The elements of a slide that answer a click themselves, and the field of an edit.
 const INTERACTIVE = 'a, button, input, select, textarea, label, summary, iframe, video, audio, [data-preview-image], [data-preview-link], .slide-text-field'
+
+// The texts and the components of a slide, in its title and its body, and its pinned link (`SlideContent.vue`).
+const SLIDE_CONTENT = '.slide-content-pane :is(header, hgroup, article) *, .slide-quicklink-wrapper *'
 
 /** An edit of a text on the slide: the field typed in, the nodes it stands for, and the source it rewrites. */
 interface Edit {
@@ -86,7 +91,8 @@ function clickedOffset(event: MouseEvent, nodes: ChildNode[]): number | undefine
  * element of the slide on screen selects the text it comes from in the
  * editor. A double-click on a heading, a paragraph or a list item edits its
  * text on the slide: the field shows the source of the text, Enter writes it
- * into the document in one change, Escape leaves it as it was.
+ * into the document in one change, Escape leaves it as it was. An image dropped
+ * on the media that the `:layout` of the slide places takes its place.
  */
 export function usePreviewSource(options: PreviewSourceOptions) {
   const { previewFrame, previewInstance, editorView, renderedText, parserId, writable } = options
@@ -125,6 +131,28 @@ export function usePreviewSource(options: PreviewSourceOptions) {
       effects: EditorView.scrollIntoView(placed.from, { y: 'center' }),
       userEvent: 'select.preview',
     })
+  }
+
+  /** Whether `target` shows the media that the `:layout` of the slide on screen places: its pane, or all that surrounds the content for an image behind it. */
+  function onLayoutMedia(target: EventTarget | null): boolean {
+    const slide = previewInstance.value?.getInstance()?.getCurrentSlide()
+    if (!slide || !(target instanceof Element))
+      return false
+    return slide.classList.contains('layout-media-behind')
+      ? !target.closest(SLIDE_CONTENT)
+      : slide.contains(target.closest('.slide-media-pane'))
+  }
+
+  /** Where an image dropped on `target` goes: in the place of the image of the slide on screen under it, else where the caret is. */
+  function droppedImagePlace(target: EventTarget | null): ImagePlace | undefined {
+    const view = editorView.value
+    if (!view)
+      return undefined
+    const { h, v } = previewInstance.value?.getInstance()?.getIndices() ?? { h: 0, v: 0 }
+    const layout = onLayoutMedia(target)
+      ? layoutPlace(renderedText.value, view.state.doc.toString(), parserId.value, { h, v: v ?? 0 })
+      : undefined
+    return (layout !== undefined && layoutImagePlace(view.state, layout)) || caretImagePlace(view.state)
   }
 
   /** Opens the edit of the text double-clicked, while no other edit is open or waits for the preview. */
@@ -262,5 +290,5 @@ export function usePreviewSource(options: PreviewSourceOptions) {
     }
   })
 
-  return { onPreviewClick, onPreviewDoubleClick, sourceTracking }
+  return { onPreviewClick, onPreviewDoubleClick, droppedImagePlace, sourceTracking }
 }
