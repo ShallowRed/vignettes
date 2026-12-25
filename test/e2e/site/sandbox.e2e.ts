@@ -489,6 +489,22 @@ test('the enlarged view of a diagram reads on its white background, from a veile
   await expect(enlarged).toContainText('Demande...')
 })
 
+test('the preview takes the typography of the language chosen in the frontmatter', async ({ page }) => {
+  await openSandbox(page, { deck: '---\ntitle: Langue\nlang: fr\n---\n\n## Suite...\n' })
+  const heading = slide(page).getByRole('heading')
+  await expect(heading).toHaveText('Suite…')
+  for (const [lang, title] of [['en', 'Suite...'], ['fr', 'Suite…']] as const) {
+    await source(page).locator('.cm-line', { hasText: 'lang:' }).click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type(lang)
+    // The preview waits while the list of suggestions is open.
+    await page.locator('.cm-tooltip-autocomplete').getByRole('option').click()
+    await expect(heading).toHaveText(title)
+  }
+})
+
 test('a browser that blocks the data of the site leaves the deck writable, and the page says that it keeps nothing', async ({ baseURL }, testInfo) => {
   // The setting « Block all sites from saving data » of Chromium, in the profile the browser starts with.
   const profile = testInfo.outputPath('profile')
