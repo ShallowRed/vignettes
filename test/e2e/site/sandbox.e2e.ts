@@ -1319,15 +1319,15 @@ test('« Présenter » opens the slide under the caret with the last key typed, 
   await closed
   await expect(slide(page)).toContainText('À décider cette semaine')
   await expect(notice(page, 'Ouvert sur la diapositive 6 sur 7')).toBeVisible()
-  await expect(page.locator('.cm-activeLine + .cm-line')).toContainText('À décider cette semaine')
+  await expect(page.locator('.cm-activeLine')).toContainText('À décider cette semaine')
   expect(faults).toEqual([])
 })
 
 test('« Modifier » finds the slide in a text that gained one before it, and leaves the caret when the slide left', async ({ page }) => {
   await openSandbox(page, { deck: '# Un\n\n---\n\n### Deux\n\nTexte\n\n---\n\n### Trois\n' })
   for (const [change, shown, line] of [
-    ['# Avant\n\n---\n\n', 'Deux', 'Deux'],
-    ['x', 'Avant', undefined],
+    ['# Avant\n\n---\n\n', 'Deux', '### Deux'],
+    ['x', 'Avant', 'x# Avant'],
   ] as const) {
     await page.locator('.cm-line', { hasText: shown }).click()
     await expect(slide(page)).toContainText(shown)
@@ -1340,10 +1340,7 @@ test('« Modifier » finds the slide in a text that gained one before it, and le
     const closed = presentation.waitForEvent('close')
     await presentation.keyboard.press('e').catch(() => {})
     await closed
-    if (line)
-      await expect(page.locator('.cm-activeLine + .cm-line')).toContainText(line)
-    else
-      await expect(page.locator('.cm-activeLine')).toHaveText('x# Avant')
+    await expect(page.locator('.cm-activeLine')).toHaveText(line)
   }
 })
 

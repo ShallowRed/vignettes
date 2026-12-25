@@ -3,7 +3,7 @@ import type { SlideTitle } from './split.ts'
 import type { TextChange } from './text-edits.ts'
 import type { TextRefusal } from './typed-text.ts'
 import { slideTitle, splitSlides } from './split.ts'
-import { applyTextChanges, contentRange, lineStarts } from './text-edits.ts'
+import { applyTextChanges, contentRange, headingTextRange, lineStarts, opensBlock } from './text-edits.ts'
 import { typedTextChange } from './typed-text.ts'
 
 /**
@@ -18,7 +18,13 @@ export interface OutlineSlide {
   v: number
   from: number
   to: number
-  /** The start of its text after its blank lines, where the caret goes to show the slide. */
+  /**
+   * Where the caret goes to show the slide: at the first word of its title, which
+   * a mark, a link or an icon written there leaves whole, after the marks of an
+   * empty heading, or at the start of its text after its blank lines. A text that
+   * starts with a component, an annotation, some code or another block would lose
+   * it to a word typed right before it: the caret goes on the blank line above.
+   */
   contentFrom: number
   title?: SlideTitle
 }
@@ -39,11 +45,20 @@ const lineBreak = (raw: string, text: string) => raw.includes('\r\n') ? text.rep
 /** The slides of a deck in the order of `splitSlides`, with their titles. */
 export function deckOutline(raw: string, parser: ParserId): OutlineSlide[] {
   const starts = lineStarts(raw)
-  return splitSlides(raw, parser).map(({ h, v, startLine, text }) => {
+  return splitSlides(raw, parser).map(({ h, v, startLine, separatorLine, text }) => {
     const from = starts[startLine - 1]!
     const to = from + text.length
-    const title = slideTitle(text)
-    return { h, v, from, to, contentFrom: contentRange(raw, from, to).from, ...(title ? { title: { ...title, from: from + title.from, to: from + title.to } } : {}) }
+    const written = slideTitle(text)
+    const title = written && { ...written, from: from + written.from, to: from + written.to }
+    // In a deck that its headings cut, the `---` that opens a slide is the first line of its text.
+    const start = separatorLine === startLine ? Math.min(starts[startLine] ?? to, to) : from
+    const body = contentRange(raw, start, to).from
+    const first = raw.slice(body, to).split('\n', 1)[0]!
+    const emptyHeading = headingTextRange(first)
+    // In a deck that its headings cut, the blank line above the first slide is above its text.
+    const apart = body > 0 && !raw.slice(raw.lastIndexOf('\n', body - 2) + 1, body - 1).trim()
+    const untitled = emptyHeading ? body + emptyHeading.from : apart && opensBlock(first) ? body - 1 : body
+    return { h, v, from, to, contentFrom: title?.from ?? untitled, ...(title ? { title } : {}) }
   })
 }
 
@@ -87,8 +102,8 @@ function expectedOf(raw: string, stacks: Stack[]): Expected[][] {
 
 /**
  * The edit, when the changed deck has the slides `expected` gives: the same
- * texts, at the same places. The caret goes to the start of the text of the
- * slide at `target`.
+ * texts, at the same places. The caret goes to the `contentFrom` of the slide
+ * at `target`.
  */
 function checked(raw: string, parser: ParserId, changes: TextChange[], expected: Expected[][], target: { h: number, v: number }): OutlineEdit | undefined {
   const after = applyTextChanges(raw, changes)

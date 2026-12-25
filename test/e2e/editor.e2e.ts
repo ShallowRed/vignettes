@@ -398,6 +398,13 @@ for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
   })
 }
 
+test('a deck opens with the caret on its first slide, where a button pressed before any click writes', async ({ page }) => {
+  const slug = await createDeck(page, 'ouverture', '---\ntitle: Ouverture\n---\n\n# Bilan\n')
+  await gotoEditor(page, `/edit/${slug}`)
+  await page.getByRole('button', { name: 'Bold' }).click()
+  await expect(page.locator('.cm-line')).toHaveText(['---', 'title: Ouverture', '---', '', '# **text**Bilan', ''])
+})
+
 test('Tab goes from one text of a slide template to the next, and leaves its settings whole', async ({ page }) => {
   await openNewDeck(page)
   await page.getByRole('button', { name: 'Slide', exact: true }).click()

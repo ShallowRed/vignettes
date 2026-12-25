@@ -39,7 +39,7 @@ describe('useSlideTarget', () => {
     ready.value = true
     await nextTick()
 
-    expect(caretLine(view)).toBe(8)
+    expect(caretLine(view)).toBe(9)
     expect(opened).toHaveBeenCalledWith(3, 4)
   })
 
@@ -48,7 +48,7 @@ describe('useSlideTarget', () => {
     ready.value = true
     await nextTick()
 
-    expect(caretLine(view)).toBe(12)
+    expect(caretLine(view)).toBe(13)
     expect(opened).toHaveBeenCalledWith(4, 4)
   })
 
@@ -70,8 +70,17 @@ describe('useSlideTarget', () => {
     const { view, opened, openSlide } = open(undefined)
     openSlide('1/1')
     openSlide('9/9')
-    expect(caretLine(view)).toBe(8)
+    expect(caretLine(view)).toBe(9)
     expect(opened.mock.calls).toEqual([[3, 4]])
+  })
+
+  it('opens a deck without text at its end, below its frontmatter', async () => {
+    const { view, ready, opened } = open('0', '---\ntitle: A\n---\n\n')
+    ready.value = true
+    await nextTick()
+
+    expect(view.state.selection.main.head).toBe(view.state.doc.length)
+    expect(opened).toHaveBeenCalledWith(1, 1)
   })
 
   it.each([['9/9'], ['1/x'], [undefined]])('leaves the caret at the start for the target %s', async (target) => {

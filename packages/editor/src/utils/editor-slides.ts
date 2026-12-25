@@ -4,7 +4,7 @@ import type { Translate } from '../config/editor-reference'
 import { codeFolding, foldEffect, foldGutter, foldKeymap, foldService, unfoldAll } from '@codemirror/language'
 import { Prec, RangeSet, StateField } from '@codemirror/state'
 import { Decoration, EditorView, gutterLineClass, GutterMarker, keymap, lineNumbers, MatchDecorator, ViewPlugin } from '@codemirror/view'
-import { frontmatterLineCount, parserIdFor, slideRanges, slideTitle, splitFrontmatter, yamlHeads } from '@vignettes/core/deck'
+import { deckOutline, frontmatterLineCount, parserIdFor, slideRanges, slideTitle, splitFrontmatter, yamlHeads } from '@vignettes/core/deck'
 
 /**
  * The deck structure in the markdown pane: line numbers, the lines of the slide
@@ -81,6 +81,12 @@ export function slideContentAt(state: EditorState, line: number): SlideBlock | u
   if (!block)
     return undefined
   return { from: block.opened ? block.from + 1 : block.from, to: block.to }
+}
+
+/** The first slide of the deck, whose `contentFrom` takes the caret out of the frontmatter. */
+export function firstSlide(state: EditorState) {
+  const text = state.doc.toString()
+  return deckOutline(text, parserIdFor(splitFrontmatter(text).data)).at(0)
 }
 
 // ── Current slide ────────────────────────────────────────────────────────────
@@ -224,6 +230,15 @@ function folding(t: Translate): Extension {
     }),
     keymap.of(foldKeymap),
   ]
+}
+
+/**
+ * Takes the caret to the first slide of a deck that opens: a button of the
+ * toolbar pressed before any click in the text then leaves the frontmatter and
+ * the title whole.
+ */
+export function openOnFirstSlide(view: EditorView): void {
+  view.dispatch({ selection: { anchor: firstSlide(view.state)?.contentFrom ?? view.state.doc.length } })
 }
 
 /** Folds every slide except the one under the caret, and the frontmatter. */

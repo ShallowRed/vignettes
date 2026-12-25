@@ -41,7 +41,7 @@ import { editorKeymap } from '../utils/editor-keymap'
 import { EDITOR_TEXT } from '../utils/editor-layout'
 import { deckLanguage } from '../utils/editor-markdown'
 import { previewProblemMarks } from '../utils/editor-problems'
-import { deckStructure } from '../utils/editor-slides'
+import { deckStructure, openOnFirstSlide } from '../utils/editor-slides'
 import { offeredSymbols } from '../utils/editor-symbols'
 import { editorTheme } from '../utils/editor-theme'
 import { wrappedLines } from '../utils/editor-wrap'
@@ -224,6 +224,7 @@ provide(LAYOUT_PROBE, layoutProbe)
 // A render takes its theme and the typography of its language as it mounts.
 const renderKey = ({ theme, lang }: PresentationData['metadata']) => `${theme} ${renderedLanguage(lang)}`
 
+watch(editorReady, () => openOnFirstSlide(editorView.value!), { once: true })
 const { openSlide } = useSlideTarget({
   initial: props.initialSlide,
   view: editorView,
