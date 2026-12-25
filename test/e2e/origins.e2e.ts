@@ -47,6 +47,9 @@ test('the deck origin sends a read of the studio to the studio and refuses a wri
   const read = await send(request, 'GET', SERVERS.origins.decksHost, '/')
   expect(read.status()).toBe(302)
   expect(read.headers().location).toBe(`${STUDIO}/`)
+  const encoded = await send(request, 'GET', SERVERS.origins.decksHost, '/l%E2%80%99essai%3F')
+  expect(encoded.status()).toBe(302)
+  expect(encoded.headers().location).toBe(`${STUDIO}/l%E2%80%99essai%3F`)
   expect((await send(request, 'POST', SERVERS.origins.decksHost, '/api/presentations')).status()).toBe(404)
 })
 

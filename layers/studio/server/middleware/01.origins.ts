@@ -15,6 +15,15 @@ const READ = new Set(['GET', 'HEAD'])
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 /**
+ * The path and query of a request as the browser sent them, for a redirect. h3
+ * decodes `event.path`: in `Location`, a decoded `’` or line break makes the
+ * answer fail, and a decoded `?` or `#` names another address.
+ */
+function sentPath(event: H3Event): string {
+  return event.node.req.url || '/'
+}
+
+/**
  * On an instance that serves its decks apart from the studio, each origin
  * answers its own routes (`shared/origins`). The deck origin sends a page of
  * the studio to the studio, and refuses any other request of the studio; the
@@ -40,21 +49,21 @@ export default defineEventHandler(async (event) => {
     // names the cause.
     if (!READ.has(event.method))
       throw createError({ statusCode: 404, statusMessage: `Not found: this instance answers on ${studio}` })
-    return sendRedirect(event, `${studio}${event.path}`, 302)
+    return sendRedirect(event, `${studio}${sentPath(event)}`, 302)
   }
   if (side === 'decks') {
     if (routeSide(event.method, event.path) !== 'studio')
       return
     if (!READ.has(event.method))
       throw createError({ statusCode: 404, statusMessage: 'Not found' })
-    return sendRedirect(event, `${studio}${event.path}`, 302)
+    return sendRedirect(event, `${studio}${sentPath(event)}`, 302)
   }
   if (!READ.has(event.method) || !isDeckPage(event.path))
     return
   const ticket = await ticketFor(event)
   return sendRedirect(event, ticket
-    ? `${decks}/deck-pass?${new URLSearchParams({ ticket, to: event.path })}`
-    : `${decks}${event.path}`, 302)
+    ? `${decks}/deck-pass?${new URLSearchParams({ ticket, to: sentPath(event) })}`
+    : `${decks}${sentPath(event)}`, 302)
 })
 
 /**
@@ -72,6 +81,7 @@ async function redirectInSpaces(event: H3Event) {
   const { hostname } = new URL(requestOrigin(event))
   const read = READ.has(event.method)
   const path = event.path
+  const sent = sentPath(event)
   const page = read ? pageOwner(path) : undefined
   // Whether the address names the space by its current name.
   const current = written !== null && written === slug
@@ -79,10 +89,10 @@ async function redirectInSpaces(event: H3Event) {
     if (routeSide(event.method, path) === 'studio') {
       if (!read)
         throw createError({ statusCode: 404, statusMessage: 'Not found' })
-      return sendRedirect(event, `${studio}${slug && routeOwner(path) === 'space' ? spacePath(slug, path) : path}`, 302)
+      return sendRedirect(event, `${studio}${slug && routeOwner(path) === 'space' ? spacePath(slug, sent) : sent}`, 302)
     }
     if (read && isDeckPage(path) && !current)
-      return sendRedirect(event, `${deckOriginOf(slug ?? await firstSpaceName(), decks)}${path}`, 302)
+      return sendRedirect(event, `${deckOriginOf(slug ?? await firstSpaceName(), decks)}${sent}`, 302)
     return
   }
   if (new URL(requestOrigin(event)).host !== new URL(studio).host) {
@@ -91,19 +101,19 @@ async function redirectInSpaces(event: H3Event) {
       return
     if (!read)
       throw createError({ statusCode: 404, statusMessage: `Not found: this instance answers on ${studio}` })
-    return sendRedirect(event, `${studio}${written ? spacePath(written, path) : path}`, 302)
+    return sendRedirect(event, `${studio}${written ? spacePath(written, sent) : sent}`, 302)
   }
   if (read && isDeckPage(path)) {
     const ticket = await ticketFor(event)
     const origin = deckOriginOf(slug ?? await firstSpaceName(), decks)
-    return sendRedirect(event, ticket ? `${origin}/deck-pass?${new URLSearchParams({ ticket, to: path })}` : `${origin}${path}`, 302)
+    return sendRedirect(event, ticket ? `${origin}/deck-pass?${new URLSearchParams({ ticket, to: sent })}` : `${origin}${sent}`, 302)
   }
   if (page === 'instance' && written)
-    return sendRedirect(event, path, 302)
+    return sendRedirect(event, sent, 302)
   if (page === 'space' && !current) {
     const target = slug ?? await (pathnameOf(path) === '/' ? lastSpaceName(event) : firstSpaceName())
     if (target)
-      return sendRedirect(event, spacePath(target, path), 302)
+      return sendRedirect(event, spacePath(target, sent), 302)
   }
 }
 

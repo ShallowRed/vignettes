@@ -150,14 +150,19 @@ export function stubH3Globals() {
   })
 }
 
+/** The request and the response of an event; `path` of an event is the decoded form of the address of its request. */
+function nodeOf({ path }: Record<string, unknown>) {
+  return { req: { url: path }, res: new EventEmitter() }
+}
+
 /** An H3-ish event authenticated as the given user (role read from the db), in a session resealed just now. */
 export function asUser(id: number, login: string, over: Record<string, any> = {}): any {
-  return { node: { res: new EventEmitter() }, session: { user: { id, login }, activeAt: Date.now() }, ...over, cookies: { 'nuxt-session': 'sealed', ...over.cookies } }
+  return { node: nodeOf(over), session: { user: { id, login }, activeAt: Date.now() }, ...over, cookies: { 'nuxt-session': 'sealed', ...over.cookies } }
 }
 
 /** An anonymous H3-ish event. */
 export function anon(over: Record<string, unknown> = {}): any {
-  return { node: { res: new EventEmitter() }, ...over }
+  return { node: nodeOf(over), ...over }
 }
 
 /** An H3-ish event carrying `Authorization: Bearer <token>`. */
