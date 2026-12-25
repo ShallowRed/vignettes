@@ -8,7 +8,7 @@ import { frontmatterKeyLines, frontmatterLineCount, splitFrontmatter } from './f
 import { inferMediaType, LEGACY_COMPONENTS, legacyComponentName, modernLayoutAttributes } from './layout.ts'
 import { valueMentions, valuePlace } from './mentions.ts'
 import { parserIdFor } from './parser.ts'
-import { ATX_RE, BLOCK_CLOSE_RE, COMPONENT_LINE_RE, LINK_DEFINITION_RE, linkDefinitionLines, proseLines, walk } from './scan.ts'
+import { ATX_RE, BLOCK_CLOSE_RE, COMPONENT_LINE_RE, LINK_DEFINITION_RE, linkDefinitionLines, outsideComments, proseLines, walk } from './scan.ts'
 import { FRONTMATTER_IMAGE_PATHS } from './schema.ts'
 import { slideIndexAt, splitSlides } from './split.ts'
 import { isDeckUrl, parsedForm, SITE_PATH_PREFIXES } from './urls.ts'
@@ -87,6 +87,8 @@ export interface ImageSource extends TextPlace {
   placed: boolean
   /** For the destination of a reference definition, the line of the first image that uses it. */
   usedAt?: number
+  /** True for an address in an HTML comment, or that images in comments alone use: the deck does not show it. */
+  commented?: true
 }
 
 /** A relative path of an image written in a deck, with its place. */
@@ -273,15 +275,23 @@ function imageDefinitionSources(raw: string): ImageSource[] {
   const parser = parserIdFor(splitFrontmatter(raw).data)
   const slides = parser === 'separator' ? splitSlides(raw, parser) : []
   const slideOf = (line: number) => slideIndexAt(slides, line)
-  // The line of the first image that uses each label.
-  const labels = new Map<string, number>()
+  const uses: { label: string, line: number, column: number }[] = []
   for (const { line, prose } of proseLines(raw)) {
     for (const match of prose.matchAll(IMAGE_REFERENCE_RE)) {
       // An escaped character is read apart, so that no image starts at an escaped bracket.
-      const label = match[1] !== undefined && `${slideOf(line)} ${referenceLabel(match[2] || match[1])}`
-      if (label && !labels.has(label))
-        labels.set(label, line)
+      if (match[1] !== undefined)
+        uses.push({ label: `${slideOf(line)} ${referenceLabel(match[2] || match[1])}`, line, column: match.index })
     }
+  }
+  // The line of the first image that uses each label, one outside the comments first.
+  const labels = new Map<string, { line: number, commented?: true }>()
+  for (const { label, line } of outsideComments(raw, uses)) {
+    if (!labels.has(label))
+      labels.set(label, { line })
+  }
+  for (const { label, line } of uses) {
+    if (!labels.has(label))
+      labels.set(label, { line, commented: true })
   }
   const frontmatter = frontmatterLineCount(raw)
   const walked = [...walk(lines, frontmatter)]
@@ -304,11 +314,11 @@ function imageDefinitionSources(raw: string): ImageSource[] {
       opening.add(line)
     }
     const definition = definitionDestination(text)
-    const usedAt = definition && labels.get(`${slideOf(line)} ${referenceLabel(definition.label)}`)
-    if (!definition || usedAt === undefined)
+    const use = definition && labels.get(`${slideOf(line)} ${referenceLabel(definition.label)}`)
+    if (!definition || !use)
       continue
     const { value, column } = definition
-    sources.push({ value, source: classifyImageSource(value), line, column, length: value.length, placed: !CHARACTER_REFERENCE_RE.test(value), usedAt })
+    sources.push({ value, source: classifyImageSource(value), line, column, length: value.length, placed: !CHARACTER_REFERENCE_RE.test(value), usedAt: use.line, ...(use.commented && { commented: true }) })
   }
   return sources
 }
@@ -345,7 +355,12 @@ export function deckImageSources(raw: string): ImageSource[] {
     if (media?.type === 'image')
       add(media.src)
   }
-  return [...frontmatterSources(raw), ...sources, ...htmlImageSources(raw), ...imageDefinitionSources(raw)].sort((a, b) => a.line - b.line || a.column - b.column)
+  const markdown = [...frontmatterSources(raw), ...sources, ...imageDefinitionSources(raw)]
+  const html = htmlImageSources(raw)
+  const shown = new Set([...outsideComments(raw, markdown), ...outsideComments(raw, html, { html: true })])
+  return [...markdown, ...html]
+    .map(source => shown.has(source) ? source : { ...source, commented: true as const })
+    .sort((a, b) => a.line - b.line || a.column - b.column)
 }
 
 /**

@@ -298,8 +298,7 @@ export function useSandboxMedia({ pictograms, text, writing }: SandboxMediaOptio
     /**
      * The address of an image of the deck, undefined for a source that keeps its
      * own. The fragment of a source names a part of an SVG. An absent image takes
-     * an address that the browser fails to load without a request, with the name
-     * by which the editor finds it in the text.
+     * an address that the browser fails to load without a request.
      */
     imageUrl: (src: string) => {
       const [, name, fragment = ''] = MEDIA_SOURCE_RE.exec(src) ?? []

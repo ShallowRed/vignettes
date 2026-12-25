@@ -5,11 +5,13 @@ import type { RevealApi } from 'reveal.js'
 import type { Ref, ShallowRef } from 'vue'
 import type { Translate } from '../config/editor-reference'
 import type { LineProblem } from '../utils/editor-problems'
+import type { PlacedImage } from '../utils/preview-images'
 import { completionStatus } from '@codemirror/autocomplete'
 import { EditorView } from '@codemirror/view'
-import { checkDeck, componentMentions, deckOutline, fragmentAtLine, parserIdFor, slideRanges, splitFrontmatter, valueMentions } from '@vignettes/core/deck'
+import { checkDeck, componentMentions, deckImageSources, deckOutline, fragmentAtLine, parserIdFor, slideRanges, splitFrontmatter } from '@vignettes/core/deck'
 import { DEFAULT_SLIDE_HEIGHT, DEFAULT_SLIDE_WIDTH } from '@vignettes/core/render'
 import { themedReveal } from '@vignettes/core/theme'
+import { useDeckImageUrl } from '@vignettes/nuxt/deck-image-url'
 import { buildPresentationData } from '@vignettes/nuxt/presentation-data'
 import { slideAtLine, unknownDeckComponents } from '@vignettes/nuxt/slide-map'
 import { listedFrontmatterProblems } from '../utils/editor-frontmatter'
@@ -17,7 +19,7 @@ import { editorIssues } from '../utils/editor-issues'
 import { jsonBlockAt } from '../utils/editor-json'
 import { placeProblems, setPreviewProblems } from '../utils/editor-problems'
 import { previewSourceReader } from '../utils/preview-header'
-import { imageMention, missingImages } from '../utils/preview-images'
+import { drawnImages, loadsImage, placedImages } from '../utils/preview-images'
 import { OVERFLOW_THRESHOLD, slideOverflow, transitionsEnded } from '../utils/preview-overflow'
 import { renderFailureMentions } from '../utils/render-failures'
 import { labelRevealArrows } from '../utils/reveal-arrows'
@@ -143,9 +145,8 @@ export function useEditorPreview(options: EditorPreviewOptions) {
 
   // The slide on screen, measured once the preview settles: its content that
   // reaches below the slide, by its first line, since the presentation and the
-  // PDF cut it there; and its images that fail to load, by their written address.
+  // PDF cut it there. The images of every slide are tried at the same time.
   const overflow = ref<{ line: number, slide: number } | null>(null)
-  const brokenImages = ref<{ src: string, line: number, column: number, length: number }[]>([])
   let slideTimer: ReturnType<typeof setTimeout> | undefined
   let slideCheck = 0
   function checkSlide() {
@@ -165,14 +166,7 @@ export function useEditorPreview(options: EditorPreviewOptions) {
       const index = ranges.findIndex(range => range.h === h && range.v === (v ?? 0))
       const startLine = ranges[index]?.startLine
       overflow.value = startLine && slideOverflow(reveal) > OVERFLOW_THRESHOLD ? { line: startLine, slide: index + 1 } : null
-      const missing = startLine ? await missingImages(reveal) : []
-      if (check !== slideCheck)
-        return
-      const mentions = valueMentions(raw.value)
-      brokenImages.value = missing.flatMap((src) => {
-        const mention = imageMention(mentions, src, startLine!)
-        return mention ? [{ src, line: mention.line, column: mention.column, length: mention.length }] : []
-      })
+      tryImages(reveal)
     }, 400)
   }
 
@@ -277,6 +271,40 @@ export function useEditorPreview(options: EditorPreviewOptions) {
       next.delete(owner)
     renderFailures.value = next
   }
+
+  // The images that fail to load, by the address drawn. One that loaded is not
+  // loaded again; the others are after each parse, and one that never answers
+  // holds none of them back.
+  const imageUrl = useDeckImageUrl()
+  const images = shallowRef<PlacedImage[]>([])
+  const loadedImages = new Set<string>()
+  const failedImages = shallowReactive(new Set<string>())
+  const brokenImages = computed(() => images.value.filter(image => failedImages.has(image.address)))
+  let tried = ''
+  function tryImages(reveal: RevealApi) {
+    const drawn = drawnImages(reveal)
+    const trying = [parsedText.value, ...drawn].join('\n')
+    if (trying === tried)
+      return
+    tried = trying
+    images.value = placedImages(parsedText.value, drawn, imageUrl)
+    for (const address of new Set(images.value.map(image => image.address))) {
+      if (loadedImages.has(address))
+        continue
+      loadsImage(address).then((loads) => {
+        if (loads) {
+          loadedImages.add(address)
+          failedImages.delete(address)
+        }
+        else {
+          failedImages.add(address)
+        }
+      })
+    }
+  }
+
+  // A host that gives an image its address after the parse draws it again without another one.
+  watch(() => deckImageSources(parsedText.value).map(({ value }) => imageUrl(value)).join('\n'), checkSlide)
 
   // The frontmatter guide marks its own problems in the source pane; the list
   // shows them with the others, the most severe first.

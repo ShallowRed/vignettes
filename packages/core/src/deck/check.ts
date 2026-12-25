@@ -4,7 +4,7 @@ import type { ImagePath, TextPlace } from './images.ts'
 import type { LayoutMention } from './layout.ts'
 import type { LegacyMention } from './legacy-forms.ts'
 import type { AttributeMention, ComponentAttributeIssue, ComponentMention, MalformedAttributes } from './mentions.ts'
-import type { CommentRange, OpenBlock } from './scan.ts'
+import type { OpenBlock } from './scan.ts'
 import type { DeckFileIssue } from './schema.ts'
 import { MAX_MEDIA_BYTES } from '../media.ts'
 import { iconCollection, themeIconName } from '../theme/icons.ts'
@@ -18,7 +18,7 @@ import { layoutMentions, mediaReferences } from './layout.ts'
 import { legacyMentions } from './legacy-forms.ts'
 import { attributedDirective, attributeMentions, blocksInItems, componentAttributeIssues, componentMentions, malformedAttributeMentions, unclosedBlocks, valueMentions, valuePlace, writtenComponentNames } from './mentions.ts'
 import { longTable, slowParagraph } from './reading-cost.ts'
-import { commentRanges } from './scan.ts'
+import { outsideComments } from './scan.ts'
 import { readDeckFile } from './schema.ts'
 import { DeckWriteError, isDeckSlug, prepareDeckWrite } from './source.ts'
 
@@ -251,16 +251,6 @@ function byPlace(a: Pick<TextPlace, 'line' | 'column'>, b: Pick<TextPlace, 'line
   return a.line - b.line || a.column - b.column
 }
 
-/** The problems written outside the comments, in the order of the text. */
-function outsideComments(problems: DeckProblem[], comments: readonly CommentRange[]): DeckProblem[] {
-  let next = 0
-  return problems.sort(byPlace).filter((problem) => {
-    while (next < comments.length && byPlace({ line: comments[next]!.line, column: comments[next]!.to }, problem) <= 0)
-      next++
-    return next === comments.length || byPlace(problem, { line: comments[next]!.line, column: comments[next]!.from }) < 0
-  })
-}
-
 /**
  * The problems found in the text of a deck alone, those of the block checks of
  * the extensions included, in the order of the text. An HTML comment holds none,
@@ -282,7 +272,7 @@ export function checkDeck(raw: string): DeckProblem[] {
   const problems = [
     ...frontmatterProblems(raw).map(problem => ({ ...problem, check: 'frontmatter' as const, severity: TEXT_SEVERITIES.frontmatter })),
     ...unknownThemes(raw).map(theme => ({ ...theme, check: 'unknown-theme' as const, severity: TEXT_SEVERITIES['unknown-theme'] })),
-    ...outsideComments(written, commentRanges(raw)),
+    ...outsideComments(raw, written),
     ...slowParagraphs(raw).map(place => ({ ...place, check: 'too-many-brackets' as const, severity: TEXT_SEVERITIES['too-many-brackets'] })),
     ...longTables(raw).map(place => ({ ...place, check: 'too-many-table-cells' as const, severity: TEXT_SEVERITIES['too-many-table-cells'] })),
     ...blockProblems(raw),
@@ -332,11 +322,14 @@ export type LocalImageFact
 
 /**
  * The problems of the image sources of a deck, from the facts the command line
- * read for each local source, by its path (`classifyImageSource`).
+ * read for each local source, by its path (`classifyImageSource`). An image in
+ * an HTML comment has none: the deck does not show it.
  */
 export function checkDeckFiles(raw: string, facts: ReadonlyMap<string, LocalImageFact>): DeckProblem[] {
   const problems: DeckProblem[] = []
-  for (const { value, source, placed, line, column, length } of deckImageSources(raw)) {
+  for (const { value, source, placed, line, column, length, commented } of deckImageSources(raw)) {
+    if (commented)
+      continue
     const place = { value, line, column, length }
     if (source.kind === 'other') {
       problems.push({ ...place, check: 'image-source-other', severity: 'warning' })
@@ -358,7 +351,7 @@ export function checkDeckFiles(raw: string, facts: ReadonlyMap<string, LocalImag
     else if (fact && !fact.type)
       problems.push({ ...place, check: 'image-type', severity: 'error' })
   }
-  for (const path of unreadImagePaths(raw))
+  for (const path of outsideComments(raw, unreadImagePaths(raw), { html: true }))
     problems.push({ ...path, check: 'image-unread', severity: 'warning' })
   return problems.sort(byPlace)
 }
@@ -367,14 +360,14 @@ export function checkDeckFiles(raw: string, facts: ReadonlyMap<string, LocalImag
  * The problems of the text the command line sends to an instance: the
  * relative paths of images it keeps, outside those `image-unread` reports on
  * the same line and the places `withImageSources` gives in `left`, whose
- * sources `checkDeckFiles` reports; and the refusals of `prepareDeckWrite`
+ * sources `checkDeckFiles` reports, and outside the HTML comments; and the refusals of `prepareDeckWrite`
  * but that of the slug, which `push` checks itself.
  */
 export function checkDeckWrite(sent: string, { slug, left = [] }: { slug: string, left?: readonly TextPlace[] }): DeckProblem[] {
   const firstLine = { line: 1, column: 0, length: sent.split('\n')[0]!.replace(/\r$/, '').length }
   const problems: DeckProblem[] = []
   const reported = [...unreadImagePaths(sent), ...left]
-  for (const path of leftImagePaths(sent)) {
+  for (const path of outsideComments(sent, leftImagePaths(sent), { html: true })) {
     if (!reported.some(other => other.line === path.line && other.column <= path.column && path.column < other.column + other.length))
       problems.push({ ...path, check: 'image-not-replaced', severity: 'warning' })
   }
