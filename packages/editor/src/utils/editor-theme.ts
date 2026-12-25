@@ -125,7 +125,8 @@ function baseTheme(palette: Palette, dark: boolean): Extension {
     '.cm-fold-marker:hover': { color: palette.heading, backgroundColor: palette.activeLine },
     '.cm-fold-marker svg': { width: '14px', height: '14px' },
     '.cm-fold-marker--closed svg': { transform: 'rotate(-90deg)' },
-    '.cm-slide-fold': { display: 'inline-flex', alignItems: 'baseline', gap: '8px', margin: '0 6px', padding: '0 8px', borderRadius: '4px', backgroundColor: palette.codeBackground, color: palette.dimmed, cursor: 'pointer', fontFamily: 'ui-sans-serif, system-ui, sans-serif', fontSize: '12px' },
+    // The hanging indent of the line would draw the label over the count.
+    '.cm-slide-fold': { display: 'inline-flex', alignItems: 'baseline', gap: '8px', textIndent: '0', margin: '0 6px', padding: '0 8px', borderRadius: '4px', backgroundColor: palette.codeBackground, color: palette.dimmed, cursor: 'pointer', fontFamily: 'ui-sans-serif, system-ui, sans-serif', fontSize: '12px' },
     '.cm-slide-fold:hover': { color: palette.heading },
     '.cm-slide-fold__label': { color: palette.heading, fontWeight: '600' },
     '.cm-mdc-name': { color: palette.component },
