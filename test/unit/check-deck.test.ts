@@ -313,6 +313,21 @@ describe('checkDeckFiles', () => {
     ])
   })
 
+  it('finds nothing in a comment, and still reads the lines around it', () => {
+    const commented = '---\ntitle: A\n---\n\n<!--\n![a](./missing.png) <video src="./html.png">\n-->\n\nTexte <!-- ![a](./missing.png) --> ![c](./text.png)\n'
+    expect(checkDeckFiles(commented, new Map(facts)).map(coded)).toEqual([['image-type', 'error', 9]])
+    expect(checkDeckWrite(commented, { slug: 'deck' }).map(problem => [...coded(problem), 'value' in problem && problem.value])).toEqual([['image-not-replaced', 'warning', 9, './text.png']])
+  })
+
+  it('reads the HTML after a comment on its line, which the slide shows, and no definition that images in comments alone use', () => {
+    const lines = ['---', 'title: A', '---', '', '<!-- logo --> <img src="./missing.png"> <!-- <img src="./text.png"> -->', '', '<!-- ![a][plan] -->', '', '[plan]: ./missing.png', '']
+    expect(checkDeckFiles(lines.join('\n'), new Map(facts)).map(coded)).toEqual([['image-missing', 'error', 5]])
+    expect(checkDeckFiles([...lines, '![a][plan]', ''].join('\n'), new Map(facts)).map(coded)).toEqual([['image-missing', 'error', 5], ['image-missing', 'error', 9]])
+    const after = '<!-- a --> <video src="./html.png">\n\n<!-- b --> <img src="./text.png">\n'
+    expect(checkDeckFiles(after, new Map()).map(coded)).toContainEqual(['image-unread', 'warning', 1])
+    expect(checkDeckWrite(after, { slug: 'deck' }).map(coded)).toEqual([['image-not-replaced', 'warning', 3]])
+  })
+
   it('finds nothing in a deck without an image source', () => {
     expect(checkDeckFiles('---\ntitle: A\n---\n\n# B\n', new Map())).toEqual([])
   })
@@ -481,6 +496,7 @@ describe('the checks of an extension (deckCheckRequests, deckCheckProblems)', ()
       meta: { title: 'A', demo: 'https://index.example' },
     }])
     expect(deckCheckRequests('---\ntitle: A\n---\n\n:layout{src="/a.png"}\n')).toEqual([])
+    expect(deckCheckRequests('---\ntitle: A\n---\n\n<!--\n:layout{src="demo:b"}\n-->\n')).toEqual([])
     expect(checkDeck(raw)).toEqual([])
   })
 

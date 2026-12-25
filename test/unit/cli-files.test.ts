@@ -180,6 +180,15 @@ describe('a deck and its images (readLocalDeck of packages/cli/src/local-deck.ts
     expect(deck.problems).toEqual([])
   })
 
+  it('sends an image written in a comment, and reports none that it cannot send', async () => {
+    writeFileSync(join(folder, 'sub', 'a.png'), PNG)
+    const commented = (first: string) => `---\ntitle: T\n---\n\n# A\n\n<!--\n![a](${first}) ![b](./absent.png) <img src="./a&amp;b.png">\n-->\n`
+    writeFileSync(join(folder, 'talk.md'), commented('./sub/a.png'))
+    const deck = await readLocalDeck(join(folder, 'talk.md'))
+    expect(deck.sent).toBe(commented(`/media/${await mediaName(PNG, 'image/png')}`))
+    expect(deck.problems).toEqual([])
+  })
+
   it('reports a missing image whose path holds a space once, without a warning on a part of its path', async () => {
     writeFileSync(join(folder, 'sub', 'a.png'), PNG)
     writeFileSync(join(folder, 'talk.md'), '---\ntitle: T\n---\n\n# A\n\n![s](./sub/a.png) ![a](<./a b.png>)\n')

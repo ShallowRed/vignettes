@@ -334,17 +334,20 @@ export interface CommentRange {
  * The HTML comments that Markdown hides, outside the frontmatter, code and the
  * YAML heads of the blocks: the whole lines of a comment that starts its line,
  * and a comment that follows text, read on its line alone. A heading, a list or
- * a block on the next line would show the rest of it.
+ * a block on the next line would show the rest of it. With `html`, a comment that
+ * starts its line hides nothing after its `-->`: the page shows the HTML written there.
  */
-export function commentRanges(raw: string): CommentRange[] {
+export function commentRanges(raw: string, { html = false } = {}): CommentRange[] {
   const ranges: CommentRange[] = []
   for (const { index, text, code, yaml, comment } of walk(raw.split('\n'), frontmatterLineCount(raw))) {
     const line = index + 1
-    if (comment)
+    const opening = text.indexOf('<!--')
+    const whole = comment && (!html || code || yaml || opening === -1 || !text.includes('-->', opening + COMMENT_OPEN_LENGTH))
+    if (whole)
       ranges.push({ line, from: 0, to: text.length })
-    if (code || yaml || comment)
+    if (code || yaml || whole)
       continue
-    const prose = withoutInlineCode(text)
+    const prose = comment ? text : withoutInlineCode(text)
     for (let from = prose.indexOf('<!--'); from !== -1; from = prose.indexOf('<!--', from + 1)) {
       if (prose[from - 1] === '\\')
         continue
@@ -356,6 +359,18 @@ export function commentRanges(raw: string): CommentRange[] {
     }
   }
   return ranges
+}
+
+/** The items written outside the comments of `commentRanges`, in the order of the text. */
+export function outsideComments<Item extends { line: number, column: number }>(raw: string, items: readonly Item[], options?: { html?: boolean }): Item[] {
+  const comments = commentRanges(raw, options)
+  let next = 0
+  return [...items].sort((a, b) => a.line - b.line || a.column - b.column).filter(({ line, column }) => {
+    while (next < comments.length && (comments[next]!.line < line || (comments[next]!.line === line && comments[next]!.to <= column)))
+      next++
+    const comment = comments[next]
+    return !comment || comment.line > line || comment.from > column
+  })
 }
 
 // A quoted value keeps its backslash escapes, as `\'` in `'"x\'y"'`. An

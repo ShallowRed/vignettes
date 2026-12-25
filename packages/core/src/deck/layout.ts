@@ -8,7 +8,7 @@ import { attributeKey, attributeSource } from './attributes.ts'
 import { closedValues, componentKey, deckComponentNamed, deckComponents } from './components.ts'
 import { componentGroups, parseMediaReference } from './extensions.ts'
 import { valueMentions, valuePlace } from './mentions.ts'
-import { ATX_RE, BLOCK_CLOSE_RE, blockAttributes, COMPONENT_LINE_RE, MARKDOWN_IMAGE_LINE_RE, proseLines, walk } from './scan.ts'
+import { ATX_RE, BLOCK_CLOSE_RE, blockAttributes, COMPONENT_LINE_RE, MARKDOWN_IMAGE_LINE_RE, outsideComments, proseLines, walk } from './scan.ts'
 import { lineStarts } from './text-edits.ts'
 
 /**
@@ -760,12 +760,13 @@ function referencePlace(lines: readonly string[], mention: ValueMention, scheme:
  * `:layout` that holds one, the attributes of the earlier format that wrote
  * one (`LEGACY_REFERENCE_ATTRIBUTES`), the attributes that the `references` of
  * a component's `layout` key name, and the `mediaLinks` attributes holding a
- * `<scheme>:<id>` reference, wherever the component is written.
+ * `<scheme>:<id>` reference, wherever the component is written outside an HTML
+ * comment.
  */
 export function mediaReferences(raw: string): PlacedMediaReference[] {
   const lines = raw.split('\n')
   const references: PlacedMediaReference[] = []
-  for (const mention of valueMentions(raw)) {
+  for (const mention of outsideComments(raw, valueMentions(raw))) {
     if (componentKey(mention.tag) === 'layout') {
       const reference = mention.name === 'src' ? parseMediaReference(mention.value) : undefined
       if (reference)

@@ -53,6 +53,8 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 
 ## Codes of the problems
 
+An HTML comment that starts its line, or that opens and closes on one line, gives no problem, an image whose file is absent included; `too-many-brackets` and `too-many-table-cells` count its text all the same. A comment of several lines that is indented, under a list item for instance, is read as text. A local image in a comment is sent like the others when its file can be read, so that its path is right once the comment is removed.
+
 - `frontmatter`, error: the front matter has no closing line, its YAML cannot be read, it gives no title, or one of its values is refused.
 - `malformed`, error: the attributes of a component cannot be read, for a missing brace or quote or for typographic quotes, or its YAML head cannot be read, for a YAML error, a key written twice or a YAML alias (`*name`), or for a missing closing `---` line.
 - `component-attribute`, warning: an attribute the component does not know, a value it reads otherwise than written, an address whose scheme no extension built into the command line declares, or an attribute it requires.

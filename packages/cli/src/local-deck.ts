@@ -59,8 +59,8 @@ async function readArchiveDeck(file: string): Promise<LocalDeck> {
 function checkedDeck(deck: Pick<LocalDeck, 'file' | 'slug' | 'origin' | 'archive' | 'raw'>, { text: sent, unplaced, left, facts, images }: LocalImages): LocalDeck {
   const { raw, slug } = deck
   const problems = [...checkDeck(raw), ...checkDeckFiles(raw, facts)]
-  for (const { value, line, column, length } of unplaced) {
-    if (!problems.some(problem => problem.check === 'image-unplaced' && problem.line === line && problem.column === column))
+  for (const { value, line, column, length, commented } of unplaced) {
+    if (!commented && !problems.some(problem => problem.check === 'image-unplaced' && problem.line === line && problem.column === column))
       problems.push({ value, line, column, length, check: 'image-unplaced', severity: 'error' })
   }
   problems.push(...checkDeckWrite(sent, { slug, left }))

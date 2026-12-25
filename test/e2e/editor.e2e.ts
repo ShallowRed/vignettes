@@ -83,6 +83,45 @@ test('a slide drawn again keeps its place while the preview stays on its slide',
   await expect(slide.locator('h2')).toContainText('Page intégrée')
 })
 
+test('the list of problems names the missing images of every slide and of the front matter, and drops one once its address is right', async ({ page }) => {
+  const absent = (digit: string) => `/media/${digit.repeat(32)}.png`
+  // The host of the last image never answers.
+  await page.route('https://lent.example/**', () => {})
+  const slug = await createDeck(page, 'images', `---
+title: Images
+backgrounds:
+  h1: ${absent('1')}
+---
+
+# Images
+
+![Présente](/images/placeholder\\-dark.svg)
+
+## Deux
+
+<!-- photo --> <img src="${absent('2')}">
+
+<!-- ![En réserve](${absent('3')}) -->
+
+## Trois
+
+![Absente][plan]
+
+[plan]: ${absent('4')}
+
+![Lente](https://lent.example/photo.png)
+`)
+  await gotoEditor(page, `/edit/${slug}`)
+  const problems = page.getByRole('list', { name: 'Problems in the text' }).getByRole('button', { name: 'image not found' })
+  await expect(problems).toHaveText(['Line 4: image not found', 'Line 13: image not found', 'Line 21: image not found'])
+
+  await page.locator('.cm-line', { hasText: '[plan]:' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+Home')
+  await page.keyboard.type('[plan]: /images/placeholder.svg')
+  await expect(problems).toHaveText(['Line 4: image not found', 'Line 13: image not found'])
+})
+
 test('the list of problems places on its line an alias of a YAML head, which the render refuses', async ({ page }) => {
   await signInAsEditor(page)
   await page.goto(`${STUDIO}/edit/cadres`)
