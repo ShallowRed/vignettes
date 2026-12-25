@@ -72,6 +72,24 @@ test('a photo beside the text leaves the bloc marque in view', async ({ page, br
   expect(await meets(page, '.slide-brand')).toBe(false)
 })
 
+test('the arrows and the slide number read on an image behind the text, on the screen and on the printed page', async ({ page, browserName }) => {
+  const white = 'rgb(255, 255, 255)'
+  for (const [at, kind] of [['1/1', 'media-veil'], ['1/2', 'media-card']]) {
+    await page.goto(`/slides/liens-sur-fond-sombre#/${at}`)
+    await expect(page.locator(`.reveal .slides section.present.${kind}`)).toHaveCount(1)
+    await expect(page.locator('.reveal .controls')).toHaveCSS('color', white)
+    await expect(page.locator('.reveal .controls')).toHaveCSS('filter', /drop-shadow/)
+    await expect(page.locator('.reveal > .slide-number')).toHaveCSS('color', white)
+    await expect(page.locator('.reveal > .slide-number')).toHaveCSS('text-shadow', /3px/)
+  }
+
+  if (browserName !== 'chromium')
+    return
+  await page.addInitScript(() => window.print = () => {})
+  await page.goto('/slides/liens-sur-fond-sombre?print-pdf')
+  await expect(page.locator('.pdf-page:has(> section.media-card) > .slide-number')).toHaveCSS('color', white)
+})
+
 test('the arrows, the slide number and the pinned link read beside a photo and over it', async ({ page }) => {
   const white = 'rgb(255, 255, 255)'
   const controls = page.locator('.reveal .controls')

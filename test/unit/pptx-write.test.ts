@@ -317,6 +317,27 @@ describe('writePptx', () => {
     expect(await colors(STYLE)).toEqual(['E3E3FD', 'FFFFFF', '000091'])
   })
 
+  it('writes the slide number in white under a veil, and on a plate over another image', async () => {
+    const layout = (attributes: string) => `:layout{src="/images/photo.png" ${attributes}}`
+    const annotations = ['', layout('media="behind" veil="60%"'), layout('media="behind"'), ':slide-background{image="/images/photo.png"}', layout('media="right" fit="cover"'), layout('media="bottom" fit="cover"'), layout('media="left" fit="cover"'), layout('media="right" fit="contain"')]
+    const raw = (slideNumber: boolean) => `---\ntitle: Numéros\nreveal:\n  slideNumber: ${slideNumber}\n---\n\n${annotations.map(annotation => `### Un titre\n\n${annotation}\n\nUne phrase.\n`).join('\n---\n\n')}`
+    const { zip } = await write(raw(true), STYLE)
+    const numbers = await Promise.all(slidePaths(zip, 'slides', 'slide').map(async (path) => {
+      const shapes = (await zip.file(path)!.async('string')).split('<p:sp>')
+      const number = shapes.findIndex(shape => shape.includes('type="sldNum"'))
+      const offset = (shape: string) => shape.match(/<a:off [^>]*>/)![0]
+      const color = (shape: string) => shape.match(/<a:srgbClr val="(\w+)"/)![1]
+      const plate = offset(shapes[number]!) === offset(shapes[number - 1]!) ? color(shapes[number - 1]!) : undefined
+      return [color(shapes[number]!), plate, ...shapes[number]!.match(/<a:bodyPr lIns="(\d+)"[^>]* anchor="(\w+)"/)!.slice(1)]
+    }))
+    const [plain, veiled, onPlate] = [[STYLE.text, undefined, '91440', 't'], ['FFFFFF', undefined, '91440', 't'], [STYLE.text, 'FFFFFF', '0', 'ctr']]
+    expect(numbers).toEqual([plain, veiled, onPlate, onPlate, onPlate, onPlate, plain, plain])
+
+    const without = await write(raw(false), STYLE)
+    for (const path of slidePaths(without.zip, 'slides', 'slide'))
+      expect(await without.zip.file(path)!.async('string')).not.toContain('type="sldNum"')
+  })
+
   it('takes from the fixed master the values the host could not read', async () => {
     const { zip } = await write(readFileSync(join(ROOT, EXPORT_DECK), 'utf8'), { roles: { section: { background: '000091' } } })
     const presentation = await zip.file('ppt/presentation.xml')!.async('string')
