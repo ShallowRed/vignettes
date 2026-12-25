@@ -1,5 +1,5 @@
 import type { AddressRead } from '@vignettes/core/deck'
-import { bodyMedia, bodyMediaLayout, deckCheckProblems, deckCheckRequests, deckImageSources, mediaReferences, readAttribute, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
+import { bodyMedia, bodyMediaLayout, checkDeck, deckCheckProblems, deckCheckRequests, deckImageSources, mediaReferences, readAttribute, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { resolveFrameHref, storyFrameAnchorAttributes } from '../../packages/storybook/src/story-url.ts'
@@ -70,6 +70,18 @@ describe('mediaLinks in @vignettes/core (attributes.ts, layout.ts, images.ts)', 
 })
 
 describe('story check on StoryFrame href="story:..."', () => {
+  it.each(['stroy:button--primary', 'localhost:6006/?path=/story/a--b', 'tel:123'])('warns of a href whose scheme no extension declares: %s', (href) => {
+    const raw = `---\ntitle: A\n---\n\n## One\n\n::StoryFrame{src="/media/a.png" type="image" href="${href}"}\n::\n`
+    const [problem, ...others] = checkDeck(raw)
+    expect(others).toEqual([])
+    expect(problem).toMatchObject({ check: 'component-attribute', kind: 'unknown-scheme', severity: 'warning', component: 'StoryFrame', name: 'href', line: 7 })
+    expect(raw.split('\n')[6]!.slice(problem!.column, problem!.column + problem!.length)).toBe(`href="${href}"`)
+  })
+
+  it.each(['story:button--primary', 'https://sb.example/docs', '/slides/other'])('finds nothing in the href %s', (href) => {
+    expect(checkDeck(`---\ntitle: A\n---\n\n## One\n\n::StoryFrame{src="/media/a.png" type="image" href="${href}"}\n::\n`)).toEqual([])
+  })
+
   it('checks story references carried by href for unknown stories and missing storybook key', () => {
     const okDeck = '---\ntitle: A\nstorybook: https://sb.example\n---\n\n## One\n\n::StoryFrame{src="/media/a.png" type="image" href="story:button--primary"}\n::\n'
     expect(deckCheckProblems(deckCheckRequests(okDeck), new Map([[INDEX, read({ v: 5, entries: ENTRIES })]]))).toEqual([])

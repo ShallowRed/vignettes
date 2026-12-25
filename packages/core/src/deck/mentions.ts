@@ -3,8 +3,9 @@ import type { TextPlace } from './images.ts'
 import type { OpenBlock, WrittenAttribute } from './scan.ts'
 import type { SlideRange } from './split.ts'
 import type { YamlValueForm } from './yaml-attributes.ts'
-import { isRefusedEmbed, isValueless, readAttribute } from './attributes.ts'
+import { acceptsMediaReference, isRefusedEmbed, isValueless, readAttribute } from './attributes.ts'
 import { ANNOTATION_TAGS, attributeNamed, componentKey, DECK_ANNOTATIONS, deckComponentNamed, deckComponents } from './components.ts'
+import { parseMediaReference } from './extensions.ts'
 import { frontmatterLineCount } from './frontmatter.ts'
 import { HTML_TAGS } from './html-tags.ts'
 import { LAYOUT_ATTRIBUTES, legacyComponentLayout } from './layout.ts'
@@ -653,13 +654,14 @@ export function attributedDirective(tag: string): AttributedDirective | undefine
  * An attribute that its component leaves unused: a name it does not declare
  * (`unknown`), `"false"` written to a `true`/`false` attribute without the
  * colon (`false-text`), which the component reads as a text, so as true, or a
- * text attribute that holds no text (`no-value`, see `isValueless`). Or an
+ * text attribute that holds no text (`no-value`, see `isValueless`), or a media
+ * reference whose scheme no extension declares (`unknown-scheme`). Or an
  * attribute the component needs and the block leaves out (`missing`), placed
  * on the directive. Or an attribute of the `{…}` block that the YAML head writes
  * again (`duplicate`).
  */
 export interface ComponentAttributeIssue {
-  kind: 'unknown' | 'false-text' | 'no-value' | 'missing' | 'duplicate'
+  kind: 'unknown' | 'false-text' | 'no-value' | 'unknown-scheme' | 'missing' | 'duplicate'
   /** The component, by its declared name. */
   component: string
   /** The attribute as written, or as declared when it is missing. */
@@ -694,7 +696,11 @@ export function componentAttributeIssues(raw: string): ComponentAttributeIssue[]
         ? 'unknown'
         : attribute.boolean && !mention.name.startsWith(':') && mention.value === 'false'
           ? 'false-text'
-          : !malformed && 'name' in reading && isValueless(directive.name, reading.name, reading.value) ? 'no-value' : undefined
+          : malformed || !('name' in reading)
+            ? undefined
+            : isValueless(directive.name, reading.name, reading.value)
+              ? 'no-value'
+              : acceptsMediaReference(directive.name, reading.name) && parseMediaReference(reading.value)?.registered === false ? 'unknown-scheme' : undefined
       if (kind)
         issues.push({ kind, ...place, line: mention.line ?? place.line, name: mention.name, column: mention.column, length: mention.length })
     }

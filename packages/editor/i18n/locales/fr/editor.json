@@ -177,6 +177,8 @@
       "attributeMissingShort": "Ligne {line} : attribut « {name} » manquant",
       "attributeDuplicate": "« {name} » est écrit entre accolades et dans la tête YAML de {component} : gardez l'un des deux.",
       "attributeDuplicateShort": "Ligne {line} : « {name} » écrit deux fois",
+      "attributeUnknownScheme": "L'adresse de « {name} » commence par un schéma qu'aucune extension ne déclare : {component} l'ignore. Vérifiez ce qui précède « : », ou écrivez une adresse qui commence par https:// ou http://.",
+      "attributeUnknownSchemeShort": "Ligne {line} : schéma d'adresse inconnu",
       "layoutUnknownAttribute": "Attribut inconnu de :layout : « {name} ». Choisissez un attribut dans l'aide.",
       "layoutUnknownAttributeShort": "Ligne {line} : attribut « {name} » inconnu",
       "layoutInvalidValue": "Valeur inconnue pour « {name} » : choisissez parmi {values}.",

@@ -42,8 +42,8 @@ function isSafeSitePath(value: string): boolean {
 
 /**
  * Whether a canonical `StoryFrame` source may be stored on a comment thread:
- * an uploaded `/media/<mediaName>` path, a registered media reference (or
- * `story:<id>`), a safe root-relative path, or an `http:`/`https:` URL.
+ * a registered media reference (or `story:<id>`), or any address the deck
+ * takes for a frame (`isDeckUrl`), up to `MAX_FRAME_SRC_LENGTH` and without control characters.
  */
 export function isAllowedFrameSrc(value: string): boolean {
   if (!value || value.length > MAX_FRAME_SRC_LENGTH || hasControlChar(value))
@@ -51,21 +51,22 @@ export function isAllowedFrameSrc(value: string): boolean {
   const ref = parseMediaReference(value)
   if (ref)
     return ref.scheme === 'story' || ref.registered
-  if (value.startsWith('/')) {
-    if (!isSafeSitePath(value) || !isDeckUrl(value, 'page'))
-      return false
-    if (isUploadedFile(value, PLACEHOLDER_ORIGIN))
-      return value.startsWith('/media/') && isMediaName(value.slice('/media/'.length))
-    return true
-  }
-  return /^https?:\/\//i.test(value) && isDeckUrl(value, 'page')
+  return isDeckUrl(value, 'page')
 }
 
-/** Whether a stored `frameSrc` is a browser-openable URL (not a `story:` media reference). */
+/**
+ * Whether a stored `frameSrc` opens from a link of the panel: an uploaded
+ * `/media/<mediaName>` path, a safe root-relative path, or an `http:`/`https:` URL.
+ */
 export function isClickableFrameSrc(value: string | null | undefined): value is string {
-  if (!value || !isAllowedFrameSrc(value))
+  if (!value || !isAllowedFrameSrc(value) || parseMediaReference(value))
     return false
-  return !parseMediaReference(value)
+  if (!value.startsWith('/'))
+    return /^https?:\/\//i.test(value)
+  if (!isSafeSitePath(value))
+    return false
+  const path = value.split(/[?#]/, 1)[0]!
+  return !isUploadedFile(value, PLACEHOLDER_ORIGIN) || (path.startsWith('/media/') && isMediaName(path.slice('/media/'.length)))
 }
 
 /**
@@ -144,7 +145,7 @@ function validateCommentAnchor(data: AnchorValidationInput, ctx: z.RefinementCtx
     ctx.addIssue({
       code: 'custom',
       path: ['frameSrc'],
-      message: 'frameSrc must be a valid media path, story reference or http(s) URL',
+      message: 'frameSrc must be a story reference or an address a deck takes for a frame',
     })
   }
 

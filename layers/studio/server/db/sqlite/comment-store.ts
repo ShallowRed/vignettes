@@ -1,7 +1,7 @@
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { CommentUserProfile } from '../comment-records.ts'
 import type { CommentStore, StoredCommentThread } from '../ports.ts'
-import { and, asc, count, eq, inArray, isNull, lte } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNull, lte, ne } from 'drizzle-orm'
 import { deletedMessageValues, deletionOf, hydrateCommentMessage, hydrateCommentThreads, referencedUserIds } from '../comment-records.ts'
 import { commentMessages, commentThreads, deckVersions, users } from './schema.ts'
 
@@ -28,6 +28,11 @@ export function createCommentStore(db: Db): CommentStore {
     return hydrated
   }
 
+  function findThread(slug: string, threadId: number): StoredCommentThread | null {
+    const threadRow = db.select().from(commentThreads).where(and(eq(commentThreads.deckSlug, slug), eq(commentThreads.id, threadId))).get()
+    return threadRow ? hydrateThread(threadRow) : null
+  }
+
   return {
     async listForDeck(slug, filter) {
       const condition = filter?.status
@@ -43,8 +48,7 @@ export function createCommentStore(db: Db): CommentStore {
     },
 
     async getThread(slug, threadId) {
-      const threadRow = db.select().from(commentThreads).where(and(eq(commentThreads.deckSlug, slug), eq(commentThreads.id, threadId))).get()
-      return threadRow ? hydrateThread(threadRow) : null
+      return findThread(slug, threadId)
     },
 
     async createThread(input, limit) {
@@ -106,8 +110,8 @@ export function createCommentStore(db: Db): CommentStore {
         resolvedByLogin: status === 'resolved' ? (resolvedBy?.login ?? null) : null,
         resolvedAt: status === 'resolved' ? at : null,
         updatedAt: at,
-      }).where(and(eq(commentThreads.deckSlug, slug), eq(commentThreads.id, threadId))).returning().get()
-      return updated ? hydrateThread(updated) : null
+      }).where(and(eq(commentThreads.deckSlug, slug), eq(commentThreads.id, threadId), ne(commentThreads.status, status))).returning().get()
+      return updated ? hydrateThread(updated) : findThread(slug, threadId)
     },
 
     async moveThread(slug, threadId, input) {

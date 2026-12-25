@@ -177,6 +177,8 @@
       "attributeMissingShort": "Line {line}: attribute “{name}” missing",
       "attributeDuplicate": "“{name}” is written between braces and in the YAML head of {component}: keep one of the two.",
       "attributeDuplicateShort": "Line {line}: “{name}” written twice",
+      "attributeUnknownScheme": "The address in “{name}” starts with a scheme that no extension declares: {component} ignores it. Check what comes before “:”, or write an address that starts with https:// or http://.",
+      "attributeUnknownSchemeShort": "Line {line}: unknown address scheme",
       "layoutUnknownAttribute": "Unknown :layout attribute: “{name}”. Pick an attribute from the help.",
       "layoutUnknownAttributeShort": "Line {line}: unknown attribute “{name}”",
       "layoutInvalidValue": "Unknown value for “{name}”: pick one of {values}.",

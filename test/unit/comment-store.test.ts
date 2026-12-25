@@ -78,6 +78,9 @@ describe.each(ADAPTERS)('comment store ($name)', (adapter) => {
     expect(resolved?.resolvedByLogin).toBe('bob')
     expect(resolved?.resolvedAt).toEqual(LATER)
 
+    const again = await store().setThreadStatus('offres', created.thread.id, 'resolved', { userId: 1, login: 'alice' }, EVEN_LATER)
+    expect(again).toEqual(resolved)
+
     expect(await store().listForDeck('offres', { status: 'open' })).toHaveLength(0)
     expect(await store().listForDeck('offres', { status: 'resolved' })).toHaveLength(1)
 

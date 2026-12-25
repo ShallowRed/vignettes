@@ -23,6 +23,7 @@ const COMPONENT_ATTRIBUTE: Record<ComponentAttributeIssue['kind'], (problem: Com
   'unknown': ({ component, name }) => `Unknown attribute of ${component}: “${name}”.`,
   'false-text': ({ name }) => `${name}="false" is read as a text, so as true: write :${name}="false".`,
   'no-value': ({ component, name }) => `“${name}” has no value: ${component} ignores it. Write ${name}="…".`,
+  'unknown-scheme': ({ component, name }) => `The address in “${name}” starts with a scheme that no extension declares: ${component} ignores it. Check what comes before “:”, or write an address that starts with https:// or http://.`,
   'missing': ({ component, name }) => `${component} is missing the attribute “${name}”.`,
   'duplicate': ({ component, name }) => `“${name}” is written between braces and in the YAML head of ${component}: keep one of the two.`,
 }
