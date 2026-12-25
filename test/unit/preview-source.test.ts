@@ -2,7 +2,7 @@ import { EditorState } from '@codemirror/state'
 import { typedTextChange } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
 import { previewSourceReader } from '../../packages/editor/src/utils/preview-header'
-import { deckRange, followRange, textBlock } from '../../packages/editor/src/utils/preview-source'
+import { deckRange, followRange, layoutPlace, textBlock } from '../../packages/editor/src/utils/preview-source'
 
 const DECK = '---\ntitle: Essai\n---\n\n## Un\n\nPremier texte.\n\n## Deux\n\nSecond texte.\n'
 // `Second texte.` in the text of the second slide, as `splitSlides` cuts it.
@@ -36,6 +36,24 @@ describe('deckRange', () => {
     const broken = DECK.replace('title: Essai', 'title: [Essai')
     const range = deckRange(read(broken), broken, 'heading', { h: 1, v: 0 }, SECOND)!
     expect(broken.slice(range.from, range.to)).toBe('Second texte.')
+  })
+})
+
+describe('layoutPlace', () => {
+  const MEDIA = ':layout{media="right" src="/photo.webp"}'
+  const deck = DECK.replace('Second texte.', `${MEDIA}\n\nSecond texte.`)
+  const at = (current: string, h = 1) => layoutPlace(deck, current, 'heading', { h, v: 0 })
+
+  it('is that of the slide in the text of the editor, whatever its other texts became', () => {
+    for (const current of [deck, deck.replace('Premier texte.', 'Premier texte, plus long.'), deck.replace('Second texte.', 'Second'), deck.replace('## Deux\n', '## Deux\n\nAvant\n')])
+      expect(at(current)).toBe(current.indexOf(MEDIA))
+  })
+
+  it('is none once the slide has another layout, or none', () => {
+    expect(at(deck.replace('right', 'left'))).toBeUndefined()
+    expect(at(DECK)).toBeUndefined()
+    expect(at(deck.replace('## Deux', '## Nouvelle\n\n## Deux'))).toBeUndefined()
+    expect(at(deck, 0)).toBeUndefined()
   })
 })
 

@@ -156,6 +156,16 @@ describe('slide templates', () => {
     for (const template of SLIDE_TEMPLATES)
       expect(Object.keys(template.snippet).sort(), template.labelKey).toEqual(['en', 'fr'])
   })
+
+  it('lead Tab through texts to write, and never to a setting of the layout', () => {
+    const written = ['text', 'alt', 'author', 'role', 'label', 'story']
+    for (const template of SLIDE_TEMPLATES) {
+      for (const [lang, snippet] of Object.entries(template.snippet)) {
+        const stops = [...snippet.matchAll(/([\w-]+)="\$\{/g)].map(([, name]) => name!)
+        expect(stops.filter(name => !written.includes(name)), `${lang} ${template.key}`).toEqual([])
+      }
+    }
+  })
 })
 
 describe('authoring texts of the packages', () => {

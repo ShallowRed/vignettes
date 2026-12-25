@@ -5,6 +5,7 @@ import { indentUnit } from '@codemirror/language'
 import { highlightSelectionMatches, searchKeymap, selectNextOccurrence, selectSelectionMatches } from '@codemirror/search'
 import { EditorSelection, EditorState, Prec } from '@codemirror/state'
 import { crosshairCursor, drawSelection, keymap, rectangularSelection } from '@codemirror/view'
+import { templateKeymap } from './editor-snippets'
 
 /**
  * The editing shortcuts a VS Code user expects, on top of CodeMirror's default
@@ -39,12 +40,14 @@ const vscodeKeymap: KeyBinding[] = [
 ]
 
 /**
- * Tab indents (two spaces, the indentation YAML and MDC expect), Shift-Tab
- * dedents, and the selection can be multiple: Alt-click adds a cursor, Alt-drag
- * selects a rectangle, Mod-D grows the selection to the next occurrence.
+ * Tab goes through the texts of a template, else indents (two spaces, the
+ * indentation YAML and MDC expect), Shift-Tab dedents, and the selection can be
+ * multiple: Alt-click adds a cursor, Alt-drag selects a rectangle, Mod-D grows
+ * the selection to the next occurrence.
  */
 export function editorKeymap(): Extension {
   return [
+    templateKeymap,
     Prec.high(keymap.of([indentWithTab])),
     keymap.of([...vscodeKeymap, ...searchKeymap]),
     indentUnit.of('  '),

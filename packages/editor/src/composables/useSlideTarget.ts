@@ -1,7 +1,7 @@
 import type { ParserId } from '@vignettes/core/deck'
 import type { Ref } from 'vue'
 import { EditorView } from '@codemirror/view'
-import { slideRanges } from '@vignettes/core/deck'
+import { deckOutline } from '@vignettes/core/deck'
 import { watch } from 'vue'
 
 interface SlideTargetOptions {
@@ -17,8 +17,8 @@ interface SlideTargetOptions {
 
 /**
  * Opens the editor on the slide that the page of the deck shows, `h/v`: the
- * caret goes to the first line of the slide. That of `initial` opens once the
- * view holds the text, and `openSlide` opens another one later.
+ * caret goes to its title, or to its text. That of `initial` opens once the view
+ * holds the text, and `openSlide` opens another one later.
  */
 export function useSlideTarget(options: SlideTargetOptions) {
   function openSlide(slide: string) {
@@ -26,14 +26,17 @@ export function useSlideTarget(options: SlideTargetOptions) {
     const view = options.view.value
     if (!view)
       return
-    const ranges = slideRanges(view.state.doc.toString(), options.parser.value)
-    const index = ranges.findIndex(range => range.h === h && range.v === v)
+    const text = view.state.doc.toString()
+    const outline = deckOutline(text, options.parser.value)
+    // A deck without text keeps one slide, at its end.
+    const slides = outline.length ? outline : [{ h: 0, v: 0, from: text.length, contentFrom: text.length }]
+    const index = slides.findIndex(slide => slide.h === h && slide.v === v)
     if (index === -1)
       return
-    const line = view.state.doc.line(ranges[index]!.startLine)
-    view.dispatch({ selection: { anchor: line.from }, effects: EditorView.scrollIntoView(line.from, { y: 'start', yMargin: 48 }) })
+    const { from, contentFrom } = slides[index]!
+    view.dispatch({ selection: { anchor: contentFrom }, effects: EditorView.scrollIntoView(from, { y: 'start', yMargin: 48 }) })
     view.focus()
-    options.opened(index + 1, ranges.length)
+    options.opened(index + 1, slides.length)
   }
 
   const { initial } = options

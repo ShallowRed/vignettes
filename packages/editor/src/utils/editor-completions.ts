@@ -4,12 +4,13 @@ import type { DecorationSet, EditorView, ViewUpdate } from '@codemirror/view'
 import type { SymbolKind } from '@vignettes/core/deck'
 import type { ComponentAttributeEntry, FrontmatterKey, HasMessage, ReferenceEntry, Translate } from '../config/editor-reference'
 import type { PictogramList } from './editor-symbols'
-import { autocompletion, CompletionContext, completionStatus, snippet, snippetCompletion, startCompletion } from '@codemirror/autocomplete'
+import { autocompletion, CompletionContext, completionStatus, snippet, startCompletion } from '@codemirror/autocomplete'
 import { Decoration, keymap, ViewPlugin, WidgetType } from '@codemirror/view'
 import { attributedDirective, blocksAround, closedValues, codeLines, componentKey } from '@vignettes/core/deck'
 import { annotationEntries, childEntries, componentAttributeEntries, componentEntries, frontmatterKeyDescription } from '../config/editor-reference'
 import { emptyValueKey, frontmatterGuide, inFrontmatter as inFrontmatterLine } from './editor-frontmatter'
 import { directiveAt } from './editor-properties'
+import { templateSnippet } from './editor-snippets'
 import { symbolCompletions } from './editor-symbols'
 import { referenceCard } from './editor-tooltip'
 
@@ -116,11 +117,12 @@ function propsBlockKeys(state: EditorState, line: number): Set<string> {
 export function bodySource(options: CompletionOptions, t: Translate) {
   const { lang, docsUrl, browseSymbols, te, pictograms } = options
   const build = (entries: readonly ReferenceEntry[], type: string): Completion[] =>
-    entries.map(entry => snippetCompletion(entry.snippet, {
+    entries.map(entry => ({
       label: entry.syntax,
       detail: entry.label,
       info: entryInfo(entry, options, t),
       type,
+      apply: templateSnippet(entry.snippet),
     }))
 
   return (context: CompletionContext): CompletionResult | Promise<CompletionResult> | null => {

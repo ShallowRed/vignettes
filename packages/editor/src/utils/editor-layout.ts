@@ -2,11 +2,12 @@ import type { EditorState, TransactionSpec } from '@codemirror/state'
 import type { BodyMedia, LayoutAnnotation, MediaPlacement, MediaSize, MediaType, TextStep } from '@vignettes/core/deck'
 import type { InjectionKey, Ref } from 'vue'
 import type { SketchShape } from '../config/editor-reference'
-import { bodyMedia, bodyMediaLayout, DEFAULT_SIDE_MEDIA_SIZE, DEFAULT_TEXT_STEP, inferMediaType, layoutAnnotationChange, layoutAnnotations, layoutAnnotationValues, layoutForPlacement, layoutPlacement, layoutSource, MEDIA_PLACEMENTS, MEDIA_SIZES, modernLayoutAttributes, PLACEHOLDER_IMAGE, readLayout, TEXT_STEPS } from '@vignettes/core/deck'
+import { attributeSource, bodyMedia, bodyMediaLayout, DEFAULT_SIDE_MEDIA_SIZE, DEFAULT_TEXT_STEP, inferMediaType, layoutAnnotationChange, layoutAnnotations, layoutAnnotationValues, layoutForPlacement, layoutPlacement, layoutSource, MEDIA_PLACEMENTS, MEDIA_SIZES, modernLayoutAttributes, PLACEHOLDER_IMAGE, readLayout, TEXT_STEPS } from '@vignettes/core/deck'
 import { SKETCH_FRAME, text as sketchText, title } from '../config/editor-reference'
 import { imageDirectiveInsertion } from './editor-commands'
 import { frontmatterEnd } from './editor-frontmatter'
-import { HEADING_RE, slideContentAt } from './editor-slides'
+import { annotationPlace } from './editor-places'
+import { slideContentAt } from './editor-slides'
 import { OVERFLOW_THRESHOLD } from './preview-overflow'
 
 /**
@@ -30,13 +31,15 @@ export interface SlideLayoutAtCursor {
   endLine: number
   /** The cursor sits in the frontmatter, out of any slide. */
   outside: boolean
+  /** The slide holds no text yet: the panel has nothing to measure. */
+  empty: boolean
   /** The body is a screen or a gallery of screens, as the parser reads `:layout`: the text has no step and no inset there. */
   screen: boolean
 }
 
-/** Reads the slide under the cursor; the state carries `deckStructure` of `editor-slides`. */
-export function slideLayoutAt(state: EditorState): SlideLayoutAtCursor {
-  const line = state.doc.lineAt(state.selection.main.head).number
+/** Reads the slide under the cursor, or at `pos`; the state carries `deckStructure` of `editor-slides`. */
+export function slideLayoutAt(state: EditorState, pos = state.selection.main.head): SlideLayoutAtCursor {
+  const line = state.doc.lineAt(pos).number
   const block = slideContentAt(state, line)
   const startLine = block?.from ?? 1
   const endLine = block?.to ?? state.doc.lines
@@ -51,6 +54,7 @@ export function slideLayoutAt(state: EditorState): SlideLayoutAtCursor {
     startLine,
     endLine,
     outside: line <= frontmatterEnd(state),
+    empty: !block?.text.trim(),
   }
 }
 
@@ -60,25 +64,14 @@ export function slideLayoutAt(state: EditorState): SlideLayoutAtCursor {
  * or written under the heading of the slide, before its first text without one.
  */
 export function slideLayoutChange(state: EditorState, attributes: Record<string, unknown>): TransactionSpec {
-  const at = slideLayoutAt(state)
+  const { annotation } = slideLayoutAt(state)
   const source = layoutSource(attributes)
-  const { annotation } = at
   if (annotation)
     return { changes: layoutAnnotationChange(state.doc.toString(), annotation, source) }
   if (!source)
     return {}
-  for (let n = at.startLine; n <= at.endLine && n <= state.doc.lines; n++) {
-    const line = state.doc.line(n)
-    if (HEADING_RE.test(line.text)) {
-      // A blank line sets the annotation apart from a text right under the heading.
-      const next = n < state.doc.lines ? state.doc.line(n + 1) : undefined
-      return { changes: { from: line.to, insert: `\n\n${source}${next?.text.trim() ? '\n' : ''}` } }
-    }
-  }
-  let first = Math.min(at.startLine, state.doc.lines)
-  while (first < Math.min(at.endLine, state.doc.lines) && !state.doc.line(first).text.trim())
-    first++
-  return { changes: { from: state.doc.line(first).from, insert: `${source}\n\n` } }
+  const { from, to, lead, tail } = annotationPlace(state)
+  return { changes: { from, to, insert: lead + source + tail } }
 }
 
 /** The media of the slide under the cursor, written in its `:layout` or alone in its body. */
@@ -160,15 +153,53 @@ export function slidePlacementChange(state: EditorState, placement: MediaPlaceme
   return slideLayoutChange(state, next)
 }
 
+/** The image that the `:layout` of the slide at `at` places: its address, the place of that address in the text, and whether `at` is in the annotation. */
+function layoutImageAt(state: EditorState, at: number): { src: string, from: number, to: number, around: boolean } | undefined {
+  const { annotation, attributes, outside } = slideLayoutAt(state, at)
+  const { src, type } = attributes as { src?: string, type?: string }
+  const written = annotation?.attributes.findLast(({ name }) => name === 'src')
+  if (outside || !annotation || !written || !src || inferMediaType(src, type) !== 'image')
+    return undefined
+  const line = state.doc.line(annotation.line).from
+  const from = line + written.column
+  const column = at - line
+  return { src, from, to: from + written.length, around: column >= annotation.column && column <= annotation.column + annotation.length }
+}
+
+/** The change of the address of an image alone: the caret stays in its line, with the words that someone types in another attribute. */
+function addressChange({ from, to }: { from: number, to: number }, src: string): TransactionSpec {
+  return { changes: { from, to, insert: attributeSource('src', src) } }
+}
+
 /**
- * The change that brings an image into the slide under the cursor: it replaces
- * the placeholder image of its `:layout`, else an `::Image` cites it at the cursor.
+ * The change that brings an image into the slide at `at`: it replaces the
+ * placeholder image of its `:layout`, else an `::Image` cites it there.
  */
-export function slideImageChange(state: EditorState, src: string): TransactionSpec {
-  const { attributes, outside } = slideLayoutAt(state)
-  if (!outside && attributes.src === PLACEHOLDER_IMAGE)
-    return slideLayoutChange(state, { ...attributes, src })
-  return imageDirectiveInsertion(state, state.selection.main.head, src)
+export function slideImageChange(state: EditorState, at: number, src: string): TransactionSpec {
+  const image = layoutImageAt(state, at)
+  return image?.src === PLACEHOLDER_IMAGE ? addressChange(image, src) : imageDirectiveInsertion(state, at, src)
+}
+
+/** The change that brings an image at `at`: it replaces the image of the `:layout` there, else goes into the slide as `slideImageChange` says. */
+function layoutImageChange(state: EditorState, at: number, src: string): TransactionSpec {
+  const image = layoutImageAt(state, at)
+  return image?.around ? addressChange(image, src) : slideImageChange(state, at, src)
+}
+
+/** The text selected in the deck. A triple click on a line goes as far as the start of the next one, which this leaves out. */
+export function selectedText({ doc, selection: { main: { from, to } } }: EditorState): { from: number, to: number } {
+  return { from, to: from < to && to === doc.lineAt(to).from ? to - 1 : to }
+}
+
+/** The place of an image brought where the caret is: after the selected text. */
+export function caretImagePlace(state: EditorState) {
+  return { at: selectedText(state).to, change: slideImageChange }
+}
+
+/** The place of the image whose `:layout` holds `at`, which another one takes: inside the annotation, whatever is written before or after it. */
+export function layoutImagePlace(state: EditorState, at: number) {
+  const image = layoutImageAt(state, at)
+  return image?.around ? { at: image.from, change: layoutImageChange } : undefined
 }
 
 /** A setting of the slide the panel measures: its attributes, the change that writes them, and the text of the annotation, which names it. */
@@ -200,7 +231,7 @@ function movedMedia(written: Record<string, unknown>, media: SlideMediaAtCursor)
  */
 export function layoutCandidates(state: EditorState): { sizes: Partial<Record<MediaSize, LayoutCandidate>>, steps: Partial<Record<TextStep, LayoutCandidate>> } {
   const at = slideLayoutAt(state)
-  if (at.outside)
+  if (at.outside || at.empty)
     return { sizes: {}, steps: {} }
   const written = at.attributes
   const media = slideMediaAt(state)
@@ -277,7 +308,7 @@ export function heldByFloor(step: LayoutReading, from: LayoutReading): boolean {
  */
 export function* proposalSteps(state: EditorState): Generator<LayoutCandidate, LayoutProposal | undefined, LayoutReading> {
   const at = slideLayoutAt(state)
-  if (at.outside)
+  if (at.outside || at.empty)
     return undefined
   const written = at.attributes
   const screen = at.screen

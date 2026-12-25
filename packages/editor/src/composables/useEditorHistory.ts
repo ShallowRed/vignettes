@@ -21,6 +21,13 @@ interface EditorHistoryOptions {
   shared: SharedHistory
 }
 
+/** Writes a change as one step that one undo takes back: `isolateUndo` ends the group of the shared history, when the host has one. */
+export function writeStep(view: EditorView, spec: TransactionSpec, isolateUndo?: () => void): void {
+  isolateUndo?.()
+  view.dispatch({ ...spec, annotations: isolateHistory.of('full') })
+  isolateUndo?.()
+}
+
 /**
  * The undo history of the editor in its mode: the shared history of the
  * draft in collaboration, the history of the editor in solo mode. A gesture
@@ -35,11 +42,7 @@ export function useEditorHistory(options: EditorHistoryOptions) {
       soloChanges.value++
   })
 
-  function write(view: EditorView, spec: TransactionSpec) {
-    options.shared.isolateUndo()
-    view.dispatch({ ...spec, annotations: isolateHistory.of('full') })
-    options.shared.isolateUndo()
-  }
+  const write = (view: EditorView, spec: TransactionSpec) => writeStep(view, spec, options.shared.isolateUndo)
 
   // A read-only editor undoes nothing, like its undo keys: the shared history
   // writes to the shared text, which the write gate lets through.

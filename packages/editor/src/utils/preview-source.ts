@@ -1,7 +1,7 @@
 import type { ChangeDesc } from '@codemirror/state'
 import type { ParserId, TextBlock } from '@vignettes/core/deck'
 import type { SourceRange } from '@vignettes/core/render'
-import { headingTextRange, slideSourceAt } from '@vignettes/core/deck'
+import { headingTextRange, layoutAnnotations, lineStarts, slideSourceAt } from '@vignettes/core/deck'
 
 /** A slide of the preview, by its Reveal indices. */
 export interface SlideIndices {
@@ -20,6 +20,19 @@ export function deckRange(renderedText: string, currentText: string, parser: Par
   if (!rendered || !current || rendered.text !== current.text || range.to > current.text.length)
     return undefined
   return { from: current.from + range.from, to: current.from + range.to }
+}
+
+/** Where the `:layout` of a slide of the preview stands in `currentText`, while the slide has the same one in `renderedText`, which the preview draws. */
+export function layoutPlace(renderedText: string, currentText: string, parser: ParserId, { h, v }: SlideIndices): number | undefined {
+  const [rendered, current] = [renderedText, currentText].map((deck) => {
+    const slide = slideSourceAt(deck, parser, h, v)
+    const [annotation] = layoutAnnotations(slide?.text ?? '')
+    if (!slide || !annotation)
+      return undefined
+    const from = lineStarts(slide.text)[annotation.line - 1]! + annotation.column
+    return { from: slide.from + from, source: slide.text.slice(from, from + annotation.length) }
+  })
+  return current?.source === rendered?.source ? current?.from : undefined
 }
 
 /** A range of the document moved by `changes`: a text inserted at one of its ends stays out of it. */

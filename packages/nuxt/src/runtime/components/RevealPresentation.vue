@@ -2,9 +2,9 @@
 import type { RevealApi } from 'reveal.js'
 import type { PresentationData, RevealConfig } from '../types/presentation.ts'
 import { useRequestURL } from '#imports'
-import { buildPrintPdfUrl, buildPrintView, codeThemeStyle, deckLanguage, deckMessages, inPrintView, inSpeakerViewFrame, mergeRevealConfig, PRINT_PDF_QUERY, printsDecks } from '@vignettes/core/render'
+import { buildPrintPdfUrl, buildPrintView, codeThemeStyle, deckLanguage, deckMessages, DEFAULT_SLIDE_HEIGHT, DEFAULT_SLIDE_WIDTH, inPrintView, inSpeakerViewFrame, mergeRevealConfig, PRINT_PDF_QUERY, printsDecks } from '@vignettes/core/render'
 import { deckThemeName, getThemeTokens } from '@vignettes/core/theme'
-import { computed, inject, onMounted, onUnmounted, provide, ref } from 'vue'
+import { computed, inject, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { useDeckImageUrl } from '../composables/useDeckImageUrl.ts'
 import { useReveal } from '../composables/useReveal.ts'
 import { useTheme } from '../composables/useTheme.ts'
@@ -98,11 +98,11 @@ const isPrintMode = inPrintView(requestUrl.search)
 // The speaker view sends its keys to the deck in its frames, so the deck shows no commands there.
 const speakerViewFrame = inSpeakerViewFrame(requestUrl.search)
 
-const effectiveConfig = isPrintMode
+const effectiveConfig = computed(() => isPrintMode
   ? buildPrintView(props.config, {
     deckUrl: requestUrl.href,
   }).reveal
-  : (props.config || {})
+  : (props.config || {}))
 
 // In Firefox and Safari the print view names the browsers that export.
 const printSupported = import.meta.client && isPrintMode && printsDecks(navigator.userAgent)
@@ -197,6 +197,14 @@ async function exportPptxFile() {
 }
 
 const { initialize, destroy, getInstance, sync, requestSync, slide, getIndices } = useReveal(revealContainer, effectiveConfig, messages.value)
+
+// Reveal reads its settings when it starts, and the text of a deck under edit
+// can change the size of its slides. The frame around them takes it first.
+watch(
+  [() => effectiveConfig.value.width, () => effectiveConfig.value.height],
+  ([width = DEFAULT_SLIDE_WIDTH, height = DEFAULT_SLIDE_HEIGHT]) => getInstance()?.configure({ width, height }),
+  { flush: 'post' },
+)
 
 // Let MDC components trigger a Reveal sync after dynamic content changes.
 provide(REVEAL_SYNC, requestSync)

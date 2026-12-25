@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PresentationData, PresentationMetadata, Slide } from '@vignettes/nuxt/types'
+import { deckLanguage } from '@vignettes/core/render'
 import { FRAME_STAND_IN } from '@vignettes/nuxt/injection-keys'
 import OutlineThumbnailFrame from './OutlineThumbnailFrame.vue'
 
@@ -84,7 +85,9 @@ onBeforeUnmount(() => {
   >
     <div
       v-if="data"
+      v-french-typography="deckLanguage(data.metadata.lang).startsWith('fr')"
       class="reveal reveal-viewport outline-thumbnail__deck"
+      :lang="data.metadata.lang || undefined"
     >
       <div class="backgrounds outline-thumbnail__backgrounds">
         <div

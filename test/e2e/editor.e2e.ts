@@ -398,6 +398,25 @@ for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
   })
 }
 
+test('a deck opens with the caret on its first slide, where a button pressed before any click writes', async ({ page }) => {
+  const slug = await createDeck(page, 'ouverture', '---\ntitle: Ouverture\n---\n\n# Bilan\n')
+  await gotoEditor(page, `/edit/${slug}`)
+  await page.getByRole('button', { name: 'Bold' }).click()
+  await expect(page.locator('.cm-line')).toHaveText(['---', 'title: Ouverture', '---', '', '# **text**Bilan', ''])
+})
+
+test('Tab goes from one text of a slide template to the next, and leaves its settings whole', async ({ page }) => {
+  await openNewDeck(page)
+  await page.getByRole('button', { name: 'Slide', exact: true }).click()
+  await page.getByRole('button', { name: 'Media + text' }).click()
+  for (const text of ['Bilan', 'Trois écrans.', 'Une vue']) {
+    await page.keyboard.type(text)
+    await page.keyboard.press('Tab')
+  }
+  await page.keyboard.type('!')
+  await expect(page.locator('.cm-content')).toContainText('### Bilan:layout{media="right" size="1/2" src="/images/placeholder.svg" alt="Une vue"}Trois écrans.')
+})
+
 test('speaker notes inserted at the end of a list start after a blank line', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\n- One\n- Two\n')
   await page.locator('.cm-line', { hasText: '- Two' }).click()
@@ -464,6 +483,15 @@ test('the outline shows its slides as thumbnails that follow the text, and keeps
   await expect(page.getByLabel('Slide 3: Trois', { exact: true })).toBeVisible()
 })
 
+test('a thumbnail of the outline spaces the punctuation of a French deck as its slide does', async ({ page }) => {
+  await openNewDeck(page, '---\ntitle: Bilan\nlang: fr\n---\n\n# Bilan : « juin »\n')
+  const spaced = /^Bilan\u202F: «\u202Fjuin\u202F»$/
+  await expect(page.locator('.reveal.ready .slides section.present h1')).toHaveText(spaced)
+  await page.getByRole('button', { name: 'Outline' }).click()
+  await page.getByRole('button', { name: 'Show thumbnails' }).click()
+  await expect(page.locator('[data-row="0.0"] .outline-thumbnail h1')).toHaveText(spaced)
+})
+
 // A row whose place changes is a new row of the list: it draws its thumbnail too.
 test('a slide that moves under the one before it keeps a thumbnail in the outline', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Solo\nsyntax:\n  split: heading\n---\n\n# Solo\n\n## Deux\n\nTexte.\n\n## Trois\n\nFin.\n')
@@ -519,4 +547,81 @@ test('a file dropped outside the text leaves the page in place, and an image dro
   await (await dragFile(page, page.getByRole('group', { name: 'Slide' }), image)).drop()
   await expect(page.locator('.cm-content')).toContainText('::Image{src="/media/0123456789abcdef0123456789abcdef.svg"')
   expect(uploads).toBe(1)
+})
+
+test('an image dropped on the photo of a slide takes its place, though the text grew while it was uploaded', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The drag of a file goes through the DevTools of Chromium.')
+  const slug = await createDeck(page, 'photo', '---\ntitle: Photo\n---\n\n# Bilan\n\n:layout{media="right" src="/images/placeholder.svg" alt="Une vue"}\n\nTexte\n')
+  await gotoEditor(page, `/edit/${slug}?solo`)
+  const kept = Promise.withResolvers<void>()
+  await page.route('**/api/media?*', async (route) => {
+    await kept.promise
+    await route.fulfill({ json: { src: '/media/0123456789abcdef0123456789abcdef.svg' } })
+  })
+  const asked = page.waitForRequest('**/api/media?*')
+  await (await dragFile(page, page.locator('.reveal .slide-media-pane'), fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url)))).drop()
+  await asked
+  await page.locator('.cm-line', { hasText: '# Bilan' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' de juin')
+  await expect(page.locator('.reveal section.present h1')).toHaveText('Bilan de juin')
+  kept.resolve()
+  await expect(page.locator('.cm-line', { hasText: ':layout' })).toHaveText(':layout{media="right" src="/media/0123456789abcdef0123456789abcdef.svg" alt="Une vue"}')
+  await expect(page.locator('.cm-content')).not.toContainText('::Image')
+})
+
+test('an image dropped around the text of a slide takes the place of the photo behind it, and one dropped on the text joins the slide', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The drag of a file goes through the DevTools of Chromium.')
+  const slug = await createDeck(page, 'fond', '---\ntitle: Fond\n---\n\n### Bilan\n\n:layout{media="behind" src="/images/placeholder.svg" alt="Une vue"}\n')
+  await gotoEditor(page, `/edit/${slug}?solo`)
+  await page.route('**/api/media?*', route => route.fulfill({ json: { src: '/media/0123456789abcdef0123456789abcdef.svg' } }))
+  const image = fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url))
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  await (await dragFile(page, page.getByRole('group', { name: 'Slide' }), image)).drop()
+  await expect(page.locator('.cm-line', { hasText: ':layout' })).toHaveText(':layout{media="behind" src="/media/0123456789abcdef0123456789abcdef.svg" alt="Une vue"}')
+  await expect(page.locator('.cm-content')).not.toContainText('::Image')
+  await expect(page.locator('.reveal section.present')).toHaveAttribute('data-background-image', /\/media\//)
+  await (await dragFile(page, page.locator('.reveal section.present h3'), image)).drop()
+  await expect(page.locator('.cm-content')).toContainText('::Image{src="/media/0123456789abcdef0123456789abcdef.svg"')
+})
+
+test('in the shared mode, an image that comes right after some words is undone without them', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The drag of a file goes through the DevTools of Chromium.')
+  const slug = await createDeck(page, 'annuler', '---\ntitle: Annuler\n---\n\n### Bilan\n\nTexte\n')
+  await gotoEditor(page, `/edit/${slug}`)
+  await page.route('**/api/media?*', route => route.fulfill({ json: { src: '/media/0123456789abcdef0123456789abcdef.svg' } }))
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  const image = await dragFile(page, page.getByRole('group', { name: 'Slide' }), fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url)))
+  const text = page.locator('.cm-line', { hasText: 'Texte' })
+  await text.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' de juin')
+  await image.drop()
+  await expect(page.locator('.cm-content')).toContainText('::Image')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('.cm-content')).not.toContainText('::Image')
+  await expect(text).toHaveText('Texte de juin')
+})
+
+test('the preview takes the size that the header gives to the slides while the person writes it', async ({ page }) => {
+  const slug = await createDeck(page, 'taille', '---\ntitle: Taille\ntheme: dsfr\nreveal:\n  width: 1000\n---\n\n# Titre\n')
+  await gotoEditor(page, `/edit/${slug}?solo`)
+  const slides = page.locator('.reveal .slides')
+  await expect(slides).toHaveCSS('width', '1000px')
+  await page.locator('.cm-line', { hasText: 'width: 1000' }).click()
+  await page.keyboard.press('End')
+  for (let digit = 0; digit < 4; digit++)
+    await page.keyboard.press('Backspace')
+  // The size of the theme.
+  await expect(slides).toHaveCSS('width', '1200px')
+  await page.keyboard.insertText('80%')
+  await expect(slides).not.toHaveCSS('width', '1200px')
+  await expect(slides.getByText('Titre')).toBeInViewport()
+  for (let character = 0; character < 3; character++)
+    await page.keyboard.press('Backspace')
+  await page.keyboard.type('0')
+  await expect(page.locator('.cm-line', { hasText: 'width: 0' })).toBeVisible()
+  await page.keyboard.press('Backspace')
+  await page.keyboard.type('1280')
+  await expect(slides).toHaveCSS('width', '1280px')
 })

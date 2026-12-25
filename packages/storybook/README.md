@@ -74,9 +74,9 @@ Side by side, two screens at `ratio="desktop"` keep the height their width allow
 
 ```markdown
 :::Screens{cols="2"}
-::StoryFrame{story="story-id" label="Label" lightbox}
+::StoryFrame{story="story-id" label="Screen 1" lightbox}
 ::
-::StoryFrame{story="story-id" label="Label" lightbox}
+::StoryFrame{story="another-story-id" label="Screen 2" lightbox}
 ::
 :::
 ```

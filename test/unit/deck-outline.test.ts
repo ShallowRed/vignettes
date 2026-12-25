@@ -20,8 +20,20 @@ describe('deckOutline', () => {
       expect(deckOutline(raw, parser).map(({ h, v }) => ({ h, v }))).toEqual(splitSlides(raw, parser).map(({ h, v }) => ({ h, v })))
   })
 
-  it('gives the start of the text of each slide, after its separator and its blank lines', () => {
-    expect(deckOutline(SEPARATOR, 'separator').map(slide => SEPARATOR.slice(slide.contentFrom, slide.contentFrom + 5))).toEqual(['# Bil', '## Un', '## Un', '## De'])
+  it('gives the place of the caret that shows each slide: the words of its title, the end of an empty heading, or its text', () => {
+    const carets = (raw: string, parser: ParserId) => deckOutline(raw, parser).map(({ contentFrom: at }) => `${raw.slice(raw.lastIndexOf('\n', at - 1) + 1, at)}|${raw.slice(at).split('\n', 1)}`)
+    expect(carets(`${HEADING}\n## \n\nSuite.`, 'heading')).toEqual(['# |Bilan', '## |Un', '### |Un bis', '## |Deux', '|Sans titre.', '## |'])
+    expect(carets(`${SEPARATOR}\n\n---\n\n:layout{align="top"}\n\n## Trois`, 'separator')).toEqual(['# |Bilan', '## |Un', '## |Un bis', '## |Deux', '## |Trois'])
+  })
+
+  it('keeps the caret off a block that starts a slide without a title, on the blank line above it', () => {
+    for (const block of [':layout{align="top"}', '::Quote\nA\n::', '```\na\n```', '> a', '- a', '1. a', '| a |\n|---|']) {
+      const raw = `A\n\n---\n\n${block}\n\n---\n${block}`
+      expect(deckOutline(raw, 'separator').map(slide => slide.contentFrom), block).toEqual([0, raw.indexOf(block) - 1, raw.lastIndexOf(block)])
+      const headed = `---\ntitle: A\n---\n\n${block}\n\n## Suite`
+      expect(deckOutline(headed, 'heading')[0]!.contentFrom, block).toBe(headed.indexOf(block) - 1)
+    }
+    expect(deckOutline('>', 'separator')[0]!.contentFrom).toBe(0)
   })
 
   it('reads a title of any level, underlined, with marks, and none in code or below a separator', () => {
@@ -87,9 +99,9 @@ describe('moveStackEdit', () => {
     expect(applied(raw, moveStackEdit(raw, 'separator', 1, 2))).toMatch(/C[\s\S]*B\n\n----/)
   })
 
-  it('places the caret at the start of the moved stack', () => {
+  it('places the caret on the title of the moved stack', () => {
     const edit = moveStackEdit(HEADING, 'heading', 2, 1)
-    expect(applied(HEADING, edit).slice(edit!.anchor).startsWith('## Deux')).toBe(true)
+    expect(applied(HEADING, edit).slice(edit!.anchor).startsWith('Deux')).toBe(true)
   })
 
   it('refuses a move that would change the slides of the deck', () => {
@@ -144,9 +156,9 @@ describe('removeEdit', () => {
 
   it('places the caret on the next slide, or on the previous one after the last', () => {
     const middle = removeEdit(HEADING, 'heading', 1, 0)
-    expect(applied(HEADING, middle).slice(middle!.anchor).startsWith('## Deux')).toBe(true)
+    expect(applied(HEADING, middle).slice(middle!.anchor).startsWith('Deux')).toBe(true)
     const last = removeEdit(HEADING, 'heading', 3, 0)
-    expect(applied(HEADING, last).slice(last!.anchor).startsWith('## Deux')).toBe(true)
+    expect(applied(HEADING, last).slice(last!.anchor).startsWith('Deux')).toBe(true)
   })
 
   it('keeps one stack', () => {

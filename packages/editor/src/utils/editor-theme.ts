@@ -14,6 +14,7 @@ interface Palette {
   heading: string
   dimmed: string
   accent: string
+  /** Translucent, as `activeLine`: both are painted over the selection. */
   codeBackground: string
   activeLine: string
   selection: string
@@ -30,8 +31,8 @@ const LIGHT: Palette = {
   heading: '#111827',
   dimmed: '#9ca3af',
   accent: '#2563eb',
-  codeBackground: '#f3f4f6',
-  activeLine: '#f3f4f6',
+  codeBackground: '#1118270d',
+  activeLine: '#1118270d',
   selection: '#bfdbfe80',
   component: '#7c3aed',
   value: '#15803d',
@@ -46,7 +47,7 @@ const DARK: Palette = {
   heading: '#fafafa',
   dimmed: '#71717a',
   accent: '#60a5fa',
-  codeBackground: '#27272a',
+  codeBackground: '#ffffff12',
   activeLine: '#ffffff0a',
   selection: '#1d4ed880',
   component: '#c4a7ff',
@@ -124,7 +125,8 @@ function baseTheme(palette: Palette, dark: boolean): Extension {
     '.cm-fold-marker:hover': { color: palette.heading, backgroundColor: palette.activeLine },
     '.cm-fold-marker svg': { width: '14px', height: '14px' },
     '.cm-fold-marker--closed svg': { transform: 'rotate(-90deg)' },
-    '.cm-slide-fold': { display: 'inline-flex', alignItems: 'baseline', gap: '8px', margin: '0 6px', padding: '0 8px', borderRadius: '4px', backgroundColor: palette.codeBackground, color: palette.dimmed, cursor: 'pointer', fontFamily: 'ui-sans-serif, system-ui, sans-serif', fontSize: '12px' },
+    // The hanging indent of the line would draw the label over the count.
+    '.cm-slide-fold': { display: 'inline-flex', alignItems: 'baseline', gap: '8px', textIndent: '0', margin: '0 6px', padding: '0 8px', borderRadius: '4px', backgroundColor: palette.codeBackground, color: palette.dimmed, cursor: 'pointer', fontFamily: 'ui-sans-serif, system-ui, sans-serif', fontSize: '12px' },
     '.cm-slide-fold:hover': { color: palette.heading },
     '.cm-slide-fold__label': { color: palette.heading, fontWeight: '600' },
     '.cm-mdc-name': { color: palette.component },

@@ -4,7 +4,7 @@ import type { Translate } from '../config/editor-reference'
 import { codeFolding, foldEffect, foldGutter, foldKeymap, foldService, unfoldAll } from '@codemirror/language'
 import { Prec, RangeSet, StateField } from '@codemirror/state'
 import { Decoration, EditorView, gutterLineClass, GutterMarker, keymap, lineNumbers, MatchDecorator, ViewPlugin } from '@codemirror/view'
-import { frontmatterLineCount, parserIdFor, slideRanges, slideTitle, splitFrontmatter, yamlHeads } from '@vignettes/core/deck'
+import { deckOutline, frontmatterLineCount, parserIdFor, slideOpenings, slideTitle, splitFrontmatter, yamlHeads } from '@vignettes/core/deck'
 
 /**
  * The deck structure in the markdown pane: line numbers, the lines of the slide
@@ -23,8 +23,12 @@ interface DeckStructure {
   frontmatterEnd: number
   /** The lines inside the YAML heads of the blocks, between their `---` lines. */
   headLines: ReadonlySet<number>
-  /** `opened`: the first line of the block is the separator that opens the slide. */
-  blocks: (SlideBlock & { opened: boolean })[]
+  /**
+   * The slides, those still empty included. `opened`: the first line of the block
+   * is the separator that opens the slide. `startLine`: the first line for which
+   * the preview shows the slide, or the separator of a slide still empty.
+   */
+  blocks: (SlideBlock & { opened: boolean, startLine: number })[]
 }
 
 export const HEADING_RE = /^(#{1,6})\s/
@@ -42,12 +46,12 @@ export function yamlLines(text: string, lineCount: number): Pick<DeckStructure, 
 
 function readStructure(state: EditorState): DeckStructure {
   const text = state.doc.toString()
-  const ranges = slideRanges(text, parserIdFor(splitFrontmatter(text).data))
+  const openings = slideOpenings(text, parserIdFor(splitFrontmatter(text).data))
   const doc = state.doc
   // A slide opened by a separator shows it as its first line.
-  const starts = ranges.map(({ startLine, separatorLine }) => separatorLine ?? startLine)
-  const blocks = starts
-    .map((from, index) => ({ from, to: (starts[index + 1] ?? doc.lines + 1) - 1, opened: ranges[index]?.separatorLine !== undefined }))
+  const starts = openings.map(({ startLine, separatorLine }) => separatorLine ?? startLine)
+  const blocks = openings
+    .map(({ startLine, separatorLine }, index) => ({ from: starts[index]!, to: (starts[index + 1] ?? doc.lines + 1) - 1, opened: separatorLine !== undefined, startLine }))
     .filter(block => block.from <= doc.lines && block.to >= block.from)
   return { ...yamlLines(text, doc.lines), blocks }
 }
@@ -72,15 +76,31 @@ function slideBlockAt(state: EditorState, line: number): SlideBlock | undefined 
 }
 
 /**
- * The lines of the slide at `line`, without the separator that opens it: `from`
- * is the line after the separator. A line of the frontmatter gives the first slide.
+ * The lines and the text of the slide that the preview shows for the caret on
+ * `line`, or of the one still empty that holds it, without the separator that
+ * opens it: `from` is the line after the separator. A line above the first
+ * slide, in the frontmatter or under it, gives the first slide.
  */
-export function slideContentAt(state: EditorState, line: number): SlideBlock | undefined {
-  const { frontmatterEnd, blocks } = state.field(structureField)
-  const block = blockAt(blocks, Math.max(line, frontmatterEnd + 1))
+export function slideContentAt(state: EditorState, line: number): SlideBlock & { text: string } | undefined {
+  const { blocks } = state.field(structureField)
+  const block = blocks.findLast(({ startLine }) => startLine <= line) ?? blocks[0]
   if (!block)
     return undefined
-  return { from: block.opened ? block.from + 1 : block.from, to: block.to }
+  const { doc } = state
+  const from = block.opened ? block.from + 1 : block.from
+  return { from, to: block.to, text: from > block.to ? '' : doc.sliceString(doc.line(from).from, doc.line(block.to).to) }
+}
+
+/** Whether `pos` is above the first slide: in the frontmatter, right under it, or on the separator of a first slide that holds text. */
+export function isAboveSlides(state: EditorState, pos: number): boolean {
+  const [first] = state.field(structureField).blocks
+  return Boolean(first && state.doc.lineAt(pos).number < first.startLine)
+}
+
+/** The first slide of the deck, whose `contentFrom` takes the caret out of the frontmatter. */
+export function firstSlide(state: EditorState) {
+  const text = state.doc.toString()
+  return deckOutline(text, parserIdFor(splitFrontmatter(text).data)).at(0)
 }
 
 // ── Current slide ────────────────────────────────────────────────────────────
@@ -120,8 +140,8 @@ const currentSlideField = StateField.define<CurrentSlide>({
 
 // ── Folding ─────────────────────────────────────────────────────────────────
 
-/** The last line of a range that holds text, so a fold keeps the blank lines. */
-function lastFilledLine(state: EditorState, from: number, to: number): number {
+/** The last line of a range that holds text, or its first line: a fold and a new slide leave the blank lines out. */
+export function lastFilledLine(state: EditorState, from: number, to: number): number {
   let n = to
   while (n > from && !state.doc.line(n).text.trim())
     n--
@@ -129,7 +149,7 @@ function lastFilledLine(state: EditorState, from: number, to: number): number {
 }
 
 /** The first line of a range that holds text, where its fold marker sits. */
-function firstFilledLine(state: EditorState, from: number, to: number): number {
+export function firstFilledLine(state: EditorState, from: number, to: number): number {
   let n = from
   while (n < to && !state.doc.line(n).text.trim())
     n++
@@ -142,6 +162,20 @@ function foldRange(state: EditorState, line: number, to: number) {
 }
 
 /**
+ * The frontmatter with the blank line that follows it: what a person writes
+ * beside its fold then comes on the first slide, and not on the line that
+ * closes the frontmatter.
+ */
+function frontmatterRange(state: EditorState) {
+  const { frontmatterEnd } = state.field(structureField)
+  if (!frontmatterEnd)
+    return null
+  const { doc } = state
+  const blank = frontmatterEnd < doc.lines && !doc.line(frontmatterEnd + 1).text.trim()
+  return { from: doc.line(1).to, to: doc.line(blank ? frontmatterEnd + 1 : frontmatterEnd).to }
+}
+
+/**
  * Folds, in order: the frontmatter, each slide from its first line, and a
  * heading inside a slide up to the next heading of its level or the slide end.
  * Markdown's own heading fold would run past the slide separators.
@@ -150,7 +184,7 @@ const slideFolding = Prec.high(foldService.of((state, lineStart) => {
   const { frontmatterEnd, blocks } = state.field(structureField)
   const line = state.doc.lineAt(lineStart)
   if (line.number === 1 && frontmatterEnd)
-    return foldRange(state, 1, frontmatterEnd)
+    return frontmatterRange(state)
   const block = blockAt(blocks, line.number)
   if (!block)
     return null
@@ -226,17 +260,22 @@ function folding(t: Translate): Extension {
   ]
 }
 
+/**
+ * Takes the caret to the first slide of a deck that opens: a button of the
+ * toolbar pressed before any click in the text then leaves the frontmatter and
+ * the title whole.
+ */
+export function openOnFirstSlide(view: EditorView): void {
+  view.dispatch({ selection: { anchor: firstSlide(view.state)?.contentFrom ?? view.state.doc.length } })
+}
+
 /** Folds every slide except the one under the caret, and the frontmatter. */
 export function foldOtherSlides(view: EditorView): void {
   const { state } = view
-  const { frontmatterEnd, blocks } = state.field(structureField)
+  const { blocks } = state.field(structureField)
   const current = slideBlockAt(state, state.doc.lineAt(state.selection.main.head).number)
-  const effects = []
-  if (frontmatterEnd) {
-    const range = foldRange(state, 1, frontmatterEnd)
-    if (range)
-      effects.push(foldEffect.of(range))
-  }
+  const frontmatter = frontmatterRange(state)
+  const effects = frontmatter ? [foldEffect.of(frontmatter)] : []
   for (const block of blocks) {
     if (block === current)
       continue

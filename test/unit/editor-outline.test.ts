@@ -10,7 +10,7 @@ describe('outlineTransaction', () => {
   it('places the caret where the edit says, and leaves it to follow the changes without an anchor', () => {
     const edit = moveStackEdit(DECK, 'heading', 2, 0)!
     const state = EditorState.create({ doc: DECK }).update(outlineTransaction(edit)).state
-    expect(state.doc.sliceString(state.selection.main.head).startsWith('## Trois')).toBe(true)
+    expect(state.doc.sliceString(state.selection.main.head).startsWith('Trois')).toBe(true)
     const end = EditorState.create({ doc: DECK, selection: { anchor: DECK.length } })
     const renamed = end.update(outlineTransaction({ changes: [{ from: 3, to: 5, insert: 'Premier' }] })).state
     expect(renamed.selection.main.head).toBe(renamed.doc.length)

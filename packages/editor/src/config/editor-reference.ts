@@ -14,7 +14,9 @@ import { knownThemes } from '@vignettes/core/theme'
  * message keys of the `reference` locale file, and follow the engine contracts
  * (packages/core/src/deck/schema.ts): extend those first, then here.
  *
- * Snippet placeholders use the CodeMirror snippet syntax: `${label}`.
+ * Snippet placeholders use the CodeMirror snippet syntax: `${label}`. Two with
+ * the same label are one text; a number, `${2:label}`, sets each one apart and
+ * gives its place under Tab.
  */
 
 export interface Translate {
@@ -313,7 +315,8 @@ const column = (x: number, width: number, y = 20): SketchShape[] => [text(x, y, 
 /**
  * Whole-slide starters with example texts, inserted from the slide menu of the
  * toolbar, drawn as their sketch. Each leads with `---` and a `##` heading, which
- * `slideTemplateFor` fits to the parser of the deck.
+ * `slideTemplateFor` fits to the parser of the deck. Tab goes through the words
+ * alone: a text typed in the place of a setting would break the slide.
  */
 export const SLIDE_TEMPLATES: readonly SlideTemplate[] = [
   {
@@ -373,8 +376,8 @@ export const SLIDE_TEMPLATES: readonly SlideTemplate[] = [
     descriptionKey: 'reference.templates.comparison.description',
     sketch: [title(10, 8, 44), title(10, 19, 16, 3), ...column(10, 32, 26), title(54, 19, 16, 3), ...column(54, 32, 26)],
     snippet: {
-      fr: '---\n\n## ${Titre de la comparaison}\n\n:::Columns\n::Column\n#### ${Avant}\n- ${Point un}\n- ${Point deux}\n::\n::Column\n#### ${Après}\n- ${Point un}\n- ${Point deux}\n::\n:::',
-      en: '---\n\n## ${Comparison title}\n\n:::Columns\n::Column\n#### ${Before}\n- ${Point one}\n- ${Point two}\n::\n::Column\n#### ${After}\n- ${Point one}\n- ${Point two}\n::\n:::',
+      fr: '---\n\n## ${1:Titre de la comparaison}\n\n:::Columns\n::Column\n#### ${2:Avant}\n- ${3:Point un}\n- ${4:Point deux}\n::\n::Column\n#### ${5:Après}\n- ${6:Point un}\n- ${7:Point deux}\n::\n:::',
+      en: '---\n\n## ${1:Comparison title}\n\n:::Columns\n::Column\n#### ${2:Before}\n- ${3:Point one}\n- ${4:Point two}\n::\n::Column\n#### ${5:After}\n- ${6:Point one}\n- ${7:Point two}\n::\n:::',
     },
   },
   {
@@ -383,8 +386,8 @@ export const SLIDE_TEMPLATES: readonly SlideTemplate[] = [
     descriptionKey: 'reference.templates.mediaText.description',
     sketch: [title(8, 10, 34), text(8, 22, 34), text(8, 28, 28), media(48, 1, 47, 52)],
     snippet: {
-      fr: `---\n\n## \${Titre de la diapo}\n\n:layout{media="\${right}" size="\${1/2}" src="\${${PLACEHOLDER_IMAGE}}" alt="\${Description de l'image}"}\n\n\${Le parcours d'inscription passe de six à trois écrans.}`,
-      en: `---\n\n## \${Slide title}\n\n:layout{media="\${right}" size="\${1/2}" src="\${${PLACEHOLDER_IMAGE}}" alt="\${Image description}"}\n\n\${The sign-up journey goes from six screens to three.}`,
+      fr: `---\n\n## \${1:Titre de la diapo}\n\n:layout{media="right" size="1/2" src="${PLACEHOLDER_IMAGE}" alt="\${3:Description de l'image}"}\n\n\${2:Le parcours d'inscription passe de six à trois écrans.}`,
+      en: `---\n\n## \${1:Slide title}\n\n:layout{media="right" size="1/2" src="${PLACEHOLDER_IMAGE}" alt="\${3:Image description}"}\n\n\${2:The sign-up journey goes from six screens to three.}`,
     },
   },
   {
@@ -403,8 +406,8 @@ export const SLIDE_TEMPLATES: readonly SlideTemplate[] = [
     descriptionKey: 'reference.templates.fullScreenImage.description',
     sketch: [media(1, 1, 94, 52), title(10, 38, 44)],
     snippet: {
-      fr: `---\n\n## \${Titre de la diapo}\n\n:layout{media="behind" src="\${${PLACEHOLDER_IMAGE}}" alt="\${Description}" veil="\${50%}"}`,
-      en: `---\n\n## \${Slide title}\n\n:layout{media="behind" src="\${${PLACEHOLDER_IMAGE}}" alt="\${Description}" veil="\${50%}"}`,
+      fr: `---\n\n## \${Titre de la diapo}\n\n:layout{media="behind" src="${PLACEHOLDER_IMAGE}" alt="\${Description}" veil="50%"}`,
+      en: `---\n\n## \${Slide title}\n\n:layout{media="behind" src="${PLACEHOLDER_IMAGE}" alt="\${Description}" veil="50%"}`,
     },
   },
   {
@@ -413,8 +416,8 @@ export const SLIDE_TEMPLATES: readonly SlideTemplate[] = [
     descriptionKey: 'reference.templates.storybookGallery.description',
     sketch: [title(10, 8, 40), media(10, 19, 36, 26), media(50, 19, 36, 26)],
     snippet: {
-      fr: '---\n\n## ${Titre de la démo}\n\n:::Screens{cols="2"}\n::StoryFrame{story="${id-de-la-story}" label="${Écran 1}" lightbox}\n::\n::StoryFrame{story="${id-de-la-story}" label="${Écran 2}" lightbox}\n::\n:::',
-      en: '---\n\n## ${Demo title}\n\n:::Screens{cols="2"}\n::StoryFrame{story="${story-id}" label="${Screen 1}" lightbox}\n::\n::StoryFrame{story="${story-id}" label="${Screen 2}" lightbox}\n::\n:::',
+      fr: '---\n\n## ${Titre de la démo}\n\n:::Screens{cols="2"}\n::StoryFrame{story="${id-de-la-story}" label="${Écran 1}" lightbox}\n::\n::StoryFrame{story="${id-d-une-autre-story}" label="${Écran 2}" lightbox}\n::\n:::',
+      en: '---\n\n## ${Demo title}\n\n:::Screens{cols="2"}\n::StoryFrame{story="${story-id}" label="${Screen 1}" lightbox}\n::\n::StoryFrame{story="${another-story-id}" label="${Screen 2}" lightbox}\n::\n:::',
     },
   },
 ] as const

@@ -12,7 +12,7 @@ import type { StudioPanel } from '#shared/telemetry/events'
  * Markdown stays the source of truth.
  */
 import type { EditorView, KeyBinding } from '@codemirror/view'
-import type { ImageGesture } from '@vignettes/editor/image-input'
+import type { ImageGesture, ImagePlace } from '@vignettes/editor/image-input'
 import type { Ref } from 'vue'
 import { FIRST_SPACE } from '#shared/spaces'
 import { useQuery, useQueryCache } from '@pinia/colada'
@@ -176,11 +176,11 @@ const hostKeys: KeyBinding[] = [
   },
 ]
 
-const { inputHandlers, insertImages } = useEditorImageUpload(editorWritable, slug)
+const { inputHandlers, insertImages } = useEditorImageUpload(editorWritable, slug, collab.isolateUndo)
 
-function uploadChosenImages(files: File[], gesture: ImageGesture) {
+function uploadChosenImages(files: File[], gesture: ImageGesture, place?: ImagePlace) {
   if (editorView.value && editorWritable.value)
-    insertImages(editorView.value, files, gesture)
+    insertImages(editorView.value, files, gesture, place)
 }
 
 // Folder paths feed the frontmatter completion. Shares the catalog's `projects`

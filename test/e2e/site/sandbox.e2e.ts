@@ -576,7 +576,7 @@ test('an image picked, dropped or pasted shows on the slide, and after a reload 
   expect(faults).toEqual([])
 })
 
-test('a file dropped outside the text leaves the page in place, and an image dropped on the slide goes in at the caret', async ({ page }) => {
+test('a file dropped outside the text leaves the page in place, and an image dropped on the slide goes in at the caret, after the selected word', async ({ page }) => {
   await openSandbox(page, { deck: '# Un\n\nPremier\n\n---\n\n### Deux\n\nDeuxième\n' })
   const image = fileURLToPath(new URL('../../../public/images/placeholder.svg', import.meta.url))
   const text = fileURLToPath(new URL('../../../package.json', import.meta.url))
@@ -607,12 +607,58 @@ test('a file dropped outside the text leaves the page in place, and an image dro
   await expect(preview).not.toHaveClass(/--drop\b/)
   await refused.drop()
   await expect(notice(page, '« package.json » n\'a pas été ouvert').first()).toContainText('ouvre un fichier .md, .markdown ou .zip')
+  await page.locator('.cm-content').focus()
+  for (const _ of 'Deuxième')
+    await page.keyboard.press('Shift+ArrowLeft')
   const taken = await dragFile(page, preview, image)
   await expect(preview).toHaveClass(/--drop\b/)
   await taken.drop()
-  await expect.poll(() => storedDeck(page)).toBe(`# Un\n\nPremier\n\n---\n\n### Deux\n\nDeuxième\n\n::Image{src="${SVG_SOURCE}" alt=""}\n::\n\n`)
+  const placed = `${kept}\n::Image{src="${SVG_SOURCE}" alt=""}\n::\n`
+  await expect.poll(() => storedDeck(page)).toBe(`${placed}\n`)
+  await page.keyboard.type('Fin')
+  await expect.poll(() => storedDeck(page)).toBe(`${placed}Fin\n`)
   await drawn(page, 'data')
   expect(page.context().pages()).toHaveLength(1)
+})
+
+test('an image dropped on the photo of a slide takes its place, wherever the caret is, and undoes', async ({ page }) => {
+  const photo = ':layout{media="right" src="/photo.webp" alt="Des feuilles"}'
+  const deck = `# Un\n\n${photo}\n\nPremier\n\n---\n\n### Deux\n\nDeuxième\n`
+  await openSandbox(page, { deck })
+  const image = fileURLToPath(new URL('../../../public/images/placeholder.svg', import.meta.url))
+  await page.locator('.cm-line', { hasText: 'Deuxième' }).click()
+  await expect(slide(page)).toContainText('Deuxième')
+  // A click tried while the slides pass scrolls the frame, and lands beside the button.
+  await page.locator('.reveal .slides').evaluate(slides => Promise.allSettled(slides.getAnimations({ subtree: true }).map(animation => animation.finished)))
+  await page.getByRole('button', { name: 'Diapositive précédente' }).click()
+  const pane = slide(page).locator('.slide-media-pane')
+  await (await dragFile(page, pane, image)).drop()
+  const placed = deck.replace('/photo.webp', SVG_SOURCE)
+  await expect.poll(() => storedDeck(page)).toBe(placed)
+  await expect(pane.locator('img')).toHaveAttribute('src', /^data:/)
+  await (await dragFile(page, slide(page).getByText('Premier'), image)).drop()
+  await expect.poll(() => storedDeck(page)).toContain(`::Image{src="${SVG_SOURCE}" alt=""}`)
+  expect(await storedDeck(page)).toContain(photo.replace('/photo.webp', SVG_SOURCE))
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => storedDeck(page)).toBe(placed)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => storedDeck(page)).toBe(deck)
+})
+
+test('an image dropped on a slide takes the place of the photo behind it, except on its texts and its components', async ({ page }) => {
+  const photo = ':layout{media="behind" src="/photo.webp" veil="40%"}'
+  const deck = `### Un\n\n${photo}\n:quicklink{text="Plan" href="https://exemple.fr"}\n\nPremier\n`
+  await openSandbox(page, { deck })
+  const image = fileURLToPath(new URL('../../../public/images/placeholder.svg', import.meta.url))
+  // Behind a veil, the pane of the texts covers the whole slide.
+  await (await dragFile(page, page.getByRole('group', { name: 'Diapositive' }), image)).drop()
+  await expect.poll(() => storedDeck(page)).toBe(deck.replace('/photo.webp', SVG_SOURCE))
+  await expect(slide(page)).toHaveAttribute('data-background-image', /^data:/)
+  for (const [count, content] of ['.slide-content-pane p', '.slide-quicklink', '.slide-content-pane img'].entries()) {
+    await (await dragFile(page, slide(page).locator(content).first(), image)).drop()
+    await expect(slide(page).locator('.slide-content-pane img')).toHaveCount(count + 1)
+  }
+  await expect.poll(() => storedDeck(page)).toContain(photo.replace('/photo.webp', SVG_SOURCE))
 })
 
 test('each attribute of a deck that takes an image has the address of the page', async ({ page }) => {
@@ -1319,15 +1365,15 @@ test('« Présenter » opens the slide under the caret with the last key typed, 
   await closed
   await expect(slide(page)).toContainText('À décider cette semaine')
   await expect(notice(page, 'Ouvert sur la diapositive 6 sur 7')).toBeVisible()
-  await expect(page.locator('.cm-activeLine + .cm-line')).toContainText('À décider cette semaine')
+  await expect(page.locator('.cm-activeLine')).toContainText('À décider cette semaine')
   expect(faults).toEqual([])
 })
 
 test('« Modifier » finds the slide in a text that gained one before it, and leaves the caret when the slide left', async ({ page }) => {
   await openSandbox(page, { deck: '# Un\n\n---\n\n### Deux\n\nTexte\n\n---\n\n### Trois\n' })
   for (const [change, shown, line] of [
-    ['# Avant\n\n---\n\n', 'Deux', 'Deux'],
-    ['x', 'Avant', undefined],
+    ['# Avant\n\n---\n\n', 'Deux', '### Deux'],
+    ['x', 'Avant', 'x# Avant'],
   ] as const) {
     await page.locator('.cm-line', { hasText: shown }).click()
     await expect(slide(page)).toContainText(shown)
@@ -1340,10 +1386,7 @@ test('« Modifier » finds the slide in a text that gained one before it, and le
     const closed = presentation.waitForEvent('close')
     await presentation.keyboard.press('e').catch(() => {})
     await closed
-    if (line)
-      await expect(page.locator('.cm-activeLine + .cm-line')).toContainText(line)
-    else
-      await expect(page.locator('.cm-activeLine')).toHaveText('x# Avant')
+    await expect(page.locator('.cm-activeLine')).toHaveText(line)
   }
 })
 

@@ -28,8 +28,8 @@ export const STORYBOOK_COMPONENTS: readonly DeckComponent[] = withAttributes([
     example: {
       attributes: { cols: '2' },
       content: [
-        { name: 'StoryFrame', attributes: { story: { fr: '${id-de-la-story}', en: '${story-id}' }, label: { fr: '${Libellé}', en: '${Label}' }, lightbox: true } },
-        { name: 'StoryFrame', attributes: { story: { fr: '${id-de-la-story}', en: '${story-id}' }, label: { fr: '${Libellé}', en: '${Label}' }, lightbox: true } },
+        { name: 'StoryFrame', attributes: { story: { fr: '${id-de-la-story}', en: '${story-id}' }, label: { fr: '${Écran 1}', en: '${Screen 1}' }, lightbox: true } },
+        { name: 'StoryFrame', attributes: { story: { fr: '${id-d-une-autre-story}', en: '${another-story-id}' }, label: { fr: '${Écran 2}', en: '${Screen 2}' }, lightbox: true } },
       ],
     },
     description: {

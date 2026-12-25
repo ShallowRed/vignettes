@@ -225,11 +225,12 @@ export function useEditorPreview(options: EditorPreviewOptions) {
 
   // The size of a slide, so the preview frame and the thumbnails match the deck.
   // Before the first parse, the server render included, it comes from the loaded
-  // text: its theme's Reveal settings, then its own `reveal:`.
+  // text: its theme's Reveal settings, then its own `reveal:`. A share of the
+  // window gives the frame no size.
   const loadedReveal = computed(() => themedReveal(splitFrontmatter(options.loadedText).data))
   const previewSize = computed(() => {
     const reveal = (preview.value?.metadata?.reveal ?? loadedReveal.value) as { width?: number, height?: number }
-    return { width: reveal.width ?? DEFAULT_SLIDE_WIDTH, height: reveal.height ?? DEFAULT_SLIDE_HEIGHT }
+    return { width: Number(reveal.width) || DEFAULT_SLIDE_WIDTH, height: Number(reveal.height) || DEFAULT_SLIDE_HEIGHT }
   })
   const previewRatio = computed(() => previewSize.value.width / previewSize.value.height)
 

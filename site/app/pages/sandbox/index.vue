@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { EditorView } from '@codemirror/view'
 import type { ButtonProps } from '@nuxt/ui'
-import type { ImageGesture } from '@vignettes/editor/image-input'
+import type { ImageGesture, ImagePlace } from '@vignettes/editor/image-input'
 import type { SandboxImageReason } from '../../composables/useSandboxMedia'
 import { PICTOGRAMS } from '#build/pictograms'
 import { MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES } from '@vignettes/core/deck'
@@ -96,9 +96,9 @@ const { inputHandlers, insertImages } = useImageInput({
   notInserted: file => ({ title: t('site.sandbox.image.notAdded', { name: file.name }), description: readerReason() }),
   inserted: via => track('editor-inserted', { kind: 'image', source: 'file', via }),
 })
-function addChosenImages(files: File[], gesture: ImageGesture) {
+function addChosenImages(files: File[], gesture: ImageGesture, place?: ImagePlace) {
   if (editor.value?.view && editable.value)
-    insertImages(editor.value.view, files, gesture)
+    insertImages(editor.value.view, files, gesture, place)
 }
 
 /** The deck that waits for the confirmation of the person: that of a file, or the example. */
