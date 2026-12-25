@@ -14,6 +14,7 @@ interface Palette {
   heading: string
   dimmed: string
   accent: string
+  /** Translucent, as `activeLine`: both are painted over the selection. */
   codeBackground: string
   activeLine: string
   selection: string
@@ -30,8 +31,8 @@ const LIGHT: Palette = {
   heading: '#111827',
   dimmed: '#9ca3af',
   accent: '#2563eb',
-  codeBackground: '#f3f4f6',
-  activeLine: '#f3f4f6',
+  codeBackground: '#1118270d',
+  activeLine: '#1118270d',
   selection: '#bfdbfe80',
   component: '#7c3aed',
   value: '#15803d',
@@ -46,7 +47,7 @@ const DARK: Palette = {
   heading: '#fafafa',
   dimmed: '#71717a',
   accent: '#60a5fa',
-  codeBackground: '#27272a',
+  codeBackground: '#ffffff12',
   activeLine: '#ffffff0a',
   selection: '#1d4ed880',
   component: '#c4a7ff',
