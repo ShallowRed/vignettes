@@ -464,6 +464,15 @@ test('the outline shows its slides as thumbnails that follow the text, and keeps
   await expect(page.getByLabel('Slide 3: Trois', { exact: true })).toBeVisible()
 })
 
+test('a thumbnail of the outline spaces the punctuation of a French deck as its slide does', async ({ page }) => {
+  await openNewDeck(page, '---\ntitle: Bilan\nlang: fr\n---\n\n# Bilan : « juin »\n')
+  const spaced = /^Bilan\u202F: «\u202Fjuin\u202F»$/
+  await expect(page.locator('.reveal.ready .slides section.present h1')).toHaveText(spaced)
+  await page.getByRole('button', { name: 'Outline' }).click()
+  await page.getByRole('button', { name: 'Show thumbnails' }).click()
+  await expect(page.locator('[data-row="0.0"] .outline-thumbnail h1')).toHaveText(spaced)
+})
+
 // A row whose place changes is a new row of the list: it draws its thumbnail too.
 test('a slide that moves under the one before it keeps a thumbnail in the outline', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Solo\nsyntax:\n  split: heading\n---\n\n# Solo\n\n## Deux\n\nTexte.\n\n## Trois\n\nFin.\n')
