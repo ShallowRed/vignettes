@@ -34,5 +34,5 @@ export const commentsApi = {
   editMessage: (fetch: Fetcher, slug: string, threadId: number, messageId: number, body: string) =>
     fetch<CommentMessageDto>(`${commentsPath(slug)}/${threadId}/replies/${messageId}`, { method: 'PATCH', body: { body } }),
   deleteMessage: (fetch: Fetcher, slug: string, threadId: number, messageId: number) =>
-    fetch<{ deleted: true, deletedThread: boolean }>(`${commentsPath(slug)}/${threadId}/replies/${messageId}`, { method: 'DELETE' }),
+    fetch<{ deleted: true, deletedThread: boolean, message: CommentMessageDto | null }>(`${commentsPath(slug)}/${threadId}/replies/${messageId}`, { method: 'DELETE' }),
 }

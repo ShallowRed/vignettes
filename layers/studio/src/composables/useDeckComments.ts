@@ -285,6 +285,11 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
         merged.push(known)
         continue
       }
+      // A form open on the text of a message deleted elsewhere holds nothing new.
+      for (const { id, body } of known.messages) {
+        if (editTexts.value.get(id) === body && thread.messages.some(message => message.id === id && message.deletedAt))
+          editTexts.value.delete(id)
+      }
       const missing = known.messages.filter(({ id }) => !thread.messages.some(message => message.id === id))
       missing.forEach(({ id }) => goneMessageIds.add(id))
       merged[merged.indexOf(thread)] = { ...thread, messages: [...thread.messages, ...missing].sort((a, b) => a.id - b.id) }
@@ -755,15 +760,18 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     startChange()
     try {
       const result = await commentsApi.deleteMessage($fetch, slug, threadId, messageId)
+      editTexts.value.delete(messageId)
       if (result.deletedThread) {
-        threads.value = threads.value.filter(item => item.id !== threadId)
-        if (selectedThreadId.value === threadId)
+        goneThreadIds.add(threadId)
+        goneMessageIds.add(messageId)
+        threads.value = withoutGone(threads.value)
+        if (selectedThreadId.value === threadId && !threads.value.some(item => item.id === threadId))
           selectedThreadId.value = null
       }
       else {
         threads.value = threads.value.map(item =>
           item.id === threadId
-            ? { ...item, messages: item.messages.filter(msg => msg.id !== messageId) }
+            ? { ...item, messages: item.messages.flatMap(msg => msg.id === messageId ? result.message ?? [] : msg) }
             : item,
         )
       }

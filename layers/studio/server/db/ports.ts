@@ -497,6 +497,7 @@ export interface StoredCommentMessage {
   createdAt: Date
   updatedAt: Date
   editedAt: Date | null
+  deletedAt: Date | null
 }
 
 export interface StoredCommentThread {
@@ -588,8 +589,11 @@ export interface CommentStore {
     limit: number,
   ) => Promise<{ ok: true, message: StoredCommentMessage } | { ok: false, reason: 'not-found' | 'limit-reached' }>
   editMessage: (slug: string, threadId: number, messageId: number, body: string, at: Date) => Promise<StoredCommentMessage | null>
-  /** Deletes a message; deleting the root message (`min(id)`) deletes the whole thread. */
-  deleteMessage: (slug: string, threadId: number, messageId: number) => Promise<{ deletedThread: boolean } | null>
+  /**
+   * Deletes a message, and the thread with its last one. A root message (`min(id)`) that has replies stays in its place,
+   * without its text and its author: `message` is what stays of it.
+   */
+  deleteMessage: (slug: string, threadId: number, messageId: number, at: Date) => Promise<{ deletedThread: boolean, message: StoredCommentMessage | null } | null>
   /** 1-based ordinal number of `versionId` among the published versions of `slug`, or null if absent. */
   versionNumberOf: (slug: string, versionId: number) => Promise<number | null>
 }

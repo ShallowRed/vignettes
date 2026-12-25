@@ -189,6 +189,8 @@ export const CommentMessageAnswerSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   editedAt: z.string().nullable(),
+  /** Set on a first message deleted under its replies; absent before the instance keeps them. */
+  deletedAt: z.string().nullable().optional(),
   canEdit: z.boolean(),
   canDelete: z.boolean(),
 })

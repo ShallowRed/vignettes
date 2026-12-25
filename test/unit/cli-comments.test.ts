@@ -22,6 +22,7 @@ const { default: publishDeck } = await import('../../layers/studio/server/api/pr
 const { default: listComments } = await import('../../layers/studio/server/api/presentations/[slug]/comments/index.get')
 const { default: createCommentThread } = await import('../../layers/studio/server/api/presentations/[slug]/comments/index.post')
 const { default: replyComment } = await import('../../layers/studio/server/api/presentations/[slug]/comments/[id]/replies.post')
+const { default: deleteCommentMessage } = await import('../../layers/studio/server/api/presentations/[slug]/comments/[id]/replies/[messageId].delete')
 const { default: patchCommentThread } = await import('../../layers/studio/server/api/presentations/[slug]/comments/[id].patch')
 
 const ORIGIN = 'https://studio.example.test'
@@ -158,6 +159,22 @@ describe('comments, comments reply and comments resolve (packages/cli/src/comman
       fetch: studio,
     })
     expect(emptyResolved).toMatchObject({ code: EXIT_CODES.success, stdout: 'No resolved comments on talk.\n' })
+  })
+
+  it('says that the first message of a thread was deleted, above its replies', async () => {
+    await seedPublishedDeck('talk')
+    const thread = await createCommentThread(asUser(1, 'ann', { method: 'POST', params: { slug: 'talk' }, body: { slideIndexH: 0, body: 'Align button' } })) as { id: number, messages: { id: number }[] }
+    await replyComment(asUser(1, 'ann', { method: 'POST', params: { slug: 'talk', id: String(thread.id) }, body: { body: 'Aligned' } }))
+    await deleteCommentMessage(asUser(1, 'ann', { method: 'DELETE', params: { slug: 'talk', id: String(thread.id), messageId: String(thread.messages[0]!.id) } }))
+
+    const listed = await runCommand('comments', {
+      operands: ['talk'],
+      options: { instance: ORIGIN },
+      environment: { configHome: home, token: await mintSecret('read') },
+      keyring: fakeKeyring().load,
+      fetch: studio,
+    })
+    expect(listed.stdout).toMatch(/#\d+ \[open\] v1\n {4}Message deleted\n {4}ann \(\d{4}-\d\d-\d\d\): Aligned\n/)
   })
 
   it('groups interleaved threads from different versions on the same slide and frame without repeating headers', async () => {

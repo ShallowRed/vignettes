@@ -230,14 +230,31 @@ describe('comment CRUD, permissions, validation and limits', () => {
       body: { body: 'Owner edit attempt' },
     }))).rejects.toMatchObject({ statusCode: 403 })
 
-    // Editor cannot delete peer's reply (403), owner can delete it (moderation).
+    // The author of the first message deletes it: the reply stays, and nobody edits or deletes what is left.
+    const rootId = created.messages[0]!.id
+    const deletion = await deleteReply(studioAs(VIEWER_IN, {
+      params: { slug: 'talk', id: String(created.id), messageId: String(rootId) },
+    }))
+    expect(deletion).toMatchObject({ deletedThread: false, message: { id: rootId, body: '', authorLogin: null, deletedAt: expect.any(String), canEdit: false, canDelete: false } })
+    const [kept] = (await listComments(studioAs(OWNER, { params: { slug: 'talk' } }))).threads
+    expect(kept?.messages).toEqual([
+      expect.objectContaining({ id: rootId, body: '', canEdit: false, canDelete: false }),
+      expect.objectContaining({ id: reply.id, body: 'Edited reply', deletedAt: null, canDelete: true }),
+    ])
+    for (const actor of [VIEWER_IN, OWNER]) {
+      await expect(deleteReply(studioAs(actor, {
+        params: { slug: 'talk', id: String(created.id), messageId: String(rootId) },
+      }))).rejects.toMatchObject({ statusCode: 404 })
+      await expect(editReply(studioAs(actor, {
+        params: { slug: 'talk', id: String(created.id), messageId: String(rootId) },
+        body: { body: 'Back' },
+      }))).rejects.toMatchObject({ statusCode: 404 })
+    }
+
+    // Editor cannot delete peer's reply (403).
     await expect(deleteReply(studioAs(EDITOR, {
       params: { slug: 'talk', id: String(created.id), messageId: String(reply.id) },
     }))).rejects.toMatchObject({ statusCode: 403 })
-    await expect(deleteReply(studioAs(OWNER, {
-      params: { slug: 'talk', id: String(created.id), messageId: String(reply.id) },
-    }))).resolves.toEqual({ deleted: true, deletedThread: false })
-
     // Thread author resolves and filters by status.
     const resolved = await patchComment(studioAs(VIEWER_IN, {
       params: { slug: 'talk', id: String(created.id) },
@@ -250,11 +267,10 @@ describe('comment CRUD, permissions, validation and limits', () => {
     expect((await listComments(studioAs(VIEWER_IN, { params: { slug: 'talk' }, query: { status: 'resolved' } }))).threads).toHaveLength(1)
     await expect(listComments(studioAs(VIEWER_IN, { params: { slug: 'talk' }, query: { status: 'bogus' } }))).rejects.toMatchObject({ statusCode: 400 })
 
-    // Deleting the root message deletes the whole thread.
-    const rootId = created.messages[0]!.id
-    await expect(deleteReply(studioAs(VIEWER_IN, {
-      params: { slug: 'talk', id: String(created.id), messageId: String(rootId) },
-    }))).resolves.toEqual({ deleted: true, deletedThread: true })
+    // The last message takes the thread with it.
+    await expect(deleteReply(studioAs(OWNER, {
+      params: { slug: 'talk', id: String(created.id), messageId: String(reply.id) },
+    }))).resolves.toEqual({ deleted: true, deletedThread: true, message: null })
     expect((await listComments(studioAs(VIEWER_IN, { params: { slug: 'talk' } }))).threads).toHaveLength(0)
   })
 
@@ -393,7 +409,7 @@ describe('deck origin isolation, same-origin guard and keepSessionActive', () =>
 
     await expect(deleteReply(await deckWithPass(OWNER, 'talk', {
       params: { slug: 'talk', id: String(created.id), messageId: String(created.messages[0]!.id) },
-    }))).resolves.toEqual({ deleted: true, deletedThread: true })
+    }))).resolves.toEqual({ deleted: true, deletedThread: true, message: null })
 
     // Ending sessions invalidates the view pass immediately.
     const passEvent = await deckWithPass(VIEWER_IN, 'talk')

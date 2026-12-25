@@ -63,7 +63,7 @@ Every comment route answers on both the studio origin and the deck origin (`__Ho
 | `PATCH /api/presentations/:slug/comments/:id` | deck editor or thread author on a live published deck, a `write` token included (status only) | Set thread status (`open` or `resolved`), or reposition its anchor (`anchor`, optional `versionId`) from a browser session |
 | `POST /api/presentations/:slug/comments/:id/replies` | deck circle on a live published deck, a `write` token included | Append a reply to a thread; answers 409 (`limit-reached`) at 100 messages |
 | `PATCH /api/presentations/:slug/comments/:id/replies/:messageId` | message author on a live published deck | Edit a message body |
-| `DELETE /api/presentations/:slug/comments/:id/replies/:messageId` | message author or global `owner` on a live published deck | Delete a message; deleting the root message (`min(id)`) deletes the whole thread (`{ deleted: true, deletedThread }`) |
+| `DELETE /api/presentations/:slug/comments/:id/replies/:messageId` | message author or global `owner` on a live published deck | Delete a message, and the thread with its last one (`{ deleted: true, deletedThread, message }`); a root message (`min(id)`) that has replies stays without its text and its author, with `deletedAt`, and `message` holds it |
 
 ## Projects
 

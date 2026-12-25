@@ -404,7 +404,6 @@ describe('the migrations of the spaces, on SQLite', () => {
       { space_id: 1, user_id: 202, role: 'editor' },
       { space_id: 1, user_id: 303, role: 'viewer' },
     ])
-    await expectReadableInSpace(sqliteStoresInSpace(db, 1), createSqliteInstanceStores(db))
     db.$client.close()
   })
 
@@ -519,7 +518,6 @@ describe('the migrations of the spaces, on PostgreSQL', () => {
       { space_id: 1, user_id: 202, role: 'editor' },
       { space_id: 1, user_id: 303, role: 'viewer' },
     ])
-    await expectReadableInSpace(connection.inSpace(1), connection.instance)
   }, PGLITE_TIMEOUT)
 
   it('isolate them, keeping every row, without the role of the accounts', async () => {

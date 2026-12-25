@@ -22,7 +22,7 @@ export default defineEventHandler(async (event): Promise<CommentMessageDto> => {
   const store = useCommentStore()
   const thread = await store.getThread(slug, threadId)
   const message = thread?.messages.find(item => item.id === messageId)
-  if (!thread || !message)
+  if (!thread || !message || message.deletedAt)
     throw createError({ statusCode: 404, statusMessage: 'Comment message not found' })
 
   assertCanEditCommentMessage(ctx, message.authorUserId)

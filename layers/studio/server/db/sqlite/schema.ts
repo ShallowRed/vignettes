@@ -286,7 +286,7 @@ export const commentThreads = sqliteTable('comment_threads', {
   uniqueIndex('comment_threads_space_id_idx').on(table.spaceId, table.id),
 ])
 
-/** Flat chronological messages of a comment thread; `min(id)` is the root message. */
+/** Flat chronological messages of a comment thread; `min(id)` is the root message, which stays without its text and author once deleted under replies. */
 export const commentMessages = sqliteTable('comment_messages', {
   spaceId: spaceId(),
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -297,6 +297,7 @@ export const commentMessages = sqliteTable('comment_messages', {
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
   editedAt: integer('edited_at', { mode: 'timestamp' }),
+  deletedAt: integer('deleted_at', { mode: 'timestamp' }),
 }, table => [
   foreignKey({ columns: [table.spaceId, table.threadId], foreignColumns: [commentThreads.spaceId, commentThreads.id], name: 'comment_messages_thread_fk' }),
   index('comment_messages_thread_id_idx').on(table.threadId, table.id),

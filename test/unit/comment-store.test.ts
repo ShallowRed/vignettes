@@ -88,7 +88,7 @@ describe.each(ADAPTERS)('comment store ($name)', (adapter) => {
     expect(reopened?.resolvedAt).toBeNull()
   })
 
-  it('enforces atomic thread and message limits, edits messages and deletes root vs reply by min(id)', async () => {
+  it('enforces atomic thread and message limits, and edits messages', async () => {
     const { v1 } = await seedDeckWithVersions()
 
     const first = await store().createThread(threadInput(v1), 1)
@@ -122,24 +122,50 @@ describe.each(ADAPTERS)('comment store ($name)', (adapter) => {
     expect(edited?.body).toBe('Corrigé dans le commit def.')
     expect(edited?.editedAt).toEqual(EVEN_LATER)
     expect((await store().getThread('offres', first.thread.id))?.updatedAt).toEqual(EVEN_LATER)
+  })
 
-    // Deleting a reply keeps the thread
-    expect(await store().deleteMessage('offres', first.thread.id, reply.message.id)).toEqual({ deletedThread: false })
-    expect((await store().getThread('offres', first.thread.id))?.messages).toHaveLength(1)
+  it('keeps the replies of a deleted root message, without its text and its author, until the last one goes', async () => {
+    const { v1 } = await seedDeckWithVersions()
+    const created = await store().createThread(threadInput(v1), 500)
+    if (!created.ok)
+      throw new Error('Expected a thread')
+    const { id: threadId, messages: [root] } = created.thread
+    // The replies carry the time of the root message: the smallest id designates it.
+    const reply = async (body: string) => {
+      const added = await store().addMessage('offres', threadId, { body, authorUserId: 2, authorLogin: 'bob', at: NOW }, 10)
+      if (!added.ok)
+        throw new Error('Expected a reply')
+      return added.message
+    }
+    const first = await reply('First reply')
+    const second = await reply('Second reply')
 
-    // Add another reply with the exact same timestamp NOW, then delete root message (min(id)) -> deletes whole thread
-    await store().addMessage('offres', first.thread.id, {
-      body: 'Réponse même milliseconde.',
-      authorUserId: 2,
-      authorLogin: 'bob',
-      at: NOW,
-    }, 10)
-    const rootMessage = first.thread.messages[0]
-    expect(rootMessage).toBeDefined()
-    if (!rootMessage)
-      return
-    expect(await store().deleteMessage('offres', first.thread.id, rootMessage.id)).toEqual({ deletedThread: true })
-    expect(await store().getThread('offres', first.thread.id)).toBeNull()
+    const deletion = await store().deleteMessage('offres', threadId, root!.id, LATER)
+    const left = { id: root!.id, body: '', authorUserId: null, authorLogin: null, authorName: null, editedAt: null, deletedAt: LATER }
+    expect(deletion).toEqual({ deletedThread: false, message: expect.objectContaining(left) })
+    expect((await store().getThread('offres', threadId))?.messages).toEqual([
+      expect.objectContaining(left),
+      expect.objectContaining({ body: 'First reply', authorLogin: 'bob', deletedAt: null }),
+      expect.objectContaining({ body: 'Second reply', authorLogin: 'bob', deletedAt: null }),
+    ])
+    expect((await store().getThread('offres', threadId))?.authorUserId).toBe(1)
+    expect(await store().editMessage('offres', threadId, root!.id, 'Back', EVEN_LATER)).toBeNull()
+    expect(await store().deleteMessage('offres', threadId, root!.id, EVEN_LATER)).toBeNull()
+
+    expect(await store().deleteMessage('offres', threadId, first.id, EVEN_LATER)).toEqual({ deletedThread: false, message: null })
+    expect((await store().getThread('offres', threadId))?.messages.map(message => message.id)).toEqual([root!.id, second.id])
+    expect(await store().deleteMessage('offres', threadId, second.id, EVEN_LATER)).toEqual({ deletedThread: true, message: null })
+    expect(await store().getThread('offres', threadId)).toBeNull()
+    expect(await db.rows.select('commentMessages')).toEqual([])
+  })
+
+  it('deletes the thread with a root message that has no reply', async () => {
+    const { v1 } = await seedDeckWithVersions()
+    const created = await store().createThread(threadInput(v1), 500)
+    if (!created.ok)
+      throw new Error('Expected a thread')
+    expect(await store().deleteMessage('offres', created.thread.id, created.thread.messages[0]!.id, LATER)).toEqual({ deletedThread: true, message: null })
+    expect(await store().getThread('offres', created.thread.id)).toBeNull()
   })
 
   it('reflects OAuth login renames, clears author/resolver identity on user removal and cascades on deck purge', async () => {
