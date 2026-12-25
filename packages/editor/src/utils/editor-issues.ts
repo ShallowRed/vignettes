@@ -41,6 +41,7 @@ const COMPONENT_ATTRIBUTE_MESSAGES: Record<ComponentAttributeIssue['kind'], stri
   'unknown': 'attributeUnknown',
   'false-text': 'attributeFalseText',
   'no-value': 'attributeNoValue',
+  'unknown-scheme': 'attributeUnknownScheme',
   'missing': 'attributeMissing',
   'duplicate': 'attributeDuplicate',
 }

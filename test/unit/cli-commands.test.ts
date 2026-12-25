@@ -524,7 +524,7 @@ const FRONTMATTER_SENTENCES: [DeckProblem, string, Record<string, string>][] = [
 
 const EDITOR_SENTENCES: [DeckProblem, string, Record<string, string>][] = [
   ...(['brace', 'quote', 'typographic', 'yaml'] as const).map(reason => [{ ...place, check: 'malformed', severity: 'error', name: 'Columns', reason }, `malformedAttributes.${reason}`, { name: 'Columns' }] as [DeckProblem, string, Record<string, string>]),
-  ...([['unknown', 'attributeUnknown'], ['false-text', 'attributeFalseText'], ['no-value', 'attributeNoValue'], ['missing', 'attributeMissing'], ['duplicate', 'attributeDuplicate']] as const).map(([kind, key]) => [{ ...place, check: 'component-attribute', severity: 'warning', kind, component: 'Columns', name: 'gap' }, key, { component: 'Columns', name: 'gap' }] as [DeckProblem, string, Record<string, string>]),
+  ...([['unknown', 'attributeUnknown'], ['false-text', 'attributeFalseText'], ['no-value', 'attributeNoValue'], ['unknown-scheme', 'attributeUnknownScheme'], ['missing', 'attributeMissing'], ['duplicate', 'attributeDuplicate']] as const).map(([kind, key]) => [{ ...place, check: 'component-attribute', severity: 'warning', kind, component: 'Columns', name: 'gap' }, key, { component: 'Columns', name: 'gap' }] as [DeckProblem, string, Record<string, string>]),
   [{ ...place, check: 'unclosed', severity: 'error', name: 'Columns', colons: '::' }, 'unclosedBlock', { name: 'Columns', colons: '::' }],
   [{ ...place, check: 'block-in-item', severity: 'warning', name: 'Notes', colons: '::' }, 'blockInItem', { name: 'Notes', colons: '::' }],
   [{ ...place, check: 'icon-outside-theme', severity: 'warning', icon: 'fluent:home-24-regular', collection: 'fluent', theme: 'dsfr' }, 'iconOutsideTheme', { collection: 'fluent', theme: 'dsfr' }],

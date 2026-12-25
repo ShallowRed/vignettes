@@ -53,7 +53,7 @@ With `--json`, the standard output holds one JSON document, and the columns coun
 
 - `frontmatter`, error: the front matter has no closing line, its YAML cannot be read, it gives no title, or one of its values is refused.
 - `malformed`, error: the attributes of a component cannot be read, for a missing brace or quote or for typographic quotes, or its YAML head cannot be read, for a YAML error, a key written twice or a YAML alias (`*name`), or for a missing closing `---` line.
-- `component-attribute`, warning: an attribute the component does not know, a value it reads otherwise than written, or an attribute it requires.
+- `component-attribute`, warning: an attribute the component does not know, a value it reads otherwise than written, an address whose scheme no extension built into the command line declares, or an attribute it requires.
 - `unclosed`, error: a component block open to the end of the text.
 - `block-in-item`, warning: a component block opened right under a list item or a quote, which goes into that item.
 - `too-many-brackets`, error: lines that hold, between two empty lines, more than 2,000 closing brackets `]`, which the preview and the published deck cannot read; the problem is placed on the first of these lines.

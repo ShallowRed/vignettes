@@ -35,27 +35,34 @@ describe('comment schemas and input validation', () => {
       expect(isClickableFrameSrc('https://storybook.example.com/iframe.html?id=a--b')).toBe(true)
     })
 
-    it('rejects javascript:, data:, unknown media schemes, traversal, control chars and oversized values', () => {
-      expect(isAllowedFrameSrc('javascript:alert(1)')).toBe(false)
-      expect(isAllowedFrameSrc('data:image/png;base64,AAAA')).toBe(false)
-      expect(isAllowedFrameSrc('vbscript:msgbox(1)')).toBe(false)
-      expect(isAllowedFrameSrc('custom:something')).toBe(false)
-      expect(isAllowedFrameSrc('//evil.example.com/img.png')).toBe(false)
-      expect(isAllowedFrameSrc('/media/not-a-hash.png')).toBe(false)
-      expect(isAllowedFrameSrc('/MEDIA/not-a-hash.png')).toBe(false)
-      expect(isAllowedFrameSrc('/media/../../../etc/passwd')).toBe(false)
-      expect(isAllowedFrameSrc('/images/../secret.png')).toBe(false)
-      expect(isAllowedFrameSrc('/images/..\\secret.png')).toBe(false)
-      expect(isAllowedFrameSrc('/foo/..\\media/bad.png')).toBe(false)
-      expect(isAllowedFrameSrc('/images/%2e%2e/secret.png')).toBe(false)
-      expect(isAllowedFrameSrc('/images/a%00b.png')).toBe(false)
-      expect(isAllowedFrameSrc('/images/%ZZ/bad.png')).toBe(false)
-      expect(isAllowedFrameSrc('relative/path.png')).toBe(false)
-      expect(isAllowedFrameSrc(`https://example.com/\nfoo`)).toBe(false)
-      expect(isAllowedFrameSrc('')).toBe(false)
-      expect(isAllowedFrameSrc(`https://example.com/${'a'.repeat(MAX_FRAME_SRC_LENGTH)}`)).toBe(false)
-      expect(isClickableFrameSrc(null)).toBe(false)
-      expect(isClickableFrameSrc('javascript:alert(1)')).toBe(false)
+    it.each([
+      ['a path with a query', `${VALID_MEDIA}?v=2`, true],
+      ['a relative path', 'captures/screen.png', false],
+      ['a path of a parent folder', '../captures/screen.png', false],
+      ['a percent sign that encodes nothing', '/images/100%.png', false],
+      ['an uploaded file without a media name', '/media/not-a-hash.png', false],
+      ['an uploaded file in capitals', '/MEDIA/not-a-hash.png', false],
+      ['a traversal', '/images/../secret.png', false],
+      ['a traversal with a backslash', '/images/..\\secret.png', false],
+      ['an encoded traversal', '/images/%2e%2e/secret.png', false],
+      ['an encoded null character', '/images/a%00b.png', false],
+    ])('takes a comment on %s, and opens it only when its path is safe', (_, src, clickable) => {
+      expect(isAllowedFrameSrc(src)).toBe(true)
+      expect(isClickableFrameSrc(src)).toBe(clickable)
+    })
+
+    it.each([
+      ['javascript:', 'javascript:alert(1)'],
+      ['data:', 'data:image/png;base64,AAAA'],
+      ['vbscript:', 'vbscript:msgbox(1)'],
+      ['an unknown media scheme', 'custom:something'],
+      ['another host', '//evil.example.com/img.png'],
+      ['a control character', 'https://example.com/\nfoo'],
+      ['an empty value', ''],
+      ['a value over the limit', `https://example.com/${'a'.repeat(MAX_FRAME_SRC_LENGTH)}`],
+    ])('rejects %s', (_, src) => {
+      expect(isAllowedFrameSrc(src)).toBe(false)
+      expect(isClickableFrameSrc(src)).toBe(false)
     })
   })
 

@@ -574,6 +574,7 @@ export interface CommentStore {
   listForDeck: (slug: string, filter?: { status?: CommentStatus }) => Promise<StoredCommentThread[]>
   getThread: (slug: string, threadId: number) => Promise<StoredCommentThread | null>
   createThread: (input: CreateCommentThreadInput, limit: number) => Promise<{ ok: true, thread: StoredCommentThread } | { ok: false, reason: 'limit-reached' }>
+  /** Sets the status of a thread. A thread that has it already keeps the account and the date of its resolution. */
   setThreadStatus: (
     slug: string,
     threadId: number,

@@ -86,6 +86,13 @@ export function isRefusedEmbed(tag: string, name: string, value: unknown): boole
   return urlKindOf(tag, name) !== undefined && !LINK_ATTRIBUTES.has(attributeKey(name)) && isRefusedEmbedUrl(value)
 }
 
+/** Whether the attribute `name` of `tag` takes a media reference besides an address: the `src` of `:layout`, or a `mediaLinks` attribute of a component. */
+export function acceptsMediaReference(tag: string, name: string): boolean {
+  const key = attributeKey(name)
+  return (componentKey(tag) === 'layout' && key === 'src')
+    || Boolean(deckComponentNamed(tag)?.mediaLinks?.some(attr => attributeKey(attr) === key))
+}
+
 export type AttributeReading
   = | { name: string, value: unknown }
     | { refused: 'url' | 'binding' }
@@ -122,9 +129,7 @@ export function readAttribute(tag: string, name: string, value: unknown): Attrib
   }
   const key = attributeKey(reading.name)
   const kind = urlKindOf(tag, reading.name)
-  const acceptsMediaReference = (componentKey(tag) === 'layout' && key === 'src')
-    || Boolean(deckComponentNamed(tag)?.mediaLinks?.some(attr => attributeKey(attr) === key))
-  if (kind && !isDeckUrl(reading.value, kind) && !(acceptsMediaReference && parseMediaReference(reading.value)))
+  if (kind && !isDeckUrl(reading.value, kind) && !(acceptsMediaReference(tag, reading.name) && parseMediaReference(reading.value)))
     return { refused: 'url' }
   if (OVERLAY_ATTRIBUTES.has(key) && MARKUP_RE.test(String(reading.value)))
     return { refused: 'url' }
