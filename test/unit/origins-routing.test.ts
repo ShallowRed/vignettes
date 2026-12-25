@@ -259,6 +259,57 @@ describe('a deck page of the studio', () => {
   })
 })
 
+describe('an address with encoded characters', () => {
+  // h3 decodes `event.path` up to its query, and `Location` refuses a character
+  // outside Latin-1 and a line break.
+  const event = (over: Record<string, any>, url: string) => ({ ...over, method: 'GET', path: url.replace(/^[^?]*/, decodeURIComponent), node: { req: { url } } }) as any
+
+  it.each(['/a%E2%80%99b', '/a%0Ab', '/a%3Fb?slide=2', '/a%23b'])('keeps them when %s goes to the studio', async (url) => {
+    const page = event(anon({ context: {}, headers: DECKS }), url)
+    await origins(page)
+    expect(page.redirectedTo).toBe(`http://app.example${url}`)
+    const other = event(anon({ context: {}, headers: { host: 'app.platform.example' } }), url)
+    await origins(other)
+    expect(other.redirectedTo).toBe(`http://app.example${url}`)
+  })
+
+  it('keeps them when a deck page goes to the deck origin, through a ticket or without one', async () => {
+    const anonymous = event(anon({ context: {}, headers: STUDIO }), '/p/l%E2%80%99essai')
+    await origins(anonymous)
+    expect(anonymous.redirectedTo).toBe('http://decks.example/p/l%E2%80%99essai')
+    const click = event(asUser(2, 'ana', { context: {}, headers: { ...STUDIO, ...CLICK } }), '/slides/%73ecret')
+    await origins(click)
+    expect(new URL(click.redirectedTo).searchParams.get('to')).toBe('/slides/%73ecret')
+    const redeem = anon({ headers: DECKS, query: Object.fromEntries(new URL(click.redirectedTo).searchParams) })
+    await deckPass(redeem)
+    expect(redeem.redirectedTo).toBe('/slides/%73ecret')
+    await expect(viewPassIdentity(anon({ cookies: redeem.setCookies }), 'secret')).resolves.toMatchObject({ login: 'ana' })
+  })
+
+  it('keeps them when the address takes the name of its space', async () => {
+    process.env.NUXT_SPACE_ADDRESSES = '1'
+    try {
+      const earlier = { id: 2, slug: 'atelier', written: 'ancien' }
+      const unnamed = { id: 1, slug: null, written: null }
+      for (const [host, url, target, requestSpace = earlier] of [
+        ['app.example', '/projects/l%E2%80%99essai', '/atelier/projects/l%E2%80%99essai'],
+        ['app.example', '/p/l%E2%80%99essai', 'http://atelier.decks.example/p/l%E2%80%99essai'],
+        ['ancien.decks.example', '/p/l%E2%80%99essai', 'http://atelier.decks.example/p/l%E2%80%99essai'],
+        ['ancien.decks.example', '/projects/l%E2%80%99essai', 'http://app.example/atelier/projects/l%E2%80%99essai'],
+        ['other.example', '/projects/l%E2%80%99essai', 'http://app.example/ancien/projects/l%E2%80%99essai'],
+        ['other.example', '/l%E2%80%99essai', 'http://app.example/l%E2%80%99essai', unnamed],
+      ] as const) {
+        const page = event(anon({ context: { requestSpace }, headers: { host } }), url)
+        await origins(page)
+        expect(page.redirectedTo, `${url} on ${host}`).toBe(target)
+      }
+    }
+    finally {
+      delete process.env.NUXT_SPACE_ADDRESSES
+    }
+  })
+})
+
 describe('/deck-pass', () => {
   it('answers on the deck origin alone', async () => {
     const click = asUser(2, 'ana', { context: {}, method: 'GET', path: '/slides/secret', headers: { ...STUDIO, ...CLICK } })
