@@ -6,13 +6,15 @@ import process from 'node:process'
 import { Readable } from 'node:stream'
 import { textDigest } from '@vignettes/core/digest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TOO_MANY_COMMENT_WRITES as SERVER_COMMENT_WRITES } from '../../layers/studio/server/utils/comments'
 import { REQUESTS_PER_TOKEN, ROUTE_NOT_FOR_TOKENS, TOO_MANY_INVALID_TOKENS as SERVER_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS as SERVER_TOKEN_REQUESTS, TOKEN_ROUTES } from '../../layers/studio/server/utils/personal-token'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDeckMeta, useProjectStore } from '../../layers/studio/server/utils/sources'
+import { MAX_COMMENT_BODY_LENGTH } from '../../layers/studio/shared/comments'
 import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
 import { TOKEN_FIELD_REFUSED_PREFIX as SERVER_FIELD_REFUSED_PREFIX, TOKEN_META_FIELDS } from '../../layers/studio/shared/presentations/requests'
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
-import { CREATE_DECK, CREATE_FOLDER, CURRENT_TOKEN, DECK_DRAFT, DeckMetaAnswerSchema, FREEZE_DECK, LIST_COMMENTS, LIST_DECKS, ListedDeckSchema, PROJECTS, PUBLISH_DECK, REPLY_COMMENT, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, SET_DECK_META, SET_DECK_META_FIELDS, TOKEN_FIELD_REFUSED_PREFIX, UNFREEZE_DECK, UPDATE_COMMENT_STATUS, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
+import { CREATE_DECK, CREATE_FOLDER, CURRENT_TOKEN, DECK_DRAFT, DeckMetaAnswerSchema, FREEZE_DECK, LIST_COMMENTS, LIST_DECKS, ListedDeckSchema, MAX_COMMENT_LENGTH, PROJECTS, PUBLISH_DECK, REPLY_COMMENT, REVOKE_TOKEN, ROUTE_REFUSED, ROUTES, SAVE_DRAFT, SET_DECK_META, SET_DECK_META_FIELDS, TOKEN_FIELD_REFUSED_PREFIX, TOO_MANY_COMMENT_WRITES, UNFREEZE_DECK, UPDATE_COMMENT_STATUS, UPLOAD_MEDIA } from '../../packages/cli/src/api.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
 import { TOKEN_REQUEST_LIMIT, TOO_MANY_INVALID_TOKENS, TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
 import { createStorage } from '../../packages/cli/src/storage.ts'
@@ -181,6 +183,8 @@ describe('the routes of the command line (packages/cli/src/api.ts)', () => {
     expect(TOKEN_REQUEST_LIMIT).toBe(REQUESTS_PER_TOKEN)
     expect(TOO_MANY_TOKEN_REQUESTS).toBe(SERVER_TOKEN_REQUESTS)
     expect(TOO_MANY_INVALID_TOKENS).toBe(SERVER_INVALID_TOKENS)
+    expect(TOO_MANY_COMMENT_WRITES).toBe(SERVER_COMMENT_WRITES)
+    expect(MAX_COMMENT_LENGTH).toBe(MAX_COMMENT_BODY_LENGTH)
     expect(ROUTE_REFUSED).toBe(ROUTE_NOT_FOR_TOKENS)
     expect(TOKEN_FIELD_REFUSED_PREFIX).toBe(SERVER_FIELD_REFUSED_PREFIX)
   })

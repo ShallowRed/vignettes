@@ -439,12 +439,14 @@ export type CliErrorCode
     | 'invalid-comment-status'
     | 'invalid-comment-id'
     | 'empty-comment-body'
+    | 'comment-too-long'
     | 'comment-read-scope'
     | 'deck-not-found'
     | 'comment-not-found'
     | 'comment-forbidden'
     | 'comment-limit-reached'
     | 'comment-refused'
+    | 'too-many-comment-writes'
     | 'comment-reply-unconfirmed'
     | 'internal'
     | 'interrupted'
@@ -452,8 +454,8 @@ export type CliErrorCode
 const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'missing-command': () => 'Name a command: run vignettes --help for the list.',
   'unknown-command': name => `Unknown command “${name}”: run vignettes --help for the list.`,
-  'unknown-option': name => `Unknown option “${name}”: run the command with --help for its options.`,
-  'missing-option-value': name => `The option “${name}” takes a value: write ${name} <value>.`,
+  'unknown-option': (name, text) => `Unknown option “${name}”: run the command with --help for its options${text ? `, or write -- before a ${text} that starts with a dash` : ''}.`,
+  'missing-option-value': name => `The option “${name}” takes a value: write ${name} <value>, or ${name}=<value> for one that starts with a dash.`,
   'unexpected-option-value': name => `The option “${name}” takes no value.`,
   'unexpected-operand': operand => `Unexpected argument “${operand}”: this command takes no other argument.`,
   'missing-operand': operand => `Give at least one <${operand}> after the command.`,
@@ -508,7 +510,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'folder-parent-refused': address => `“${address}” refuses the parent of this folder: it has no top-level folder of that slug outside the trash, or the instance runs a version of Vignettes without subfolders. Run vignettes folders to read its folders, or update the instance.`,
   'folder-taken': address => `“${address}” refuses this path: a folder holds it, one in the trash included, or the instance reserves it. Choose another path.`,
   'replaced-copy-differs': file => `${file} exists and holds another text than the draft this command would replace: move it, then run the command again.`,
-  'too-many-token-requests': () => 'This token sent more than 300 requests in 5 minutes: wait 5 minutes, then run the same command again; it resumes where it stopped.',
+  'too-many-token-requests': () => 'This token sent more than 300 requests in 5 minutes: wait 5 minutes before you run a command again.',
   'too-many-invalid-tokens': () => 'This address sent 20 refused tokens in 10 minutes, and the instance refuses every token from it for 10 minutes: check VIGNETTES_TOKEN or run vignettes login, then wait 10 minutes.',
   'digest-unchecked': (origin, slug) => `The instance ${origin} did not confirm the digest of the text this command sent, so it may run a version without this check: update the instance before pushing. The draft of ${slug} may hold the sent text, and its published version may differ from it; run vignettes pull ${slug} to read the published version, and vignettes pull ${slug} --draft to read the draft.`,
   'media-name-differs': () => 'The instance names images differently from this version of the command line; update it.',
@@ -521,12 +523,14 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'invalid-comment-status': value => `Unknown comment status “${value}”: write open, resolved or all.`,
   'invalid-comment-id': value => `“${value}” is not a comment thread id: write a positive integer.`,
   'empty-comment-body': () => 'The comment message is empty: write a non-empty text.',
+  'comment-too-long': (length, limit) => `The comment message holds ${length} characters, and a comment holds ${limit} at most: shorten it, or send it in several replies.`,
   'comment-read-scope': origin => `The token sent to “${origin}” has the scope read, which cannot reply to or resolve comments: create a token of the scope write in the studio.`,
   'deck-not-found': (address, slug) => `“${address}” has no published deck “${slug}” whose comments this account may read.`,
   'comment-not-found': (address, slug, id) => `The deck “${slug}” on “${address}” has no comment thread #${id}.`,
   'comment-forbidden': (address, slug, detail) => `“${address}” refuses this comment action on ${slug}: ${detail}.`,
   'comment-limit-reached': (address, slug, id) => `Thread #${id} of ${slug} on “${address}” has reached its reply limit.`,
   'comment-refused': (address, detail) => `“${address}” refused the comment request: ${detail}.`,
+  'too-many-comment-writes': () => 'This account reached the limit of 60 comment actions in 10 minutes, replies and status changes included: wait 10 minutes before the next one.',
   'comment-reply-unconfirmed': (slug, id, reason) => `The reply may be on thread #${id} of ${slug}: ${reason} Run vignettes comments ${slug} before you send it again.`,
   'internal': detail => `Internal error of the command line: ${detail}`,
   'interrupted': () => 'Stopped by Ctrl+C.',

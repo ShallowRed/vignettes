@@ -241,6 +241,12 @@ export const LIST_COMMENTS: Route<DeckCommentsAnswer> = {
   answer: DeckCommentsAnswerSchema,
 }
 
+/** The longest message a comment holds, of layers/studio/shared/comments/schemas.ts; test/unit/cli-routes.test.ts compares it. */
+export const MAX_COMMENT_LENGTH = 4000
+
+/** The message of the refusal 429 of a comment write, of layers/studio/server/utils/comments.ts; test/unit/cli-routes.test.ts compares it. */
+export const TOO_MANY_COMMENT_WRITES = 'Too many comment actions, try again later'
+
 /** A posted reply on a comment thread, from `api/presentations/[slug]/comments/[id]/replies.post.ts`. */
 export const REPLY_COMMENT: Route<CommentMessageAnswer> = {
   method: 'POST',

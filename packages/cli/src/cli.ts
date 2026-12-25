@@ -49,12 +49,12 @@ function parseConfig(options: Record<string, OptionUsage>): ParseArgsOptionsConf
 }
 
 /** The error of a strict reading, naming the option or the argument it refuses. */
-function usageError(error: unknown, args: string[], options: ParseArgsOptionsConfig): unknown {
+function usageError(error: unknown, args: string[], options: ParseArgsOptionsConfig, text = ''): unknown {
   const code = (error as { code?: string }).code
   const { tokens } = parseArgs({ args, options, strict: false, allowPositionals: true, tokens: true })
   if (code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION') {
     const token = tokens.find(token => token.kind === 'option' && !Object.hasOwn(options, token.name))
-    return new CliError('unknown-option', token?.kind === 'option' ? token.rawName : '')
+    return new CliError('unknown-option', token?.kind === 'option' ? token.rawName : '', text)
   }
   if (code === 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL') {
     const token = tokens.find(token => token.kind === 'positional')
@@ -147,7 +147,7 @@ async function main(args: string[], environment: CliEnvironment): Promise<void> 
       parsed = parseArgs({ args: rest, options, strict: true, allowPositionals: Boolean(usage.operands) })
     }
     catch (error) {
-      const refused = usageError(error, rest, options)
+      const refused = usageError(error, rest, options, usage.operands?.text)
       // Without a command, an argument comes after `--`.
       throw !command && refused instanceof CliError && refused.code === 'unexpected-operand' ? new CliError('missing-command') : refused
     }

@@ -193,6 +193,17 @@ describe('the entry point (packages/cli/src/cli.ts)', () => {
     expect(JSON.parse(run.stdout)).toMatchObject({ command, error: { code: 'unexpected-operand', message: expect.stringContaining('“notes”') } })
   })
 
+  it.each([
+    ['a reply', ['comments', 'reply', 'talk', '0', '- fixed the header'], 'unknown-option', /write -- before a message that starts with a dash\.$/],
+    ['a reply that follows --', ['comments', 'reply', 'talk', '0', '--', '- fixed the header'], 'invalid-comment-id', /“0”/],
+    ['the value of --reply', ['comments', 'resolve', 'talk', '0', '--reply', '- fixed the header'], 'missing-option-value', /or --reply=<value> for one that starts with a dash\.$/],
+    ['the value of --reply=', ['comments', 'resolve', 'talk', '0', '--reply=- fixed the header'], 'invalid-comment-id', /“0”/],
+  ])('says how to write %s when it starts with a dash', (_, [command, ...args], code, message) => {
+    const run = vignettes([command!, '--json', ...args])
+    expect(run.status).toBe(EXIT_CODES.usage)
+    expect(JSON.parse(run.stdout).error).toEqual({ code, message: expect.stringMatching(message) })
+  })
+
   it('writes one JSON document on the standard output with --json, an error included', () => {
     const unknown = vignettes(['--json', '--bogus'])
     expect(unknown.status).toBe(EXIT_CODES.usage)

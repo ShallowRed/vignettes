@@ -10,6 +10,8 @@ import { hitRateLimit } from './rate-limit'
 
 export const COMMENT_WRITES_PER_WINDOW = 60
 export const COMMENT_WRITE_WINDOW_MS = 10 * 60 * 1000
+/** The message of that refusal, which the command line reads (packages/cli/src/api.ts). */
+export const TOO_MANY_COMMENT_WRITES = 'Too many comment actions, try again later'
 
 /** The database-backed `CommentStore` port. */
 export function useCommentStore(): CommentStore {
@@ -35,7 +37,7 @@ export function requirePositiveIntParam(event: H3Event, name: string): number {
 /** Enforces the fixed-window write quota for comment mutations per account. */
 export function assertCommentWriteRateLimit(userId: number): void {
   if (!hitRateLimit(`comment-write:${userId}`, COMMENT_WRITES_PER_WINDOW, COMMENT_WRITE_WINDOW_MS))
-    throw createError({ statusCode: 429, statusMessage: 'Too many comment actions, try again later' })
+    throw createError({ statusCode: 429, statusMessage: TOO_MANY_COMMENT_WRITES })
 }
 
 /** Formats a stored comment message with server-computed action flags for the current actor. */
