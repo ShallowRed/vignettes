@@ -365,24 +365,39 @@
     font-size: 0.85em;
   }
 
+  // The link pinned at the bottom stands under the card, on the image: it takes
+  // the surface and the left edge of the card, which leaves it its place.
+  section.layout-media-behind.media-card:has(> .slide-quicklink-wrapper) > .slide-content-pane {
+    margin-bottom: 1.25em;
+  }
+
+  section.layout-media-behind.media-card > .slide-quicklink-wrapper {
+    left: auto;
+    padding: 0.1em 0.5em;
+    border-radius: var(--radius);
+    background: var(--surface, #fff);
+    opacity: 1;
+  }
+
   // Under a veil, the slide lays out its heading and its body as a slide
   // without a media does.
   section.layout-media-behind.media-veil > .slide-content-pane {
     display: contents;
   }
 
-  // A theme may color its headings and its text without the tokens: the veil
-  // sets the color of the text elements too.
+  // The veil is dark under every theme, and its text white. A theme may color
+  // its headings and its text without the tokens: the veil sets the color of the
+  // text elements too.
   section.layout-media-behind.media-veil {
-    --text-title: var(--on-contrast, #fff);
-    --text-default: var(--on-contrast, #fff);
-    --text-mention: var(--on-contrast, #fff);
+    --text-title: #ffffff;
+    --text-default: #ffffff;
+    --text-mention: #ffffff;
 
-    color: var(--on-contrast, #fff);
+    color: #ffffff;
     text-shadow: 0 2px 8px rgb(0 0 0 / 50%);
 
-    :is(h1, h2, h3, h4, h5, h6, p, li, blockquote, strong, em, figcaption) {
-      color: var(--on-contrast, #fff);
+    :is(h1, h2, h3, h4, h5, h6, p, li, blockquote, strong, em, figcaption, a) {
+      color: #ffffff;
     }
   }
 }
@@ -485,4 +500,8 @@ html.reveal-print .reveal .slides section.layout-media-behind {
 
 .reveal-scroll .scroll-page section.layout-media-behind.media-card > .slide-content-pane {
   max-width: 100%;
+}
+
+.reveal-scroll .scroll-page section.layout-media-behind.media-card:has(> .slide-quicklink-wrapper) > .slide-content-pane {
+  margin-bottom: 2.75em;
 }

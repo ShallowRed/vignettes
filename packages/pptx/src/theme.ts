@@ -39,16 +39,18 @@ export interface PptxSlideBrand {
   plate?: { box: Box, color: string }
 }
 
-/** Where the parts of one slide sit on the rendered slide, and its text sizes; a part the slide does not show has no box. */
+/** Where the parts of one slide sit on the rendered slide, the color of its links and its text sizes; a part the slide does not show has no box. */
 export interface PptxSlideStyle {
   pretitle?: Box
   title?: Box
   subtitle?: { box: Box, color?: string, italic?: boolean }
   body?: Box
   media?: Box
-  /** The colors of the link pinned at the bottom and of the text before it, and whether a dark halo sets them apart from a photo. */
-  quicklink?: { text?: string, link?: string, halo?: boolean }
+  /** The colors of the link pinned at the bottom and of the text before it, and what sets them apart from a photo: a dark halo, or the surface the theme lays under them. */
+  quicklink?: { text?: string, link?: string, halo?: boolean, plate?: { box: Box, color: string } }
   brand?: PptxSlideBrand
+  /** The color of a link of the text. */
+  link?: string
   sizes?: PptxSlideSizes
 }
 
@@ -96,6 +98,7 @@ export interface PptxMaster {
   text: string
   mention: string
   accent: string
+  link: string
   /** The veil laid over an image behind the text, and the title and text over it. */
   veil: string
   onVeil: string
@@ -158,6 +161,7 @@ function fixedMaster(meta: Readonly<Record<string, unknown>>): PptxMaster {
     text: '1A1A1A',
     mention: '595959',
     accent: '1F4FBF',
+    link: '1F4FBF',
     veil: '000000',
     onVeil: 'FFFFFF',
     pretitle: '595959',
@@ -208,6 +212,7 @@ export function pptxMaster(meta: Readonly<Record<string, unknown>>, style?: Pptx
     text,
     mention: style.mention ?? fixed.mention,
     accent: style.accent ?? fixed.accent,
+    link: style.accent ?? fixed.link,
     pretitle: style.pretitle?.color ?? style.mention ?? fixed.pretitle,
     quote: over({ ...fixed.quote, color: title }, style.quote),
     code: over(fixed.code, style.code),
@@ -227,11 +232,12 @@ export function pptxMaster(meta: Readonly<Record<string, unknown>>, style?: Pptx
   }
 }
 
-/** The master as a slide of this role shows it: its own text sizes over those of the deck. */
-export function slideMaster(master: PptxMaster, role: SlideRole, sizes: PptxSlideSizes = {}): PptxMaster {
+/** The master as a slide of this role shows it: its own text sizes and the color of its links over those of the deck. */
+export function slideMaster(master: PptxMaster, role: SlideRole, { sizes = {}, link = master.link }: PptxSlideStyle = {}): PptxMaster {
   const { title, ...text } = sizes
   return {
     ...master,
+    link,
     sizes: over(master.sizes, text),
     roles: { ...master.roles, [role]: over(master.roles[role], { titleSize: title }) },
   }

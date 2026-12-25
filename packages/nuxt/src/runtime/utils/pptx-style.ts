@@ -2,7 +2,7 @@
 // styles of its slides, and of probe elements laid in a slide for the elements
 // the deck does not hold. The one module of the export that reads the DOM.
 
-import type { Box, PptxRoleStyle, PptxSlideBrand, PptxSlideSizes, PptxSlideStyle, PptxStyle, SlideRole } from '@vignettes/pptx'
+import type { Box, PptxRoleStyle, PptxSlideBrand, PptxSlideStyle, PptxStyle, SlideRole } from '@vignettes/pptx'
 import { fontFamilies, fontName, ROLE_LEVELS } from '@vignettes/pptx'
 
 let canvasContext: CanvasRenderingContext2D | null | undefined
@@ -77,13 +77,18 @@ function titleOf(section: Element): HTMLElement | undefined {
   return section.querySelector<HTMLElement>(':scope > .slide-content-pane :is(h1, h2, h3)') ?? undefined
 }
 
+/** The first slide of this kind, the slide itself or its background layer: a slide under a veil, whose text is white, comes last. */
+function firstSlide(root: HTMLElement, kind: string): HTMLElement | undefined {
+  return root.querySelector<HTMLElement>(`${kind}:not(.media-veil)`) ?? root.querySelector<HTMLElement>(kind) ?? undefined
+}
+
 function roleStyle(root: HTMLElement, role: SlideRole, page: string | undefined): Partial<PptxRoleStyle> | undefined {
   const level = ROLE_LEVELS[role]
-  const section = root.querySelector<HTMLElement>(`.slides section.slide-${level}`)
+  const section = firstSlide(root, `.slides section.slide-${level}`)
   if (!section)
     return undefined
   const sectionStyle = getComputedStyle(section)
-  const layer = root.querySelector<HTMLElement>(`.backgrounds .slide-background.slide-${level}`)
+  const layer = firstSlide(root, `.backgrounds .slide-background.slide-${level}`)
   const layerStyle = layer ? getComputedStyle(layer) : undefined
   const heading = titleOf(section)
   const headingStyle = heading ? getComputedStyle(heading) : sectionStyle
@@ -194,47 +199,61 @@ function slideBoxes(section: HTMLElement, width: number | undefined): PptxSlideS
   const subtitleBox = subtitle && boxOf([subtitle], rect, scale)
   const subtitleStyle = subtitle && getComputedStyle(subtitle)
   const pinned = section.querySelector(':scope > .slide-quicklink-wrapper')
+  const pinnedStyle = pinned && getComputedStyle(pinned)
+  const pinnedBox = pinned && boxOf([pinned], rect, scale)
+  const pinnedPlate = pinnedStyle && hex(pinnedStyle.backgroundColor)
   const colorOf = (element: Element | null | undefined) => element ? hex(getComputedStyle(element).color) : undefined
   return {
     pretitle: boxOf([...(pane?.querySelectorAll('.slide-pretitle') ?? [])], rect, scale),
     title: heading && boxOf([heading], rect, scale),
     subtitle: subtitleBox && subtitleStyle ? { box: subtitleBox, color: hex(subtitleStyle.color), italic: subtitleStyle.fontStyle === 'italic' } : undefined,
     body: boxOf(body, rect, scale),
-    quicklink: { text: colorOf(pinned?.querySelector('.slide-quicklink-prefix')), link: colorOf(pinned?.querySelector('.slide-quicklink')), halo: pinned ? getComputedStyle(pinned).textShadow !== 'none' : undefined },
+    quicklink: {
+      text: colorOf(pinned?.querySelector('.slide-quicklink-prefix')),
+      link: colorOf(pinned?.querySelector('.slide-quicklink')),
+      halo: pinnedStyle ? pinnedStyle.textShadow !== 'none' : undefined,
+      ...(pinnedBox && pinnedPlate ? { plate: { box: pinnedBox, color: pinnedPlate } } : {}),
+    },
     brand: slideBrand(section, rect, scale),
     media: media && onSlide(media, width, rect.height * scale),
   }
 }
 
 /**
- * The text sizes of each slide. A paragraph laid in the body gives that of the
- * text, alone (`lead`) and inside another element (`body`): the theme may size
- * them apart, and shrinks both beside a large media.
+ * The text sizes of each slide and the color of its links. A paragraph laid in
+ * the body gives those of the text, alone (`lead`) and inside another element
+ * (`body`): the theme may size them apart, and shrinks both beside a large media.
+ * A slide without a body takes the paragraph beside its title, for its links alone.
  */
-function slideSizes(sections: readonly HTMLElement[]): PptxSlideSizes[] {
+function slideTexts(sections: readonly HTMLElement[]): Pick<PptxSlideStyle, 'link' | 'sizes'>[] {
   // Every slide takes its paragraphs before the first read: the browser computes the styles once.
   const holders = sections.map((section) => {
-    const article = section.querySelector(':scope > .slide-content-pane > article')
-    return article ? hiddenIn(article, '<p>p</p><div><p>p</p></div>') : undefined
+    const pane = section.querySelector(':scope > .slide-content-pane')
+    const article = pane?.querySelector(':scope > article')
+    return { article, holder: hiddenIn(article ?? pane ?? section, '<p>p<a href="#">a</a></p><div><p>p</p></div>') }
   })
   try {
     return sections.map((section, index) => {
       const size = (element: Element | null | undefined) => element ? px(getComputedStyle(element).fontSize) : undefined
       const pane = section.querySelector(':scope > .slide-content-pane')
+      const { article, holder } = holders[index]!
       return {
-        title: size(titleOf(section)),
-        pretitle: size(pane?.querySelector('.slide-pretitle p')),
-        subtitle: size(pane?.querySelector('.slide-subtitle p')),
-        lead: size(holders[index]?.querySelector(':scope > p')),
-        body: size(holders[index]?.querySelector(':scope > div > p')),
-        code: size(pane?.querySelector('pre')),
-        quicklink: size(section.querySelector(':scope > .slide-quicklink-wrapper .slide-quicklink')),
-        brand: size(section.querySelector(':scope > .slide-brand .slide-brand__mark')),
+        link: hex(getComputedStyle(holder.querySelector('a')!).color),
+        sizes: {
+          title: size(titleOf(section)),
+          pretitle: size(pane?.querySelector('.slide-pretitle p')),
+          subtitle: size(pane?.querySelector('.slide-subtitle p')),
+          lead: size(article && holder.querySelector(':scope > p')),
+          body: size(article && holder.querySelector(':scope > div > p')),
+          code: size(pane?.querySelector('pre')),
+          quicklink: size(section.querySelector(':scope > .slide-quicklink-wrapper .slide-quicklink')),
+          brand: size(section.querySelector(':scope > .slide-brand .slide-brand__mark')),
+        },
       }
     })
   }
   finally {
-    holders.forEach(holder => holder?.remove())
+    holders.forEach(({ holder }) => holder.remove())
   }
 }
 
@@ -258,7 +277,7 @@ function withSlidesShown<T>(root: HTMLElement, measure: () => T): T {
 export function measurePptxStyle(root: HTMLElement): PptxStyle | undefined {
   const slides = root.querySelector<HTMLElement>('.slides')
   // A large media shrinks the text beside it: a slide without one gives the look of the deck.
-  const content = root.querySelector<HTMLElement>('.slides section.slide-h3:not(.layout-media)') ?? root.querySelector<HTMLElement>('.slides section.slide-h3') ?? root.querySelector<HTMLElement>('.slides section')
+  const content = root.querySelector<HTMLElement>('.slides section.slide-h3:not(.layout-media)') ?? firstSlide(root, '.slides section.slide-h3') ?? firstSlide(root, '.slides section:not(.stack)')
   if (!slides || !content)
     return undefined
   const host = content.querySelector('article') ?? content
@@ -289,7 +308,7 @@ export function measurePptxStyle(root: HTMLElement): PptxStyle | undefined {
       roles[role] = measured
   }
   const sections = [...root.querySelectorAll<HTMLElement>('.slides section:not(.stack)')]
-  const sizes = slideSizes(sections)
+  const texts = slideTexts(sections)
   const headSurface = hex(head!.backgroundColor)
   return {
     width,
@@ -308,6 +327,6 @@ export function measurePptxStyle(root: HTMLElement): PptxStyle | undefined {
     table: { headSurface, headText: headSurface && hex(head!.color), line: hex(cell!.borderBottomColor) ?? border },
     frame: { surface: accentBg, line: border, text: mentionToken },
     roles,
-    slides: withSlidesShown(root, () => sections.map((section, index) => ({ ...slideBoxes(section, width), sizes: sizes[index] }))),
+    slides: withSlidesShown(root, () => sections.map((section, index) => ({ ...slideBoxes(section, width), ...texts[index] }))),
   }
 }

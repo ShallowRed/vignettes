@@ -306,6 +306,17 @@ describe('writePptx', () => {
     expect(link).toMatch(/<a:rPr[^>]*>(?:(?!<\/a:rPr>)[\s\S])*?<a:srgbClr val="000091"\/>(?:(?!<\/a:rPr>)[\s\S])*?<a:hlinkClick[\s\S]*?<a:t>un lien<\/a:t>/)
   })
 
+  it('writes the links of a slide in the color the host measured on it, or in that of the text on a surface with its own', async () => {
+    const raw = '---\ntitle: Liens\n---\n\n## Une section\n\nVoir [un lien](https://example.test).\n\n---\n\n### Un voile\n\n:layout{media="behind" src="/images/photo.png" veil="60%"}\n\nVoir [un lien](https://example.test).\n\n---\n\n### Un contenu\n\nVoir [un lien](https://example.test).\n'
+    const colors = async (style: PptxStyle) => {
+      const { zip } = await write(raw, style)
+      const slides = await Promise.all(slidePaths(zip, 'slides', 'slide').map(path => zip.file(path)!.async('string')))
+      return slides.map(xml => xml.split('<a:r>').find(run => run.includes('<a:t>un lien'))!.match(/<a:srgbClr val="(\w+)"/)![1])
+    }
+    expect(await colors({ ...STYLE, slides: [{ link: 'FFFFFF' }, { link: 'EEEEEE' }, {}] })).toEqual(['FFFFFF', 'EEEEEE', '000091'])
+    expect(await colors(STYLE)).toEqual(['E3E3FD', 'FFFFFF', '000091'])
+  })
+
   it('takes from the fixed master the values the host could not read', async () => {
     const { zip } = await write(readFileSync(join(ROOT, EXPORT_DECK), 'utf8'), { roles: { section: { background: '000091' } } })
     const presentation = await zip.file('ppt/presentation.xml')!.async('string')

@@ -2,10 +2,10 @@
  * Quicklink: small navigation hint pinned to the bottom of a slide.
  * Prefix (e.g. "Pressé·e ?") is muted text; the link is styled distinctly.
  *
- * Promoted from `RevealSlides.vue` global <style> block.
- * Colors are intentionally read from Reveal CSS variables (with literal
- * fallbacks) so the rule is theme-neutral; individual themes can override
- * `--r-main-color` and `--r-link-color` if they want a custom palette.
+ * The prefix takes the text color of its slide and the link the accent; a theme
+ * can set `--r-main-color` and `--r-link-color` for a palette of its own. The
+ * colors have the specificity of two classes, below that of a theme that colors
+ * the links of a kind of slide, such as `.reveal section.slide-h2 a`.
  */
 
 .reveal .slides section > .slide-quicklink-wrapper {
@@ -22,13 +22,19 @@
   }
 
   .slide-quicklink-prefix {
-    color: var(--r-main-color, #3a3a3a);
     margin-right: 0.4em;
   }
 
   .slide-quicklink {
-    color: var(--r-link-color, var(--accent));
     text-decoration: underline;
     text-underline-offset: 2px;
   }
+}
+
+.reveal .slide-quicklink-prefix {
+  color: var(--r-main-color, var(--text-default));
+}
+
+.reveal .slide-quicklink {
+  color: var(--r-link-color, var(--accent));
 }
