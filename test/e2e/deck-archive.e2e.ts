@@ -116,7 +116,7 @@ async function hold(page: Page, path: string) {
   await page.route(url => url.pathname === path, async (route) => {
     if (held(route.request()))
       await released
-    await route.continue()
+    await route.fallback()
   })
   return { sent, release }
 }
@@ -134,6 +134,22 @@ for (const [moment, path] of [['the deck is created', '/api/presentations'], ['t
     expect(await page.waitForURL(/\/edit\//, { timeout: 2_000 }).then(() => 'editor', () => 'home')).toBe('home')
   })
 }
+
+test('a window closed while the images are sent leaves a notice of those the instance refuses, which opens the deck', async ({ page }) => {
+  const file = await archive()
+  const modal = await openArchive(page, file)
+  await page.route('**/api/media?*', route => route.fulfill({ status: 413, json: { statusCode: 413, statusMessage: 'Too large' } }))
+  const held = await hold(page, '/api/media')
+  await modal.getByRole('button', { name: 'Create and edit' }).click()
+  await held.sent
+  await modal.getByRole('button', { name: 'Cancel' }).click()
+  held.release()
+  const notice = page.getByLabel(/^Notifications/).getByRole('listitem').filter({ hasText: 'An image was not sent.' })
+  await expect(notice).toContainText(`The presentation “Archive ${file.slug}” is created.`)
+  await notice.getByRole('link', { name: 'Open the presentation' }).click()
+  await page.waitForURL(`${STUDIO}/edit/${file.slug}`)
+  await expect(notice).toHaveCount(0)
+})
 
 test('a window closed and opened again while the deck is created sends the images of the archive the deck came from', async ({ page }) => {
   const sent = await interceptPageViews(page)

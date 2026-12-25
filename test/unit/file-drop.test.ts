@@ -14,7 +14,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 /** Sends a drag event over the zone, with the types that the browser gives at this moment. */
-function drag(name: 'dragenter' | 'dragover' | 'drop', types: readonly string[], files: readonly unknown[] = [], target?: object) {
+function drag(name: 'dragenter' | 'dragover' | 'dragleave' | 'drop', types: readonly string[], files: readonly unknown[] = [], target?: object) {
   const dataTransfer = { types: ['Files'], items: types.map(type => ({ kind: 'file', type })), files, dropEffect: '' }
   const event = Object.assign(new Event(name, { cancelable: true }), { dataTransfer })
   if (target)
@@ -53,6 +53,16 @@ it('takes a file whose last move brings another element under it', () => {
   const { over, taken } = openZone()
   drag('dragover', ['image/png'])
   expect([drag('dragenter', ['image/png']), over.value]).toEqual([{ effect: 'copy', kept: true }, true])
+  drag('drop', ['image/png'], ['plan.png'])
+  expect(taken).toEqual([['plan.png']])
+})
+
+it('takes a file whose last move brings another element under it, in a browser that leaves the first one without naming the next', () => {
+  const { over, taken } = openZone()
+  drag('dragover', ['image/png'])
+  drag('dragenter', ['image/png'])
+  drag('dragleave', ['image/png'])
+  expect(over.value).toBe(false)
   drag('drop', ['image/png'], ['plan.png'])
   expect(taken).toEqual([['plan.png']])
 })
