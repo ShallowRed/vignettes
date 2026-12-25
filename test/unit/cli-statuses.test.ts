@@ -739,7 +739,7 @@ describe('the version a deck file comes from (.vignettes/state.json)', () => {
   it('stops on another published version, and --force publishes over it with its warning', async () => {
     await writeBase(home(), ORIGIN, 'first', { published: await textDigest('# Another\n') })
     const run = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck() } })
-    expect(run.document.results[0]).toMatchObject({ action: 'published-ahead', message: expect.stringContaining('Someone published or unpublished first on the instance since this file was pulled or pushed.') })
+    expect(run.document.results[0]).toMatchObject({ action: 'published-ahead', message: expect.stringContaining(`Someone published or unpublished first on ${ORIGIN} since this file was pulled or pushed.`) })
     expect(writes(run.calls)).toEqual([])
     const forced = await pushFiles(['first.md'], () => undefined, { decks: { first: publishedDeck() } }, { force: true })
     expect(forced.document.results[0]).toMatchObject({ action: 'published', warnings: [{ code: 'published-replaced' }] })
@@ -1027,11 +1027,19 @@ describe('the archive of a deck (vignettes push deck.zip)', () => {
     const origin = { instance: ORIGIN, slug: 'first', published: await textDigest(PUBLISHED) }
     await writeArchive(origin)
     expect((await pushFiles(['first.zip'], () => undefined, { decks: { first: publishedDeck() } })).document.results[0].action).toBe('published')
-    for (const other of [{ ...origin, published: await textDigest('# Another\n') }, { ...origin, instance: 'https://other.example' }, { ...origin, slug: 'second' }]) {
+    for (const [other, cause] of [
+      [{ ...origin, published: await textDigest('# Another\n') }, 'differs from the one this archive was downloaded from'],
+      [{ ...origin, instance: 'https://other.example' }, `comes from first in another instance, https://other.example, and the published version of first on ${ORIGIN} differs from it. Check that ${ORIGIN} is where you want to push it. Download`],
+      // An archive received from anyone chooses this address: no command to run repeats it.
+      [{ ...origin, instance: 'https://$(id)' }, `Check that ${ORIGIN} is where you want to push it. Download`],
+      [{ ...origin, slug: 'second' }, 'does not name the version of first'],
+    ] as const) {
       await writeArchive(other)
       const run = await pushFiles(['first.zip'], () => undefined, { decks: { first: publishedDeck() } })
-      expect(run.document.results[0]).toMatchObject({ action: 'published-ahead', message: expect.stringContaining(`vignettes push "${join(folder, 'first.zip')}" --force`) })
+      expect(run.document.results[0]).toMatchObject({ action: 'published-ahead', message: expect.stringMatching(/run vignettes push "[^"]+first\.zip" (?:--instance \S+ )?--force/) })
+      expect(run.document.results[0].message).toContain(cause)
       expect(run.document.results[0].message).not.toContain('vignettes pull')
+      expect(run.document.results[0].message.match(/--instance \S+/g) ?? []).toEqual(other.instance === ORIGIN ? [] : [`--instance ${ORIGIN}`])
       expect(run.calls.filter(call => !call.startsWith('GET'))).toEqual([])
     }
     const forced = await pushFiles(['first.zip'], () => undefined, { decks: { first: publishedDeck() } }, { force: true })

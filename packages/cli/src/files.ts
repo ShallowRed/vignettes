@@ -356,9 +356,37 @@ export async function readState(folder: string): Promise<DeckState> {
   return parsed.data
 }
 
+/** The keys of the other spaces and instances whose deck of this slug a state file records. */
+export function otherKeysOf(state: DeckState, key: string, slug: string): string[] {
+  return Object.keys(state.instances).filter(other => other !== key && baseOf(state, other, slug))
+}
+
 /** The base of a deck in a state file. */
 export function baseOf(state: DeckState, key: string, slug: string): Base | undefined {
   return Object.hasOwn(state.instances, key) && Object.hasOwn(state.instances[key]!, slug) ? state.instances[key]![slug] : undefined
+}
+
+/**
+ * Removes from the state file of `folder` the bases of this slug in the other
+ * spaces and instances that do not name the text the deck file is about to
+ * hold, by its digest: the file comes from none of them. It runs before the
+ * file is written, so that a state file it cannot write leaves the file as it is.
+ */
+export async function dropOtherBases(folder: string, key: string, slug: string, digest: string): Promise<void> {
+  const state = await readState(folder)
+  const dropped = otherKeysOf(state, key, slug).filter((other) => {
+    const { published, draft } = baseOf(state, other, slug)!
+    return published !== digest && draft !== digest
+  })
+  if (!dropped.length)
+    return
+  for (const other of dropped)
+    delete state.instances[other]![slug]
+  await writeState(folder, state)
+}
+
+function writeState(folder: string, state: DeckState): Promise<void> {
+  return writeAtomic(join(folder, STATE_FOLDER), 'state.json', new TextEncoder().encode(`${JSON.stringify(state, null, 2)}\n`))
 }
 
 /**
@@ -383,6 +411,6 @@ export async function writeBase(folder: string, key: string, slug: string, base:
   }
   const state = await readState(folder)
   state.instances[key] = { ...state.instances[key], [slug]: BaseSchema.parse(base) }
-  await writeAtomic(directory, 'state.json', new TextEncoder().encode(`${JSON.stringify(state, null, 2)}\n`))
+  await writeState(folder, state)
   return path
 }

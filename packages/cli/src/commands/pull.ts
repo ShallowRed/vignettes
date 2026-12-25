@@ -6,11 +6,11 @@ import type { CommandRun } from '../usage.ts'
 import { Buffer } from 'node:buffer'
 import { join, resolve } from 'node:path'
 import { PULLED_MEDIA_FOLDER, pulledImageNames, withImageSources, withPulledImages } from '@vignettes/core/deck'
-import { textBase } from '@vignettes/core/digest'
+import { textBase, textDigest } from '@vignettes/core/digest'
 import { isImageNamed, MAX_MEDIA_BYTES } from '@vignettes/core/media'
 import manifest from '../../package.json' with { type: 'json' }
 import { DECK_DRAFT, DECK_MARKDOWN, MEDIA_FILE } from '../api.ts'
-import { commitMedia, dropMedia, localMedia, readPulled, readState, stageMedia, STATE_FILE, writeBase, writePulled } from '../files.ts'
+import { commitMedia, dropMedia, dropOtherBases, localMedia, readPulled, readState, stageMedia, STATE_FILE, writeBase, writePulled } from '../files.ts'
 import { CliError, passwordMessage, pullActionMessage, pulledImageDiffersMessage, pushProblemMessage, readOnlyDraftMessage } from '../messages.ts'
 import { asCliError, EXIT_CODES, exitCodeOf } from '../output.ts'
 import { asStop, deckOutcome, mediaOutcome, outcomeExit, stopError, TOKEN_REQUEST_LIMIT } from '../push-plan.ts'
@@ -67,7 +67,7 @@ export const pull: CommandRun = async (input) => {
   // The requests of the command, `GET /api/tokens/current` included, against the limit of a token.
   let requests = 1
   for (const slug of operands) {
-    const deck: DeckContext & { file: string, draft: boolean } = { slug, url: `${call.address}/edit/${slug}`, origin: call.origin, cli: manifest.version, file: resolve(folder, `${slug}.md`), draft }
+    const deck: DeckContext & { file: string, draft: boolean } = { slug, url: `${call.address}/edit/${slug}`, origin: call.origin, address: call.address, cli: manifest.version, file: resolve(folder, `${slug}.md`), draft }
     const result: PullResult = { slug, file: deck.file, action: 'skipped', url: deck.url, message: '', warnings: [] }
     const end = (action: PullAction, over: Partial<PullResult> = {}, code: ExitCode = ACTION_EXIT[action]) => {
       Object.assign(result, { action, message: pullActionMessage(action, deck) }, over)
@@ -184,6 +184,7 @@ export const pull: CommandRun = async (input) => {
         end('local-differs', { warnings: unpulledWarnings, ...(replacedImage && { message: pulledImageDiffersMessage(deck, join(folder, PULLED_MEDIA_FOLDER, replacedImage.name)) }) })
         continue
       }
+      await dropOtherBases(folder, key, slug, await textDigest(text))
       const replacedImages: string[] = []
       while (staged.length) {
         const copy = await commitMedia(folder, staged[0]!, force)

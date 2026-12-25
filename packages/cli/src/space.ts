@@ -5,7 +5,7 @@ import type { CommandInput } from './usage.ts'
 import { CURRENT_TOKEN } from './api.ts'
 import { CliError } from './messages.ts'
 import { callInstance } from './remote.ts'
-import { spaceKey } from './space-key.ts'
+import { readSpaceKey, spaceKey } from './space-key.ts'
 import { resolveTarget } from './target.ts'
 
 /** The space a command works in, or the whole of an instance whose addresses name no space. */
@@ -14,6 +14,10 @@ export interface OpenSpace {
   call: RemoteCall & { address: string }
   /** The key of the space in the files of this machine, from `spaceKey`. */
   key: string
+  /** The options that lead another command to this space. */
+  spaceOptions: string
+  /** The instance of a key, and the name of its space when it is one of this instance where the account has a role. */
+  placeOf: (key: string) => { instance: string, space?: string }
   /** The role of the account of the token in the space. */
   role: string
   /** The scope of the token. */
@@ -27,7 +31,7 @@ export function spaceAddress(origin: string, name: string): string {
 }
 
 /** The space a command works in, and the role of the account there; no space on an instance whose addresses name none. */
-interface ChosenSpace extends Pick<CurrentToken, 'role' | 'scope'> {
+interface ChosenSpace extends Pick<CurrentToken, 'role' | 'scope' | 'spaces'> {
   space?: NonNullable<CurrentToken['space']>
 }
 
@@ -56,7 +60,7 @@ async function onlySpace(call: RemoteCall): Promise<ChosenSpace> {
     throw new CliError('no-space', call.origin)
   if (others.length)
     throw new CliError('missing-space', call.origin, spaces.map(({ slug }) => slug).join(', '))
-  return { space, role: space.role, scope }
+  return { space, spaces, role: space.role, scope }
 }
 
 /**
@@ -72,12 +76,18 @@ export async function openSpace({ options, environment, output, keyring, fetch }
     throw new CliError('not-signed-in', origin)
   const call = { origin, token, fetch }
   const name = options.space as string | undefined
-  const { space, role, scope } = name ? await namedSpace(call, name) : await onlySpace(call)
+  const { space, spaces, role, scope } = name ? await namedSpace(call, name) : await onlySpace(call)
   if (space)
     output.setSpace(space.slug)
+  const placeOf = (key: string) => {
+    const { instance, id } = readSpaceKey(key)
+    return { instance, space: instance === origin ? spaces?.find(other => other.id === id)?.slug : undefined }
+  }
   return {
     call: { ...call, address: space ? spaceAddress(origin, space.slug) : origin },
     key: spaceKey(origin, space?.id),
+    spaceOptions: `--instance ${origin}${space ? ` --space ${space.slug}` : ''}`,
+    placeOf,
     role,
     scope,
     storage,

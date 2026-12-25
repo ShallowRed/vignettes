@@ -1,6 +1,6 @@
 import type { InstanceStores, SpaceStores } from '../../layers/studio/server/db/ports'
 import type { CommandName } from '../../packages/cli/src/usage.ts'
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -12,7 +12,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { currentSpace } from '../../layers/studio/server/utils/space'
 import { ROUTE_REFUSED } from '../../packages/cli/src/api.ts'
-import { STATE_FILE } from '../../packages/cli/src/files.ts'
+import { STATE_FILE, writeBase } from '../../packages/cli/src/files.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
 import { spaceAddress } from '../../packages/cli/src/space.ts'
 import { COMMANDS } from '../../packages/cli/src/usage.ts'
@@ -152,9 +152,35 @@ describe('the space of a command (packages/cli/src/space.ts)', () => {
   it('takes the role of the account in the space', async () => {
     const token = await secretOf('ann')
     // The studio in memory knows no route to change a deck: past the role, the deck is refused.
-    expect((await run('set', token, { space: 'atelier', alias: 'other' }, ['talk'])).document).toMatchObject({ error: { code: 'token-forbidden' } })
+    expect((await run('set', token, { space: 'atelier', alias: 'other' }, ['talk'])).document).toMatchObject({ error: { code: 'token-forbidden', message: expect.stringContaining(`“${ORIGIN}/atelier” refuses`) } })
+    writeFileSync(join(home, 'new.md'), textOf('mine'))
+    expect((await run('push', token, { 'space': 'atelier', 'dry-run': true }, inHome(['new.md']))).document.results[0]).toMatchObject({ error: { code: 'folder-required', message: expect.stringContaining(`on “${ORIGIN}/atelier”`) } })
     expect((await run('set', token, { space: 'equipe', alias: 'other' }, ['talk'])).document).toMatchObject({ results: [{ action: 'forbidden' }] })
     expect((await run('set', await secretOf('eve'), { alias: 'other' }, ['talk'])).document).toMatchObject({ space: 'equipe', results: [{ action: 'forbidden' }] })
+  })
+
+  it.each<[CommandName, string[], string, { status?: [number, string], options?: Record<string, string | true> }?]>([
+    ['default-folder', ['notes-atelier'], `“${ORIGIN}/equipe” has no folder “notes-atelier”`],
+    ['push', ['new.md'], `“${ORIGIN}/equipe” has no folder “notes-atelier”`, { options: { folder: 'notes-atelier' } }],
+    ['create-folder', ['notes'], `“${ORIGIN}/equipe” refuses this path`, { status: [409, 'Conflict'] }],
+    ['create-folder', ['notes'], `“${ORIGIN}/equipe” refuses this request to the token`, { status: [403, 'Forbidden'] }],
+    ['set', ['absent'], `${ORIGIN}/equipe refuses to change absent`, { options: { alias: 'other' } }],
+    ['freeze', ['absent'], `“${ORIGIN}/equipe” refuses to change the state of absent`],
+    ['comments', ['absent'], `“${ORIGIN}/equipe” has no published deck “absent”`, { status: [404, 'Not found'] }],
+    ['comments resolve', ['talk', '1'], `The deck “talk” on “${ORIGIN}/equipe” has no comment thread #1`, { status: [404, 'Comment thread not found'] }],
+    ['comments reply', ['talk', '1', 'Done'], `“${ORIGIN}/equipe” refuses this comment action on talk`, { status: [403, 'Forbidden'] }],
+    ['comments reply', ['talk', '1', 'Done'], `Thread #1 of talk on “${ORIGIN}/equipe” has reached`, { status: [409, 'Conflict'] }],
+    ['comments reply', ['talk', '1', 'Done'], `“${ORIGIN}/equipe” refused`, { status: [400, 'Bad Request'] }],
+    ['pull', ['absent'], `on ${ORIGIN}/equipe: the deck does not exist`],
+    ['pull', ['absent'], `may edit on ${ORIGIN}/equipe: the deck does not exist`, { options: { draft: true } }],
+  ])('names the space in the refusal of %s %j', async (name, operands, message, { status, options } = {}) => {
+    writeFileSync(join(home, 'new.md'), textOf('mine'))
+    const answers: typeof fetch = async (input, init) => {
+      const answer = await studio(input, init)
+      return answer.status === 404 && status ? Response.json({ statusCode: status[0], statusMessage: status[1] }, { status: status[0] }) : answer
+    }
+    const { document } = await run(name, await secretOf('ann'), { space: 'equipe', ...options, ...(name === 'pull' ? { out: home } : {}) }, inHome(operands), answers)
+    expect((document.error ?? document.results[0].error ?? document.results[0]).message).toContain(message)
   })
 
   it('covers each command that has the option --space', () => {
@@ -236,6 +262,14 @@ describe('the space of a command (packages/cli/src/space.ts)', () => {
   })
 })
 
+/** How `published-ahead` starts and ends for a deck of `from` pushed to `space`, around the usual ways out. */
+function fromElsewhere(cause: string, file: string, from: string, space: string) {
+  return {
+    start: `${cause} Check that ${ORIGIN}/${space} is where you want to push it, or give --space ${from}. `,
+    end: `or run vignettes push "${file}" --instance ${ORIGIN} --space ${space} --force to replace the published version, which the history of the studio keeps.`,
+  }
+}
+
 describe('the files of this machine for two spaces', () => {
   it('records two decks of the same slug apart, the first space under the origin alone', async () => {
     const token = await secretOf('ann')
@@ -248,11 +282,40 @@ describe('the files of this machine for two spaces', () => {
     // The record of the first space is none for the other one, whose published version differs.
     const refused = await run('push', token, { 'space': 'equipe', 'dry-run': true }, [join(home, 'talk.md')])
     expect(refused.document.results[0]).toMatchObject({ action: 'published-ahead', url: `${ORIGIN}/equipe/edit/talk` })
+    const { message } = refused.document.results[0]
+    const { start, end } = fromElsewhere(`The folder "${home}" records talk from another space of this instance, atelier, but not from ${ORIGIN}/equipe, whose published version differs from this file.`, join(home, 'talk.md'), 'atelier', 'equipe')
+    expect(message.startsWith(`${start}Run vignettes pull talk --instance ${ORIGIN} --space equipe --draft --force --out "${home}"`), message).toBe(true)
+    expect(message.endsWith(end), message).toBe(true)
+
+    // The text of the other space replaces that of the first one, whose record goes with it.
     await run('pull', token, { space: 'equipe', out: home, force: true }, ['talk'])
-    expect(read()).toEqual({ ...published, [`${ORIGIN}#${EQUIPE}`]: { talk: { published: await textDigest(textOf('equipe')) } } })
+    expect(read()).toEqual({ [ORIGIN]: {}, [`${ORIGIN}#${EQUIPE}`]: { talk: { published: await textDigest(textOf('equipe')) } } })
     writeFileSync(join(home, 'talk.md'), textOf('mine'))
-    const planned = await run('push', token, { 'space': 'equipe', 'dry-run': true }, [join(home, 'talk.md')])
-    expect(planned.document.results[0]).toMatchObject({ action: 'publish' })
+    for (const [space, action] of [['equipe', 'publish'], ['atelier', 'published-ahead']] as const)
+      expect((await run('push', token, { space, 'dry-run': true }, [join(home, 'talk.md')])).document.results[0]).toMatchObject({ action })
+  })
+
+  it('drops the record of another space that names another text, whether or not pull writes the file', async () => {
+    const token = await secretOf('ann')
+    const file = join(home, 'talk.md')
+    const [atelier, equipe] = [await textDigest(textOf('atelier')), await textDigest(textOf('equipe'))]
+    writeFileSync(file, textOf('equipe'))
+    for (const [recorded, left] of [[{ published: atelier }, {}], [{ published: equipe }, { talk: { published: equipe } }], [{ published: atelier, draft: equipe }, { talk: { published: atelier, draft: equipe } }]]) {
+      await writeBase(home, ORIGIN, 'talk', recorded as { published: string })
+      expect((await run('pull', token, { space: 'equipe', out: home }, ['talk'])).document.results[0]).toMatchObject({ action: 'identical' })
+      expect(JSON.parse(readFileSync(join(home, STATE_FILE), 'utf8')).instances).toEqual({ [ORIGIN]: left, [`${ORIGIN}#${EQUIPE}`]: { talk: { published: equipe } } })
+    }
+  })
+
+  it.skipIf(process.getuid?.() === 0)('leaves the file when it cannot drop the record of the space it came from', async () => {
+    const token = await secretOf('ann')
+    const file = join(home, 'talk.md')
+    await run('pull', token, { space: 'atelier', out: home }, ['talk'])
+    chmodSync(join(home, '.vignettes'), 0o500)
+    const refused = await run('pull', token, { space: 'equipe', out: home, force: true }, ['talk'])
+    chmodSync(join(home, '.vignettes'), 0o700)
+    expect(refused.document.results[0]).toMatchObject({ action: 'refused', error: { code: 'unwritable-file' } })
+    expect(readFileSync(file, 'utf8')).toBe(textOf('atelier'))
   })
 
   it('records a pushed deck under its space, and keeps the record of the other one', async () => {
@@ -272,11 +335,22 @@ describe('the files of this machine for two spaces', () => {
     for (const [name, origin] of [['atelier', {}], ['equipe', { space: EQUIPE }]] as const) {
       const published = await textDigest(textOf(name))
       writeFileSync(archive, writeDeckArchive(deckArchiveEntries({ slug: 'talk', raw: textOf('mine'), images: [], origin: { instance: ORIGIN, ...origin, slug: 'talk', published } })))
-      const actions = []
-      for (const space of ['atelier', 'equipe'])
-        actions.push((await run('push', token, { space, 'dry-run': true }, [archive])).document.results[0].action)
-      expect(actions).toEqual(name === 'atelier' ? ['publish', 'published-ahead'] : ['published-ahead', 'publish'])
+      for (const space of ['atelier', 'equipe']) {
+        const { action, message } = (await run('push', token, { space, 'dry-run': true }, [archive])).document.results[0]
+        expect(action).toBe(space === name ? 'publish' : 'published-ahead')
+        if (space !== name) {
+          const { start, end } = fromElsewhere(`The archive "${archive}" comes from talk in another space of this instance, ${name}, and the published version of talk on ${ORIGIN}/${space} differs from it.`, archive, name, space)
+          expect(message).toBe(`${start}Download the archive of talk again from the studio and make your change again in it; ${end}`)
+        }
+      }
     }
+  })
+
+  it('gives no space of this instance for the archive of another one', async () => {
+    const archive = join(home, 'talk.zip')
+    writeFileSync(archive, writeDeckArchive(deckArchiveEntries({ slug: 'talk', raw: textOf('mine'), images: [], origin: { instance: 'https://other.example', slug: 'talk', published: await textDigest(textOf('atelier')) } })))
+    const { message } = (await run('push', await secretOf('ann'), { 'space': 'equipe', 'dry-run': true }, [archive])).document.results[0]
+    expect(message).toContain(`another instance, https://other.example, and the published version of talk on ${ORIGIN}/equipe differs from it. Check that ${ORIGIN}/equipe is where you want to push it. `)
   })
 
   it('keeps a default folder per space', async () => {

@@ -122,11 +122,13 @@ export function problemMessage(problem: DeckProblem): string {
   }
 }
 
-/** What the messages of `push` and `pull` name: the deck, its address in the studio, the instance and the version of the command line. */
+/** What the messages of `push` and `pull` name: the deck, its address in the studio, the instance, the address of the space and the version of the command line. */
 export interface DeckContext {
   slug: string
   url: string
   origin: string
+  /** The address of the space on the studio, the origin on an instance whose addresses name none. */
+  address: string
   cli: string
 }
 
@@ -140,11 +142,11 @@ export function pushProblemMessage(code: PushProblemCode, value: string, deck: D
     case 'deck-body-too-large':
       return `The request that sends ${deck.slug} weighs more than the instance reads: ${value}.`
     case 'uploaded-image-unknown':
-      return `${value} is an image uploaded to an instance, and no text of ${deck.slug} on ${deck.origin} cites it: it may come from another instance, which this one does not serve.`
+      return `${value} is an image uploaded to an instance, and no text of ${deck.slug} on ${deck.address} cites it: it may come from another instance, which this one does not serve.`
     case 'folder-ignored':
       return `--folder leaves the folder of ${deck.slug} as it is, since the deck exists: move it with vignettes set ${deck.slug} --folder <path>, or in the studio.`
     case 'draft-online':
-      return `The draft of ${deck.slug} on the instance differs from its published version, which is this text: open ${deck.url} to publish or discard it.`
+      return `The draft of ${deck.slug} on ${deck.address} differs from its published version, which is this text: open ${deck.url} to publish or discard it.`
     case 'published-replaced':
       return `The publication replaces the version ${value} of ${deck.slug}, which held another text; the history of the studio keeps it.`
     case 'image-unpulled':
@@ -183,8 +185,8 @@ export function pullActionMessage(action: PullAction, deck: DeckContext & { file
       return `${deck.file} holds another text than the ${deck.draft ? 'draft' : 'published version'} of ${deck.slug}: commit or copy it, then run the command again with --force, which first copies it beside itself.`
     case 'forbidden':
       return deck.draft
-        ? `No draft of ${deck.slug} that this account may edit: the deck does not exist, is in the trash, or is not shared with this account as an editor.`
-        : `No published version of ${deck.slug} that this account may read: the deck does not exist, has no published version, is in the trash, or is not shared with this account.`
+        ? `No draft of ${deck.slug} that this account may edit on ${deck.address}: the deck does not exist, is in the trash, or is not shared with this account as an editor.`
+        : `No published version of ${deck.slug} that this account may read on ${deck.address}: the deck does not exist, has no published version, is in the trash, or is not shared with this account.`
     case 'refused':
       return `${deck.file} was not written.`
     case 'stopped':
@@ -202,6 +204,12 @@ export interface AheadContext {
   file: string
   folder: string
   recorded: boolean
+  /**
+   * Without a record of the space, another place whose deck of this slug the
+   * archive names or the folder records: its instance, its space when it is one
+   * of the account on this instance, and the options of the space of the command.
+   */
+  elsewhere?: { instance: string, space?: string, options: string }
   /** The file is an archive, whose description gives its base. */
   archive?: boolean
 }
@@ -209,21 +217,30 @@ export interface AheadContext {
 /**
  * The stop of a deck whose published version the file has not seen, with the
  * two commands that get out of it; a deck whose slug is not the name of its
- * file takes `--slug` on `push`, and `pull` writes `<slug>.md`.
+ * file takes `--slug` on `push`, and `pull` writes `<slug>.md`. No command names
+ * the instance of `elsewhere`, which an archive received from anyone can choose.
  */
 function publishedAheadMessage(deck: DeckContext, ahead: AheadContext): string {
+  const { elsewhere } = ahead
+  const place = elsewhere && (elsewhere.instance === deck.origin ? `another space of this instance${elsewhere.space ? `, ${elsewhere.space}` : ''}` : `another instance, ${elsewhere.instance}`)
+  const check = elsewhere ? ` Check that ${deck.address} is where you want to push it${elsewhere.space ? `, or give --space ${elsewhere.space}` : ''}.` : ''
+  const target = elsewhere ? ` ${elsewhere.options}` : ''
   if (ahead.archive) {
     const cause = ahead.recorded
-      ? `The published version of ${deck.slug} on the instance differs from the one this archive was downloaded from: someone published or unpublished it since, or this archive was pushed already.`
-      : `The archive "${ahead.file}" does not name the version of ${deck.slug} on this instance that it comes from, and the published version on the instance differs from it.`
-    return `${cause} Download the archive of ${deck.slug} again from the studio and make your change again in it; or run vignettes push "${ahead.file}" --force to replace the published version, which the history of the studio keeps.`
+      ? `The published version of ${deck.slug} on ${deck.address} differs from the one this archive was downloaded from: someone published or unpublished it since, or this archive was pushed already.`
+      : place
+        ? `The archive "${ahead.file}" comes from ${deck.slug} in ${place}, and the published version of ${deck.slug} on ${deck.address} differs from it.`
+        : `The archive "${ahead.file}" does not name the version of ${deck.slug} that it comes from, and the published version on ${deck.address} differs from it.`
+    return `${cause}${check} Download the archive of ${deck.slug} again from the studio and make your change again in it; or run vignettes push "${ahead.file}"${target} --force to replace the published version, which the history of the studio keeps.`
   }
   const cause = ahead.recorded
-    ? `Someone published or unpublished ${deck.slug} on the instance since this file was pulled or pushed.`
-    : `The folder "${ahead.folder}" keeps no record of the version ${deck.slug} comes from, and the published version on the instance differs from this file: the file may come from git, another clone or another machine.`
-  const pulled = join(ahead.folder, `${deck.slug}.md`)
+    ? `Someone published or unpublished ${deck.slug} on ${deck.address} since this file was pulled or pushed.`
+    : place
+      ? `The folder "${ahead.folder}" records ${deck.slug} from ${place}, but not from ${deck.address}, whose published version differs from this file.`
+      : `The folder "${ahead.folder}" keeps no record of the version ${deck.slug} comes from, and the published version on ${deck.address} differs from this file: the file may come from git, another clone or another machine.`
   const slug = deckFileSlug(basename(ahead.file)) === deck.slug ? '' : ` --slug ${deck.slug}`
-  return `${cause} Run vignettes pull ${deck.slug} --draft --force --out "${ahead.folder}", which writes "${pulled}" after a copy of a file of that name beside itself, then make your change again in "${pulled}" and push it; or run vignettes push "${ahead.file}"${slug} --force to replace the published version, which the history of the studio keeps.`
+  const pulled = join(ahead.folder, `${deck.slug}.md`)
+  return `${cause}${check} Run vignettes pull ${deck.slug}${target} --draft --force --out "${ahead.folder}", which writes "${pulled}" after a copy of a file of that name beside itself, then make your change again in "${pulled}" and push it; or run vignettes push "${ahead.file}"${slug}${target} --force to replace the published version, which the history of the studio keeps.`
 }
 
 /** Where a deck goes: `in the folder <slug>`, or `without a folder` for null. */
@@ -246,9 +263,9 @@ export function pushActionMessage(action: PushAction, deck: DeckContext, ahead?:
     case 'identical':
       return `The published version of ${deck.slug} is this text already: ${deck.url}`
     case 'unpublished-draft':
-      return `The draft of ${deck.slug} on the instance holds changes this command did not send: open ${deck.url} in the studio, or run the command again with --force, which first writes a copy of that draft beside the file.`
+      return `The draft of ${deck.slug} on ${deck.address} holds changes this command did not send: open ${deck.url} in the studio, or run the command again with --force, which first writes a copy of that draft beside the file.`
     case 'creation-unfinished':
-      return `The creation of ${deck.slug} stopped on the instance before its access was set; open ${deck.url} in the studio and set its access there, or remove the access keys from the file and run the command again.`
+      return `The creation of ${deck.slug} stopped on ${deck.address} before its access was set; open ${deck.url} in the studio and set its access there, or remove the access keys from the file and run the command again.`
     case 'published-ahead':
       if (!ahead)
         throw new Error('The message of published-ahead names the file it stops.')
@@ -258,11 +275,11 @@ export function pushActionMessage(action: PushAction, deck: DeckContext, ahead?:
     case 'conflict':
       return `Someone changed the draft of ${deck.slug} since this command read it: run the command again.`
     case 'exists':
-      return `The slug ${deck.slug} is taken on the instance: another deck has it as its stable address, or the deck is in the trash, is not shared with this account, or has an empty draft. Open ${deck.url} in the studio, or ask an owner.`
+      return `The slug ${deck.slug} is taken on ${deck.address}: another deck has it as its stable address, or the deck is in the trash, is not shared with this account, or has an empty draft. Open ${deck.url} in the studio, or ask an owner.`
     case 'digest-unchecked':
       return new CliError('digest-unchecked', deck.origin, deck.slug).message
     case 'forbidden':
-      return `This account may not edit ${deck.slug} on the instance, or the deck is in the trash.`
+      return `This account may not edit ${deck.slug} on ${deck.address}, or the deck is in the trash.`
     case 'refused':
       return `${deck.slug} was not sent: fix its errors, then run the command again. Command line ${deck.cli}.`
     case 'stopped':
@@ -325,7 +342,7 @@ export function familyFolderMessage(slug: string, family: string, head: string):
 }
 
 /** One sentence per action of the results of `set`; `cleared` names the settings the command clears, and `refusal` is the message of the instance. */
-export function setActionMessage(action: SetAction, deck: { slug: string, settings?: DeckSettings, cleared: readonly (keyof DeckSettings)[], refusal?: string }): string {
+export function setActionMessage(action: SetAction, deck: { slug: string, address: string, settings?: DeckSettings, cleared: readonly (keyof DeckSettings)[], refusal?: string }): string {
   switch (action) {
     case 'set':
       return `Set ${deck.slug}: ${settingsText(deck.settings!, deck.cleared)}.`
@@ -334,7 +351,7 @@ export function setActionMessage(action: SetAction, deck: { slug: string, settin
     case 'refused':
       return `The instance refused the settings of ${deck.slug}: ${deck.refusal}.`
     case 'forbidden':
-      return `The instance refuses to change ${deck.slug}: the deck does not exist, is in the trash or is not in the catalog of the studio, or the account of the token has no global role.`
+      return `${deck.address} refuses to change ${deck.slug}: the deck does not exist, is in the trash or is not in the catalog of the studio, or the account of the token has no global role.`
     case 'stopped':
       return `The command stopped at ${deck.slug}.`
     case 'skipped':
@@ -468,7 +485,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'not-registered': origin => `No instance “${origin}” is registered on this machine.`,
   'token-in-environment': () => 'VIGNETTES_TOKEN is set: unset it before vignettes logout, which revokes the token kept on this machine.',
   'token-refused': origin => `The instance “${origin}” refuses the token: the token is unknown, revoked or expired.`,
-  'token-forbidden': origin => `The instance “${origin}” refuses this request to the token: its account or its scope lacks the right.`,
+  'token-forbidden': address => `“${address}” refuses this request to the token: its account or its scope lacks the right.`,
   'route-refused': (origin, path) => `The instance “${origin}” does not open ${path} to a token: it runs an earlier version of Vignettes. Update the instance, or ask the people who run it.`,
   'route-unknown': (origin, path) => `The instance “${origin}” does not know the route ${path}: check that the address is the origin of the instance.`,
   'instance-redirect': (origin, location) => `The instance “${origin}” redirects to “${location}”: the command line sends the token to the origin it was given only, so give the origin of the instance itself.`,
@@ -482,20 +499,20 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'folder-differs': (file, folder, project) => `--folder names “${folder}” and the front matter of ${file} names “${project}”: give one folder.`,
   'too-many-requests-planned': (count, limit) => `This command would send up to ${count} requests, and an instance accepts ${limit} requests of a token in 5 minutes: run it on fewer decks at a time.`,
   'read-scope': origin => `The token sent to “${origin}” has the scope read, which publishes nothing: create a token of the scope write in the studio, or run the command with --dry-run.`,
-  'folder-required': slug => `${slug} does not exist on the instance, and an account without a global role creates a deck in a folder: give --folder <folder> or the project key of the front matter, or set a default folder with vignettes default-folder <path>.`,
-  'folder-refused': (origin, folder, from) => `The instance “${origin}” has no folder “${folder}” in which this account may create a deck.${from === 'default'
+  'folder-required': (address, slug) => `${slug} does not exist on “${address}”, and an account without a global role creates a deck in a folder: give --folder <folder> or the project key of the front matter, or set a default folder with vignettes default-folder <path>.`,
+  'folder-refused': (address, folder, from) => `“${address}” has no folder “${folder}” in which this account may create a deck.${from === 'default'
     ? ' It is the default folder of the space on this machine: set another one with vignettes default-folder <path>, or give --folder <folder>.'
     : ''}`,
   'invalid-folder-slug': path => `“${path}” cannot name a folder: write folder or folder/subfolder, where each part holds letters, digits, dashes and underscores, and starts with a letter or a digit.`,
   'folder-read-scope': origin => `The token sent to “${origin}” has the scope read, which creates no folder: create a token of the scope write in the studio.`,
-  'folder-parent-refused': origin => `The instance “${origin}” refuses the parent of this folder: it has no top-level folder of that slug outside the trash, or it runs a version of Vignettes without subfolders. Run vignettes folders to read its folders, or update the instance.`,
-  'folder-taken': origin => `The instance “${origin}” refuses this path: a folder holds it, one in the trash included, or the instance reserves it. Choose another path.`,
+  'folder-parent-refused': address => `“${address}” refuses the parent of this folder: it has no top-level folder of that slug outside the trash, or the instance runs a version of Vignettes without subfolders. Run vignettes folders to read its folders, or update the instance.`,
+  'folder-taken': address => `“${address}” refuses this path: a folder holds it, one in the trash included, or the instance reserves it. Choose another path.`,
   'replaced-copy-differs': file => `${file} exists and holds another text than the draft this command would replace: move it, then run the command again.`,
   'too-many-token-requests': () => 'This token sent more than 300 requests in 5 minutes: wait 5 minutes, then run the same command again; it resumes where it stopped.',
   'too-many-invalid-tokens': () => 'This address sent 20 refused tokens in 10 minutes, and the instance refuses every token from it for 10 minutes: check VIGNETTES_TOKEN or run vignettes login, then wait 10 minutes.',
   'digest-unchecked': (origin, slug) => `The instance ${origin} did not confirm the digest of the text this command sent, so it may run a version without this check: update the instance before pushing. The draft of ${slug} may hold the sent text, and its published version may differ from it; run vignettes pull ${slug} to read the published version, and vignettes pull ${slug} --draft to read the draft.`,
   'media-name-differs': () => 'The instance names images differently from this version of the command line; update it.',
-  'lifecycle-forbidden': (origin, slug) => `The instance “${origin}” refuses to change the state of ${slug}: the deck does not exist or is in the trash, or the token has the scope read, or its account has no global role.`,
+  'lifecycle-forbidden': (address, slug) => `“${address}” refuses to change the state of ${slug}: the deck does not exist or is in the trash, or the token has the scope read, or its account has no global role.`,
   'nothing-to-set': () => 'Name a setting to change: --folder, --alias, --family, --variant or --replaced-by, or their --no- form to clear it.',
   'alias-with-decks': () => '--alias sets the stable address of a single deck: give one slug with it.',
   'conflicting-options': (option, negation) => `${option} and ${negation} contradict each other: give one of the two.`,
@@ -505,11 +522,11 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'invalid-comment-id': value => `“${value}” is not a comment thread id: write a positive integer.`,
   'empty-comment-body': () => 'The comment message is empty: write a non-empty text.',
   'comment-read-scope': origin => `The token sent to “${origin}” has the scope read, which cannot reply to or resolve comments: create a token of the scope write in the studio.`,
-  'deck-not-found': (origin, slug) => `The instance “${origin}” has no published deck “${slug}” whose comments this account may read.`,
-  'comment-not-found': (origin, slug, id) => `The deck “${slug}” on “${origin}” has no comment thread #${id}.`,
-  'comment-forbidden': (origin, slug, detail) => `The instance “${origin}” refuses this comment action on ${slug}: ${detail}.`,
-  'comment-limit-reached': (origin, slug, id) => `Thread #${id} of ${slug} on “${origin}” has reached its reply limit.`,
-  'comment-refused': (origin, detail) => `The instance “${origin}” refused the comment request: ${detail}.`,
+  'deck-not-found': (address, slug) => `“${address}” has no published deck “${slug}” whose comments this account may read.`,
+  'comment-not-found': (address, slug, id) => `The deck “${slug}” on “${address}” has no comment thread #${id}.`,
+  'comment-forbidden': (address, slug, detail) => `“${address}” refuses this comment action on ${slug}: ${detail}.`,
+  'comment-limit-reached': (address, slug, id) => `Thread #${id} of ${slug} on “${address}” has reached its reply limit.`,
+  'comment-refused': (address, detail) => `“${address}” refused the comment request: ${detail}.`,
   'comment-reply-unconfirmed': (slug, id, reason) => `The reply may be on thread #${id} of ${slug}: ${reason} Run vignettes comments ${slug} before you send it again.`,
   'internal': detail => `Internal error of the command line: ${detail}`,
   'interrupted': () => 'Stopped by Ctrl+C.',

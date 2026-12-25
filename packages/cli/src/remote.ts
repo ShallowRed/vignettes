@@ -107,13 +107,13 @@ export async function callInstance<Answer>(route: Route<Answer>, call: RemoteCal
     throw new CliError('token-refused', call.origin)
   if (response.status === 403) {
     const error = ErrorBodySchema.safeParse(await response.json().catch(() => undefined))
-    throw error.success && error.data.statusMessage === ROUTE_REFUSED ? new CliError('route-refused', call.origin, route.path) : new CliError('token-forbidden', call.origin)
+    throw error.success && error.data.statusMessage === ROUTE_REFUSED ? new CliError('route-refused', call.origin, route.path) : new CliError('token-forbidden', call.address ?? call.origin)
   }
   if (response.status === 404)
     throw new CliError('route-unknown', call.origin, route.path)
   const refusal = response.ok ? undefined : request.refusals?.[response.status]
   if (refusal)
-    throw new CliError(refusal, call.origin, route.path)
+    throw new CliError(refusal, call.address ?? call.origin, route.path)
   if (!response.ok)
     throw new CliError('instance-error', call.origin, String(response.status))
   const answer = route.answer.safeParse(await response.json().catch(() => undefined))

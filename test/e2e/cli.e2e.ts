@@ -602,7 +602,7 @@ test.describe('vignettes pull', () => {
 
       const absent = await c.pull([`cli-absent-${RUN}`])
       expect(absent.status).toBe(4)
-      expect(absent.document.results[0]).toMatchObject({ action: 'forbidden', message: `No published version of cli-absent-${RUN} that this account may read: the deck does not exist, has no published version, is in the trash, or is not shared with this account.` })
+      expect(absent.document.results[0]).toMatchObject({ action: 'forbidden', message: `No published version of cli-absent-${RUN} that this account may read on ${c.relay.origin}: the deck does not exist, has no published version, is in the trash, or is not shared with this account.` })
 
       const unpublished = `cli-unpublished-${RUN}`
       expect((await c.owner('POST', '/api/presentations', { slug: unpublished, raw: deck('Unpublished', 'Draft.'), project: 'cli' })).status).toBe(201)

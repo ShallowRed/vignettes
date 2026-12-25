@@ -9,3 +9,9 @@ import { FIRST_SPACE } from '@vignettes/core/deck'
 export function spaceKey(origin: string, id: number = FIRST_SPACE): string {
   return id === FIRST_SPACE ? origin : `${origin}#${id}`
 }
+
+/** The instance and the id of the space of a key of `spaceKey`. */
+export function readSpaceKey(key: string): { instance: string, id: number } {
+  const [instance = key, id] = key.split('#')
+  return { instance, id: id === undefined ? FIRST_SPACE : Number(id) }
+}

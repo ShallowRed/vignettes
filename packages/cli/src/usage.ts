@@ -72,17 +72,17 @@ export const COMMANDS = {
   },
   'list': {
     brief: 'List the decks you see in the catalog.',
-    summary: 'List the decks the account of the token sees in the catalog of the instance.',
+    summary: 'List the decks the account of the token sees in the catalog of the space.',
     options: SPACE_OPTIONS,
   },
   'folders': {
     brief: 'List the folders you see, and the default one.',
-    summary: 'List the folders the account of the token sees on the instance, and the default folder on this machine.',
+    summary: 'List the folders the account of the token sees in the space, and the default folder on this machine.',
     options: SPACE_OPTIONS,
   },
   'create-folder': {
-    brief: 'Create a folder on the instance.',
-    summary: 'Create a folder on the instance, with an account of a global role and a token of the scope write.',
+    brief: 'Create a folder in the space.',
+    summary: 'Create a folder in the space, with an account of a global role and a token of the scope write.',
     operands: { name: 'path', required: 1, multiple: false },
     options: {
       title: { type: 'string', value: 'title', description: 'The title of the folder; the last segment of its path by default.' },
