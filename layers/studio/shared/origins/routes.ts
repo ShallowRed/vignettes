@@ -75,8 +75,8 @@ export type RouteOwner = 'space' | 'instance'
 /** The routes of the instance; every other route is a route of a space. */
 const INSTANCE_ROUTE = /^\/(?:login|tokens|confidentialite|recette|auth|themes|backgrounds|pictograms|_i18n|api\/(?:auth\/providers|tokens|themes|pictograms|templates|recette|_nuxt_icon))(?:\/|$)/
 
-/** The pages of the studio and of the decks. */
-const PAGE = /^\/(?:edit|projects|slides|p|unlock)\/[^/]+(?:\/[^/]+)?$|^\/(?:trash|users|login|tokens|confidentialite|recette(?:\/branche)?)?$/
+/** The pages of the studio and of the decks, which the router also opens with a slash at the end of their path. */
+const PAGE = /^\/(?:edit|projects|slides|p|unlock)\/[^/]+(?:\/[^/]+)?\/?$|^\/(?:(?:trash|users|login|tokens|confidentialite|recette(?:\/branche)?)\/?)?$/
 
 /** The owner of a route, from its path. */
 export function routeOwner(path: string): RouteOwner {
@@ -86,6 +86,11 @@ export function routeOwner(path: string): RouteOwner {
 /** The owner of a page, from its path; undefined for a path that is not a page. */
 export function pageOwner(path: string): RouteOwner | undefined {
   return PAGE.test(pathnameOf(path)) ? routeOwner(path) : undefined
+}
+
+/** Whether a path is the one Nuxt renders its error page at, in a request of its own that keeps the space of the address. */
+export function isErrorPage(path: string): boolean {
+  return pathnameOf(path) === '/__nuxt_error'
 }
 
 export interface DeckPage {

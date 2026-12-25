@@ -1,4 +1,3 @@
-import type { AppSession } from '#shared/access'
 import { loginHref } from '#shared/access'
 import { routeOwner } from '#shared/origins/routes'
 import { spacePath } from '#shared/origins/space-address'
@@ -13,10 +12,10 @@ import { spacePath } from '#shared/origins/space-address'
  */
 export function useSpaceAddress() {
   const space = useState<string | null>('space-name', () => (import.meta.server ? useRequestEvent()?.context.requestSpace?.slug : undefined) ?? null)
-  // A page of the instance has no space in its address: its links lead to the
-  // last space of the account, which the server gives with the session.
+  // A page of the instance has no space in its address, and the error page may
+  // have none: their links lead to the last space of the account, which the
+  // server gives with the session.
   const linkedSpace = useState<string | null>('linked-space-name', () => space.value ?? (import.meta.server ? useRequestEvent()?.context.appSession?.space?.slug : undefined) ?? null)
-  const session = useState<AppSession | null>('app-session')
   const originSide = useOriginSide()
 
   /** The address of a page of the space on the studio. */
@@ -33,18 +32,14 @@ export function useSpaceAddress() {
   }
 
   /**
-   * The link to a page of the space. From a page of the instance, whose router
-   * has no space in its base, the browser loads the page: in the last space of
-   * the account, or in the space `name`. The error page of an address that names
-   * no space knows none either: for a member, the browser loads the path, which
-   * the server redirects to a space.
+   * The link to a page of the space. From a page whose address names no space,
+   * so that its router has none in its base, the browser loads the page: in the
+   * last space of the account, or in the space `name`.
    */
   function spaceLink(path: string, name = linkedSpace.value): { to: string, external?: true } {
     if (space.value)
       return { to: path }
-    if (name)
-      return { to: spacePath(name, path), external: true }
-    return session.value?.spaces?.length ? { to: pageAddress(path), external: true } : { to: path }
+    return name ? { to: spacePath(name, path), external: true } : { to: path }
   }
 
   /** Opens the home page of another space: the browser loads it, since the base of the router changes. */

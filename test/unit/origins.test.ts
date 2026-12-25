@@ -288,10 +288,15 @@ describe('routeOwner and pageOwner', () => {
     expect(Object.fromEntries(routes.map(route => [route, ownerOf(route)]))).toEqual(OWNERS)
   })
 
+  it('read a page asked with a slash at its end, as the router does', () => {
+    const pages = pageRoutes().map(route => samplePath(route.split(' ')[1]!)).filter(path => path !== '/')
+    expect(pages.map(path => [path, pageOwner(`${path}/`), pageOwner(`${path}/?q=a`)])).toEqual(pages.map(path => [path, pageOwner(path), pageOwner(path)]))
+  })
+
   it('read the path without its query, and no page under another path', () => {
     expect(pageOwner('/edit/talk?slide=2/0#x')).toBe('space')
     expect(pageOwner('/projects/a/b')).toBe('space')
-    for (const path of ['/projects/a/b/c', '/edit/', '/api/projects', '/loginx', '/recette/x', '/_og/d/x'])
+    for (const path of ['/projects/a/b/c', '/edit/', '//', '/trash//', '/api/projects', '/loginx', '/recette/x', '/_og/d/x'])
       expect(pageOwner(path), path).toBeUndefined()
   })
 })
