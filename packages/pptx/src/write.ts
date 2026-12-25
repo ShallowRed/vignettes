@@ -67,7 +67,7 @@ function textProps(runs: readonly Run[], writer: Writer, base: Partial<PptxGenJS
       ...(run.bold ? { bold: true } : {}),
       ...(run.italic ? { italic: true } : {}),
       ...(run.code ? { fontFace: writer.master.mono } : {}),
-      ...(run.href ? { hyperlink: { url: run.href }, color: writer.master.accent } : {}),
+      ...(run.href ? { hyperlink: { url: run.href }, color: writer.master.link } : {}),
     },
   }))
   // A line break inside a paragraph: pptxgenjs writes it before the next run, in the same paragraph.
@@ -242,13 +242,22 @@ function writeBrand(writer: Writer, slide: PptxGenJS.Slide, shown: PptxSlideBran
     writeImage(writer, slide, shown.operator, brand.operator.src, brand.operator.alt)
 }
 
-/** The link pinned at the bottom, after the question that introduces it, with the arrow the page writes. */
-function writeQuicklink(writer: Writer, slide: PptxGenJS.Slide, quicklink: NonNullable<SlidePlan['quicklink']>, box: Box, look: { text: string, link: string, halo?: boolean }): void {
+/** The link pinned at the bottom, after the question that introduces it, with the arrow the page writes. On a plate, it stands in the middle of it. */
+function writeQuicklink(writer: Writer, slide: PptxGenJS.Slide, quicklink: NonNullable<SlidePlan['quicklink']>, box: Box, { text, link, halo, plate }: NonNullable<PptxSlideStyle['quicklink']>): void {
   const runs: PptxGenJS.TextProps[] = [
-    ...(quicklink.prefix ? [{ text: `${quicklink.prefix} `, options: { color: look.text } }] : []),
-    { text: `${quicklink.label}\u00A0→`, options: { color: look.link, ...(quicklink.href ? { hyperlink: { url: quicklink.href } } : {}) } },
+    ...(quicklink.prefix ? [{ text: `${quicklink.prefix} `, options: { color: text } }] : []),
+    { text: `${quicklink.label}\u00A0→`, options: { color: link, ...(quicklink.href ? { hyperlink: { url: quicklink.href } } : {}) } },
   ]
-  slide.addText(runs, { ...boxInches(writer, box), fontFace: writer.master.font, fontSize: writer.point(writer.master.sizes.quicklink), valign: 'bottom', margin: 0, ...(look.halo ? { glow: { size: 4, color: writer.master.veil, opacity: 0.6 } } : {}) })
+  if (plate)
+    slide.addShape('rect', { ...boxInches(writer, plate.box), fill: { color: plate.color }, line: { type: 'none' } })
+  slide.addText(runs, {
+    ...boxInches(writer, plate?.box ?? box),
+    fontFace: writer.master.font,
+    fontSize: writer.point(writer.master.sizes.quicklink),
+    margin: 0,
+    ...(plate ? { align: 'center', valign: 'middle', wrap: false } : { valign: 'bottom' }),
+    ...(halo ? { glow: { size: 4, color: writer.master.veil, opacity: 0.6 } } : {}),
+  })
 }
 
 function writeSlide(writer: Writer, plan: SlidePlan, layout: LayoutPlan, boxes: PptxSlideStyle | undefined, sectionTitle?: string): void {
@@ -304,7 +313,7 @@ function writeSlide(writer: Writer, plan: SlidePlan, layout: LayoutPlan, boxes: 
     const { x, w } = layout.title
     const right = Math.min(x + w + master.padding.x, slideNumberBox(master).x)
     const box = { ...slideNumberBox(master), x, w: right - x }
-    writeQuicklink(writer, slide, plan.quicklink, box, { text: boxes?.quicklink?.text ?? color, link: boxes?.quicklink?.link ?? (veiled ? color : master.accent), halo: boxes?.quicklink?.halo })
+    writeQuicklink(writer, slide, plan.quicklink, box, { ...boxes?.quicklink, text: boxes?.quicklink?.text ?? color, link: boxes?.quicklink?.link ?? master.link })
   }
   if (boxes?.brand)
     writeBrand(writer, slide, boxes.brand)
@@ -433,7 +442,12 @@ export async function writePptx(deck: PptxDeck, options: WritePptxOptions): Prom
   }
 
   const layouts = plans.map((plan, index) => measuredLayout(layoutFor(plan.role, plan.media, master), measured?.[index]))
-  const writers = plans.map((plan, index) => ({ ...writer, master: slideMaster(master, plan.role, measured?.[index]?.sizes) }))
+  const writers = plans.map((plan, index) => {
+    // Without a measure, a link takes the color of the text on a surface that has its own.
+    const text = plan.background?.veil === undefined ? master.roles[plan.role].text : master.onVeil
+    const link = measured?.[index]?.link ?? (text === master.text ? undefined : text)
+    return { ...writer, master: slideMaster(master, plan.role, { sizes: measured?.[index]?.sizes, link }) }
+  })
   // A layout of the file takes the boxes and the text sizes of its first slide.
   const defined = new Set<string>()
   layouts.forEach((layout, index) => {

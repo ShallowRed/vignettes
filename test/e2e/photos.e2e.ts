@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
 const DECK = '/slides/photos'
@@ -95,6 +95,32 @@ test('the arrows, the slide number and the pinned link read beside a photo and o
   await open(4)
   await expect(link).toHaveCSS('color', white)
   await link.click({ trial: true })
+})
+
+test('the pinned link and the links of the text read on a dark section and on an image behind the text', async ({ page }) => {
+  const [white, blue, grey, paleBlue] = ['rgb(255, 255, 255)', 'rgb(0, 0, 145)', 'rgb(58, 58, 58)', 'rgb(227, 227, 253)']
+  const slide = page.locator('.reveal .slides section.present:not(.stack)')
+  for (const [at, title, question, link] of [['0', 'Une couverture claire', grey, blue], ['1', 'Une section sur fond bleu', paleBlue, white], ['1/1', 'Une image sous un voile', white, white], ['1/2', 'Une image sans voile', grey, blue]] as const) {
+    await page.goto(`/slides/liens-sur-fond-sombre#/${at}`)
+    await expect(page.locator('.reveal.ready')).toHaveCount(1)
+    await expect(slide.getByRole('heading')).toHaveText(title)
+    await expect(slide.locator('.slide-quicklink-prefix')).toHaveCSS('color', question)
+    await expect(slide.locator('.slide-quicklink')).toHaveCSS('color', link)
+    await expect(slide.locator('p a').first()).toHaveCSS('color', link)
+  }
+  // Outside the card, on the image, the pinned link has the surface of the card.
+  await expect(slide.locator('.slide-quicklink-wrapper')).toHaveCSS('background-color', white)
+})
+
+test('the pinned link stands under the card of the text, on a computer and on a phone', async ({ page }) => {
+  const gap = (slide: Locator) => slide.evaluate(section => section.querySelector('.slide-quicklink-wrapper')!.getBoundingClientRect().top - section.querySelector('.slide-content-pane')!.getBoundingClientRect().bottom)
+  await page.goto('/slides/liens-sur-fond-sombre#/1/2')
+  await expect(page.locator('.reveal.ready')).toHaveCount(1)
+  await expect.poll(() => gap(page.locator('.reveal .slides section.media-card'))).toBeGreaterThan(0)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/slides/liens-sur-fond-sombre')
+  await expect.poll(() => gap(page.locator('.scroll-page section.media-card'))).toBeGreaterThan(0)
 })
 
 test('a photo beside the text stays inside the screen of a phone', async ({ page }) => {

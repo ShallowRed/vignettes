@@ -11,6 +11,8 @@ syntax:
 
 ## Une section
 
+:quicklink{text="Pressé ? La documentation en une page" href="https://example.org"}
+
 Une ligne avec [un lien](https://example.org) sur la surface de la section.
 
 ### Un contenu court
@@ -80,11 +82,15 @@ L'image prend la hauteur que le texte laisse.
 
 :layout{media="behind" src="/images/placeholder.svg" alt="Image d'exemple"}
 
+:quicklink{text="Pressé ? La documentation en une page" href="https://example.org"}
+
 Le cadre prend la couleur de surface du thème.
 
 ### Une image derrière le texte, sous un voile
 
 :layout{media="behind" src="/images/placeholder.svg" alt="Image d'exemple" veil="50%"}
+
+:quicklink{text="Pressé ? La documentation en une page" href="https://example.org"}
 
 Le texte est en couleur claire sur le voile.
 

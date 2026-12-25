@@ -15,6 +15,7 @@ import { gotoHydrated } from '../fixtures/hydration.ts'
 import { PIXEL } from '../fixtures/pixel.ts'
 import { slideDisplays, slideStyles } from '../fixtures/slide-styles.ts'
 import { interceptPageViews, umamiOfBuild } from '../fixtures/umami.ts'
+import { wideHasSelectors } from '../fixtures/wide-has-selectors.ts'
 
 // The sandbox on the generated site: a deck written without an account, kept
 // by the browser, under the policy its pages carry.
@@ -1371,6 +1372,12 @@ test('the presentation opens on a first visit in each language, with a speaker v
     await speaker.close()
   }
   expect(faults).toEqual([])
+})
+
+test('no style rule of the presentation reaches every element under a `:has()`', async ({ page }) => {
+  await openSandbox(page, { path: PRESENTER })
+  await expect(page.locator('.reveal.ready')).toHaveCount(1)
+  expect(await wideHasSelectors(page)).toEqual([])
 })
 
 test('an editor that goes to the presentation in its own tab leaves the writing to another tab', async ({ context }) => {
