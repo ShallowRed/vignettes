@@ -31,7 +31,7 @@ function tellSpeakerView() {
 
 export function useReveal(
   container: Ref<HTMLElement | null>,
-  config: Partial<RevealConfig> = {},
+  config: Readonly<Ref<Partial<RevealConfig>>>,
   messages: DeckMessages = deckMessages(),
 ) {
   let revealInstance: RevealApi | null = null
@@ -143,7 +143,7 @@ export function useReveal(
     if (!container.value)
       return
 
-    const mergedConfig = mergeRevealConfig(config)
+    const mergedConfig = mergeRevealConfig(config.value)
     controlKeys = watchControlKeys()
     const { keyboardCondition } = mergedConfig
     const deckTakesKey = (event: KeyboardEvent) => {

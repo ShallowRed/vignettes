@@ -165,15 +165,22 @@ export type SyntaxConfig = z.infer<typeof SyntaxConfigSchema>
 export type ThemeBackgrounds = z.infer<typeof ThemeBackgroundsSchema>
 export type DeckMeta = z.infer<typeof DeckMetaSchema>
 
+const SLIDE_SIZE_KEYS = ['width', 'height']
+
+/** Whether Reveal draws slides of this size: a number of pixels, or a share of the window. */
+const isSlideSize = (value: unknown) => Number(String(value).replace(/%$/, '')) > 0
+
 /**
  * The Reveal options of a deck's frontmatter that `RevealConfigSchema` names.
  * Reveal reads other options too, and one of them, `dependencies`, loads a
- * script.
+ * script. A size that Reveal cannot draw, empty, at zero, negative or with a
+ * unit, as while a person writes it, leaves the slides that of their theme.
  */
 export function deckRevealOptions(reveal: unknown): Partial<RevealConfig> {
   if (!reveal || typeof reveal !== 'object')
     return {}
-  return Object.fromEntries(Object.entries(reveal).filter(([key]) => Object.hasOwn(RevealConfigSchema.shape, key)))
+  return Object.fromEntries(Object.entries(reveal).filter(([key, value]) =>
+    Object.hasOwn(RevealConfigSchema.shape, key) && (!SLIDE_SIZE_KEYS.includes(key) || isSlideSize(value))))
 }
 
 export interface ParseResult {

@@ -79,4 +79,10 @@ describe('deckRevealOptions', () => {
     expect(deckRevealOptions({ width: 1200, dependencies: [{ src: 'data:text/javascript,alert(1)' }] })).toEqual({ width: 1200 })
     expect(deckRevealOptions(undefined)).toEqual({})
   })
+
+  it('leaves out a size that Reveal cannot draw, as while a person types it', () => {
+    for (const size of [null, '', 0, -5, '0%', '1280px'])
+      expect(deckRevealOptions({ width: size, height: size, autoPlayMedia: null, margin: 0 }), String(size)).toEqual({ autoPlayMedia: null, margin: 0 })
+    expect(deckRevealOptions({ width: 1, height: '100%' })).toEqual({ width: 1, height: '100%' })
+  })
 })
