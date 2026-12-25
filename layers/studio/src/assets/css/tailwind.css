@@ -12,6 +12,13 @@
 @import "./themes/dsfr.css";
 @import "./themes/lasuite.css";
 
+/*
+ * Nuxt UI generates these classes for two components the studio does not use.
+ * Their selector, `:has(:focus-visible) *`, makes the browser style the whole
+ * page again at each element added to it, and Reveal adds one per slide.
+ */
+@source not inline("group-has-focus-visible/{user:scale-115,changelog-version-image:scale-105}");
+
 /* Scoped Preflight - only applies within .tailwind-app */
 @layer base {
   /* The interface theme sets --app-font-family. */
