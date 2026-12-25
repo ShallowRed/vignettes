@@ -273,6 +273,26 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
       .map(thread => ({ ...thread, messages: thread.messages.filter(message => !goneMessageIds.has(message.id) || isCorrected(message)) }))
   }
 
+  /** Merges a thread of the instance into the known one, whose missing messages stay until `withoutGone` drops those without a text. */
+  function mergeThread(known: CommentThreadDto, thread: CommentThreadDto): CommentThreadDto {
+    // A form open on the text of a message deleted elsewhere holds nothing new.
+    for (const { id, body } of known.messages) {
+      if (editTexts.value.get(id) === body && thread.messages.some(message => message.id === id && message.deletedAt))
+        editTexts.value.delete(id)
+    }
+    // A thread resolved or reopened keeps the text being written in view.
+    if (thread.status !== known.status && holdsText(known))
+      filter.value = 'all'
+    const missing = known.messages.filter(({ id }) => !thread.messages.some(message => message.id === id))
+    missing.forEach(({ id }) => goneMessageIds.add(id))
+    return { ...thread, messages: [...thread.messages, ...missing].sort((a, b) => a.id - b.id) }
+  }
+
+  /** Puts the answer to a change of a thread in the place of the thread. */
+  function applyThread(updated: CommentThreadDto) {
+    threads.value = withoutGone(threads.value.map(known => known.id === updated.id ? mergeThread(known, updated) : known))
+  }
+
   function applyList(data: DeckCommentsResponse) {
     const listed = new Map(data.threads.map(thread => [thread.id, thread]))
     const merged = [...data.threads]
@@ -285,17 +305,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
         merged.push(known)
         continue
       }
-      // A form open on the text of a message deleted elsewhere holds nothing new.
-      for (const { id, body } of known.messages) {
-        if (editTexts.value.get(id) === body && thread.messages.some(message => message.id === id && message.deletedAt))
-          editTexts.value.delete(id)
-      }
-      const missing = known.messages.filter(({ id }) => !thread.messages.some(message => message.id === id))
-      missing.forEach(({ id }) => goneMessageIds.add(id))
-      merged[merged.indexOf(thread)] = { ...thread, messages: [...thread.messages, ...missing].sort((a, b) => a.id - b.id) }
-      // A thread resolved or reopened elsewhere keeps the text being written in view.
-      if (thread.status !== known.status && holdsText(known))
-        filter.value = 'all'
+      merged[merged.indexOf(thread)] = mergeThread(known, thread)
     }
     // In the order of the instance: a thread that moves takes the focus out of its form.
     merged.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id)
@@ -617,7 +627,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
       track('comment-posted', { kind: 'reply', target: thread.frameKind ?? 'slide' })
 
       const updated = await commentsApi.setStatus($fetch, slug, threadId, 'resolved')
-      threads.value = threads.value.map(item => item.id === threadId ? updated : item)
+      applyThread(updated)
       notice.value = { kind: 'resolved', threadId }
       track('comment-resolved', { status: 'resolved' })
       return true
@@ -687,7 +697,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
             : { xRatio: null, yRatio: null }),
         },
       })
-      threads.value = threads.value.map(item => item.id === threadId ? updated : item)
+      applyThread(updated)
       notice.value = { kind: 'moved', threadId }
       return true
     }
@@ -710,7 +720,7 @@ export function useDeckComments(options: UseDeckCommentsOptions) {
     startChange()
     try {
       const updated = await commentsApi.setStatus($fetch, slug, threadId, nextStatus)
-      threads.value = threads.value.map(item => item.id === threadId ? updated : item)
+      applyThread(updated)
       notice.value = { kind: nextStatus === 'resolved' ? 'resolved' : 'reopened', threadId }
       track('comment-resolved', { status: nextStatus })
       return true

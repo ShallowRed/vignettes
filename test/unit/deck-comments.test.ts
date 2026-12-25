@@ -52,6 +52,7 @@ function openComments() {
 
 const listOf = (threads: CommentThreadDto[], currentVersionId = 1) => ({ currentVersionId, currentVersionNumber: currentVersionId, threads })
 const withMessages = (...messages: ReturnType<typeof message>[]) => ({ ...thread, messages }) as unknown as CommentThreadDto
+const deleted = { ...message(70, ''), canEdit: false, authorLogin: null, deletedAt: '2026-12-25T09:00:00.000Z' }
 const cut = new TypeError('Failed to fetch')
 
 let comments: ReturnType<typeof openComments>
@@ -184,8 +185,6 @@ describe('the list of the comments', () => {
 })
 
 describe('the deletion of a message', () => {
-  const deleted = { ...message(70, ''), canEdit: false, authorLogin: null, deletedAt: '2026-12-25T09:00:00.000Z' }
-
   it('leaves the replies under the place of the first message, whose correction goes with it', async () => {
     request.mockResolvedValueOnce(listOf([withMessages(message(70, 'Check spacing'), message(71, 'Done'))]))
     await comments.load()
@@ -236,6 +235,49 @@ describe('the deletion of a message', () => {
       expect(comments.editTexts.value.has(70)).toBe(kept)
       expect(comments.writing.value).toBe(kept)
     }
+  })
+})
+
+describe('a change of a thread where a message was deleted elsewhere', () => {
+  const reply = message(72, 'Fixed')
+  const changes = [
+    { name: 'resolved', status: 'resolved', answers: [], change: () => comments.toggleThreadStatus(7) },
+    { name: 'answered and resolved', status: 'resolved', answers: [reply], change: () => comments.replyAndResolveThread(7, 'Fixed') },
+    { name: 'moved', status: 'open', answers: [], change: () => comments.moveThread(7, comments.currentSlideAnchor()) },
+  ] as const
+
+  beforeEach(async () => {
+    request.mockResolvedValueOnce(listOf([withMessages(message(70, 'Check spacing'), message(71, 'Done'))]))
+    await comments.load()
+  })
+
+  it.each(changes)('keeps in view the correction written there, once the thread is $name', async ({ status, answers, change }) => {
+    comments.writeEdit(71, 'Done, see the capture')
+    for (const answer of answers)
+      request.mockResolvedValueOnce(answer)
+    request.mockResolvedValueOnce({ ...withMessages(message(70, 'Check spacing'), ...answers), status })
+    expect(await change()).toBe(true)
+    const [shown] = [...comments.currentSlideThreads.value, ...comments.otherSlideThreads.value, ...comments.orphanedThreads.value]
+    expect(shown?.thread).toMatchObject({ status, messages: [message(70, 'Check spacing'), message(71, 'Done'), ...answers] })
+    expect(comments.writing.value).toBe(true)
+    comments.writeEdit(71, null)
+    expect(comments.threads.value[0]?.messages).toEqual([message(70, 'Check spacing'), ...answers])
+  })
+
+  it('takes off the thread the message that holds no text', async () => {
+    request.mockResolvedValueOnce({ ...thread, status: 'resolved' })
+    await comments.toggleThreadStatus(7)
+    expect(comments.threads.value[0]?.messages).toEqual([message(70, 'Check spacing')])
+  })
+
+  it.each(changes)('closes the correction that changes nothing, once the thread is $name', async ({ status, answers, change }) => {
+    comments.writeEdit(70, 'Check spacing')
+    for (const answer of answers)
+      request.mockResolvedValueOnce(answer)
+    request.mockResolvedValueOnce({ ...withMessages(deleted, message(71, 'Done'), ...answers), status })
+    expect(await change()).toBe(true)
+    expect(comments.editTexts.value.size).toBe(0)
+    expect(comments.writing.value).toBe(false)
   })
 })
 
