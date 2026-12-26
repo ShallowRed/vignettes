@@ -154,7 +154,9 @@
       "imageMissingShort": "Line {line}: image not found",
       "malformedAttributes": {
         "brace": "Add the {'}'} brace that closes the attributes of “{name}”.",
-        "quote": "Add the \" quote that closes a value of “{name}”.",
+        "quote": "Add the quote that closes a value of “{name}”.",
+        "inner-quote": "A quote cuts a value of “{name}”. Put the value between single quotes ' if it holds a \", or between double quotes \" if it holds an apostrophe. If it holds both, write &quot; in place of \".",
+        "space": "Add a space between two attributes of “{name}”.",
         "typographic": "Replace the « » or “ ” quotes in the attributes of “{name}” with straight quotes \".",
         "yaml": "Fix the YAML head of “{name}”: it holds an error, or its closing --- line is missing."
       },

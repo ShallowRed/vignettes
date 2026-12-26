@@ -30,10 +30,7 @@ const keys = computed(() => slideKeys(props.presentationData?.slides ?? []))
 const stackOpenings = computed(() => (props.presentationData?.slides ?? []).map(section =>
   section.verticalSlides?.[0] && withoutHeadingId(section.verticalSlides[0])))
 
-const brand = computed(() => {
-  const metadata = props.presentationData?.metadata ?? {}
-  return deckBrand({ ...metadata, theme: deckThemeName(metadata) })
-})
+const brand = computed(() => deckBrand(props.presentationData?.metadata ?? {}))
 function branded(index: number, vIndex = 0): boolean {
   return showsBrand(brand.value, props.presentationData?.slides ?? [], index, vIndex)
 }

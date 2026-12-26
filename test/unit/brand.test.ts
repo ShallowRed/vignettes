@@ -1,4 +1,4 @@
-import { deckBrand, showsBrand } from '@vignettes/core/render'
+import { deckBrand, showsBrand, withBrand } from '@vignettes/core/render'
 import { setThemeRegistry } from '@vignettes/core/theme'
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -33,6 +33,19 @@ describe('deckBrand', () => {
       onDark: 'color',
     })
     expect(deckBrand({ theme: 'ministere', brand: false })).toBeUndefined()
+  })
+})
+
+describe('withBrand', () => {
+  it('draws a slide apart from its deck with the bloc marque of the deck or of its theme, or without', () => {
+    setThemeRegistry({ tokens: { ministere } })
+    const alone = [{ headingLevel: 'h2' }, { headingLevel: 'h2' }]
+    for (const meta of [{ theme: 'ministere' }, { theme: 'ministere', brand: { onDark: 'color' } }]) {
+      const brand = deckBrand(withBrand(meta, true))
+      expect(brand).toEqual({ ...deckBrand(meta), slides: 'all' })
+      expect(alone.map((_, index) => showsBrand(brand, alone, index))).toEqual([true, true])
+      expect(deckBrand(withBrand(meta, false))).toBeUndefined()
+    }
   })
 })
 

@@ -365,6 +365,75 @@ describe('malformedAttributeMentions', () => {
     ])
   })
 
+  it.each([
+    ['inner-quote', 'author="Bob "x""'],
+    ['inner-quote', 'author="dit " oui""'],
+    ['inner-quote', 'author=\'l\'été\''],
+    ['inner-quote', 'author=\'l\' été\' role="b"'],
+    ['inner-quote', 'author=l\'été'],
+    ['inner-quote', 'author="Bob \\"x\\""'],
+    ['quote', 'author=\'l été'],
+    ['inner-quote', ':author="\\"a\\""'],
+    ['space', 'author="a"role="b"'],
+    ['space', 'author="a".large'],
+  ])('marks as %s the attributes {%s}, which MDC shows as text', async (reason, attributes) => {
+    const raw = `::Quote{${attributes}}\nTexte\n::\n`
+    expect(malformedAttributeMentions(raw)).toEqual([expect.objectContaining({ name: 'Quote', reason, line: 1, column: 0 })])
+    expect(componentAttributeIssues(raw)).toEqual([])
+    expect(JSON.stringify((await parseMarkdown(raw)).body)).not.toContain('"tag":"quote"')
+  })
+
+  it.each([
+    ['author=\'Écran 27"\'', 'Écran 27"'],
+    ['author=\'Le « dossier » "unique"\'', 'Le « dossier » "unique"'],
+    ['author="l\'été"', 'l\'été'],
+    ['author="l\'écran &quot;27&quot;"', 'l\'écran "27"'],
+    ['author="C:\\"', 'C:\\'],
+    ['author="C:\\" role="«x»"', 'C:\\'],
+  ])('leaves the attributes {%s}, which MDC reads', async (attributes, author) => {
+    const raw = `::Quote{${attributes}}\nTexte\n::\n`
+    expect(malformedAttributeMentions(raw)).toEqual([])
+    expect((await parseMarkdown(raw)).body.children[0]).toMatchObject({ tag: 'quote', props: { author } })
+  })
+
+  it('marks a value cut by a quote after the label of a component', () => {
+    expect(malformedAttributeMentions('::Quote[Nom]{author="Bob "x""}\n::')).toEqual([{ name: 'Quote', reason: 'inner-quote', line: 1, column: 0, length: 30 }])
+  })
+
+  it.each([
+    ['Texte :quote[Nom]{a="x"\nb="y"} fin', { a: 'x', b: 'y' }],
+    ['- Texte :quote[Nom]{a="x"\n  b="y"} fin', { a: 'x', b: 'y' }],
+    ['Texte :quote[Nom]{a="x} b\ny"} fin', { a: 'x} b\ny' }],
+    [':quote[Nom]{a="Un.\n\nDeux."}', { a: 'Un.\n\nDeux.' }],
+    ['- :quote[Nom]{a="Un"\n\n  b="Deux"}', { a: 'Un', b: 'Deux' }],
+    ['Texte :quote{a=\'}\n="" =\'} fin', { a: '}\n="" =' }],
+    ['Texte :quote[Nom]{a="\n`npm run dev`\n"} fin', { a: '\n`npm run dev`\n' }],
+  ])('leaves %j, whose attributes go on after the line', async (raw, props) => {
+    expect(malformedAttributeMentions(raw)).toEqual([])
+    expect(JSON.stringify((await parseMarkdown(raw)).body)).toContain(`"tag":"quote","props":${JSON.stringify(props)}`)
+  })
+
+  it('marks a quote that cuts a value of attributes that go on after the line', async () => {
+    const raw = 'Texte :quote[Nom]{a="Bob "x""\nb="y"} fin'
+    expect(malformedAttributeMentions(raw)).toEqual([expect.objectContaining({ reason: 'inner-quote', line: 1 })])
+    expect(JSON.stringify((await parseMarkdown(raw)).body)).toContain('"tag":"quote","props":{}')
+  })
+
+  it('leaves a binding after the label of a component', () => {
+    expect(malformedAttributeMentions('Texte :quote[Nom]{{ $doc.author || "}" }} fin')).toEqual([])
+    expect(malformedAttributeMentions('Texte :quote[Nom]{{ $doc.author" }} fin')).toEqual([])
+  })
+
+  it('marks a missing brace after the label of a block', async () => {
+    const raw = '::Quote[Nom]{a="x"\nb="y"}\nTexte\n::'
+    expect(malformedAttributeMentions(raw)).toEqual([expect.objectContaining({ reason: 'brace', line: 1 })])
+    expect(JSON.stringify((await parseMarkdown(raw)).body)).not.toContain('"tag":"quote"')
+  })
+
+  it('leaves the quotes escaped in the JSON of a bound attribute', () => {
+    expect(malformedAttributeMentions('::Chart{:data="[\\"a\\"]"}\n::')).toEqual([])
+  })
+
   it('leaves well-written attributes, flags, unquoted values and quoted braces or typographic quotes', () => {
     const raw = ':::Screens{cols=3 lightbox}\n::StoryFrame{story="a--b" lightbox}\n::\n:::\n:i{name="ri:home-line"}\n:pretitle{text="Le « dossier » unique"}\n:quicklink{text="a}b" href="https://example.com"}'
     expect(malformedAttributeMentions(raw)).toEqual([])

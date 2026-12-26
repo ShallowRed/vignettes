@@ -13,10 +13,12 @@ type Problem<Check extends DeckProblem['check']> = Extract<DeckProblem, { check:
 // without the help that points at the screen of the studio;
 // test/unit/cli-commands.test.ts compares them.
 const MALFORMED: Record<Problem<'malformed'>['reason'], (name: string) => string> = {
-  brace: name => `Add the } brace that closes the attributes of “${name}”.`,
-  quote: name => `Add the " quote that closes a value of “${name}”.`,
-  typographic: name => `Replace the « » or “ ” quotes in the attributes of “${name}” with straight quotes ".`,
-  yaml: name => `Fix the YAML head of “${name}”: it holds an error, or its closing --- line is missing.`,
+  'brace': name => `Add the } brace that closes the attributes of “${name}”.`,
+  'quote': name => `Add the quote that closes a value of “${name}”.`,
+  'inner-quote': name => `A quote cuts a value of “${name}”. Put the value between single quotes ' if it holds a ", or between double quotes " if it holds an apostrophe. If it holds both, write &quot; in place of ".`,
+  'space': name => `Add a space between two attributes of “${name}”.`,
+  'typographic': name => `Replace the « » or “ ” quotes in the attributes of “${name}” with straight quotes ".`,
+  'yaml': name => `Fix the YAML head of “${name}”: it holds an error, or its closing --- line is missing.`,
 }
 
 const COMPONENT_ATTRIBUTE: Record<ComponentAttributeIssue['kind'], (problem: ComponentAttributeIssue) => string> = {

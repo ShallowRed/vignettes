@@ -4,6 +4,7 @@ import type { PresentationData } from '@vignettes/nuxt/types'
 import type { InjectionKey, Ref, ShallowRef } from 'vue'
 import type { LayoutCandidate, LayoutProposal, LayoutReading } from '../utils/editor-layout'
 import { slideRanges } from '@vignettes/core/deck'
+import { deckBrand, showsBrand, withBrand } from '@vignettes/core/render'
 import { buildPresentationData } from '@vignettes/nuxt/presentation-data'
 import { slideAtLine } from '@vignettes/nuxt/slide-map'
 import { layoutCandidates, proposalSteps } from '../utils/editor-layout'
@@ -57,6 +58,7 @@ export function useLayoutProbe(options: {
     /** Renders the candidates in the hidden render and reads each one: false when a later measure began, `null` when the preview or the hidden render is not there. */
     async function render(candidates: readonly LayoutCandidate[]): Promise<boolean | null> {
       const slides = []
+      let branded = false
       for (const candidate of candidates) {
         const built = await buildPresentationData(read(state.update(candidate.change).state.doc.toString()))
         if (id !== run)
@@ -65,9 +67,10 @@ export function useLayoutProbe(options: {
         const slide = v ? top?.verticalSlides?.[v - 1] : top
         if (!slide)
           return null
+        branded = showsBrand(deckBrand(metadata!), built.slides, h, v)
         slides.push({ ...slide, verticalSlides: undefined, key: candidate.key })
       }
-      data.value = { metadata: metadata!, slides }
+      data.value = { metadata: withBrand(metadata!, branded), slides }
       await nextTick()
       const instance = options.instance.value
       if (!instance)

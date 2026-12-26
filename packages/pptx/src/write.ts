@@ -5,7 +5,6 @@ import type { PptxFont } from './font.ts'
 import type { Box, LayoutPlan } from './layout.ts'
 import type { PptxMaster, PptxRoleStyle, PptxSlideBrand, PptxSlideStyle, PptxStyle } from './theme.ts'
 import { deckBrand, deckMessages } from '@vignettes/core/render'
-import { deckThemeName } from '@vignettes/core/theme'
 import PptxGenJS from 'pptxgenjs'
 import { cleanText, readSlide, runsText, shownSlides } from './blocks.ts'
 import { conformPptx } from './conform.ts'
@@ -430,7 +429,7 @@ export async function writePptx(deck: PptxDeck, options: WritePptxOptions): Prom
 
   const pptx = new PptxGenJS()
   const scale = SLIDE_INCHES / master.width
-  const brand = deckBrand({ ...meta, theme: deckThemeName(meta) })
+  const brand = deckBrand(meta)
   const writer: Writer = {
     pptx,
     master,

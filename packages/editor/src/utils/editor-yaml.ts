@@ -1,8 +1,8 @@
 import type { EditorState, Extension, StateCommand, TransactionSpec } from '@codemirror/state'
 import { Prec } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
-import { yamlHeads } from '@vignettes/core/deck'
-import { indentOf, inFrontmatter } from './editor-frontmatter'
+import { quotedYamlTexts, yamlHeads } from '@vignettes/core/deck'
+import { frontmatterEnd, indentOf, inFrontmatter } from './editor-frontmatter'
 
 /**
  * The typing gestures of the YAML of a deck, its frontmatter and the heads of
@@ -10,9 +10,14 @@ import { indentOf, inFrontmatter } from './editor-frontmatter'
  * same quotes stays in the value.
  */
 
-function inYaml(state: EditorState, line: number): boolean {
-  return inFrontmatter(state, line)
-    || yamlHeads(state.doc.toString()).some(({ open, close = Infinity }) => open < line && line < close)
+/** The 1-based lines of the YAML that holds `line`: `line` alone while its closing `---` is missing. */
+function yamlLines(state: EditorState, line: number): { first: number, last: number } | undefined {
+  if (inFrontmatter(state, line)) {
+    const end = frontmatterEnd(state)
+    return end ? { first: 2, last: end - 1 } : { first: line, last: line }
+  }
+  const head = yamlHeads(state.doc.toString()).find(({ open, close = Infinity }) => open < line && line < close)
+  return head && (head.close ? { first: head.open + 1, last: head.close - 1 } : { first: line, last: line })
 }
 
 const LIST_ITEM_RE = /^(\s*)-\s(.*)$/
@@ -38,7 +43,7 @@ export const continueYamlList: StateCommand = ({ state, dispatch }) => {
   const line = state.doc.lineAt(main.head)
   const [, indent = '', item = ''] = LIST_ITEM_RE.exec(line.text) ?? []
   const inItem = LIST_ITEM_RE.test(state.sliceDoc(line.from, main.head))
-  if (state.readOnly || ranges.length > 1 || !main.empty || !inItem || !inYaml(state, line.number))
+  if (state.readOnly || ranges.length > 1 || !main.empty || !inItem || !yamlLines(state, line.number))
     return false
   const keys = MAP_ITEM_RE.exec(line.text)
   const change = item.trim()
@@ -53,25 +58,30 @@ export const continueYamlList: StateCommand = ({ state, dispatch }) => {
   return true
 }
 
-// A line that writes one value between quotes, whole: `label: "Button"`, `- 'Button'`, and the quote as YAML escapes it there.
-const QUOTED_VALUES = new Map([
-  ['"', { line: /^(\s*(?:-\s+)?(?:[\w.:-]+:\s+)?")((?:[^"\\]|\\.)*)"\s*$/, escaped: '\\"' }],
-  ['\'', { line: /^(\s*(?:-\s+)?(?:[\w.:-]+:\s+)?')((?:[^']|'')*)'\s*$/, escaped: '\'\'' }],
-])
+// The quote as YAML escapes it in a text between the same quotes.
+const ESCAPED_QUOTES = { '"': '\\"', '\'': '\'\'' }
 // An odd number of backslashes: the author escapes the next character.
 const ESCAPING_RE = /(?<!\\)(?:\\\\)*\\$/
 
-/** The change for `quote` typed over `from`–`to` in a YAML value between the same quotes, which it would end: escaped. */
+/**
+ * The change for `quote` typed over `from`–`to` in a YAML text between the same
+ * quotes, which it would end: escaped. A YAML that holds an error elsewhere is
+ * read on the line alone.
+ */
 export function quoteInYamlValue(state: EditorState, from: number, to: number, quote: string): TransactionSpec | undefined {
-  const quoted = QUOTED_VALUES.get(quote)
+  if (quote !== '"' && quote !== '\'')
+    return undefined
   const line = state.doc.lineAt(from)
-  const [, opening = '', value = ''] = quoted?.line.exec(line.text) ?? []
-  const start = line.from + opening.length
-  if (!quoted || !opening || from < start || to > start + value.length || !inYaml(state, line.number))
+  const lines = yamlLines(state, line.number)
+  if (!lines)
     return undefined
-  if (quote === '"' && ESCAPING_RE.test(value.slice(0, from - start)))
+  const textsOf = (start: number, end: number) => quotedYamlTexts(state.sliceDoc(start, end))?.map(text => ({ quote: text.quote, from: start + text.from, to: start + text.to }))
+  const texts = textsOf(state.doc.line(lines.first).from, state.doc.line(lines.last).to) ?? textsOf(line.from, line.to)
+  const text = texts?.find(text => text.quote === quote && text.from <= from && to <= text.to)
+  if (!text || (quote === '"' && ESCAPING_RE.test(state.sliceDoc(text.from, from))))
     return undefined
-  return { changes: { from, to, insert: quoted.escaped }, selection: { anchor: from + quoted.escaped.length }, userEvent: 'input.type' }
+  const insert = ESCAPED_QUOTES[quote]
+  return { changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: 'input.type' }
 }
 
 /** The gestures, whose Enter goes before the one of Markdown: a head written in a list item is in that item for Markdown. */
