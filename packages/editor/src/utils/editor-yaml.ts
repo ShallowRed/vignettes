@@ -1,5 +1,5 @@
 import type { EditorState, Extension, StateCommand, TransactionSpec } from '@codemirror/state'
-import { Prec } from '@codemirror/state'
+import { Annotation, Prec, StateField } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { quotedYamlTexts, yamlHeads } from '@vignettes/core/deck'
 import { frontmatterEnd, indentOf, inFrontmatter } from './editor-frontmatter'
@@ -63,14 +63,30 @@ const ESCAPED_QUOTES = { '"': '\\"', '\'': '\'\'' }
 // An odd number of backslashes: the author escapes the next character.
 const ESCAPING_RE = /(?<!\\)(?:\\\\)*\\$/
 
+// Where the cursor stands right after the editor doubled an apostrophe: one typed
+// there is the author's own second one. Any other edit or move of the cursor clears it.
+const doubledApostrophe = Annotation.define<number | null>()
+const doubledApostropheField = StateField.define<number | null>({
+  create: () => null,
+  update(place, transaction) {
+    const doubled = transaction.annotation(doubledApostrophe)
+    if (doubled !== undefined)
+      return doubled
+    return transaction.docChanged || transaction.selection ? null : place
+  },
+})
+
 /**
  * The change for `quote` typed over `from`–`to` in a YAML text between the same
  * quotes, which it would end: escaped. A YAML that holds an error elsewhere is
- * read on the line alone.
+ * read on the line alone. The second apostrophe of an author who doubles it
+ * changes nothing: the first one wrote both.
  */
 export function quoteInYamlValue(state: EditorState, from: number, to: number, quote: string): TransactionSpec | undefined {
   if (quote !== '"' && quote !== '\'')
     return undefined
+  if (quote === '\'' && from === to && state.field(doubledApostropheField, false) === from)
+    return { annotations: doubledApostrophe.of(null) }
   const line = state.doc.lineAt(from)
   const lines = yamlLines(state, line.number)
   if (!lines)
@@ -81,12 +97,14 @@ export function quoteInYamlValue(state: EditorState, from: number, to: number, q
   if (!text || (quote === '"' && ESCAPING_RE.test(state.sliceDoc(text.from, from))))
     return undefined
   const insert = ESCAPED_QUOTES[quote]
-  return { changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: 'input.type' }
+  const anchor = from + insert.length
+  return { changes: { from, to, insert }, selection: { anchor }, userEvent: 'input.type', ...(quote === '\'' && { annotations: doubledApostrophe.of(anchor) }) }
 }
 
 /** The gestures, whose Enter goes before the one of Markdown: a head written in a list item is in that item for Markdown. */
 export function yamlTyping(): Extension {
   return [
+    doubledApostropheField,
     Prec.high(keymap.of([{ key: 'Enter', run: continueYamlList }])),
     EditorView.inputHandler.of((view, from, to, text) => {
       if (view.state.readOnly || view.state.selection.ranges.length > 1)

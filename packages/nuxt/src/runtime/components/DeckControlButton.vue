@@ -4,7 +4,7 @@ import { useTemplateRef } from 'vue'
 // One command of the deck controls bar: an icon, or an icon and a label for the
 // command the bar puts forward, with a tooltip naming the command and its key.
 // `pressed` stays undefined on a command that is no toggle, so the button has no `aria-pressed`.
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   label: string
   shortcut?: string
   /** A link instead of a button. */
@@ -15,7 +15,7 @@ withDefaults(defineProps<{
   labelled?: boolean
   /** Draws a dot for a state worth noticing: on the icon, or on the corner of a command with a label. */
   badge?: boolean
-  /** A command that cannot run now; its tooltip says why. */
+  /** A command that cannot run now: it keeps the focus, and its tooltip says why. */
   disabled?: boolean
   /** A command that turns a setting on and off, shown pressed while it is on. */
   pressed?: boolean
@@ -23,7 +23,12 @@ withDefaults(defineProps<{
   tip?: string
 }>(), { pressed: undefined })
 
-defineEmits<{ click: [event: MouseEvent] }>()
+const emit = defineEmits<{ click: [event: MouseEvent] }>()
+
+function run(event: MouseEvent) {
+  if (!props.disabled)
+    emit('click', event)
+}
 
 const TIP_MARGIN_PX = 8
 const tipRef = useTemplateRef<HTMLElement>('tipElement')
@@ -44,12 +49,12 @@ function placeTip() {
     :is="to && !disabled ? 'a' : 'button'"
     :href="disabled ? undefined : to"
     :type="to && !disabled ? undefined : 'button'"
-    :disabled="disabled"
+    :aria-disabled="disabled || undefined"
     class="deck-control"
     :class="{ 'deck-control--primary': primary, 'deck-control--labelled': labelled, 'deck-control--pressed': pressed }"
     :aria-label="label"
     :aria-pressed="pressed"
-    @click="$emit('click', $event)"
+    @click="run"
   >
     <slot />
     <span
@@ -106,16 +111,14 @@ function placeTip() {
   flex: none;
 }
 
-.deck-control:disabled {
+/* The colors alone fade: the tooltip, which says why the command cannot run, stays readable. */
+.deck-control[aria-disabled="true"] {
+  color: rgba(255, 255, 255, 0.45);
   cursor: default;
-  opacity: 0.45;
-  background: transparent;
 }
 
-.deck-control--primary:disabled,
-.deck-control--primary:disabled:hover {
-  color: #16161a;
-  background: #fff;
+.deck-control[aria-disabled="true"]:hover:where(:not(:focus-visible)) {
+  background: transparent;
 }
 
 .deck-control--pressed {
@@ -143,6 +146,17 @@ function placeTip() {
 .deck-control--primary:focus-visible {
   color: #16161a;
   background: #e8e8ec;
+}
+
+.deck-control--primary:focus-visible {
+  outline: 2px solid #8fb8ff;
+  outline-offset: 1px;
+}
+
+.deck-control--primary[aria-disabled="true"],
+.deck-control--primary[aria-disabled="true"]:hover {
+  color: #16161a;
+  background: rgba(255, 255, 255, 0.45);
 }
 
 .deck-control__badge {

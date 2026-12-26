@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PresentationData, PresentationMetadata, Slide } from '@vignettes/nuxt/types'
 import { deckLanguage } from '@vignettes/core/render'
-import { FRAME_STAND_IN } from '@vignettes/nuxt/injection-keys'
+import { FRAME_STAND_IN, SLIDE_RENDER_FAILURES } from '@vignettes/nuxt/injection-keys'
 import OutlineThumbnailFrame from './OutlineThumbnailFrame.vue'
 
 // One slide of the deck drawn small, as the preview draws it, without Reveal:
@@ -22,6 +22,8 @@ const props = defineProps<{
 const data = computed<PresentationData | undefined>(() => props.slide && props.metadata ? { metadata: props.metadata, slides: [props.slide] } : undefined)
 
 provide(FRAME_STAND_IN, OutlineThumbnailFrame)
+// The preview draws the same slide, and reports the components that fail.
+provide(SLIDE_RENDER_FAILURES, () => {})
 
 const frame = useTemplateRef<HTMLElement>('frame')
 const width = ref(0)
