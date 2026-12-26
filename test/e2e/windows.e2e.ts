@@ -3,28 +3,12 @@ import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { CLI_ACCOUNTS } from './fixtures/cli-cases.ts'
 import { createFolder } from './fixtures/folders.ts'
+import { hold } from './fixtures/hold.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
 import { SERVERS, signInAs, signInAsOwner } from './fixtures/servers.ts'
 
 // The windows of the catalog: the focus they give back, and what a request
 // that ends late leaves on the screen.
-
-/**
- * Holds the answers of the writes on `path` until the function it returns is
- * called. Reads go to the server: a navigation reads the catalog again when its
- * list is over two seconds old.
- */
-async function hold(page: Page, path: RegExp, answer?: { status: number, json: object }): Promise<() => void> {
-  let release = () => {}
-  const held = new Promise<void>(resolve => release = resolve)
-  await page.route(url => path.test(url.pathname), async (route) => {
-    if (route.request().method() === 'GET')
-      return await route.continue()
-    await held
-    await (answer ? route.fulfill(answer) : route.continue())
-  })
-  return release
-}
 
 /** Opens a window from a menu with the keyboard, closes it with Escape, and expects the focus on the button of the menu. */
 async function expectFocusBack(page: Page, menu: string, entry: string, window: string) {
@@ -122,7 +106,7 @@ test('a folder the server refuses late says so apart from the window of another 
     await page.getByRole('menuitem', { name: 'Edit…' }).click()
     await expect(edit.getByPlaceholder('my-folder')).toHaveValue(name)
   }
-  const release = await hold(page, /^\/api\/admin\/projects\//)
+  const { release } = await hold(page, /^\/api\/admin\/projects\//)
   await openEdit('first')
   await edit.getByPlaceholder('my-folder').fill('taken')
   await edit.getByRole('button', { name: 'Save' }).click()
@@ -141,7 +125,7 @@ test('a folder the server refuses late says so apart from the window of another 
 test('a presentation that goes to the trash late leaves open the window of another one, and the message names it', async ({ page }) => {
   await signInAsOwner(page)
   await gotoHydrated(page, '/projects/divers')
-  const release = await hold(page, /^\/api\/presentations\/cadres$/, { status: 200, json: { ok: true } })
+  const { release } = await hold(page, /^\/api\/presentations\/cadres$/, { status: 200, json: { ok: true } })
   const trash = page.getByRole('dialog')
   await page.getByRole('button', { name: 'Actions for “Cadres”', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Move to trash…' }).click()
@@ -163,7 +147,7 @@ test('a presentation that goes to the trash late leaves open the window of anoth
 test('the settings of a presentation saved late leave open the settings of another one, and the message names it', async ({ page }) => {
   await signInAsOwner(page)
   await gotoHydrated(page, '/projects/divers')
-  const release = await hold(page, /^\/api\/admin\/decks\/cadres$/, { status: 200, json: { ok: true } })
+  const { release } = await hold(page, /^\/api\/admin\/decks\/cadres$/, { status: 200, json: { ok: true } })
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await page.getByRole('button', { name: 'Actions for “Cadres”', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Settings…' }).click()
@@ -191,7 +175,7 @@ test('a window opened again on the item it is saving closes with the answer, sin
   await createFolder(page, parent)
   await createFolder(page, { slug: 'before', title: `Before ${mark}`, parent: parent.slug })
   await gotoHydrated(page, `/projects/${parent.slug}`)
-  const release = await hold(page, /^\/api\/admin\/projects\//)
+  const { release } = await hold(page, /^\/api\/admin\/projects\//)
   const edit = page.getByRole('dialog', { name: 'Edit the folder' })
   const name = edit.getByRole('textbox', { name: 'Name' })
   const openEdit = async () => {
@@ -210,7 +194,7 @@ test('a window opened again on the item it is saving closes with the answer, sin
   await expect(page.getByRole('button', { name: `Actions for the folder “After ${mark}”` })).toBeVisible()
 
   await gotoHydrated(page, '/projects/divers')
-  const releaseSettings = await hold(page, /^\/api\/admin\/decks\/cadres$/, { status: 200, json: { ok: true } })
+  const { release: releaseSettings } = await hold(page, /^\/api\/admin\/decks\/cadres$/, { status: 200, json: { ok: true } })
   const settings = page.getByRole('dialog', { name: 'Settings' })
   const openSettings = async () => {
     await page.getByRole('button', { name: 'Actions for “Cadres”', exact: true }).click()
@@ -243,13 +227,13 @@ test('a presentation whose answer comes after its page was left opens nothing, a
     await page.waitForURL(url => url.pathname === '/')
     await expect(create).toHaveCount(0)
   }
-  const refuse = await hold(page, /^\/api\/presentations$/, { status: 503, json: {} })
+  const { release: refuse } = await hold(page, /^\/api\/presentations$/, { status: 503, json: {} })
   await createAndLeave(`Refused ${mark}`)
   refuse()
   await expect(message.getByText(`Refused ${mark}`, { exact: true })).toBeVisible()
 
   await page.unrouteAll()
-  const release = await hold(page, /^\/api\/presentations$/)
+  const { release } = await hold(page, /^\/api\/presentations$/)
   await createAndLeave(`Created ${mark}`)
   release()
   await expect(message.getByText(`Created ${mark}`, { exact: true })).toBeVisible()
@@ -278,7 +262,7 @@ test('a grant added late leaves the choice made for another presentation, and a 
     await account.click()
     await page.getByRole('option', { name: new RegExp(`^${name}-${mark}@`) }).click()
   }
-  const release = await hold(page, /^\/api\/admin\/decks\/cadres\/permissions\/\d+$/, { status: 200, json: { ok: true } })
+  const { release } = await hold(page, /^\/api\/admin\/decks\/cadres\/permissions\/\d+$/, { status: 200, json: { ok: true } })
   await choose('Cadres', 'first')
   await settings.getByRole('button', { name: 'Add the grant' }).click()
   await page.keyboard.press('Escape')
@@ -306,7 +290,7 @@ test('an account added late keeps the role chosen for it, and leaves open the wi
   const mark = randomBytes(3).toString('hex')
   await signInAsOwner(page)
   await gotoHydrated(page, '/users')
-  const release = await hold(page, /^\/api\/admin\/users\/invite$/)
+  const { release } = await hold(page, /^\/api\/admin\/users\/invite$/)
   const invite = page.getByRole('dialog', { name: 'Add an account' })
   const openInvite = async (email: string) => {
     await page.getByRole('button', { name: 'Add an account' }).click()

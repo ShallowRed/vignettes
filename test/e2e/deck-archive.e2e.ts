@@ -1,4 +1,4 @@
-import type { Locator, Page, Request, Route } from '@playwright/test'
+import type { Locator, Page, Route } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -7,6 +7,7 @@ import { readDeckArchive, writeDeckArchive } from '@vignettes/archive'
 import { deckArchiveEntries, isArchiveProblem } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
 import { mediaName } from '@vignettes/core/media'
+import { hold } from './fixtures/hold.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
 import { PIXEL } from './fixtures/pixel.ts'
 import { signInAsEditor, STUDIO } from './fixtures/servers.ts'
@@ -106,20 +107,6 @@ test('a deck created from a template after an archive was chosen sends none of t
   expect(media).toEqual([])
   await expect.poll(() => sent.filter(event => event.payload.name === 'deck-created').map(event => event.payload.data)).toEqual([{ source: 'template' }])
 })
-
-/** Holds the POST requests to the path `path` until `release` is called; `sent` resolves on the first one. */
-async function hold(page: Page, path: string) {
-  let release!: () => void
-  const released = new Promise<void>(resolve => release = resolve)
-  const held = (request: Request) => request.method() === 'POST' && new URL(request.url()).pathname === path
-  const sent = page.waitForRequest(held)
-  await page.route(url => url.pathname === path, async (route) => {
-    if (held(route.request()))
-      await released
-    await route.fallback()
-  })
-  return { sent, release }
-}
 
 for (const [moment, path] of [['the deck is created', '/api/presentations'], ['the images are sent', '/api/media']] as const) {
   test(`closing the window while ${moment} leaves the person on their page`, async ({ page }) => {

@@ -336,6 +336,10 @@ describe('imageUploadFailure', () => {
     expect(imageUploadFailure(refused('storage'), file, t, 'en').description).toBe('editor.imageUpload.storage {}')
   })
 
+  it('gives the status of an answer that holds no message, such as the page of a proxy over HTTP/2', () => {
+    expect(imageUploadFailure({ statusCode: 413, statusMessage: '', data: '<h1>413</h1>' }, file, t, 'en').description).toBe('editor.imageUpload.unreadable {"status":413}')
+  })
+
   it('shows the server message for another refusal, and none without an answer', () => {
     expect(imageUploadFailure({ data: { statusMessage: 'Forbidden' } }, file, t, 'en').description).toBe('Forbidden')
     expect(imageUploadFailure(new TypeError('Failed to fetch'), file, t, 'en').description).toBeUndefined()

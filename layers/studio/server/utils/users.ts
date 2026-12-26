@@ -29,13 +29,15 @@ export async function isMember(id: number): Promise<boolean> {
 }
 
 /**
- * 404 for the id of an account that is not a member of the current space, the
- * answer of an id that names no account: an owner who tries the ids learns
- * nothing of the accounts of the instance.
+ * The role of a member of the current space. 404 for the id of an account that
+ * is not a member, the answer of an id that names no account: an owner who tries
+ * the ids learns nothing of the accounts of the instance.
  */
-export async function assertMember(id: number): Promise<void> {
-  if (!await isMember(id))
+export async function assertMember(id: number): Promise<AccountRole> {
+  const role = await useMemberStore().roleOf(id)
+  if (role === null)
     throw createError({ statusCode: 404, statusMessage: 'Unknown user' })
+  return role
 }
 
 /**

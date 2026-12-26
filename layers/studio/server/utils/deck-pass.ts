@@ -1,5 +1,4 @@
 import type { H3Event } from 'h3'
-import { FIRST_SPACE } from '#shared/spaces'
 import { serverConfig, sessionSettings } from './config'
 import { opened, sealed } from './seal'
 import { currentSpace } from './space'
@@ -23,9 +22,9 @@ export interface PassIdentity {
   sessionVersion: number
 }
 
-/** The space of the decks a seal names. A seal made before the spaces names none, and its decks are in the first. */
+/** The space of the decks a seal names. */
 interface InSpace {
-  space?: number
+  space: number
 }
 
 interface Ticket extends PassIdentity, InSpace {
@@ -66,7 +65,7 @@ function viewPassCookieName(): string {
 
 /** Whether a seal opens decks of the current space: two spaces may hold a deck of the same slug. */
 function ofCurrentSpace(seal: InSpace): boolean {
-  return (seal.space ?? FIRST_SPACE) === currentSpace()
+  return seal.space === currentSpace()
 }
 
 function samePerson(a: PassIdentity, b: PassIdentity): boolean {

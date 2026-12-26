@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
+import { useTemplateRef, watch } from 'vue'
 
 // One command of the deck controls bar: an icon, or an icon and a label for the
 // command the bar puts forward, with a tooltip naming the command and its key.
@@ -34,7 +34,8 @@ const TIP_MARGIN_PX = 8
 const tipRef = useTemplateRef<HTMLElement>('tipElement')
 
 // The tooltip stops at the right edge of its bar and at the left edge of the
-// window. It starts to show after its delay, when the bar has taken its width.
+// window. It starts to show after its delay, when the bar has taken its width,
+// and takes its place again when its text changes under the pointer.
 function placeTip() {
   const tip = tipRef.value!
   tip.style.translate = ''
@@ -42,6 +43,7 @@ function placeTip() {
   const end = tip.closest('[role="toolbar"]')?.getBoundingClientRect().right ?? window.innerWidth
   tip.style.translate = `${Math.max(Math.min(0, end - right), TIP_MARGIN_PX - left)}px`
 }
+watch(() => props.tip ?? props.label, placeTip, { flush: 'post' })
 </script>
 
 <template>

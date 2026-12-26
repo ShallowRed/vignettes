@@ -74,7 +74,8 @@
     "imageUpload": {
       "failed": "L'image «\u00a0{name}\u00a0» n'a pas été téléversée",
       "notInserted": "L'image «\u00a0{name}\u00a0» n'a pas été insérée\u00a0: cet onglet n'a pas accès au brouillon partagé.",
-      "storage": "Le stockage des images est indisponible."
+      "storage": "Le stockage des images est indisponible.",
+      "unreadable": "Le studio a répondu par une erreur ({status})."
     }
   }
 }

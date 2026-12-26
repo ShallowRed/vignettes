@@ -76,10 +76,8 @@ const requestFetch = useRequestFetch()
 const { data, error } = await useAsyncData(`edit-${slug}`, () => deckApi.loadDraft(requestFetch, slug))
 
 const writable = computed(() => data.value?.writable !== false)
-// A deck that failed to load opens no shared draft.
+// A deck that failed to load names no space, and opens no shared draft.
 const collabEnabled = computed(() => Boolean(data.value) && writable.value && !soloRequested.value)
-
-// The container of the previous version, during a deployment, names no space.
 const collab = useCollabDraft(slug, () => data.value?.space ?? FIRST_SPACE, raw, collabEnabled)
 const publication = useDeckPublication({
   slug,
