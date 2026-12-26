@@ -56,6 +56,18 @@ describe('recette kit gate', () => {
     }
   })
 
+  it('gives the address of the catalog, which names the space with the space addresses', async () => {
+    await seedAccount(1, 'boss', 'owner')
+    await expect(status(asUser(1, 'boss'))).resolves.toMatchObject({ catalog: '/' })
+    process.env.NUXT_SPACE_ADDRESSES = '1'
+    try {
+      await expect(status(asUser(1, 'boss'))).resolves.toMatchObject({ catalog: '/default/' })
+    }
+    finally {
+      delete process.env.NUXT_SPACE_ADDRESSES
+    }
+  })
+
   it('opens for an owner, who receives the pass; refuses a viewer without one (403)', async () => {
     const pass = await ownerPass()
     expect(pass).toMatch(/^Fe26\.2\*/)

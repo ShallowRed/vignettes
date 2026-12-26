@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { CLI_ACCOUNTS } from './fixtures/cli-cases.ts'
+import { hold } from './fixtures/hold.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
 import { SERVERS, signInAsOwner } from './fixtures/servers.ts'
 
@@ -29,13 +30,7 @@ test('the window of a new token and its page stay until the token is read', asyn
   await gotoHydrated(page, `http://${SERVERS.first.host}/`)
   await page.getByRole('button', { name: CLI_ACCOUNTS.owner.login }).click()
   await page.getByRole('menuitem', { name: 'Access tokens' }).click()
-  let answer = () => {}
-  const held = new Promise<void>(resolve => answer = resolve)
-  await page.route(url => url.pathname === '/api/tokens', async (route) => {
-    if (route.request().method() === 'POST')
-      await held
-    await route.continue()
-  })
+  const held = await hold(page, '/api/tokens')
   await page.getByRole('button', { name: 'Create a token' }).first().click()
   const window = page.getByRole('dialog', { name: 'Create a token' })
   await window.getByLabel('Name').fill('Held')
@@ -46,7 +41,7 @@ test('the window of a new token and its page stay until the token is read', asyn
   await window.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)))
   await expect(window).toBeVisible()
   await page.evaluate(() => history.back())
-  answer()
+  held.release()
   const created = page.getByRole('dialog', { name: 'Token created' })
   await expect(created.getByLabel('Token', { exact: true })).not.toHaveValue('')
   await page.evaluate(() => history.back())

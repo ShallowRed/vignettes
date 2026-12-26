@@ -135,11 +135,8 @@ describe('a deck of the same slug in another space', () => {
     })
   })
 
-  it('is not the one of a pass sealed before the spaces, which opens a deck of the first', async () => {
+  it('is opened by no pass that names no space', async () => {
     const cookies = { view_pass: await sealed({ kind: 'pass', ...ANA, slugs: ['talk'] }, 60_000) }
-    await expect(viewPassIdentity(anon({ cookies }), 'talk')).resolves.toEqual(ANA)
-    await withSpace(2, async () => {
-      await expect(viewPassIdentity(anon({ cookies }), 'talk')).resolves.toBeNull()
-    })
+    await expect(viewPassIdentity(anon({ cookies }), 'talk')).resolves.toBeNull()
   })
 })

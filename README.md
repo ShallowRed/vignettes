@@ -132,7 +132,7 @@ On Scalingo, the Node.js buildpack builds the app from the repository and the `P
 | `NUXT_OAUTH_GITHUB_CLIENT_ID`, `NUXT_OAUTH_GITHUB_CLIENT_SECRET` | GitHub sign-in |
 | `NUXT_OAUTH_GOOGLE_CLIENT_ID`, `NUXT_OAUTH_GOOGLE_CLIENT_SECRET` | Google sign-in; the login page hides providers without credentials |
 | `NUXT_OWNER_LOGINS`, `NUXT_EDITOR_LOGINS` | Handles that receive the owner and editor roles at login |
-| `NUXT_DATABASE_URL` | PostgreSQL server, as a `postgres://` URL whose `sslmode` sets TLS. On Scalingo, `$SCALINGO_POSTGRESQL_URL` |
+| `NUXT_DATABASE_URL` | PostgreSQL server, as a `postgres://` URL whose `sslmode` sets TLS, under a role that owns the tables and is neither a superuser nor `BYPASSRLS`. On Scalingo, `$SCALINGO_POSTGRESQL_URL` |
 | `NUXT_PGLITE_DIR` | Without `NUXT_DATABASE_URL`: the PGlite directory, `.data/pglite` by default |
 | `NUXT_DATABASE_DRIVER` | `sqlite`: the app runs on the SQLite file of `NUXT_DB_PATH`. `postgres`: the app runs on the server of `NUXT_DATABASE_URL`, and stops at boot without that address. Without a value, `NUXT_DATABASE_URL` decides |
 | `NUXT_DB_PATH` | SQLite file, `.data/slides.db` by default |

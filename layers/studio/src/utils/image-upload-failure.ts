@@ -6,7 +6,7 @@ import { requestErrorMessage } from './request-error'
 /**
  * The toast of an image the upload refused: the file in the title, the cause in
  * the description, worded in the interface language from the reason the server
- * gives, otherwise the server's own message.
+ * gives, otherwise the server's own message, or the status of an answer without one.
  */
 export function imageUploadFailure(error: unknown, file: File, t: Translate, locale: string): { title: string, description?: string } {
   const title = t('editor.imageUpload.failed', { name: file.name })
@@ -15,5 +15,6 @@ export function imageUploadFailure(error: unknown, file: File, t: Translate, loc
     return { title, description: t('editor.imageUpload.storage') }
   if (reason)
     return { title, description: imageRefusal(reason, file, t, locale) }
-  return { title, description: requestErrorMessage(error, '') || undefined }
+  const status = (error as { statusCode?: number } | null)?.statusCode
+  return { title, description: requestErrorMessage(error, status ? t('editor.imageUpload.unreadable', { status }) : '') || undefined }
 }

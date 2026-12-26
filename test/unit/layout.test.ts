@@ -1,4 +1,4 @@
-import { bodyMediaLayout, LAYOUT_ATTRIBUTES, layoutAnnotationChange, layoutAnnotations, layoutDefault, layoutForPlacement, layoutMentions, layoutSource, legacyComponentLayout, readLayout, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
+import { bodyMediaLayout, LAYOUT_ATTRIBUTES, layoutAnnotationChange, layoutAnnotations, layoutDefault, layoutForPlacement, layoutMentions, layoutSource, layoutValueProposal, legacyComponentLayout, readLayout, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import { resolveSlideMedia } from '@vignettes/core/render'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -218,6 +218,13 @@ describe('layout attributes', () => {
   it('describes each attribute in French and in English', () => {
     for (const attribute of LAYOUT_ATTRIBUTES)
       expect(Object.keys(attribute.description).sort()).toEqual(['en', 'fr'])
+  })
+
+  it('proposes for each attribute its values, or an example', () => {
+    for (const { name } of LAYOUT_ATTRIBUTES) {
+      const proposal = layoutValueProposal(name)
+      expect('values' in proposal ? proposal.values.join() : proposal.example, name).toMatch(/\w/)
+    }
   })
 })
 

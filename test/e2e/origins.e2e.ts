@@ -2,7 +2,7 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import JSZip from 'jszip'
-import { DECKS, SERVERS, STUDIO } from './fixtures/servers.ts'
+import { DECKS, SERVERS, signInAsEditor, STUDIO } from './fixtures/servers.ts'
 
 const DECK = '/slides/composants'
 
@@ -88,6 +88,23 @@ test('the PowerPoint command, on trial, downloads a file with a slide per slide 
   expect(name).toBe('composants.pptx')
   expect(Object.keys(zip.files).filter(path => /^ppt\/slides\/slide\d+\.xml$/.test(path))).toHaveLength(slides)
   expect(await zip.file('ppt/slides/slide1.xml')!.async('string')).toContain('<a:t>Composants</a:t>')
+})
+
+test('the tooltip of the PowerPoint command stays in the window when the export fails under the pointer', async ({ page }) => {
+  // One icon alone follows the command for a person who may edit the deck.
+  await signInAsEditor(page)
+  await page.goto(`${STUDIO}${DECK}`)
+  await expect(page.locator('.deck-veil')).toBeHidden()
+  // The library of the export loads on the first click.
+  await page.route('**/_nuxt/**', route => route.abort())
+  await page.locator('.deck-controls').hover()
+  const command = page.getByRole('button', { name: 'Exporter en PowerPoint' })
+  const tip = command.locator('.deck-control__tip')
+  await command.hover()
+  await expect(tip).toHaveCSS('opacity', '1')
+  await command.click()
+  await expect(tip).toHaveText('L’export PowerPoint a échoué. Réessayez.')
+  await expect(tip).toBeInViewport({ ratio: 1 })
 })
 
 test('each slide keeps in the PowerPoint file the place of its photo, the size of its text and the weight of its title', async ({ page }) => {

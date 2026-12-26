@@ -18,6 +18,8 @@ interface Status {
   seeded: boolean
   counts: { folders: number, decks: number, accounts: number }
   personas: RecettePersona[]
+  /** Address of the catalog that holds the data set. */
+  catalog: string
   /** Address of the image seeded into a deck, by deck slug. */
   images: Record<string, string>
 }
@@ -77,7 +79,7 @@ const blocks = computed<Block[]>(() => {
     ({ id, target: t(`recette.targets.${target}`), expect: t(`recette.steps.${block}.${id}`, named), to })
   const steps: Record<string, Step[]> = {
     anonymous: [
-      step('anonymous', 'catalog', 'catalog', '/'),
+      step('anonymous', 'catalog', 'catalog', data.value?.catalog),
       step('anonymous', 'password', 'deckPassword', '/slides/recette-mdp', { password: RECETTE_PASSWORD }),
       step('anonymous', 'passwordReload', 'deckPasswordReload', '/slides/recette-mdp'),
       step('anonymous', 'private', 'deckPrivate', '/slides/recette-privee'),

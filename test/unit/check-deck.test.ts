@@ -461,9 +461,10 @@ describe('the time of the checks', () => {
     const short = time(20_000)
     // Six times the length: 36 times as long for a square. A duration under half a second says nothing on a busy runner.
     const bound = Math.max(500, 18 * short)
+    const start = performance.now()
     let long = time(120_000)
-    // A busy machine may hold one reading back; a square holds them all.
-    for (let run = 1; run < 3 && long >= bound; run++)
+    // A busy machine may hold several readings back; a square holds them all.
+    while (long >= bound && performance.now() - start < 10_000)
       long = Math.min(long, time(120_000))
     expect(long).toBeLessThan(bound)
   }, 20_000)

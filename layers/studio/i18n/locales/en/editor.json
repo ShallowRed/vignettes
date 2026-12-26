@@ -74,7 +74,8 @@
     "imageUpload": {
       "failed": "The image “{name}” was not uploaded",
       "notInserted": "The image “{name}” was not inserted: this tab has no access to the shared draft.",
-      "storage": "The image storage is unavailable."
+      "storage": "The image storage is unavailable.",
+      "unreadable": "The studio answered with an error ({status})."
     }
   }
 }

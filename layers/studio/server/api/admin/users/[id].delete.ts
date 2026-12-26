@@ -1,5 +1,4 @@
 import { assertOwner } from '../../../utils/access'
-import { roleInSpace } from '../../../utils/actor'
 import { serverConfig } from '../../../utils/config'
 import { securityLog } from '../../../utils/security-log'
 import { assertMember, useAccountStore, useMemberStore } from '../../../utils/users'
@@ -25,8 +24,7 @@ export default defineEventHandler(async (event) => {
   if (id === actor.id)
     throw createError({ statusCode: 400, statusMessage: 'You cannot remove your own account' })
 
-  await assertMember(id)
-  if (await roleInSpace(id) === 'owner')
+  if (await assertMember(id) === 'owner')
     throw createError({ statusCode: 400, statusMessage: 'Demote an owner before removing the account' })
 
   if (serverConfig().spaceAddresses) {
