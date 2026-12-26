@@ -91,9 +91,9 @@
       "invalidValue": "Valeur refusée : choisissez une valeur dans les propositions ({keys}).",
       "invalidValueShort": "Ligne {line} : valeur de « {key} » refusée",
       "expected": {
-        "number": "Valeur refusée : cette clé prend un nombre, comme 1280.",
-        "boolean": "Valeur refusée : cette clé prend true ou false.",
-        "string": "Valeur refusée : cette clé prend un texte."
+        "number": "Valeur refusée : écrivez un nombre, comme 1280.",
+        "boolean": "Valeur refusée : écrivez true ou false.",
+        "string": "Valeur refusée : écrivez un texte."
       },
       "expectedValueShort": "Ligne {line} : valeur de « {key} » inconnue ({values})",
       "unknownTheme": "Thème inconnu : choisissez un thème parmi {themes}.",
@@ -275,7 +275,7 @@
       "blocked": {
         "several": "Cette diapositive a plusieurs médias dans son corps : ils y restent.",
         "kept": "Ce média a une légende ou un réglage que la mise en page ne reprend pas : il reste dans le corps de la diapositive.",
-        "not-behind": "Une page ou une story ne se place pas derrière le texte."
+        "not-behind": "Vous ne pouvez pas placer une page ou une story derrière le texte."
       }
     },
     "convert": "Convertir",

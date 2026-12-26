@@ -58,7 +58,7 @@
       "folderGrants": "Accès donnés par le dossier",
       "folderGrantsHint": "Modifiables depuis « Gérer l'accès » de ce dossier.",
       "folderGrantsOwnerHint": "Un Propriétaire du studio les gère depuis ce dossier.",
-      "variantsIntro": "Les variantes d'une présentation, une par langue ou par format, partagent une carte dans le dossier.",
+      "variantsIntro": "Les variantes d'une présentation, une par langue ou par format, sont sur la même carte du dossier.",
       "family": "Famille",
       "familyHint": "Le nom commun des variantes.",
       "noFamily": "Aucune",
@@ -83,7 +83,7 @@
     "duplicate": {
       "variantTitle": "Créer une variante",
       "editionTitle": "Nouvelle édition",
-      "variantDescription": "Une copie de « {title} » dans la même famille : les deux partagent une carte et se rejoignent depuis le lecteur.",
+      "variantDescription": "Une copie de « {title} » dans la même famille : vous trouvez les deux sur la même carte et passez de l'une à l'autre dans le lecteur.",
       "editionDescription": "Une copie de « {title} » qui la remplace : l'ancienne passe dans les éditions remplacées du dossier.",
       "sourceLabel": "Libellé de l'original",
       "sourceLabelHelp": "FR, Vidéo, Long…",

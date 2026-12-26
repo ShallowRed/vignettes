@@ -275,7 +275,7 @@
       "blocked": {
         "several": "This slide has several media in its body: they stay there.",
         "kept": "This media has a caption or a setting the layout does not take: it stays in the body of the slide.",
-        "not-behind": "A page or a story does not go behind the text."
+        "not-behind": "You cannot place a page or a story behind the text."
       }
     },
     "convert": "Convert",

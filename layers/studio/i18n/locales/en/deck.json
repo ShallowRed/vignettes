@@ -58,7 +58,7 @@
       "folderGrants": "Access given by the folder",
       "folderGrantsHint": "Editable from \"Manage access\" on this folder.",
       "folderGrantsOwnerHint": "An Owner of the studio manages them from this folder.",
-      "variantsIntro": "The variants of a presentation, one per language or format, share a card in the folder.",
+      "variantsIntro": "The variants of a presentation, one per language or format, are on the same card of the folder.",
       "family": "Family",
       "familyHint": "The name the variants share.",
       "noFamily": "None",
@@ -76,14 +76,14 @@
     "delete": {
       "title": "Move to trash?",
       "noticeTitle": "Reversible",
-      "noticeDescription": "The presentation goes to the trash. You can restore it, or delete it permanently from the trash.",
+      "noticeDescription": "The presentation will be moved to the trash. You can restore it, or delete it permanently from the trash.",
       "trashed": "Presentation moved to the trash",
       "failed": "Deletion failed"
     },
     "duplicate": {
       "variantTitle": "Create a variant",
       "editionTitle": "New edition",
-      "variantDescription": "A copy of \"{title}\" in the same family: both share a card and link to each other from the viewer.",
+      "variantDescription": "A copy of \"{title}\" in the same family: you find both on one card and switch between them in the viewer.",
       "editionDescription": "A copy of \"{title}\" that replaces it: the old one moves to the replaced editions of the folder.",
       "sourceLabel": "Label of the original",
       "sourceLabelHelp": "FR, Video, Long…",

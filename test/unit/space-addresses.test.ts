@@ -127,10 +127,15 @@ describe('a server with the space addresses', () => {
     await expect(ask('ancien.decks.example', '/api/presentations/talk')).resolves.toMatchObject({ space: 2, decks: 'http://atelier.decks.example', slug: 'atelier', written: 'ancien' })
   })
 
-  it('answers 404 for a name that no space has had, and for the name of the migration', async () => {
-    for (const [host, path] of [['app.example', '/personne/edit/talk'], ['personne.decks.example', '/slides/talk'], ['default.decks.example', '/slides/talk'], ['www.decks.example', '/slides/talk']] as const)
+  it('answers 404 for a name that no space has had', async () => {
+    for (const [host, path] of [['app.example', '/personne/edit/talk'], ['personne.decks.example', '/slides/talk']] as const)
       await expect(ask(host, path), `${host}${path}`).resolves.toEqual({ status: 404 })
+  })
+
+  it('reaches the first space, without a name, under a name that no space can take', async () => {
     await expect(ask('app.example', '/default/edit/talk')).resolves.toMatchObject({ space: 1, path: '/default/edit/talk' })
+    for (const name of ['www', 'default', 'xn--caf-dma'])
+      await expect(ask(`${name}.decks.example`, '/slides/talk'), name).resolves.toMatchObject({ status: 200, space: 1, side: 'decks', slug: null, written: null })
   })
 
   it('reads the space of a deck address in its host alone', async () => {

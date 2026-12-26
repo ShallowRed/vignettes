@@ -26,8 +26,9 @@ function refuse(reason: string): never {
 
 const { positionals: [slug], values } = parseArgs({ allowPositionals: true, options: { title: { type: 'string' }, owner: { type: 'string' } } })
 const [provider, ...handle] = (values.owner ?? '').split(':')
+const title = values.title?.trim()
 const identity = ProviderHandleSchema.safeParse({ provider, handle: handle.join(':') })
-if (!slug || !values.title || !identity.success)
+if (!slug || !title || !identity.success)
   refuse('Usage : node scripts/space-create.ts <nom> --title="<titre>" --owner=<github:identifiant|google:adresse>')
 const refused = refusedSpaceName(slug)
 if (refused)
@@ -49,7 +50,7 @@ try {
   if (!(await firstSpace(database).members.list()).some(member => member.role === 'owner'))
     throw new Error('Le premier espace n\'a pas de propriétaire : se connecter une première fois au studio.')
   const owner = await accounts.invite(identity.data)
-  const space = earlier ?? await spaces.create({ slug, name: values.title })
+  const space = earlier ?? await spaces.create({ slug, name: title })
   await database.inSpace(space.id).members.setRole(owner.id, 'owner')
   console.log(`espace ${space.id} « ${space.name} » ${earlier ? 'complété' : 'créé'} sous le nom ${space.slug} dans ${describeDatabase(config)}, propriétaire ${owner.login}${owner.invited ? ' (invité, première connexion attendue)' : ''}`)
 }

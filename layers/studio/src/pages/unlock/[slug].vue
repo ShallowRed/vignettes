@@ -89,7 +89,6 @@ async function unlock() {
             <UInput
               v-model="password"
               type="password"
-              :placeholder="t('auth.unlock.passwordPlaceholder')"
               icon="i-lucide-key-round"
               :disabled="loading"
               autofocus

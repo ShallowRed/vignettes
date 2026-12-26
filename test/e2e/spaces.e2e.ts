@@ -207,6 +207,11 @@ test('the card of a deck in the catalog shows the background of its title slide,
   expect([(await read).url(), (await read).status()]).toEqual([`${SPACE}${src}`, 200])
 })
 
+test('a deck address under a subdomain that no space can take leads to the first space', async ({ request }) => {
+  const answer = await request.get(`${deckOriginOf('www', SPACES.decks)}/slides/composants`, { maxRedirects: 0 })
+  expect([answer.status(), answer.headers().location]).toEqual([302, `${deckOriginOf(SPACES.first, SPACES.decks)}/slides/composants`])
+})
+
 test('an account of two spaces changes space from the header, and the studio leads back to the last one', async ({ page }) => {
   opened.push(SPACES.first)
   await signInAsOwner(page, SPACES.studio)
@@ -307,7 +312,7 @@ test('the address of the studio leads a visitor to the login page, which leads b
   homeOpened = true
   await gotoHydrated(page, `${SPACES.studio}/`)
   await expect(page).toHaveURL(`${SPACES.studio}/login`)
-  await expect(page.getByText('Spaces open by invitation. To ask for one, write to contact@example.org.')).toBeVisible()
+  await expect(page.getByText('To join a space, ask your team for an invitation. To create a space, write to contact@example.org.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Discover Vignettes' })).toHaveAttribute('href', 'https://vignettes.io/en')
   const back = page.getByRole('link', { name: 'Back to presentations' })
   await expect(back).toHaveCount(0)
@@ -319,7 +324,7 @@ test('the address of the studio leads a visitor to the login page, which leads b
 
   await gotoHydrated(page, `${SPACE}/`)
   await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click()
-  await expect(page.getByText('Spaces open by invitation.')).toBeVisible()
+  await expect(page.getByText('To join a space, ask your team for an invitation.')).toBeVisible()
   await expect(back).toBeVisible()
   await page.reload()
   await expect(page).toHaveURL(url => url.origin === SPACES.studio && url.pathname === '/login' && url.searchParams.get('redirect') === `/${SPACES.second}/`)
@@ -359,6 +364,11 @@ test('an account without a space reads the handle to give to the owner of a spac
   await page.getByRole('button', { name: 'Copy the identifier' }).click()
   await expect(page.getByText('Identifier copied', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(login)
+
+  await gotoHydrated(page, `${SPACES.studio}/login`)
+  await expect(page.getByText(`You are signed in as ${login}.`)).toBeVisible()
+  await page.getByRole('link', { name: 'See my identifier' }).click()
+  await expect(page.getByLabel('GitHub username')).toHaveValue(login)
 
   await gotoHydrated(page, `${SPACE}/`)
   await expect(page.getByText(`Your account ${login} is not a member of this space.`)).toBeVisible()
