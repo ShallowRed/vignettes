@@ -129,14 +129,13 @@ const HEADER_TOOLTIP_UI = { content: 'xl:hidden' }
           <UButton
             :label="t('common.actions.save')"
             :aria-label="t('common.actions.save')"
-            :ui="HEADER_BUTTON_UI"
-            icon="i-lucide-save"
+            :ui="{ ...HEADER_BUTTON_UI, leadingIcon: saving ? 'animate-spin' : '' }"
+            :icon="saving ? 'i-lucide-loader-circle' : 'i-lucide-save'"
             color="neutral"
             variant="ghost"
             size="sm"
-            :loading="saving"
-            :disabled="!dirty"
-            @click="emit('save')"
+            :aria-disabled="!dirty || saving"
+            @click="dirty && emit('save')"
           />
         </UTooltip>
       </UChip>

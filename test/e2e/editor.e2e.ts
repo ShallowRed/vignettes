@@ -334,6 +334,20 @@ async function openNewDeck(page: Page, raw = '---\ntitle: Solo\n---\n\n# Solo\n'
   return slug
 }
 
+test('from the keyboard, saving then publishing keeps the focus on the button', async ({ page }) => {
+  await openNewDeck(page)
+  await page.locator('.cm-line', { hasText: '# Solo' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' typed')
+  for (const name of ['Save', 'Publish']) {
+    const command = page.getByRole('button', { name, exact: true })
+    await command.press('Enter')
+    await expect(page.getByText(name === 'Save' ? 'Draft saved' : 'Published', { exact: true }).first()).toBeVisible()
+    await expect(command).toBeDisabled()
+    await expect(command).toBeFocused()
+  }
+})
+
 test('in solo, a text typed while the server publishes stays to publish', async ({ page }) => {
   const slug = await openNewDeck(page)
   const publish = page.getByRole('button', { name: 'Publish', exact: true })
@@ -520,6 +534,16 @@ test('the outline shows its slides as thumbnails that follow the text, and keeps
   await page.getByRole('button', { name: 'Show titles' }).click()
   await expect(page.locator('.outline-thumbnail')).toHaveCount(0)
   await expect(page.getByLabel('Slide 3: Trois', { exact: true })).toBeVisible()
+})
+
+test('a component that fails is listed once when the outline draws its slide too', async ({ page }) => {
+  await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\n:icon-inline{:name="3"}\n')
+  const problem = page.getByText('component “icon-inline” not shown')
+  await expect(problem).toHaveCount(1)
+  await page.getByRole('button', { name: 'Outline' }).click()
+  await page.getByRole('button', { name: 'Show thumbnails' }).click()
+  await expect(page.locator('.outline-thumbnail')).toContainText('Solo')
+  await expect(problem).toHaveCount(1)
 })
 
 test('a thumbnail of the outline spaces the punctuation of a French deck as its slide does', async ({ page }) => {

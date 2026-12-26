@@ -5,14 +5,14 @@ import { EditorState } from '@codemirror/state'
 import { splitFrontmatter, yamlHeads } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
 import { deckLanguage } from '../../packages/editor/src/utils/editor-markdown'
-import { continueYamlList, quoteInYamlValue } from '../../packages/editor/src/utils/editor-yaml'
+import { continueYamlList, quoteInYamlValue, yamlTyping } from '../../packages/editor/src/utils/editor-yaml'
 
 /** The state of `text`, whose `|` gives the cursor, and a second one the end of the selection. */
 function stateOn(text: string) {
   const [before = '', ...rest] = text.split('|')
   const doc = before + rest.join('')
   const head = before.length + (rest.length > 1 ? rest[0]!.length : 0)
-  return EditorState.create({ doc, selection: { anchor: before.length, head }, extensions: deckLanguage() })
+  return EditorState.create({ doc, selection: { anchor: before.length, head }, extensions: [deckLanguage(), yamlTyping()] })
 }
 
 /** The text with its cursor as `|`. */
@@ -81,6 +81,24 @@ describe('a quote typed in a YAML value between the same quotes', () => {
     const text = type('---\ntitle: \'Bilan : |\'\n---\n', 'l\'année d\'essai')
     expect(text).toBe('---\ntitle: \'Bilan : l\'\'année d\'\'essai|\'\n---\n')
     expect(splitFrontmatter(text.replace('|', '')).data).toEqual({ title: 'Bilan : l\'année d\'essai' })
+  })
+
+  it.each([
+    ['once doubled by the author', 'l\'\'été', 'l\'été'],
+    ['twice when typed three times', 'l\'\'\'été', 'l\'\'été'],
+  ])('is an apostrophe %s', (_case, typed, title) => {
+    expect(splitFrontmatter(type('---\ntitle: \'|\'\n---\n', typed).replace('|', '')).data).toEqual({ title })
+  })
+
+  it('is a new apostrophe where the cursor comes back after a doubled one', () => {
+    let state = stateOn('---\ntitle: \'|\'\n---\n')
+    const typeApostrophe = () => state = state.update(quoteInYamlValue(state, state.selection.main.head, state.selection.main.head, '\'')!).state
+    typeApostrophe()
+    const { head } = state.selection.main
+    state = state.update({ selection: { anchor: 0 } }).state
+    state = state.update({ selection: { anchor: head } }).state
+    typeApostrophe()
+    expect(shown(state)).toBe('---\ntitle: \'\'\'\'\'|\'\n---\n')
   })
 
   it.each(['Choix ("oui")', 'Modèle d\'"avance"', 'Écran 27" plat'])('keeps %s readable between double quotes', (title) => {
