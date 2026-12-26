@@ -60,6 +60,9 @@
       "spaces": "Your spaces",
       "switchSpace": "Switch space, {space}"
     },
+    "refreshError": {
+      "title": "The list could not be refreshed"
+    },
     "loadError": {
       "title": "Loading failed",
       "description": "This data could not be read. Try again in a moment."

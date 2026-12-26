@@ -60,6 +60,9 @@
       "spaces": "Vos espaces",
       "switchSpace": "Changer d'espace, {space}"
     },
+    "refreshError": {
+      "title": "La liste n'a pas pu être actualisée"
+    },
     "loadError": {
       "title": "Le chargement a échoué",
       "description": "Ces données n'ont pas pu être lues. Réessayez dans un instant."

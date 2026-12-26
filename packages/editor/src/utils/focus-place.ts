@@ -1,4 +1,5 @@
-const FOCUSABLE = 'a[href], button:enabled'
+/** A page without a control in its content gives its title a `tabindex`. */
+const FOCUSABLE = 'a[href], button:enabled, h1[tabindex="-1"]'
 /** The content of a page, of a window or of a layer over the page: the focus stays inside. */
 const BOUNDARY = 'main, [role="dialog"], body, body > *'
 

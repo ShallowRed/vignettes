@@ -69,6 +69,7 @@ export function useTrash() {
     isEmpty,
     status: trashQ.status,
     error: trashQ.error,
+    loaded: computed(() => trashQ.data.value !== undefined),
     refresh: () => trashQ.refresh(),
     canView: privileged,
     busy,

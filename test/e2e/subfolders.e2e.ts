@@ -152,6 +152,25 @@ test('the page follows a renamed folder when the list of folders does not come b
   await expect(page).toHaveURL(new RegExp(`/projects/${folder.slug}-moved$`))
 })
 
+test('the list of a folder stays on the page when a later read of it fails, and the notice reads it again', async ({ page }) => {
+  await page.clock.install()
+  await gotoHydrated(page, '/projects/divers')
+  const decks = page.getByRole('main').locator('a[href^="/slides/"], a[href^="/p/"]')
+  await expect(decks).not.toHaveCount(0)
+  const shown = await decks.count()
+  const list = (url: URL) => url.pathname === '/api/presentations'
+  await page.route(list, route => route.fulfill({ status: 503, json: {} }))
+  await page.clock.runFor(30_000)
+  const notice = page.getByRole('alert').filter({ hasText: 'The list could not be refreshed' })
+  await expect(notice).toBeVisible()
+  await expect(decks).toHaveCount(shown)
+  await page.unroute(list)
+  await notice.getByRole('button', { name: 'Retry' }).click()
+  await expect(notice).toHaveCount(0)
+  await expect(decks).toHaveCount(shown)
+  await expect(page.getByRole('main').locator(':focus')).toHaveCount(1)
+})
+
 test('a subfolder that goes to the trash leaves open the window of its folder', async ({ page }) => {
   const mark = randomBytes(3).toString('hex')
   const folder = { slug: `e2e-kept-${mark}`, title: `Kept ${mark}` }

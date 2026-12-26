@@ -21,14 +21,14 @@ const { spaceLink } = useSpaceAddress()
       <NuxtLink
         v-bind="spaceLink('/')"
         :aria-label="t('common.header.backHome')"
-        class="grid place-items-center size-8 shrink-0 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+        class="grid place-items-center size-8 shrink-0 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors outline-primary/25 focus-visible:outline-3"
       >
         <VignettesMark class="w-5" />
       </NuxtLink>
     </UTooltip>
     <UBreadcrumb
       v-if="items?.length"
-      :items="space ? [{ slot: 'space' as const, ui: { item: 'max-w-64' } }, ...items.slice(1)] : items"
+      :items="space ? [{ slot: 'space' as const, ui: { item: 'lg:not-last:shrink' } }, ...items.slice(1)] : items"
       class="min-w-0"
       :ui="{ list: 'min-w-0', item: 'min-w-0 lg:not-last:shrink-0 max-lg:last:not-nth-3:shrink-0 max-lg:last:not-nth-3:max-w-[60%] max-lg:first:hidden max-lg:not-nth-last-[-n+3]:hidden', separator: 'max-lg:nth-2:hidden max-lg:not-nth-last-2:hidden', link: 'min-w-0', linkLabel: 'truncate' }"
     >

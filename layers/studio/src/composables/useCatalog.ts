@@ -69,6 +69,7 @@ export function useCatalog() {
     presentations,
     presentationsStatus: presentationsQ.status,
     presentationsError: presentationsQ.error,
+    presentationsLoaded: computed(() => presentationsQ.data.value !== undefined),
     projects,
     refreshPresentations: () => presentationsQ.refresh(),
     refreshProjects: () => projectsQ.refresh(),

@@ -237,6 +237,24 @@ test('an account of two spaces changes space from the header, and the studio lea
   await expect(page.getByRole('button', { name: /^Revoke / })).toHaveCount(0)
 })
 
+test('the header shows a long name of a space whole when it has the room, and its menu fits a phone', async ({ page }) => {
+  const name = 'Direction interministérielle de la transformation publique et de l’innovation'
+  await signInAsOwner(page, SPACES.studio)
+  await page.route(url => url.pathname.startsWith(`/${SPACES.second}/`) && !url.pathname.includes('/api/'), async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: (await response.text()).replaceAll('Équipe', name) })
+  })
+  await gotoHydrated(page, `${SPACE}/projects/divers`)
+  const space = page.getByRole('banner').getByRole('button', { name: `Switch space, ${name}` })
+  expect(await space.getByText(name).evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await gotoHydrated(page, `${SPACE}/`)
+  await space.click()
+  const { x, width } = (await page.getByRole('menu').boundingBox())!
+  expect(x + width).toBeLessThanOrEqual(390)
+})
+
 test('the error page of an address without a known space leads a member back to the last space', async ({ page }) => {
   homeOpened = true
   opened.push('nosuch')

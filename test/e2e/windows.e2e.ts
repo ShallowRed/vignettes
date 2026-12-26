@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { CLI_ACCOUNTS } from './fixtures/cli-cases.ts'
 import { createFolder } from './fixtures/folders.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
 import { SERVERS, signInAs, signInAsOwner } from './fixtures/servers.ts'
@@ -382,6 +383,27 @@ test('an item restored from the trash gives the focus to the one that takes its 
   await page.keyboard.press('Enter')
   await expect(first).toHaveCount(0)
   await expect(page.getByRole('main').getByRole('button', { name: 'Restore', exact: true }).and(page.locator(':focus'))).toHaveCount(1)
+})
+
+test('the last item restored from the trash gives the focus to the title of the page', async ({ page }) => {
+  const mark = randomBytes(3).toString('hex')
+  await signInAsOwner(page)
+  await gotoHydrated(page, '/')
+  const slug = `e2e-last-${mark}`
+  await createFolder(page, { slug, title: `Last ${mark}` })
+  expect(await page.evaluate(slug => fetch(`/api/admin/projects/${slug}`, { method: 'DELETE' }).then(response => response.ok), slug)).toBe(true)
+  // The trash of the server also holds the items of the other tests.
+  await page.route(url => url.pathname === '/api/admin/trash', async (route) => {
+    const response = await route.fetch()
+    const { projects } = await response.json() as { projects: { slug: string }[] }
+    await route.fulfill({ response, json: { projects: projects.filter(project => project.slug === slug), decks: [] } })
+  })
+  await page.getByRole('banner').getByRole('button', { name: CLI_ACCOUNTS.owner.login }).click()
+  await page.getByRole('menuitem', { name: 'Trash' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Restore', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('The trash is empty')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Trash', level: 1 })).toBeFocused()
 })
 
 test('the window of a permanent deletion closes when the list of the trash does not come back', async ({ page }) => {

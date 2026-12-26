@@ -276,7 +276,7 @@ const audience = computed(() => {
         v-model="tab"
         :items="tabs"
         variant="link"
-        :ui="{ root: 'gap-0', list: privileged ? 'sticky top-0 z-10 bg-default px-4 sm:px-6' : 'hidden', content: 'px-4 sm:px-6' }"
+        :ui="{ root: 'gap-0', list: privileged ? 'sticky top-0 z-10 bg-default px-4 sm:px-6' : 'hidden', trigger: 'max-sm:px-2', leadingIcon: 'max-sm:hidden', content: 'px-4 sm:px-6' }"
       >
         <!-- Each setting reads as a row: what it is on the left, its control on
              the right. -->

@@ -1,9 +1,13 @@
 <script setup lang="ts">
-withDefaults(defineProps<{
+import { focusPlace, placesOfFocus } from '@vignettes/editor/focus-place'
+
+const props = withDefaults(defineProps<{
   /** Matches Pinia Colada / useAsyncData: 'pending' until the first success. */
   status: 'pending' | 'error' | 'success' | 'idle'
   /** Passed to the error slot. */
   error?: { message?: string } | null
+  /** An earlier read gave data: they stay on the page, under the error, when a later one fails. */
+  loaded?: boolean
   /** Reads the data again; the default error slot shows its button when given. */
   retry?: () => unknown
   /** Ready-but-nothing-to-show: render the empty slot instead of the default. */
@@ -14,6 +18,7 @@ withDefaults(defineProps<{
   emptyDescription?: string
 }>(), {
   error: null,
+  loaded: false,
   retry: undefined,
   empty: false,
   emptyIcon: 'i-lucide-inbox',
@@ -23,12 +28,22 @@ withDefaults(defineProps<{
 
 // Declarative async-state boundary: one grammar for every data view. Render the
 // default slot when the data is ready; otherwise fall through pending → error →
-// empty. Each state has a sensible default and a named slot to override:
+// empty. With `loaded`, an error shows above the content.
+// Each state has a sensible default and a named slot to override:
 //   <AsyncSection :status :error :empty="items.length === 0">
 //     ...ready content...
 //     <template #empty> ...contextual empty... </template>
 //   </AsyncSection>
 const { t } = useI18n()
+
+// The button leaves the page with the notice when the data come back.
+async function readAgain() {
+  const places = placesOfFocus()
+  await props.retry?.()
+  await nextTick()
+  if (document.activeElement === document.body)
+    focusPlace(places)
+}
 </script>
 
 <template>
@@ -45,39 +60,43 @@ const { t } = useI18n()
     </div>
   </slot>
 
-  <slot
-    v-else-if="status === 'error'"
-    name="error"
-    :error="error"
-  >
-    <ActionNotice
-      tone="critical"
-      :title="t('common.loadError.title')"
-      :description="t('common.loadError.description')"
+  <template v-else>
+    <slot
+      v-if="status === 'error'"
+      name="error"
+      :error="error"
     >
-      <UButton
-        v-if="retry"
-        :label="t('common.actions.retry')"
-        icon="i-lucide-rotate-ccw"
-        color="neutral"
-        variant="subtle"
-        @click="() => { retry?.() }"
-      />
-    </ActionNotice>
-  </slot>
+      <ActionNotice
+        :tone="loaded ? 'warn' : 'critical'"
+        :title="loaded ? t('common.refreshError.title') : t('common.loadError.title')"
+        :description="loaded ? undefined : t('common.loadError.description')"
+      >
+        <UButton
+          v-if="retry"
+          :label="t('common.actions.retry')"
+          icon="i-lucide-rotate-ccw"
+          color="neutral"
+          variant="subtle"
+          @click="readAgain"
+        />
+      </ActionNotice>
+    </slot>
 
-  <slot
-    v-else-if="empty"
-    name="empty"
-  >
-    <UEmpty
-      :icon="emptyIcon"
-      :title="emptyTitle ?? t('common.empty.title')"
-      :description="emptyDescription"
-      variant="naked"
-      size="lg"
-    />
-  </slot>
+    <template v-if="status !== 'error' || loaded">
+      <slot
+        v-if="empty"
+        name="empty"
+      >
+        <UEmpty
+          :icon="emptyIcon"
+          :title="emptyTitle ?? t('common.empty.title')"
+          :description="emptyDescription"
+          variant="naked"
+          size="lg"
+        />
+      </slot>
 
-  <slot v-else />
+      <slot v-else />
+    </template>
+  </template>
 </template>
