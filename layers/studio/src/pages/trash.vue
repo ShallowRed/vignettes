@@ -13,7 +13,7 @@ const { t } = useI18n()
 const { owner: isOwner } = useAppSession()
 
 // Query + restore/purge mutations (cross-invalidate the catalog on restore).
-const { projects, decks, isEmpty, status, error, refresh, canView, busy, restore, purge } = useTrash()
+const { projects, decks, isEmpty, status, error, loaded, refresh, canView, busy, restore, purge } = useTrash()
 useFocusAfterWait(() => busy.value)
 
 const breadcrumb = computed(() => [
@@ -59,7 +59,11 @@ async function confirmPurge() {
   >
     <div class="flex flex-col gap-6">
       <div class="flex items-center gap-3">
-        <h1 class="text-xl font-semibold text-highlighted">
+        <!-- Takes the focus when the last item leaves the trash. -->
+        <h1
+          tabindex="-1"
+          class="text-xl font-semibold text-highlighted outline-none"
+        >
           {{ t('admin.trash.title') }}
         </h1>
       </div>
@@ -76,6 +80,7 @@ async function confirmPurge() {
         v-else
         :status="status"
         :error="error"
+        :loaded="loaded"
         :retry="refresh"
         :empty="isEmpty"
       >

@@ -9,7 +9,7 @@ defineProps<{ breadcrumb?: BreadcrumbItem[] }>()
 <template>
   <UHeader
     :toggle="false"
-    :ui="{ left: 'min-w-0' }"
+    :ui="{ left: 'min-w-0', right: 'lg:flex-none' }"
   >
     <template #left>
       <AppTitle :items="breadcrumb" />

@@ -21,6 +21,7 @@ const {
   presentations,
   presentationsStatus: status,
   presentationsError: error,
+  presentationsLoaded: loaded,
   projects,
   refreshAll,
 } = useCatalog()
@@ -74,6 +75,7 @@ const { projectTarget, projectDeckCount, projectSubfolderCount, editProjectOpen,
     <AsyncSection
       :status="status"
       :error="error"
+      :loaded="loaded"
       :retry="refreshAll"
       :empty="presentations.length === 0"
     >

@@ -35,6 +35,7 @@ const {
   presentations,
   presentationsStatus: status,
   presentationsError: error,
+  presentationsLoaded: loaded,
   projects,
   refreshAll,
 } = useCatalog()
@@ -188,6 +189,7 @@ const { target, metaOpen, metaFocus, deleteOpen, duplicateOpen, duplicateMode, o
       <AsyncSection
         :status="status"
         :error="error"
+        :loaded="loaded"
         :retry="refreshAll"
         :empty="decks.length === 0 && subfolders.length === 0"
       >

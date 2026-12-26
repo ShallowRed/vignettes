@@ -562,6 +562,23 @@ test('the settings panel of a deck sends the settings that changed alone', async
   expect((await request).postDataJSON()).toEqual({ family: `Conf ${mark}` })
 })
 
+test('on a narrow phone, the tabs of the settings of a deck show their whole names in French', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await signInAsOwner(page)
+  await page.context().addCookies([{ name: 'vignettes_locale', value: 'fr', url: `http://${SERVERS.first.host}` }])
+  await gotoHydrated(page, '/projects/divers')
+  await page.getByRole('button', { name: /^Actions / }).first().click()
+  await page.getByRole('menuitem', { name: 'Réglages…' }).click()
+  const labels = page.getByRole('tab').locator('[data-slot="label"]')
+  await expect(labels).toHaveText(['Partage', 'Emplacement', 'Variantes'])
+  // `scrollWidth` rounds: the width of the text itself is compared to the one of its box.
+  expect(await labels.evaluateAll(elements => elements.filter((element) => {
+    const text = document.createRange()
+    text.selectNodeContents(element)
+    return text.getBoundingClientRect().width > element.getBoundingClientRect().width
+  }).length)).toBe(0)
+})
+
 test('a frozen deck is closed from its settings, which lock its stable address', async ({ page, request }) => {
   const slug = `e2e-frozen-${randomBytes(3).toString('hex')}`
   const deck = { slug, title: `Frozen ${slug}` }

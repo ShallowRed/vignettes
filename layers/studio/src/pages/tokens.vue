@@ -118,6 +118,7 @@ useFocusAfterWait(() => removing.value)
         v-else
         :status="tokensQ.status.value"
         :error="tokensQ.error.value"
+        :loaded="tokensQ.data.value !== undefined"
         :retry="() => tokensQ.refresh()"
         :empty="tokens.length === 0"
       >

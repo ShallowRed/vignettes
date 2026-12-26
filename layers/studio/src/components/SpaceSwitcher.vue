@@ -32,7 +32,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
     v-if="switches"
     :items="items"
     :content="{ align: 'start' }"
-    :ui="{ content: 'min-w-56', label: 'text-muted font-normal' }"
+    :ui="{ content: 'min-w-56 max-w-(--reka-dropdown-menu-content-available-width)', itemLabel: 'whitespace-normal', label: 'text-muted font-normal' }"
   >
     <UButton
       :label="space?.name"
@@ -47,12 +47,14 @@ const items = computed<DropdownMenuItem[][]>(() => [
   </UDropdownMenu>
   <span
     v-else-if="home"
+    :title="space?.name"
     class="text-highlighted font-bold truncate"
   >{{ space?.name }}</span>
   <NuxtLink
     v-else
     v-bind="spaceLink('/')"
-    class="hover:text-default transition-colors truncate"
+    :title="space?.name"
+    class="rounded-md hover:text-default transition-colors truncate outline-primary/25 focus-visible:outline-3"
   >
     {{ space?.name }}
   </NuxtLink>
