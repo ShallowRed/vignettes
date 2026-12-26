@@ -15,7 +15,8 @@ import { isSpaceName } from '../layers/studio/shared/origins/space-address.ts'
 import { scriptDatabaseConfig } from './lib/database.ts'
 import { refusedSpaceName } from './lib/space-name.ts'
 
-const { positionals: [from, to], values: { title } } = parseArgs({ allowPositionals: true, options: { title: { type: 'string' } } })
+const { positionals: [from, to], values } = parseArgs({ allowPositionals: true, options: { title: { type: 'string' } } })
+const title = values.title?.trim()
 if (!from || !to || title === '') {
   console.error('Usage : node scripts/space-rename.ts <nom> <nouveau nom> [--title="<titre>"]')
   process.exit(2)

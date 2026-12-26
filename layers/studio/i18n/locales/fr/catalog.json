@@ -44,7 +44,7 @@
         "menu": "Archiver…",
         "title": "Archiver la présentation ?",
         "noticeTitle": "Retirée du catalogue public",
-        "noticeDescription": "La présentation est gelée et quitte le catalogue public. L'adresse {address} affiche toujours sa version figée.",
+        "noticeDescription": "La présentation est gelée et retirée du catalogue public. L'adresse {address} affiche toujours sa version figée.",
         "confirm": "Archiver",
         "done": "Présentation archivée"
       },
@@ -197,7 +197,7 @@
     },
     "projectDelete": {
       "title": "Mettre le dossier à la corbeille ?",
-      "noticeTitle": "Le dossier et son contenu partent à la corbeille",
+      "noticeTitle": "Réversible",
       "noticeWithDecks": "Ce dossier et ses {n} présentation seront mis à la corbeille. Vous pourrez tout restaurer d'un coup. | Ce dossier et sa présentation seront mis à la corbeille. Vous pourrez tout restaurer d'un coup. | Ce dossier et ses {n} présentations seront mis à la corbeille. Vous pourrez tout restaurer d'un coup.",
       "noticeWithSubfolders": "Ce dossier et {subfolders} seront mis à la corbeille. Vous pourrez tout restaurer d'un coup. | Ce dossier, {subfolders} et une présentation seront mis à la corbeille. Vous pourrez tout restaurer d'un coup. | Ce dossier, {subfolders} et {n} présentations seront mis à la corbeille. Vous pourrez tout restaurer d'un coup.",
       "subfolders": "son sous-dossier | son sous-dossier | ses {n} sous-dossiers",

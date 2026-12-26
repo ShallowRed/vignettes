@@ -19,7 +19,7 @@
       "removeFailed": "The removal failed",
       "removeConfirmTitle": "Remove this account?",
       "removeConfirmNotice": "The account and all the grants it holds will be removed.",
-      "removeConfirmDescription": "Their presentations stay in place. A new sign-in with the same identity starts with no access.",
+      "removeConfirmDescription": "Their presentations stay in place. If this person signs in again, they will have no access.",
       "removeConfirmAction": "Remove the account",
       "activeTokens": "{n} active tokens | {n} active token | {n} active tokens",
       "revokeTokens": "Revoke the tokens of {login}",

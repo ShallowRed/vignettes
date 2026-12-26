@@ -2,7 +2,7 @@ import type { RequestSide } from '#shared/origins'
 import type { H3Event } from 'h3'
 import { loginHref, safeRedirectPath } from '#shared/access'
 import { isDeckPage } from '#shared/origins'
-import { spaceOfHost, splitSpacePath } from '#shared/origins/space-address'
+import { isSpaceName, spaceOfHost, splitSpacePath } from '#shared/origins/space-address'
 import { serverConfig } from './config'
 
 // The one reader of the host a request reaches: the `Host` header, which the
@@ -52,9 +52,13 @@ function subdomainOfDecks(origin: string): string | null {
   return spaceOfHost(host, new URL(decks).host)
 }
 
-/** The name a request gives to a space in its host, on a deck origin. */
+/**
+ * The name a request gives to a space in its host, on a deck origin. A subdomain
+ * that no space can take, such as `www`, names none, as in a path of the studio.
+ */
 export function deckSpaceName(event: H3Event): string | undefined {
-  return serverConfig().spaceAddresses ? subdomainOfDecks(requestOrigin(event)) ?? undefined : undefined
+  const name = serverConfig().spaceAddresses ? subdomainOfDecks(requestOrigin(event)) : null
+  return name !== null && isSpaceName(name) ? name : undefined
 }
 
 /** The side of the origin a request reaches. */

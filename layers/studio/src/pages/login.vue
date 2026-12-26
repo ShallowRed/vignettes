@@ -49,8 +49,8 @@ const { data: closed } = await useAsyncData('login-deck-closed', async () => {
 useHead({ title: () => closed.value ? t('auth.deckError.notFoundTitle') : t('auth.login.pageTitle') })
 
 // With the space addresses, the studio leads a visitor here from its own
-// address: the page says how a space opens to a person who is in none, and links
-// to the site that presents Vignettes, which holds the documentation of
+// address: the page tells a person who is in no space how to join or create one,
+// and links to the site that presents Vignettes, which holds the documentation of
 // `NUXT_PUBLIC_HELP_URL`. The way back is the catalog of the space the visitor
 // comes from.
 const { helpUrl, privacyContact } = useRuntimeConfig().public
@@ -131,8 +131,8 @@ const devRoles = computed(() => [
         </template>
 
         <template v-else>
-          <p class="text-muted mb-4">
-            {{ t('auth.login.tagline') }}
+          <p class="text-muted mb-4 max-w-full wrap-anywhere">
+            {{ user?.login ? t('auth.login.signedIn', { login: user.login }) : t('auth.login.tagline') }}
           </p>
 
           <UAlert
@@ -228,6 +228,15 @@ const devRoles = computed(() => [
             <ContactLink />
           </template>
         </i18n-t>
+        <UButton
+          v-if="withoutSpace && loggedIn"
+          to="/"
+          icon="i-lucide-id-card"
+          :label="t('auth.login.identifier')"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+        />
         <UButton
           v-if="catalogLink"
           v-bind="catalogLink"

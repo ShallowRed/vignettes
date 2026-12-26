@@ -41,6 +41,7 @@ const spaces = () => onDatabase(async ({ instance }) => (await instance.spaces.l
 describe('the refusals before the database opens', () => {
   it.each([
     ['no title', ['equipe', OWNER], {}, 'Usage'],
+    ['a title of spaces', ['equipe', '--title=  ', OWNER], {}, 'Usage'],
     ['no owner', ['equipe', '--title=Équipe'], {}, 'Usage'],
     ['a malformed name', ['Équipe', '--title=Équipe', OWNER], {}, 'minuscules'],
     ['the name of the studio', ['studio-equipe', '--title=Équipe', OWNER], {}, 'le studio porte ce nom'],
@@ -54,6 +55,7 @@ describe('the refusals before the database opens', () => {
   it.each([
     ['one name', ['default'], {}, 'Usage'],
     ['an empty title', ['default', 'atelier', '--title='], {}, 'Usage'],
+    ['a title of spaces', ['default', 'atelier', '--title=  '], {}, 'Usage'],
     ['a reserved name', ['default', 'login'], {}, 'réservé'],
     ['the name of the studio', ['default', 'studio-equipe'], {}, 'le studio porte ce nom'],
     ['the address of the studio missing', ['default', 'studio-equipe'], { NUXT_STUDIO_URL: '' }, 'NUXT_STUDIO_URL manque'],
@@ -79,7 +81,7 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
 
   it('create a space with its owner, and give no name a space has or had to another', async () => {
     await ownFirstSpace()
-    expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 0, stdout: expect.stringContaining('créé sous le nom equipe') })
+    expect(run('space-create', ['equipe', '--title= Équipe ', OWNER])).toMatchObject({ status: 0, stdout: expect.stringContaining('« Équipe » créé sous le nom equipe') })
     expect(run('space-rename', ['equipe', 'design'])).toMatchObject({ status: 0, stdout: expect.stringContaining('equipe devient design') })
     for (const name of ['equipe', 'design'])
       expect(run('space-create', [name, '--title=Autre', OWNER]), name).toMatchObject({ status: 1, stderr: expect.stringContaining(`Un espace porte ou a porté le nom ${name}.`) })

@@ -19,7 +19,7 @@
       "removeFailed": "Échec du retrait",
       "removeConfirmTitle": "Retirer ce compte ?",
       "removeConfirmNotice": "Le compte et tous ses accès partagés seront retirés.",
-      "removeConfirmDescription": "Ses présentations restent en place. Une nouvelle connexion avec la même identité repart sans accès.",
+      "removeConfirmDescription": "Ses présentations restent en place. Si cette personne se reconnecte, elle n'aura aucun accès.",
       "removeConfirmAction": "Retirer le compte",
       "activeTokens": "{n} jeton actif | {n} jeton actif | {n} jetons actifs",
       "revokeTokens": "Révoquer les jetons de {login}",
