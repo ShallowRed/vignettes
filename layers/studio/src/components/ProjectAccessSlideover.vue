@@ -28,14 +28,6 @@ const { grants, grantRoleItemsOf, changeGrantRole, removeGrant, busy } = sharing
   >
     <template #body>
       <div class="flex flex-col gap-4">
-        <p class="text-xs text-muted flex items-center gap-1.5">
-          <UIcon
-            name="i-lucide-key-round"
-            class="size-3.5 shrink-0"
-          />
-          {{ t('deck.projectAccess.masterKeyHint') }}
-        </p>
-
         <GrantList
           v-if="grants.length > 0"
           :grants="grants"

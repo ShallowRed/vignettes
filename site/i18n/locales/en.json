@@ -6,11 +6,12 @@
     "privacy": "Privacy",
     "sandbox": {
       "title": "Playground",
-      "description": "Write a presentation without an account, and see each slide as you type.",
+      "description": "A presentation editor without an account: each slide shows as you type.",
       "home": "Vignettes home page",
       "kept": "This presentation is saved in this browser.",
       "menu": "Menu",
       "present": "Present",
+      "presentTip": "Open the presentation where the cursor is",
       "presentBlocked": "This browser blocks the data of this site: the presentation page cannot read your text.",
       "open": "Open a file",
       "download": "Download",
@@ -29,7 +30,7 @@
         "check": "Before you go on, check that your browser saved “{name}”.",
         "openConfirm": "Open the file",
         "opened": "“{name}” is open.",
-        "restarted": "The example is back.",
+        "restarted": "The example has been brought back.",
         "cancel": "Cancel"
       },
       "image": {

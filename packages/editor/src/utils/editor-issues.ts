@@ -2,9 +2,10 @@ import type { AttributeMention, ComponentAttributeIssue, ComponentMention, DeckP
 import type { Translate } from '../config/editor-reference'
 import type { LineProblem, ProblemFix, Severity } from './editor-problems'
 import type { RenderFailureMention } from './render-failures'
-import { DECK_FILE_CHECKS, deckComponentNamed, inLanguage, layoutValueProposal, LEGACY_FORMS, legacyMentions, PARAGRAPH_BRACKET_LIMIT, splitFrontmatter, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
+import { DECK_FILE_CHECKS, deckComponentNamed, layoutValueProposal, LEGACY_FORMS, legacyMentions, PARAGRAPH_BRACKET_LIMIT, splitFrontmatter, TABLE_CELL_LIMIT } from '@vignettes/core/deck'
 import { DOCS_SECTIONS } from '../config/editor-reference'
 import { refusedValueMessage } from './editor-frontmatter'
+import { interfaceText } from './interface-text'
 
 /**
  * The problems the editor lists under the preview, from what the parse of the
@@ -185,7 +186,7 @@ function deckIssue(problem: ListedDeckProblem, t: Translate, lang: string, docsU
         ...place,
         short: t('editor.diagnostics.legacyShort', { line: problem.line, name: form.written }),
         message: t('editor.diagnostics.legacyUntil', {
-          description: inLanguage(form.description, lang),
+          description: interfaceText(form.description, lang),
           // Read as a local day, so that the date stays the same day west of UTC.
           date: new Date(`${form.readUntil}T00:00`).toLocaleDateString(lang, { dateStyle: 'long' }),
         }),
@@ -193,7 +194,7 @@ function deckIssue(problem: ListedDeckProblem, t: Translate, lang: string, docsU
       }
     }
     case 'extension': {
-      const message = inLanguage(problem.message, lang)
+      const message = interfaceText(problem.message, lang)
       return { ...place, short: message, message }
     }
   }

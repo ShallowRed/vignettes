@@ -7,7 +7,7 @@
       "create": "Create a token",
       "restrictedDescription": "Sign in to manage your access tokens.",
       "emptyTitle": "No token",
-      "emptyDescription": "Create a token to publish from the command line or a script.",
+      "emptyDescription": "With a token, you can publish from the command line or a script.",
       "scope": {
         "read": "Read",
         "write": "Read and publish",

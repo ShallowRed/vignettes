@@ -32,7 +32,7 @@
       "branch": "Branche {branch}",
       "empty": "Cette branche n'a pas de recette.",
       "invalid": "Ce fichier de recette ne peut pas être lu.",
-      "missing": "Présentations d'essai absentes : {slugs}.",
+      "missing": "Présentations d'essai absentes\u00a0: {slugs}.",
       "recreate": "Recréer les présentations d'essai",
       "recreateDone": "Présentations d'essai recréées",
       "recreateSummary": "{decks} présentations publiées",
@@ -43,10 +43,10 @@
       "captureMissing": "Capture absente",
       "captureStale": "Capture périmée",
       "steps": "Gestes avant la capture",
-      "clickStep": "Clic sur « {target} »",
+      "clickStep": "Clic sur «\u00a0{target}\u00a0»",
       "pressStep": "Touche {key}",
       "pressRepeatStep": "Touche {key}, {count} fois",
-      "typeStep": "Saisie de « {text} »"
+      "typeStep": "Saisie de «\u00a0{text}\u00a0»"
     },
     "personas": {
       "anonymous": {
@@ -105,7 +105,7 @@
       },
       "viewer": {
         "catalog": "Le catalogue liste les mêmes présentations que pour le visiteur.",
-        "private": "L'écran dit « Présentation introuvable », comme pour un lien mort.",
+        "private": "L'écran dit «\u00a0Présentation introuvable\u00a0», comme pour un lien mort.",
         "sharedFolder": "Le dossier est vide."
       },
       "collab": {
@@ -115,17 +115,17 @@
         "unpublished": "Après une modification, le bouton Publier de l'aperçu porte une pastille et la carte indique Modifications non publiées. Publier retire les deux.",
         "password": "La présentation s'ouvre sans mot de passe.",
         "readOnly": "Lecture seule s'ouvre et sa carte n'a pas de crayon.",
-        "share": "Le menu de la carte Publique propose « Partager… ». Le panneau liste les accès de la présentation, et le collaborateur y ajoute un compte par son nom d'utilisateur GitHub ou son adresse Google.",
-        "private": "L'écran dit « Présentation introuvable », comme pour un lien mort. Aucune carte ne propose « Réglages… »."
+        "share": "Le menu de la carte Publique propose «\u00a0Partager…\u00a0». Le panneau liste les accès de la présentation, et le collaborateur y ajoute un compte par son nom d'utilisateur GitHub ou son adresse Google.",
+        "private": "L'écran dit «\u00a0Présentation introuvable\u00a0», comme pour un lien mort. Aucune carte ne propose «\u00a0Réglages…\u00a0»."
       },
       "expired": {
         "catalog": "Publique et English deck sont les seules présentations listées.",
-        "editorDenied": "L'écran dit « Présentation introuvable », comme pour un lien mort."
+        "editorDenied": "L'écran dit «\u00a0Présentation introuvable\u00a0», comme pour un lien mort."
       },
       "editor": {
-        "catalog": "Tout le jeu de données est listé, Brouillon compris, avec le crayon et « Réglages… ».",
+        "catalog": "Tout le jeu de données est listé, Brouillon compris, avec le crayon et «\u00a0Réglages…\u00a0».",
         "trash": "La corbeille contient la présentation Corbeille, qui peut être restaurée.",
-        "accountsDenied": "La page est refusée. Le menu d'une présentation propose « Partager… »."
+        "accountsDenied": "La page est refusée. Le menu d'une présentation propose «\u00a0Partager…\u00a0»."
       },
       "owner": {
         "accounts": "La liste contient les cinq personas et l'invité {handle}.",

@@ -369,14 +369,40 @@ test('in solo, a text typed while the server publishes stays to publish', async 
   await expect(publish).toBeEnabled()
 })
 
-test('a private presentation whose draft changed names the version it presents, and says who can open its link', async ({ page, context }) => {
+test('until the shared draft arrives, the editor compares the draft it loaded with the version of the visitors', async ({ page }) => {
+  const slug = await openNewDeck(page)
+  const publish = page.getByRole('button', { name: 'Publish', exact: true })
+  await publish.click()
+  await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
+
+  // The connection of the shared draft opens, and never brings its text.
+  let connections = 0
+  await page.routeWebSocket(/collab/, () => {
+    connections++
+  })
+  await page.goto(`${STUDIO}/edit/${slug}`)
+  await expect.poll(() => connections).toBeGreaterThan(0)
+  await expect(publish.getByRole('tooltip')).toHaveText(/^Visitors see this draft, published as version 1 on/)
+
+  await gotoEditor(page, `/edit/${slug}?solo`)
+  await page.locator('.cm-line', { hasText: '# Solo' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' typed')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Draft saved', { exact: true }).first()).toBeVisible()
+  await page.goto(`${STUDIO}/edit/${slug}`)
+  await expect(publish).toHaveAttribute('aria-disabled', 'true')
+  await expect(publish.getByRole('tooltip')).toHaveText(/^Visitors see version 1, published on/)
+})
+
+test('a private presentation whose draft changed says who can open its link', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const slug = await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\n::Fragments\n- One\n- Two\n::\n')
   const share = page.getByRole('banner').getByRole('button', { name: 'Share', exact: true })
   const copyLink = page.getByRole('button', { name: 'Copy the link' })
   await share.click()
   await copyLink.click()
-  await expect(page.getByText('Presentation never published: this link opens it once it is published. Private presentation: only the people who have access can open it with this link.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Presentation never published: the link will work once you publish it. Private presentation: only the people who have access will be able to open it with this link.', { exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(copyLink).toHaveCount(0)
 
@@ -385,7 +411,7 @@ test('a private presentation whose draft changed names the version it presents, 
   await page.locator('.cm-line', { hasText: '# Solo' }).click()
   await page.keyboard.press('End')
   await page.keyboard.type(' typed')
-  await expect(page.getByRole('link', { name: 'Present the live version' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Publish', exact: true })).not.toHaveAttribute('aria-disabled')
 
   // The bar stays inside its pane, with the button of the steps of the slide too.
   const bar = page.getByRole('toolbar', { name: 'Preview controls' })
@@ -393,14 +419,14 @@ test('a private presentation whose draft changed names the version it presents, 
   for (const width of [1440, 1240, 1010]) {
     await page.setViewportSize({ width, height: 800 })
     await expect.poll(() => bar.evaluate(element => window.innerWidth - element.getBoundingClientRect().right)).toBeGreaterThan(0)
-    await expect(bar.getByText('Present the live version', { exact: true })).toBeVisible()
+    await expect(bar.getByText('Present', { exact: true })).toBeVisible()
   }
 
   await page.setViewportSize({ width: 390, height: 664 })
   await share.click()
   await expect(page.locator(':focus').getByRole('textbox', { name: 'Link' })).toBeInViewport({ ratio: 1 })
   await copyLink.click()
-  await expect(page.getByText('Private presentation: only the people who have access can open it with this link.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Private presentation: only the people who have access will be able to open it with this link.', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${DECKS}/slides/${slug}`)
 })
 

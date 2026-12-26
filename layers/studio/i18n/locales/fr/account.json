@@ -7,7 +7,7 @@
       "create": "Créer un jeton",
       "restrictedDescription": "Connectez-vous pour gérer vos jetons d'accès.",
       "emptyTitle": "Aucun jeton",
-      "emptyDescription": "Créez un jeton pour publier depuis la ligne de commande ou un script.",
+      "emptyDescription": "Avec un jeton, vous pouvez publier depuis la ligne de commande ou un script.",
       "scope": {
         "read": "Lecture",
         "write": "Lecture et publication",
@@ -27,7 +27,7 @@
       "revoke": "Révoquer",
       "revokeOf": "Révoquer {name}",
       "removeOf": "Retirer {name} de la liste",
-      "revokeConfirmTitle": "Révoquer ce jeton ?",
+      "revokeConfirmTitle": "Révoquer ce jeton\u00a0?",
       "revokeConfirmNotice": "Les commandes et les scripts qui utilisent ce jeton seront refusés.",
       "revokeConfirmAction": "Révoquer le jeton",
       "revoked": "Jeton révoqué",
@@ -45,12 +45,12 @@
       },
       "created": {
         "title": "Jeton créé",
-        "notice": "Copiez ce jeton maintenant : le studio l'affiche une seule fois.",
+        "notice": "Copiez ce jeton maintenant\u00a0: le studio l'affiche une seule fois.",
         "secret": "Jeton",
         "copy": "Copier le jeton",
         "copied": "Jeton copié",
-        "copyFailed": "Le navigateur a refusé la copie. Le jeton est sélectionné : copiez-le au clavier.",
-        "usage": "Un script l'envoie dans l'en-tête de ses requêtes :",
+        "copyFailed": "Le navigateur a refusé la copie. Le jeton est sélectionné\u00a0: copiez-le au clavier.",
+        "usage": "Un script l'envoie dans l'en-tête de ses requêtes\u00a0:",
         "done": "Terminé"
       }
     },
@@ -60,8 +60,8 @@
       "description": "Un espace réunit les présentations d'une équipe. Pour entrer dans celui de la vôtre, donnez cet identifiant à l'un de ses propriétaires, qui vous invitera.",
       "copy": "Copier l'identifiant",
       "copied": "Identifiant copié",
-      "copyFailed": "Le navigateur a refusé la copie. L'identifiant est sélectionné : copiez-le au clavier.",
-      "contact": "Votre équipe n'a pas d'espace ? Écrivez à {contact}."
+      "copyFailed": "Le navigateur a refusé la copie. L'identifiant est sélectionné\u00a0: copiez-le au clavier.",
+      "contact": "Votre équipe n'a pas d'espace\u00a0? Écrivez à {contact}."
     }
   }
 }

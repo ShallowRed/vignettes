@@ -6,7 +6,7 @@
       "title": "Mesure d'audience",
       "purpose": "Nous mesurons la fréquentation du service et l'usage de ses fonctionnalités avec Umami, un outil libre hébergé par l'exploitant du service, afin de l'améliorer. Aucune donnée n'est transmise à un tiers.",
       "collected": "Umami enregistre les pages consultées et certaines actions, comme la création, la publication ou l'export d'une présentation. Il enregistre aussi le site d'où vous venez, votre navigateur, votre système, votre langue, votre pays et la taille de votre écran.",
-      "anonymous": "Ces statistiques sont anonymes : elles ne contiennent ni votre compte, ni le nom ou le contenu de vos présentations. Pour une présentation publique, Umami enregistre aussi son adresse et son titre.",
+      "anonymous": "Ces statistiques sont anonymes\u00a0: elles ne contiennent ni votre compte, ni le nom ou le contenu de vos présentations. Pour une présentation publique, Umami enregistre aussi son adresse et son titre.",
       "limits": "Umami ne dépose aucun cookie et ne vous suit pas d'un site à l'autre.",
       "retention": "Ces données sont conservées {n} mois."
     },
@@ -18,7 +18,7 @@
     },
     "cookies": {
       "title": "Cookies",
-      "list": "Ce service dépose uniquement les cookies nécessaires à son fonctionnement : votre session de connexion, la langue de l'interface, vos préférences d'affichage, la page à rouvrir après la connexion et l'accès aux présentations protégées par un mot de passe.",
+      "list": "Ce service dépose uniquement les cookies nécessaires à son fonctionnement\u00a0: votre session de connexion, la langue de l'interface, vos préférences d'affichage, la page à rouvrir après la connexion et l'accès aux présentations protégées par un mot de passe.",
       "lastSpace": "Un cookie de même nature retient le dernier espace que vous avez ouvert."
     },
     "rights": {

@@ -82,6 +82,18 @@ describe('the files that a host refuses', () => {
   })
 })
 
+describe('the French messages', () => {
+  const siteFile = join(import.meta.dirname, '../../site/i18n/locales/fr.json')
+  const files = [LOCALES_DIR, EDITOR_LOCALES_DIR].flatMap(dir => readdirSync(join(dir, 'fr')).map(file => join(dir, 'fr', file)))
+
+  // A colon right before a word is Markdown syntax, such as `:layout`, and the
+  // subject of an email keeps its plain spaces.
+  it.each([...files, siteFile])('keep the quotes and the double punctuation on the line of their word in %s', (file) => {
+    const lines = readFileSync(file, 'utf8').split('\n').filter(line => !line.includes('"contactSubject"'))
+    expect(lines.filter(line => /« | (?:[»;?!]|:(?![:\w{]))/.test(line))).toEqual([])
+  })
+})
+
 describe('the messages of the site', () => {
   const site = (locale: string) => keysOf(JSON.parse(readFileSync(join(import.meta.dirname, `../../site/i18n/locales/${locale}.json`), 'utf8'))).sort()
 

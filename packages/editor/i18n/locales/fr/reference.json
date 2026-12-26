@@ -17,7 +17,7 @@
         "shortcuts": "Raccourcis"
       },
       "search": "Rechercher un composant",
-      "noMatch": "Aucun composant ne correspond à « {query} ».",
+      "noMatch": "Aucun composant ne correspond à «\u00a0{query}\u00a0».",
       "layoutHeading": "Mise en page"
     },
     "structure": {
@@ -39,11 +39,11 @@
       },
       "cover": {
         "label": "Couverture",
-        "description": "Diapositive de garde : titre + sous-titre"
+        "description": "Diapositive de garde\u00a0: titre + sous-titre"
       },
       "section": {
         "label": "Section",
-        "description": "Intercalaire : surtitre + grand titre de partie"
+        "description": "Intercalaire\u00a0: surtitre + grand titre de partie"
       },
       "keyPoints": {
         "label": "Points clés",
@@ -74,32 +74,32 @@
       "root": {
         "title": "Titre de la présentation",
         "theme": "Thème visuel",
-        "lang": "Langue du document ; la typographie française s'applique en fr",
-        "project": "Dossier du catalogue, ou dossier/sous-dossier ; pour une présentation créée dans le studio, choisissez-le dans Réglages",
-        "status": "Visibilité ; pour une présentation créée dans le studio, réglez-la dans Réglages",
+        "lang": "Langue du document\u00a0; la typographie française s'applique en fr",
+        "project": "Dossier du catalogue, ou dossier/sous-dossier\u00a0; pour une présentation créée dans le studio, choisissez-le dans Réglages",
+        "status": "Visibilité\u00a0; pour une présentation créée dans le studio, réglez-la dans Réglages",
         "backgrounds": "Images de fond par rôle de diapositive",
-        "brand": "Bloc marque de l'État en haut des diapositives, pour les thèmes DSFR ; false retire celui du thème",
-        "code": "Couleurs et corps des blocs de code : un thème (nuit, sombre, clair) ou ses réglages",
-        "reveal": "Réglages d'affichage de Reveal.js, le moteur des présentations : format, numérotation, transitions…",
-        "syntax": "Lecture du texte : la règle de découpage en diapositives",
-        "accessPassword": "Mot de passe de la visibilité semi-private ; pour une présentation créée dans le studio, saisissez-le dans Réglages",
+        "brand": "Bloc marque de l'État en haut des diapositives, pour les thèmes DSFR\u00a0; false retire celui du thème",
+        "code": "Couleurs et corps des blocs de code\u00a0: un thème (nuit, sombre, clair) ou ses réglages",
+        "reveal": "Réglages d'affichage de Reveal.js, le moteur des présentations\u00a0: format, numérotation, transitions…",
+        "syntax": "Lecture du texte\u00a0: la règle de découpage en diapositives",
+        "accessPassword": "Mot de passe de la visibilité semi-private\u00a0; pour une présentation créée dans le studio, saisissez-le dans Réglages",
         "titleDefault": "l'identifiant"
       },
       "syntax": {
-        "split": "Ce qui ouvre une diapositive : separator (lignes --- et ----) ou heading (titres)"
+        "split": "Ce qui ouvre une diapositive\u00a0: separator (lignes --- et ----) ou heading (titres)"
       },
       "backgrounds": {
         "h1": "Fond de la diapositive de titre (#)",
-        "h2": "Fond des sections : un titre ## seul ou suivi d'un paragraphe court",
+        "h2": "Fond des sections\u00a0: un titre ## seul ou suivi d'un paragraphe court",
         "h3": "Fond des diapositives de contenu",
         "default": "Fond des autres diapositives"
       },
       "brand": {
-        "ministry": "Intitulé officiel, une ligne par élément de liste ; République française par défaut",
+        "ministry": "Intitulé officiel, une ligne par élément de liste\u00a0; République française par défaut",
         "operator": "Adresse du logo de l'opérateur, affiché à côté du bloc marque",
         "operatorAlt": "Nom de l'opérateur, alternative textuelle de son logo",
-        "slides": "Diapositives qui l'affichent : cover (la diapositive de titre) ou all (toutes)",
-        "onDark": "Version sur un fond sombre : white (Marianne et texte en blanc) ou color (en couleur dans un cadre blanc)"
+        "slides": "Diapositives qui l'affichent\u00a0: cover (la diapositive de titre) ou all (toutes)",
+        "onDark": "Version sur un fond sombre\u00a0: white (Marianne et texte en blanc) ou color (en couleur dans un cadre blanc)"
       },
       "code": {
         "theme": "Thème de code de départ, que les autres réglages modifient",
@@ -123,15 +123,15 @@
         "width": "Largeur de référence d'une diapositive, en pixels",
         "height": "Hauteur de référence d'une diapositive, en pixels",
         "margin": "Marge autour de la diapositive, en fraction de sa taille",
-        "slideNumber": "Numéro de diapositive : c/t (courante/total), h.v, c, ou false",
+        "slideNumber": "Numéro de diapositive\u00a0: c/t (courante/total), h.v, c, ou false",
         "transition": "Transition entre diapositives",
         "controls": "Flèches de navigation à l'écran",
         "progress": "Barre de progression en bas",
         "fragments": "Affiche les fragments un par un",
         "fragmentInURL": "Inscrit le fragment courant dans l'adresse",
         "loop": "Revient à la première diapositive après la dernière",
-        "navigationMode": "Navigation au clavier : default, linear ou grid",
-        "autoSlide": "Avance automatique, en millisecondes (0 : désactivée)",
+        "navigationMode": "Navigation au clavier\u00a0: default, linear ou grid",
+        "autoSlide": "Avance automatique, en millisecondes (0\u00a0: désactivée)",
         "showNotes": "Affiche les notes de l'orateur à tous",
         "pdfMaxPagesPerSlide": "Pages maximum par diapositive à l'export PDF",
         "pdfSeparateFragments": "Une page par fragment à l'export PDF"
@@ -144,15 +144,15 @@
       "italic": "Italique",
       "undo": "Annuler",
       "openCompletion": "Ouvrir l'autocomplétion",
-      "indent": "Indenter (deux espaces) ; Maj+Tab désindente",
-      "moveLine": "Déplacer la ligne (Maj+Alt : la dupliquer)",
+      "indent": "Indenter (deux espaces)\u00a0; Maj+Tab désindente",
+      "moveLine": "Déplacer la ligne (Maj+Alt\u00a0: la dupliquer)",
       "deleteLine": "Supprimer la ligne",
       "comment": "Commenter",
       "selectNextOccurrence": "Sélectionner l'occurrence suivante",
       "selectAllOccurrences": "Sélectionner toutes les occurrences",
       "addCursor": "Ajouter un curseur (Alt+clic aussi)",
       "findReplace": "Rechercher et remplacer",
-      "blankLineBelow": "Ligne vide en dessous (Maj : au-dessus)",
+      "blankLineBelow": "Ligne vide en dessous (Maj\u00a0: au-dessus)",
       "lineWrap": "Retour à la ligne automatique",
       "formatJson": "Indenter le bloc JSON sous le curseur, ou tous les blocs JSON"
     },

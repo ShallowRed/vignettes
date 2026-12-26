@@ -167,7 +167,7 @@
       "blockInItemShort": "Line {line}: blank line to add",
       "tooManyBrackets": "The lines from this one to the next empty line hold more than {limit} closing brackets ]: the preview and the presentation cannot read them. Cut them with an empty line or remove brackets.",
       "tooManyBracketsShort": "Line {line}: too many closing brackets ]",
-      "tooManyTableCells": "The tables of the deck hold more than {limit} cells in all up to this one, headers included: past this limit, the server makes the other readers wait while it prepares the page. Remove rows or columns, or give the data in a file the deck links to.",
+      "tooManyTableCells": "With this table, the presentation holds more than {limit} cells, headers included: it would take too long to display. Remove rows or columns, or put the data in a file, with a link in the presentation.",
       "tooManyTableCellsShort": "Line {line}: too many table cells",
       "attributeUnknown": "Unknown attribute of {component}: “{name}”. Hover the name of the component to see its attributes.",
       "attributeUnknownShort": "Line {line}: unknown attribute “{name}”",

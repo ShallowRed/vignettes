@@ -98,7 +98,7 @@ function submit() {
           v-model:slug="slug"
           v-model:icon="state.icon"
           v-model:color="state.color"
-          :address-help="t('catalog.projectCreate.addressHelp', { slug: path })"
+          :address-help="`/projects/${path}`"
           :regenerate-label="t('catalog.projectCreate.fillFromName')"
           :slug-valid="slugValid"
           :name-placeholder="labels.name"

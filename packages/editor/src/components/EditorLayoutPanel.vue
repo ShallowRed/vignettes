@@ -9,6 +9,7 @@ import { DEFAULT_SIDE_MEDIA_SIZE, DEFAULT_TEXT_STEP, HEADING_MODES, inLanguage, 
 import { useCursorReading } from '../composables/useCursorReading'
 import { LAYOUT_PROBE } from '../composables/useLayoutProbe'
 import { blockedPlacements, heldByFloor, layoutCandidates, placementSketch, slideLayoutAt, slideLayoutChange, slideLayoutProposal, slidePlacementChange } from '../utils/editor-layout'
+import { interfaceText } from '../utils/interface-text'
 import { OVERFLOW_THRESHOLD } from '../utils/preview-overflow'
 import { btnHover, labelFromXl, menuWidth } from '../utils/toolbar-buttons'
 
@@ -280,7 +281,7 @@ const fields = computed((): Field[] => {
     { key: 'src', label: t('editor.layout.src'), icon: 'i-lucide-link', placeholder: '/images/…', value: reference.value ? '' : text('src'), write: written => set('src', written) },
     ...schemes.map(scheme => ({
       key: `scheme:${scheme.name}`,
-      label: inLanguage(scheme.label, locale.value),
+      label: interfaceText(scheme.label, locale.value),
       icon: scheme.icon,
       placeholder: inLanguage(scheme.placeholder, locale.value),
       value: reference.value?.scheme === scheme.name ? reference.value.id : '',

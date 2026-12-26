@@ -157,10 +157,9 @@ const slugError = computed(() => {
   return state.slug && state.slug === takenSlug.value ? t('catalog.form.addressTaken', { slug: state.slug }) : undefined
 })
 
-const addressHelp = computed(() => t(
-  startArchive.value && state.slug === startArchive.value.slug ? 'catalog.form.archiveAddressHelp' : 'catalog.form.deckAddressHelp',
-  { slug: state.slug || '…' },
-))
+const addressHelp = computed(() => startArchive.value && state.slug === startArchive.value.slug
+  ? t('catalog.form.archiveAddressHelp', { slug: state.slug })
+  : `/slides/${state.slug || '…'}`)
 
 const projectItems = computed(() => [
   { label: t('catalog.project.none'), value: NONE },

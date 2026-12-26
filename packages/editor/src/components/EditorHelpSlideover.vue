@@ -10,6 +10,7 @@ import {
   frontmatterKeys as referenceFrontmatterKeys,
   STRUCTURE_HELP,
 } from '../config/editor-reference'
+import { searchText } from '../utils/interface-text'
 
 /**
  * Syntax reference panel: everything the engine understands, insertable in one
@@ -49,14 +50,13 @@ const TAB_ICONS: Record<Tab, string> = {
 const tabs = computed(() => (Object.keys(TAB_ICONS) as Tab[])
   .map(value => ({ label: t(`reference.help.tabs.${value}`), icon: TAB_ICONS[value], value, slot: value })))
 
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const query = ref('')
 const groups = computed(() => {
-  const needle = fold(query.value.trim())
+  const needle = searchText(query.value.trim())
   return groupedEntries(t, locale.value)
     .map(({ entries, ...group }) => ({
       ...group,
-      entries: needle ? entries.filter(entry => fold(`${entry.label} ${entry.syntax} ${entry.description}`).includes(needle)) : entries,
+      entries: needle ? entries.filter(entry => searchText(`${entry.label} ${entry.syntax} ${entry.description}`).includes(needle)) : entries,
     }))
     .filter(({ entries }) => entries.length)
 })

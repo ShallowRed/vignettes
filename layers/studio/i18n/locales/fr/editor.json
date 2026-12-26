@@ -10,13 +10,13 @@
       "metaLoadFailed": "Impossible de charger les réglages",
       "notFoundMessage": "Le lien est peut-être obsolète, ou la présentation a été renommée. Si elle a été partagée avec un autre compte, connectez-vous avec celui-là.",
       "readOnlyTitle": "Modification impossible",
-      "readOnlyMessage": "Vous pouvez ouvrir cette présentation. Pour la modifier, demandez un accès « Édition » à une personne qui l'édite.",
+      "readOnlyMessage": "Vous pouvez ouvrir cette présentation. Pour la modifier, demandez un accès «\u00a0Édition\u00a0» à une personne qui l'édite.",
       "openDeck": "Ouvrir la présentation",
       "signInTitle": "Connexion requise",
       "signInMessage": "Connectez-vous pour modifier cette présentation.",
       "failedTitle": "Chargement impossible",
       "failedMessage": "La présentation n'a pas pu être chargée. Réessayez dans un instant.",
-      "pageTitle": "Modifier « {title} »",
+      "pageTitle": "Modifier «\u00a0{title}\u00a0»",
       "versions": "Versions"
     },
     "collab": {
@@ -26,20 +26,20 @@
       "saving": "Enregistrement…",
       "switchToSolo": "Passer en solo",
       "solo": "Solo",
-      "soloTooltip": "Mode solo : vous enregistrez le brouillon vous-même, et l'enregistrement est refusé quand une version plus récente existe.",
+      "soloTooltip": "Mode solo\u00a0: vous enregistrez le brouillon vous-même, et l'enregistrement est refusé quand une version plus récente existe.",
       "ended": {
-        "refused": "Cet onglet n'a pas accès au brouillon partagé : rechargez la page.",
-        "tooLong": "Ce deck dépasse la longueur maximale d'un brouillon partagé : passez en solo pour le raccourcir.",
-        "closed": "La connexion de cet onglet au brouillon partagé est fermée : copiez le texte de l'onglet si besoin, puis rechargez la page."
+        "refused": "Cet onglet n'a pas accès au brouillon partagé\u00a0: rechargez la page.",
+        "tooLong": "Cette présentation dépasse la longueur maximale d'un brouillon partagé\u00a0: passez en solo pour la raccourcir.",
+        "closed": "La connexion de cet onglet au brouillon partagé est fermée\u00a0: copiez le texte de l'onglet si besoin, puis rechargez la page."
       },
       "reload": "Recharger",
       "copyLocal": "Copier le texte de cet onglet",
       "copied": "Texte copié",
-      "copyFailed": "La copie a échoué : sélectionnez le texte dans l'éditeur."
+      "copyFailed": "La copie a échoué\u00a0: sélectionnez le texte dans l'éditeur."
     },
     "save": {
       "saved": "Brouillon enregistré",
-      "conflict": "Quelqu'un a enregistré ce brouillon entre-temps : copiez vos modifications, puis rechargez la page.",
+      "conflict": "Quelqu'un a enregistré ce brouillon entre-temps\u00a0: copiez vos modifications, puis rechargez la page.",
       "failed": "Échec de l'enregistrement"
     },
     "publication": {
@@ -48,7 +48,7 @@
       "published": "Publié",
       "publishedDescription": "Les visiteurs voient maintenant cette version.",
       "publishedDescriptionPassword": "Les personnes qui ont le lien et le mot de passe voient cette version.",
-      "publishedDescriptionPrivate": "La présentation est privée : les comptes Éditeur et Propriétaire et les personnes qui ont un accès individuel voient cette version.",
+      "publishedDescriptionPrivate": "La présentation est privée\u00a0: les comptes Éditeur et Propriétaire et les personnes qui ont un accès individuel voient cette version.",
       "share": "Partager",
       "failed": "Échec de la publication",
       "hintNeverPublished": "Brouillon jamais publié",
@@ -59,22 +59,21 @@
       "hintUnpublishedVersion": "Les visiteurs voient la version {version}, publiée le {date}.",
       "hintUpToDateVersion": "Les visiteurs voient ce brouillon, publié comme version {version} le {date}.",
       "refused": "Corrigez l'erreur de la présentation avant de la publier. | Corrigez les {n} erreurs de la présentation avant de la publier.",
-      "tooHeavy": "Le serveur n'a pas pu lire cette présentation : elle contient trop d'éléments, ou un texte trop long à lire. Allégez-la ou découpez-la en plusieurs présentations avant de la publier.",
+      "tooHeavy": "Le serveur n'a pas pu lire cette présentation\u00a0: elle contient trop d'éléments, ou un texte trop long à lire. Allégez-la ou découpez-la en plusieurs présentations avant de la publier.",
       "conflict": "Quelqu'un d'autre a publié cette présentation entre-temps. Relisez la version en ligne, puis publiez de nouveau.",
       "tooMany": "Le serveur lit déjà plusieurs de vos présentations. Réessayez dans quelques minutes.",
       "busy": "Le serveur est occupé à lire d'autres présentations. Réessayez dans un instant."
     },
     "preview": {
       "present": "Présenter",
-      "presentVersion": "Présenter la version en ligne",
       "preview": "Prévisualiser",
-      "previewTip": "Le brouillon en plein écran, tel qu'il serait publié",
-      "presentVersionTip": "La version publiée, sans les modifications du brouillon",
-      "presentNeverPublished": "Publiez la présentation pour la présenter."
+      "previewTip": "Ouvrir le brouillon à l'endroit du curseur",
+      "presentTip": "Ouvrir la version en ligne à l'endroit du curseur",
+      "presentNeverPublished": "Disponible après la première publication"
     },
     "imageUpload": {
-      "failed": "L'image « {name} » n'a pas été téléversée",
-      "notInserted": "L'image « {name} » n'a pas été insérée : cet onglet n'a pas accès au brouillon partagé.",
+      "failed": "L'image «\u00a0{name}\u00a0» n'a pas été téléversée",
+      "notInserted": "L'image «\u00a0{name}\u00a0» n'a pas été insérée\u00a0: cet onglet n'a pas accès au brouillon partagé.",
       "storage": "Le stockage des images est indisponible."
     }
   }

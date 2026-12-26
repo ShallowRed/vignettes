@@ -381,8 +381,8 @@ async function onMetaSaved() {
         </DeckControlButton>
         <DeckControlButton
           labelled
-          :label="unpublished && !neverPublished ? t('editor.preview.presentVersion') : t('editor.preview.present')"
-          :tip="neverPublished ? t('editor.preview.presentNeverPublished') : unpublished ? t('editor.preview.presentVersionTip') : undefined"
+          :label="t('editor.preview.present')"
+          :tip="neverPublished ? t('editor.preview.presentNeverPublished') : t('editor.preview.presentTip')"
           :disabled="neverPublished"
           :to="pageAddress(`/slides/${slug}${slideHash}`)"
           target="_blank"
