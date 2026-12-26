@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-11-27
+date: 2026-12-26
 decision-makers: Lucas Poulain
 ---
 
@@ -16,7 +16,7 @@ How does a reader reach the files that an instance keeps in its bucket, uploaded
 
 ## Decision
 
-The bucket of an instance is private, and the application reads its objects with its own keys (`NUXT_FROZEN_S3_*`, through `makeS3Client` of `layers/studio/server/utils/s3-client.ts`) and serves them itself. A route that serves the file of a deck decides its access from that deck before it reads a byte:
+The bucket of an instance is private, and the application reads its objects with its own keys (`NUXT_FROZEN_S3_*`, through `makeS3Client` of `layers/studio/server/utils/s3-client.ts`) and serves them itself. [0039](0039-an-instance-serves-several-spaces-from-one-database.md) amends this decision: the spaces of an instance share its bucket, and the key of an uploaded image names its space, outside the first space. A route that serves the file of a deck decides its access from that deck before it reads a byte:
 
 - `/media/<hash>.<ext>` (`server/routes/media/[...path].ts`) serves an uploaded image as soon as one deck that cites it opens to the visitor (`decideMediaAccess` of `server/utils/access.ts`), and answers 404 otherwise; `/images/**` of the content directory follows the same rule (`serveDeckAsset` of `server/utils/deck-assets.ts`).
 - `/frozen/<name>/…` (`server/routes/frozen/[...path].ts`) resolves the name to its deck and calls `gateDeckAccess` on that deck, which answers as a refused read of the deck does: 401 to an anonymous visitor or without the password, 404 to a signed-in account.

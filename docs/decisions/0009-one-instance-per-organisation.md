@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-11-27
+date: 2026-12-26
 decision-makers: Lucas Poulain
 ---
 
@@ -16,7 +16,7 @@ How does Vignettes serve several organisations, each with its decks, its themes 
 
 ## Decision
 
-One instance serves one organisation. An instance has its own database, which holds its decks, its accounts, its grants and its folders, and its own bucket, which holds its uploaded media, its published themes and its frozen bundles. Its variables give its name (`NUXT_PUBLIC_INSTANCE_NAME`), the handles of its owners and editors (`NUXT_OWNER_LOGINS`, `NUXT_EDITOR_LOGINS`), its OAuth apps and its domains. Only the instances of one organisation, such as its production and its staging, share a bucket; an instance that shares a bucket with another one reads its themes under a prefix of its own, `NUXT_FROZEN_S3_THEMES_PREFIX`.
+One instance serves one organisation. [0039](0039-an-instance-serves-several-spaces-from-one-database.md) amends this decision: an instance serves one or more spaces, whose rows carry the space they belong to, and an instance created for one organisation holds one space. An instance has its own database, which holds its decks, its accounts, its grants and its folders, and its own bucket, which holds its uploaded media, its published themes and its frozen bundles. Its variables give its name (`NUXT_PUBLIC_INSTANCE_NAME`), the handles of its owners and editors (`NUXT_OWNER_LOGINS`, `NUXT_EDITOR_LOGINS`), its OAuth apps and its domains. Only the instances of one organisation, such as its production and its staging, share a bucket; an instance that shares a bucket with another one reads its themes under a prefix of its own, `NUXT_FROZEN_S3_THEMES_PREFIX`.
 
 ## Consequences
 

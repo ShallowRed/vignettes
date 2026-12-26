@@ -1,6 +1,6 @@
 ---
 status: accepted
-date: 2026-11-26
+date: 2026-12-26
 decision-makers: Lucas Poulain
 ---
 
@@ -16,7 +16,7 @@ How many processes serve one instance? The collaborative rooms of Hocuspocus kee
 
 ## Decision
 
-An instance runs as one process, one web container on Scalingo (`sc scale web:1`). We revise this decision when the load of an instance exceeds what one container serves. Before we run several replicas, we write a new decision that moves the five pieces of state to a shared store.
+An instance runs as one process, one web container on Scalingo (`sc scale web:1`). [0039](0039-an-instance-serves-several-spaces-from-one-database.md) amends this decision: the process serves every space of the instance, and the state of a space that it keeps in memory names its space. We revise this decision when the load of an instance exceeds what one container serves. Before we run several replicas, we write a new decision that moves the five pieces of state to a shared store.
 
 ## Consequences
 
