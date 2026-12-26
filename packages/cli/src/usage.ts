@@ -13,8 +13,8 @@ export interface CommandUsage {
   brief: string
   /** The full sentence, in `vignettes <command> --help`. */
   summary: string
-  /** The operands after the command, in the help; `required` gives the fewest the command takes, and `list` names fixed positional operands in order. */
-  operands?: { name: string, required: number, multiple: boolean, list?: readonly string[] }
+  /** The operands after the command, in the help; `required` gives the fewest the command takes, `list` names fixed positional operands in order, and `text` the one a person writes freely, which may start with a dash. */
+  operands?: { name: string, required: number, multiple: boolean, list?: readonly string[], text?: string }
   options: Record<string, OptionUsage>
 }
 
@@ -168,7 +168,7 @@ export const COMMANDS = {
   'comments reply': {
     brief: 'Reply to a comment thread.',
     summary: 'Post a reply to a comment thread on a published deck, with a token of the scope write.',
-    operands: { name: 'slug', required: 3, multiple: false, list: ['slug', 'id', 'message'] },
+    operands: { name: 'slug', required: 3, multiple: false, list: ['slug', 'id', 'message'], text: 'message' },
     options: SPACE_OPTIONS,
   },
   'comments resolve': {

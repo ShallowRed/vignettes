@@ -2,11 +2,13 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { assertCommentWriteRateLimit, COMMENT_WRITE_WINDOW_MS, COMMENT_WRITES_PER_WINDOW } from '../../layers/studio/server/utils/comments'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDeckMeta, usePermissionStore } from '../../layers/studio/server/utils/sources'
 import manifest from '../../packages/cli/package.json' with { type: 'json' }
 import { ROUTE_REFUSED } from '../../packages/cli/src/api.ts'
 import { EXIT_CODES } from '../../packages/cli/src/output.ts'
+import { TOO_MANY_TOKEN_REQUESTS } from '../../packages/cli/src/push-plan.ts'
 import { runCommand } from './helpers/cli-run'
 import { fakeKeyring } from './helpers/keyring'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
@@ -118,11 +120,11 @@ describe('comments, comments reply and comments resolve (packages/cli/src/comman
     })
 
     expect(listed.code).toBe(EXIT_CODES.success)
-    expect(listed.stdout).toContain('Slide 2: Details [details]')
+    expect(listed.stdout).toContain('Slide 2 in v1: Details [details]')
     expect(listed.stdout).toContain('Frame: Hero capture (/images/placeholder.svg)')
     expect(listed.stdout).toContain(`#${t1.id} [open] v1 (current v2) (35%, 60%)`)
     expect(listed.stdout).toContain('Align button')
-    expect(listed.stdout).toContain('Slide 2.2: Interactive [details-iframe]')
+    expect(listed.stdout).toContain('Slide 2.2 in v1: Interactive [details-iframe]')
     expect(listed.stdout).toContain('Frame: Button story (story:btn--default) [iframe]')
     expect(listed.stdout).toContain(`#${t2.id} [open] v1 (current v2)`)
     expect(listed.stdout).not.toContain(readSecret)
@@ -210,6 +212,72 @@ describe('comments, comments reply and comments resolve (packages/cli/src/comman
     expect(listed.stdout.match(/Frame: Capture A \(\/images\/placeholder\.svg\)/g)).toHaveLength(1)
     expect(listed.stdout.match(/Frame: Capture B \(\/images\/placeholder-dark\.svg\)/g)).toHaveLength(1)
     expect(listed.stdout.match(/Slide 2: Details \[details\]/g)).toHaveLength(1)
+  })
+
+  it('lists once a slide that a publication moved, at its last known position, and names the version of an older one', async () => {
+    await seedPublishedDeck('talk')
+    const comment = (body: object) => createCommentThread(asUser(1, 'ann', { method: 'POST', params: { slug: 'talk' }, body }))
+    await comment({ slideIndexH: 2, slideSlug: 'plan', slideTitle: 'Plan', frameIndex: 0, frameKind: 'image', frameSrc: '/images/placeholder.svg', body: 'Before the move' })
+    await comment({ slideIndexH: 1, slideSlug: 'gone', slideTitle: 'Gone', body: 'On a removed slide' })
+    await comment({ slideIndexH: 0, body: 'On a slide without a title' })
+    await saveDraft(asUser(1, 'ann', { method: 'PUT', params: { slug: 'talk' }, body: { raw: '---\ntitle: Talk v2\n---\n\n# Intro\n\n## Details\n' } }))
+    await publishDeck(asUser(1, 'ann', { method: 'POST', params: { slug: 'talk' }, body: {} }))
+    await comment({ slideIndexH: 3, slideSlug: 'plan', slideTitle: 'The plan', frameIndex: 1, frameKind: 'image', frameSrc: '/images/placeholder.svg', body: 'After the move' })
+    await comment({ slideIndexH: 0, body: 'On the same slide without a title' })
+
+    const listed = await runCommand('comments', {
+      operands: ['talk'],
+      options: { instance: ORIGIN },
+      environment: { configHome: home, token: await mintSecret('read') },
+      keyring: fakeKeyring().load,
+      fetch: studio,
+    })
+    const lines = listed.stdout.replaceAll(/#\d+|\(\d{4}-\d\d-\d\d\)/g, '').split('\n').map(line => line.trim())
+    expect(lines).toEqual([
+      'Slide 1',
+      '[open] v1 (current v2)',
+      'ann : On a slide without a title',
+      '[open] v2',
+      'ann : On the same slide without a title',
+      '',
+      'Slide 2 in v1: Gone [gone]',
+      '[open] v1 (current v2)',
+      'ann : On a removed slide',
+      '',
+      'Slide 4: The plan [plan]',
+      'Frame: /images/placeholder.svg',
+      '[open] v1 (current v2)',
+      'ann : Before the move',
+      '[open] v2',
+      'ann : After the move',
+      '',
+    ])
+  })
+
+  it('lists a frame once when its label or its place changes, and numbers the frames of a source shown several times', async () => {
+    await seedPublishedDeck('talk')
+    const comment = (slideSlug: string, frameIndex: number, frameLabel?: string) => createCommentThread(asUser(1, 'ann', { method: 'POST', params: { slug: 'talk' }, body: { slideIndexH: slideSlug === 'intro' ? 0 : 1, slideSlug, frameIndex, frameKind: 'image', frameSrc: '/images/placeholder.svg', frameLabel, body: 'Align' } }))
+    await comment('intro', 0, 'Capture')
+    await comment('details', 0)
+    await comment('details', 1)
+    await saveDraft(asUser(1, 'ann', { method: 'PUT', params: { slug: 'talk' }, body: { raw: '---\ntitle: Talk v2\n---\n\n# Intro\n\n## Details\n' } }))
+    await publishDeck(asUser(1, 'ann', { method: 'POST', params: { slug: 'talk' }, body: {} }))
+    await comment('intro', 1, 'New capture')
+
+    const listed = await runCommand('comments', {
+      operands: ['talk'],
+      options: { instance: ORIGIN },
+      environment: { configHome: home, token: await mintSecret('read') },
+      keyring: fakeKeyring().load,
+      fetch: studio,
+    })
+    expect(listed.stdout.split('\n').filter(line => /Slide|Frame/.test(line))).toEqual([
+      'Slide 1 [intro]',
+      '  Frame: New capture (/images/placeholder.svg)',
+      'Slide 2 in v1 [details]',
+      '  Frame 1: /images/placeholder.svg',
+      '  Frame 2: /images/placeholder.svg',
+    ])
   })
 
   it('writes a title, a label or a name of several lines on one line, so that none adds a thread to the report', async () => {
@@ -369,6 +437,30 @@ describe('comments, comments reply and comments resolve (packages/cli/src/comman
     expect(partial.stdout).not.toContain(viewerWriteSecret)
   })
 
+  it('names the limit of comment actions, and how to resolve a thread whose reply took the last one', async () => {
+    await seedPublishedDeck('talk')
+    const thread = await createCommentThread(asUser(1, 'ann', { method: 'POST', params: { slug: 'talk' }, body: { slideIndexH: 0, body: 'Fix typo' } })) as { id: number }
+    resetRateLimits()
+    for (let written = 1; written < COMMENT_WRITES_PER_WINDOW; written++)
+      assertCommentWriteRateLimit(1)
+    const token = await mintSecret('write')
+    const resolve = async (options: Record<string, string>) => {
+      const { code, stdout } = await runCommand('comments resolve', {
+        operands: ['talk', String(thread.id)],
+        options: { instance: ORIGIN, json: true, ...options },
+        environment: { configHome: home, token },
+        keyring: fakeKeyring().load,
+        fetch: studio,
+      })
+      return { code, ...JSON.parse(stdout) }
+    }
+
+    const partial = await resolve({ reply: 'Done' })
+    expect(partial).toMatchObject({ code: EXIT_CODES.instance, results: [{ reply: { body: 'Done' }, statusChanged: false, error: { code: 'too-many-comment-writes' } }] })
+    expect(partial.results[0].error.message).toMatch(new RegExp(`limit of ${COMMENT_WRITES_PER_WINDOW} .* wait ${COMMENT_WRITE_WINDOW_MS / 60_000} minutes .*\\. Run the command again without --reply\\.$`))
+    await expect(resolve({ reply: 'Done' })).resolves.toMatchObject({ code: EXIT_CODES.instance, error: { code: 'too-many-comment-writes' } })
+  })
+
   describe('when the instance does not confirm a write', () => {
     const cut = async () => {
       throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } })
@@ -411,13 +503,20 @@ describe('comments, comments reply and comments resolve (packages/cli/src/comman
       expect(calls.at(-1)).toBe(`POST /api/presentations/talk/comments/${thread}/replies`)
     })
 
+    it('says once how to go on when the reply took the last request of the token', async () => {
+      const { shown } = await run('PATCH', async () => Response.json({ statusCode: 429, statusMessage: TOO_MANY_TOKEN_REQUESTS }, { status: 429 }), true)
+      const [{ statusChanged, error }] = JSON.parse(shown.stdout).results
+      expect({ statusChanged, code: error.code }).toEqual({ statusChanged: false, code: 'too-many-token-requests' })
+      expect(error.message).toMatch(/the thread status did not change: .+ wait 5 minutes before you run a command again\. Run the command again without --reply\.$/)
+    })
+
     it('names the network error once', async () => {
       const { shown, thread } = await run('POST', cut, false)
       expect(shown.stderr).toBe(`vignettes: The reply may be on thread #${thread} of talk: The instance “${ORIGIN}” cannot be reached (ECONNRESET). Run vignettes comments talk before you send it again.\n`)
     })
   })
 
-  it('stops before PATCH when --reply fails, and maps 409 limit, 400 refusal and 403 frozen deck', async () => {
+  it('stops before PATCH when --reply fails, and maps a message too long, 409 limit, 400 refusal and 403 frozen deck', async () => {
     await seedPublishedDeck('talk')
     const thread = await createCommentThread(asUser(1, 'ann', {
       method: 'POST',
@@ -427,7 +526,7 @@ describe('comments, comments reply and comments resolve (packages/cli/src/comman
     })) as { id: number }
     const writeSecret = await mintSecret('write')
 
-    // Reply over the 4000-char limit -> 400 comment-refused (code 2), and no PATCH is sent.
+    // A reply over the limit of the studio stops before any request, and names the limit.
     calls = []
     const tooLong = await runCommand('comments resolve', {
       operands: ['talk', String(thread.id)],
@@ -437,8 +536,20 @@ describe('comments, comments reply and comments resolve (packages/cli/src/comman
       fetch: studio,
     })
     expect(tooLong.code).toBe(EXIT_CODES.usage)
-    expect(JSON.parse(tooLong.stdout)).toMatchObject({ ok: false, error: { code: 'comment-refused' } })
-    expect(calls).toEqual(['GET /api/tokens/current', `POST /api/presentations/talk/comments/${thread.id}/replies`])
+    expect(JSON.parse(tooLong.stdout)).toMatchObject({ ok: false, error: { code: 'comment-too-long', message: expect.stringMatching(/4001 .* 4000/) } })
+    expect(calls).toEqual([])
+
+    // An instance with another limit refuses the text itself -> 400 comment-refused (code 2), and no PATCH is sent.
+    const refused = await runCommand('comments resolve', {
+      operands: ['talk', String(thread.id)],
+      options: { instance: ORIGIN, reply: 'Done', json: true },
+      environment: { configHome: home, token: writeSecret },
+      keyring: fakeKeyring().load,
+      fetch: async (input, init) => init?.method === 'POST' ? Response.json({ statusCode: 400, statusMessage: 'Body must be { body }' }, { status: 400 }) : studio(input, init),
+    })
+    expect(refused.code).toBe(EXIT_CODES.usage)
+    expect(JSON.parse(refused.stdout)).toMatchObject({ ok: false, error: { code: 'comment-refused' } })
+    expect(calls).toEqual(['GET /api/tokens/current'])
 
     // 409 reply limit -> comment-limit-reached (code 5), and no PATCH is sent.
     const limitCalls: string[] = []
