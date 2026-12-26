@@ -99,6 +99,34 @@ function readHeads(raw: string): YamlHead[] {
     : { block, open, close, ...readHead(lines, open + 1, indent) })
 }
 
+/** A text between quotes in a YAML source: its quote, and the 0-based offsets of what it holds. */
+export interface QuotedYamlText {
+  quote: '"' | '\''
+  from: number
+  to: number
+}
+
+const QUOTES: Partial<Record<string, QuotedYamlText['quote']>> = {
+  [Scalar.QUOTE_DOUBLE]: '"',
+  [Scalar.QUOTE_SINGLE]: '\'',
+}
+
+/** The keys and the values written between quotes in a YAML source; undefined when the source holds an error. */
+export function quotedYamlTexts(source: string): QuotedYamlText[] | undefined {
+  const document = parseDocument(source, { uniqueKeys: false })
+  if (document.errors.length)
+    return undefined
+  const texts: QuotedYamlText[] = []
+  visit(document, {
+    Scalar: (_, { type, range }) => {
+      const quote = QUOTES[type ?? '']
+      if (quote && range)
+        texts.push({ quote, from: range[0] + 1, to: range[1] - 1 })
+    },
+  })
+  return texts
+}
+
 /** The first key that its map already writes. The same check of `yaml` (`uniqueKeys`) compares each key with all those before it. */
 function repeatedKey(document: Document): Node | undefined {
   let repeated: Node | undefined

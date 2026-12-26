@@ -531,6 +531,38 @@ test('a thumbnail of the outline spaces the punctuation of a French deck as its 
   await expect(page.locator('[data-row="0.0"] .outline-thumbnail h1')).toHaveText(spaced)
 })
 
+test('the thumbnails of the outline show the bloc marque on the slides that carry it', async ({ page }) => {
+  await openNewDeck(page, '---\ntitle: Bilan\ntheme: dsfr\nbrand:\n  ministry: Culture\n---\n\n# Bilan\n\n---\n\n## Suite\n\n---\n\n## Fin\n')
+  await page.getByRole('button', { name: 'Outline' }).click()
+  await page.getByRole('button', { name: 'Show thumbnails' }).click()
+  const thumbnails = page.locator('.outline-thumbnail')
+  await expect(thumbnails.nth(2)).toContainText('Fin')
+  await expect(thumbnails.nth(0)).toContainText('Culture')
+  await expect(page.locator('.outline-thumbnail .slide-brand')).toHaveCount(1)
+
+  await page.locator('.cm-line', { hasText: 'ministry:' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('\nslides: all')
+  await expect(page.getByRole('listbox', { name: 'Completions' })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.outline-thumbnail .slide-brand')).toHaveCount(3)
+})
+
+test('the layout panel measures a slide with the bloc marque only where the deck shows it', async ({ page }) => {
+  await openNewDeck(page, '---\ntitle: Bilan\ntheme: dsfr\nbrand:\n  ministry: Culture\n---\n\n# Bilan\n\n---\n\n## Suite\n\nTexte.\n')
+  const probe = page.locator('.layout-probe')
+  await page.locator('.cm-line', { hasText: 'Texte.' }).click()
+  await page.getByRole('button', { name: 'Layout' }).click()
+  await expect(probe.locator('section').first()).toContainText('Suite')
+  await expect(probe.locator('.slide-brand')).toHaveCount(0)
+
+  await page.keyboard.press('Escape')
+  await page.locator('.cm-line', { hasText: '# Bilan' }).click()
+  await page.getByRole('button', { name: 'Layout' }).click()
+  await expect(probe.locator('section').first()).toContainText('Bilan')
+  await expect(probe.locator('section:not(:has(.slide-brand))')).toHaveCount(0)
+})
+
 // A row whose place changes is a new row of the list: it draws its thumbnail too.
 test('a slide that moves under the one before it keeps a thumbnail in the outline', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Solo\nsyntax:\n  split: heading\n---\n\n# Solo\n\n## Deux\n\nTexte.\n\n## Trois\n\nFin.\n')

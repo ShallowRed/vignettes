@@ -31,7 +31,8 @@ export interface ComponentMention {
 }
 
 const DIRECTIVE_RE = /(^|[\s([])(:+)([a-z][\w-]*)/gi
-const DIRECTIVE_ATTRIBUTES_RE = /(^|[\s([])(:+)([a-z][\w-]*)\{/gi
+// A label followed by `{{` stands before a binding.
+const DIRECTIVE_ATTRIBUTES_RE = /(^|[\s([])(:+)([a-z][\w-]*)(\[[^[\]]*\](?!\{\{))?\{/gi
 const ATTRIBUTE_BLOCK_RE = /\{([^{}]*)\}/g
 
 /**
@@ -233,17 +234,156 @@ export interface DirectiveMention extends ComponentMention {
   attributes?: { from: number, to: number }
 }
 
+/**
+ * What is wrong in a value: its closing quote is missing, a quote cuts it, no
+ * space separates it from the next attribute, which all stop MDC; or
+ * typographic quotes surround it, which MDC reads as text.
+ */
+type ValueFault = 'quote' | 'inner-quote' | 'space' | 'typographic'
+
+const VALUE_START_RE = /[={}"']/g
+const UNQUOTED_VALUE_RE = /[^\s}]*/y
+// What follows a value whose next attribute has no space before it: `role="…"`, `.class`.
+const NEXT_ATTRIBUTE_RE = /[:\w][\w:.-]*\s*=\s*["']|[.#][a-z]/iy
+const TYPOGRAPHIC_QUOTE_RE = /[«»“”„]/
+
+/** Whether the attribute whose `=` is at `equals` is bound: its name, read back to a space or to `from`, starts with a colon. */
+function isBoundAt(text: string, from: number, equals: number): boolean {
+  let start = equals
+  while (start > from && /\s/.test(text[start - 1]!))
+    start--
+  while (start > from && !/\s/.test(text[start - 1]!))
+    start--
+  return text[start] === ':'
+}
+
+/**
+ * The end of the value that `quote` opens at `from`, as MDC reads it: the next
+ * quote of its kind. In a bound attribute, a backslash after the first
+ * character escapes the next one.
+ */
+function quotedValueEnd(text: string, from: number, bound: boolean): number | undefined {
+  const quote = text[from]!
+  let end = from + 1
+  if (text[end] !== quote)
+    end++
+  while (end < text.length && text[end] !== quote)
+    end += bound && text[end] === '\\' ? 2 : 1
+  return end < text.length ? end : undefined
+}
+
+/** The attributes read from a column: their closing brace, none when MDC stops before it, and the fault of a value. */
+interface ValuesReading {
+  close?: number
+  fault?: ValueFault
+}
+
+/** A value without quotes: its bounds, and the columns of its last straight and typographic quotes, -1 when it holds none. */
+interface UnquotedValue {
+  from: number
+  to: number
+  quote: number
+  typographic: number
+}
+
+/**
+ * Reads the values without quotes of a line. A value may hold the opening of
+ * thousands of blocks, whose own values end with it: they take its reading.
+ */
+function unquotedReader(text: string): (from: number) => UnquotedValue {
+  let last: UnquotedValue | undefined
+  return (from) => {
+    if (!last || from < last.from || from >= last.to) {
+      UNQUOTED_VALUE_RE.lastIndex = from
+      const [value] = UNQUOTED_VALUE_RE.exec(text)!
+      const lastOf = (quotes: string) => Math.max(...[...quotes].map(quote => value.lastIndexOf(quote)))
+      const [quote, typographic] = [lastOf('"\''), lastOf('«»“”„')].map(column => column < 0 ? -1 : from + column)
+      last = { from, to: from + value.length, quote: quote!, typographic: typographic! }
+    }
+    return last
+  }
+}
+
+/** Reads the attributes from the column `index`, outside a value, to the end of the next value, or to where MDC stops. */
+function readNextValue(text: string, index: number, readUnquoted: (from: number) => UnquotedValue): { next: number, typographic: boolean } | ValuesReading {
+  VALUE_START_RE.lastIndex = index
+  const start = VALUE_START_RE.exec(text)
+  if (!start)
+    return {}
+  const typographic = TYPOGRAPHIC_QUOTE_RE.test(text.slice(index, start.index))
+  if (start[0] === '}')
+    return { close: start.index, fault: typographic ? 'typographic' : undefined }
+  if (start[0] === '{')
+    return { fault: typographic ? 'typographic' : undefined }
+  if (start[0] !== '=')
+    return { fault: typographic ? 'typographic' : 'inner-quote' }
+  let value = start.index + 1
+  while (text[value] === ' ' || text[value] === '\t')
+    value++
+  if (text[value] !== '"' && text[value] !== '\'') {
+    const unquoted = readUnquoted(value)
+    const surrounded = typographic || unquoted.typographic >= value
+    return unquoted.quote >= value
+      ? { fault: surrounded ? 'typographic' : 'inner-quote' }
+      : { next: unquoted.to, typographic: surrounded }
+  }
+  const end = quotedValueEnd(text, value, isBoundAt(text, index, start.index))
+  if (end === undefined)
+    return { fault: 'quote' }
+  const next = end + 1
+  if (next === text.length || /[\s}]/.test(text[next]!))
+    return { next, typographic }
+  NEXT_ATTRIBUTE_RE.lastIndex = next
+  return { fault: NEXT_ATTRIBUTE_RE.test(text) ? 'space' : 'inner-quote' }
+}
+
+/**
+ * Reads the attributes opened at a column of a line as MDC reads them. The
+ * readings of two columns that reach the end of the same value go on as one: a
+ * line may open thousands of blocks inside the values of one another.
+ */
+function valuesReader(text: string): (open: number) => ValuesReading {
+  const readings = new Map<number, ValuesReading>()
+  const readUnquoted = unquotedReader(text)
+  return (open) => {
+    const passed: { index: number, typographic: boolean }[] = []
+    let index = open
+    let reading = readings.get(index)
+    while (!reading) {
+      const read = readNextValue(text, index, readUnquoted)
+      if ('next' in read) {
+        passed.push({ index, typographic: read.typographic })
+        index = read.next
+        reading = readings.get(index)
+      }
+      else {
+        reading = read
+        readings.set(index, read)
+      }
+    }
+    for (const { index, typographic } of passed.reverse()) {
+      if (typographic && !reading.fault)
+        reading = { ...reading, fault: 'typographic' }
+      readings.set(index, reading)
+    }
+    return reading
+  }
+}
+
 /** What closes the attributes opened at a column of a line, and where their text stops. */
 interface AttributesEnd {
   /** The closing brace, outside the quoted values; else what is missing. */
   close: number | 'brace' | 'quote'
+  /** What is wrong in a value of the line. */
+  fault?: ValueFault
   /** The closing brace, the next directive that opens a block outside the quoted values, or the end of the line. */
   stop: number
 }
 
 /**
- * The end of the attributes opened at each column of a line, read in one pass
- * from its end at the first call: a line may open thousands of blocks.
+ * The end of the attributes opened at each column of a line. Those that MDC
+ * cannot read end where one pass from the end of the line, made at the first of
+ * them, finds their brace: a line may open thousands of blocks.
  */
 function attributesEnds(prose: string): (open: number) => AttributesEnd {
   const size = prose.length + 2
@@ -264,24 +404,28 @@ function attributesEnds(prose: string): (open: number) => AttributesEnd {
     }
     return outside
   }
+  const readValues = valuesReader(prose)
   return (open) => {
+    const { close: end, fault } = readValues(open)
+    if (end !== undefined)
+      return { close: end, stop: end, fault }
     tables ??= read()
     const close = tables.close[open]!
-    return { close: close === -1 ? 'brace' : close === -2 ? 'quote' : close, stop: tables.stop[open]! }
+    return { close: close === -1 ? 'brace' : close === -2 ? 'quote' : close, stop: tables.stop[open]!, fault }
   }
 }
 
 /**
  * The `{…}` block written at the 0-based column `from` of a line, when one opens there: its columns,
  * the closing brace included, or to the end of the line when the block stays open; its attributes;
- * and whether a closing brace or quote is missing. Its attributes stop at the next directive
+ * and whether MDC cannot read them. Its attributes stop at the next directive
  * that opens a block outside the quoted values.
  */
 function attributeBlockAt(text: string, from: number, ends = attributesEnds(text)): { attributes?: { from: number, to: number }, written: WrittenAttribute[], malformed: boolean } {
   if (text[from] !== '{')
     return { written: [], malformed: false }
-  const { close, stop } = ends(from + 1)
-  return { attributes: { from, to: typeof close === 'number' ? close + 1 : text.length }, written: [...blockAttributes(text.slice(from + 1, stop), from + 1)], malformed: typeof close === 'string' }
+  const { close, stop, fault } = ends(from + 1)
+  return { attributes: { from, to: typeof close === 'number' ? close + 1 : text.length }, written: [...blockAttributes(text.slice(from + 1, stop), from + 1)], malformed: typeof close === 'string' || (fault !== undefined && fault !== 'typographic') }
 }
 
 /** The attribute without the colon that binds it: MDC gives `alt` and `:alt` to the same prop. */
@@ -567,23 +711,20 @@ export function attributeMentions(raw: string): AttributeMention[] {
 
 /**
  * A `{…}` of attributes written so that MDC cannot read it as written: a
- * closing brace or quote missing, which shows the directive as text, or a
- * value between typographic quotes, which MDC cuts at its first space.
+ * closing brace or quote missing, a value that holds its own quote or touches
+ * the next attribute, which all show the directive as text, or a value between
+ * typographic quotes, which MDC cuts at its first space.
  */
 export interface MalformedAttributes {
   /** The name of the directive. */
   name: string
-  reason: 'brace' | 'quote' | 'typographic' | 'yaml'
+  reason: 'brace' | ValueFault | 'yaml'
   /** 1-based line in the whole document. */
   line: number
   /** 0-based column of the directive, and length of what it covers on its line. */
   column: number
   length: number
 }
-
-const TYPOGRAPHIC_QUOTE_RE = /[«»“”„]/
-// An escaped character is read apart, so that no value starts at an escaped quote.
-const QUOTED_VALUE_RE = /\\.|"(?:[^"\\]|\\.)*"/g
 
 /** The directives whose attributes MDC cannot read, outside frontmatter and code. */
 export function malformedAttributeMentions(raw: string): MalformedAttributes[] {
@@ -593,10 +734,12 @@ export function malformedAttributeMentions(raw: string): MalformedAttributes[] {
     for (const match of prose.matchAll(DIRECTIVE_ATTRIBUTES_RE)) {
       const column = match.index + match[1]!.length
       const open = match.index + match[0].length
-      const { close: end, stop } = ends(open)
-      const reason = typeof end === 'number'
-        ? TYPOGRAPHIC_QUOTE_RE.test(prose.slice(open, stop).replace(QUOTED_VALUE_RE, text => text.startsWith('\\') ? text : '')) ? 'typographic' : undefined
-        : end
+      const { close: end, fault } = ends(open)
+      // MDC reads the attributes of an inline component on the next lines too, where a
+      // value may close: only a quote or a missing space is sure to be a fault on the first one.
+      const goesOn = match[2] === ':' && (typeof end === 'number' ? fault === 'quote' : match[4])
+      const cut = fault === 'inner-quote' || fault === 'space' ? fault : undefined
+      const reason = goesOn ? cut : typeof end === 'number' ? fault : end
       if (reason)
         mentions.push({ name: match[3]!, reason, line, column, length: (typeof end === 'number' ? end + 1 : prose.length) - column })
     }
@@ -692,15 +835,17 @@ export function componentAttributeIssues(raw: string): ComponentAttributeIssue[]
         continue
       // MDC gives an attribute written alone as `true`.
       const reading = mention.value === undefined ? { name: mention.name, value: true } : readAttribute(directive.name, mention.name, mention.value)
-      const kind = !attribute
-        ? 'unknown'
-        : attribute.boolean && !mention.name.startsWith(':') && mention.value === 'false'
-          ? 'false-text'
-          : malformed || !('name' in reading)
-            ? undefined
-            : isValueless(directive.name, reading.name, reading.value)
-              ? 'no-value'
-              : acceptsMediaReference(directive.name, reading.name) && parseMediaReference(reading.value)?.registered === false ? 'unknown-scheme' : undefined
+      const kind = malformed && !mention.line
+        ? undefined
+        : !attribute
+            ? 'unknown'
+            : attribute.boolean && !mention.name.startsWith(':') && mention.value === 'false'
+              ? 'false-text'
+              : !('name' in reading)
+                  ? undefined
+                  : isValueless(directive.name, reading.name, reading.value)
+                    ? 'no-value'
+                    : acceptsMediaReference(directive.name, reading.name) && parseMediaReference(reading.value)?.registered === false ? 'unknown-scheme' : undefined
       if (kind)
         issues.push({ kind, ...place, line: mention.line ?? place.line, name: mention.name, column: mention.column, length: mention.length })
     }

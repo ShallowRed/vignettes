@@ -1,7 +1,7 @@
 import type { Slide } from '../deck/model.ts'
 import type { DeckBrand } from '../deck/schema.ts'
 import { titleSlideIndex } from '../deck/model.ts'
-import { getThemeTokens } from '../theme/tokens.ts'
+import { deckThemeName, getThemeTokens } from '../theme/tokens.ts'
 
 /** The bloc marque a renderer draws: the lines of its title, the operator's logo, the slides that show it, its version on a dark background. */
 export interface SlideBrand {
@@ -35,10 +35,10 @@ function titleLines(ministry: DeckBrand['ministry']): string[] {
  * its theme's manifest. None when neither sets it, or when the deck writes
  * `brand: false`.
  */
-export function deckBrand(meta: { theme?: string, brand?: unknown }): SlideBrand | undefined {
+export function deckBrand(meta: { theme?: unknown, brand?: unknown }): SlideBrand | undefined {
   if (meta.brand === false)
     return undefined
-  const theme = brandFields(getThemeTokens(meta.theme)?.brand)
+  const theme = brandFields(getThemeTokens(deckThemeName(meta))?.brand)
   const deck = brandFields(meta.brand)
   if (!theme && !deck)
     return undefined
@@ -50,6 +50,11 @@ export function deckBrand(meta: { theme?: string, brand?: unknown }): SlideBrand
     slides: fields.slides === 'all' ? 'all' : DEFAULT_BRAND_SLIDES,
     onDark: fields.onDark === 'color' ? 'color' : DEFAULT_BRAND_ON_DARK,
   }
+}
+
+/** The frontmatter that draws slides of a deck apart from it: with its bloc marque on each of them, or without. */
+export function withBrand<Meta extends { theme?: string, brand?: unknown }>(meta: Meta, shown: boolean): Meta {
+  return { ...meta, brand: shown ? { ...brandFields(meta.brand), slides: 'all' } : false }
 }
 
 /**

@@ -7,6 +7,7 @@ import type { ObjectDirective } from 'vue'
 import type { EditorHistory } from '../composables/useEditorHistory'
 import { runScopeHandlers } from '@codemirror/view'
 import { deckOutline, duplicateEdit, moveStackEdit, parserIdFor, removeEdit, renameChange, splitFrontmatter } from '@vignettes/core/deck'
+import { deckBrand, showsBrand, withBrand } from '@vignettes/core/render'
 import { EDITOR_TEXT } from '../utils/editor-layout'
 import { dropPlace, OUTLINE_DRAG_TYPE, outlineTransaction, undoNotices } from '../utils/editor-outline'
 
@@ -68,6 +69,14 @@ const list = useTemplateRef<HTMLElement>('list')
 // metadata whose content is unchanged: a thumbnail whose slide and metadata
 // keep their object is left as it is.
 const metadata = computed(() => props.preview?.metadata)
+// A thumbnail draws its slide alone, which would take the bloc marque of a title slide.
+const branded = computed(() => metadata.value && withBrand(metadata.value, true))
+const unbranded = computed(() => metadata.value && withBrand(metadata.value, false))
+const brand = computed(() => metadata.value && deckBrand(metadata.value))
+
+function metadataOf(row: Row) {
+  return showsBrand(brand.value, props.preview?.slides ?? [], row.h, row.v) ? branded.value : unbranded.value
+}
 
 function slideOf(row: Row): Slide | undefined {
   const section = props.preview?.slides[row.h]
@@ -356,7 +365,7 @@ function keepRenameFocus(event: Event) {
 function rowMemo(row: Row, index: number): unknown[] {
   const editing = renaming.value?.h === row.h && renaming.value?.v === row.v
   const drops = dropClass(row)
-  return [index, row.h, row.v, row.label, row.stack, Boolean(row.title), isCurrent(row), tabStop(row), dragged.value === row.h, drops['is-drop-before'], drops['is-drop-after'], Boolean(renaming.value), editing && renaming.value?.value, openMenu.value === rowKey(row), props.writable, stackCount.value, locale.value, thumbnails.value, shown(row), slideOf(row), metadata.value, props.slideSize.width, props.slideSize.height]
+  return [index, row.h, row.v, row.label, row.stack, Boolean(row.title), isCurrent(row), tabStop(row), dragged.value === row.h, drops['is-drop-before'], drops['is-drop-after'], Boolean(renaming.value), editing && renaming.value?.value, openMenu.value === rowKey(row), props.writable, stackCount.value, locale.value, thumbnails.value, shown(row), slideOf(row), metadataOf(row), props.slideSize.width, props.slideSize.height]
 }
 </script>
 
@@ -429,7 +438,7 @@ function rowMemo(row: Row, index: number): unknown[] {
               <OutlineThumbnail
                 v-if="thumbnails"
                 :slide="slideOf(row)"
-                :metadata="metadata"
+                :metadata="metadataOf(row)"
                 :size="slideSize"
                 current
               />
@@ -468,7 +477,7 @@ function rowMemo(row: Row, index: number): unknown[] {
             >
               <OutlineThumbnail
                 :slide="shown(row) ? slideOf(row) : undefined"
-                :metadata="metadata"
+                :metadata="metadataOf(row)"
                 :size="slideSize"
                 :current="isCurrent(row)"
               />

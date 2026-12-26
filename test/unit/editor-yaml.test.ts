@@ -88,6 +88,18 @@ describe('a quote typed in a YAML value between the same quotes', () => {
     expect(splitFrontmatter(text.replace('|', '')).data).toEqual({ title })
   })
 
+  it.each([
+    ['before a comment', 'title: "Un| mot" # à revoir', 'title: "Un\\"| mot" # à revoir'],
+    ['under a key between quotes', '"title": "Un| mot"', '"title": "Un\\"| mot"'],
+    ['under an accented key', 'clé: "Un| mot"', 'clé: "Un\\"| mot"'],
+    ['between braces', 'brand: { operator: "/a.svg", operatorAlt: "Un| mot" }', 'brand: { operator: "/a.svg", operatorAlt: "Un\\"| mot" }'],
+    ['in a list between brackets', 'tags: [\'l|été\', \'b\']', 'tags: [\'l\'\'|été\', \'b\']'],
+    ['in a list over several lines', 'tags: [\n  "Un| mot",\n  "b"\n]', 'tags: [\n  "Un\\"| mot",\n  "b"\n]'],
+    ['when another line holds an error', 'tags: [\ntitle: "Un| mot"', 'tags: [\ntitle: "Un\\"| mot"'],
+  ])('is escaped %s', (_place, text, expected) => {
+    expect(type(`---\n${text}\n---\n`, text.includes('\'') ? '\'' : '"')).toBe(`---\n${expected}\n---\n`)
+  })
+
   it('leaves the escape that the author writes', () => {
     expect(type(head('Bouton | vert'), '\\"OK\\"')).toBe(head('Bouton \\"OK\\"| vert'))
   })
@@ -95,6 +107,7 @@ describe('a quote typed in a YAML value between the same quotes', () => {
   it.each([
     ['in a value without quotes', '---\ntitle: |\n---\n'],
     ['in a value whose closing quote is missing', '---\ntitle: "Un|\n---\n'],
+    ['in the lines of a text block', '---\ndescription: >\n  label: "Un| mot"\n---\n'],
     ['in the text of a slide', '---\ntitle: A\n---\n\nlabel: "Un| mot"'],
   ])('is written as typed %s', (_place, text) => {
     expect(type(text, '"')).toBe(text.replace('|', '"|'))

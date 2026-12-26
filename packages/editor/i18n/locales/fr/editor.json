@@ -154,7 +154,9 @@
       "imageMissingShort": "Ligne {line} : image introuvable",
       "malformedAttributes": {
         "brace": "Ajoutez l'accolade {'}'} qui ferme les attributs de « {name} ».",
-        "quote": "Ajoutez le guillemet \" qui ferme une valeur de « {name} ».",
+        "quote": "Ajoutez le guillemet qui ferme une valeur de « {name} ».",
+        "inner-quote": "Un guillemet coupe une valeur de « {name} ». Entourez la valeur d'apostrophes ' si elle contient un \", ou de guillemets \" si elle contient une apostrophe. Si elle contient les deux, écrivez &quot; à la place de \".",
+        "space": "Ajoutez une espace entre deux attributs de « {name} ».",
         "typographic": "Remplacez les guillemets « » ou “ ” des attributs de « {name} » par des guillemets droits \".",
         "yaml": "Corrigez la tête YAML de « {name} » : elle contient une erreur, ou sa ligne --- de fermeture manque."
       },
