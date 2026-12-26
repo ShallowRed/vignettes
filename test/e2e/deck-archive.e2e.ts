@@ -285,7 +285,7 @@ test('a deck none of whose images answers downloads as its .md file, and says so
   const { name, archive: read } = await download(page, page.getByRole('button', { name: 'Download', exact: true }))
   expect(name).toBe(`${file.slug}-draft.md`)
   expect(read).toBeUndefined()
-  await expect(page.getByLabel('Notifications (F8)').getByText('No image of the presentation could be downloaded')).toBeVisible()
+  await expect(page.getByLabel('Notifications (F8)').getByText('No image could be downloaded')).toBeVisible()
 })
 
 test('a deck without images downloads as its .md file', async ({ page }) => {

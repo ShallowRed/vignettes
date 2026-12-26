@@ -4,11 +4,11 @@
   - link "Preview":
     - /url: /slides/composants?draft#/0/0
     - text: ""
-    - tooltip "The draft full screen, as it would be published"
+    - tooltip "Open the draft where the cursor is"
   - link "Present":
     - /url: /slides/composants#/0/0
     - text: ""
-    - tooltip "Present"
+    - tooltip "Open the live version where the cursor is"
   - button "Publish" [disabled]:
     - text: ""
     - tooltip /Visitors see this draft, published as version 1 on .+\./

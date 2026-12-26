@@ -1,10 +1,11 @@
 /* eslint-disable no-template-curly-in-string -- `${…}` is the CodeMirror snippet placeholder syntax, not an unbuilt template literal */
 import type { ComponentExample, DeckComponent, DeckComponentGroup, LocalizedText, SymbolKind } from '@vignettes/core/deck'
 import type { SlideTemplateKey } from '../events'
-import { annotationSource, attributedDirective, componentGroups, DECK_ANNOTATIONS, DECK_COMPONENT_GROUPS, DeckBrandSchema, deckComponentNamed, deckComponents, exampleOpening, exampleSource, headerKeys, inLanguage, ParserIdSchema, PLACEHOLDER_IMAGE } from '@vignettes/core/deck'
+import { annotationSource, attributedDirective, componentGroups, DECK_ANNOTATIONS, DECK_COMPONENT_GROUPS, DeckBrandSchema, deckComponentNamed, deckComponents, exampleOpening, exampleSource, headerKeys, ParserIdSchema, PLACEHOLDER_IMAGE } from '@vignettes/core/deck'
 import { CODE_THEMES, DEFAULT_BRAND_ON_DARK, DEFAULT_BRAND_SLIDES, DEFAULT_SLIDE_HEIGHT, DEFAULT_SLIDE_WIDTH } from '@vignettes/core/render'
 import { PUBLICATION_STATUSES } from '@vignettes/core/status'
 import { knownThemes } from '@vignettes/core/theme'
+import { interfaceText } from '../utils/interface-text'
 
 /**
  * Declarative authoring reference for the writer: one dataset feeding the
@@ -194,7 +195,7 @@ export function frontmatterKeys(): readonly FrontmatterKey[] {
 
 /** The description of a key of the frontmatter in the language of the editor. */
 export function frontmatterKeyDescription(field: FrontmatterKey, t: Translate, lang: string): string {
-  return field.description ? inLanguage(field.description, lang) : t(field.descriptionKey ?? '')
+  return field.description ? interfaceText(field.description, lang) : t(field.descriptionKey ?? '')
 }
 
 /** The icon the menus give a component: its own, or the one of its group. */
@@ -208,8 +209,8 @@ function componentEntry(component: DeckComponent, syntax: string, lang: string):
   return {
     name: component.name,
     syntax,
-    label: inLanguage(component.label, lang) || component.name,
-    description: inLanguage(component.description, lang),
+    label: interfaceText(component.label, lang) || component.name,
+    description: interfaceText(component.description, lang),
     group: component.group,
     icon: componentIcon(component),
     docs: component.docs,
@@ -229,7 +230,7 @@ export interface ComponentAttributeEntry {
 
 /** The attributes of the component or the annotation a deck names `tag`, none when it declares none. */
 export function componentAttributeEntries(tag: string, lang: string): ComponentAttributeEntry[] | undefined {
-  return attributedDirective(tag)?.attributes?.map(attribute => ({ ...attribute, description: inLanguage(attribute.description, lang) }))
+  return attributedDirective(tag)?.attributes?.map(attribute => ({ ...attribute, description: interfaceText(attribute.description, lang) }))
 }
 
 /**
@@ -261,8 +262,8 @@ export function annotationEntries(lang: string): ReferenceEntry[] {
   return DECK_ANNOTATIONS.map(annotation => ({
     name: annotation.tag,
     syntax: `:${annotation.tag}`,
-    label: inLanguage(annotation.label, lang),
-    description: inLanguage(annotation.description, lang),
+    label: interfaceText(annotation.label, lang),
+    description: interfaceText(annotation.description, lang),
     group: 'slide',
     icon: annotation.icon ?? GROUP_ICONS.slide,
     docs: annotation.docs,
@@ -274,7 +275,7 @@ export function annotationEntries(lang: string): ReferenceEntry[] {
 export function groupedEntries(t: Translate, lang: string): { group: string, label: string, entries: ReferenceEntry[] }[] {
   const groups = DECK_COMPONENT_GROUPS.flatMap(group => [
     { group: group as string, label: t(`reference.groups.${group}`) },
-    ...componentGroups().filter(({ after }) => after === group).map(({ name, label }) => ({ group: name, label: inLanguage(label, lang) })),
+    ...componentGroups().filter(({ after }) => after === group).map(({ name, label }) => ({ group: name, label: interfaceText(label, lang) })),
   ])
   const names = new Set(groups.map(({ group }) => group))
   const entries = [...componentEntries(lang), ...annotationEntries(lang)]

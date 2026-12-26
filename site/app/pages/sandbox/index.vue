@@ -240,7 +240,7 @@ const downloadHere = computed<ButtonProps>(() => ({ label: t('site.sandbox.downl
           <DeckControlButton
             labelled
             :label="t('site.sandbox.present')"
-            :tip="blocked ? t('site.sandbox.presentBlocked') : undefined"
+            :tip="blocked ? t('site.sandbox.presentBlocked') : t('site.sandbox.presentTip')"
             :disabled="blocked"
             :to="`${localePath('sandbox-presenter')}${slideHash}`"
             target="_blank"

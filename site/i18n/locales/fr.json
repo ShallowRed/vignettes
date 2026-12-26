@@ -6,11 +6,12 @@
     "privacy": "Confidentialité",
     "sandbox": {
       "title": "Bac à sable",
-      "description": "Écrivez une présentation sans compte, et voyez chaque diapositive pendant que vous tapez.",
+      "description": "Un éditeur de présentations sans compte\u00a0: chaque diapositive s'affiche pendant la saisie.",
       "home": "Accueil de Vignettes",
       "kept": "Cette présentation est enregistrée dans ce navigateur.",
       "menu": "Menu",
       "present": "Présenter",
+      "presentTip": "Ouvrir la présentation à l'endroit du curseur",
       "presentBlocked": "Ce navigateur bloque les données de ce site\u00a0: la page de présentation ne peut pas lire votre texte.",
       "open": "Ouvrir un fichier",
       "download": "Télécharger",
@@ -29,7 +30,7 @@
         "check": "Avant de continuer, vérifiez que votre navigateur a enregistré «\u00a0{name}\u00a0».",
         "openConfirm": "Ouvrir le fichier",
         "opened": "«\u00a0{name}\u00a0» est ouvert.",
-        "restarted": "L'exemple est de retour.",
+        "restarted": "L'exemple a été remis.",
         "cancel": "Annuler"
       },
       "image": {

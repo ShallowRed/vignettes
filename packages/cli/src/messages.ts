@@ -96,7 +96,7 @@ export function problemMessage(problem: DeckProblem): string {
     case 'too-many-brackets':
       return `The lines from this one to the next empty line hold more than ${PARAGRAPH_BRACKET_LIMIT.toLocaleString('en')} closing brackets ]: the preview and the presentation cannot read them. Cut them with an empty line or remove brackets.`
     case 'too-many-table-cells':
-      return `The tables of the deck hold more than ${TABLE_CELL_LIMIT.toLocaleString('en')} cells in all up to this one, headers included: past this limit, the server makes the other readers wait while it prepares the page. Remove rows or columns, or give the data in a file the deck links to.`
+      return `With this table, the presentation holds more than ${TABLE_CELL_LIMIT.toLocaleString('en')} cells, headers included: it would take too long to display. Remove rows or columns, or put the data in a file, with a link in the presentation.`
     case 'image-missing':
       return `No image file at “${problem.value}”, read from the folder of the deck.`
     case 'image-outside-deck':

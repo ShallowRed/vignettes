@@ -74,7 +74,8 @@ export function useDeckPublication(options: DeckPublicationOptions) {
       return t('editor.publication.hintNeverPublished')
     const date = publishedAtLabel.value
     const version = versionNumber.value
-    if (unpublished.value) {
+    // Until the shared document syncs, `raw` is the draft the page loaded.
+    if (raw.value !== publishedRaw.value) {
       if (date && version)
         return t('editor.publication.hintUnpublishedVersion', { date, version })
       return date ? t('editor.publication.hintUnpublishedSince', { date }) : t('editor.publication.hintUnpublished')

@@ -26,8 +26,8 @@
       "downloadFailed": "The download failed",
       "actionsLabel": "Actions for “{title}”",
       "archive": {
-        "tooLarge": "The presentation is over {megabytes} MB or {images} images: the download gives its .md file.",
-        "noImage": "No image of the presentation could be downloaded: the download gives its .md file.",
+        "tooLarge": "The presentation is over {megabytes} MB or {images} images: you have downloaded its text, without its images.",
+        "noImage": "No image could be downloaded: you have downloaded the text of the presentation, without its images.",
         "imagesMissing": "An image could not go into the archive: the archive cites it by its address on the studio. | An image could not go into the archive: the archive cites it by its address on the studio. | {count} images could not go into the archive: the archive cites them by their address on the studio."
       }
     },
@@ -95,8 +95,8 @@
       "exportCsv": "Export CSV",
       "clearSelection": "Clear the selection",
       "linksCopied": "{n} links copied | Link copied | {n} links copied",
-      "linksCopiedPrivate": "Private presentation: only the people who have access can open it with this link. | Some presentations are private: only the people who have access can open them.",
-      "linksCopiedUnpublished": "Presentation never published: this link opens it once it is published. | Some presentations were never published: their links open them once they are published.",
+      "linksCopiedPrivate": "Private presentation: only the people who have access will be able to open it with this link. | Some presentations are private: only the people who have access will be able to open them.",
+      "linksCopiedUnpublished": "Presentation never published: the link will work once you publish it. | Some presentations were never published: their links will work once you publish them.",
       "linksCopiedPassword": "Presentation with a password: send it with this link. | Some presentations have a password: send it with their link.",
       "exported": "{n} presentation(s) exported",
       "viewItem": "View “{title}”",
@@ -120,7 +120,7 @@
       "updatedOn": "Updated on {date}"
     },
     "deckCreate": {
-      "description": "Creates a private presentation and opens it in the editor.",
+      "description": "The presentation will be private.",
       "titlePlaceholder": "Title of the presentation",
       "submit": "Create and edit",
       "created": "Presentation created",
@@ -165,7 +165,6 @@
       "createFailed": "Creation failed",
       "addressTaken": "The address “{slug}” is already taken.",
       "archiveAddressHelp": "Name of the .md file of the archive: /slides/{slug}",
-      "deckAddressHelp": "The address follows the title until you change it: /slides/{slug}",
       "missing": {
         "file": "Choose a .md or .zip file.",
         "title": "Type a title.",
@@ -185,15 +184,14 @@
       "submit": "Create the folder",
       "submitSubfolder": "Create the subfolder",
       "created": "Folder created",
-      "createdSubfolder": "Subfolder created",
-      "addressHelp": "The address follows the name until you change it: /projects/{slug}"
+      "createdSubfolder": "Subfolder created"
     },
     "projectEdit": {
       "title": "Edit the folder",
       "regenerateFromName": "Regenerate from the name",
       "saved": "Folder updated",
       "saveFailed": "Update failed",
-      "addressHelp": "Address of the folder: /projects/{slug}. Changing it breaks the old links to the folder."
+      "addressHelp": "/projects/{slug}. If you change the address, the old links to the folder will stop working."
     },
     "projectDelete": {
       "title": "Move the folder to the trash?",

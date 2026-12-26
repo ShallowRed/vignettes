@@ -24,17 +24,17 @@
       "downloadDraft": "Télécharger le brouillon",
       "draftFileName": "{slug}-brouillon",
       "downloadFailed": "Le téléchargement a échoué",
-      "actionsLabel": "Actions de « {title} »",
+      "actionsLabel": "Actions de «\u00a0{title}\u00a0»",
       "archive": {
-        "tooLarge": "La présentation dépasse {megabytes} Mo ou {images} images : le téléchargement donne son fichier .md.",
-        "noImage": "Aucune image de la présentation n'a pu être téléchargée : le téléchargement donne son fichier .md.",
-        "imagesMissing": "Une image n'a pas pu être mise dans l'archive : l'archive la cite par son adresse sur le studio. | Une image n'a pas pu être mise dans l'archive : l'archive la cite par son adresse sur le studio. | {count} images n'ont pas pu être mises dans l'archive : l'archive les cite par leur adresse sur le studio."
+        "tooLarge": "La présentation dépasse {megabytes} Mo ou {images} images\u00a0: vous avez téléchargé son texte, sans ses images.",
+        "noImage": "Aucune image n'a pu être téléchargée\u00a0: vous avez téléchargé le texte de la présentation, sans ses images.",
+        "imagesMissing": "Une image n'a pas pu être mise dans l'archive\u00a0: l'archive la cite par son adresse sur le studio. | Une image n'a pas pu être mise dans l'archive\u00a0: l'archive la cite par son adresse sur le studio. | {count} images n'ont pas pu être mises dans l'archive\u00a0: l'archive les cite par leur adresse sur le studio."
       }
     },
     "lifecycle": {
       "freeze": {
         "menu": "Geler…",
-        "title": "Geler la présentation ?",
+        "title": "Geler la présentation\u00a0?",
         "noticeTitle": "Version figée en ligne",
         "noticeDescription": "L'adresse {address} affiche la version figée de la présentation. Personne ne peut modifier son texte tant qu'elle reste gelée.",
         "confirm": "Geler",
@@ -42,7 +42,7 @@
       },
       "archive": {
         "menu": "Archiver…",
-        "title": "Archiver la présentation ?",
+        "title": "Archiver la présentation\u00a0?",
         "noticeTitle": "Retirée du catalogue public",
         "noticeDescription": "La présentation est gelée et retirée du catalogue public. L'adresse {address} affiche toujours sa version figée.",
         "confirm": "Archiver",
@@ -50,7 +50,7 @@
       },
       "unfreeze": {
         "menu": "Dégeler…",
-        "title": "Dégeler la présentation ?",
+        "title": "Dégeler la présentation\u00a0?",
         "noticeTitle": "De nouveau modifiable",
         "noticeDescription": "La présentation redevient modifiable, et l'adresse {address} affiche de nouveau sa version publiée.",
         "noticeDescriptionArchived": "La présentation redevient modifiable et revient dans le catalogue public. L'adresse {address} affiche de nouveau sa version publiée.",
@@ -74,12 +74,12 @@
       "edit": "Modifier…",
       "manageAccess": "Gérer l'accès…",
       "delete": "Mettre à la corbeille…",
-      "actionsLabel": "Actions du dossier « {name} »",
+      "actionsLabel": "Actions du dossier «\u00a0{name}\u00a0»",
       "sharedAccess": "{n} accès partagé(s) au dossier"
     },
     "table": {
       "selectAll": "Tout sélectionner",
-      "selectRow": "Sélectionner « {title} »",
+      "selectRow": "Sélectionner «\u00a0{title}\u00a0»",
       "variantColumn": "Variante",
       "fileColumn": "Fichier",
       "replacedBy": "Remplacée par {slug}",
@@ -95,12 +95,12 @@
       "exportCsv": "Exporter CSV",
       "clearSelection": "Effacer la sélection",
       "linksCopied": "{n} liens copiés | Lien copié | {n} liens copiés",
-      "linksCopiedPrivate": "Présentation privée : seules les personnes qui y ont accès l'ouvrent avec ce lien. | Des présentations sont privées : seules les personnes qui y ont accès les ouvrent.",
-      "linksCopiedUnpublished": "Présentation jamais publiée : ce lien l'ouvre à partir de sa publication. | Des présentations n'ont jamais été publiées : leurs liens les ouvrent à partir de leur publication.",
-      "linksCopiedPassword": "Présentation avec mot de passe : envoyez-le avec ce lien. | Des présentations ont un mot de passe : envoyez-le avec leur lien.",
+      "linksCopiedPrivate": "Présentation privée\u00a0: seules les personnes qui y ont accès pourront l'ouvrir avec ce lien. | Des présentations sont privées\u00a0: seules les personnes qui y ont accès pourront les ouvrir.",
+      "linksCopiedUnpublished": "Présentation jamais publiée\u00a0: le lien fonctionnera quand vous l'aurez publiée. | Des présentations n'ont jamais été publiées\u00a0: leurs liens fonctionneront quand vous les aurez publiées.",
+      "linksCopiedPassword": "Présentation avec mot de passe\u00a0: envoyez-le avec ce lien. | Des présentations ont un mot de passe\u00a0: envoyez-le avec leur lien.",
       "exported": "{n} présentation(s) exportée(s)",
-      "viewItem": "Consulter « {title} »",
-      "editItem": "Modifier « {title} »"
+      "viewItem": "Consulter «\u00a0{title}\u00a0»",
+      "editItem": "Modifier «\u00a0{title}\u00a0»"
     },
     "toolbar": {
       "searchPlaceholder": "Rechercher…",
@@ -116,11 +116,11 @@
       "slides": "diapositive | diapositive | diapositives",
       "variantsLabel": "Variantes",
       "unpublishedChanges": "Modifications non publiées",
-      "replacedBy": "Remplacée par « {title} »",
+      "replacedBy": "Remplacée par «\u00a0{title}\u00a0»",
       "updatedOn": "Modifiée le {date}"
     },
     "deckCreate": {
-      "description": "Crée une présentation privée et l'ouvre dans l'éditeur.",
+      "description": "La présentation sera privée.",
       "titlePlaceholder": "Titre de la présentation",
       "submit": "Créer et modifier",
       "created": "Présentation créée",
@@ -143,29 +143,28 @@
         "dropLabel": "Déposez un fichier .md ou .zip",
         "dropDescription": "ou cliquez pour le choisir. Son en-tête donne le titre et le thème.",
         "fromFile": "Lu dans l'en-tête du fichier.",
-        "titleTyped": "Écrivez le titre : il sera ajouté à l'en-tête du fichier.",
+        "titleTyped": "Écrivez le titre\u00a0: il sera ajouté à l'en-tête du fichier.",
         "defaultTheme": "{theme}, le thème par défaut",
-        "titleMissing": "L'en-tête du fichier ne donne pas de titre : ajoutez la clé title.",
+        "titleMissing": "L'en-tête du fichier ne donne pas de titre\u00a0: ajoutez la clé title.",
         "keysInvalid": "L'en-tête du fichier a une valeur refusée pour la clé {keys}. | L'en-tête du fichier a une valeur refusée pour la clé {keys}. | L'en-tête du fichier a des valeurs refusées pour les clés {keys}.",
-        "yamlInvalid": "L'en-tête du fichier est illisible : écrivez une clé par ligne, sous la forme clé: valeur, et mettez entre guillemets une valeur qui contient « : »."
+        "yamlInvalid": "L'en-tête du fichier est illisible\u00a0: écrivez une clé par ligne, sous la forme clé: valeur, et mettez entre guillemets une valeur qui contient «\u00a0:\u00a0»."
       },
       "archive": {
-        "description": "La présentation « {title} » est créée. Elle est privée.",
+        "description": "La présentation «\u00a0{title}\u00a0» est créée. Elle est privée.",
         "notSent": "Une image n'a pas été envoyée. | Une image n'a pas été envoyée. | {count} images n'ont pas été envoyées.",
         "slide": "Diapositive {number}",
         "frontmatter": "En-tête de la présentation",
         "sendAgain": "Renvoyer l'image | Renvoyer l'image | Renvoyer les images",
         "openDeck": "Ouvrir la présentation",
-        "nameDiffers": "Le studio a rangé l'image sous un autre nom : ouvrez la présentation et ajoutez l'image depuis l'éditeur.",
+        "nameDiffers": "Le studio a rangé l'image sous un autre nom\u00a0: ouvrez la présentation et ajoutez l'image depuis l'éditeur.",
         "noAnswer": "Le studio n'a pas répondu."
       }
     },
     "form": {
       "slugInvalid": "Lettres, chiffres, tirets et underscores uniquement",
       "createFailed": "Échec de la création",
-      "addressTaken": "L'adresse « {slug} » est déjà prise.",
-      "archiveAddressHelp": "Nom du fichier .md de l'archive : /slides/{slug}",
-      "deckAddressHelp": "L'adresse suit le titre tant que vous ne la modifiez pas : /slides/{slug}",
+      "addressTaken": "L'adresse «\u00a0{slug}\u00a0» est déjà prise.",
+      "archiveAddressHelp": "Nom du fichier .md de l'archive\u00a0: /slides/{slug}",
       "missing": {
         "file": "Choisissez un fichier .md ou .zip.",
         "title": "Saisissez un titre.",
@@ -181,22 +180,21 @@
       "subfolderNamePlaceholder": "Nom du sous-dossier",
       "parent": "Dossier parent",
       "fillFromName": "Remplir depuis le nom",
-      "colorHelp": "Optionnel : teinte l'icône du dossier.",
+      "colorHelp": "Optionnel\u00a0: teinte l'icône du dossier.",
       "submit": "Créer le dossier",
       "submitSubfolder": "Créer le sous-dossier",
       "created": "Dossier créé",
-      "createdSubfolder": "Sous-dossier créé",
-      "addressHelp": "L'adresse suit le nom tant que vous ne la modifiez pas : /projects/{slug}"
+      "createdSubfolder": "Sous-dossier créé"
     },
     "projectEdit": {
       "title": "Modifier le dossier",
       "regenerateFromName": "Régénérer depuis le nom",
       "saved": "Dossier mis à jour",
       "saveFailed": "Échec de la mise à jour",
-      "addressHelp": "Adresse du dossier : /projects/{slug}. La changer casse les anciens liens du dossier."
+      "addressHelp": "/projects/{slug}. Si vous changez l'adresse, les anciens liens du dossier ne fonctionneront plus."
     },
     "projectDelete": {
-      "title": "Mettre le dossier à la corbeille ?",
+      "title": "Mettre le dossier à la corbeille\u00a0?",
       "noticeTitle": "Réversible",
       "noticeWithDecks": "Ce dossier et ses {n} présentation seront mis à la corbeille. Vous pourrez tout restaurer d'un coup. | Ce dossier et sa présentation seront mis à la corbeille. Vous pourrez tout restaurer d'un coup. | Ce dossier et ses {n} présentations seront mis à la corbeille. Vous pourrez tout restaurer d'un coup.",
       "noticeWithSubfolders": "Ce dossier et {subfolders} seront mis à la corbeille. Vous pourrez tout restaurer d'un coup. | Ce dossier, {subfolders} et une présentation seront mis à la corbeille. Vous pourrez tout restaurer d'un coup. | Ce dossier, {subfolders} et {n} présentations seront mis à la corbeille. Vous pourrez tout restaurer d'un coup.",

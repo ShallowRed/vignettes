@@ -53,19 +53,19 @@
       "passwordDefinedHint": "Un mot de passe est défini. Saisissez-en un nouveau pour le remplacer.",
       "passwordMissingWarning": "Sans mot de passe, la présentation serait inaccessible à tous.",
       "grants": "Accès individuels",
-      "grantsHint": "Des comptes qui l'ouvrent ou la modifient, quelle que soit sa visibilité. Un accès s'applique dès son ajout.",
+      "grantsHint": "Comptes qui peuvent ouvrir ou modifier la présentation, même privée.",
       "noGrants": "Aucun accès individuel.",
       "folderGrants": "Accès donnés par le dossier",
-      "folderGrantsHint": "Modifiables depuis « Gérer l'accès » de ce dossier.",
+      "folderGrantsHint": "Modifiables depuis «\u00a0Gérer l'accès\u00a0» de ce dossier.",
       "folderGrantsOwnerHint": "Un Propriétaire du studio les gère depuis ce dossier.",
       "variantsIntro": "Les variantes d'une présentation, une par langue ou par format, sont sur la même carte du dossier.",
       "family": "Famille",
       "familyHint": "Le nom commun des variantes.",
       "noFamily": "Aucune",
       "variant": "Variante",
-      "variantHint": "Le libellé de cette variante sur la carte et dans le lecteur : FR, EN, Vidéo…",
+      "variantHint": "Le libellé de cette variante sur la carte et dans le lecteur\u00a0: FR, EN, Vidéo…",
       "supersededBy": "Remplacée par",
-      "supersededByHint": "La présentation passe dans les éditions remplacées du dossier.",
+      "supersededByHint": "Une fois remplacée, la présentation est rangée dans les éditions remplacées du dossier.",
       "noReplacement": "Aucune",
       "saved": "Réglages enregistrés",
       "saveFailed": "Échec de l'enregistrement",
@@ -74,7 +74,7 @@
       "sharingTitle": "Partage"
     },
     "delete": {
-      "title": "Mettre à la corbeille ?",
+      "title": "Mettre à la corbeille\u00a0?",
       "noticeTitle": "Réversible",
       "noticeDescription": "La présentation est mise à la corbeille. Vous pourrez la restaurer, ou la supprimer définitivement depuis la corbeille.",
       "trashed": "Présentation mise à la corbeille",
@@ -83,23 +83,22 @@
     "duplicate": {
       "variantTitle": "Créer une variante",
       "editionTitle": "Nouvelle édition",
-      "variantDescription": "Une copie de « {title} » dans la même famille : vous trouvez les deux sur la même carte et passez de l'une à l'autre dans le lecteur.",
-      "editionDescription": "Une copie de « {title} » qui la remplace : l'ancienne passe dans les éditions remplacées du dossier.",
+      "variantDescription": "Une copie de «\u00a0{title}\u00a0» dans la même famille\u00a0: vous trouvez les deux sur la même carte et passez de l'une à l'autre dans le lecteur.",
+      "editionDescription": "Une copie de «\u00a0{title}\u00a0» qui la remplace\u00a0: l'ancienne sera rangée dans les éditions remplacées du dossier.",
       "sourceLabel": "Libellé de l'original",
       "sourceLabelHelp": "FR, Vidéo, Long…",
       "variantLabel": "Libellé de la variante",
       "variantLabelHelp": "EN, Atelier, Court…",
-      "copyNoteDraft": "La copie reprend le texte du brouillon, le dossier, le thème et les accès, et s'ouvre dans l'éditeur.",
-      "copyNotePublished": "La copie reprend le texte publié, le dossier, le thème et les accès, et s'ouvre dans l'éditeur.",
+      "copyNoteDraft": "La copie aura le texte du brouillon, le dossier et le thème de l'original, sans ses accès individuels.",
+      "copyNotePublished": "La copie aura le texte publié, le dossier et le thème de l'original, sans ses accès individuels.",
       "createVariant": "Créer la variante",
       "createEdition": "Créer l'édition",
       "variantCreated": "Variante créée",
       "editionCreated": "Nouvelle édition créée",
       "failed": "Échec de la copie",
-      "sourceAddress": "C'est l'adresse de la présentation d'origine : changez le titre ou l'adresse.",
+      "sourceAddress": "C'est l'adresse de la présentation d'origine\u00a0: changez le titre ou l'adresse.",
       "missingSourceLabel": "Saisissez le libellé de l'original.",
-      "missingVariantLabel": "Saisissez le libellé de la variante.",
-      "variantAddressHelp": "L'adresse suit le titre et le libellé de la variante tant que vous ne la modifiez pas : /slides/{slug}"
+      "missingVariantLabel": "Saisissez le libellé de la variante."
     },
     "history": {
       "title": "Versions",
@@ -137,10 +136,10 @@
       "snapshotNamePlaceholder": "Nom de l'instantané (facultatif)",
       "capture": "Capturer",
       "snapshotCapturedAt": "Instantané capturé à {time}",
-      "snapshotUnchanged": "Brouillon enregistré : le dernier instantané le contient déjà",
-      "snapshotOffline": "La connexion au serveur est perdue : attendez son retour ou passez en solo pour capturer un instantané.",
+      "snapshotUnchanged": "Brouillon enregistré\u00a0: le dernier instantané le contient déjà",
+      "snapshotOffline": "La connexion au serveur est perdue\u00a0: attendez son retour ou passez en solo pour capturer un instantané.",
       "snapshotFailed": "Échec de la capture",
-      "confirmTitle": "Remplacer le brouillon par ce texte ?",
+      "confirmTitle": "Remplacer le brouillon par ce texte\u00a0?",
       "confirmDescription": "Le brouillon actuel reste dans l'historique comme instantané.",
       "download": "Télécharger",
       "version": "Version {version}"
@@ -151,8 +150,7 @@
     },
     "projectAccess": {
       "title": "Accès · {project}",
-      "description": "Ouvre tout le dossier à un compte précis.",
-      "masterKeyHint": "Un accès accordé ici ouvre toutes les présentations du dossier, privées comprises.",
+      "description": "Les comptes ajoutés ici peuvent ouvrir toutes les présentations du dossier, même privées.",
       "noGrants": "Aucun accès au dossier."
     },
     "sharing": {
@@ -172,7 +170,7 @@
       "folderLoadFailed": "Les accès du dossier n'ont pas pu être chargés.",
       "removeFailed": "Échec du retrait",
       "roleChangeFailed": "Échec de la modification",
-      "editorPastLimit": "Cet accès dure au-delà du {date}, date de fin de votre propre accès : vous ne pouvez pas le passer en « Édition ».",
+      "editorPastLimit": "Cet accès dure au-delà du {date}, date de fin de votre propre accès\u00a0: vous ne pouvez pas le passer en «\u00a0Édition\u00a0».",
       "accountAuthorized": "Compte autorisé",
       "accountAuthorizedDescription": "{login} peut maintenant recevoir un accès.",
       "authorizeFailed": "Échec de l'autorisation"
@@ -185,12 +183,12 @@
       "durationPending": "Chargement…",
       "submitGrant": "Ajouter l'accès",
       "share": "Partager",
-      "allAccountsGranted": "Les comptes connus ont déjà accès par leur rôle. Autorisez une nouvelle adresse :",
+      "allAccountsGranted": "Les comptes connus ont déjà accès par leur rôle. Autorisez une nouvelle adresse\u00a0:",
       "authorizeNewAccount": "Autoriser un compte qui ne s'est jamais connecté…",
       "provider": "Fournisseur de connexion",
       "authorize": "Autoriser",
       "ownHandle": "Vous ne pouvez pas modifier votre propre accès.",
-      "noEmailNotice": "Aucun email n'est envoyé : partagez le lien vous-même. L'accès s'appliquera dès sa première connexion {provider}."
+      "noEmailNotice": "Aucun email n'est envoyé\u00a0: partagez le lien vous-même. La personne aura cet accès dès sa première connexion {provider}."
     },
     "handles": {
       "googleLabel": "Adresse du compte Google",
@@ -230,7 +228,7 @@
       "emptyResolved": "Aucun commentaire résolu.",
       "newerVersion": "Une version plus récente de la présentation est publiée.",
       "reload": "Recharger",
-      "readOnlyNotice": "Présentation figée : les commentaires sont en lecture seule.",
+      "readOnlyNotice": "Présentation figée\u00a0: les commentaires sont en lecture seule.",
       "newPlaceholder": "Écrire un commentaire…",
       "replyPlaceholder": "Écrire une réponse…",
       "editPlaceholder": "Modifier le message…",
@@ -263,7 +261,7 @@
       },
       "errors": {
         "loadFailed": "Les commentaires n'ont pas pu être chargés.",
-        "unconfirmed": "La connexion a été coupée : votre message est peut-être déjà enregistré. Vérifiez la liste avant de le renvoyer.",
+        "unconfirmed": "La connexion a été coupée\u00a0: votre message est peut-être déjà enregistré. Vérifiez la liste avant de le renvoyer.",
         "threadGone": "Ce commentaire n'est plus disponible.",
         "createFailed": "Le commentaire n'a pas pu être publié.",
         "replyFailed": "La réponse n'a pas pu être enregistrée.",
@@ -272,10 +270,10 @@
         "moveFailed": "L'épingle n'a pas pu être déplacée.",
         "editFailed": "Le message n'a pas pu être modifié.",
         "deleteFailed": "Le message n'a pas pu être supprimé.",
-        "unauthorized": "Votre session a expiré : reconnectez-vous pour commenter.",
+        "unauthorized": "Votre session a expiré\u00a0: reconnectez-vous pour commenter.",
         "forbidden": "Vous n'avez pas l'autorisation de modifier les commentaires de cette présentation.",
         "conflict": "La présentation a été republiée ou la limite est atteinte. La liste vient d'être actualisée.",
-        "rateLimited": "Trop d'actions en peu de temps : réessayez dans un instant."
+        "rateLimited": "Trop d'actions en peu de temps\u00a0: réessayez dans un instant."
       }
     }
   }

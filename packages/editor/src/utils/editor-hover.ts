@@ -2,9 +2,10 @@ import type { Extension } from '@codemirror/state'
 import type { Translate } from '../config/editor-reference'
 import type { ReferenceCard } from './editor-tooltip'
 import { hoverTooltip } from '@codemirror/view'
-import { attributedDirective, attributeNamed, componentAttributeMentions, directiveMentions, inLanguage } from '@vignettes/core/deck'
+import { attributedDirective, attributeNamed, componentAttributeMentions, directiveMentions } from '@vignettes/core/deck'
 import { directiveEntry } from '../config/editor-reference'
 import { referenceCard } from './editor-tooltip'
+import { interfaceText } from './interface-text'
 
 /**
  * The tooltip under the pointer in the slide body: the name, the description
@@ -46,7 +47,7 @@ export function referenceAt(raw: string, line: number, column: number, options: 
     return {
       from: written.column,
       to: written.column + nameLength(written),
-      card: { syntax: declared.name, description: inLanguage(declared.description, options.lang), values: declared.values, default: declared.default, docs: options.docsUrl(component.docs) },
+      card: { syntax: declared.name, description: interfaceText(declared.description, options.lang), values: declared.values, default: declared.default, docs: options.docsUrl(component.docs) },
     }
   }
   const directive = directiveMentions(raw).find(mention => mention.line === line && column >= mention.column && column <= mention.column + mention.length)

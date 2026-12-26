@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { EditorView } from '@codemirror/view'
 import type { ComponentAttribute } from '@vignettes/core/deck'
-import { inLanguage } from '@vignettes/core/deck'
 import { useCursorReading } from '../composables/useCursorReading'
 import { directiveEntry } from '../config/editor-reference'
 import { attributeChange, attributeGroups, attributeValue, componentAt } from '../utils/editor-properties'
+import { interfaceText } from '../utils/interface-text'
 import { labelFromXl, menuWidth } from '../utils/toolbar-buttons'
 
 // The attributes of the component under the cursor. Each choice rewrites its
@@ -100,8 +100,8 @@ watch(() => open.value && current.value ? `${current.value.syntax}:${current.val
               />
             </div>
             <CodeText
-              :text="inLanguage(attribute.description, locale)"
-              :title="inLanguage(attribute.description, locale)"
+              :text="interfaceText(attribute.description, locale)"
+              :title="interfaceText(attribute.description, locale)"
               class="text-xs text-muted line-clamp-2 [&_code]:text-default"
             />
             <ChoiceRow
@@ -140,7 +140,7 @@ watch(() => open.value && current.value ? `${current.value.syntax}:${current.val
             >
               <code
                 class="text-default"
-                :title="inLanguage(attribute.description, locale)"
+                :title="interfaceText(attribute.description, locale)"
               >{{ attribute.name }}</code>{{ index < groups.inText.length - 1 ? ', ' : '.' }}
             </template>
           </p>

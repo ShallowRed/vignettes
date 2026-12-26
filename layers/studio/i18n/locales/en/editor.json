@@ -29,7 +29,7 @@
       "soloTooltip": "Solo mode: you save the draft yourself, and the save is refused when a more recent version exists.",
       "ended": {
         "refused": "This tab has no access to the shared draft: reload the page.",
-        "tooLong": "This deck is longer than a shared draft can be: switch to solo to shorten it.",
+        "tooLong": "This presentation is longer than a shared draft can be: switch to solo to shorten it.",
         "closed": "The connection of this tab to the shared draft is closed: copy the text of the tab if needed, then reload the page."
       },
       "reload": "Reload",
@@ -66,11 +66,10 @@
     },
     "preview": {
       "present": "Present",
-      "presentVersion": "Present the live version",
       "preview": "Preview",
-      "previewTip": "The draft full screen, as it would be published",
-      "presentVersionTip": "The published version, without the changes of the draft",
-      "presentNeverPublished": "Publish the presentation to present it."
+      "previewTip": "Open the draft where the cursor is",
+      "presentTip": "Open the live version where the cursor is",
+      "presentNeverPublished": "Available after the first publication"
     },
     "imageUpload": {
       "failed": "The image “{name}” was not uploaded",

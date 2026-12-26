@@ -53,7 +53,7 @@
       "passwordDefinedHint": "A password is set. Enter a new one to replace it.",
       "passwordMissingWarning": "Without a password, nobody could open the presentation.",
       "grants": "Individual grants",
-      "grantsHint": "Accounts that open or edit it, whatever its visibility. A grant applies as soon as it is added.",
+      "grantsHint": "Accounts that can open or edit the presentation, even a private one.",
       "noGrants": "No individual grant.",
       "folderGrants": "Access given by the folder",
       "folderGrantsHint": "Editable from \"Manage access\" on this folder.",
@@ -65,7 +65,7 @@
       "variant": "Variant",
       "variantHint": "The label of this variant on the card and in the viewer: FR, EN, Video…",
       "supersededBy": "Replaced by",
-      "supersededByHint": "The presentation moves to the replaced editions of the folder.",
+      "supersededByHint": "Once replaced, the presentation is filed in the replaced editions of the folder.",
       "noReplacement": "None",
       "saved": "Settings saved",
       "saveFailed": "Saving failed",
@@ -84,13 +84,13 @@
       "variantTitle": "Create a variant",
       "editionTitle": "New edition",
       "variantDescription": "A copy of \"{title}\" in the same family: you find both on one card and switch between them in the viewer.",
-      "editionDescription": "A copy of \"{title}\" that replaces it: the old one moves to the replaced editions of the folder.",
+      "editionDescription": "A copy of \"{title}\" that replaces it: the old one will be filed in the replaced editions of the folder.",
       "sourceLabel": "Label of the original",
       "sourceLabelHelp": "FR, Video, Long…",
       "variantLabel": "Label of the variant",
       "variantLabelHelp": "EN, Workshop, Short…",
-      "copyNoteDraft": "The copy takes the text of the draft, the folder, the theme and the access, and opens in the editor.",
-      "copyNotePublished": "The copy takes the published text, the folder, the theme and the access, and opens in the editor.",
+      "copyNoteDraft": "The copy will have the draft text, the folder and the theme of the original, without its individual grants.",
+      "copyNotePublished": "The copy will have the published text, the folder and the theme of the original, without its individual grants.",
       "createVariant": "Create the variant",
       "createEdition": "Create the edition",
       "variantCreated": "Variant created",
@@ -98,8 +98,7 @@
       "failed": "Copy failed",
       "sourceAddress": "This is the address of the original presentation: change the title or the address.",
       "missingSourceLabel": "Type the label of the original.",
-      "missingVariantLabel": "Type the label of the variant.",
-      "variantAddressHelp": "The address follows the title and the label of the variant until you change it: /slides/{slug}"
+      "missingVariantLabel": "Type the label of the variant."
     },
     "history": {
       "title": "Versions",
@@ -151,8 +150,7 @@
     },
     "projectAccess": {
       "title": "Access · {project}",
-      "description": "Opens the whole folder to one account.",
-      "masterKeyHint": "A grant given here opens every presentation of the folder, private ones included.",
+      "description": "The accounts added here can open every presentation of the folder, even private ones.",
       "noGrants": "No grant on the folder."
     },
     "sharing": {
@@ -190,7 +188,7 @@
       "provider": "Sign-in provider",
       "authorize": "Authorize",
       "ownHandle": "You cannot change your own grant.",
-      "noEmailNotice": "No email is sent: share the link yourself. The grant applies from their first {provider} sign-in."
+      "noEmailNotice": "No email is sent: share the link yourself. The person will have this access from their first {provider} sign-in."
     },
     "handles": {
       "googleLabel": "Google account address",

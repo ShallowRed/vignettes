@@ -11,8 +11,8 @@ import { requestErrorMessage } from '../utils/request-error'
 /**
  * Copy a deck as a new draft, opened in the editor. A variant stands beside the
  * source in its family (a language, a format); an edition replaces it, the
- * source moving to the folder's replaced editions. The copy keeps the folder,
- * the theme and the access of the source.
+ * source moving to the folder's replaced editions. The copy keeps the folder
+ * and the theme of the source.
  */
 const props = defineProps<{
   item: PresentationListItem
@@ -149,7 +149,7 @@ function submit() {
         <AddressField
           v-model="slug"
           :error="slugError"
-          :help="t(isVariant ? 'deck.duplicate.variantAddressHelp' : 'catalog.form.deckAddressHelp', { slug: state.slug || '…' })"
+          :help="`/slides/${state.slug || '…'}`"
           :placeholder="t('common.fields.slugPlaceholder')"
           :fill-label="t('common.actions.fillFromTitle')"
           :can-fill="Boolean(state.title.trim())"
