@@ -6,7 +6,7 @@ import { publicationAccess, readsPublishedText } from '../../../shared/presentat
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
-import { decks, deckVersions } from './schema.ts'
+import { decks, deckVersions, spaces, TRANSACTION_SPACE } from './schema.ts'
 
 /**
  * PostgreSQL adapters for the content ports. `writer.save` publishes, with the
@@ -59,7 +59,8 @@ export function createDbContent(db: PostgresDb): DeckContent {
           const [published] = readsPublishedText(current, input)
             ? await tx.select({ raw: deckVersions.raw }).from(deckVersions).where(eq(deckVersions.id, current.publishedVersionId))
             : []
-          const accessAxes = publicationAccess(current, prepared.raw, { accessFromText: input.accessFromText, publishedRaw: published?.raw })
+          const [space] = await tx.select({ publishes: spaces.publishes }).from(spaces).where(eq(spaces.id, TRANSACTION_SPACE))
+          const accessAxes = publicationAccess(current, prepared.raw, { accessFromText: input.accessFromText, publishedRaw: published?.raw, publishes: space!.publishes })
 
           const derived = {
             title: (meta.title as string) || prepared.slug,

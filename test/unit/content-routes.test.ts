@@ -7,7 +7,7 @@ import { answerTo } from '../../layers/studio/server/reading/answer'
 import { servedText } from '../../layers/studio/server/reading/served-text'
 import { listVisiblePresentations } from '../../layers/studio/server/utils/catalog'
 import { hasRoom, useCollabServer, useDraftStore, useSnapshotStore, writeDraftText } from '../../layers/studio/server/utils/collab'
-import { useStores } from '../../layers/studio/server/utils/db'
+import { useInstanceStores, useStores } from '../../layers/studio/server/utils/db'
 import { readInProcess, readPage } from '../../layers/studio/server/utils/deck-reading'
 import { READING_LIMITS } from '../../layers/studio/server/utils/reading-queue'
 import { useDbContent, useMediaIndex, useProjectStore } from '../../layers/studio/server/utils/sources'
@@ -53,6 +53,27 @@ describe('the content routes', () => {
       .resolves
       .toEqual([{ slug: 'hidden', action: 'create', folderMissing: null }])
     expect((await listVisiblePresentations(anon())).map(deck => deck.slug)).toContain('hidden')
+  })
+
+  it('push keeps private a deck whose text is public in a space that does not publish, and says so', async () => {
+    await useInstanceStores().spaces.setPublishes(1, false)
+    const open = stub('open', '---\ntitle: Open\nstatus: public\n---\n\n# One')
+    for (const apply of [false, true]) {
+      await expect(push(token({ body: { stubs: [open, stub('closed', V1)], apply } }))).resolves.toEqual([
+        { slug: 'open', action: 'create', folderMissing: null, keptPrivate: true },
+        { slug: 'closed', action: 'create', folderMissing: null },
+      ])
+    }
+    await expect(testRows().select('decks', { slug: 'open' })).resolves.toMatchObject([{ status: 'private', managed: true }])
+  })
+
+  it('push turns private the row of a known deck whose text is public in a space that does not publish, and pull reads it so', async () => {
+    await seedDeck(testRows(), 'known', { status: 'public', accessPasswordHash: 'hash' })
+    await useInstanceStores().spaces.setPublishes(1, false)
+    await expect(pull(token({ query: { slugs: 'known' } }))).resolves.toMatchObject([{ status: 'private' }])
+    const raw = '---\ntitle: Known\nstatus: public\n---\n\n# Two'
+    await expect(push(token({ body: { stubs: [stub('known', raw)], apply: true } }))).resolves.toMatchObject([{ action: 'republish', keptPrivate: true }])
+    await expect(testRows().select('decks', { slug: 'known' })).resolves.toMatchObject([{ status: 'private', accessPasswordHash: null }])
   })
 
   it('push plans, then creates a deck from its frontmatter and the registry', async () => {

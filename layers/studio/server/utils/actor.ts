@@ -1,7 +1,7 @@
 import type { AppSession, Role, TokenScope } from '#shared/access'
 import type { H3Event } from 'h3'
 import type { RequestSpace } from './space'
-import { tokenRole } from '#shared/access'
+import { isPrivileged, tokenRole } from '#shared/access'
 import { isErrorPage, pageOwner } from '#shared/origins'
 import { unsealSession } from 'h3'
 import { measureActorRead } from './actor-read'
@@ -9,7 +9,7 @@ import { serverConfig, sessionSettings } from './config'
 import { requestSide } from './deck-origin'
 import { viewPassIdentity } from './deck-pass'
 import { authenticatePersonalToken, personalTokenActor } from './personal-token'
-import { lastSpaceOf } from './space'
+import { lastSpaceOf, spacePublishes } from './space'
 import { useAccountStore, useMemberStore } from './users'
 
 interface SessionUser {
@@ -221,12 +221,13 @@ export async function getAppSession(event: H3Event): Promise<AppSession> {
   const actor = await getActor(event)
   const session = actor.id ? await getUserSession(event).catch(() => null) : null
   const identity = { user: session?.user || null, loggedIn: !!session?.user }
+  const inSpace = async () => ({ ...identity, role: actor.role, ...(isPrivileged(actor.role) && { publishes: await spacePublishes() }) })
   if (!serverConfig().spaceAddresses)
-    return { ...identity, role: actor.role }
+    return await inSpace()
   const spaces = identity.loggedIn ? await useAccountStore().spaces(actor.id!) : []
   const { id, slug, name } = event.context.requestSpace as RequestSpace
   if (slug !== null)
-    return { ...identity, role: actor.role, space: { id, slug, name: name! }, spaces }
+    return { ...await inSpace(), space: { id, slug, name: name! }, spaces }
   if (pageOwner(event.path) !== 'instance' && !isErrorPage(event.path))
     return { ...identity, role: actor.role, spaces }
   const last = lastSpaceOf(event, spaces)

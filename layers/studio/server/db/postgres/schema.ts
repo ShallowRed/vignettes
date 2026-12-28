@@ -19,6 +19,7 @@ export const spaces = pgTable('spaces', {
   id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
   slug: text('slug').notNull().unique(),
   name: text('name').notNull(),
+  publishes: boolean('publishes').notNull().default(false),
 })
 
 export const spaceNames = pgTable('space_names', {
@@ -27,11 +28,11 @@ export const spaceNames = pgTable('space_names', {
   createdAt: date('created_at').notNull(),
 })
 
-/**
- * The space a row belongs to: by default the one of the transaction, the
- * setting that the row security policies of the migrations read too.
- */
-const spaceId = () => integer('space_id').notNull().default(sql`nullif(current_setting('vignettes.space', true), '')::integer`).references(() => spaces.id)
+/** The space of the transaction, the setting that the row security policies of the migrations read too. */
+export const TRANSACTION_SPACE = sql`nullif(current_setting('vignettes.space', true), '')::integer`
+
+/** The space a row belongs to: by default the one of the transaction. */
+const spaceId = () => integer('space_id').notNull().default(TRANSACTION_SPACE).references(() => spaces.id)
 
 export const decks = pgTable('decks', {
   spaceId: spaceId(),

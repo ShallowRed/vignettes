@@ -2,6 +2,7 @@ import process from 'node:process'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { gateOptionsOf } from '../../layers/studio/server/utils/access'
 import { listVisiblePresentations } from '../../layers/studio/server/utils/catalog'
+import { useInstanceStores } from '../../layers/studio/server/utils/db'
 import { useGrants, usePermissionStore, useProjectPermissionStore } from '../../layers/studio/server/utils/sources'
 import { anon, asUser, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
@@ -63,6 +64,16 @@ afterAll(() => {
   if (previous === undefined)
     delete process.env.NUXT_CONTENT_TOKEN
   else process.env.NUXT_CONTENT_TOKEN = previous
+})
+
+describe('a publication in a space that does not publish', () => {
+  beforeEach(() => useInstanceStores().spaces.setPublishes(1, false))
+
+  it.each([['asks for a public status', OPEN_TEXT, true], ['asks for none', CLOSED_TEXT, undefined]])('leaves the deck private, and says so when its text %s', async (_, raw, keptPrivate) => {
+    await saveDraft(editor({ ...slug, body: { raw } }))
+    expect((await publishDeck(editor(slug)) as { keptPrivate?: true }).keptPrivate).toBe(keptPrivate)
+    expect(await axes()).toMatchObject({ status: 'private', accessPasswordHash: null, managed: true })
+  })
 })
 
 describe('the first publication of a row that is not managed and has no published version', () => {

@@ -1,11 +1,12 @@
 import type { DeckDraftSource } from '#shared/presentations'
+import { servedAccess } from '#shared/access'
 import { resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
 import { servedText } from '../../reading/served-text'
 import { assertCanReadDraft, gateDeckAccess, gateOptionsOf, isFreezeRead } from '../../utils/access'
 import { currentDraftText, useDraftStore } from '../../utils/collab'
 import { serverConfig } from '../../utils/config'
 import { useDbContent, useDeckMeta } from '../../utils/sources'
-import { currentSpace } from '../../utils/space'
+import { currentSpace, spacePublishes } from '../../utils/space'
 
 /**
  * Serve a deck by slug from its published database version. For managed decks the
@@ -35,7 +36,7 @@ export default defineEventHandler(async (event) => {
     return {
       content,
       space: currentSpace(),
-      status: meta?.managed ? meta.status : resolveDeckStatus(content),
+      status: meta?.managed ? meta.status : servedAccess({ status: resolveDeckStatus(content) }, await spacePublishes()).status,
       title: meta?.managed ? meta.title : (splitFrontmatter(content).data.title as string | undefined),
       from: draft ? 'draft' as const : 'published' as const,
       writable: useDraftStore().isWritable(),

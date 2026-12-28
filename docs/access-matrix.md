@@ -8,8 +8,9 @@ The global role of an account, `owner`, `editor` or `viewer`, is the role of its
 
 1. **Deck in the trash?** (`decks.deleted_at`): 404 everywhere, read and write alike (`isTrashed` in the edit guards and the collab upgrade).
 2. **`managed` row?** The database is the truth for the access axes. Otherwise (a deck never published nor edited by an admin), the frontmatter decides. A publication makes the row managed, with the axes of [Publishing a deck](#publishing-a-deck).
-3. **`decideAccess(status, role, grant, hasPassword, passwordGranted, asksToSignIn)`**: allow / deny / needs-password (401 + `data.requiresPassword`). On a read, a refusal answers 401 to an anonymous visitor and 404 to a signed-in account, the answer of a slug that does not exist. On an edit, it answers 403 to whoever can read the deck and 404 otherwise.
-4. **`canList(status, lifecycle, role, grant)`**: presence in the catalog. Listing and opening are two distinct axes.
+3. **Does the space publish?** (`spaces.publishes`): otherwise each deck is served as `private`, without a password, whatever its row or its text holds ([A space that does not publish](#a-space-that-does-not-publish)).
+4. **`decideAccess(status, role, grant, hasPassword, passwordGranted, asksToSignIn)`**: allow / deny / needs-password (401 + `data.requiresPassword`). On a read, a refusal answers 401 to an anonymous visitor and 404 to a signed-in account, the answer of a slug that does not exist. On an edit, it answers 403 to whoever can read the deck and 404 otherwise.
+5. **`canList(status, lifecycle, role, grant)`**: presence in the catalog. Listing and opening are two distinct axes.
 
 ## The four axes
 
@@ -25,6 +26,12 @@ The global role of an account, `owner`, `editor` or `viewer`, is the role of its
 - `public` opens to everyone, listed to everyone except when archived. To keep a deck out of the public catalog, make it private or give it a password ([0030](decisions/0030-every-public-deck-in-the-public-catalog.md)).
 - `semi-private` ("Mot de passe") opens with the deck's password. The cookie lasts 24 h and carries an HMAC signature of the space, the slug, the expiry and the password hash: changing the password invalidates the cookies already issued. Attempts are limited to 10 per 5 min per IP. The hash is scrypt with N=2^14, r=8, p=5, a set of the OWASP Password Storage cheat sheet, and a hash of the former parameters is replaced at the next right password. That replacement ends the `access_<space>_<slug>` cookies already issued for the deck, and their holders type the password once more. A hash written in the frontmatter of an unmanaged deck stays until its author replaces it with `pnpm hash-password`. It fails closed: with no hash defined, nobody opens it; the UI blocks saving this state without a password. Never listed to the public (reached by link).
 - `private` opens to the privileged roles (global Editor/Owner) and the grant holders. Never listed to the public.
+
+### A space that does not publish
+
+A space opens its decks by a public status or a password when its `publishes` setting is on ([0045](decisions/0045-a-new-space-keeps-its-decks-private.md)), which the operator of the instance changes with `mise run space:publishes <name> on|off`. A space that `space:create` adds starts with the setting off, and the first space of an instance with it on. With the setting off, the owner, the editors and the grant holders open the decks of the space. The server reads the setting once per request (`spacePublishes` of `server/utils/space.ts`), and `servedAccess` of `shared/access/served.ts` applies it where the server reads a row, in `useDeckMeta()`, and where it reads the access of a published text, in `gateOptionsOf`. The lint refuses `deckMeta` of the stores in any other module of the server. The archive of the content scripts (`useContentArchive`) holds the rows as they are; `GET /api/content/decks`, which reads it for the owners, the editors and the content token, applies `servedAccess` too.
+
+A publication and `content:push` write a private deck there, and their answer carries `keptPrivate` when the text asks for another status. `PATCH /api/admin/decks/:slug` refuses another status and a password (`409`, `space-private` in `data.reason`), and the settings of a deck offer neither, from `publishes` of the session. Turning the setting off keeps the status and the password of the rows, which a version of the server without this setting serves as they are. Turning it on makes each deck of the space private and erases its password, trash included: an access written before opens nothing until an owner or an editor chooses it, so turning the setting off and on again loses the public statuses and the passwords of the space. The named grants stay.
 
 ### Uploaded images
 
@@ -46,6 +53,7 @@ A publication writes the title and the theme of its frontmatter on the deck row,
 - A `managed` row keeps its axes, so that the status an editor set and a move of its folder hold against the keys of the text.
 - A row that is not `managed`, published by a global editor or owner or by the content token, takes the axes of the text.
 - A row that is not `managed`, published by an account without a global role, takes none from the text. Without a published version, the deck turns private in the folder of its row. With one, it keeps the status and the password of its published text, those visitors already got, and the folder of its row; the catalog then lists it by `canList`.
+- In a space that does not publish, the deck is private in every case.
 
 ## Decision: the editors of a deck share it
 

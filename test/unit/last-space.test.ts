@@ -130,6 +130,14 @@ describe('the session a page shows', () => {
     await expect(open(anon, '/', { named: 'club' })).resolves.toMatchObject({ session: { role: 'anonymous', space: { slug: 'club' }, spaces: [] } })
   })
 
+  it('says whether the space of the address publishes, to the roles that set the access of a deck', async () => {
+    await expect(open(eve, '/', { named: 'club' })).resolves.toMatchObject({ session: { publishes: false } })
+    await db.instance.spaces.setPublishes(CLUB, true)
+    await expect(open(eve, '/', { named: 'club' })).resolves.toMatchObject({ session: { publishes: true } })
+    for (const [visitor, path, options] of [[eve, '/', { named: 'equipe' }], [anon, '/', { named: 'club' }], [eve, '/tokens', { last: CLUB }]] as const)
+      expect((await open(visitor, path, options)).session).not.toHaveProperty('publishes')
+  })
+
   it('names the last space on a page of the instance, with the role held there', async () => {
     await expect(open(eve, '/tokens', { last: CLUB })).resolves.toMatchObject({ session: { role: 'owner', space: { id: CLUB, slug: 'club' } } })
     await expect(open(eve, '/tokens')).resolves.toMatchObject({ session: { role: 'viewer', space: { slug: 'equipe' } } })
@@ -157,7 +165,7 @@ describe('without the space addresses', () => {
     vi.stubEnv('NUXT_SPACE_ADDRESSES', '')
     await db.inSpace(ATELIER).members.setRole(5, 'editor')
     for (const path of ['/', '/tokens', '/api/auth/session'])
-      await expect(open(eve, path, { last: CLUB })).resolves.toEqual({ redirect: undefined, kept: undefined, session: { user: { id: 5, login: 'eve' }, loggedIn: true, role: 'editor' } })
+      await expect(open(eve, path, { last: CLUB })).resolves.toEqual({ redirect: undefined, kept: undefined, session: { user: { id: 5, login: 'eve' }, loggedIn: true, role: 'editor', publishes: true } })
     expect(outsideSpaces((await open(anon, '/')).session)).toBe(false)
   })
 })

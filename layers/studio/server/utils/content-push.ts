@@ -2,8 +2,8 @@ import type { DirectoryEntryNames } from '#shared/presentations'
 import type { ArchivedDeckAxes, ArchiveWrite, ContentArchive } from '../db/ports'
 import type { PublicationProblem } from './reading-queue'
 import { isAccessPasswordHash } from '#shared/access/password-shape'
-import { aliasClash, bundleNameClash, isFrozen, slugClash } from '#shared/presentations'
-import { inFolder, prepareDeckWrite, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
+import { aliasClash, bundleNameClash, isFrozen, keptPrivate, PRIVATE_ACCESS, publicationAccess, slugClash } from '#shared/presentations'
+import { inFolder, prepareDeckWrite, splitFrontmatter } from '@vignettes/core/deck'
 import { PublishedVersionChangedError } from '../db/ports'
 import { lifecycleConflict } from './deck-lifecycle'
 import { PublicationRefusedError } from './publication'
@@ -37,6 +37,8 @@ export interface PushResult {
   action: PushAction
   /** The folder the frontmatter names when the instance has none of that slug outside the trash. */
   folderMissing: string | null
+  /** The text written asks for a status that the space does not allow: the deck is private. */
+  keptPrivate?: true
   draft?: DraftFollow
 }
 
@@ -45,7 +47,8 @@ export interface PushResult {
  * A deck the instance does not know is created managed, its access axes read
  * from the frontmatter (status defaults to private, fail closed). A deck it
  * knows gets a new published version, and its title and theme follow the file,
- * access axes untouched, as a publish from the editor does. A created deck is
+ * access axes untouched, as a publish from the editor does. In a space that does
+ * not publish (`publishes`), both are left private. A created deck is
  * live. A registry entry sets the alias. `name-taken` refuses an alias that is
  * the slug, the alias or the bundle name of another deck, a bundle name already
  * taken in the directory, and a created slug that is the alias of another deck.
@@ -60,8 +63,8 @@ export interface PushResult {
  * after it, and a deck published meanwhile refuses every write
  * (`PublishedVersionChangedError`).
  */
-export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { apply, folder, check }: { apply: boolean, folder?: string, check: (raw: string) => Promise<PublicationProblem[]> }): Promise<{ results: PushResult[], republished: Republished[] }> {
-  const plan = await planPush(archive, stubs, folder)
+export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { apply, folder, publishes, check }: { apply: boolean, folder?: string, publishes: boolean, check: (raw: string) => Promise<PublicationProblem[]> }): Promise<{ results: PushResult[], republished: Republished[] }> {
+  const plan = await planPush(archive, stubs, folder, publishes)
   const refused: Record<string, PublicationProblem[]> = {}
   for (const { slug, raw } of plan.versions) {
     const problems = await check(raw)
@@ -73,7 +76,7 @@ export async function pushStubs(archive: ContentArchive, stubs: PushedStub[], { 
   if (!apply || !plan.versions.length)
     return plan
 
-  const { results, republished, writes, versions } = await planPush(archive, stubs, folder)
+  const { results, republished, writes, versions } = await planPush(archive, stubs, folder, publishes)
   const read = new Map(plan.versions.map(version => [version.slug, version.replaces]))
   for (const { slug, replaces } of versions) {
     if (read.get(slug) !== replaces)
@@ -92,7 +95,7 @@ interface PushPlan {
 }
 
 /** What a push does to the decks as the archive holds them now. */
-async function planPush(archive: ContentArchive, stubs: PushedStub[], folder: string | undefined): Promise<PushPlan> {
+async function planPush(archive: ContentArchive, stubs: PushedStub[], folder: string | undefined, publishes: boolean): Promise<PushPlan> {
   const decks = new Map((await archive.decks()).map(deck => [deck.slug, deck]))
   // The names of the directory, trashed decks included, and the aliases this batch gives.
   const directory = new Map<string, DirectoryEntryNames>([...decks.values()].flatMap(deck =>
@@ -123,8 +126,9 @@ async function planPush(archive: ContentArchive, stubs: PushedStub[], folder: st
     if (folder && row && !row.trashed && row.project !== folder)
       throw new Error(`${slug}: filed in ${row.project ? `"${row.project}"` : 'no folder'}, move it to "${folder}" from the studio`)
     const action: PushAction = !row ? 'create' : row.trashed ? 'trashed' : isFrozen(row) ? 'frozen' : row.raw === raw ? 'identical' : 'republish'
-    results.push({ slug, action, folderMissing: project && !projects.has(project) ? project : null })
-    if (action !== 'create' && action !== 'republish')
+    const written = action === 'create' || action === 'republish'
+    results.push({ slug, action, folderMissing: project && !projects.has(project) ? project : null, ...(written && keptPrivate(raw, publishes) && { keptPrivate: true }) })
+    if (!written)
       continue
     if (action === 'create' && slugClash([...directory.values()], slug))
       throw lifecycleConflict('name-taken', slug)
@@ -136,8 +140,8 @@ async function planPush(archive: ContentArchive, stubs: PushedStub[], folder: st
       republished.push({ slug, previous: row!.raw, raw })
 
     const axes: ArchivedDeckAxes = action === 'create'
-      ? { title: title ?? slug, status: resolveDeckStatus(raw), lifecycle: 'live', project, theme, accessPasswordHash: accessPassword }
-      : { ...(title !== null && { title }), ...(theme !== null && { theme }) }
+      ? { title: title ?? slug, lifecycle: 'live', theme, ...publicationAccess(undefined, raw, { accessFromText: true, publishes }) }
+      : { ...(title !== null && { title }), ...(theme !== null && { theme }), ...(!publishes && PRIVATE_ACCESS) }
     if (registry) {
       const frozenBundle = row?.frozenBundle ?? undefined
       const entries = [...directory.values()]

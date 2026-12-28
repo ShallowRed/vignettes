@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { listVisiblePresentations } from '../../layers/studio/server/utils/catalog'
 import { useDraftStore, writeDraftText } from '../../layers/studio/server/utils/collab'
-import { useStores } from '../../layers/studio/server/utils/db'
+import { useInstanceStores, useStores } from '../../layers/studio/server/utils/db'
 import { hashAccessPassword } from '../../layers/studio/server/utils/password'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDbContent, useDeckMeta, usePermissionStore, useProjectPermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
-import { anon, asUser, bearer, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
+import { anon, asUser, bearer, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
 // The family routes: the guards of the metadata patch, the copy of a deck as a
 // variant or a new edition, and the variants the viewer route offers.
@@ -45,6 +45,29 @@ describe('the family fields of PATCH /api/admin/decks/:slug', () => {
     // Moving one member to another folder would split the family.
     await expect(patch('other', { project: 'autre' })).rejects.toMatchObject({ statusCode: 400 })
     await expect(patch('other', { project: 'autre', family: null })).resolves.toMatchObject({ project: 'autre', family: undefined })
+  })
+})
+
+describe('a deck of a space that does not publish', () => {
+  beforeEach(() => useInstanceStores().spaces.setPublishes(1, false))
+  const row = async (slug: string) => (await testRows().select('decks', { slug }))[0]
+
+  it('refuses a status other than private and a password, dry run included, and writes nothing', async () => {
+    const before = await row('talk')
+    for (const body of [{ status: 'public' }, { status: 'semi-private' }, { accessPassword: 'open-sesame' }, { status: 'public', alias: 'talk-v2' }]) {
+      for (const query of [{}, { 'dry-run': '' }] as Record<string, string>[])
+        await expect(patch('talk', body, query)).rejects.toMatchObject({ statusCode: 409, data: { reason: 'space-private' } })
+    }
+    await expect(row('talk')).resolves.toEqual(before)
+  })
+
+  it('takes its other settings, sent with the private status', async () => {
+    await expect(patch('talk', { status: 'private', accessPassword: null, alias: 'talk-v2' })).resolves.toMatchObject({ status: 'private', alias: 'talk-v2' })
+  })
+
+  it('has a private copy', async () => {
+    await expect(duplicate(owner({ params: { slug: 'talk' }, body: { slug: 'talk-2', mode: 'edition' } }))).resolves.toMatchObject({ status: 'private' })
+    await expect(row('talk-2')).resolves.toMatchObject({ status: 'private', accessPasswordHash: null })
   })
 })
 

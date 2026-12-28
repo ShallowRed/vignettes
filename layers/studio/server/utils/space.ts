@@ -25,11 +25,11 @@ export function withSpace<T>(spaceId: number, work: () => T): T {
   return opened.run(spaceId, work)
 }
 
-function spaceOfEvent(): number | undefined {
+function currentEvent(): H3Event | undefined {
   // `useEvent()` throws outside a request, and Vitest, which runs the server
   // modules without Nitro, has no such function.
   try {
-    return useEvent().context.space
+    return useEvent()
   }
   catch {
     return undefined
@@ -48,7 +48,7 @@ export function spaceTag(event: H3Event): string {
 
 /** The id of the current space; throws outside a space. */
 export function currentSpace(): number {
-  const space = opened.getStore() ?? spaceOfEvent()
+  const space = opened.getStore() ?? currentEvent()?.context.space
   if (space === undefined)
     throw new Error('The stores of a space are reached outside a space: a request gets one from middleware/00.space.ts, any other work runs in withSpace() of server/utils/space.ts.')
   return space
@@ -67,6 +67,13 @@ export function inFirstSpace(): boolean {
 export function assertFirstSpace(): void {
   if (!inFirstSpace())
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
+}
+
+/** Whether the current space publishes (`Space.publishes`), read once per request. */
+export async function spacePublishes(): Promise<boolean> {
+  const read = () => useInstanceStores().spaces.publishes(currentSpace())
+  const context = opened.getStore() === undefined ? currentEvent()?.context : undefined
+  return await (context ? context.spacePublishes ??= read() : read())
 }
 
 /** The space that has, or has had, this name. */

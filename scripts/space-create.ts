@@ -6,9 +6,11 @@
  * A PGlite database takes one process at a time, so the development server
  * stops first; a SQLite database holds a single space. The script needs
  * NUXT_STUDIO_URL and NUXT_PUBLIC_DECKS_URL, which give the name of the studio
- * under the deck domain, a name that no space takes.
+ * under the deck domain, a name that no space takes. Every deck of the space is
+ * private, unless `--publishes` lets it publish, as scripts/space-publishes.ts
+ * does later.
  *
- *   node scripts/space-create.ts <name> --title="Équipe design" --owner=github:octocat
+ *   node scripts/space-create.ts <name> --title="Équipe design" --owner=github:octocat [--publishes]
  *   node scripts/space-create.ts <name> --title="Équipe design" --owner=google:ann@example.org
  */
 import process from 'node:process'
@@ -24,12 +26,12 @@ function refuse(reason: string): never {
   process.exit(2)
 }
 
-const { positionals: [slug], values } = parseArgs({ allowPositionals: true, options: { title: { type: 'string' }, owner: { type: 'string' } } })
+const { positionals: [slug], values } = parseArgs({ allowPositionals: true, options: { title: { type: 'string' }, owner: { type: 'string' }, publishes: { type: 'boolean', default: false } } })
 const [provider, ...handle] = (values.owner ?? '').split(':')
 const title = values.title?.trim()
 const identity = ProviderHandleSchema.safeParse({ provider, handle: handle.join(':') })
 if (!slug || !title || !identity.success)
-  refuse('Usage : node scripts/space-create.ts <nom> --title="<titre>" --owner=<github:identifiant|google:adresse>')
+  refuse('Usage : node scripts/space-create.ts <nom> --title="<titre>" --owner=<github:identifiant|google:adresse> [--publishes]')
 const refused = refusedSpaceName(slug)
 if (refused)
   refuse(refused)
@@ -51,8 +53,10 @@ try {
     throw new Error('Le premier espace n\'a pas de propriétaire : se connecter une première fois au studio.')
   const owner = await accounts.invite(identity.data)
   const space = earlier ?? await spaces.create({ slug, name: title })
+  if (values.publishes)
+    await spaces.setPublishes(space.id, true)
   await database.inSpace(space.id).members.setRole(owner.id, 'owner')
-  console.log(`espace ${space.id} « ${space.name} » ${earlier ? 'complété' : 'créé'} sous le nom ${space.slug} dans ${describeDatabase(config)}, propriétaire ${owner.login}${owner.invited ? ' (invité, première connexion attendue)' : ''}`)
+  console.log(`espace ${space.id} « ${space.name} » ${earlier ? 'complété' : 'créé'} sous le nom ${space.slug} dans ${describeDatabase(config)}, propriétaire ${owner.login}${owner.invited ? ' (invité, première connexion attendue)' : ''}, ${values.publishes || earlier?.publishes ? 'présentations publiques autorisées' : 'présentations privées'}`)
 }
 finally {
   await database.close()

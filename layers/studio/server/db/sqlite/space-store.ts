@@ -1,11 +1,11 @@
 import type { SpaceStore } from '../ports.ts'
 import type { SqliteDb } from './index.ts'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, isNotNull, ne } from 'drizzle-orm'
 import { isSpaceName } from '../../../shared/origins/space-address.ts'
 import { InvalidSpaceNameError, SpaceNameTakenError } from '../ports.ts'
-import { spaceNames, spaces } from './schema.ts'
+import { decks, spaceNames, spaces } from './schema.ts'
 
-const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name }
+const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, publishes: spaces.publishes }
 
 /** SQLite adapter for the spaces of the instance. */
 export function createSpaceStore(db: SqliteDb): SpaceStore {
@@ -16,6 +16,10 @@ export function createSpaceStore(db: SqliteDb): SpaceStore {
 
     async bySlug(slug) {
       return db.select(COLUMNS).from(spaceNames).innerJoin(spaces, eq(spaces.id, spaceNames.spaceId)).where(eq(spaceNames.name, slug)).get() ?? null
+    },
+
+    async publishes(id) {
+      return db.select({ publishes: spaces.publishes }).from(spaces).where(eq(spaces.id, id)).get()?.publishes ?? false
     },
 
     async create({ slug, name }) {
@@ -34,6 +38,20 @@ export function createSpaceStore(db: SqliteDb): SpaceStore {
         if (holder!.id !== id)
           throw new SpaceNameTakenError(slug)
         tx.update(spaces).set({ slug, name: title }).where(eq(spaces.id, id)).run()
+      })
+    },
+
+    async setPublishes(id, publishes) {
+      return db.transaction((tx) => {
+        const { changes } = tx.update(spaces).set({ publishes }).where(and(eq(spaces.id, id), ne(spaces.publishes, publishes))).run()
+        if (changes === 0)
+          return false
+        if (publishes) {
+          tx.update(decks).set({ status: 'private', accessPasswordHash: null }).run()
+          // The access of a published deck that is not managed is the one of its text.
+          tx.update(decks).set({ managed: true }).where(isNotNull(decks.publishedVersionId)).run()
+        }
+        return true
       })
     },
   }

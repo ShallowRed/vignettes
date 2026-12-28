@@ -47,3 +47,4 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0042](0042-the-decks-of-a-space-on-a-subdomain-of-the-deck-origin.md) The decks of a space are served from a subdomain of the deck origin, and the studio names the space in its path.
 - [0043](0043-a-space-keeps-every-name-it-has-had.md) A space keeps every name it has had.
 - [0044](0044-a-migration-that-removes-ships-in-its-own-version.md) A migration that removes something ships in its own version.
+- [0045](0045-a-new-space-keeps-its-decks-private.md) A new space keeps its decks private.

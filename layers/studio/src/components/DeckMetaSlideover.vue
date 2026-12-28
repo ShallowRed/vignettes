@@ -14,7 +14,7 @@ import { useDeckLinks } from '../composables/useDeckLinks'
 import { useSharing } from '../composables/useSharing'
 import { grantsQuery } from '../queries'
 import { countAudience } from '../utils/audience'
-import { lifecycleRefusalMessage } from '../utils/deck-lifecycle-actions'
+import { settingsRefusalMessage } from '../utils/deck-lifecycle-actions'
 import { changedMeta } from '../utils/deck-meta-changes'
 
 /**
@@ -38,7 +38,7 @@ const { t } = useI18n()
 
 const open = defineModel<boolean>('open', { required: true })
 
-const { role, privileged, user, owner: isOwner } = useAppSession()
+const { role, privileged, user, owner: isOwner, publishes } = useAppSession()
 const canShare = computed(() => props.item.canShare === true)
 const frozen = computed(() => isFrozen(props.item))
 const { deckUrl, copyLinks } = useDeckLinks()
@@ -176,7 +176,7 @@ const { mutate: runSave, isLoading: saving } = useMutation({
     emit('saved')
   },
   onError(e: any, { title }) {
-    toast.add({ title: lifecycleRefusalMessage(e, t('deck.meta.saveFailed'), t), description: title, icon: 'i-lucide-triangle-alert', color: 'error' })
+    toast.add({ title: settingsRefusalMessage(e, t('deck.meta.saveFailed'), t), description: title, icon: 'i-lucide-triangle-alert', color: 'error' })
   },
 })
 
@@ -365,9 +365,24 @@ const audience = computed(() => {
                 <p class="settings__label">
                   {{ t('deck.meta.visibility') }}
                 </p>
+                <p
+                  v-if="!publishes"
+                  class="settings__hint"
+                >
+                  {{ t('deck.meta.spacePrivate') }}
+                </p>
               </div>
               <div class="flex flex-col gap-3">
+                <div v-if="!publishes">
+                  <p class="settings__value">
+                    {{ t(STATUS_CONFIG.private.labelKey) }}
+                  </p>
+                  <p class="settings__hint">
+                    {{ t(STATUS_DESCRIPTION_KEYS.private) }}
+                  </p>
+                </div>
                 <URadioGroup
+                  v-else
                   v-model="state.status"
                   :items="statusItems"
                   variant="card"
@@ -585,9 +600,7 @@ const audience = computed(() => {
   color: var(--ui-text-muted);
 }
 
-/* A value the deck's frontmatter sets, aligned with the inputs of the other rows. */
 .settings__value {
-  align-self: center;
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }

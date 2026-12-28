@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { asAccount, enterSpace, postgresInstanceStores } from '../../layers/studio/server/db/postgres/index'
 import { spaceMembers } from '../../layers/studio/server/db/postgres/schema'
 import { isSpaceName } from '../../layers/studio/shared/origins/space-address'
@@ -7,7 +7,7 @@ import { ADAPTERS, freshPglite, PGLITE_TIMEOUT, seedUser, useAdapter } from './h
 describe.each(ADAPTERS)('space store ($name)', (adapter) => {
   const db = useAdapter(adapter)
   const store = () => db.instance.spaces
-  const first = (slug: string) => ({ id: 1, slug, name: 'Default' })
+  const first = (slug: string) => ({ id: 1, slug, name: 'Default', publishes: true })
   const names = async () => (await db.rows.select('spaceNames')).map(row => [row.name, row.spaceId]).toSorted()
 
   it('finds a space by the name the migration gave it', async () => {
@@ -27,10 +27,10 @@ describe.each(ADAPTERS)('space store ($name)', (adapter) => {
   it('changes the title of a space only when it is given', async () => {
     await store().rename(1, 'atelier', 'Atelier')
     await store().rename(1, 'studio-lilas')
-    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Atelier' }])
+    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Atelier', publishes: true }])
 
     await store().rename(1, 'studio-lilas', 'Studio des lilas')
-    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Studio des lilas' }])
+    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Studio des lilas', publishes: true }])
   })
 
   it('gives back to a space a name it has had', async () => {
@@ -57,7 +57,7 @@ describe('the names of several spaces (pglite)', () => {
 
   it('records the name of a new space', async () => {
     const atelier = await store().create({ slug: 'atelier', name: 'Atelier' })
-    expect(atelier).toEqual({ id: 2, slug: 'atelier', name: 'Atelier' })
+    expect(atelier).toEqual({ id: 2, slug: 'atelier', name: 'Atelier', publishes: false })
     await expect(store().bySlug('atelier')).resolves.toEqual(atelier)
   })
 
@@ -69,7 +69,40 @@ describe('the names of several spaces (pglite)', () => {
       await expect(store().rename(1, name)).rejects.toThrow(/belongs to another space/)
       await expect(store().create({ slug: name, name: 'Other' })).rejects.toThrow(/belongs to another space/)
     }
-    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'default', name: 'Default' }, { ...atelier, slug: 'studio' }])
+    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'default', name: 'Default', publishes: true }, { ...atelier, slug: 'studio' }])
+  })
+})
+
+describe.each(ADAPTERS)('the setting that lets a space publish ($name)', (adapter) => {
+  const db = useAdapter(adapter)
+  const spaces = () => db.instance.spaces
+  const access = async () => (await db.rows.select('decks')).map(row => [row.slug, row.status, row.accessPasswordHash, row.managed])
+
+  beforeEach(async () => {
+    const at = { createdAt: new Date(0), updatedAt: new Date(0) }
+    const deck = { title: 'Talk', status: 'semi-private', accessPasswordHash: 'hash', managed: true, ...at }
+    await db.rows.insert('decks', { slug: 'locked', ...deck })
+    await db.rows.insert('decks', { slug: 'trashed', ...deck, deletedAt: new Date(0) })
+    await db.stores.content.writer.save({ slug: 'legacy', raw: '---\nstatus: public\n---\n\n# Legacy', actor: 'ann', accessFromText: true })
+    await db.rows.update('decks', { managed: false }, { slug: 'legacy' })
+    await db.rows.insert('decks', { slug: 'draft', title: 'Draft', status: 'private', managed: false, ...at })
+  })
+
+  it('leaves the rows of the decks when it closes, and turns each deck private when it opens again', async () => {
+    const before = await access()
+    await expect(spaces().publishes(1)).resolves.toBe(true)
+    await expect(spaces().setPublishes(1, true)).resolves.toBe(false)
+    await expect(spaces().setPublishes(1, false)).resolves.toBe(true)
+    await expect(spaces().publishes(1)).resolves.toBe(false)
+    await expect(access()).resolves.toEqual(before)
+
+    await expect(spaces().setPublishes(1, true)).resolves.toBe(true)
+    expect((await access()).toSorted()).toEqual([['draft', 'private', null, false], ['legacy', 'private', null, true], ['locked', 'private', null, true], ['trashed', 'private', null, true]])
+  })
+
+  it('is false for a space that does not exist', async () => {
+    await expect(spaces().publishes(404)).resolves.toBe(false)
+    await expect(spaces().setPublishes(404, true)).resolves.toBe(false)
   })
 })
 

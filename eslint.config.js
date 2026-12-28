@@ -210,6 +210,12 @@ const EXTERNAL_LINKS = [
   { selector: `${LEAVES_ROUTER} > VAttribute[key.argument.name="to"] > VExpressionContainer > .expression:not(CallExpression[callee.name="pageAddress"])`, message: SPACE_ADDRESS_MESSAGE },
   { selector: `${LEAVES_ROUTER} > VAttribute[key.name="to"][value.value=/^\\u002F/]`, message: SPACE_ADDRESS_MESSAGE },
 ]
+const DECK_META_HOME = 'layers/studio/server/utils/sources.ts'
+const DECK_META_MESSAGE = 'Read the rows of the decks through useDeckMeta() of server/utils/sources.ts, which gives each the access its space serves (servedAccess).'
+const DECK_META = [
+  { selector: 'MemberExpression[property.name="deckMeta"]', message: DECK_META_MESSAGE },
+  { selector: 'ObjectPattern > Property[key.name="deckMeta"]', message: DECK_META_MESSAGE },
+]
 const DRAFT_STORE = [
   { selector: 'MemberExpression[property.name="drafts"][object.type="CallExpression"][object.callee.name="useStores"]', message: DRAFT_STORE_MESSAGE },
   { selector: 'VariableDeclarator[init.callee.name="useStores"] > ObjectPattern > Property[key.name="drafts"]', message: DRAFT_STORE_MESSAGE },
@@ -444,15 +450,20 @@ export default antfu({
   files: ['layers/studio/server/**'],
   ignores: ['layers/studio/server/utils/deck-origin.ts', 'layers/studio/server/utils/collab.ts'],
   rules: {
+    'no-restricted-syntax': ['error', ...REQUEST_HOST, ...DRAFT_STORE, ...DECK_META, SPACE_SLUG],
+  },
+}, {
+  files: [DECK_META_HOME],
+  rules: {
     'no-restricted-syntax': ['error', ...REQUEST_HOST, ...DRAFT_STORE, SPACE_SLUG],
   },
 }, {
   files: ['layers/studio/server/utils/deck-origin.ts'],
-  rules: { 'no-restricted-syntax': ['error', ...ANTFU_RESTRICTED_SYNTAX, ...DRAFT_STORE, SPACE_SLUG] },
+  rules: { 'no-restricted-syntax': ['error', ...ANTFU_RESTRICTED_SYNTAX, ...DRAFT_STORE, ...DECK_META, SPACE_SLUG] },
 }, {
   files: SPACE_SLUG_READERS,
   rules: {
-    'no-restricted-syntax': ['error', ...REQUEST_HOST, ...DRAFT_STORE],
+    'no-restricted-syntax': ['error', ...REQUEST_HOST, ...DRAFT_STORE, ...DECK_META],
   },
 }, {
   files: ['layers/studio/src/**'],
@@ -469,7 +480,7 @@ export default antfu({
 }, {
   files: ['layers/studio/server/utils/collab.ts'],
   rules: {
-    'no-restricted-syntax': ['error', ...REQUEST_HOST, SPACE_SLUG],
+    'no-restricted-syntax': ['error', ...REQUEST_HOST, ...DECK_META, SPACE_SLUG],
   },
 }, {
   files: ['packages/core/src/**'],

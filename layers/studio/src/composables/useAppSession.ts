@@ -32,8 +32,9 @@ export function useAppSession() {
   const user = computed(() => state.value?.user ?? null)
   const privileged = computed(() => isPrivileged(role.value))
   const owner = computed(() => role.value === 'owner')
+  const publishes = computed(() => state.value?.publishes ?? false)
   const space = computed(() => state.value?.space)
   const spaces = computed(() => state.value?.spaces ?? [])
 
-  return { session: state, loggedIn, role, user, privileged, owner, space, spaces, status, refresh }
+  return { session: state, loggedIn, role, user, privileged, owner, publishes, space, spaces, status, refresh }
 }

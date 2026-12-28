@@ -64,6 +64,13 @@
       "when": 1798158073174,
       "tag": "0008_comment_deletion",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798469494990,
+      "tag": "0009_space_publishes",
+      "breakpoints": true
     }
   ]
 }

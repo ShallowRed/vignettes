@@ -79,11 +79,12 @@ export const SAVE_DRAFT: Route<{ stamp: number | null, draftDigest?: string | nu
  * A publication, from `api/presentations/[slug]/publish.post.ts`: `digest`
  * repeats the digest of the text sent, and `expectedPublished` the digest of
  * the published version read, or null, on an instance that checks them.
+ * `keptPrivate` says that the text asks for a status the space does not allow.
  */
-export const PUBLISH_DECK: Route<{ ok: boolean, bytes: number, digest?: string, expectedPublished?: string | null }> = {
+export const PUBLISH_DECK: Route<{ ok: boolean, bytes: number, digest?: string, expectedPublished?: string | null, keptPrivate?: boolean }> = {
   method: 'POST',
   path: '/api/presentations/:slug/publish',
-  answer: z.object({ ok: z.boolean(), bytes: z.number(), digest: z.string().optional(), expectedPublished: z.string().nullable().optional() }),
+  answer: z.object({ ok: z.boolean(), bytes: z.number(), digest: z.string().optional(), expectedPublished: z.string().nullable().optional(), keptPrivate: z.boolean().optional() }),
 }
 
 /** An uploaded image, from `api/media.post.ts`. */

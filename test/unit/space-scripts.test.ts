@@ -20,7 +20,7 @@ afterEach(() => rmSync(join(dir, '..'), { recursive: true }))
 const ENVIRONMENT = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:NUXT_|DATABASE_URL)/.test(name)))
 const OWNER = '--owner=github:zoe'
 
-function run(script: 'space-create' | 'space-rename' | 'account-remove', args: string[], variables: Record<string, string> = {}) {
+function run(script: 'space-create' | 'space-publishes' | 'space-rename' | 'account-remove', args: string[], variables: Record<string, string> = {}) {
   const env = { ...ENVIRONMENT, ...databaseEnv({ driver: 'pglite', dir }), NUXT_SPACE_ADDRESSES: '1', NUXT_STUDIO_URL: 'https://studio-equipe.decks.example', NUXT_PUBLIC_DECKS_URL: 'https://decks.example', ...variables }
   const { status, stdout, stderr } = spawnSync(process.execPath, [`scripts/${script}.ts`, ...args], { encoding: 'utf8', env })
   return { status, stdout, stderr }
@@ -100,6 +100,23 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
     expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 0, stdout: expect.stringContaining('complété sous le nom equipe') })
     const members = await onDatabase(async database => database.inSpace((await database.instance.spaces.bySlug('equipe'))!.id).members.list())
     expect(members.map(({ login, role }) => [login, role])).toEqual([['zoe', 'owner']])
+  })
+
+  it('let a space publish from its creation or later, and take the right back', async () => {
+    await ownFirstSpace()
+    const publishes = (name: string) => onDatabase(async ({ instance }) => (await instance.spaces.bySlug(name))!.publishes)
+    expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 0, stdout: expect.stringContaining('présentations privées') })
+    expect(run('space-create', ['design', '--title=Design', OWNER, '--publishes'])).toMatchObject({ status: 0, stdout: expect.stringContaining('présentations publiques autorisées') })
+    await expect(publishes('equipe')).resolves.toBe(false)
+    await expect(publishes('design')).resolves.toBe(true)
+
+    expect(run('space-publishes', ['equipe', 'on'])).toMatchObject({ status: 0, stdout: expect.stringContaining('accès public et mot de passe autorisés dans') })
+    await expect(publishes('equipe')).resolves.toBe(true)
+    expect(run('space-publishes', ['equipe', 'on'])).toMatchObject({ status: 0, stdout: expect.stringContaining('déjà le cas') })
+    expect(run('space-publishes', ['equipe', 'off'])).toMatchObject({ status: 0, stdout: expect.stringMatching(/présentations privées[\s\S]*effacera les mots de passe/) })
+    await expect(publishes('equipe')).resolves.toBe(false)
+    expect(run('space-publishes', ['absent', 'on'])).toMatchObject({ status: 1, stderr: expect.stringContaining('Aucun espace ne porte le nom absent') })
+    expect(run('space-publishes', ['equipe', 'oui'])).toMatchObject({ status: 2, stderr: expect.stringContaining('Usage') })
   })
 
   it('delete an account of the instance, unless it owns a space', async () => {
