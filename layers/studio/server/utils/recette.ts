@@ -82,7 +82,7 @@ export async function assertRecette(event: H3Event): Promise<RecettePass> {
     return { kind: 'recette', user: { id: actor.id!, login: actor.login, sessionVersion: tokenAccount.sessionVersion } }
   const pass = await opened<RecettePass>(getCookie(event, PASS_COOKIE), 'recette')
   const holder = pass && await useAccountStore().getAccount(pass.user.id)
-  if (!pass || !holder || await roleInSpace(pass.user.id) !== 'owner' || holder.login !== pass.user.login || holder.sessionVersion !== (pass.user.sessionVersion ?? 0))
+  if (!pass || !holder || await roleInSpace(pass.user.id) !== 'owner' || holder.login !== pass.user.login || holder.suspension !== null || holder.sessionVersion !== (pass.user.sessionVersion ?? 0))
     throw createError({ statusCode: 403, statusMessage: 'Le kit de recette s\'ouvre avec un compte propriétaire' })
   return pass
 }

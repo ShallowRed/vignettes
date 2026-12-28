@@ -137,11 +137,15 @@ export function createAccountStore(db: Db): AccountStore {
     },
 
     async getAccount(id) {
-      return db.select({ login: users.login, sessionVersion: users.sessionVersion }).from(users).where(eq(users.id, id)).get() ?? null
+      return db.select({ login: users.login, sessionVersion: users.sessionVersion, suspension: users.suspensionReason }).from(users).where(eq(users.id, id)).get() ?? null
     },
 
     async endSessions(id) {
       db.update(users).set({ sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, id)).run()
+    },
+
+    async setSuspension(id, reason) {
+      db.update(users).set({ suspensionReason: reason }).where(eq(users.id, id)).run()
     },
 
     async remove(id) {
@@ -163,13 +167,13 @@ export function createAccountStore(db: Db): AccountStore {
     },
 
     async spaces(id) {
-      return db.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, role: spaceMembers.role })
+      return db.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, role: spaceMembers.role, suspension: spaces.suspensionReason })
         .from(spaceMembers)
         .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
         .where(and(eq(spaceMembers.userId, id), ne(spaceMembers.role, 'anonymous')))
         .orderBy(asc(spaces.id))
         .all()
-        .map(space => ({ ...space, role: readRole(space.role)! }))
+        .map(({ suspension, ...space }) => ({ ...space, role: readRole(space.role)!, suspended: suspension !== null }))
     },
   }
 }

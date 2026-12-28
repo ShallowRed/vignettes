@@ -115,7 +115,7 @@ A session ends eight hours after the login, or after two hours without a `GET` r
 
 | Route | Effect |
 |-------|--------|
-| `GET /api/auth/session` | The current user, or `null`, and the resolved role; for an owner or an editor, whether the space publishes, in `publishes`; with `NUXT_SPACE_ADDRESSES`, the space of the address and the spaces of the account, with its role in each |
+| `GET /api/auth/session` | The current user, or `null`, and the resolved role; for an owner or an editor, whether the space publishes, in `publishes`; with `NUXT_SPACE_ADDRESSES`, the space of the address and the spaces of the account, with its role in each and whether it is suspended; for a suspended account, a visitor with the reason in `suspension` |
 | `GET /api/auth/providers` | The OAuth providers this deployment has credentials for |
 | `GET /api/auth/deck?page=<path>` | Whether the signed-in account may open the deck of this page, with its password when it has one; 404 for a deck closed to the account and for a page that names no deck, 401 for a visitor |
 | `GET /auth/github`, `GET /auth/google` | OAuth handlers; the role comes from `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS`, for a Google address once Google has verified it, and other handles become `viewer`; with `NUXT_SPACE_ADDRESSES`, those two give a role in the first space alone, and another login creates an account without a space |
@@ -127,7 +127,7 @@ A session ends eight hours after the login, or after two hours without a `GET` r
 
 | Route | Effect |
 |-------|--------|
-| `GET /collab` (WebSocket) | Hocuspocus endpoint; the connection is pinned to one deck and checked against the same edit right as `PUT` |
+| `GET /collab` (WebSocket) | Hocuspocus endpoint; the connection is pinned to one deck and checked against the same edit right as `PUT`, when it opens then every 30 seconds |
 | `GET /media/<hash>.<ext>` | Uploaded image, streamed from object storage or the local `.media/` directory, with the visibility of the decks referencing it; a visitor who may open none of them gets a 404, as does an image no deck references |
 | `GET /frozen/<bundle>/...` | Asset of a frozen bundle, served after `gateDeckAccess` on the bundle's deck; 404 outside the first space |
 | `GET /themes/<name>.css`, `GET /themes/<name>/assets/...` | Tenant theme files streamed from object storage; the application's own themes are static files served before this route |
@@ -157,7 +157,7 @@ The kit answers in the first space alone, when `NUXT_RECETTE_ENABLED=1` or the a
 
 ## Personal tokens
 
-A personal token lets the command line and the scripts act as an account without a browser session. A request carries `Authorization: Bearer vgt_…`; `getActor` reads it, refuses an unknown, revoked or expired token with 401, and answers 403 on a route outside `TOKEN_ROUTES` of `server/utils/personal-token.ts` or beyond the token's scope. The token acts with the rights of its account, its role capped at `editor`, as [access-matrix.md](access-matrix.md#personal-tokens) describes.
+A personal token lets the command line and the scripts act as an account without a browser session. A request carries `Authorization: Bearer vgt_…`; `getActor` reads it, refuses an unknown, revoked or expired token with 401, and answers 403 for a [suspended account](access-matrix.md#suspension), on a route outside `TOKEN_ROUTES` of `server/utils/personal-token.ts` or beyond the token's scope. The token acts with the rights of its account, its role capped at `editor`, as [access-matrix.md](access-matrix.md#personal-tokens) describes.
 
 | Route | Access | Effect |
 |-------|--------|--------|

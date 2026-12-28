@@ -16,7 +16,7 @@ interface CurrentToken {
   /** With the space addresses, the space the address names, `slug` being its current name. */
   space?: Pick<AccountSpace, 'id' | 'slug'>
   /** With the space addresses, the spaces of the account and the role the token has in each. */
-  spaces?: (Omit<AccountSpace, 'role'> & { role: Role })[]
+  spaces?: (Pick<AccountSpace, 'id' | 'slug' | 'name'> & { role: Role })[]
 }
 
 /**

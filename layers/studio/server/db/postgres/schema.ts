@@ -20,6 +20,7 @@ export const spaces = pgTable('spaces', {
   slug: text('slug').notNull().unique(),
   name: text('name').notNull(),
   publishes: boolean('publishes').notNull().default(false),
+  suspensionReason: text('suspension_reason'),
 })
 
 export const spaceNames = pgTable('space_names', {
@@ -114,6 +115,7 @@ export const users = pgTable('users', {
   createdAt: date('created_at').notNull(),
   lastLoginAt: date('last_login_at').notNull(),
   sessionVersion: integer('session_version').notNull().default(0),
+  suspensionReason: text('suspension_reason'),
 }, table => [uniqueIndex('users_provider_identity').on(table.provider, table.providerId)])
 
 export const spaceMembers = pgTable('space_members', {

@@ -44,6 +44,10 @@ export interface Actor {
   role: Role
   /** The personal token the request carries, when it authenticates by one. */
   token?: { id: number, name: string, prefix: string, scope: TokenScope, expiresAt: Date }
+  /** Why the operator suspended the account of the session: the actor is then a visitor, without an identity. */
+  suspension?: string
+  /** Whether the database did not answer: the actor is then a visitor, whatever the session holds. */
+  unread?: true
 }
 
 /** The actor as a log line names it: the login, and the token it used. */
@@ -88,8 +92,9 @@ async function tokenActor(event: H3Event): Promise<Actor | null> {
  * The actor of a session identity, its role read from the database. `null` for
  * a stale session: its account is removed, or its id names another login, or
  * the account ended its sessions after this one opened (logout, role change).
- * `ANONYMOUS` while the database does not answer, so that a lowered role cannot
- * come back from the env login map or the session; the cookie stays.
+ * A visitor (`unread`) while the database does not answer, so that a lowered role cannot
+ * come back from the env login map or the session; the cookie stays. The session
+ * of a suspended account stays too, for the login page to give the reason.
  */
 async function resolveActor(user: SessionUser | undefined): Promise<Actor | null> {
   if (!user?.id)
@@ -100,10 +105,12 @@ async function resolveActor(user: SessionUser | undefined): Promise<Actor | null
     [account, role] = await measureActorRead(() => Promise.all([useAccountStore().getAccount(id), roleInSpace(id)]))
   }
   catch {
-    return ANONYMOUS
+    return { ...ANONYMOUS, unread: true }
   }
   if (!account || account.login !== user.login || account.sessionVersion !== (user.sessionVersion ?? 0))
     return null
+  if (account.suspension !== null)
+    return { ...ANONYMOUS, suspension: account.suspension }
   return { id, login: account.login, role }
 }
 
@@ -220,7 +227,7 @@ export async function sessionEndsAt(event: H3Event): Promise<number | null> {
 export async function getAppSession(event: H3Event): Promise<AppSession> {
   const actor = await getActor(event)
   const session = actor.id ? await getUserSession(event).catch(() => null) : null
-  const identity = { user: session?.user || null, loggedIn: !!session?.user }
+  const identity = { user: session?.user || null, loggedIn: !!session?.user, ...(actor.suspension !== undefined && { suspension: actor.suspension }) }
   const inSpace = async () => ({ ...identity, role: actor.role, ...(isPrivileged(actor.role) && { publishes: await spacePublishes() }) })
   if (!serverConfig().spaceAddresses)
     return await inSpace()

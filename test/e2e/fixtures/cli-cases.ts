@@ -43,6 +43,13 @@ export const CLI_ACCOUNTS: Record<CliAccount, { id: number, login: string, role:
   collaborator: { id: 920_000_002, login: 'cli-collaborator', role: 'viewer' },
 }
 
+/** Two accounts the seed creates in no space, for `spaces.e2e.ts`: the owner of a suspended space, and a suspended account. */
+export const SUSPENSIONS = {
+  reason: 'Une présentation imitait une page de connexion.',
+  spaceOwner: { id: 920_000_003, login: 'owner-of-suspended' },
+  account: { id: 920_000_004, login: 'suspended-account' },
+} as const
+
 /** The file the seed writes the secrets in, beside the database. */
 export const tokensFile = (database: string) => `${database}.cli-tokens.json`
 

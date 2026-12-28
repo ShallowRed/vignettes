@@ -12,7 +12,7 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
     await store().upsertOnLogin(alice)
     await store().upsertOnLogin(alice)
     await expect(db.rows.select('users')).resolves.toHaveLength(1)
-    await expect(store().getAccount(1)).resolves.toEqual({ login: 'alice', sessionVersion: 0 })
+    await expect(store().getAccount(1)).resolves.toEqual({ login: 'alice', sessionVersion: 0, suspension: null })
   })
 
   it('refreshes the profile on login', async () => {
@@ -42,14 +42,14 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
     expect(eve.id).toBeGreaterThan(50)
     expect(zoe.id).toBeGreaterThan(eve.id)
     await expect(store().getAccount(eve.id)).resolves.toBeNull()
-    await expect(store().getAccount(zoe.id)).resolves.toEqual({ login: 'zoe@example.com', sessionVersion: 0 })
+    await expect(store().getAccount(zoe.id)).resolves.toEqual({ login: 'zoe@example.com', sessionVersion: 0, suspension: null })
   })
 
   it('raises the session version when the sessions end', async () => {
     await store().upsertOnLogin(alice)
     await store().endSessions(1)
     await store().endSessions(1)
-    await expect(store().getAccount(1)).resolves.toEqual({ login: 'alice', sessionVersion: 2 })
+    await expect(store().getAccount(1)).resolves.toEqual({ login: 'alice', sessionVersion: 2, suspension: null })
   })
 
   describe('upsertOAuthLogin', () => {

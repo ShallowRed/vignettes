@@ -4,3 +4,6 @@
  * that an open tab keeps saving and no object of the bucket moves.
  */
 export { FIRST_SPACE } from '@vignettes/core/deck'
+
+/** The `data.reason` of a refusal in a space that the operator suspended. */
+export const SPACE_SUSPENDED = 'space-suspended'

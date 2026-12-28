@@ -63,6 +63,11 @@ export function useSpaceAddress() {
     return space.value ? loginAddress(path) : '/login'
   }
 
+  /** The link to the home page of the studio, which leads a member to the last open space (`lastSpaceOf`). */
+  function homeLink(): { to: string, external: true } {
+    return { to: '/', external: true }
+  }
+
   /** The path of the socket of a shared draft, whose upgrade reads the space in the query. */
   function collabAddress(deck: string): string {
     return `/collab?${new URLSearchParams({ deck, ...(space.value ? { space: space.value } : {}) })}`
@@ -78,5 +83,5 @@ export function useSpaceAddress() {
     return routeOwner(src) === 'space' ? studioAddress(src) : src
   }
 
-  return { space, pageAddress, spaceLink, openSpace, loginAddress, signInAddress, collabAddress, deckFileAddress }
+  return { space, pageAddress, spaceLink, openSpace, loginAddress, signInAddress, homeLink, collabAddress, deckFileAddress }
 }

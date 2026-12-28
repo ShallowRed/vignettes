@@ -12,6 +12,7 @@ export const spaces = sqliteTable('spaces', {
   slug: text('slug').notNull().unique(),
   name: text('name').notNull(),
   publishes: integer('publishes', { mode: 'boolean' }).notNull().default(false),
+  suspensionReason: text('suspension_reason'),
 })
 
 /**
@@ -136,6 +137,7 @@ export const users = sqliteTable('users', {
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   lastLoginAt: integer('last_login_at', { mode: 'timestamp' }).notNull(),
   sessionVersion: integer('session_version').notNull().default(0),
+  suspensionReason: text('suspension_reason'),
 }, table => [uniqueIndex('users_provider_identity').on(table.provider, table.providerId)])
 
 /** The role of an account in a space: `owner`, `editor` or `viewer`. */

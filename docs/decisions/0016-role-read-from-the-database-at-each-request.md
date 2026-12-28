@@ -23,7 +23,7 @@ A session holds the identity of its account, its id, its login and the `sessionV
 - Every guard reads a changed role from the next request of a session, a view pass or a personal token. On an instance without the space addresses, the person whose role changes also signs in again, and a view pass of the deck origin ends at its next request, like the sessions of its account.
 - Each request that carries a session or a token reads its account and the membership that gives its role.
 - When the database does not answer, `resolveActor` treats the request as anonymous and keeps the cookie: neither `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS` nor the role sealed in the session gives back a lowered role. The studio does little without its database ([0007](0007-content-in-the-database.md)), so this costs the people signed in nothing more during an outage.
-- A collaboration socket already open follows a changed role at its first message 30 seconds or more after the last check: the server reads the edit right again, and closes a socket that lost it.
+- A collaboration socket already open follows a changed role within 30 seconds: the server reads the edit right again on a timer, and closes a socket that lost it.
 - We revise this decision if a measure of the response time of the server shows that the read of the role weighs on it: the traces that the server sends to GlitchTip carry the span `actor.read` around each read of the role, inside the time of its route.
 - A new guard reads the role from the actor that `getActor` or `getDeckActor` returns.
 

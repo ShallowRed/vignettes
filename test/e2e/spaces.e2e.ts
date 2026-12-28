@@ -10,7 +10,7 @@ import { readDeckArchive } from '@vignettes/archive'
 import { isArchiveProblem } from '@vignettes/core/deck'
 import { routeOwner } from '../../layers/studio/shared/origins/routes.ts'
 import { deckOriginOf, splitSpacePath } from '../../layers/studio/shared/origins/space-address.ts'
-import { CLI_ACCOUNTS } from './fixtures/cli-cases.ts'
+import { CLI_ACCOUNTS, SUSPENSIONS } from './fixtures/cli-cases.ts'
 import { dragFile } from './fixtures/file-drag.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
 import { PIXEL } from './fixtures/pixel.ts'
@@ -392,4 +392,48 @@ test('an account without a space reads the handle to give to the owner of a spac
   await signInAs(page, accounts[1], SPACES.studio)
   await gotoHydrated(page, `${SPACES.studio}/`)
   await expect(page.getByLabel('Google account address')).toHaveValue(google)
+})
+
+test('a suspended space is unknown to a visitor, and gives its owner the reason and the way to an open space', async ({ page }) => {
+  homeOpened = true
+  opened.push(SPACES.suspended, 'personne')
+  const main = page.getByRole('main')
+  const answers: unknown[] = []
+  for (const name of [SPACES.suspended, 'personne']) {
+    const suspended = await page.request.get(`${SPACES.studio}/${name}/`, { maxRedirects: 0, headers: { accept: 'text/html' } })
+    const deck = await page.goto(`${deckOriginOf(name, SPACES.decks)}/slides/talk`)
+    answers.push([suspended.status(), suspended.headers().location, await suspended.text(), deck!.status(), (await deck!.text()).replaceAll(name, '')])
+  }
+  expect(answers[0]).toEqual(answers[1])
+
+  // The first request, without a language, set the French cookie.
+  await page.context().clearCookies()
+  await signInAs(page, SUSPENSIONS.spaceOwner, SPACES.studio)
+  expect((await page.goto(`${SPACES.studio}/`))!.status()).toBe(403)
+  await expect(page).toHaveURL(`${SPACES.studio}/${SPACES.suspended}/`)
+  await expect(main.getByRole('heading', { name: 'Space suspended' })).toBeVisible()
+  await expect(main).toContainText(SUSPENSIONS.reason)
+  await expect(page.getByRole('banner')).toContainText('Fermé')
+  await expect(main.getByRole('link', { name: 'contact@example.org' })).toBeVisible()
+  await expect(main.getByRole('link')).toHaveCount(1)
+
+  await page.context().clearCookies()
+  await signInAsOwner(page, SPACES.studio)
+  const invited = await page.request.post(`${SPACE}/api/admin/users/invite`, { headers: { origin: SPACES.studio }, data: { provider: 'github', handle: SUSPENSIONS.spaceOwner.login } })
+  expect(invited.ok()).toBe(true)
+  await page.context().clearCookies()
+  await signInAs(page, SUSPENSIONS.spaceOwner, SPACES.studio)
+  await gotoHydrated(page, `${SPACES.studio}/${SPACES.suspended}/`)
+  await main.getByRole('link', { name: 'Open another space' }).click()
+  await expect(page).toHaveURL(`${SPACE}/`)
+  await page.getByRole('banner').getByRole('button', { name: 'Switch space, Équipe' }).click()
+  await expect(page.getByRole('menuitemcheckbox', { name: /Fermé/ })).toContainText('Suspended')
+})
+
+test('a suspended account reads the reason on the login page', async ({ page }) => {
+  await signInAs(page, SUSPENSIONS.account, SPACES.studio)
+  await page.goto(`${SPACES.studio}/login`)
+  const notice = page.getByText('Account suspended').locator('..')
+  await expect(notice).toContainText(SUSPENSIONS.reason)
+  await expect(notice.getByRole('link', { name: 'contact@example.org' })).toBeVisible()
 })

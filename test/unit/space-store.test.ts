@@ -7,7 +7,7 @@ import { ADAPTERS, freshPglite, PGLITE_TIMEOUT, seedUser, useAdapter } from './h
 describe.each(ADAPTERS)('space store ($name)', (adapter) => {
   const db = useAdapter(adapter)
   const store = () => db.instance.spaces
-  const first = (slug: string) => ({ id: 1, slug, name: 'Default', publishes: true })
+  const first = (slug: string) => ({ id: 1, slug, name: 'Default', publishes: true, suspension: null })
   const names = async () => (await db.rows.select('spaceNames')).map(row => [row.name, row.spaceId]).toSorted()
 
   it('finds a space by the name the migration gave it', async () => {
@@ -27,10 +27,10 @@ describe.each(ADAPTERS)('space store ($name)', (adapter) => {
   it('changes the title of a space only when it is given', async () => {
     await store().rename(1, 'atelier', 'Atelier')
     await store().rename(1, 'studio-lilas')
-    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Atelier', publishes: true }])
+    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Atelier', publishes: true, suspension: null }])
 
     await store().rename(1, 'studio-lilas', 'Studio des lilas')
-    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Studio des lilas', publishes: true }])
+    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Studio des lilas', publishes: true, suspension: null }])
   })
 
   it('gives back to a space a name it has had', async () => {
@@ -57,7 +57,7 @@ describe('the names of several spaces (pglite)', () => {
 
   it('records the name of a new space', async () => {
     const atelier = await store().create({ slug: 'atelier', name: 'Atelier' })
-    expect(atelier).toEqual({ id: 2, slug: 'atelier', name: 'Atelier', publishes: false })
+    expect(atelier).toEqual({ id: 2, slug: 'atelier', name: 'Atelier', publishes: false, suspension: null })
     await expect(store().bySlug('atelier')).resolves.toEqual(atelier)
   })
 
@@ -69,7 +69,7 @@ describe('the names of several spaces (pglite)', () => {
       await expect(store().rename(1, name)).rejects.toThrow(/belongs to another space/)
       await expect(store().create({ slug: name, name: 'Other' })).rejects.toThrow(/belongs to another space/)
     }
-    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'default', name: 'Default', publishes: true }, { ...atelier, slug: 'studio' }])
+    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'default', name: 'Default', publishes: true, suspension: null }, { ...atelier, slug: 'studio' }])
   })
 })
 
@@ -163,13 +163,28 @@ describe('the setting of an account in PostgreSQL', () => {
   })
 })
 
+describe('the suspension of a space', () => {
+  const db = useAdapter(ADAPTERS.find(adapter => adapter.name === 'pglite')!)
+
+  it('keeps its reason until the space opens again, and leaves the first space open', async () => {
+    const { spaces } = db.instance
+    const { id } = await spaces.create({ slug: 'atelier', name: 'Atelier' })
+    await spaces.setSuspension(id, 'Hameçonnage')
+    await expect(spaces.suspension(id)).resolves.toBe('Hameçonnage')
+    await expect(spaces.bySlug('atelier')).resolves.toMatchObject({ suspension: 'Hameçonnage' })
+    await spaces.setSuspension(id, null)
+    await expect(spaces.suspension(id)).resolves.toBeNull()
+    await expect(spaces.setSuspension(1, 'Hameçonnage')).rejects.toThrow('The first space')
+  })
+})
+
 describe.each(ADAPTERS)('the spaces of an account ($name)', (adapter) => {
   const db = useAdapter(adapter)
 
   it('are those it is a member of', async () => {
     await seedUser(db.rows, 1, 'ann', { role: 'editor' })
     await seedUser(db.rows, 2, 'bob', { role: 'anonymous' as 'viewer' })
-    await expect(db.instance.accounts.spaces(1)).resolves.toEqual([{ id: 1, slug: 'default', name: 'Default', role: 'editor' }])
+    await expect(db.instance.accounts.spaces(1)).resolves.toEqual([{ id: 1, slug: 'default', name: 'Default', role: 'editor', suspended: false }])
     await expect(db.instance.accounts.spaces(2)).resolves.toEqual([])
     await expect(db.instance.accounts.spaces(404)).resolves.toEqual([])
   })

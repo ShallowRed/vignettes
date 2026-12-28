@@ -11,14 +11,16 @@ const props = defineProps<{
   title: string
   description?: string
   actions?: ButtonProps[]
-  /** The link of the way back. */
-  back: Pick<ButtonProps, 'to' | 'external'>
+  /** The link of the way back; none on a page that has nowhere to lead to. */
+  back?: Pick<ButtonProps, 'to' | 'external'>
 }>()
 
 const { t } = useI18n()
 
 const allActions = computed<ButtonProps[]>(() => {
   const actions = props.actions ?? []
+  if (!props.back)
+    return actions
   return [
     ...actions,
     {

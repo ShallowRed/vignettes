@@ -58,7 +58,8 @@
       "backHome": "Retour à l'accueil",
       "menu": "Menu",
       "spaces": "Vos espaces",
-      "switchSpace": "Changer d'espace, {space}"
+      "switchSpace": "Changer d'espace, {space}",
+      "suspendedSpace": "Suspendu"
     },
     "refreshError": {
       "title": "La liste n'a pas pu être actualisée"
@@ -83,6 +84,13 @@
       "401": {
         "title": "Connexion requise",
         "description": "Connectez-vous pour ouvrir cette page."
+      },
+      "suspendedSpace": {
+        "title": "Espace suspendu",
+        "description": "Le propriétaire de l'espace en connaît le motif.",
+        "reason": "Motif\u00a0: {reason}",
+        "openAnother": "Ouvrir un autre espace",
+        "contact": "Pour demander l'accès à vos présentations ou leur suppression, écrivez à {contact}."
       },
       "other": {
         "title": "Une erreur est survenue",

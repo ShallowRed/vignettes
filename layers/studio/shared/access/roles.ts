@@ -49,7 +49,7 @@ export interface AppSession {
    * With the space addresses, the space the header names, where `role` applies:
    * the one of the address, or on a page without a space the last space of the account.
    */
-  space?: Omit<AccountSpace, 'role'>
+  space?: Pick<AccountSpace, 'id' | 'slug' | 'name'>
   /**
    * Whether the space of the address publishes (`Space.publishes`); absent on a
    * page of the instance, and for a role that does not set the access of a deck.
@@ -57,6 +57,8 @@ export interface AppSession {
   publishes?: boolean
   /** The spaces the account is a member of, by id; absent without the space addresses. */
   spaces?: AccountSpace[]
+  /** Why the operator suspended the account of the session, which then acts as a visitor. */
+  suspension?: string
 }
 
 /** Whether a page belongs to no space and its account to none, on an instance with the space addresses. */

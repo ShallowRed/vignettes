@@ -58,7 +58,8 @@
       "backHome": "Back to home",
       "menu": "Menu",
       "spaces": "Your spaces",
-      "switchSpace": "Switch space, {space}"
+      "switchSpace": "Switch space, {space}",
+      "suspendedSpace": "Suspended"
     },
     "refreshError": {
       "title": "The list could not be refreshed"
@@ -83,6 +84,13 @@
       "401": {
         "title": "Sign-in required",
         "description": "Sign in to open this page."
+      },
+      "suspendedSpace": {
+        "title": "Space suspended",
+        "description": "The owner of the space knows the reason.",
+        "reason": "Reason: {reason}",
+        "openAnother": "Open another space",
+        "contact": "To ask for access to your presentations or for their deletion, write to {contact}."
       },
       "other": {
         "title": "Something went wrong",

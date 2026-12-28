@@ -23,11 +23,11 @@ export function createTokenStore(db: PostgresDb): TokenStore {
     },
 
     async findByHash(tokenHash) {
-      const [row] = await db.select({ token: personalTokens, login: users.login })
+      const [row] = await db.select({ token: personalTokens, login: users.login, suspension: users.suspensionReason })
         .from(personalTokens)
         .innerJoin(users, eq(users.id, personalTokens.userId))
         .where(eq(personalTokens.tokenHash, tokenHash))
-      return row ? { ...record(row.token), tokenHash: row.token.tokenHash, holder: { login: row.login } } : null
+      return row ? { ...record(row.token), tokenHash: row.token.tokenHash, holder: { login: row.login, suspended: row.suspension !== null } } : null
     },
 
     async listForUser(userId) {

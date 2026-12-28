@@ -455,7 +455,7 @@ export interface PersonalToken {
 /** A token found by its secret: its hash, and the login its account holds now. */
 export interface HeldToken extends PersonalToken {
   tokenHash: string
-  holder: { login: string }
+  holder: { login: string, suspended: boolean }
 }
 
 export interface TokenInput {
@@ -608,6 +608,8 @@ export interface Space {
   name: string
   /** Whether a deck of the space may open without a named right, by its public status or its password. */
   publishes: boolean
+  /** Why the operator suspended the space, which then answers nobody; null for an open one. */
+  suspension: string | null
 }
 
 /** Another space has, or has had, this name. */
@@ -623,6 +625,14 @@ export class InvalidSpaceNameError extends Error {
   constructor(name: string) {
     super(`${name} is not a name a space takes: a DNS label in lower case, that no route and no service of the instance has`)
     this.name = 'InvalidSpaceNameError'
+  }
+}
+
+/** The first space, which holds what the instance has once, stays open. */
+export class FirstSpaceSuspensionError extends Error {
+  constructor() {
+    super('The first space of the instance cannot be suspended')
+    this.name = 'FirstSpaceSuspensionError'
   }
 }
 
@@ -650,6 +660,10 @@ export interface SpaceStore {
    * are. Returns whether the setting changed.
    */
   setPublishes: (id: number, publishes: boolean) => Promise<boolean>
+  /** Why the space of this id is suspended; null for an open one. */
+  suspension: (id: number) => Promise<string | null>
+  /** Suspends a space for a reason, or opens it again with null; throws {@link FirstSpaceSuspensionError} for the first one. */
+  setSuspension: (id: number, reason: string | null) => Promise<void>
 }
 
 /** The stores of the tables that belong to the instance (`ownership.ts`). */

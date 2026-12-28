@@ -54,7 +54,8 @@ useHead({ title: () => closed.value ? t('auth.deckError.notFoundTitle') : t('aut
 // `NUXT_PUBLIC_HELP_URL`. The way back is the catalog of the space the visitor
 // comes from.
 const { helpUrl, privacyContact } = useRuntimeConfig().public
-const withoutSpace = computed(() => session.value?.spaces?.length === 0)
+const suspension = computed(() => session.value?.suspension)
+const withoutSpace = computed(() => session.value?.spaces?.length === 0 && !suspension.value)
 const siteUrl = computed(() => presentationAddress(helpUrl, locale.value))
 const catalogLink = computed(() => {
   if (!outsideSpaces(session.value))
@@ -144,6 +145,32 @@ const devRoles = computed(() => [
             :description="errorMessage"
             class="mb-2 text-left"
           />
+
+          <UAlert
+            v-if="suspension"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-lock"
+            :title="t('auth.login.suspended.title')"
+            class="mb-2 text-left"
+          >
+            <template #description>
+              <p class="wrap-anywhere">
+                {{ t('auth.login.suspended.reason', { reason: suspension }) }}
+              </p>
+              <i18n-t
+                v-if="privacyContact"
+                keypath="auth.login.suspended.contact"
+                tag="p"
+                class="mt-2"
+                scope="global"
+              >
+                <template #contact>
+                  <ContactLink />
+                </template>
+              </i18n-t>
+            </template>
+          </UAlert>
 
           <ActionNotice
             v-if="noProvider"

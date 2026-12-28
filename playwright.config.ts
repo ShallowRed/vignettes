@@ -1,6 +1,6 @@
 import process from 'node:process'
 import { defineConfig, devices } from '@playwright/test'
-import { CLI_ACCOUNTS } from './test/e2e/fixtures/cli-cases.ts'
+import { CLI_ACCOUNTS, SUSPENSIONS } from './test/e2e/fixtures/cli-cases.ts'
 import { DECKS, SERVERS, SESSION_PASSWORD, SPACES, STUDIO } from './test/e2e/fixtures/servers.ts'
 
 // Runs against the production build (`pnpm build` first), on a fresh database
@@ -84,6 +84,9 @@ export default defineConfig({
       // `default`, the name the migration gives, is reserved: the server refuses to start under it.
       `node scripts/space-rename.ts default ${SPACES.first} --title=Atelier`,
       `node scripts/space-create.ts ${SPACES.second} --title=Équipe --owner=github:${CLI_ACCOUNTS.owner.login}`,
+      `node scripts/space-create.ts ${SPACES.suspended} --title=Fermé --owner=github:${SUSPENSIONS.spaceOwner.login}`,
+      `node scripts/space-suspension.ts ${SPACES.suspended} on '${SUSPENSIONS.reason}'`,
+      `node scripts/account-suspension.ts ${SUSPENSIONS.account.id} on '${SUSPENSIONS.reason}'`,
     ]),
   ],
 })

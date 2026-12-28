@@ -133,12 +133,16 @@ export function createAccountStore(db: PostgresDb): AccountStore {
     },
 
     async getAccount(id) {
-      const [row] = await db.select({ login: users.login, sessionVersion: users.sessionVersion }).from(users).where(eq(users.id, id))
+      const [row] = await db.select({ login: users.login, sessionVersion: users.sessionVersion, suspension: users.suspensionReason }).from(users).where(eq(users.id, id))
       return row ?? null
     },
 
     async endSessions(id) {
       await db.update(users).set({ sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, id))
+    },
+
+    async setSuspension(id, reason) {
+      await db.update(users).set({ suspensionReason: reason }).where(eq(users.id, id))
     },
 
     async remove(id) {
@@ -166,13 +170,13 @@ export function createAccountStore(db: PostgresDb): AccountStore {
     async spaces(id) {
       const rows = await db.transaction(async (tx) => {
         await tx.execute(asAccount(id))
-        return tx.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, role: spaceMembers.role })
+        return tx.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, role: spaceMembers.role, suspension: spaces.suspensionReason })
           .from(spaceMembers)
           .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
           .where(and(eq(spaceMembers.userId, id), ne(spaceMembers.role, 'anonymous')))
           .orderBy(asc(spaces.id))
       })
-      return rows.map(space => ({ ...space, role: readRole(space.role)! }))
+      return rows.map(({ suspension, ...space }) => ({ ...space, role: readRole(space.role)!, suspended: suspension !== null }))
     },
   }
 }

@@ -32,13 +32,15 @@ export const DECKS = `http://${SERVERS.origins.decksHost}`
 /**
  * The third server names the space in its addresses. Its first space, renamed
  * before the server starts, holds the fixture decks; the second, created empty,
- * has the owner of the seed as its owner too.
+ * has the owner of the seed as its owner too. The third is suspended, and
+ * belongs to an account of its own.
  */
 export const SPACES = {
   studio: `http://${SERVERS.spaces.host}`,
   decks: `http://${SERVERS.spaces.decksHost}`,
   first: 'atelier',
   second: 'equipe',
+  suspended: 'ferme',
 } as const
 
 /** The token that fixtures/cli-seed.ts drew for a case, at the start of a server. */
