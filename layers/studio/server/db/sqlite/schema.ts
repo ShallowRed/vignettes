@@ -13,6 +13,10 @@ export const spaces = sqliteTable('spaces', {
   name: text('name').notNull(),
   publishes: integer('publishes', { mode: 'boolean' }).notNull().default(false),
   suspensionReason: text('suspension_reason'),
+  /** The most decks the space holds, trash included; null without a limit. */
+  deckLimit: integer('deck_limit'),
+  /** The most bytes its images weigh; null without a limit. */
+  mediaLimitBytes: integer('media_limit_bytes'),
 })
 
 /**
@@ -222,6 +226,16 @@ export const deckMedia = sqliteTable('deck_media', {
 }, table => [
   primaryKey({ columns: [table.spaceId, table.mediaName, table.deckSlug] }),
   deckKey(table),
+])
+
+/** The images uploaded to a space, each once whatever the decks that cite it, with their weight. */
+export const spaceMedia = sqliteTable('space_media', {
+  spaceId: spaceId(),
+  mediaName: text('media_name').notNull(),
+  bytes: integer('bytes').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+}, table => [
+  primaryKey({ columns: [table.spaceId, table.mediaName] }),
 ])
 
 /** One row per data migration run at boot, so a rewrite of the content applies once. */

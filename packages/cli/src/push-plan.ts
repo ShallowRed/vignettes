@@ -1,7 +1,7 @@
 import type { ArchiveOrigin } from '@vignettes/core/deck'
 import type { Base } from '@vignettes/core/digest'
 import type { ExitCode } from './output.ts'
-import { ACCESS_KEYS, creationDraft, deckImageSources, splitFrontmatter } from '@vignettes/core/deck'
+import { ACCESS_KEYS, creationDraft, DECK_LIMIT_REFUSAL, deckImageSources, splitFrontmatter } from '@vignettes/core/deck'
 import { CliError } from './messages.ts'
 import { EXIT_CODES } from './output.ts'
 import { spaceKey } from './space-key.ts'
@@ -200,6 +200,7 @@ export function requestBudget(images: readonly number[]): number {
 export const PUSH_PROBLEM_CODES = {
   'image-refused': 'error',
   'instance-refused': 'error',
+  'deck-limit': 'error',
   'deck-body-too-large': 'error',
   'uploaded-image-unknown': 'warning',
   'folder-ignored': 'warning',
@@ -316,7 +317,7 @@ export type DeckOutcome
   = | { action: 'absent' }
     | { action: 'forbidden', reason: 'refused' | 'password' }
     | { action: 'exists' | 'conflict' | 'live-session' }
-    | { action: 'refused', problem: 'instance-refused' | 'image-refused' | 'deck-body-too-large' }
+    | { action: 'refused', problem: 'instance-refused' | 'deck-limit' | 'image-refused' | 'deck-body-too-large' }
     | { action: 'stopped', code: StopCode }
 
 // The messages of the two refusals 429 of layers/studio/server/utils/personal-token.ts;
@@ -340,7 +341,7 @@ export function deckOutcome(route: DeckRoute, answer: FailedAnswer): DeckOutcome
     return { action: 'stopped', code: 'instance-redirect' }
   switch (status) {
     case 400:
-      return { action: 'refused', problem: 'instance-refused' }
+      return { action: 'refused', problem: refusalReason(answer, [DECK_LIMIT_REFUSAL]) ?? 'instance-refused' }
     case 401:
       return hasFlag(data, 'requiresPassword') ? { action: 'forbidden', reason: 'password' } : { action: 'stopped', code: 'token-refused' }
     case 403:

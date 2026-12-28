@@ -126,11 +126,11 @@ export const IMAGE_FORMAT_NAMES: readonly string[] = Object.values(IMAGE_EXT).ma
 export const MAX_MEDIA_MEGABYTES = 10
 export const MAX_MEDIA_BYTES = MAX_MEDIA_MEGABYTES * 1024 * 1024
 
-/** Why `POST /api/media` refused an image, sent in the `data` of its error. */
-export const MEDIA_REFUSALS = ['type', 'size', 'content', 'storage'] as const
+/** Why `POST /api/media` refused an image, sent in the `data` of its error; with `space-full`, `data.limit` gives the bytes of images the space holds at most. */
+export const MEDIA_REFUSALS = ['type', 'size', 'content', 'storage', 'space-full'] as const
 export type MediaRefusal = typeof MEDIA_REFUSALS[number]
 /** Why a file cannot be an image of a deck, whatever its host. */
-export type ImageRefusal = Exclude<MediaRefusal, 'storage'>
+export type ImageRefusal = Exclude<MediaRefusal, 'storage' | 'space-full'>
 
 /**
  * Reads the image a person gives: the type and the name it is stored under, or

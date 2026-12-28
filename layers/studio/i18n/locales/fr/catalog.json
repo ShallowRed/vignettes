@@ -164,6 +164,7 @@
       "slugInvalid": "Lettres, chiffres, tirets et underscores uniquement",
       "createFailed": "Échec de la création",
       "addressTaken": "L'adresse «\u00a0{slug}\u00a0» est déjà prise.",
+      "deckLimit": "Limite de {limit} présentations atteinte, corbeille comprise. Un propriétaire peut libérer une place en supprimant définitivement une présentation.",
       "archiveAddressHelp": "Nom du fichier .md de l'archive\u00a0: /slides/{slug}",
       "missing": {
         "file": "Choisissez un fichier .md ou .zip.",

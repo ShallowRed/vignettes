@@ -6,7 +6,7 @@ import { deckApi } from '../api'
 import { useCatalogCache } from '../composables/useCatalog'
 import { useDerivedSlug } from '../composables/useDerivedSlug'
 import { useFormModal } from '../composables/useFormModal'
-import { requestErrorMessage } from '../utils/request-error'
+import { creationRefusalMessage } from '../utils/deck-lifecycle-actions'
 
 /**
  * Copy a deck as a new draft, opened in the editor. A variant stands beside the
@@ -89,7 +89,7 @@ const { mutate: runCopy, isLoading: pending } = useMutation({
         showRefusal(t('catalog.form.addressTaken', { slug }), title)
       return
     }
-    showRefusal(requestErrorMessage(e, t('deck.duplicate.failed')), title)
+    showRefusal(creationRefusalMessage(e, t('deck.duplicate.failed'), t), title)
   },
 })
 

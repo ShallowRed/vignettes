@@ -2,6 +2,7 @@ import { textDigest } from '@vignettes/core/digest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { answerTo } from '../../layers/studio/server/reading/answer'
 import { useCollabServer } from '../../layers/studio/server/utils/collab'
+import { useStores } from '../../layers/studio/server/utils/db'
 import { readInProcess, readPage } from '../../layers/studio/server/utils/deck-reading'
 import { useDbContent } from '../../layers/studio/server/utils/sources'
 import { asUser, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
@@ -91,7 +92,7 @@ describe('the published version a publication expects (expectedPublished)', () =
 
   it('refuses (409) a version published between its comparison and its write, and keeps that version', async () => {
     await publish()
-    const writer = useDbContent().writer
+    const { writer } = useStores().content
     const save = writer.save.bind(writer)
     // Another publication lands after the comparison of this one, before its write.
     const spy = vi.spyOn(writer, 'save').mockImplementationOnce(async (input) => {
@@ -130,7 +131,7 @@ describe('the published version a publication expects (expectedPublished)', () =
   })
 
   it('writes with the role the account has after the reading', async () => {
-    const save = vi.spyOn(useDbContent().writer, 'save')
+    const save = vi.spyOn(useStores().content.writer, 'save')
     readInProcess(async (request) => {
       await testRows().update('spaceMembers', { role: 'viewer' }, { userId: 3 })
       return answerTo(request)

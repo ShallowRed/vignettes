@@ -164,6 +164,7 @@
       "slugInvalid": "Letters, digits, hyphens and underscores only",
       "createFailed": "Creation failed",
       "addressTaken": "The address “{slug}” is already taken.",
+      "deckLimit": "This space has reached its limit of {limit} presentations, trash included. An owner can make room by deleting a presentation permanently.",
       "archiveAddressHelp": "Name of the .md file of the archive: /slides/{slug}",
       "missing": {
         "file": "Choose a .md or .zip file.",

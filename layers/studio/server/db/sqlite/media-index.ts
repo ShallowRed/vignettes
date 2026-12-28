@@ -2,7 +2,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { MediaIndex } from '../ports.ts'
 import { eq } from 'drizzle-orm'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
-import { deckMedia } from './schema.ts'
+import { deckMedia, spaceMedia } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
 /** The database or the transaction of a caller. */
@@ -29,6 +29,11 @@ export function recordDeckMedia(db: Writer, deckSlug: string, names: string[], {
 
 export function createMediaIndex(db: Db): MediaIndex {
   return {
+    // The first space, the only one of a SQLite database, has no limit.
+    async reserve(mediaName, bytes) {
+      db.insert(spaceMedia).values({ mediaName, bytes, createdAt: new Date() }).onConflictDoNothing().run()
+    },
+
     async record(deckSlug, names) {
       recordDeckMedia(db, deckSlug, names, { origin: true })
     },

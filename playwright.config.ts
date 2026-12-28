@@ -85,6 +85,8 @@ export default defineConfig({
       `node scripts/space-rename.ts default ${SPACES.first} --title=Atelier`,
       `node scripts/space-create.ts ${SPACES.second} --title=Équipe --owner=github:${CLI_ACCOUNTS.owner.login}`,
       `node scripts/space-create.ts ${SPACES.suspended} --title=Fermé --owner=github:${SUSPENSIONS.spaceOwner.login}`,
+      `node scripts/space-create.ts ${SPACES.limited} --title=Complet --owner=github:${CLI_ACCOUNTS.owner.login}`,
+      `node scripts/space-limits.ts ${SPACES.limited} --decks=2 --images=0`,
       `node scripts/space-suspension.ts ${SPACES.suspended} on '${SUSPENSIONS.reason}'`,
       `node scripts/account-suspension.ts ${SUSPENSIONS.account.id} on '${SUSPENSIONS.reason}'`,
     ]),

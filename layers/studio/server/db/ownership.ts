@@ -21,6 +21,7 @@ export const TABLE_OWNERS = [
   { table: 'deckPermissions', owner: 'space' },
   { table: 'projectPermissions', owner: 'space' },
   { table: 'deckMedia', owner: 'space' },
+  { table: 'spaceMedia', owner: 'space' },
   { table: 'personalTokens', owner: 'instance' },
   { table: 'dataMigrations', owner: 'space' },
 ] as const satisfies readonly { table: string, owner: TableOwner }[]

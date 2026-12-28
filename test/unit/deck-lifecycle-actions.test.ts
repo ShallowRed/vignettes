@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lifecycleActions, lifecycleRefusalMessage, settingsRefusalMessage } from '../../layers/studio/src/utils/deck-lifecycle-actions'
+import { creationRefusalMessage, lifecycleActions, lifecycleRefusalMessage, settingsRefusalMessage } from '../../layers/studio/src/utils/deck-lifecycle-actions'
 
 describe('lifecycleActions', () => {
   it('offers the freeze and the archiving of a live deck that has an alias', () => {
@@ -52,5 +52,13 @@ describe('settingsRefusalMessage', () => {
     expect(refused('space-private')).toBe('sentence of deck.meta.spacePrivate')
     expect(refused('no-bundle')).toBe('sentence of catalog.lifecycle.refusals.no-bundle')
     expect(refused('other')).toBe('Refused')
+  })
+})
+
+describe('creationRefusalMessage', () => {
+  it('gives the limit of the space, or the message of the server', () => {
+    const refused = (data?: unknown) => creationRefusalMessage({ data: { statusMessage: 'Refused', data } }, 'Creation failed', (key, named) => `sentence of ${key} ${JSON.stringify(named ?? {})}`)
+    expect(refused({ reason: 'deck-limit', limit: 100 })).toBe('sentence of catalog.form.deckLimit {"limit":100}')
+    expect(refused()).toBe('Refused')
   })
 })

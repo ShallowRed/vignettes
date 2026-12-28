@@ -1,0 +1,52 @@
+import type { PostgresDb } from './index.ts'
+import { count, eq, inArray, sum } from 'drizzle-orm'
+import { SpaceLimitError } from '../ports.ts'
+import { decks, spaceMedia, spaces, TRANSACTION_SPACE } from './schema.ts'
+
+/**
+ * Locks the row of the space until the transaction ends, and reads its limits:
+ * two additions to a space run one after the other, and the second one counts
+ * the first. No transaction asks for this lock while it holds a row of `decks`,
+ * since the additions take the two in the other order.
+ */
+async function lockSpace(tx: PostgresDb) {
+  const [space] = await tx.select({ deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes })
+    .from(spaces)
+    .where(eq(spaces.id, TRANSACTION_SPACE))
+    .for('no key update')
+  return space!
+}
+
+/**
+ * Lets the transaction insert the decks of these slugs in the space; throws
+ * {@link SpaceLimitError} when the ones it lacks would take it past its limit.
+ * Every insertion into `decks` follows this call, in the same transaction.
+ */
+export async function reserveDecks(tx: PostgresDb, slugs: string[]): Promise<void> {
+  const wanted = new Set(slugs)
+  if (wanted.size === 0)
+    return
+  const { deckLimit } = await lockSpace(tx)
+  if (deckLimit === null)
+    return
+  const held = await tx.select({ slug: decks.slug }).from(decks).where(inArray(decks.slug, [...wanted]))
+  if (held.length === wanted.size)
+    return
+  const [total] = await tx.select({ decks: count() }).from(decks)
+  if (total!.decks + wanted.size - held.length > deckLimit)
+    throw new SpaceLimitError('decks', deckLimit)
+}
+
+/** Counts an image among those of the space, once; throws {@link SpaceLimitError} when it would take them past their limit. */
+export async function reserveMedia(tx: PostgresDb, mediaName: string, bytes: number): Promise<void> {
+  const { mediaLimitBytes } = await lockSpace(tx)
+  const held = await tx.select({ name: spaceMedia.mediaName }).from(spaceMedia).where(eq(spaceMedia.mediaName, mediaName))
+  if (held.length > 0)
+    return
+  if (mediaLimitBytes !== null) {
+    const [total] = await tx.select({ bytes: sum(spaceMedia.bytes).mapWith(Number) }).from(spaceMedia)
+    if ((total!.bytes ?? 0) + bytes > mediaLimitBytes)
+      throw new SpaceLimitError('media', mediaLimitBytes)
+  }
+  await tx.insert(spaceMedia).values({ mediaName, bytes, createdAt: new Date() })
+}

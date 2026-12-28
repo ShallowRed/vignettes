@@ -1,5 +1,5 @@
 import type { ArchiveOrigin, ArchiveProblem, LocalImage } from '@vignettes/core/deck'
-import type { MediaRefusal } from '@vignettes/core/media'
+import type { ImageRefusal } from '@vignettes/core/media'
 import { archiveBoundsProblem, classifyImageSource, deckArchiveEntries, pulledImageNames } from '@vignettes/core/deck'
 import { mediaNamesIn, readImage } from '@vignettes/core/media'
 import { readAsDataUrl } from '@vignettes/nuxt/read-as-data-url'
@@ -8,7 +8,7 @@ import { deleteSandboxMedia, readSandboxMedia, writeSandboxMedia } from '../util
 import { readSandbox, writeSandbox } from '../utils/sandbox-storage'
 
 /** Why the sandbox leaves an image out of the deck. `reader`: the tab lost the writing while it kept the image. */
-export type SandboxImageReason = MediaRefusal | 'too-many-images' | 'archive-too-large' | 'reader'
+export type SandboxImageReason = ImageRefusal | 'storage' | 'too-many-images' | 'archive-too-large' | 'reader'
 
 export class SandboxImageRefusal extends Error {
   constructor(readonly reason: SandboxImageReason) {

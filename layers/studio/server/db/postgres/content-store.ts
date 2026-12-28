@@ -6,6 +6,7 @@ import { publicationAccess, readsPublishedText } from '../../../shared/presentat
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
+import { reserveDecks } from './quota.ts'
 import { decks, deckVersions, spaces, TRANSACTION_SPACE } from './schema.ts'
 
 /**
@@ -47,13 +48,19 @@ export function createDbContent(db: PostgresDb): DeckContent {
         const now = new Date()
 
         await db.transaction(async (tx) => {
-          const [current] = await tx.select({
+          const lockDeck = () => tx.select({
             status: decks.status,
             accessPasswordHash: decks.accessPasswordHash,
             project: decks.project,
             managed: decks.managed,
             publishedVersionId: decks.publishedVersionId,
           }).from(decks).where(eq(decks.slug, prepared.slug)).for('update')
+          let [current] = await lockDeck()
+          if (!current) {
+            await reserveDecks(tx, [prepared.slug])
+            // Another transaction may have created the deck before this one had the lock.
+            ;[current] = await lockDeck()
+          }
           if (input.expectedPublishedVersion !== undefined && (current?.publishedVersionId ?? null) !== input.expectedPublishedVersion)
             throw new PublishedVersionChangedError(prepared.slug)
           const [published] = readsPublishedText(current, input)

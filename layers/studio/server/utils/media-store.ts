@@ -8,6 +8,7 @@ import { PutObjectCommand } from '@aws-sdk/client-s3'
 import { serverConfig } from './config'
 import { fileUnder } from './request-path'
 import { makeS3Client, readObject } from './s3-client'
+import { useMediaIndex } from './sources'
 import { currentSpace } from './space'
 
 /** The file of an image without bucket credentials: its key under `.media/`, without the `media/` prefix of the first space. */
@@ -15,8 +16,13 @@ function localFile(name: string): string {
   return fileUnder(join(process.cwd(), '.media'), mediaObjectKey(currentSpace(), name).replace(/^media\//, '').split('/'))
 }
 
-/** Writes an image of the current space to the bucket, or to the local `.media/` directory without bucket credentials. */
+/**
+ * Writes an image of the current space to the bucket, or to the local `.media/`
+ * directory without bucket credentials, once the space has room for it. An image
+ * whose write fails keeps its room, which its next upload takes.
+ */
 export async function storeMedia(name: string, data: Buffer, mime: string): Promise<void> {
+  await useMediaIndex().reserve(name, data.length)
   const cfg = serverConfig().frozenS3
   if (isS3BucketConfigured(cfg)) {
     await makeS3Client(cfg).send(new PutObjectCommand({

@@ -1,0 +1,161 @@
+import type { InstanceStores, SpaceStores } from '../../layers/studio/server/db/ports'
+import { Buffer } from 'node:buffer'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
+import { fileURLToPath } from 'node:url'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readInProcess } from '../../layers/studio/server/utils/deck-reading'
+import { useDbContent, useDeckMeta } from '../../layers/studio/server/utils/sources'
+import { currentSpace, withSpace } from '../../layers/studio/server/utils/space'
+import { markdownToYDocUpdate } from '../../layers/studio/shared/collab/ydoc'
+import { TEAM_LIMITS } from '../../layers/studio/shared/spaces/index'
+import { ADAPTERS, useAdapter } from './helpers/adapters'
+import { asUser, stubH3Globals } from './helpers/server-db'
+
+// The limits of a space, on PostgreSQL, the one database that takes a second space.
+stubH3Globals()
+const fixture = vi.hoisted(() => ({ inSpace: undefined as unknown as (space: number) => SpaceStores, instance: undefined as unknown as InstanceStores }))
+vi.mock('../../layers/studio/server/utils/db', () => ({
+  databaseReady: async () => {},
+  servedSpace: () => 1,
+  useStores: () => fixture.inSpace(currentSpace()),
+  useInstanceStores: () => fixture.instance,
+}))
+
+const { default: createDeck } = await import('../../layers/studio/server/api/presentations.post')
+const { default: duplicateDeck } = await import('../../layers/studio/server/api/presentations/[slug]/duplicate.post')
+const { default: saveDraft } = await import('../../layers/studio/server/api/presentations/[slug].put')
+const { default: grantDeck } = await import('../../layers/studio/server/api/admin/decks/[slug]/permissions/[userId].put')
+const { default: pushContent } = await import('../../layers/studio/server/api/content/push.post')
+const { default: uploadMedia } = await import('../../layers/studio/server/api/media.post')
+
+const db = useAdapter(ADAPTERS.find(adapter => adapter.name === 'pglite')!)
+const EQUIPE = 2
+const OWNER = 5
+const RAW = '---\ntitle: Deck\n---\n\n# One\n'
+const stores = () => db.inSpace(EQUIPE)
+const publish = (slug: string) => stores().content.writer.save({ slug, raw: RAW, actor: 'eve', accessFromText: true })
+const limit = (limits: Parameters<InstanceStores['spaces']['setLimits']>[1]) => db.instance.spaces.setLimits(EQUIPE, limits)
+const full = (reached: number) => ({ name: 'SpaceLimitError', kind: 'decks', limit: reached })
+
+beforeEach(async () => {
+  fixture.inSpace = db.inSpace
+  fixture.instance = db.instance
+  await expect(db.instance.spaces.create({ slug: 'equipe', name: 'Équipe' })).resolves.toMatchObject({ id: EQUIPE, ...TEAM_LIMITS })
+  await db.instance.accounts.upsertOnLogin({ id: OWNER, login: 'eve' })
+  await stores().members.setRole(OWNER, 'owner')
+})
+
+/** Every store method that adds a deck to the space. */
+const ADDITIONS: [string, (slug: string) => Promise<unknown>][] = [
+  ['a publication', publish],
+  ['a draft', slug => stores().drafts.create(slug, markdownToYDocUpdate(RAW))],
+  ['a metadata change', slug => stores().deckMeta.update(slug, { title: 'Deck' })],
+  ['a grant', slug => stores().deckGrants.set(slug, OWNER, 'editor', 'eve')],
+]
+
+describe('the limit of decks', () => {
+  it.each(ADDITIONS)('refuses %s that adds a deck, and leaves those the space holds open to it', async (_, add) => {
+    await publish('known')
+    await limit({ deckLimit: 1 })
+    await expect(add('new')).rejects.toMatchObject(full(1))
+    await expect(add('known')).resolves.not.toThrow()
+    await expect(db.rows.select('decks')).resolves.toEqual([])
+    await expect(stores().deckMeta.existsIncludingTrashed('new')).resolves.toBe(false)
+    await limit({ deckLimit: null })
+    await expect(add('new')).resolves.not.toThrow()
+  })
+
+  it('counts the decks of the trash, until one is deleted permanently', async () => {
+    await publish('first')
+    await publish('second')
+    await limit({ deckLimit: 2 })
+    await stores().deckMeta.softDelete('first')
+    await expect(publish('third')).rejects.toMatchObject(full(2))
+    await stores().deckMeta.purge('first')
+    await expect(publish('third')).resolves.toMatchObject({ key: 'db:third' })
+  })
+
+  it('keeps what a space past a lower limit holds, and counts one space at a time', async () => {
+    await publish('first')
+    await publish('second')
+    await limit({ deckLimit: 1 })
+    await expect(publish('second')).resolves.toMatchObject({ key: 'db:second' })
+    await expect(publish('third')).rejects.toMatchObject(full(1))
+    await expect(db.inSpace(1).content.writer.save({ slug: 'third', raw: RAW, actor: 'eve', accessFromText: true })).resolves.toMatchObject({ key: 'db:third' })
+  })
+
+  it('is asked for by every insertion of a deck', () => {
+    const directory = fileURLToPath(new URL('../../layers/studio/server/db/postgres/', import.meta.url))
+    const inserting = readdirSync(directory).filter(name => name.endsWith('.ts')).map(name => [name, readFileSync(join(directory, name), 'utf8')] as const).filter(([, source]) => /insert\(decks\)/.test(source))
+    expect(inserting.length).toBeGreaterThan(0)
+    for (const [name, source] of inserting)
+      expect(source.match(/await reserveDecks\(tx,/g)?.length, name).toBe(source.match(/insert\(decks\)/g)!.length)
+  })
+})
+
+describe('the limit of images', () => {
+  const reserve = (name: string, bytes: number) => stores().mediaIndex.reserve(name, bytes)
+
+  it('adds the weight of each image once, and refuses the one that would pass it', async () => {
+    await limit({ mediaLimitBytes: 100 })
+    await reserve('a.png', 60)
+    await expect(reserve('b.png', 41)).rejects.toMatchObject({ kind: 'media', limit: 100 })
+    await reserve('a.png', 60)
+    await reserve('b.png', 40)
+    await expect(reserve('c.png', 1)).rejects.toMatchObject({ kind: 'media', limit: 100 })
+    await limit({ mediaLimitBytes: 5 * 1024 ** 3 })
+    await reserve('c.png', 1)
+    await expect(db.inSpace(1).mediaIndex.reserve('a.png', 60)).resolves.toBeUndefined()
+  })
+})
+
+describe('a request past the limits of the space', () => {
+  const cwd = process.cwd()
+  const workdir = mkdtempSync(join(tmpdir(), 'space-limits-'))
+  beforeAll(() => {
+    process.chdir(workdir)
+    readInProcess(async request => (await import('../../layers/studio/server/reading/answer')).answerTo(request))
+  })
+  afterAll(() => {
+    process.chdir(cwd)
+    rmSync(workdir, { recursive: true, force: true })
+  })
+  const eve = (over: Record<string, unknown>) => asUser(OWNER, 'eve', over)
+  const send = (handler: (event: any) => unknown, over: Record<string, unknown>) => withSpace(EQUIPE, async () => await handler(eve(over)))
+
+  const REQUESTS: [string, () => Promise<unknown>][] = [
+    ['a creation', () => send(createDeck, { body: { slug: 'new', title: 'New' } })],
+    ['a copy', () => send(duplicateDeck, { params: { slug: 'known' }, body: { slug: 'new', mode: 'edition', title: 'New' } })],
+    ['a save at a free address', () => send(saveDraft, { params: { slug: 'new' }, body: { raw: RAW } })],
+    ['a share', () => send(grantDeck, { params: { slug: 'new', userId: String(OWNER) }, body: { role: 'editor' } })],
+    // These two routes need a deck, which a permanent deletion may take away before they write.
+    ['a publication', () => withSpace(EQUIPE, () => useDbContent().writer.save({ slug: 'new', raw: RAW, actor: 'eve', accessFromText: true }))],
+    ['a metadata change', () => withSpace(EQUIPE, () => useDeckMeta().update('new', { title: 'New' }))],
+    ['content:push', () => send(pushContent, { body: { stubs: [{ slug: 'new', raw: RAW, registry: null }], apply: true } })],
+  ]
+
+  it.each(REQUESTS)('reads the limit of decks after %s (400)', async (_, request) => {
+    await publish('known')
+    await limit({ deckLimit: 1 })
+    await expect(request()).rejects.toMatchObject({ statusCode: 400, statusMessage: expect.stringContaining('its limit of 1 decks, trash included'), data: { reason: 'deck-limit', limit: 1 } })
+    await expect(stores().deckMeta.existsIncludingTrashed('new')).resolves.toBe(false)
+  })
+
+  it('still saves a deck the space holds', async () => {
+    await publish('known')
+    await limit({ deckLimit: 1 })
+    await expect(send(saveDraft, { params: { slug: 'known' }, body: { raw: `${RAW}\nTwo` } })).resolves.toMatchObject({ ok: true })
+  })
+
+  it('reads the limit of images after an upload (413), and still sends an image the space holds', async () => {
+    const png = (last: number) => Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, last])
+    const upload = (last: number) => send(uploadMedia, { parts: [{ name: 'file', filename: 'a.png', type: 'image/png', data: png(last) }] })
+    await limit({ mediaLimitBytes: 10 })
+    await expect(upload(1)).resolves.toMatchObject({ src: expect.stringContaining('/media/') })
+    await expect(upload(1)).resolves.toMatchObject({ src: expect.stringContaining('/media/') })
+    await expect(upload(2)).rejects.toMatchObject({ statusCode: 413, statusMessage: expect.stringContaining('of images'), data: { reason: 'space-full', limit: 10 } })
+  })
+})

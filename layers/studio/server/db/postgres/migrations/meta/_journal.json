@@ -78,6 +78,13 @@
       "when": 1798479344804,
       "tag": "0010_suspensions",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798493841195,
+      "tag": "0011_space_limits",
+      "breakpoints": true
     }
   ]
 }

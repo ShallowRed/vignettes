@@ -7,7 +7,7 @@ import { ADAPTERS, freshPglite, PGLITE_TIMEOUT, seedUser, useAdapter } from './h
 describe.each(ADAPTERS)('space store ($name)', (adapter) => {
   const db = useAdapter(adapter)
   const store = () => db.instance.spaces
-  const first = (slug: string) => ({ id: 1, slug, name: 'Default', publishes: true, suspension: null })
+  const first = (slug: string) => ({ id: 1, slug, name: 'Default', publishes: true, suspension: null, deckLimit: null, mediaLimitBytes: null })
   const names = async () => (await db.rows.select('spaceNames')).map(row => [row.name, row.spaceId]).toSorted()
 
   it('finds a space by the name the migration gave it', async () => {
@@ -27,10 +27,10 @@ describe.each(ADAPTERS)('space store ($name)', (adapter) => {
   it('changes the title of a space only when it is given', async () => {
     await store().rename(1, 'atelier', 'Atelier')
     await store().rename(1, 'studio-lilas')
-    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Atelier', publishes: true, suspension: null }])
+    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Atelier', publishes: true, suspension: null, deckLimit: null, mediaLimitBytes: null }])
 
     await store().rename(1, 'studio-lilas', 'Studio des lilas')
-    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Studio des lilas', publishes: true, suspension: null }])
+    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Studio des lilas', publishes: true, suspension: null, deckLimit: null, mediaLimitBytes: null }])
   })
 
   it('gives back to a space a name it has had', async () => {
@@ -57,7 +57,7 @@ describe('the names of several spaces (pglite)', () => {
 
   it('records the name of a new space', async () => {
     const atelier = await store().create({ slug: 'atelier', name: 'Atelier' })
-    expect(atelier).toEqual({ id: 2, slug: 'atelier', name: 'Atelier', publishes: false, suspension: null })
+    expect(atelier).toEqual({ id: 2, slug: 'atelier', name: 'Atelier', publishes: false, suspension: null, deckLimit: 300, mediaLimitBytes: 1024 ** 3 })
     await expect(store().bySlug('atelier')).resolves.toEqual(atelier)
   })
 
@@ -69,7 +69,7 @@ describe('the names of several spaces (pglite)', () => {
       await expect(store().rename(1, name)).rejects.toThrow(/belongs to another space/)
       await expect(store().create({ slug: name, name: 'Other' })).rejects.toThrow(/belongs to another space/)
     }
-    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'default', name: 'Default', publishes: true, suspension: null }, { ...atelier, slug: 'studio' }])
+    await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'default', name: 'Default', publishes: true, suspension: null, deckLimit: null, mediaLimitBytes: null }, { ...atelier, slug: 'studio' }])
   })
 })
 
@@ -175,6 +175,17 @@ describe('the suspension of a space', () => {
     await spaces.setSuspension(id, null)
     await expect(spaces.suspension(id)).resolves.toBeNull()
     await expect(spaces.setSuspension(1, 'Hameçonnage')).rejects.toThrow('The first space')
+  })
+})
+
+describe.each(ADAPTERS)('the limits of the first space ($name)', (adapter) => {
+  const db = useAdapter(adapter)
+
+  it('are none, and stay so', async () => {
+    await expect(db.instance.spaces.setLimits(1, { deckLimit: 1 })).rejects.toThrow('The first space')
+    await db.stores.mediaIndex.reserve('a.png', 60)
+    await db.stores.mediaIndex.reserve('a.png', 60)
+    await expect(db.rows.select('spaceMedia')).resolves.toMatchObject([{ mediaName: 'a.png', bytes: 60 }])
   })
 })
 

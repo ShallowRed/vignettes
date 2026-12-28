@@ -20,7 +20,7 @@ afterEach(() => rmSync(join(dir, '..'), { recursive: true }))
 const ENVIRONMENT = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:NUXT_|DATABASE_URL)/.test(name)))
 const OWNER = '--owner=github:zoe'
 
-function run(script: 'space-create' | 'space-publishes' | 'space-rename' | 'space-suspension' | 'account-remove' | 'account-suspension', args: string[], variables: Record<string, string> = {}) {
+function run(script: 'space-create' | 'space-limits' | 'space-publishes' | 'space-rename' | 'space-suspension' | 'account-remove' | 'account-suspension', args: string[], variables: Record<string, string> = {}) {
   const env = { ...ENVIRONMENT, ...databaseEnv({ driver: 'pglite', dir }), NUXT_SPACE_ADDRESSES: '1', NUXT_STUDIO_URL: 'https://studio-equipe.decks.example', NUXT_PUBLIC_DECKS_URL: 'https://decks.example', ...variables }
   const { status, stdout, stderr } = spawnSync(process.execPath, [`scripts/${script}.ts`, ...args], { encoding: 'utf8', env })
   return { status, stdout, stderr }
@@ -117,6 +117,20 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
     await expect(publishes('equipe')).resolves.toBe(false)
     expect(run('space-publishes', ['absent', 'on'])).toMatchObject({ status: 1, stderr: expect.stringContaining('Aucun espace ne porte le nom absent') })
     expect(run('space-publishes', ['equipe', 'oui'])).toMatchObject({ status: 2, stderr: expect.stringContaining('Usage') })
+  })
+
+  it('set the limits of a space one at a time, and lift them', async () => {
+    await ownFirstSpace()
+    expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 0 })
+    const limits = () => onDatabase(async ({ instance }) => (await instance.spaces.bySlug('equipe'))!)
+    expect(run('space-limits', ['equipe', '--images=3000'])).toMatchObject({ status: 0, stdout: expect.stringMatching(/300 présentations au plus, corbeille comprise, 2,9\sGo d'images au plus/) })
+    await expect(limits()).resolves.toMatchObject({ deckLimit: 300, mediaLimitBytes: 3000 * 1024 ** 2 })
+    expect(run('space-limits', ['equipe', '--decks=none', '--images=200'])).toMatchObject({ status: 0, stdout: expect.stringMatching(/présentations sans limite, 200\sMo d'images au plus/) })
+    await expect(limits()).resolves.toMatchObject({ deckLimit: null, mediaLimitBytes: 200 * 1024 ** 2 })
+
+    expect(run('space-limits', ['default', '--decks=5'])).toMatchObject({ status: 1, stderr: expect.stringContaining('le premier espace') })
+    for (const args of [['equipe'], ['equipe', '--decks='], ['equipe', '--decks=-1'], ['equipe', '--images=2.5']])
+      expect(run('space-limits', args)).toMatchObject({ status: 2 })
   })
 
   it('suspend a space and an account for a reason, and open them again', async () => {
