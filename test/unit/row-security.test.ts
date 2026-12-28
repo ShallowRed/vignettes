@@ -29,14 +29,15 @@ describe('the row security of the spaces on PostgreSQL', () => {
 
   it('opens a space without a change to the decks of another, even under a role that no policy holds', async () => {
     const { spaces } = postgresInstanceStores(db())
+    for (const spaceId of [1, 2])
+      await database.inSpace(spaceId).content.writer.save({ slug: 'talk', raw: '# Talk', actor: 'ann', accessFromText: true })
     await db().execute(sql`reset role`)
     try {
-      for (const spaceId of [1, 2])
-        await db().insert(pgSchema.decks).values({ spaceId, slug: 'talk', title: 'Talk', status: 'semi-private', accessPasswordHash: 'hash', createdAt: NOW, updatedAt: NOW })
+      await db().update(pgSchema.decks).set({ status: 'semi-private', accessPasswordHash: 'hash', managed: false })
       await spaces.setPublishes(2, true)
       const rows = await db().select().from(pgSchema.decks)
-      expect(rows.map(row => [row.spaceId, row.status, row.accessPasswordHash]).toSorted()).toEqual([[1, 'semi-private', 'hash'], [2, 'private', null]])
-      await db().delete(pgSchema.decks)
+      expect(rows.map(row => [row.spaceId, row.status, row.accessPasswordHash, row.managed]).toSorted()).toEqual([[1, 'semi-private', 'hash', false], [2, 'private', null, true]])
+      await db().execute(sql`truncate decks cascade`)
     }
     finally {
       await db().execute(sql.raw(`set role ${PGLITE_APP_ROLE}`))

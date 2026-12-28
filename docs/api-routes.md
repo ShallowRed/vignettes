@@ -115,7 +115,7 @@ A session ends eight hours after the login, or after two hours without a `GET` r
 
 | Route | Effect |
 |-------|--------|
-| `GET /api/auth/session` | The current user, or `null`, and the resolved role; with `NUXT_SPACE_ADDRESSES`, the space of the address and the spaces of the account, with its role in each |
+| `GET /api/auth/session` | The current user, or `null`, and the resolved role; for an owner or an editor, whether the space publishes, in `publishes`; with `NUXT_SPACE_ADDRESSES`, the space of the address and the spaces of the account, with its role in each |
 | `GET /api/auth/providers` | The OAuth providers this deployment has credentials for |
 | `GET /api/auth/deck?page=<path>` | Whether the signed-in account may open the deck of this page, with its password when it has one; 404 for a deck closed to the account and for a page that names no deck, 401 for a visitor |
 | `GET /auth/github`, `GET /auth/google` | OAuth handlers; the role comes from `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS`, for a Google address once Google has verified it, and other handles become `viewer`; with `NUXT_SPACE_ADDRESSES`, those two give a role in the first space alone, and another login creates an account without a space |

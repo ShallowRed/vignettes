@@ -192,9 +192,13 @@ describe('a space that does not publish', () => {
     expect(listed).toMatchObject([{ slug: OPEN, status: 'private' }])
   })
 
-  it.each(Object.entries(DECK_ROUTES))('gives the person a deck is shared with nothing of another: %s', async (file, { request }) => {
-    for (const slug of DECKS.filter(slug => slug !== OPEN))
-      await expect(answer(file, reader(request(slug))), slug).resolves.not.toContain(`${SECRET} ${slug}`)
+  it.each(Object.entries(DECK_ROUTES))('gives the person a deck is shared with nothing of another: %s', async (file, { request, named }) => {
+    for (const slug of DECKS.filter(slug => slug !== OPEN)) {
+      const given = await answer(file, reader(request(slug)))
+      expect(given, slug).not.toContain(`${SECRET} ${slug}`)
+      if (named === false)
+        expect(given, slug).toBe('refused')
+    }
   })
 
   it('refuses the right password of a deck, by its slug and by its alias', async () => {

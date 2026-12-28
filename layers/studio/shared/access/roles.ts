@@ -50,6 +50,11 @@ export interface AppSession {
    * the one of the address, or on a page without a space the last space of the account.
    */
   space?: Omit<AccountSpace, 'role'>
+  /**
+   * Whether the space of the address publishes (`Space.publishes`); absent on a
+   * page of the instance, and for a role that does not set the access of a deck.
+   */
+  publishes?: boolean
   /** The spaces the account is a member of, by id; absent without the space addresses. */
   spaces?: AccountSpace[]
 }

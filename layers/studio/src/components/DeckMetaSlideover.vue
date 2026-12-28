@@ -3,7 +3,7 @@ import type { GrantSummary, PublicationStatus } from '#shared/access'
 import type { DeckMetaPatch, PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
 import { PUBLICATION_STATUSES, sharingLimit } from '#shared/access'
-import { ACCESS_PASSWORD_MIN_LENGTH, isFrozen, STATUS_CONFIG } from '#shared/presentations'
+import { ACCESS_PASSWORD_MIN_LENGTH, isFrozen, SPACE_PRIVATE_REFUSAL, STATUS_CONFIG } from '#shared/presentations'
 import { folderChoices, grantFolderOf } from '#shared/projects'
 import { useMutation, useQuery } from '@pinia/colada'
 import { isDeckSlug, slugifyDeck } from '@vignettes/core/deck'
@@ -38,7 +38,7 @@ const { t } = useI18n()
 
 const open = defineModel<boolean>('open', { required: true })
 
-const { role, privileged, user, owner: isOwner } = useAppSession()
+const { role, privileged, user, owner: isOwner, publishes } = useAppSession()
 const canShare = computed(() => props.item.canShare === true)
 const frozen = computed(() => isFrozen(props.item))
 const { deckUrl, copyLinks } = useDeckLinks()
@@ -176,9 +176,15 @@ const { mutate: runSave, isLoading: saving } = useMutation({
     emit('saved')
   },
   onError(e: any, { title }) {
-    toast.add({ title: lifecycleRefusalMessage(e, t('deck.meta.saveFailed'), t), description: title, icon: 'i-lucide-triangle-alert', color: 'error' })
+    toast.add({ title: metaRefusalMessage(e), description: title, icon: 'i-lucide-triangle-alert', color: 'error' })
   },
 })
+
+function metaRefusalMessage(error: any): string {
+  return error?.data?.data?.reason === SPACE_PRIVATE_REFUSAL
+    ? t('deck.meta.spacePrivate')
+    : lifecycleRefusalMessage(error, t('deck.meta.saveFailed'), t)
+}
 
 function save() {
   runSave({
@@ -365,9 +371,24 @@ const audience = computed(() => {
                 <p class="settings__label">
                   {{ t('deck.meta.visibility') }}
                 </p>
+                <p
+                  v-if="!publishes"
+                  class="settings__hint"
+                >
+                  {{ t('deck.meta.spacePrivate') }}
+                </p>
               </div>
               <div class="flex flex-col gap-3">
+                <div v-if="!publishes">
+                  <p class="settings__value">
+                    {{ t(STATUS_CONFIG.private.labelKey) }}
+                  </p>
+                  <p class="settings__hint">
+                    {{ t(STATUS_DESCRIPTION_KEYS.private) }}
+                  </p>
+                </div>
                 <URadioGroup
+                  v-else
                   v-model="state.status"
                   :items="statusItems"
                   variant="card"

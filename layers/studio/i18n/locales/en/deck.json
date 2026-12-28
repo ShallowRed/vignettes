@@ -47,6 +47,7 @@
         "semiPrivate": "Anyone who has the password.",
         "private": "Editor and Owner accounts, and individual grants."
       },
+      "spacePrivate": "Every presentation of this space is private.",
       "password": "Password",
       "passwordPlaceholder": "Password (8 characters minimum)",
       "newPasswordPlaceholder": "New password (8 characters minimum)",

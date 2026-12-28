@@ -332,6 +332,22 @@ test('the address of the studio leads a visitor to the login page, which leads b
   await expect(page).toHaveURL(`${SPACE}/`)
 })
 
+test('the settings of a deck offer an access other than private in a space that publishes alone', async ({ page }) => {
+  opened = [SPACES.first, SPACES.second]
+  await signInAsOwner(page, SPACES.studio)
+  const slug = await createDeck(page, 'Budget')
+  const visibilityIn = async (address: string) => {
+    await gotoHydrated(page, address)
+    await page.getByRole('button', { name: 'Settings' }).first().click()
+    return page.getByRole('dialog', { name: 'Settings' })
+  }
+  const closed = await visibilityIn(`${SPACE}/edit/${slug}`)
+  await expect(closed.getByText('Every presentation of this space is private.')).toBeVisible()
+  await expect(closed.getByRole('radio')).toHaveCount(0)
+  const open = await visibilityIn(`${SPACES.studio}/${SPACES.first}/edit/composants`)
+  await expect(open.getByRole('radio')).toHaveCount(3)
+})
+
 test('a login given up leaves no address to the next one, and a failed login keeps its own', async ({ page, context }) => {
   homeOpened = true
   const destination = async () => (await context.cookies(SPACES.studio)).find(({ name }) => name === 'auth_redirect')?.value

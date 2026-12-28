@@ -47,6 +47,7 @@
         "semiPrivate": "Toute personne ayant le mot de passe.",
         "private": "Les comptes Éditeur et Propriétaire, et les accès individuels."
       },
+      "spacePrivate": "Les présentations de cet espace sont toutes privées.",
       "password": "Mot de passe",
       "passwordPlaceholder": "Mot de passe (8 caractères minimum)",
       "newPasswordPlaceholder": "Nouveau mot de passe (8 caractères minimum)",
