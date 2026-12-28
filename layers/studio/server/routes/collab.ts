@@ -1,8 +1,9 @@
+import { CLOSE_REASONS } from '#shared/collab/close-reasons'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { canActorEditDeck } from '../utils/access'
 import { getActorFromRequest } from '../utils/actor'
 import { MAX_MESSAGE_BYTES, MAX_PEER_BYTES, MAX_PEER_MESSAGES, PEER_WINDOW_MS, useCollabServer, useDraftStore } from '../utils/collab'
-import { databaseReady } from '../utils/db'
+import { databaseReady, useInstanceStores } from '../utils/db'
 import { sideOfOrigin, upgradeOrigin } from '../utils/deck-origin'
 import { crossOriginRefusal } from '../utils/same-origin'
 import { useDeckMeta } from '../utils/sources'
@@ -20,30 +21,51 @@ interface OpenedPeer {
  * What the route keeps of each peer. `open` resolves the space and the actor
  * before it hands the socket to Hocuspocus, and the first messages of the
  * client arrive meanwhile: the messages, then the close, run one after the
- * other on `queue`. A message after `AUTHORIZATION_TTL_MS` reads the edit right
- * again, so a sign-out or a removed grant closes the socket. `window` counts
- * the messages of the current `PEER_WINDOW_MS` and their bytes.
+ * other on `queue`. Every `AUTHORIZATION_CHECK_MS`, `check` reads the edit right
+ * again on that queue, so a sign-out, a removed grant or a suspension closes the
+ * socket, whose later messages are dropped (`refused`). `window` counts the
+ * messages of the current `PEER_WINDOW_MS` and their bytes.
  */
 interface PeerState {
   deck: string
   opened: Promise<OpenedPeer | null>
   queue: Promise<void>
-  authorizedAt: number
+  check: ReturnType<typeof setInterval>
+  refused: boolean
   window: { start: number, messages: number, bytes: number }
 }
 
 const peers = new Map<string, PeerState>()
-const AUTHORIZATION_TTL_MS = 30_000
+const AUTHORIZATION_CHECK_MS = 30_000
 
 // The socket handlers run outside the request of the upgrade: each one that
 // reads the database runs in the space of the peer.
-async function stillAuthorized(peer: Peer, state: PeerState, space: number): Promise<boolean> {
-  if (Date.now() - state.authorizedAt < AUTHORIZATION_TTL_MS)
-    return true
-  if (!await withSpace(space, async () => canActorEditDeck(await getActorFromRequest(peer.request), state.deck)))
-    return false
-  state.authorizedAt = Date.now()
-  return true
+/** Why a peer loses its connection, as the reason of the close; null while it may edit the deck. Throws while the database does not answer. */
+async function refusalOf(peer: Peer, deck: string, space: number): Promise<string | null> {
+  if (await useInstanceStores().spaces.suspension(space) !== null)
+    return CLOSE_REASONS.suspended
+  return await withSpace(space, async () => {
+    const actor = await getActorFromRequest(peer.request)
+    if (actor.unread)
+      throw new Error('the database did not give the account')
+    if (actor.suspension !== undefined)
+      return CLOSE_REASONS.suspended
+    return await canActorEditDeck(actor, deck) ? null : 'Forbidden'
+  })
+}
+
+/** Closes the socket of a peer that lost its right, once the messages it sent before are handled. A failed read keeps the socket until the next one. */
+function checkPeer(peer: Peer, state: PeerState): void {
+  state.queue = state.queue.then(async () => {
+    const opened = await state.opened
+    const refusal = opened && await refusalOf(peer, state.deck, opened.space)
+    if (!refusal)
+      return
+    state.refused = true
+    peer.close(4403, refusal)
+  }).catch((error) => {
+    console.warn(`[collab] could not check the right on "${state.deck}": ${(error as Error).message}`)
+  })
 }
 
 /** The peer this server's websocket handler hands to `open`, whatever crossws version h3 resolves. */
@@ -119,7 +141,8 @@ export default defineWebSocketHandler({
       peer.close(1011, 'Unavailable')
       return null
     })
-    peers.set(peer.id, { deck, opened, queue: Promise.resolve(), authorizedAt: Date.now(), window: { start: Date.now(), messages: 0, bytes: 0 } })
+    const state: PeerState = { deck, opened, queue: Promise.resolve(), check: setInterval(() => checkPeer(peer, state), AUTHORIZATION_CHECK_MS), refused: false, window: { start: Date.now(), messages: 0, bytes: 0 } }
+    peers.set(peer.id, state)
   },
 
   message(peer, message) {
@@ -142,13 +165,8 @@ export default defineWebSocketHandler({
     }
     state.queue = state.queue.then(async () => {
       const opened = await state.opened
-      if (!opened)
-        return
-      if (!await stillAuthorized(peer, state, opened.space)) {
-        peer.close(4403, 'Forbidden')
-        return
-      }
-      opened.connection.handleMessage(data)
+      if (opened && !state.refused)
+        opened.connection.handleMessage(data)
     }).catch((error) => {
       console.warn(`[collab] message refused on "${state.deck}": ${(error as Error).message}`)
     })
@@ -157,7 +175,9 @@ export default defineWebSocketHandler({
   close(peer) {
     const state = peers.get(peer.id)
     peers.delete(peer.id)
-    if (state)
-      state.queue = state.queue.then(async () => (await state.opened)?.connection.handleClose())
+    if (!state)
+      return
+    clearInterval(state.check)
+    state.queue = state.queue.then(async () => (await state.opened)?.connection.handleClose())
   },
 })

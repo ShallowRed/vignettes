@@ -20,7 +20,7 @@ afterEach(() => rmSync(join(dir, '..'), { recursive: true }))
 const ENVIRONMENT = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:NUXT_|DATABASE_URL)/.test(name)))
 const OWNER = '--owner=github:zoe'
 
-function run(script: 'space-create' | 'space-publishes' | 'space-rename' | 'account-remove', args: string[], variables: Record<string, string> = {}) {
+function run(script: 'space-create' | 'space-publishes' | 'space-rename' | 'space-suspension' | 'account-remove' | 'account-suspension', args: string[], variables: Record<string, string> = {}) {
   const env = { ...ENVIRONMENT, ...databaseEnv({ driver: 'pglite', dir }), NUXT_SPACE_ADDRESSES: '1', NUXT_STUDIO_URL: 'https://studio-equipe.decks.example', NUXT_PUBLIC_DECKS_URL: 'https://decks.example', ...variables }
   const { status, stdout, stderr } = spawnSync(process.execPath, [`scripts/${script}.ts`, ...args], { encoding: 'utf8', env })
   return { status, stdout, stderr }
@@ -117,6 +117,34 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
     await expect(publishes('equipe')).resolves.toBe(false)
     expect(run('space-publishes', ['absent', 'on'])).toMatchObject({ status: 1, stderr: expect.stringContaining('Aucun espace ne porte le nom absent') })
     expect(run('space-publishes', ['equipe', 'oui'])).toMatchObject({ status: 2, stderr: expect.stringContaining('Usage') })
+  })
+
+  it('suspend a space and an account for a reason, and open them again', async () => {
+    await ownFirstSpace()
+    expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 0 })
+    const state = () => onDatabase(async ({ instance }) => {
+      const { id } = (await instance.accounts.invite({ provider: 'github', handle: 'zoe' }))
+      return { id, space: (await instance.spaces.bySlug('equipe'))!.suspension, account: (await instance.accounts.getAccount(id))!.suspension }
+    })
+    const zoe = String((await state()).id)
+    const yan = String(await onDatabase(async ({ instance, inSpace }) => {
+      const { id } = await instance.accounts.invite({ provider: 'github', handle: 'yan' })
+      await inSpace((await instance.spaces.bySlug('equipe'))!.id).members.setRole(id, 'owner')
+      return id
+    }))
+
+    expect(run('space-suspension', ['equipe', 'on', 'Page', 'd’hameçonnage'])).toMatchObject({ status: 0, stdout: expect.stringContaining('suspendu, motif « Page d’hameçonnage »') })
+    expect(run('account-suspension', [zoe, 'on', 'Hameçonnage'])).toMatchObject({ status: 0, stdout: expect.stringMatching(/\(zoe\) : suspendu[\s\S]*propriétaire de equipe, avec yan/) })
+    expect(run('account-suspension', [yan, 'on', 'Hameçonnage'])).toMatchObject({ status: 0, stdout: expect.stringContaining('propriétaire de equipe, sans autre propriétaire ouvert') })
+    await expect(state()).resolves.toMatchObject({ space: 'Page d’hameçonnage', account: 'Hameçonnage' })
+    expect(run('space-suspension', ['equipe', 'off'])).toMatchObject({ status: 0, stdout: expect.stringContaining('ouvert') })
+    expect(run('account-suspension', [zoe, 'off'])).toMatchObject({ status: 0, stdout: expect.stringContaining('ouvert') })
+    await expect(state()).resolves.toMatchObject({ space: null, account: null })
+
+    expect(run('space-suspension', ['default', 'on', 'Motif'])).toMatchObject({ status: 1, stderr: expect.stringContaining('le premier espace') })
+    expect(run('account-suspension', ['1', 'on', 'Motif'])).toMatchObject({ status: 1, stderr: expect.stringContaining('propriétaire du premier espace') })
+    for (const args of [['equipe', 'on'], ['equipe', 'on', ' '], ['equipe', 'off', 'Motif']])
+      expect(run('space-suspension', args)).toMatchObject({ status: 2, stderr: expect.stringContaining('Usage') })
   })
 
   it('delete an account of the instance, unless it owns a space', async () => {

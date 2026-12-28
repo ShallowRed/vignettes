@@ -49,6 +49,8 @@ export interface AccountSpace {
   slug: string
   name: string
   role: AccountRole
+  /** Whether the operator suspended the space, which then answers nobody. */
+  suspended: boolean
 }
 
 /**
@@ -83,9 +85,12 @@ export interface AccountStore {
   upsertOnLogin: (profile: UserProfile) => Promise<void>
   /**
    * The login and the session version of an account, for checking a session
-   * against its row. A session of another version is ended.
+   * against its row, and why the operator suspended it, null for an open one. A
+   * session of another version is ended.
    */
-  getAccount: (id: number) => Promise<{ login: string, sessionVersion: number } | null>
+  getAccount: (id: number) => Promise<{ login: string, sessionVersion: number, suspension: string | null } | null>
+  /** Suspends an account for a reason, or opens it again with null. */
+  setSuspension: (id: number, reason: string | null) => Promise<void>
   /** Raise the session version, which ends every session of the account. */
   endSessions: (id: number) => Promise<void>
   /**

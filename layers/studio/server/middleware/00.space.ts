@@ -5,6 +5,7 @@ import { getActor } from '../utils/actor'
 import { serverConfig } from '../utils/config'
 import { requestSide } from '../utils/deck-origin'
 import { keepLastSpace, spaceOfRequest } from '../utils/space'
+import { assertSpaceOpen, hideSuspendedSpace } from '../utils/space-suspension'
 
 /**
  * Writes the name of the space in the addresses of the rendered page: the base
@@ -41,9 +42,11 @@ export default defineEventHandler(async (event) => {
   event.context.space = space.id
   // `01.origins.ts` reads it, and the page through `useSpaceAddress`.
   event.context.requestSpace = space
+  await hideSuspendedSpace(event, space)
   if (!space.slug)
     return
   addressPage(event, space.slug)
+  await assertSpaceOpen(event, space)
   if (opensStudioPage(event) && (await getActor(event)).role !== 'anonymous')
     keepLastSpace(event)
 })

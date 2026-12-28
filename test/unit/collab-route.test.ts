@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { STOPPING_CLOSES } from '../../layers/studio/shared/collab/close-reasons'
 import { stubH3Globals } from './helpers/server-db'
 
 // The actor of a socket comes from the database, and the client speaks first:
@@ -6,7 +7,8 @@ import { stubH3Globals } from './helpers/server-db'
 stubH3Globals()
 
 let resolveActor: ((actor: { login: string }) => void) | undefined
-let nextActor = () => new Promise((resolve) => {
+let suspension = async (): Promise<string | null> => null
+let nextActor: () => Promise<unknown> = () => new Promise((resolve) => {
   resolveActor = resolve
 })
 let mayEdit = true
@@ -14,6 +16,11 @@ const handled: string[] = []
 // The space each reading of the edit right ran in.
 const checkedIn: number[] = []
 
+vi.spyOn(console, 'warn').mockImplementation(() => {})
+vi.mock('../../layers/studio/server/utils/db', async importOriginal => ({
+  ...await importOriginal<typeof import('../../layers/studio/server/utils/db')>(),
+  useInstanceStores: () => ({ spaces: { suspension: () => suspension() } }),
+}))
 vi.mock('../../layers/studio/server/utils/actor', () => ({
   getActorFromRequest: () => nextActor(),
 }))
@@ -58,23 +65,69 @@ describe('the collab socket', () => {
     await vi.waitFor(() => expect(handled).toEqual(['ana:sync', 'ana:awareness', 'closed']))
   })
 
-  it('reads the edit right again after 30 seconds, in the space of the socket, and closes a socket that lost it', async () => {
-    handled.length = 0
-    nextActor = async () => ({ login: 'ana' })
-    const closed: number[] = []
-    const peer = { id: 'p2', request: { url: 'https://x/collab?deck=deck' }, send: () => {}, close: (code: number) => closed.push(code) }
-    const now = vi.spyOn(Date, 'now')
-    now.mockReturnValue(0)
-    collab.open!(peer as any)
-    collab.message!(peer as any, message('before') as any)
-    await vi.waitFor(() => expect(handled).toEqual(['ana:before']))
-    mayEdit = false
-    now.mockReturnValue(31_000)
-    collab.message!(peer as any, message('after') as any)
-    await vi.waitFor(() => expect(closed).toEqual([4403]))
-    expect(checkedIn).toEqual([7])
-    expect(handled).toEqual(['ana:before'])
-    now.mockRestore()
+  describe('every 30 seconds', () => {
+    const closed: [number, string][] = []
+    const opened = (id: string) => {
+      const peer = { id, request: { url: 'https://x/collab?deck=deck' }, send: () => {}, close: (code: number, reason: string) => closed.push([code, reason]) }
+      collab.open!(peer as any)
+      return peer as any
+    }
+    beforeEach(() => {
+      vi.useFakeTimers()
+      handled.length = closed.length = checkedIn.length = 0
+      mayEdit = true
+      suspension = async () => null
+      nextActor = async () => ({ login: 'ana' })
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('reads the edit right again in the space of the socket, and closes a socket that lost it, whose later messages are dropped', async () => {
+      const peer = opened('p2')
+      collab.message!(peer, message('before') as any)
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(closed).toEqual([])
+      mayEdit = false
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(closed).toEqual([[4403, 'Forbidden']])
+      expect(checkedIn).toEqual([7, 7])
+      collab.message!(peer, message('after') as any)
+      collab.close!(peer, {} as any)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(handled).toEqual(['ana:before', 'closed'])
+      expect(checkedIn).toHaveLength(2)
+    })
+
+    it('stops the tab of a suspended space and of a suspended account', async () => {
+      const inSpace = opened('p5')
+      suspension = async () => 'Hameçonnage'
+      await vi.advanceTimersByTimeAsync(30_000)
+      collab.close!(inSpace, {} as any)
+      suspension = async () => null
+      const ofAccount = opened('p6')
+      await vi.advanceTimersByTimeAsync(0)
+      nextActor = async () => ({ suspension: 'Hameçonnage' })
+      await vi.advanceTimersByTimeAsync(30_000)
+      collab.close!(ofAccount, {} as any)
+      expect(closed).toEqual([[4403, 'Suspended'], [4403, 'Suspended']])
+      expect(STOPPING_CLOSES).toContain('Suspended')
+    })
+
+    it.each([
+      ['the space', () => { suspension = () => Promise.reject(new Error('no database')) }],
+      ['the account', () => { nextActor = async () => ({ role: 'anonymous', unread: true }) }],
+    ])('keeps the socket while the database does not give %s', async (_, fail) => {
+      const peer = opened('p7')
+      await vi.advanceTimersByTimeAsync(0)
+      mayEdit = false
+      fail()
+      await vi.advanceTimersByTimeAsync(30_000)
+      collab.message!(peer, message('kept') as any)
+      await vi.advanceTimersByTimeAsync(0)
+      collab.close!(peer, {} as any)
+      expect(closed).toEqual([])
+      expect(handled).toEqual(['ana:kept'])
+      expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('could not check the right'))
+    })
   })
 
   it('closes a socket that sends more messages or bytes than a window allows, and counts again in the next window', async () => {

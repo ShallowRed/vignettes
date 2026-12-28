@@ -92,6 +92,17 @@ describe('recette kit gate', () => {
     }
   })
 
+  it('refuses the pass once the account of its holder is suspended', async () => {
+    const pass = await ownerPass()
+    await useAccountStore().setSuspension(1, 'Hameçonnage')
+    try {
+      await expect(status(asUser(2, 'v', { cookies: { recette_pass: pass } }))).rejects.toMatchObject({ statusCode: 403 })
+    }
+    finally {
+      await useAccountStore().setSuspension(1, null)
+    }
+  })
+
   it('refuses the pass after a logout of its holder, which also removes it from the browser', async () => {
     const pass = await ownerPass()
     const signOut = asUser(1, 'boss', { method: 'POST', cookies: { recette_pass: pass } })

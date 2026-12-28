@@ -156,6 +156,30 @@ arg "<state>" help="on or off" {
 """
 run = "node scripts/space-publishes.ts \"$usage_name\" \"$usage_state\""
 
+[tasks."space:suspension"]
+description = "Suspend a space, which then answers nobody and gives its owner the reason (on), or open it again (off)"
+depends = [ "install" ]
+usage = """
+arg "<name>" help="A name of the space, current or earlier"
+arg "<state>" help="on or off" {
+  choices "on" "off"
+}
+arg "[reason]" help="What the owner reads, with on"
+"""
+run = "node scripts/space-suspension.ts \"$usage_name\" \"$usage_state\" \"$usage_reason\""
+
+[tasks."account:suspension"]
+description = "Suspend an account, whose sessions and tokens then open nothing (on), or open it again (off)"
+depends = [ "install" ]
+usage = """
+arg "<id>" help="The number of the account"
+arg "<state>" help="on or off" {
+  choices "on" "off"
+}
+arg "[reason]" help="What the person reads on the login page, with on"
+"""
+run = "node scripts/account-suspension.ts \"$usage_id\" \"$usage_state\" \"$usage_reason\""
+
 [tasks."account:remove"]
 description = "Delete an account of the instance, with its memberships, grants and tokens in every space"
 depends = [ "install" ]

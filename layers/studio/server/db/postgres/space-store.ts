@@ -2,11 +2,12 @@ import type { SpaceStore } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { and, asc, eq, isNotNull, ne } from 'drizzle-orm'
 import { isSpaceName } from '../../../shared/origins/space-address.ts'
-import { InvalidSpaceNameError, SpaceNameTakenError } from '../ports.ts'
+import { FIRST_SPACE } from '../../../shared/spaces/index.ts'
+import { FirstSpaceSuspensionError, InvalidSpaceNameError, SpaceNameTakenError } from '../ports.ts'
 import { enterSpace } from './index.ts'
 import { decks, spaceNames, spaces } from './schema.ts'
 
-const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, publishes: spaces.publishes }
+const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, publishes: spaces.publishes, suspension: spaces.suspensionReason }
 
 /** Records a name of a space, unless it has it already; throws when another space does. */
 async function keepName(tx: PostgresDb, spaceId: number, name: string): Promise<void> {
@@ -65,6 +66,17 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
         }
         return true
       })
+    },
+
+    async suspension(id) {
+      const [space] = await db.select({ reason: spaces.suspensionReason }).from(spaces).where(eq(spaces.id, id))
+      return space?.reason ?? null
+    },
+
+    async setSuspension(id, reason) {
+      if (id === FIRST_SPACE)
+        throw new FirstSpaceSuspensionError()
+      await db.update(spaces).set({ suspensionReason: reason }).where(eq(spaces.id, id))
     },
   }
 }

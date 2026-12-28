@@ -33,6 +33,17 @@ A space opens its decks by a public status or a password when its `publishes` se
 
 A publication and `content:push` write a private deck there, and their answer carries `keptPrivate` when the text asks for another status. `PATCH /api/admin/decks/:slug` refuses another status and a password (`409`, `space-private` in `data.reason`), and the settings of a deck offer neither, from `publishes` of the session. Turning the setting off keeps the status and the password of the rows, which a version of the server without this setting serves as they are. Turning it on makes each deck of the space private and erases its password, trash included: an access written before opens nothing until an owner or an editor chooses it, so turning the setting off and on again loses the public statuses and the passwords of the space. The named grants stay.
 
+### Suspension
+
+The operator of the instance suspends a space with `mise run space:suspension <name> on <reason>` and opens it again with `off`. `server/utils/space-suspension.ts` refuses every request of a suspended space before the other middlewares:
+
+- a person who is not a member, and any request to the deck origin, get the 404 of a name that no space has had;
+- a member gets a 403 with `space-suspended` in `data.reason`, and an owner the reason of the operator in `data.explanation`; the routes of the instance, the error page and the session answer them, so that they reach another space.
+
+`mise run account:suspension <id> on <reason>` suspends an account. The account then acts as a visitor in every space, the login page gives it the reason, and its personal tokens answer 403. Its spaces stay open to their other members. The first space of the instance and its owners cannot be suspended.
+
+An open editor reads the state of the space and the right of the account every 30 seconds, and its tab keeps the text once the server closes the connection. A suspension deletes nothing. A version of the server that predates it serves the suspended spaces and accounts as open ones.
+
 ### Uploaded images
 
 An image of `/media/<hash>.<ext>` is served with the visibility of the decks that reference it: the `deck_media` table ties each image to the decks whose text cites it, and the route serves the file as soon as one of those decks is open to the visitor. A refusal answers 404, like an image no live deck references. The associations are written at upload and at every write of a deck's text, and deleted when the deck is purged: a deck that once cited an image keeps opening it after removing it from its text.

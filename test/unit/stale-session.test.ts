@@ -83,7 +83,7 @@ describe('a session while the database does not answer', () => {
     const getAccount = vi.spyOn(useAccountStore(), 'getAccount').mockRejectedValue(new Error('database unreachable'))
     try {
       const event = asUser(1, 'boss')
-      await expect(getActor(event)).resolves.toEqual({ role: 'anonymous' })
+      await expect(getActor(event)).resolves.toEqual({ role: 'anonymous', unread: true })
       expect(event.sessionCleared).not.toBe(true)
     }
     finally {

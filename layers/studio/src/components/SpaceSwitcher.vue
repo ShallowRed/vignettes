@@ -17,9 +17,9 @@ const { spaceLink, openSpace } = useSpaceAddress()
 const switches = computed(() => spaces.value.some(({ id }) => id !== space.value?.id))
 const items = computed<DropdownMenuItem[][]>(() => [
   [{ type: 'label', label: t('common.header.spaces') }],
-  spaces.value.map(({ id, slug, name, role }) => ({
+  spaces.value.map(({ id, slug, name, role, suspended }) => ({
     label: name,
-    description: t(ROLE_CONFIG[role].labelKey),
+    description: suspended ? t('common.header.suspendedSpace') : t(ROLE_CONFIG[role].labelKey),
     type: 'checkbox' as const,
     checked: id === space.value?.id,
     onSelect: () => openSpace(slug),

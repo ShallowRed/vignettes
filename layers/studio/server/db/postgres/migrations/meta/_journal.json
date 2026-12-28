@@ -71,6 +71,13 @@
       "when": 1798469494990,
       "tag": "0009_space_publishes",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798479344804,
+      "tag": "0010_suspensions",
+      "breakpoints": true
     }
   ]
 }

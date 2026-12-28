@@ -25,12 +25,12 @@ export function createTokenStore(db: Db): TokenStore {
     },
 
     async findByHash(tokenHash) {
-      const row = db.select({ token: personalTokens, login: users.login })
+      const row = db.select({ token: personalTokens, login: users.login, suspension: users.suspensionReason })
         .from(personalTokens)
         .innerJoin(users, eq(users.id, personalTokens.userId))
         .where(eq(personalTokens.tokenHash, tokenHash))
         .get()
-      return row ? { ...record(row.token), tokenHash: row.token.tokenHash, holder: { login: row.login } } : null
+      return row ? { ...record(row.token), tokenHash: row.token.tokenHash, holder: { login: row.login, suspended: row.suspension !== null } } : null
     },
 
     async listForUser(userId) {

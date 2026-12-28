@@ -29,7 +29,8 @@ export function useCollabDraft(slug: string, space: MaybeRefOrGetter<number>, ra
   // Why the shared draft stopped for good: the server refused the room, or
   // refused it for a published version past the deck limit, or it closed the
   // connection of this tab, whose document holds another lineage than the stored
-  // draft, or whose room passed the deck limit. The page offers to reload, or to
+  // draft, or whose room passed the deck limit, or whose space or account was
+  // suspended. The page offers to reload, or to
   // switch to solo for a deck past the limit.
   const ended = ref<'refused' | 'tooLong' | 'closed' | null>(null)
   // The text of this tab when the draft stopped, for whoever wants to copy it.

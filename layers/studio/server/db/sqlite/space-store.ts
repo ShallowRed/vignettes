@@ -2,10 +2,10 @@ import type { SpaceStore } from '../ports.ts'
 import type { SqliteDb } from './index.ts'
 import { and, asc, eq, isNotNull, ne } from 'drizzle-orm'
 import { isSpaceName } from '../../../shared/origins/space-address.ts'
-import { InvalidSpaceNameError, SpaceNameTakenError } from '../ports.ts'
+import { FirstSpaceSuspensionError, InvalidSpaceNameError, SpaceNameTakenError } from '../ports.ts'
 import { decks, spaceNames, spaces } from './schema.ts'
 
-const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, publishes: spaces.publishes }
+const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, publishes: spaces.publishes, suspension: spaces.suspensionReason }
 
 /** SQLite adapter for the spaces of the instance. */
 export function createSpaceStore(db: SqliteDb): SpaceStore {
@@ -53,6 +53,15 @@ export function createSpaceStore(db: SqliteDb): SpaceStore {
         }
         return true
       })
+    },
+
+    // A SQLite database holds the first space alone, which stays open.
+    async suspension() {
+      return null
+    },
+
+    async setSuspension() {
+      throw new FirstSpaceSuspensionError()
     },
   }
 }

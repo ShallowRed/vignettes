@@ -1,9 +1,10 @@
 /**
  * The reasons the collab server gives when it closes a connection that the
  * client must not reconnect: a tab of another Yjs lineage than the stored
- * draft, or a text past the deck limit. The editor stops and offers to reload.
+ * draft, a text past the deck limit, or a space or an account that the operator
+ * suspended. The editor stops and keeps its text.
  */
-export const CLOSE_REASONS = { lineage: 'Draft lineage', tooLong: 'Deck too long' } as const
+export const CLOSE_REASONS = { lineage: 'Draft lineage', tooLong: 'Deck too long', suspended: 'Suspended' } as const
 
 export const STOPPING_CLOSES: readonly string[] = Object.values(CLOSE_REASONS)
 
