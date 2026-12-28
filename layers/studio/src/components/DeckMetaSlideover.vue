@@ -3,7 +3,7 @@ import type { GrantSummary, PublicationStatus } from '#shared/access'
 import type { DeckMetaPatch, PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
 import { PUBLICATION_STATUSES, sharingLimit } from '#shared/access'
-import { ACCESS_PASSWORD_MIN_LENGTH, isFrozen, SPACE_PRIVATE_REFUSAL, STATUS_CONFIG } from '#shared/presentations'
+import { ACCESS_PASSWORD_MIN_LENGTH, isFrozen, STATUS_CONFIG } from '#shared/presentations'
 import { folderChoices, grantFolderOf } from '#shared/projects'
 import { useMutation, useQuery } from '@pinia/colada'
 import { isDeckSlug, slugifyDeck } from '@vignettes/core/deck'
@@ -14,7 +14,7 @@ import { useDeckLinks } from '../composables/useDeckLinks'
 import { useSharing } from '../composables/useSharing'
 import { grantsQuery } from '../queries'
 import { countAudience } from '../utils/audience'
-import { lifecycleRefusalMessage } from '../utils/deck-lifecycle-actions'
+import { settingsRefusalMessage } from '../utils/deck-lifecycle-actions'
 import { changedMeta } from '../utils/deck-meta-changes'
 
 /**
@@ -176,15 +176,9 @@ const { mutate: runSave, isLoading: saving } = useMutation({
     emit('saved')
   },
   onError(e: any, { title }) {
-    toast.add({ title: metaRefusalMessage(e), description: title, icon: 'i-lucide-triangle-alert', color: 'error' })
+    toast.add({ title: settingsRefusalMessage(e, t('deck.meta.saveFailed'), t), description: title, icon: 'i-lucide-triangle-alert', color: 'error' })
   },
 })
-
-function metaRefusalMessage(error: any): string {
-  return error?.data?.data?.reason === SPACE_PRIVATE_REFUSAL
-    ? t('deck.meta.spacePrivate')
-    : lifecycleRefusalMessage(error, t('deck.meta.saveFailed'), t)
-}
 
 function save() {
   runSave({
@@ -606,9 +600,7 @@ const audience = computed(() => {
   color: var(--ui-text-muted);
 }
 
-/* A value the deck's frontmatter sets, aligned with the inputs of the other rows. */
 .settings__value {
-  align-self: center;
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }

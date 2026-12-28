@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lifecycleActions, lifecycleRefusalMessage } from '../../layers/studio/src/utils/deck-lifecycle-actions'
+import { lifecycleActions, lifecycleRefusalMessage, settingsRefusalMessage } from '../../layers/studio/src/utils/deck-lifecycle-actions'
 
 describe('lifecycleActions', () => {
   it('offers the freeze and the archiving of a live deck that has an alias', () => {
@@ -43,5 +43,14 @@ describe('lifecycleRefusalMessage', () => {
 
   it('falls back when the request got no answer', () => {
     expect(lifecycleRefusalMessage({ message: 'Failed to fetch' }, 'Save failed', t)).toBe('Save failed')
+  })
+})
+
+describe('settingsRefusalMessage', () => {
+  it('reads the refusal of a space that does not publish as its sentence, and any other as the lifecycle does', () => {
+    const refused = (reason: string) => settingsRefusalMessage({ data: { statusMessage: 'Refused', data: { reason } } }, 'Save failed', key => `sentence of ${key}`)
+    expect(refused('space-private')).toBe('sentence of deck.meta.spacePrivate')
+    expect(refused('no-bundle')).toBe('sentence of catalog.lifecycle.refusals.no-bundle')
+    expect(refused('other')).toBe('Refused')
   })
 })
