@@ -1,11 +1,13 @@
 import type { DeckGrant } from '#shared/access'
 import type { ProjectDirectory } from '#shared/projects'
 import type { ContentSource, DeckDirectory, DeckDirectoryEntry } from '@vignettes/core/deck'
-import { strongerGrant } from '#shared/access'
+import type { DeckMetaStore } from '../db/ports'
+import { servedAccess, strongerGrant } from '#shared/access'
 import { deckPage } from '#shared/origins'
 import { grantFolderOf } from '#shared/projects'
 import { isDeckSlug, parentOf } from '@vignettes/core/deck'
 import { useStores } from './db'
+import { spacePublishes } from './space'
 
 /**
  * The database is the runtime source of truth for all deck content and metadata;
@@ -30,9 +32,30 @@ export function useVersionHistory() {
   return useStores().versionHistory
 }
 
-/** Deck catalog/access metadata rows (truth for managed decks). */
-export function useDeckMeta() {
-  return useStores().deckMeta
+/**
+ * Deck catalog/access metadata rows (truth for managed decks), each with the
+ * access its space serves (`servedAccess`): the one way the server reads them.
+ */
+export function useDeckMeta(): DeckMetaStore {
+  const rows = useStores().deckMeta
+  return {
+    ...rows,
+    async get(slug) {
+      const row = await rows.get(slug)
+      return row && servedAccess(row, await spacePublishes())
+    },
+    async listManaged() {
+      const publishes = await spacePublishes()
+      return (await rows.listManaged()).map(row => servedAccess(row, publishes))
+    },
+    async listTrashed() {
+      const publishes = await spacePublishes()
+      return (await rows.listTrashed()).map(row => servedAccess(row, publishes))
+    },
+    async update(slug, patch) {
+      return servedAccess(await rows.update(slug, patch), await spacePublishes())
+    },
+  }
 }
 
 /** Which decks reference each uploaded image (the visibility of `/media/**`). */

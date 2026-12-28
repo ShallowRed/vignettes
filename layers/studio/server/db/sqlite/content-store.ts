@@ -6,7 +6,7 @@ import { publicationAccess, readsPublishedText } from '../../../shared/presentat
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
-import { decks, deckVersions } from './schema.ts'
+import { decks, deckVersions, spaces } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
 
@@ -63,7 +63,8 @@ export function createDbContent(db: Db): DeckContent {
         const publishedRaw = readsPublishedText(current, input)
           ? db.select({ raw: deckVersions.raw }).from(deckVersions).where(eq(deckVersions.id, current.publishedVersionId)).get()?.raw
           : undefined
-        const accessAxes = publicationAccess(current, prepared.raw, { accessFromText: input.accessFromText, publishedRaw })
+        const { publishes } = db.select({ publishes: spaces.publishes }).from(spaces).get()!
+        const accessAxes = publicationAccess(current, prepared.raw, { accessFromText: input.accessFromText, publishedRaw, publishes })
 
         const derived = {
           title: (meta.title as string) || prepared.slug,

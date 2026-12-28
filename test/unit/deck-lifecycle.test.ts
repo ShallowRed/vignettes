@@ -5,6 +5,7 @@ import process from 'node:process'
 import { freezeDeck as buildBundle, buildFreezeDescriptor } from '@vignettes/freeze'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { canActorEditDeck, gateOptionsOf } from '../../layers/studio/server/utils/access'
+import { useStores } from '../../layers/studio/server/utils/db'
 import { useDbContent, useDeckMeta, usePermissionStore } from '../../layers/studio/server/utils/sources'
 import { anon, asUser, bearer, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
@@ -218,8 +219,9 @@ describe('unfreezing a deck', () => {
 
   it('answers changed when the state of the deck changes between the read and the write', async () => {
     await freeze(request(OWNER, 'talk'))
-    const original = useDeckMeta().get
-    vi.spyOn(useDeckMeta(), 'get').mockImplementationOnce(async (slug) => {
+    const store = useStores().deckMeta
+    const original = store.get
+    vi.spyOn(store, 'get').mockImplementationOnce(async (slug) => {
       const deck = await original(slug)
       await useDeckMeta().setLifecycle('talk', { lifecycle: 'archived' }, { lifecycle: 'frozen' })
       return deck

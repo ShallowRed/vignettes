@@ -1,7 +1,7 @@
 import type { Role } from '../../layers/studio/shared/access'
 import type { AccessAction } from '../../layers/studio/shared/access/decide'
 import { describe, expect, it } from 'vitest'
-import { canList, decideAccess } from '../../layers/studio/shared/access'
+import { canList, decideAccess, servedAccess } from '../../layers/studio/shared/access'
 import { PUBLICATION_STATUSES } from '../../layers/studio/shared/access/status'
 
 // Golden snapshot of the whole access policy: every role × status × action.
@@ -60,6 +60,20 @@ describe('access policy — golden', () => {
         "viewer | semi-private | view": "deny:forbidden",
       }
     `)
+  })
+
+  it('decides and lists as for a private deck in a space that does not publish, whatever the status, the password and its cookie', () => {
+    for (const role of ROLES) {
+      for (const status of PUBLICATION_STATUSES) {
+        const served = servedAccess({ status, accessPasswordHash: 'hash' }, false)
+        expect(canList({ role, status: served.status })).toBe(canList({ role, status: 'private' }))
+        for (const action of ACTIONS) {
+          const request = { role, action, passwordGranted: true, asksToSignIn: role === 'anonymous' }
+          expect(decideAccess({ ...request, status: served.status, hasPassword: Boolean(served.accessPasswordHash) }), `${role} | ${status} | ${action}`)
+            .toEqual(decideAccess({ ...request, status: 'private', hasPassword: false }))
+        }
+      }
+    }
   })
 
   it('catalog visibility (canList) for every role × status', () => {

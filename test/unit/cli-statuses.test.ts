@@ -156,6 +156,8 @@ interface Instance {
   folders?: { slug: string, parent?: string, myGrant?: string, canCreateDeck?: boolean }[]
   /** Runs at each save, before its answer. */
   onSave?: (slug: string) => void
+  /** The space keeps every deck private, and the text asks for another status. */
+  keptPrivate?: boolean
 }
 
 function instance(replace: Replace, setup: Instance = {}) {
@@ -216,7 +218,7 @@ function instance(replace: Replace, setup: Instance = {}) {
         if ('expectedPublished' in body && body.expectedPublished !== (deck.publishedRaw === null ? null : await textDigest(deck.publishedRaw)))
           return conflict()
         decks.set(slug, { ...deck, publishedRaw: deck.content, publishedVersion: (deck.publishedVersion ?? 0) + 1 })
-        return Response.json({ ok: true, bytes: 1, digest: body.digest, ...('expectedPublished' in body && { expectedPublished: body.expectedPublished }) })
+        return Response.json({ ok: true, bytes: 1, digest: body.digest, ...('expectedPublished' in body && { expectedPublished: body.expectedPublished }), ...(setup.keptPrivate && { keptPrivate: true }) })
     }
   }
   return { fetch, calls, decks, created }
@@ -340,6 +342,12 @@ describe('the answers of an instance to push (packages/cli/src/commands/push.ts)
     const repeated = await pushBoth(call => call.route === 'read' ? Response.json({ content: `# ${SECRET}`, from: 'draft', stamp: 1, publishedRaw: null, publishedVersion: null }) : undefined)
     expect(repeated.document.results[0]).toMatchObject({ action: 'stopped', error: { code: 'instance-answer' } })
     expect(repeated.stdout).not.toContain(SECRET)
+  })
+
+  it('says that a space keeps private a deck whose text asks for another status', async () => {
+    const run = await pushFiles(['first.md'], () => undefined, { keptPrivate: true })
+    expect(run.code).toBe(0)
+    expect(run.document.results[0]).toMatchObject({ action: 'created', warnings: [{ code: 'kept-private', message: expect.stringContaining('this space keeps every deck private') }] })
   })
 
   it('stops a created deck whose draft read again holds another text, with the code 5 and without a save or a publication', async () => {

@@ -151,6 +151,8 @@ export function pushProblemMessage(code: PushProblemCode, value: string, deck: D
       return `The draft of ${deck.slug} on ${deck.address} differs from its published version, which is this text: open ${deck.url} to publish or discard it.`
     case 'published-replaced':
       return `The publication replaces the version ${value} of ${deck.slug}, which held another text; the history of the studio keeps it.`
+    case 'kept-private':
+      return `${deck.slug} is private, although its text asks for another status: this space keeps every deck private. Share it with named people in the studio: ${deck.url}`
     case 'image-unpulled':
       return `The image ${value} of ${deck.slug} was not downloaded, and the file keeps its address on the instance.`
     case 'state-unwritten':

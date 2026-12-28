@@ -2,7 +2,7 @@ import type { AccessDecision, DeckGrant, GrantTerm, Lifecycle, PublicationStatus
 import type { H3Event } from 'h3'
 import type { DeckMetaRecord } from '../db/ports'
 import type { Actor } from './actor'
-import { canComment, canDeleteCommentMessage, canEditCommentMessage, canReadComments, canResolveComment, canShare, decideAccess, isPrivileged, mayEdit, sharingLimit } from '#shared/access'
+import { canComment, canDeleteCommentMessage, canEditCommentMessage, canReadComments, canResolveComment, canShare, decideAccess, isPrivileged, mayEdit, servedAccess, sharingLimit } from '#shared/access'
 import { isFolderPath } from '#shared/projects'
 import { isDeckSlug, parentOf, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
 import { accessCookieName, mintAccessPass, verifyAccessPass } from './access-pass'
@@ -14,7 +14,7 @@ import { hashAccessPassword, needsRehash, verifyAccessPassword } from './passwor
 import { hitRateLimit } from './rate-limit'
 import { securityLog } from './security-log'
 import { deckOfPagePath, folderGrantScope, publishedSource, useDeckMeta, useGrants, useMediaIndex, usePermissionStore, useProjectPermissionStore } from './sources'
-import { currentSpace } from './space'
+import { currentSpace, spacePublishes } from './space'
 
 // Semi-private decks are guarded by a shared password, so throttle guesses per
 // client and deck to keep the scrypt check from becoming a brute-force oracle.
@@ -54,12 +54,11 @@ export async function gateOptionsOf(slug: string, hints: { lifecycle?: Lifecycle
     return { slug, status: meta.status, lifecycle: hints.lifecycle ?? meta.lifecycle, storedHash: meta.accessPasswordHash }
   if (!stub)
     return null
-  return {
-    slug,
+  const access = servedAccess({
     status: resolveDeckStatus(stub, hints.folderStatus),
-    lifecycle: hints.lifecycle ?? meta?.lifecycle,
-    storedHash: splitFrontmatter(stub).data.accessPassword as string | undefined,
-  }
+    accessPasswordHash: splitFrontmatter(stub).data.accessPassword as string | undefined,
+  }, await spacePublishes())
+  return { slug, status: access.status, lifecycle: hints.lifecycle ?? meta?.lifecycle, storedHash: access.accessPasswordHash }
 }
 
 /**

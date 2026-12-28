@@ -96,6 +96,7 @@ An HTML comment that starts its line, or that opens and closes on one line, give
 - `folder-ignored`, warning: `--folder` on a deck that exists, whose folder the command leaves as it is.
 - `draft-online`, warning: the published version is the text sent, and the draft on the instance differs from it.
 - `published-replaced`, warning: the publication replaces a published version that held another text, which the history of the studio keeps.
+- `kept-private`, warning: the text asks for the status `public` or `semi-private`, and the space keeps every deck private: the deck is published for the people it is shared with.
 - `image-unpulled`, warning: `pull` did not download an image uploaded to the instance, which the file keeps citing by `/media/<name>`.
 - `state-unwritten`, warning: the command line could not write `.vignettes/state.json`, so the next `push` of the file stops on its published version until a `pull` or a `push` records it.
 

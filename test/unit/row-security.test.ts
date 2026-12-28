@@ -1,7 +1,7 @@
 import type { PostgresDb } from '../../layers/studio/server/db/postgres/index'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { PGLITE_APP_ROLE, SPACE_TABLES } from '../../layers/studio/server/db/postgres/index'
+import { PGLITE_APP_ROLE, postgresInstanceStores, SPACE_TABLES } from '../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../layers/studio/server/db/postgres/schema'
 import { freshPglite, NOW, PGLITE_TIMEOUT, postgresRows } from './helpers/adapters'
 
@@ -25,6 +25,22 @@ describe('the row security of the spaces on PostgreSQL', () => {
   it('runs the tests under a role that the policies hold', async () => {
     const [role] = await rowsOf<{ name: string, superuser: boolean, bypass: boolean }>(db(), sql`select rolname as name, rolsuper as superuser, rolbypassrls as bypass from pg_roles where rolname = current_user`)
     expect(role).toEqual({ name: PGLITE_APP_ROLE, superuser: false, bypass: false })
+  })
+
+  it('opens a space without a change to the decks of another, even under a role that no policy holds', async () => {
+    const { spaces } = postgresInstanceStores(db())
+    await db().execute(sql`reset role`)
+    try {
+      for (const spaceId of [1, 2])
+        await db().insert(pgSchema.decks).values({ spaceId, slug: 'talk', title: 'Talk', status: 'semi-private', accessPasswordHash: 'hash', createdAt: NOW, updatedAt: NOW })
+      await spaces.setPublishes(2, true)
+      const rows = await db().select().from(pgSchema.decks)
+      expect(rows.map(row => [row.spaceId, row.status, row.accessPasswordHash]).toSorted()).toEqual([[1, 'semi-private', 'hash'], [2, 'private', null]])
+      await db().delete(pgSchema.decks)
+    }
+    finally {
+      await db().execute(sql.raw(`set role ${PGLITE_APP_ROLE}`))
+    }
   })
 
   it.each(SPACE_TABLES)('enables and forces the policies of %s, on the space setting', async (table) => {

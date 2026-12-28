@@ -2,6 +2,7 @@ import { randomBytes, scryptSync } from 'node:crypto'
 import process from 'node:process'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { verifyAccessPass } from '../../layers/studio/server/utils/access-pass'
+import { useStores } from '../../layers/studio/server/utils/db'
 import { hashAccessPassword } from '../../layers/studio/server/utils/password'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDbContent, useDeckMeta } from '../../layers/studio/server/utils/sources'
@@ -58,7 +59,7 @@ describe('a password hashed with the former parameters', () => {
     const salt = randomBytes(16).toString('hex')
     await useDeckMeta().update('talk', { accessPasswordHash: `${salt}:${scryptSync('open-sesame', salt, 64).toString('hex')}` })
     const first = await hashAccessPassword('open-sesame')
-    const store = useDeckMeta()
+    const store = useStores().deckMeta
     const replace = store.replacePasswordHash.bind(store)
     vi.spyOn(store, 'replacePasswordHash').mockImplementationOnce(async (slug, from) => {
       await replace(slug, from, first)

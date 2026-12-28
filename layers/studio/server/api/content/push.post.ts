@@ -9,6 +9,7 @@ import { checkForPublication } from '../../utils/deck-reading'
 import { PublicationRefusedError } from '../../utils/publication'
 import { READING_LIMITS } from '../../utils/reading-queue'
 import { useContentArchive, useProjectStore } from '../../utils/sources'
+import { spacePublishes } from '../../utils/space'
 
 const BodySchema = z.object({
   stubs: z.array(z.object({
@@ -36,6 +37,7 @@ export default defineEventHandler(async (event) => {
     const { results, republished } = await pushStubs(useContentArchive(), stubs, {
       apply,
       folder,
+      publishes: await spacePublishes(),
       check: async (raw) => {
         const { problems, published } = await checkForPublication(event, raw, actor, Math.max(0, end - Date.now()))
         keepers.push(published)

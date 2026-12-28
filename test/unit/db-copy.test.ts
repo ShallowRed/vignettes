@@ -27,6 +27,7 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     await seedUser(sqliteRows(source), 202, 'bob')
     await fromInstance.accounts.remove(202)
     await fromInstance.spaces.rename(1, 'atelier-lilas')
+    await fromInstance.spaces.setPublishes(1, false)
     await from.projects.create({ title: 'Atelier' })
     await from.content.writer.save({ slug: 'deck', raw: '---\ntitle: Deck\nproject: atelier\n---\n\n# One', actor: 'alice', accessFromText: true })
     await from.drafts.create('deck', markdownToYDocUpdate('# Draft'))

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { PublishedVersionChangedError } from '../../layers/studio/server/db/ports'
 import { ADAPTERS, useAdapter } from './helpers/adapters'
 
@@ -162,6 +162,24 @@ project: autre
         await content().writer.save({ slug: 'new', raw: ACCESS_TEXT, actor: 'collab', accessFromText: false })
         expect(await axes('new')).toEqual({ status: 'private', accessPasswordHash: null, project: null, managed: true })
       })
+    })
+  })
+
+  describe('in a space that does not publish', () => {
+    beforeEach(() => db.instance.spaces.setPublishes(1, false))
+    const OPEN_TEXT = DECK.replace('status: public', 'status: semi-private\naccessPassword: hash-of-the-text')
+    const access = async (slug: string) => {
+      const row = await deck(slug)
+      return { status: row.status, accessPasswordHash: row.accessPasswordHash, project: row.project }
+    }
+
+    it('keeps private a new deck, in the folder of its text, and a deck that a row had opened', async () => {
+      await content().writer.save({ slug: 'new', raw: OPEN_TEXT, actor: 'lucas', accessFromText: true })
+      await expect(access('new')).resolves.toEqual({ status: 'private', accessPasswordHash: null, project: 'interne' })
+
+      await db.rows.update('decks', { status: 'public', accessPasswordHash: 'hash', project: 'equipe' }, { slug: 'new' })
+      await content().writer.save({ slug: 'new', raw: OPEN_TEXT, actor: 'lucas', accessFromText: true })
+      await expect(access('new')).resolves.toEqual({ status: 'private', accessPasswordHash: null, project: 'equipe' })
     })
   })
 

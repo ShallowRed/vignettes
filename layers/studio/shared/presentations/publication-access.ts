@@ -1,7 +1,7 @@
 import { ACCESS_KEYS, resolveDeckStatus, splitFrontmatter } from '@vignettes/core/deck'
 
 /** The access of a deck that an owner or an editor opens: private, without a password. */
-const PRIVATE_ACCESS = { status: 'private', accessPasswordHash: null } as const
+export const PRIVATE_ACCESS = { status: 'private', accessPasswordHash: null } as const
 
 /** The access axes of a deck row, as its columns hold them: who opens the deck and its folder. */
 export interface AccessAxes {
@@ -21,6 +21,8 @@ export interface PublicationAccessOptions {
   accessFromText: boolean
   /** The text of the published version of the row, when {@link readsPublishedText} asks for it. */
   publishedRaw?: string | null
+  /** Whether the space of the deck publishes (`Space.publishes`). */
+  publishes: boolean
 }
 
 /**
@@ -40,9 +42,16 @@ export function readsPublishedText(current: PublicationRow | undefined, { access
  * other publisher the text sets none: the deck keeps the status and the password
  * that `gateOptionsOf` serves before the publication, those of its published
  * text, and the folder of its row; a deck without a published
- * version, or without a row, turns private.
+ * version, or without a row, turns private. In a space that does not publish,
+ * every publication leaves its deck private.
  */
-export function publicationAccess(current: PublicationRow | undefined, raw: string, { accessFromText, publishedRaw }: PublicationAccessOptions): AccessAxes {
+export function publicationAccess(current: PublicationRow | undefined, raw: string, options: PublicationAccessOptions): AccessAxes {
+  const axes = axesOf(current, raw, options)
+  return options.publishes ? axes : { ...axes, ...PRIVATE_ACCESS }
+}
+
+/** The axes of {@link publicationAccess} in a space that publishes. */
+function axesOf(current: PublicationRow | undefined, raw: string, { accessFromText, publishedRaw }: PublicationAccessOptions): AccessAxes {
   if (current?.managed)
     return { status: current.status, accessPasswordHash: current.accessPasswordHash, project: current.project }
   if (accessFromText) {
@@ -62,6 +71,14 @@ export function publicationAccess(current: PublicationRow | undefined, raw: stri
     }
   }
   return { ...PRIVATE_ACCESS, project: current?.project ?? null }
+}
+
+/**
+ * Whether a publication of `raw` keeps private a deck whose text asks for
+ * another status, because its space does not publish.
+ */
+export function keptPrivate(raw: string, publishes: boolean): boolean {
+  return !publishes && resolveDeckStatus(raw) !== 'private'
 }
 
 /**

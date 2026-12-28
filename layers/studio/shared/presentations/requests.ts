@@ -71,6 +71,9 @@ export const SESSION_META_FIELDS = ['status', 'accessPassword'] as const satisfi
 /** The prefix of the 403 message when a personal token sends a field of `SESSION_META_FIELDS`. */
 export const TOKEN_FIELD_REFUSED_PREFIX = 'A personal token cannot change '
 
+/** The `data.reason` of the 409 to a status or a password that the space of the deck does not allow (`Space.publishes`). */
+export const SPACE_PRIVATE_REFUSAL = 'space-private'
+
 /** What `PATCH /api/admin/decks/:slug` accepts from a personal token. */
 export const TokenDeckMetaPatchSchema = DeckMetaPatchSchema
   .pick(Object.fromEntries(TOKEN_META_FIELDS.map(field => [field, true])) as Record<TokenMetaField, true>)

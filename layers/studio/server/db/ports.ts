@@ -606,6 +606,8 @@ export interface Space {
   slug: string
   /** The title of the space. */
   name: string
+  /** Whether a deck of the space may open without a named right, by its public status or its password. */
+  publishes: boolean
 }
 
 /** Another space has, or has had, this name. */
@@ -635,10 +637,19 @@ export interface SpaceStore {
   list: () => Promise<Space[]>
   /** The space that has, or has had, this slug, with its current one; null without one. */
   bySlug: (slug: string) => Promise<Space | null>
-  /** Adds a space without a member. A SQLite database refuses it: it holds a single space. */
+  /** Whether the space of this id publishes; false without one. */
+  publishes: (id: number) => Promise<boolean>
+  /** Adds a space without a member, which does not publish. A SQLite database refuses it: it holds a single space. */
   create: (space: Pick<Space, 'slug' | 'name'>) => Promise<Space>
   /** Gives a space a current name, one it has had included, and a title when there is one; the earlier names stay its own. */
   rename: (id: number, slug: string, title?: string) => Promise<void>
+  /**
+   * Lets a space publish, or stops it. A space that starts to publish first
+   * turns each of its decks private, trash included, so that an access written
+   * before opens nothing; one that publishes already keeps its decks as they
+   * are. Returns whether the setting changed.
+   */
+  setPublishes: (id: number, publishes: boolean) => Promise<boolean>
 }
 
 /** The stores of the tables that belong to the instance (`ownership.ts`). */

@@ -3,12 +3,15 @@ import { blob, foreignKey, index, integer, primaryKey, real, sqliteTable, text, 
 
 /**
  * The spaces of the instance; each row of a table of a space names its space.
- * `slug` is a DNS label. A trigger of the migration refuses a second space.
+ * `slug` is a DNS label. `publishes` lets a deck open without a named right, by
+ * its public status or its password; the operator sets it. A trigger of the
+ * migration refuses a second space.
  */
 export const spaces = sqliteTable('spaces', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   slug: text('slug').notNull().unique(),
   name: text('name').notNull(),
+  publishes: integer('publishes', { mode: 'boolean' }).notNull().default(false),
 })
 
 /**

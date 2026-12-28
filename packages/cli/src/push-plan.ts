@@ -205,6 +205,7 @@ export const PUSH_PROBLEM_CODES = {
   'folder-ignored': 'warning',
   'draft-online': 'warning',
   'published-replaced': 'warning',
+  'kept-private': 'warning',
   'state-unwritten': 'warning',
   'image-unpulled': 'warning',
 } as const

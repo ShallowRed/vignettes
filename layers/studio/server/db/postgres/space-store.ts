@@ -1,11 +1,12 @@
 import type { SpaceStore } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, isNotNull, ne } from 'drizzle-orm'
 import { isSpaceName } from '../../../shared/origins/space-address.ts'
 import { InvalidSpaceNameError, SpaceNameTakenError } from '../ports.ts'
-import { spaceNames, spaces } from './schema.ts'
+import { enterSpace } from './index.ts'
+import { decks, spaceNames, spaces } from './schema.ts'
 
-const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name }
+const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, publishes: spaces.publishes }
 
 /** Records a name of a space, unless it has it already; throws when another space does. */
 async function keepName(tx: PostgresDb, spaceId: number, name: string): Promise<void> {
@@ -23,6 +24,11 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
     async bySlug(slug) {
       const [space] = await db.select(COLUMNS).from(spaceNames).innerJoin(spaces, eq(spaces.id, spaceNames.spaceId)).where(eq(spaceNames.name, slug))
       return space ?? null
+    },
+
+    async publishes(id) {
+      const [space] = await db.select({ publishes: spaces.publishes }).from(spaces).where(eq(spaces.id, id))
+      return space?.publishes ?? false
     },
 
     async create({ slug, name }) {
@@ -43,6 +49,21 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
       await db.transaction(async (tx) => {
         await keepName(tx, id, slug)
         await tx.update(spaces).set({ slug, name: title }).where(eq(spaces.id, id))
+      })
+    },
+
+    async setPublishes(id, publishes) {
+      return db.transaction(async (tx) => {
+        const changed = await tx.update(spaces).set({ publishes }).where(and(eq(spaces.id, id), ne(spaces.publishes, publishes))).returning({ id: spaces.id })
+        if (changed.length === 0)
+          return false
+        if (publishes) {
+          await tx.execute(enterSpace(id))
+          await tx.update(decks).set({ status: 'private', accessPasswordHash: null }).where(eq(decks.spaceId, id))
+          // The access of a published deck that is not managed is the one of its text.
+          await tx.update(decks).set({ managed: true }).where(and(eq(decks.spaceId, id), isNotNull(decks.publishedVersionId)))
+        }
+        return true
       })
     },
   }

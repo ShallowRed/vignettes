@@ -394,5 +394,7 @@ async function pushDeck(deck: Deck, run: DeckRun): Promise<Pushed> {
   const unchecked = digestOutcome(sentDigest, published.answer.digest) ?? digestOutcome(publishedDigest, published.answer.expectedPublished)
   if (unchecked)
     return failure(unchecked, '')
+  if (published.answer.keptPrivate)
+    result.warnings.push({ code: 'kept-private', message: pushProblemMessage('kept-private', '', context) })
   return recorded(action === 'create' ? 'created' : 'published')
 }

@@ -1,4 +1,5 @@
 import { isPrivileged } from '#shared/access'
+import { keptPrivate } from '#shared/presentations'
 import { DeckWriteError } from '@vignettes/core/deck'
 import { isDigest, textDigest } from '@vignettes/core/digest'
 import { PublishedVersionChangedError } from '../../../db/ports'
@@ -7,6 +8,7 @@ import { forgetActor } from '../../../utils/actor'
 import { announcePublication, currentDraftText } from '../../../utils/collab'
 import { assertPublishable } from '../../../utils/publication'
 import { useDbContent } from '../../../utils/sources'
+import { spacePublishes } from '../../../utils/space'
 
 function publishedConflict() {
   return createError({
@@ -30,7 +32,8 @@ function publishedConflict() {
  * the answer repeats the value it compared. A draft that holds an error of
  * `checkDeck`, or that the server cannot read, is refused (400, `data.problems`).
  * That reading takes a while: a version published meanwhile is refused too
- * (409, `data.conflict`), whatever the client sent.
+ * (409, `data.conflict`), whatever the client sent. The answer carries
+ * `keptPrivate` when the text asks for a status that the space does not allow.
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
@@ -88,7 +91,7 @@ export default defineEventHandler(async (event) => {
     const result = await useDbContent().writer.save({ slug, raw: draft, actor: editor.login ?? 'unknown', accessFromText: isPrivileged(editor.role), expectedPublishedVersion })
     published()
     announcePublication(slug)
-    return { ok: true, ...result, ...(digest === undefined ? {} : { digest }), ...(expectedPublished === undefined ? {} : { expectedPublished }) }
+    return { ok: true, ...result, ...(digest === undefined ? {} : { digest }), ...(expectedPublished === undefined ? {} : { expectedPublished }), ...(keptPrivate(draft, await spacePublishes()) ? { keptPrivate: true } : {}) }
   }
   catch (error) {
     if (error instanceof DeckWriteError)

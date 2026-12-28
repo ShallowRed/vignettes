@@ -1,6 +1,6 @@
 import type { DeckMetaPatch } from '#shared/presentations'
 import type { DeckMetaRecord } from '../../../db/ports'
-import { aliasClash, bundleNameClash, DeckMetaPatchSchema, familyFolder, isFrozen, replacementLoops, SESSION_META_FIELDS, TOKEN_FIELD_REFUSED_PREFIX, tokenDeckMeta, TokenDeckMetaPatchSchema } from '#shared/presentations'
+import { aliasClash, bundleNameClash, DeckMetaPatchSchema, familyFolder, isFrozen, replacementLoops, SESSION_META_FIELDS, SPACE_PRIVATE_REFUSAL, TOKEN_FIELD_REFUSED_PREFIX, tokenDeckMeta, TokenDeckMetaPatchSchema } from '#shared/presentations'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { assertPrivileged } from '../../../utils/access'
 import { actorLabel } from '../../../utils/actor'
@@ -8,6 +8,7 @@ import { lifecycleConflict, otherDirectoryNames } from '../../../utils/deck-life
 import { hashAccessPassword } from '../../../utils/password'
 import { field, securityLog } from '../../../utils/security-log'
 import { useDeckMeta, useProjectStore } from '../../../utils/sources'
+import { spacePublishes } from '../../../utils/space'
 
 /**
  * PATCH /api/admin/decks/:slug: edit the catalog and access metadata of a
@@ -46,6 +47,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: `Invalid patch: ${parsed.error.issues.map(i => i.path.join('.') || i.message).join(', ')}` })
   }
   const data: DeckMetaPatch = parsed.data
+
+  if (((data.status !== undefined && data.status !== 'private') || data.accessPassword) && !await spacePublishes())
+    throw createError({ statusCode: 409, statusMessage: 'This space keeps every deck private: open the deck to named people', data: { reason: SPACE_PRIVATE_REFUSAL } })
 
   // The alias leads `/p/` and `/slides/<alias>` to this deck, and brings the
   // bundle name of the deck into the directory: both stay unique there.
