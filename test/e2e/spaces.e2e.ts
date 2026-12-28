@@ -12,7 +12,7 @@ import { routeOwner } from '../../layers/studio/shared/origins/routes.ts'
 import { deckOriginOf, splitSpacePath } from '../../layers/studio/shared/origins/space-address.ts'
 import { CLI_ACCOUNTS, SUSPENSIONS } from './fixtures/cli-cases.ts'
 import { dragFile } from './fixtures/file-drag.ts'
-import { gotoHydrated } from './fixtures/hydration.ts'
+import { gotoHydrated, waitForHydration } from './fixtures/hydration.ts'
 import { PIXEL } from './fixtures/pixel.ts'
 import { SERVERS, signInAs, signInAsOwner, SPACES } from './fixtures/servers.ts'
 
@@ -208,7 +208,8 @@ test('the card of a deck in the catalog shows the background of its title slide,
 })
 
 test('a deck address under a subdomain that no space can take leads to the first space', async ({ request }) => {
-  const answer = await request.get(`${deckOriginOf('www', SPACES.decks)}/slides/composants`, { maxRedirects: 0 })
+  // The resolver of the system may not know `*.localhost`, so the header names the host.
+  const answer = await request.get(`${SERVERS.spaces.loopback}/slides/composants`, { headers: { host: `www.${SERVERS.spaces.decksHost}` }, maxRedirects: 0 })
   expect([answer.status(), answer.headers().location]).toEqual([302, `${deckOriginOf(SPACES.first, SPACES.decks)}/slides/composants`])
 })
 
@@ -406,6 +407,10 @@ test('a suspended space is unknown to a visitor, and gives its owner the reason 
   }
   expect(answers[0]).toEqual(answers[1])
 
+  // An earlier attempt of the test may have left the account in the second space.
+  await signInAsOwner(page, SPACES.studio)
+  await page.request.delete(`${SPACE}/api/admin/users/${SUSPENSIONS.spaceOwner.id}`, { headers: { origin: SPACES.studio } })
+
   // The first request, without a language, set the French cookie.
   await page.context().clearCookies()
   await signInAs(page, SUSPENSIONS.spaceOwner, SPACES.studio)
@@ -426,6 +431,7 @@ test('a suspended space is unknown to a visitor, and gives its owner the reason 
   await gotoHydrated(page, `${SPACES.studio}/${SPACES.suspended}/`)
   await main.getByRole('link', { name: 'Open another space' }).click()
   await expect(page).toHaveURL(`${SPACE}/`)
+  await waitForHydration(page)
   await page.getByRole('banner').getByRole('button', { name: 'Switch space, Équipe' }).click()
   await expect(page.getByRole('menuitemcheckbox', { name: /Fermé/ })).toContainText('Suspended')
 })
