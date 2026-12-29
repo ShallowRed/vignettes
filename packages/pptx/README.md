@@ -1,21 +1,13 @@
 # @vignettes/pptx
 
-Writes a deck as a PowerPoint file. The titles, the text, the lists, the tables, the code, the columns and the images become PowerPoint elements that stay editable. Each slide takes a layout of the master, named after its role, Title, Section or Content, and after the placement and the size of its media, and writes its title in the title placeholder of that layout. The speaker notes become the notes of the slide.
+Turns a deck into a PowerPoint file. Titles, text, lists, tables, code, columns and images can be edited in PowerPoint. Speaker notes are kept.
 
-```ts
-import { writePptx } from '@vignettes/pptx'
+The studio and the public trial page of the website both use this package, through [`pptx-export.ts`](../nuxt/src/runtime/utils/pptx-export.ts). Options are in `WritePptxOptions`, in [`src/write.ts`](src/write.ts).
 
-const bytes = await writePptx({ slides, meta }, {
-  resolveUrl: url => new URL(url, location.href).href,
-  loadImage: async (url, { maxWidth }) => loadAsPng(url, maxWidth),
-  transformText: frenchTypography,
-  style: measuredStyle,
-  font: { family: 'Quicksand', data: fontBytes },
-})
-```
+This package downloads nothing: the page loads images and font, then hands them over. For the reasons, read [decision 0012, PowerPoint export in the browser](../../docs/decisions/0012-powerpoint-export-in-the-browser.md).
 
-`slides` and `meta` are the slides and the frontmatter a deck parser gives. The package runs in a browser and in Node, and reaches no resource itself: the host loads each image (`loadImage` returns a `data:` URL of a PNG, a JPEG or a GIF and its size, or nothing) and resolves each address. A host that keeps the images of the deck at other addresses gives them with `resolveImageUrl`; the links of the deck take `resolveUrl`.
+## What differs from the browser
 
-`style` is the look of the deck as the host measured it on the rendered slides (`PptxStyle`): the size of a slide, the font, the colors, and the place of each element. The text boxes then take the places measured. Without `style`, the slides have a white surface and dark text, and the body goes in the placeholder of the layout. `font` is the font file of the theme, a TrueType, OpenType or WOFF file, which the file embeds: PowerPoint shows it on a computer that lacks the font.
-
-A component the writer writes natively is listed in `NATIVE_COMPONENTS`; any other component of the deck contract, a story or a web page becomes a frame with its label and a link to its page, a `StoryFrame` that shows an image becomes that image with its caption, and an image the host cannot load becomes a frame with its text alternative.
+- A diagram, a chart or a Storybook story becomes a box with its name or description, plus a link for a story.
+- An image from another website that does not allow it (CORS) becomes a box with its description.
+- A WOFF2 font is left out without a message, because PowerPoint cannot read it. TrueType, OpenType and WOFF fonts are included in the file.

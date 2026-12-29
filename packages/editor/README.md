@@ -1,28 +1,22 @@
 # @vignettes/editor
 
-The editor of a deck, as a Nuxt layer: the CodeMirror source with its toolbar, its completion and its outline, the panels « Propriétés », « Mise en page », symbols and help, the list of problems and the preview. The application of a host extends the layer, and a page of that host mounts `DeckEditor`: the edit page of the studio (`layers/studio/src/pages/edit/[slug].vue`) and the sandbox of the documentation site (`site/app/pages/sandbox/index.vue`).
+The deck editor: Markdown source, toolbar, side panels and preview. A deck is a set of slides written in Markdown.
 
-```ts
-export default defineNuxtConfig({
-  extends: ['../../packages/editor'],
-  modules: ['@nuxtjs/i18n', '@nuxt/ui', '@vignettes/nuxt'],
-})
-```
+This package is a Nuxt layer used by two pages, and a change here changes both:
 
-`DeckEditor` reaches no route of its host ([0035](../../docs/decisions/0035-the-editor-reaches-no-route-of-its-host.md)). The host gives it the text through `v-model` and what it reads from a server through its props, such as the list of the pictograms or the folders of the completion, and receives the images a person picks, or drops on the slide, through `upload-images`: without this listener, the toolbar offers no upload. `useImageInput` of `@vignettes/editor/image-input` inserts the images that a person picks, drops or pastes: the host gives it the function that keeps a file and returns its address, and `imageRefusal` of `@vignettes/editor/image-refusal` words the refusals that every host shares. A file dropped elsewhere on the page leaves the page in place. `documentSync` says who holds the CodeMirror document: the `v-model`, or an extension of the host such as a Yjs binding, passed in `documentExtensions`. The props and the slots are documented in `src/components/DeckEditor.vue`.
+- `layers/studio/src/pages/edit/[slug].vue`, the editor of the studio
+- `site/app/pages/sandbox/index.vue`, the public trial page of the website
 
-The editor reports each of its events to its `track` prop. `@vignettes/editor/events` declares them with their schemas, without Vue or Nuxt, so that a host checks an event before it sends it:
+Start from `src/components/DeckEditor.vue`, which documents its props, events and slots.
 
-```ts
-import { editorInsertedSchema, LayoutAppliedSchema, panelOpenedSchema } from '@vignettes/editor/events'
+## No server calls
 
-const events = {
-  'editor-inserted': editorInsertedSchema({ imageSources: ['file'], imageVia: ['drop', 'paste'] }),
-  'layout-applied': LayoutAppliedSchema,
-  'panel-opened': panelOpenedSchema([]),
-}
-```
+The editor calls no server. The page that uses it passes data through props and listens to its events: see [decision 0035](../../docs/decisions/0035-the-editor-reaches-no-route-of-its-host.md). For example, without a listener for `upload-images`, there is no button to upload an image.
 
-The `app.config.ts` of the layer sets, on every page of the host, the opacity of a disabled button and the width of a tooltip of Nuxt UI.
+## Effects outside the editor
 
-The layer adds its messages, in French and English, to the locales of the host through `@nuxtjs/i18n`. A page that carries `globalThis.__vignettesMissingMessages` before it loads writes each key a locale lacks to the console, for the end-to-end tests.
+`src/app.config.ts` changes how disabled buttons, alerts and tooltips look in the whole application that uses the layer.
+
+## Texts
+
+The texts of the editor are in `i18n/locales`, in French and English.

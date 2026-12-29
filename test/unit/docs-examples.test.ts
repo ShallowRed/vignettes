@@ -72,10 +72,10 @@ beforeAll(() => registerKnownComponents())
 afterAll(() => resetDeckExtensions())
 
 describe('the deck examples of the documentation', () => {
-  it('finds the examples of the site, the READMEs, docs/ and the plugins', () => {
+  it('finds the examples of the site and of the READMEs', () => {
     const counted = files.flatMap(examples)
     expect(counted.length).toBeGreaterThan(50)
-    expect([...new Set(counted.map(({ file }) => file.split('/')[0]))]).toEqual(expect.arrayContaining(['site', 'packages', 'docs']))
+    expect([...new Set(counted.map(({ file }) => file.split('/')[0]))]).toEqual(expect.arrayContaining(['site', 'packages']))
   })
 
   it('write the current format: no error, no warning, no earlier form', () => {

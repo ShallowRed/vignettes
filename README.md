@@ -50,7 +50,7 @@ mise run setup
 mise run dev:nuxt
 ```
 
-The studio runs at http://localhost:3000, and http://localhost:3000/auth/dev-login?role=owner signs you in as an owner. Open `/recette` and press Create to fill the catalog with example decks. [docs/development.md](docs/development.md) describes the other tasks.
+The studio runs at http://localhost:3000, and http://localhost:3000/auth/dev-login?role=owner signs you in as an owner. Open `/recette` and press Create to fill the catalog with example decks. [docs/development.md](docs/development.md) says how to check a change and release the command line.
 
 ## Packages
 
@@ -64,11 +64,11 @@ The studio runs at http://localhost:3000, and http://localhost:3000/auth/dev-log
 
 ## Documentation
 
-- [Architecture](docs/architecture.md): the layers, the boundaries and the data flow.
-- [Access](docs/access.md): who opens, edits and shares a deck, and the rules of the API.
-- [Themes](docs/theme-system.md): the manifest, the tokens and the compilation of a theme.
+- [Architecture](docs/architecture.md): where things are, and what breaks without an error.
+- [Access](docs/access.md): who opens, edits and shares a deck.
+- [Themes](docs/theme-system.md): the manifest and the styles of a theme.
 - [Operations](docs/operations.md): configuring, deploying and filling an instance.
-- [Development](docs/development.md): the tasks, the tests and the releases.
+- [Development](docs/development.md): checks, worktrees and releases.
 - [Decisions](docs/decisions/README.md) on the code and [on the interface](docs/design/README.md), with their reasons.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) gives the conventions of a change, and [SECURITY.md](SECURITY.md) says how to report a vulnerability.

@@ -2,11 +2,6 @@
 import type { ComponentAttribute } from '@vignettes/core/deck'
 
 export const STORYBOOK_ATTRIBUTES: Readonly<Record<string, readonly ComponentAttribute[]>> = {
-  Screens: [
-    { name: 'cols', description: { fr: 'Nombre de colonnes ; par défaut, une rangée de cadres de même largeur.', en: 'Column count; defaults to an even auto-fit row.' } },
-    { name: 'gap', description: { fr: 'Espace CSS entre les cadres.', en: 'CSS gap between the frames.' } },
-    { name: 'align', values: ['start', 'center', 'stretch'], default: 'stretch', description: { fr: 'Alignement vertical des cadres dans leur rangée.', en: 'Vertical alignment of the frames in their row.' } },
-  ],
   StoryFrame: [
     { name: 'story', description: { fr: 'Identifiant de la story Storybook (`<componentId>--<storyName>`).', en: 'Storybook story id (`<componentId>--<storyName>`).' } },
     { name: 'src', description: { fr: 'Adresse à afficher quand `story` est absent.', en: 'Explicit URL, used when `story` is absent.' } },
@@ -22,5 +17,10 @@ export const STORYBOOK_ATTRIBUTES: Readonly<Record<string, readonly ComponentAtt
     { name: 'grow', boolean: true, default: 'false', description: { fr: 'Laisse le cadre prendre toute la hauteur disponible, dans une galerie.', en: 'Lets the frame grow to fill the available height, in a gallery.' } },
     { name: 'hint', description: { fr: 'Texte affiché à côté du cadre pour inviter à l\'utiliser.', en: 'Incentive text shown beside the frame to invite interaction.' } },
     { name: 'href', description: { fr: 'Lien optionnel sous le cadre pour ouvrir la story ou la page dans un nouvel onglet ; accepte une adresse web ou `story:<id>`.', en: 'Optional link shown under the frame to open the live story or page in a new tab; accepts a URL or `story:<id>`.' } },
+  ],
+  Screens: [
+    { name: 'cols', description: { fr: 'Nombre de colonnes ; par défaut, une rangée de cadres de même largeur.', en: 'Column count; defaults to an even auto-fit row.' } },
+    { name: 'gap', description: { fr: 'Espace CSS entre les cadres.', en: 'CSS gap between the frames.' } },
+    { name: 'align', values: ['start', 'center', 'stretch'], default: 'stretch', description: { fr: 'Alignement vertical des cadres dans leur rangée.', en: 'Vertical alignment of the frames in their row.' } },
   ],
 }

@@ -2,10 +2,10 @@
 
 Instructions for coding agents working in this repository. Read the documents that a change touches:
 
-- [docs/architecture.md](docs/architecture.md): the layers, the boundaries that the lint checks, and the invariants of the spaces, the storage and the drafts.
-- [docs/access.md](docs/access.md): the access rules and those of the API.
-- [docs/theme-system.md](docs/theme-system.md): the themes and their tokens.
-- [docs/development.md](docs/development.md): the tasks, the checks, the generated files and the local acceptance.
+- [docs/architecture.md](docs/architecture.md): where things are, and what breaks without an error: components, spaces, migrations, the single process and the scripts of a deck.
+- [docs/access.md](docs/access.md): who opens, edits and shares a deck.
+- [docs/theme-system.md](docs/theme-system.md): the manifest and the styles of a theme.
+- [docs/development.md](docs/development.md): the checks, the generated files, the local acceptance and the releases.
 - [docs/operations.md](docs/operations.md): the configuration, the deployment and the content of an instance.
 - [CONTRIBUTING.md](CONTRIBUTING.md): the conventions of a commit and of a pull request.
 - [docs/decisions](docs/decisions/README.md) and [docs/design](docs/design/README.md): the decisions on the code and on the interface, each with its reasons and its check. [0000](docs/decisions/0000-recording-decisions.md) says how to propose one.

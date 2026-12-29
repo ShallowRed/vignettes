@@ -1,17 +1,14 @@
 #!/usr/bin/env node
 /**
- * Writes the reference of each deck component into the README of its package,
- * between `<!-- component: Name -->` and `<!-- /component -->`: its other
- * names, the example the editor inserts, its attributes and its content. The
- * names and the example come from the deck contract, the attributes and the
- * content from the `defineProps`, `withDefaults` and `defineSlots` of its Vue
- * file and their JSDoc. It writes the attributes as data too, in the
- * `component-attributes.ts` of the package, which the editor reads with the
- * French description that a prop's JSDoc gives after `@fr` and the kind of
- * symbol it names after `@symbol`. It writes the same reference in French, with
- * the descriptions after `@fr`, into `site/component-reference.ts`, which the
- * documentation site puts in place of the blocks of the READMEs it publishes.
- * `test/unit/component-reference.test.ts` fails when a README or a data file
+ * Writes the page of the documentation site that gives the reference of each
+ * deck component, in each language: its other names, the example the editor
+ * inserts, its attributes and its content. The names, the group and the example
+ * come from the deck contract, the attributes and the content from the
+ * `defineProps`, `withDefaults` and `defineSlots` of its Vue file and their
+ * JSDoc, with the French description after `@fr` and the kind of symbol a prop
+ * names after `@symbol`. It writes the attributes as data too, in the
+ * `component-attributes.ts` of the package, which the editor reads.
+ * `test/unit/component-reference.test.ts` fails when a page or a data file
  * drifts from its components.
  */
 import type { ComponentAttribute, DeckComponent, SymbolKind } from '@vignettes/core/deck'
@@ -26,13 +23,11 @@ import { STORYBOOK_COMPONENTS } from '@vignettes/storybook/components'
 import { compileScript, parse } from 'vue/compiler-sfc'
 
 const PACKAGES = [
-  { readme: 'packages/nuxt/README.md', dir: 'packages/nuxt/src/runtime/components/mdc', components: BUILT_IN_COMPONENTS, data: { file: 'packages/core/src/deck/component-attributes.ts', name: 'BUILT_IN_ATTRIBUTES', types: './components.ts' } },
-  { readme: 'packages/schemas/README.md', dir: 'packages/schemas/src/runtime/components', components: SCHEMA_COMPONENTS, data: { file: 'packages/schemas/src/component-attributes.ts', name: 'SCHEMA_ATTRIBUTES', types: '@vignettes/core/deck' } },
-  { readme: 'packages/charts/README.md', dir: 'packages/charts/src/runtime/components', components: CHART_COMPONENTS, data: { file: 'packages/charts/src/component-attributes.ts', name: 'CHART_ATTRIBUTES', types: '@vignettes/core/deck' } },
-  { readme: 'packages/storybook/README.md', dir: 'packages/storybook/src/runtime/components', components: STORYBOOK_COMPONENTS, data: { file: 'packages/storybook/src/component-attributes.ts', name: 'STORYBOOK_ATTRIBUTES', types: '@vignettes/core/deck' } },
+  { dir: 'packages/nuxt/src/runtime/components/mdc', components: BUILT_IN_COMPONENTS, data: { file: 'packages/core/src/deck/component-attributes.ts', name: 'BUILT_IN_ATTRIBUTES', types: './components.ts' } },
+  { dir: 'packages/schemas/src/runtime/components', components: SCHEMA_COMPONENTS, data: { file: 'packages/schemas/src/component-attributes.ts', name: 'SCHEMA_ATTRIBUTES', types: '@vignettes/core/deck' } },
+  { dir: 'packages/charts/src/runtime/components', components: CHART_COMPONENTS, data: { file: 'packages/charts/src/component-attributes.ts', name: 'CHART_ATTRIBUTES', types: '@vignettes/core/deck' } },
+  { dir: 'packages/storybook/src/runtime/components', components: STORYBOOK_COMPONENTS, data: { file: 'packages/storybook/src/component-attributes.ts', name: 'STORYBOOK_ATTRIBUTES', types: '@vignettes/core/deck' } },
 ]
-
-const BLOCK = /<!-- component: (\w+) -->\n[\s\S]*?<!-- \/component -->/g
 
 interface Entry {
   name: string
@@ -164,16 +159,15 @@ function example(snippet: string): string[] {
   return [`${fence}markdown`, code, fence]
 }
 
-/**
- * The reference of a component between its markers: in English for its README,
- * in French for the documentation site, with the descriptions after `@fr`.
- */
+/** The section of a component in the page of a language, with the descriptions after `@fr` in French. */
 export function componentBlock(component: DeckComponent, api: ComponentApi, file: string, lang: Lang = 'en'): string {
   const undocumented = [...api.props, ...api.slots].filter(entry => !described(entry, lang)).map(entry => entry.name).join(', ')
   if (undocumented)
     throw new Error(lang === 'fr' ? `${file}: write the French description of ${undocumented} after @fr in its JSDoc` : `${file}: write a JSDoc comment on ${undocumented}`)
   const labels = LABELS[lang]
-  const lines: string[] = []
+  const lines = [`### ${component.name}`, '']
+  if (component.description)
+    lines.push(`${component.description[lang]}.`, '')
   if (component.aliases?.length)
     lines.push(`${labels.aliases} ${component.aliases.map(alias => `\`${alias}\``).join(', ')}.`, '')
   if (component.example)
@@ -182,7 +176,7 @@ export function componentBlock(component: DeckComponent, api: ComponentApi, file
     lines.push(labels.attributes, '', ...api.props.map(prop => attributeLine(prop, lang)), '')
   for (const slot of api.slots)
     lines.push(slot.name === 'default' ? `${labels.content} ${described(slot, lang)}` : `${labels.slot} \`${slot.name}\`${labels.colon} ${described(slot, lang)}`, '')
-  return [`<!-- component: ${component.name} -->`, '', ...lines, '<!-- /component -->'].join('\n')
+  return lines.join('\n')
 }
 
 const STRING_LITERAL = /^'([^']*)'$/
@@ -249,47 +243,81 @@ export function attributesSource(name: string, types: string, attributes: Record
   ].join('\n')
 }
 
-/** The file the documentation site reads to publish each README with the French reference of its components. */
-const SITE_REFERENCE = 'site/component-reference.ts'
+type Group = NonNullable<DeckComponent['group']>
 
-/** The source of `SITE_REFERENCE`: the pattern of a block in a README, and the French block of each component, by component name. */
-function siteReferenceSource(blocks: Record<string, string>): string {
+// The sections of the page, with the same address in each language.
+const SECTIONS: { group: Group, id: string, en: string, fr: string, intro?: Record<Lang, string> }[] = [
+  { group: 'text', id: 'text', en: 'Text', fr: 'Texte' },
+  { group: 'media', id: 'media', en: 'Images and web pages', fr: 'Images et pages web' },
+  {
+    group: 'diagram',
+    id: 'diagrams',
+    en: 'Diagrams and charts',
+    fr: 'Schémas et graphiques',
+    intro: {
+      en: 'If an arrow, a color or a pictogram does not show, see [Diagrams](/en/docs/reference/schemas#when-something-does-not-show). For the values that each option of a chart takes, see [Charts](/en/docs/reference/charts#accepted-values).',
+      fr: 'Si une flèche, une couleur ou un pictogramme ne s\'affiche pas, voyez [Schémas](/fr/docs/reference/schemas#when-something-does-not-show). Pour les valeurs que prend chaque option d\'un graphique, voyez [Graphiques](/fr/docs/reference/charts#accepted-values).',
+    },
+  },
+  { group: 'storybook', id: 'storybook', en: 'Storybook', fr: 'Storybook' },
+  { group: 'slide', id: 'speaker-notes', en: 'Speaker notes', fr: 'Notes de l\'orateur' },
+]
+
+const PAGE = {
+  en: {
+    title: 'Component reference',
+    navigation: 'Components',
+    description: 'Each component you can write in a presentation, with an example and all its attributes.',
+    intro: '[The components](/en/docs/writing/components) shows when to use each one, and how to write its attributes.',
+  },
+  fr: {
+    title: 'Référence des composants',
+    navigation: 'Composants',
+    description: 'Chaque composant que vous pouvez écrire dans une présentation, avec un exemple et tous ses attributs.',
+    intro: 'La page [Les composants](/fr/docs/writing/components) montre quand employer chacun, et comment écrire ses attributs.',
+  },
+} as const
+
+/** The page of the reference in a language, by path from the repository root. */
+export const referencePage = (lang: Lang) => `site/content/${lang}/docs/5.reference/0.components.md`
+
+function pageSource(lang: Lang, blocks: Map<Group, string[]>): string {
+  const { title, navigation, description, intro } = PAGE[lang]
   return [
-    '// Written by `node scripts/component-reference.ts` from the props and the slots of the components.',
+    '---',
+    '# Written by `node scripts/component-reference.ts` from the props and the slots of the components.',
+    `title: ${title}`,
+    `description: ${description}`,
+    'navigation:',
+    `  title: ${navigation}`,
+    '---',
     '',
-    `export const COMPONENT_BLOCK = ${BLOCK}`,
+    intro,
     '',
-    'export const COMPONENT_REFERENCE_FR: Readonly<Record<string, string>> = {',
-    ...Object.entries(blocks).map(([component, block]) => `  ${component}: ${quoted(block)},`),
-    '}',
-    '',
+    ...SECTIONS.flatMap(section => [`## ${section[lang]} {#${section.id}}`, '', ...section.intro ? [section.intro[lang], ''] : [], ...blocks.get(section.group)!]),
   ].join('\n')
 }
 
-/** The READMEs with the reference of their components, the data files of their attributes and the French reference of the site, by path from the repository root. */
+/** The pages of the reference and the data files of the attributes, by path from the repository root. */
 export function componentReferenceFiles(root: string): Record<string, string> {
   const files: Record<string, string> = {}
-  const french: Record<string, string> = {}
-  for (const { readme, dir, components, data } of PACKAGES) {
-    const content = readFileSync(join(root, readme), 'utf8')
-    const marked = [...content.matchAll(BLOCK)].map(match => match[1])
-    const missing = components.map(c => c.name).filter(name => !marked.includes(name))
-    if (missing.length)
-      throw new Error(`${readme}: add a <!-- component: Name --> <!-- /component --> block for ${missing.join(', ')}`)
+  const blocks = { en: new Map<Group, string[]>(), fr: new Map<Group, string[]>() }
+  for (const { dir, components, data } of PACKAGES) {
     const attributes: Record<string, readonly ComponentAttribute[]> = {}
-    files[readme] = content.replace(BLOCK, (_, name: string) => {
-      const component = components.find(c => c.name === name)
-      if (!component)
-        throw new Error(`${readme}: ${name} is not a component of this package`)
+    for (const component of components) {
+      const group = component.group ?? components.find(({ name }) => name === component.parent)?.group
+      if (!group || !SECTIONS.some(section => section.group === group))
+        throw new Error(`${component.name}: add a section for its group to scripts/component-reference.ts`)
       const file = join(dir, `${component.component ?? component.name}.vue`)
       const api = readComponent(join(root, file))
       attributes[component.name] = api.props.map(prop => componentAttribute(prop, file))
-      french[component.name] = componentBlock(component, api, file, 'fr')
-      return componentBlock(component, api, file)
-    })
+      for (const lang of ['en', 'fr'] as const)
+        blocks[lang].set(group, [...blocks[lang].get(group) ?? [], componentBlock(component, api, file, lang)])
+    }
     files[data.file] = attributesSource(data.name, data.types, attributes)
   }
-  files[SITE_REFERENCE] = siteReferenceSource(french)
+  for (const lang of ['en', 'fr'] as const)
+    files[referencePage(lang)] = pageSource(lang, blocks[lang])
   return files
 }
 
@@ -298,5 +326,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const files = componentReferenceFiles(root)
   for (const [path, content] of Object.entries(files))
     writeFileSync(join(root, path), content)
-  console.log(`✓ ${Object.keys(files).length} README(s), attribute files and site reference written; run \`node scripts/deck-plugin.ts\` to copy them into the deck plugin`)
+  console.log(`✓ ${Object.keys(files).length} page(s) and attribute files written; run \`node scripts/deck-plugin.ts\` to copy the English page into the deck plugin`)
 }

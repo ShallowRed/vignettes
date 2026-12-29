@@ -28,4 +28,4 @@ An instance that serves decks to other people serves its deck pages from an orig
 
 - `test/unit/origins.test.ts` lists every route that Nitro serves with its side, and fails while a route is missing from that list or `routeSide` gives it another side, in error in the CI.
 - The `REQUEST_HOST` selectors of `eslint.config.js` refuse a read of the request host outside `server/utils/deck-origin.ts`, in error.
-- No check reads whether an instance sets `NUXT_PUBLIC_DECKS_URL` and `NUXT_STUDIO_URL`: we set them when we deploy an instance, following the guide of its platform.
+- No check reads whether an instance sets `NUXT_PUBLIC_DECKS_URL` and `NUXT_STUDIO_URL`: we set them when we deploy an instance.

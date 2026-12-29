@@ -35,4 +35,4 @@ Without bucket keys, the same routes read local folders: `.media/`, `.frozen/`, 
 ## Confirmation
 
 - `test/unit/media-access.test.ts` checks that `decideMediaAccess` refuses an image of a private deck, of a semi-private deck without its password and of no deck, and that the `/media/**` route answers 404 then; `test/unit/frozen-route.test.ts` checks that a bundle closes with its deck and that a name is gated on the deck whose bundle it reads. Both run in error in the CI.
-- No check reads whether the bucket of an instance is private: we create it private when we deploy the instance, as [operations.md](../operations.md#create-the-bucket) says.
+- No check reads whether the bucket of an instance is private: we create it private when we deploy the instance, as [operations.md](../operations.md#installing) says.

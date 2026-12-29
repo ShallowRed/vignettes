@@ -24,7 +24,7 @@ The studio sends an event from the browser, after the action succeeds or, for th
 - We read the paths of one visit in the reports of Umami; the paths of one person over several days stay unknown.
 - An action on a private deck or a draft is counted without its name or its address, as the privacy page states.
 - An action made by a script or with a token, through the server, is not counted.
-- A new interface for an action adds a value to `via`, and a new component or status is counted without a change of the catalog. We keep the name of an event and the meaning of its data; a change that alters them declares another event ([architecture.md](../architecture.md#telemetry)).
+- A new interface for an action adds a value to `via`, and a new component or status is counted without a change of the catalog. We keep the name of an event and the meaning of its data; a change that alters them declares another event.
 
 ## Confirmation
 
