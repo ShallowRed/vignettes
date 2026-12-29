@@ -1,4 +1,5 @@
 import type { ArchivedDeck, ContentArchive } from '../../layers/studio/server/db/ports.ts'
+import type { Author } from '../../layers/studio/shared/presentations/authors.ts'
 import type { Instance } from './instance.ts'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { callInstance } from './instance.ts'
@@ -31,7 +32,7 @@ export function hasSafeNames(deck: Pick<PulledDeck, 'alias' | 'frozenBundle'>): 
 export async function writePulledDeck(
   archive: ContentArchive,
   deck: PublishedPulledDeck,
-  { project, by, at }: { project: string | null, by: string, at: Date },
+  { project, by, at }: { project: string | null, by: Author, at: Date },
 ): Promise<void> {
   await archive.apply([
     {

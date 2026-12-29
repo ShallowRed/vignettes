@@ -1,6 +1,6 @@
 import type { AccountStore, DeckGrant, Lifecycle, MemberStore, PublicationStatus, TokenScope } from '#shared/access'
 import type { CommentFrameKind, CommentStatus } from '#shared/comments'
-import type { PublishedEntry, PublishedEntryDetail } from '#shared/presentations'
+import type { Author, PublishedEntry, PublishedEntryDetail } from '#shared/presentations'
 import type { Project, ProjectDirectory } from '#shared/projects'
 import type { OpeningRefusal, SpaceKind, SpaceOpening } from '#shared/spaces'
 import type { ContentSource, ContentWriter, DeckDirectory, DeckWriteInput, DeckWriteResult, DraftStore } from '@vignettes/core/deck'
@@ -24,7 +24,7 @@ export type DeckContentWriter = Omit<ContentWriter, 'save'> & {
    * version of the deck is that one, null for none, and throws
    * `PublishedVersionChangedError` otherwise.
    */
-  save: (input: DeckWriteInput & { accessFromText: boolean, expectedPublishedVersion?: number | null }) => Promise<DeckWriteResult>
+  save: (input: DeckWriteInput & { actor: Author, accessFromText: boolean, expectedPublishedVersion?: number | null }) => Promise<DeckWriteResult>
 }
 
 /** Another publication changed the served version of a deck since its caller read it. */
@@ -215,7 +215,8 @@ export interface GrantRecord {
   userId: number
   login: string
   role: DeckGrant
-  grantedBy: string
+  /** Login of the account that shared; null once it is removed. */
+  grantedBy: string | null
   createdAt: Date
   /** Invited: the person has not opened the space, or has never logged in. */
   invited: boolean
@@ -233,7 +234,7 @@ export interface GrantStore {
   /** scope → grant, for catalog visibility in one lookup. */
   listForUser: (userId: number) => Promise<Map<string, DeckGrant>>
   /** Upserts the grant; a scope with no row yet gets one first, in the same transaction. */
-  set: (scope: string, userId: number, role: DeckGrant, grantedBy: string, expiresAt?: Date | null) => Promise<void>
+  set: (scope: string, userId: number, role: DeckGrant, grantedBy: Author, expiresAt?: Date | null) => Promise<void>
   remove: (scope: string, userId: number) => Promise<void>
 }
 
@@ -259,7 +260,8 @@ export interface DraftSnapshotSummary {
   id: number
   /** When it was taken, in milliseconds. */
   createdAt: number
-  authors: string[]
+  /** Their logins; null for a removed account. */
+  authors: (string | null)[]
   label: string | null
   /** Size of the markdown, in bytes. */
   bytes: number
@@ -271,7 +273,7 @@ export interface DraftSnapshot extends DraftSnapshotSummary {
 
 export interface SnapshotInput {
   raw: string
-  authors: string[]
+  authors: Author[]
   label?: string | null
   at?: Date
 }
@@ -396,7 +398,7 @@ export interface ContentArchive {
   /** Every historical alias, by alias. */
   aliases: () => Promise<{ alias: string, slug: string }[]>
   /** Applies the writes in their order, in one transaction; `by` signs the versions, `at` dates every write. */
-  apply: (writes: ArchiveWrite[], stamp: { by: string, at: Date }) => Promise<void>
+  apply: (writes: ArchiveWrite[], stamp: { by: Author, at: Date }) => Promise<void>
 }
 
 /** A text stored with a deck: a published version or a draft snapshot. */

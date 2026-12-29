@@ -1,3 +1,4 @@
+import type { Author } from '../presentations/authors'
 import type { SpaceKind } from '../spaces/index'
 import type { AccountRole, Role } from './roles'
 
@@ -166,7 +167,7 @@ export interface MemberStore {
    * keeps its role and its grants. The space shows the account by `invitedAs`
    * until `visit`; null shows its name at once. Throws `FolderMissingError`.
    */
-  invite: (invitation: { userId: number, role: AccountRole, invitedAs: string | null, folder?: string, grantedBy: string }) => Promise<boolean>
+  invite: (invitation: { userId: number, role: AccountRole, invitedAs: string | null, folder?: string, grantedBy: Author }) => Promise<boolean>
   /** Records that the account opened the space, which then shows its name. */
   visit: (userId: number) => Promise<void>
   /**

@@ -13,7 +13,7 @@ setupServerDb()
 vi.stubGlobal('getOgImageUrl', () => '/_og/image.png')
 
 const RAW = (title: string) => `---\ntitle: ${title}\nstatus: public\n---\n\n# ${title}\n\n## Suite\n`
-const publish = (slug: string, title: string) => useDbContent().writer.save({ slug, raw: RAW(title), actor: 'ana', accessFromText: true })
+const publish = (slug: string, title: string) => useDbContent().writer.save({ slug, raw: RAW(title), actor: 'unknown', accessFromText: true })
 const cards = async () => (await listVisiblePresentations(anon())).map(({ title, slideCount, preview }) => ({ title, slideCount, heading: preview?.title }))
 const PAGE = '<html><head></head></html>'
 

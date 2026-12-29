@@ -1,6 +1,7 @@
 import type { ContentArchive } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { asc, eq } from 'drizzle-orm'
+import { storedAuthor } from '../../../shared/presentations/authors.ts'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
@@ -52,6 +53,7 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
     },
 
     async apply(writes, { by, at }) {
+      const author = storedAuthor(by)
       await db.transaction(async (tx) => {
         await reserveDecks(tx, writes.flatMap(write => write.kind === 'deck' ? [write.slug] : []))
         for (const write of writes) {
@@ -74,7 +76,7 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
                 throw new PublishedVersionChangedError(write.slug)
             }
             const [version] = await tx.insert(deckVersions)
-              .values({ deckSlug: write.slug, raw: write.raw, publishedBy: by, publishedAt: at })
+              .values({ deckSlug: write.slug, raw: write.raw, publishedBy: author.login, publishedById: author.id, publishedAt: at })
               .returning({ id: deckVersions.id })
             await tx.update(decks).set({ publishedVersionId: version!.id, updatedAt: at }).where(eq(decks.slug, write.slug))
             await recordDeckMedia(tx, write.slug, referencedImages(write.raw))

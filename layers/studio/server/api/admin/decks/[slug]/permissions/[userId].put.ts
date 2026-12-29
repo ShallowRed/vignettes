@@ -1,4 +1,5 @@
 import { GrantBodySchema, mayGrantUntil, mayWriteGrantOf } from '#shared/access'
+import { authorOf } from '#shared/presentations'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { assertCanShareDeck, sharingLimitOn } from '../../../../../utils/access'
 import { securityLog } from '../../../../../utils/security-log'
@@ -40,7 +41,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: 'A grant you give ends by the end of your own access', data: { until: limit?.toISOString() } })
   }
 
-  await usePermissionStore().set(slug, userId, parsed.data.role, actor.login ?? 'unknown', until)
+  await usePermissionStore().set(slug, userId, parsed.data.role, authorOf(actor), until)
   securityLog(event, 'grant-change', { deck: slug, account: userId, role: parsed.data.role, until: until?.toISOString() }, actor.login)
   return { ok: true, slug, userId, role: parsed.data.role }
 })

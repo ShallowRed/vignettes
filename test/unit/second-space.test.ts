@@ -127,7 +127,7 @@ describe('what the instance has once', () => {
     const file = join(workdir, 'presentations', 'assets', 'images')
     mkdirSync(file, { recursive: true })
     writeFileSync(join(file, 'plan.svg'), '<svg/>')
-    await useDbContent().writer.save({ slug: 'talk', raw: '---\nstatus: public\n---\n\n![Plan](/images/plan.svg)', actor: 'ann', accessFromText: true })
+    await useDbContent().writer.save({ slug: 'talk', raw: '---\nstatus: public\n---\n\n![Plan](/images/plan.svg)', actor: 'unknown', accessFromText: true })
     await useMediaIndex().record('talk', ['images/plan.svg'])
     const image = () => owner({ params: { path: 'plan.svg' } })
     await expect(Promise.resolve(serveImage(image())).then(String)).resolves.toBe('<svg/>')

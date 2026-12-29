@@ -113,9 +113,9 @@ beforeEach(async () => {
   await useProjectStore().create({ slug: 'dossier', title: SECRET })
   await storeMedia(IMAGE, Buffer.from(SECRET), 'image/png')
   for (const slug of [...DECKS, 'trashed']) {
-    await useDbContent().writer.save({ slug, raw: textOf(slug, slug === 'locked' ? 'semi-private' : 'public'), actor: 'ann', accessFromText: true })
+    await useDbContent().writer.save({ slug, raw: textOf(slug, slug === 'locked' ? 'semi-private' : 'public'), actor: 'unknown', accessFromText: true })
     await useDeckMeta().update(slug, { alias: `${slug}-alias`, family: 'famille', project: 'dossier' })
-    await useSnapshotStore().add(slug, { raw: textOf(slug, 'public'), authors: ['ann'] })
+    await useSnapshotStore().add(slug, { raw: textOf(slug, 'public'), authors: ['unknown'] })
   }
   await useDeckMeta().update('locked', { accessPasswordHash: hash })
   await useDeckMeta().setLifecycle('bundled', { lifecycle: 'frozen', frozenBundle: 'bundled' }, { lifecycle: 'live' })

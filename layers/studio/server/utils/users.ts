@@ -1,4 +1,5 @@
 import type { AccountRole, AccountSummary, InvitationResult, ProviderHandle, Role, UserAccount } from '#shared/access'
+import type { Author } from '#shared/presentations'
 import { isPrivileged } from '#shared/access'
 import { FIRST_SPACE, memberRolesOf, ROLE_NOT_IN_PERSONAL_SPACE } from '#shared/spaces'
 import { serverConfig } from './config'
@@ -63,7 +64,7 @@ export function limitInvitations(actor: { id?: number }): void {
  * alone until the person opens it: the answer is the same whether the instance
  * had their account or not.
  */
-export async function inviteToSpace(handle: ProviderHandle, { role, folder, by }: { role: AccountRole, folder?: string, by: string }): Promise<InvitationResult> {
+export async function inviteToSpace(handle: ProviderHandle, { role, folder, by }: { role: AccountRole, folder?: string, by: Author }): Promise<InvitationResult> {
   const { id } = await useAccountStore().invite(handle)
   const invitedAs = serverConfig().spaceAddresses ? handle.handle.trim().toLowerCase() : null
   const members = useMemberStore()

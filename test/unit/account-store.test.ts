@@ -199,7 +199,7 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
     it('deletes the account with its membership and every grant it holds', async () => {
       const account = await store().invite({ provider: 'google', handle: 'gone@example.com' })
       await db.stores.members.setRole(account.id, 'viewer')
-      await db.stores.deckGrants.set('deck', account.id, 'viewer', 'boss')
+      await db.stores.deckGrants.set('deck', account.id, 'viewer', 'unknown')
       await expect(store().remove(account.id)).resolves.toBe(true)
       await expect(store().getAccount(account.id)).resolves.toBeNull()
       await expect(db.stores.members.roleOf(account.id)).resolves.toBeNull()
@@ -209,18 +209,65 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
     it('reports an unknown id', async () => {
       await expect(store().remove(404)).resolves.toBe(false)
     })
+
+    it('empties its name where it published, edited and shared, whatever its login was then, and keeps the texts', async () => {
+      const bob = { id: 2, login: 'bob' }
+      await store().upsertOnLogin(alice)
+      await store().upsertOnLogin(bob)
+      await db.stores.content.writer.save({ slug: 'deck', raw: '# One', actor: alice, accessFromText: true })
+      await db.stores.content.writer.save({ slug: 'deck', raw: '# Two', actor: bob, accessFromText: true })
+      await db.stores.snapshots.add('deck', { raw: '# Draft', authors: [bob, alice, 'content-token'] })
+      await db.stores.projectGrants.set('folder', 2, 'viewer', alice)
+      await db.stores.deckGrants.set('deck', 2, 'viewer', alice)
+      await store().upsertOnLogin({ ...alice, login: 'alice-renamed' })
+
+      await store().remove(1)
+
+      expect(await db.stores.versionHistory.list('deck')).toEqual([expect.objectContaining({ publishedBy: 'bob' }), expect.objectContaining({ publishedBy: null })])
+      expect(await db.stores.snapshots.list('deck')).toEqual([expect.objectContaining({ authors: ['bob', null, 'content-token'] })])
+      expect(await db.stores.deckGrants.listForDeck('deck')).toEqual([expect.objectContaining({ userId: 2, grantedBy: null })])
+      expect(await db.stores.projectGrants.listForProject('folder')).toEqual([expect.objectContaining({ userId: 2, grantedBy: null })])
+      expect((await db.rows.select('deckVersions', { raw: '# One' }))[0]).toMatchObject({ publishedBy: '', publishedById: null })
+      expect((await db.rows.select('deckDraftSnapshots'))[0]).toMatchObject({ authors: ['bob', '', 'content-token'], authorIds: [2, null, null] })
+    })
+
+    it('empties the rows that a server before the ids wrote under its login', async () => {
+      await store().upsertOnLogin(alice)
+      await db.rows.insert('decks', { slug: 'deck', title: 'Deck', createdAt: NOW, updatedAt: NOW })
+      await db.rows.insert('deckVersions', { deckSlug: 'deck', raw: '# One', publishedBy: 'alice', publishedAt: NOW })
+      await db.rows.insert('deckDraftSnapshots', { deckSlug: 'deck', raw: '# Draft', authors: ['alice', 'bob'], createdAt: NOW })
+      await store().remove(1)
+      expect((await db.rows.select('deckVersions'))[0]).toMatchObject({ publishedBy: '' })
+      expect((await db.rows.select('deckDraftSnapshots'))[0]).toMatchObject({ authors: ['', 'bob'] })
+    })
+
+    it('leaves the work of a script to it when an account has the same login', async () => {
+      const account = { id: 5, login: 'content-push' }
+      await store().upsertOnLogin(account)
+      await db.stores.content.writer.save({ slug: 'deck', raw: '# Script', actor: 'content-push', accessFromText: true })
+      await db.stores.content.writer.save({ slug: 'deck', raw: '# Account', actor: account, accessFromText: true })
+      await db.stores.snapshots.add('deck', { raw: '# Draft', authors: ['content-push'] })
+      await store().remove(5)
+      expect((await db.stores.versionHistory.list('deck')).map(version => version.publishedBy)).toEqual([null, 'content-push'])
+      expect((await db.stores.snapshots.list('deck'))[0]!.authors).toEqual(['content-push'])
+    })
   })
 })
 
 /**
  * The rows of alice in a space: a membership, a grant on a deck and a folder,
- * and a comment thread on the deck.
+ * a comment thread on the deck, and what it published, edited and shared.
  */
+const ALICE = { id: 1, login: 'alice' }
+
 async function seedAlice(stores: SpaceStores): Promise<void> {
   await stores.members.setRole(1, 'editor')
-  await stores.content.writer.save({ slug: 'deck', raw: '# Deck', actor: 'alice', accessFromText: true })
-  await stores.deckGrants.set('deck', 1, 'viewer', 'boss')
-  await stores.projectGrants.set('folder', 1, 'viewer', 'boss')
+  await stores.content.writer.save({ slug: 'deck', raw: '# Deck', actor: ALICE, accessFromText: true })
+  await stores.snapshots.add('deck', { raw: '# Draft', authors: [ALICE] })
+  await stores.deckGrants.set('deck', 1, 'viewer', 'unknown')
+  await stores.projectGrants.set('folder', 1, 'viewer', 'unknown')
+  await stores.deckGrants.set('deck', 2, 'viewer', ALICE)
+  await stores.projectGrants.set('folder', 2, 'viewer', ALICE)
   const [version] = await stores.versionHistory.list('deck')
   const thread = await stores.comments.createThread({ deckSlug: 'deck', versionId: version!.id, versionNumber: 1, slideIndexH: 0, slideIndexV: 0, slideSlug: null, slideTitle: null, frameIndex: null, frameKind: null, frameSrc: null, frameLabel: null, xRatio: 0.5, yRatio: 0.5, body: 'Note', authorUserId: 1, authorLogin: 'alice', at: NOW }, 10)
   expect(thread.ok).toBe(true)
@@ -231,7 +278,8 @@ describe('account store (pglite), an account member of two spaces', () => {
 
   it('removes its memberships, grants and identity on the decks and folders of the same slug in each space, then the account', async () => {
     const spaces = [db.inSpace(1), db.inSpace(await db.addSpace())]
-    await db.instance.accounts.upsertOnLogin({ id: 1, login: 'alice' })
+    await db.instance.accounts.upsertOnLogin(ALICE)
+    await db.instance.accounts.upsertOnLogin({ id: 2, login: 'bob' })
     for (const stores of spaces)
       await seedAlice(stores)
 
@@ -243,6 +291,10 @@ describe('account store (pglite), an account member of two spaces', () => {
       await expect(stores.deckGrants.get('deck', 1)).resolves.toBeNull()
       await expect(stores.projectGrants.get('folder', 1)).resolves.toBeNull()
       expect(await stores.comments.listForDeck('deck')).toEqual([expect.objectContaining({ authorUserId: null, authorLogin: null })])
+      expect(await stores.versionHistory.list('deck')).toEqual([expect.objectContaining({ publishedBy: null })])
+      expect(await stores.snapshots.list('deck')).toEqual([expect.objectContaining({ authors: [null] })])
+      expect(await stores.deckGrants.listForDeck('deck')).toEqual([expect.objectContaining({ userId: 2, grantedBy: null })])
+      expect(await stores.projectGrants.listForProject('folder')).toEqual([expect.objectContaining({ userId: 2, grantedBy: null })])
     }
   })
 })

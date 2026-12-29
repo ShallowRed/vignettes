@@ -31,7 +31,7 @@ beforeAll(async () => {
   cleanup = await useMigratedTestDb()
   await withSpace(1, async () => {
     await seedAccount(2, 'ana', 'viewer')
-    await useDbContent().writer.save({ slug: 'secret', raw: '---\ntitle: Secret\n---\n\n# Secret', actor: 'test', accessFromText: true })
+    await useDbContent().writer.save({ slug: 'secret', raw: '---\ntitle: Secret\n---\n\n# Secret', actor: 'unknown', accessFromText: true })
     await useDeckMeta().update('secret', { title: 'Secret', status: 'private', published: true })
     await usePermissionStore().set('secret', 2, 'viewer', 'boss')
   })

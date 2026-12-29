@@ -1,6 +1,7 @@
 import type { MemberStore } from '#shared/access'
 import type { PostgresDb } from './index.ts'
 import { and, asc, eq, isNotNull, isNull, ne } from 'drizzle-orm'
+import { storedAuthor } from '../../../shared/presentations/authors.ts'
 import { shownMember } from '../identities.ts'
 import { FolderMissingError, LastOwnerError } from '../ports.ts'
 import { readRole } from '../stored-values.ts'
@@ -54,7 +55,8 @@ export function createMemberStore(db: PostgresDb): MemberStore {
           const [found] = await tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, folder), isNull(projects.deletedAt))).for('key share')
           if (!found)
             throw new FolderMissingError(folder)
-          const grant = { role: 'viewer', grantedBy, createdAt: new Date(), expiresAt: null }
+          const { login, id } = storedAuthor(grantedBy)
+          const grant = { role: 'viewer', grantedBy: login, grantedById: id, createdAt: new Date(), expiresAt: null }
           await tx.insert(projectPermissions).values({ projectSlug: folder, userId, ...grant }).onConflictDoUpdate({ target: [projectPermissions.spaceId, projectPermissions.projectSlug, projectPermissions.userId], set: grant })
         }
         return true

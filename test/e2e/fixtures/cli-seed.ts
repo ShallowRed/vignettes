@@ -56,7 +56,7 @@ async function seed() {
     }
     if (!await projects.slugExists(CLI_FOLDER))
       await projects.create({ title: 'Command line', slug: CLI_FOLDER })
-    await projectGrants.set(CLI_FOLDER, CLI_ACCOUNTS.collaborator.id, 'editor', CLI_ACCOUNTS.owner.login)
+    await projectGrants.set(CLI_FOLDER, CLI_ACCOUNTS.collaborator.id, 'editor', CLI_ACCOUNTS.owner)
 
     const now = new Date()
     const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000)

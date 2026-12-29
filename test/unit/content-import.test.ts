@@ -54,7 +54,7 @@ describe('content import (scripts/content-import.ts)', () => {
     await stores.drafts.create('gere', markdownToYDocUpdate(v1('Géré')))
     // A deck the studio created, with a published version and no managed flag.
     await stores.drafts.create('ancien', markdownToYDocUpdate(v1('Ancien')))
-    await stores.archive.apply([{ kind: 'version', slug: 'ancien', raw: v1('Ancien') }], { by: 'ed', at: new Date() })
+    await stores.archive.apply([{ kind: 'version', slug: 'ancien', raw: v1('Ancien') }], { by: 'unknown', at: new Date() })
     writeFileSync(join(content, 'gere.md'), v2('Géré'))
     writeFileSync(join(content, 'ancien.md'), v2('Ancien'))
 

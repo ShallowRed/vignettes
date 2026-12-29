@@ -1,7 +1,9 @@
 import type { DeckGrant } from '#shared/access'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
+import type { Author } from '../../../shared/presentations/authors.ts'
 import type { GrantRecord, ProjectGrantStore } from '../ports.ts'
 import { and, eq, gt, isNull, or } from 'drizzle-orm'
+import { readAuthor, storedAuthor } from '../../../shared/presentations/authors.ts'
 import { shownMember } from '../identities.ts'
 import { readGrant } from '../stored-values.ts'
 import { projectPermissions, projects, spaceMembers, users } from './schema.ts'
@@ -40,7 +42,7 @@ export function createProjectPermissionStore(db: Db): ProjectGrantStore {
         .all()
         .map(({ account, invitedAs, ...grant }) => {
           const { login, invited } = shownMember(account, invitedAs)
-          return { ...grant, login, role: readGrant(grant.role), invited }
+          return { ...grant, login, role: readGrant(grant.role), grantedBy: readAuthor(grant.grantedBy), invited }
         })
     },
 
@@ -50,8 +52,10 @@ export function createProjectPermissionStore(db: Db): ProjectGrantStore {
       return new Map(rows.map(r => [r.projectSlug, readGrant(r.role)]))
     },
 
-    async set(projectSlug: string, userId: number, role: DeckGrant, grantedBy: string, expiresAt: Date | null = null): Promise<void> {
+    async set(projectSlug: string, userId: number, role: DeckGrant, grantedBy: Author, expiresAt: Date | null = null): Promise<void> {
       const now = new Date()
+      const { login, id } = storedAuthor(grantedBy)
+      const granted = { grantedBy: login, grantedById: id }
       db.transaction((tx) => {
         // FK anchor: a grant may name a project row that only existed in the registry.
         tx.insert(projects)
@@ -59,10 +63,10 @@ export function createProjectPermissionStore(db: Db): ProjectGrantStore {
           .onConflictDoNothing({ target: [projects.spaceId, projects.slug] })
           .run()
         tx.insert(projectPermissions)
-          .values({ projectSlug, userId, role, grantedBy, createdAt: now, expiresAt })
+          .values({ projectSlug, userId, role, ...granted, createdAt: now, expiresAt })
           .onConflictDoUpdate({
             target: [projectPermissions.spaceId, projectPermissions.projectSlug, projectPermissions.userId],
-            set: { role, grantedBy, createdAt: now, expiresAt },
+            set: { role, ...granted, createdAt: now, expiresAt },
           })
           .run()
       })

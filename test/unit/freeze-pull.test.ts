@@ -282,7 +282,7 @@ describe('freezeFromDatabase', () => {
     const opened = await openDatabase({ driver: 'sqlite', path })
     await opened.migrateSchema()
     await opened.migrateData()
-    await writePulledDeck(opened.inSpace(await singleSpace(opened)).archive, deck, { project: null, by: 'test', at: new Date() })
+    await writePulledDeck(opened.inSpace(await singleSpace(opened)).archive, deck, { project: null, by: 'unknown', at: new Date() })
     await opened.close()
     return path
   }

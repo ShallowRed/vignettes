@@ -1,7 +1,9 @@
 import type { DeckGrant } from '#shared/access'
+import type { Author } from '../../../shared/presentations/authors.ts'
 import type { GrantRecord, ProjectGrantStore } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { and, eq, gt, isNull, or } from 'drizzle-orm'
+import { readAuthor, storedAuthor } from '../../../shared/presentations/authors.ts'
 import { shownMember } from '../identities.ts'
 import { readGrant } from '../stored-values.ts'
 import { projectPermissions, projects, spaceMembers, users } from './schema.ts'
@@ -35,7 +37,7 @@ export function createProjectPermissionStore(db: PostgresDb): ProjectGrantStore 
         .orderBy(projectPermissions.createdAt, shownLogin)
       return rows.map(({ account, invitedAs, ...grant }) => {
         const { login, invited } = shownMember(account, invitedAs)
-        return { ...grant, login, role: readGrant(grant.role), invited }
+        return { ...grant, login, role: readGrant(grant.role), grantedBy: readAuthor(grant.grantedBy), invited }
       })
     },
 
@@ -44,18 +46,20 @@ export function createProjectPermissionStore(db: PostgresDb): ProjectGrantStore 
       return new Map(rows.map(r => [r.projectSlug, readGrant(r.role)]))
     },
 
-    async set(slug: string, userId: number, role: DeckGrant, grantedBy: string, expiresAt: Date | null = null): Promise<void> {
+    async set(slug: string, userId: number, role: DeckGrant, grantedBy: Author, expiresAt: Date | null = null): Promise<void> {
       const now = new Date()
+      const { login, id } = storedAuthor(grantedBy)
+      const granted = { grantedBy: login, grantedById: id }
       await db.transaction(async (tx) => {
         // FK anchor: a grant may name a project row that only existed in the registry.
         await tx.insert(projects)
           .values({ slug, title: slug, createdAt: now, updatedAt: now })
           .onConflictDoNothing({ target: [projects.spaceId, projects.slug] })
         await tx.insert(projectPermissions)
-          .values({ projectSlug: slug, userId, role, grantedBy, createdAt: now, expiresAt })
+          .values({ projectSlug: slug, userId, role, ...granted, createdAt: now, expiresAt })
           .onConflictDoUpdate({
             target: [projectPermissions.spaceId, projectPermissions.projectSlug, projectPermissions.userId],
-            set: { role, grantedBy, createdAt: now, expiresAt },
+            set: { role, ...granted, createdAt: now, expiresAt },
           })
       })
     },

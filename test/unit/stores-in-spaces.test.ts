@@ -14,7 +14,7 @@ const [SQLITE, PGLITE] = ['sqlite', 'pglite'].map(name => ADAPTERS.find(adapter 
 const CASES: { store: string, write: (stores: SpaceStores) => Promise<unknown>, read: (stores: SpaceStores) => Promise<unknown>, empty: unknown }[] = [
   {
     store: 'content',
-    write: stores => stores.content.writer.save({ slug: 'deck', raw: '# Deck', actor: 'alice', accessFromText: true }),
+    write: stores => stores.content.writer.save({ slug: 'deck', raw: '# Deck', actor: 'unknown', accessFromText: true }),
     read: stores => stores.content.source.load('deck'),
     empty: null,
   },
@@ -37,7 +37,7 @@ const CASES: { store: string, write: (stores: SpaceStores) => Promise<unknown>, 
     store: 'deckGrants',
     write: async (stores) => {
       await publish(stores)
-      await stores.deckGrants.set('deck', 1, 'editor', 'boss')
+      await stores.deckGrants.set('deck', 1, 'editor', 'unknown')
     },
     read: stores => stores.deckGrants.listForUser(1),
     empty: new Map(),
@@ -46,7 +46,7 @@ const CASES: { store: string, write: (stores: SpaceStores) => Promise<unknown>, 
     store: 'projectGrants',
     write: async (stores) => {
       await stores.projects.create({ title: 'Atelier' })
-      await stores.projectGrants.set('atelier', 1, 'editor', 'boss')
+      await stores.projectGrants.set('atelier', 1, 'editor', 'unknown')
     },
     read: stores => stores.projectGrants.listForUser(1),
     empty: new Map(),
@@ -67,7 +67,7 @@ const CASES: { store: string, write: (stores: SpaceStores) => Promise<unknown>, 
     store: 'snapshots',
     write: async (stores) => {
       await publish(stores)
-      await stores.snapshots.add('deck', { raw: '# Snapshot', authors: ['alice'], at: NOW })
+      await stores.snapshots.add('deck', { raw: '# Snapshot', authors: ['unknown'], at: NOW })
     },
     read: stores => stores.snapshots.list('deck'),
     empty: [],
@@ -90,7 +90,7 @@ const CASES: { store: string, write: (stores: SpaceStores) => Promise<unknown>, 
 ]
 
 function publish(stores: SpaceStores) {
-  return stores.content.writer.save({ slug: 'deck', raw: '# Deck', actor: 'alice', accessFromText: true })
+  return stores.content.writer.save({ slug: 'deck', raw: '# Deck', actor: 'unknown', accessFromText: true })
 }
 
 describe('the stores of two spaces (pglite)', () => {

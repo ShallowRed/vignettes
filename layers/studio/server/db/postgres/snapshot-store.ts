@@ -2,11 +2,12 @@ import type { DraftSnapshotSummary, SnapshotStore } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { Buffer } from 'node:buffer'
 import { and, desc, eq, inArray } from 'drizzle-orm'
+import { readAuthor, storedAuthors } from '../../../shared/presentations/authors.ts'
 import { snapshotsToDrop } from '../snapshot-retention.ts'
-import { deckDraftSnapshots } from './schema.ts'
+import { deckDraftSnapshots, users } from './schema.ts'
 
 function summary(row: typeof deckDraftSnapshots.$inferSelect): DraftSnapshotSummary {
-  return { id: row.id, createdAt: row.createdAt.getTime(), authors: row.authors, label: row.label, bytes: Buffer.byteLength(row.raw) }
+  return { id: row.id, createdAt: row.createdAt.getTime(), authors: row.authors.map(readAuthor), label: row.label, bytes: Buffer.byteLength(row.raw) }
 }
 
 /** PostgreSQL adapter for the draft snapshots of a deck. */
@@ -19,9 +20,12 @@ export function createSnapshotStore(db: PostgresDb): SnapshotStore {
 
     async add(slug, input) {
       const now = input.at ?? new Date()
+      const ids = input.authors.flatMap(author => typeof author === 'string' ? [] : [author.id])
       return db.transaction(async (tx) => {
+        // The room names its editors from memory: an account may be removed since. The lock makes a removal wait, then empty this row too.
+        const accounts = await tx.select({ id: users.id }).from(users).where(inArray(users.id, ids)).orderBy(users.id).for('key share')
         const [inserted] = await tx.insert(deckDraftSnapshots)
-          .values({ deckSlug: slug, raw: input.raw, authors: input.authors, label: input.label ?? null, createdAt: now })
+          .values({ deckSlug: slug, raw: input.raw, ...storedAuthors(input.authors, accounts), label: input.label ?? null, createdAt: now })
           .returning({ id: deckDraftSnapshots.id })
         const rows = await tx.select({ id: deckDraftSnapshots.id, createdAt: deckDraftSnapshots.createdAt, label: deckDraftSnapshots.label })
           .from(deckDraftSnapshots)

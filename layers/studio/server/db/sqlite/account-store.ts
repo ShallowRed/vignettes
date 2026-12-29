@@ -1,12 +1,30 @@
 import type { AccountStore } from '#shared/access'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
-import { and, asc, eq, ne, sql } from 'drizzle-orm'
+import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
+import type { AccountAuthor } from '../../../shared/presentations/authors.ts'
+import { and, asc, eq, isNull, ne, or, sql } from 'drizzle-orm'
+import { isTechnicalAuthor, withoutAuthor } from '../../../shared/presentations/authors.ts'
 import { FIRST_SPACE } from '../../../shared/spaces/index.ts'
 import { handleKey, invitedPlaceholder, isInvitedPlaceholder } from '../identities.ts'
 import { readRole } from '../stored-values.ts'
-import { commentMessages, commentThreads, deckPermissions, personalTokens, projectPermissions, spaceMembers, spaces, users } from './schema.ts'
+import { commentMessages, commentThreads, deckDraftSnapshots, deckPermissions, deckVersions, personalTokens, projectPermissions, spaceMembers, spaces, users } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
+
+/** Empties the name and the id of an account where the rows keep them as an author, as `../postgres/account-store.ts` explains. */
+function removeAuthor(tx: Pick<Db, 'select' | 'update'>, account: AccountAuthor): void {
+  const { id, login } = account
+  const wrote = (authorId: AnySQLiteColumn, name: AnySQLiteColumn) => isTechnicalAuthor(login) ? eq(authorId, id) : or(eq(authorId, id), and(isNull(authorId), eq(name, login)))
+  tx.update(deckVersions).set({ publishedBy: '', publishedById: null }).where(wrote(deckVersions.publishedById, deckVersions.publishedBy)).run()
+  tx.update(deckPermissions).set({ grantedBy: '', grantedById: null }).where(wrote(deckPermissions.grantedById, deckPermissions.grantedBy)).run()
+  tx.update(projectPermissions).set({ grantedBy: '', grantedById: null }).where(wrote(projectPermissions.grantedById, projectPermissions.grantedBy)).run()
+  const snapshots = tx.select({ id: deckDraftSnapshots.id, authors: deckDraftSnapshots.authors, authorIds: deckDraftSnapshots.authorIds })
+    .from(deckDraftSnapshots)
+    .where(or(sql`${id} in (select value from json_each(${deckDraftSnapshots.authorIds}))`, sql`${login} in (select value from json_each(${deckDraftSnapshots.authors}))`))
+    .all()
+  for (const { id: snapshot, ...authors } of snapshots)
+    tx.update(deckDraftSnapshots).set(withoutAuthor(authors, account)).where(eq(deckDraftSnapshots.id, snapshot)).run()
+}
 
 /** SQLite adapter for the `AccountStore` port (factory over a drizzle handle). */
 export function createAccountStore(db: Db): AccountStore {
@@ -165,7 +183,7 @@ export function createAccountStore(db: Db): AccountStore {
     },
 
     async remove(id) {
-      const row = db.select({ id: users.id }).from(users).where(eq(users.id, id)).get()
+      const row = db.select({ id: users.id, login: users.login }).from(users).where(eq(users.id, id)).get()
       if (!row)
         return false
       // A SQLite database holds a single space, whose rows these statements reach.
@@ -173,6 +191,7 @@ export function createAccountStore(db: Db): AccountStore {
         tx.update(commentMessages).set({ authorUserId: null, authorLogin: null }).where(eq(commentMessages.authorUserId, id)).run()
         tx.update(commentThreads).set({ authorUserId: null, authorLogin: null }).where(eq(commentThreads.authorUserId, id)).run()
         tx.update(commentThreads).set({ resolvedByUserId: null, resolvedByLogin: null }).where(eq(commentThreads.resolvedByUserId, id)).run()
+        removeAuthor(tx, row)
         tx.delete(deckPermissions).where(eq(deckPermissions.userId, id)).run()
         tx.delete(projectPermissions).where(eq(projectPermissions.userId, id)).run()
         tx.delete(spaceMembers).where(eq(spaceMembers.userId, id)).run()

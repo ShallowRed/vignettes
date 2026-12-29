@@ -112,6 +112,7 @@
       "unnamedSnapshots": "{n} instantané sans nom | {n} instantanés sans nom",
       "versionOnline": "Version {version} · en ligne",
       "detailVersion": "Publiée le {when} par {author}",
+      "detailVersionDeletedAuthor": "Publiée le {when} par un compte supprimé",
       "detailSnapshotAutomatic": "Enregistrement automatique",
       "detailLabeledSnapshotAuthors": "{when} · {authors}",
       "selectedLabel": "Entrée sélectionnée",

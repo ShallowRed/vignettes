@@ -1,4 +1,5 @@
 import { HandleGrantBodySchema, mayGrantUntil, mayWriteGrantOf } from '#shared/access'
+import { authorOf } from '#shared/presentations'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { assertCanShareDeck, sharingLimitOn } from '../../../../utils/access'
 import { securityLog } from '../../../../utils/security-log'
@@ -34,11 +35,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: 'A grant you give ends by the end of your own access', data: { until: limit?.toISOString() } })
   }
 
-  const user = await inviteToSpace(account, { role: 'viewer', by: actor.login ?? 'unknown' })
+  const user = await inviteToSpace(account, { role: 'viewer', by: authorOf(actor) })
   if (!mayWriteGrantOf(actor, user.id)) {
     throw createError({ statusCode: 403, statusMessage: 'You cannot change your own grant' })
   }
-  await usePermissionStore().set(slug, user.id, role, actor.login ?? 'unknown', until)
+  await usePermissionStore().set(slug, user.id, role, authorOf(actor), until)
   securityLog(event, 'grant-change', { deck: slug, account: user.id, role, until: until?.toISOString() }, actor.login)
   return { ok: true, slug, userId: user.id, login: user.login, role }
 })

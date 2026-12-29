@@ -45,7 +45,7 @@ const citing = (title: string, ...names: (string | undefined)[]) => `# ${title}\
 
 let media: Map<string, Uint8Array>
 let space: number
-const publish = (id: number, slug: string, raw: string) => db.inSpace(id).content.writer.save({ slug, raw, accessFromText: false })
+const publish = (id: number, slug: string, raw: string) => db.inSpace(id).content.writer.save({ slug, raw, actor: 'unknown', accessFromText: false })
 
 beforeEach(async () => {
   for (const [name, value] of Object.entries(SETTINGS))

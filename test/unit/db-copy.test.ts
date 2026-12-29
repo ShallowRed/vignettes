@@ -10,6 +10,8 @@ import * as sqliteSchema from '../../layers/studio/server/db/sqlite/schema'
 import { markdownToYDocUpdate, yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
 import { freshPglite, freshSqlite, NOW, PGLITE_TIMEOUT, postgresRows, schemaTableNames, seedUser, sqliteRows } from './helpers/adapters'
 
+const ALICE = { id: 101, login: 'alice' }
+
 describe('copy of a SQLite database into PostgreSQL', () => {
   let target: Awaited<ReturnType<typeof freshPglite>>
 
@@ -31,10 +33,10 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     source.update(sqliteSchema.spaces).set({ deckLimit: 5, mediaLimitBytes: 3 * 1024 ** 3 }).run()
     await from.mediaIndex.reserve('a.png', 60)
     await from.projects.create({ title: 'Atelier' })
-    await from.content.writer.save({ slug: 'deck', raw: '---\ntitle: Deck\nproject: atelier\n---\n\n# One', actor: 'alice', accessFromText: true })
+    await from.content.writer.save({ slug: 'deck', raw: '---\ntitle: Deck\nproject: atelier\n---\n\n# One', actor: ALICE, accessFromText: true })
     await from.drafts.create('deck', markdownToYDocUpdate('# Draft'))
-    await from.snapshots.add('deck', { raw: '# Snapshot', authors: ['alice'], at: NOW })
-    await from.deckGrants.set('deck', 101, 'editor', 'alice')
+    await from.snapshots.add('deck', { raw: '# Snapshot', authors: [ALICE], at: NOW })
+    await from.deckGrants.set('deck', 101, 'editor', ALICE)
     const token = { name: 'CLI', scope: 'write' as const, prefix: 'vgt_00000000', expiresAt: NOW }
     await fromInstance.tokens.create(101, { ...token, tokenHash: 'hash-1' }, NOW)
 
@@ -57,8 +59,11 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     expect(await to.archive.decks()).toEqual(await from.archive.decks())
     expect(yDocUpdateToMarkdown((await to.drafts.load('deck'))!)).toBe('# Draft')
     expect(await to.snapshots.list('deck')).toEqual(await from.snapshots.list('deck'))
+    expect(await rows.select('deckVersions')).toEqual([expect.objectContaining({ publishedBy: 'alice', publishedById: 101 })])
+    expect(await rows.select('deckDraftSnapshots')).toEqual([expect.objectContaining({ authors: ['alice'], authorIds: [101] })])
+    expect(await rows.select('deckPermissions')).toEqual([expect.objectContaining({ grantedBy: 'alice', grantedById: 101 })])
     expect(await to.deckGrants.listForDeck('deck')).toEqual(await from.deckGrants.listForDeck('deck'))
-    await to.content.writer.save({ slug: 'deck', raw: '# Two', actor: 'alice', accessFromText: true })
+    await to.content.writer.save({ slug: 'deck', raw: '# Two', actor: 'unknown', accessFromText: true })
     expect((await to.versionHistory.list('deck')).map(version => version.id)).toEqual([2, 1])
     await expect(toInstance.accounts.upsertOAuthLogin({ provider: 'google', providerId: 'sub-carol', login: 'carol@example.com' })).resolves.toMatchObject({ id: expect.any(Number) })
     expect(await toInstance.tokens.listForUser(101)).toEqual(await fromInstance.tokens.listForUser(101))

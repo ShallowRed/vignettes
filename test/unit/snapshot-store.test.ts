@@ -43,15 +43,28 @@ describe('snapshotsToDrop', () => {
   })
 })
 
+const ANA = { id: 1, login: 'ana' }
+
 describe.each(ADAPTERS)('snapshot store ($name)', (adapter) => {
   const db = useAdapter(adapter)
   const store = () => db.stores.snapshots
 
   beforeEach(() => seedDeck(db.rows, 'deck'))
 
+  it('leaves out the name of an account removed since it edited', async () => {
+    await db.instance.accounts.upsertOnLogin(ANA)
+    await db.instance.accounts.remove(ANA.id)
+    await store().add('deck', { raw: '# one', authors: [ANA, 'content-token'] })
+    expect((await store().list('deck'))[0]!.authors).toEqual([null, 'content-token'])
+    expect((await db.rows.select('deckDraftSnapshots'))[0]).toMatchObject({ authors: ['', 'content-token'], authorIds: [null, null] })
+  })
+
   it('adds and lists snapshots, newest first, with their authors', async () => {
-    await store().add('deck', { raw: '# one', authors: ['ana'] })
-    await store().add('deck', { raw: '# two', authors: ['ana', 'bob'], label: 'Relu' })
+    const bob = { id: 2, login: 'bob' }
+    for (const account of [ANA, bob])
+      await db.instance.accounts.upsertOnLogin(account)
+    await store().add('deck', { raw: '# one', authors: [ANA] })
+    await store().add('deck', { raw: '# two', authors: [ANA, bob], label: 'Relu' })
     const list = await store().list('deck')
     expect(list.map(s => [s.authors, s.label, s.bytes])).toEqual([[['ana', 'bob'], 'Relu', 5], [['ana'], null, 5]])
     expect(await store().latest('deck')).toMatchObject({ raw: '# two' })

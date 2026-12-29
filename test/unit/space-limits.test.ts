@@ -36,7 +36,7 @@ const EQUIPE = 2
 const OWNER = 5
 const RAW = '---\ntitle: Deck\n---\n\n# One\n'
 const stores = () => db.inSpace(EQUIPE)
-const publish = (slug: string) => stores().content.writer.save({ slug, raw: RAW, actor: 'eve', accessFromText: true })
+const publish = (slug: string) => stores().content.writer.save({ slug, raw: RAW, actor: 'unknown', accessFromText: true })
 const limit = (limits: Parameters<InstanceStores['spaces']['setLimits']>[1]) => db.instance.spaces.setLimits(EQUIPE, limits)
 const full = (reached: number) => ({ name: 'SpaceLimitError', kind: 'decks', limit: reached })
 
@@ -53,7 +53,7 @@ const ADDITIONS: [string, (slug: string) => Promise<unknown>][] = [
   ['a publication', publish],
   ['a draft', slug => stores().drafts.create(slug, markdownToYDocUpdate(RAW))],
   ['a metadata change', slug => stores().deckMeta.update(slug, { title: 'Deck' })],
-  ['a grant', slug => stores().deckGrants.set(slug, OWNER, 'editor', 'eve')],
+  ['a grant', slug => stores().deckGrants.set(slug, OWNER, 'editor', 'unknown')],
 ]
 
 describe('the limit of decks', () => {
@@ -84,7 +84,7 @@ describe('the limit of decks', () => {
     await limit({ deckLimit: 1 })
     await expect(publish('second')).resolves.toMatchObject({ key: 'db:second' })
     await expect(publish('third')).rejects.toMatchObject(full(1))
-    await expect(db.inSpace(1).content.writer.save({ slug: 'third', raw: RAW, actor: 'eve', accessFromText: true })).resolves.toMatchObject({ key: 'db:third' })
+    await expect(db.inSpace(1).content.writer.save({ slug: 'third', raw: RAW, actor: 'unknown', accessFromText: true })).resolves.toMatchObject({ key: 'db:third' })
   })
 
   it('is asked for by every insertion of a deck', () => {
@@ -130,7 +130,7 @@ describe('a request past the limits of the space', () => {
     ['a creation', () => send(createDeck, { body: { slug: 'new', title: 'New' } })],
     ['a copy', () => send(duplicateDeck, { params: { slug: 'known' }, body: { slug: 'new', mode: 'edition', title: 'New' } })],
     // These two routes need a deck, which a permanent deletion may take away before they write.
-    ['a publication', () => withSpace(EQUIPE, () => useDbContent().writer.save({ slug: 'new', raw: RAW, actor: 'eve', accessFromText: true }))],
+    ['a publication', () => withSpace(EQUIPE, () => useDbContent().writer.save({ slug: 'new', raw: RAW, actor: 'unknown', accessFromText: true }))],
     ['a metadata change', () => withSpace(EQUIPE, () => useDeckMeta().update('new', { title: 'New' }))],
     ['content:push', () => send(pushContent, { body: { stubs: [{ slug: 'new', raw: RAW, registry: null }], apply: true } })],
   ]

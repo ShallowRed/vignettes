@@ -180,9 +180,12 @@ function icon(entry: HistoryEntry): string {
   return entry.label ? 'i-lucide-bookmark' : 'i-lucide-camera'
 }
 function detail(entry: HistoryEntry): string {
-  if (entry.kind === 'version')
-    return t('deck.history.detailVersion', { author: entry.publishedBy, when: when(entry.at) })
-  const authors = entry.authors.join(', ')
+  if (entry.kind === 'version') {
+    return entry.publishedBy === null
+      ? t('deck.history.detailVersionDeletedAuthor', { when: when(entry.at) })
+      : t('deck.history.detailVersion', { author: entry.publishedBy, when: when(entry.at) })
+  }
+  const authors = [...new Set(entry.authors.map(author => author ?? t('deck.comments.deletedAuthor')))].join(', ')
   if (entry.label)
     return authors ? t('deck.history.detailLabeledSnapshotAuthors', { authors, when: when(entry.at) }) : when(entry.at)
   return authors || t('deck.history.detailSnapshotAutomatic')

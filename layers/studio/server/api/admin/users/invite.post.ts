@@ -1,5 +1,6 @@
 import type { InvitationResult } from '#shared/access'
 import { InvitationSchema } from '#shared/access'
+import { authorOf } from '#shared/presentations'
 import { FolderMissingError } from '../../../db/ports'
 import { assertOwner } from '../../../utils/access'
 import { securityLog } from '../../../utils/security-log'
@@ -28,7 +29,7 @@ export default defineEventHandler(async (event): Promise<InvitationResult> => {
   if (folder !== undefined && !await useProjectStore().isLive(folder))
     throw folderMissing()
 
-  const invited = await inviteToSpace(handle, { role, folder, by: actor.login ?? 'unknown' }).catch((error) => {
+  const invited = await inviteToSpace(handle, { role, folder, by: authorOf(actor) }).catch((error) => {
     throw error instanceof FolderMissingError ? folderMissing() : error
   })
   if (invited.joined)

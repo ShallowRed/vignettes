@@ -10,9 +10,9 @@ describe.each(ADAPTERS)('the decks of a table without the column unlisted ($name
 
   it('creates, reads and lists decks through the adapters', async () => {
     const { stores } = db
-    await stores.content.writer.save({ slug: 'talk', raw: '---\ntitle: Talk\nstatus: public\nunlisted: true\n---\n\n# Talk\n', actor: 'ana', accessFromText: true })
+    await stores.content.writer.save({ slug: 'talk', raw: '---\ntitle: Talk\nstatus: public\nunlisted: true\n---\n\n# Talk\n', actor: 'unknown', accessFromText: true })
     await stores.deckMeta.update('notes', { title: 'Notes', status: 'private', alias: 'notes' })
-    await stores.archive.apply([{ kind: 'deck', slug: 'pulled', axes: { title: 'Pulled', status: 'public' } }], { by: 'ana', at: new Date() })
+    await stores.archive.apply([{ kind: 'deck', slug: 'pulled', axes: { title: 'Pulled', status: 'public' } }], { by: 'unknown', at: new Date() })
 
     expect(await stores.deckMeta.get('talk')).toMatchObject({ title: 'Talk', status: 'public', managed: true, published: true })
     expect((await stores.deckMeta.listManaged()).map(deck => deck.slug).sort()).toEqual(['notes', 'pulled', 'talk'])

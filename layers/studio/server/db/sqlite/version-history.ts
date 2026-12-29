@@ -2,6 +2,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { VersionHistory } from '../ports.ts'
 import { Buffer } from 'node:buffer'
 import { and, desc, eq } from 'drizzle-orm'
+import { readAuthor } from '../../../shared/presentations/authors.ts'
 import { decks, deckVersions } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
@@ -32,7 +33,7 @@ export function createVersionHistory(db: Db): VersionHistory {
         kind: 'version' as const,
         id: row.id,
         at: row.publishedAt.getTime(),
-        publishedBy: row.publishedBy,
+        publishedBy: readAuthor(row.publishedBy),
         bytes: Buffer.byteLength(row.raw),
         current: row.id === current,
       }))
@@ -46,7 +47,7 @@ export function createVersionHistory(db: Db): VersionHistory {
         kind: 'version',
         id: row.id,
         at: row.publishedAt.getTime(),
-        publishedBy: row.publishedBy,
+        publishedBy: readAuthor(row.publishedBy),
         bytes: Buffer.byteLength(row.raw),
         current: row.id === currentId(slug),
         raw: row.raw,

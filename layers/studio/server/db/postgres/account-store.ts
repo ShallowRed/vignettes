@@ -1,7 +1,10 @@
 import type { AccountSpace, AccountStore } from '#shared/access'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
+import type { AccountAuthor } from '../../../shared/presentations/authors.ts'
 import type { PostgresDb } from './index.ts'
 import { randomInt } from 'node:crypto'
-import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
+import { isTechnicalAuthor, withoutAuthor } from '../../../shared/presentations/authors.ts'
 import { closingEnd, FIRST_SPACE } from '../../../shared/spaces/index.ts'
 import { handleKey, invitedPlaceholder, isInvitedPlaceholder } from '../identities.ts'
 import { SoleOwnerError, SpacesChangedError, SuspendedSpaceError } from '../ports.ts'
@@ -9,7 +12,7 @@ import { readRole } from '../stored-values.ts'
 import { asAccount, enterSpace } from './index.ts'
 import { hasOtherOpenOwner, readOtherOpenOwner } from './owners.ts'
 import { lockSpaces } from './quota.ts'
-import { commentMessages, commentThreads, deckPermissions, personalTokens, projectPermissions, spaceMembers, spaces, users } from './schema.ts'
+import { commentMessages, commentThreads, deckDraftSnapshots, deckPermissions, deckVersions, personalTokens, projectPermissions, spaceMembers, spaces, users } from './schema.ts'
 import { CLOSING, PERSONAL_ACCOUNT, renewClosing, SUSPENSION } from './space-store.ts'
 
 type NewUser = Omit<typeof users.$inferInsert, 'id'>
@@ -79,6 +82,24 @@ async function closeAccount(tx: PostgresDb, id: number): Promise<boolean> {
   // One date for both: the person reads until when the account and its space reopen.
   await tx.update(spaces).set({ closingAt }).where(and(eq(spaces.createdBy, id), eq(spaces.kind, 'personal'), isNotNull(spaces.closingAt)))
   return true
+}
+
+/**
+ * Empties the name and the id of an account where the current space keeps them
+ * as an author. A server before the ids wrote the login alone, which the account
+ * may share with a script or a token (`TECHNICAL_AUTHORS`).
+ */
+async function removeAuthor(tx: PostgresDb, account: AccountAuthor): Promise<void> {
+  const { id, login } = account
+  const wrote = (authorId: AnyPgColumn, name: AnyPgColumn) => isTechnicalAuthor(login) ? eq(authorId, id) : or(eq(authorId, id), and(isNull(authorId), eq(name, login)))
+  await tx.update(deckVersions).set({ publishedBy: '', publishedById: null }).where(wrote(deckVersions.publishedById, deckVersions.publishedBy))
+  await tx.update(deckPermissions).set({ grantedBy: '', grantedById: null }).where(wrote(deckPermissions.grantedById, deckPermissions.grantedBy))
+  await tx.update(projectPermissions).set({ grantedBy: '', grantedById: null }).where(wrote(projectPermissions.grantedById, projectPermissions.grantedBy))
+  const snapshots = await tx.select({ id: deckDraftSnapshots.id, authors: deckDraftSnapshots.authors, authorIds: deckDraftSnapshots.authorIds })
+    .from(deckDraftSnapshots)
+    .where(or(sql`${deckDraftSnapshots.authorIds}::jsonb @> to_jsonb(${id}::integer)`, sql`${deckDraftSnapshots.authors}::jsonb @> to_jsonb(${login}::text)`))
+  for (const { id: snapshot, ...authors } of snapshots)
+    await tx.update(deckDraftSnapshots).set(withoutAuthor(authors, account)).where(eq(deckDraftSnapshots.id, snapshot))
 }
 
 /** PostgreSQL adapter for the `AccountStore` port. */
@@ -262,7 +283,9 @@ export function createAccountStore(db: PostgresDb): AccountStore {
 
     async remove(id) {
       return db.transaction(async (tx) => {
-        const [row] = await tx.select({ id: users.id }).from(users).where(eq(users.id, id))
+        // The spaces before the account, the order of every transaction that locks both.
+        await lockSpaces(tx, (await tx.select({ id: spaces.id }).from(spaces).where(eq(spaces.createdBy, id))).map(space => space.id))
+        const [row] = await tx.select({ id: users.id, login: users.login }).from(users).where(eq(users.id, id)).for('update')
         if (!row)
           return false
         // The row security policies show the rows of the space set last in the
@@ -272,6 +295,7 @@ export function createAccountStore(db: PostgresDb): AccountStore {
           await tx.update(commentMessages).set({ authorUserId: null, authorLogin: null }).where(eq(commentMessages.authorUserId, id))
           await tx.update(commentThreads).set({ authorUserId: null, authorLogin: null }).where(eq(commentThreads.authorUserId, id))
           await tx.update(commentThreads).set({ resolvedByUserId: null, resolvedByLogin: null }).where(eq(commentThreads.resolvedByUserId, id))
+          await removeAuthor(tx, row)
           await tx.delete(deckPermissions).where(eq(deckPermissions.userId, id))
           await tx.delete(projectPermissions).where(eq(projectPermissions.userId, id))
           await tx.delete(spaceMembers).where(eq(spaceMembers.userId, id))

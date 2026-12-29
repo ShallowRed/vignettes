@@ -97,7 +97,7 @@ describe('the published version a publication expects (expectedPublished)', () =
     const save = writer.save.bind(writer)
     // Another publication lands after the comparison of this one, before its write.
     const spy = vi.spyOn(writer, 'save').mockImplementationOnce(async (input) => {
-      await save({ slug: 'deck', raw: '---\ntitle: Deck\n---\n\n# Other\n', actor: 'other', accessFromText: true })
+      await save({ slug: 'deck', raw: '---\ntitle: Deck\n---\n\n# Other\n', actor: 'unknown', accessFromText: true })
       return save(input)
     })
     await expect(publish({ expectedPublished: await textDigest(RAW) })).rejects.toMatchObject({ statusCode: 409, data: { conflict: true } })
@@ -110,7 +110,7 @@ describe('the published version a publication expects (expectedPublished)', () =
     await saveDraft(editor({ params: { slug: 'deck' }, body: { raw: `${RAW}\nMore\n` } }))
     const other = '---\ntitle: Deck\n---\n\n# Other\n'
     readInProcess(async (request) => {
-      await useDbContent().writer.save({ slug: 'deck', raw: other, actor: 'other', accessFromText: true })
+      await useDbContent().writer.save({ slug: 'deck', raw: other, actor: 'unknown', accessFromText: true })
       return answerTo(request)
     })
     await expect(publish()).rejects.toMatchObject({ statusCode: 409, data: { conflict: true } })

@@ -200,7 +200,7 @@ describe('the space of a command (packages/cli/src/space.ts)', () => {
 
   it('works in the only space the person joined while an invitation to another is pending', async () => {
     const token = await secretOf('eve')
-    await db.inSpace(ATELIER).members.invite({ userId: 2, role: 'viewer', invitedAs: 'eve', grantedBy: 'someone' })
+    await db.inSpace(ATELIER).members.invite({ userId: 2, role: 'viewer', invitedAs: 'eve', grantedBy: 'unknown' })
     expect((await run('folders', token)).document).toMatchObject({ ok: true, space: 'equipe' })
     expect((await run('folders', token, { space: 'atelier' })).document).toMatchObject({ ok: true, space: 'atelier' })
   })

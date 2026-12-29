@@ -1,4 +1,4 @@
-import { SnapshotRequestSchema } from '#shared/presentations'
+import { authorOf, SnapshotRequestSchema } from '#shared/presentations'
 import { assertCanEditDeck } from '../../../utils/access'
 import { currentDraftText, recordDraftSnapshot, useDraftStore } from '../../../utils/collab'
 
@@ -24,6 +24,6 @@ export default defineEventHandler(async (event) => {
   if (raw === null) {
     throw createError({ statusCode: 404, statusMessage: 'No draft to keep' })
   }
-  const id = await recordDraftSnapshot(slug, raw, { by: editor.login, force: true, label: body.data.label ?? null })
+  const id = await recordDraftSnapshot(slug, raw, { by: authorOf(editor), force: true, label: body.data.label ?? null })
   return { ok: true, id }
 })

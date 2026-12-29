@@ -1,7 +1,9 @@
 import type { DeckGrant } from '#shared/access'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
+import type { Author } from '../../../shared/presentations/authors.ts'
 import type { DeckGrantStore, GrantRecord } from '../ports.ts'
 import { and, eq, gt, isNull, or } from 'drizzle-orm'
+import { readAuthor, storedAuthor } from '../../../shared/presentations/authors.ts'
 import { shownMember } from '../identities.ts'
 import { readGrant } from '../stored-values.ts'
 import { deckPermissions, decks, spaceMembers, users } from './schema.ts'
@@ -36,7 +38,7 @@ export function createPermissionStore(db: Db): DeckGrantStore {
         .all()
         .map(({ account, invitedAs, ...grant }) => {
           const { login, invited } = shownMember(account, invitedAs)
-          return { ...grant, login, role: readGrant(grant.role), invited }
+          return { ...grant, login, role: readGrant(grant.role), grantedBy: readAuthor(grant.grantedBy), invited }
         })
     },
 
@@ -46,8 +48,10 @@ export function createPermissionStore(db: Db): DeckGrantStore {
       return new Map(rows.map(r => [r.deckSlug, readGrant(r.role)]))
     },
 
-    async set(slug: string, userId: number, role: DeckGrant, grantedBy: string, expiresAt: Date | null = null): Promise<void> {
+    async set(slug: string, userId: number, role: DeckGrant, grantedBy: Author, expiresAt: Date | null = null): Promise<void> {
       const now = new Date()
+      const { login, id } = storedAuthor(grantedBy)
+      const granted = { grantedBy: login, grantedById: id }
       db.transaction((tx) => {
         // FK anchor for decks not yet in the database (file-only decks are grantable too).
         tx.insert(decks)
@@ -55,10 +59,10 @@ export function createPermissionStore(db: Db): DeckGrantStore {
           .onConflictDoNothing({ target: [decks.spaceId, decks.slug] })
           .run()
         tx.insert(deckPermissions)
-          .values({ deckSlug: slug, userId, role, grantedBy, createdAt: now, expiresAt })
+          .values({ deckSlug: slug, userId, role, ...granted, createdAt: now, expiresAt })
           .onConflictDoUpdate({
             target: [deckPermissions.spaceId, deckPermissions.deckSlug, deckPermissions.userId],
-            set: { role, grantedBy, createdAt: now, expiresAt },
+            set: { role, ...granted, createdAt: now, expiresAt },
           })
           .run()
       })

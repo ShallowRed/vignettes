@@ -67,8 +67,6 @@ export interface DeckWriteInput {
   slug: string
   /** The full markdown document (frontmatter + body) to persist. */
   raw: string
-  /** Who performs the write; writers that keep provenance record it. */
-  actor?: string
 }
 
 export interface DeckWriteResult {

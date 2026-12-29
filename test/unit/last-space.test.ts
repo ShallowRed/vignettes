@@ -96,7 +96,7 @@ describe('an invitation', () => {
   const invitedAs = async (id: number) => (await db.instance.accounts.spaces(id)).map(({ slug, invited }) => [slug, invited])
   beforeEach(async () => {
     for (const userId of [5, 6])
-      await db.inSpace(ATELIER).members.invite({ userId, role: 'viewer', invitedAs: 'someone', grantedBy: 'boss' })
+      await db.inSpace(ATELIER).members.invite({ userId, role: 'viewer', invitedAs: 'someone', grantedBy: 'unknown' })
   })
 
   it('waits for the person to open the space: their login leads to another one, or to the page without a space', async () => {

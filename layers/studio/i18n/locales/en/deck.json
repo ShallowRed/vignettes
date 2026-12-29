@@ -112,6 +112,7 @@
       "unnamedSnapshots": "{n} unnamed snapshot | {n} unnamed snapshots",
       "versionOnline": "Version {version} · live",
       "detailVersion": "Published on {when} by {author}",
+      "detailVersionDeletedAuthor": "Published on {when} by a deleted account",
       "detailSnapshotAutomatic": "Automatic save",
       "detailLabeledSnapshotAuthors": "{when} · {authors}",
       "selectedLabel": "Selected entry",
