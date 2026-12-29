@@ -18,4 +18,4 @@ The new presentation dialog of the studio offers it as the Example template.
 
 `controle-du-theme.md` shows each slide role and each element a theme colors, on `exemple-marque`; `docs/theme-system.md` describes how to check a theme with it.
 
-The nine decks of the acceptance kit cover every access situation, with five personas to browse them as. Open `/recette` on a development instance and press Create. [docs/recette-staging.md](../docs/recette-staging.md) describes it.
+The [acceptance kit](../docs/development.md#acceptance-kit) adds nine decks that cover every access situation.
