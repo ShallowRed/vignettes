@@ -21,13 +21,14 @@ if (config.driver === 'sqlite') {
   process.exit(2)
 }
 
+const place = describeDatabase(config)
 const source = openSqliteFile(from, { readonly: false })
 migrateSqlite(source)
 const target = config.driver === 'pglite' ? await openPglite(config.dir) : connectPostgres(config.url)
 try {
   await target.migrate()
   const copied = await copySqliteToPostgres(source, target.db)
-  console.log(`copie de SQLite ${from} vers ${describeDatabase(config)}, relue table par table`)
+  console.log(`copie de SQLite ${from} vers ${place}, relue table par table`)
   for (const [table, rows] of Object.entries(copied))
     console.log(`  · ${table} : ${rows}`)
 }

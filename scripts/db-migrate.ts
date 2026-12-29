@@ -10,7 +10,8 @@ import { describeDatabase, readDatabaseConfig } from '../layers/studio/server/db
 import { openDatabase } from '../layers/studio/server/db/open.ts'
 
 const config = readDatabaseConfig(process.env)
+const place = describeDatabase(config)
 const database = await openDatabase(config)
 await database.migrateSchema()
 await database.close()
-console.log(`migrations appliquées sur ${describeDatabase(config)}`)
+console.log(`migrations appliquées sur ${place}`)
