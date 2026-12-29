@@ -39,7 +39,7 @@ A frozen deck is served from a static bundle, under the access rules of a live o
 
 `layers/studio/server/db/ports.ts` declares the stores, and two adapters implement them, PostgreSQL and SQLite ([0002](decisions/0002-storage-behind-ports.md)), each with its migrations. A migration that removes what the previous version uses ships in its own version and joins `MIGRATION_STEPS` ([0044](decisions/0044-a-migration-that-removes-ships-in-its-own-version.md)). An operation that must be atomic is one method of a port. The scripts run these modules in Node without Nuxt, so they import each other by relative path with the extension.
 
-The images, the published themes and the bundles are in an S3 bucket, or on the disk in development. The browser reads them through the server, which applies the access rules ([0015](decisions/0015-private-bucket-served-by-the-application.md)).
+The images, the published themes and the bundles are in an S3 bucket, or on the disk in development. The images of every space but the first can have a bucket of their own ([0047](decisions/0047-the-images-of-the-other-spaces-in-their-own-bucket.md)). The browser reads them through the server, which applies the access rules ([0015](decisions/0015-private-bucket-served-by-the-application.md)).
 
 ## Deck origin
 

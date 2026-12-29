@@ -1,5 +1,6 @@
 import type { RoleMap } from '#shared/access'
 import type { FrozenS3Config } from '#shared/storage/frozen-s3'
+import type { S3BucketConfig } from '#shared/storage/s3-bucket'
 import type { TrialFeature } from '#shared/trials'
 import type { BundleConfig } from '@vignettes/freeze/bundle'
 import type { SessionConfig } from 'h3'
@@ -7,7 +8,7 @@ import type { DatabaseConfig } from '../db/config'
 import process from 'node:process'
 import { readRoleMap } from '#shared/access'
 import { frozenS3ConfigFromEnv } from '#shared/storage/frozen-s3'
-import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
+import { isS3BucketConfigured, s3BucketConfigFromEnv } from '#shared/storage/s3-bucket'
 import { measuresAudience } from '#shared/telemetry/umami'
 import { readTrials } from '#shared/trials'
 import { readBundleConfig } from '@vignettes/freeze/bundle'
@@ -32,6 +33,8 @@ export interface ServerConfig {
   secureCookies: boolean
   roleMap: RoleMap
   frozenS3: FrozenS3Config
+  /** The bucket of the images of every space but the first (`NUXT_SPACES_S3_*`), which has its own key. */
+  spacesS3: S3BucketConfig
   /** The number of proxies in front of the server that append to `X-Forwarded-For` (see `clientAddress`). */
   trustedProxyHops: number
   /** The build of a frozen bundle, which serves one deck. */
@@ -109,6 +112,7 @@ export function serverConfig(): ServerConfig {
     secureCookies: process.env.NODE_ENV === 'production',
     roleMap: readRoleMap(env),
     frozenS3: frozenS3ConfigFromEnv(env),
+    spacesS3: s3BucketConfigFromEnv(env, 'NUXT_SPACES_S3'),
     trustedProxyHops: /^\d+$/.test(env.NUXT_TRUSTED_PROXY_HOPS ?? '') ? Number(env.NUXT_TRUSTED_PROXY_HOPS) : 0,
     bundle,
     origins: readOrigins(env, bundle),
@@ -158,12 +162,18 @@ export function sessionSettings(): SessionSettings {
  * A PostgreSQL server keeps the rows outside the container. Without the bucket,
  * the server writes the uploaded media to the container's disk and reads the
  * published themes from it, and a platform such as Scalingo empties that disk at
- * each restart. The deck origin needs the studio origin, where it sends every
- * other route.
+ * each restart. The images of the spaces that accounts create have a bucket of
+ * their own, whose key may delete. The deck origin needs the studio origin,
+ * where it sends every other route.
  */
-export function productionConfigProblem(config: Pick<ServerConfig, 'database' | 'frozenS3' | 'origins' | 'spaceAddresses' | 'spaceSignup'>): string | undefined {
+export function productionConfigProblem(config: Pick<ServerConfig, 'database' | 'frozenS3' | 'spacesS3' | 'origins' | 'spaceAddresses' | 'spaceSignup'>): string | undefined {
   if (config.database.driver === 'postgres' && !isS3BucketConfigured(config.frozenS3))
     return 'NUXT_DATABASE_URL names a PostgreSQL server, and the bucket is not configured: set NUXT_FROZEN_S3_BUCKET, NUXT_FROZEN_S3_ACCESS_KEY_ID and NUXT_FROZEN_S3_SECRET_ACCESS_KEY.'
+  const { spacesS3 } = config
+  if ((spacesS3.bucket || spacesS3.accessKeyId || spacesS3.secretAccessKey) && !isS3BucketConfigured(spacesS3))
+    return 'The bucket of the spaces is configured in part: set NUXT_SPACES_S3_BUCKET, NUXT_SPACES_S3_ACCESS_KEY_ID and NUXT_SPACES_S3_SECRET_ACCESS_KEY.'
+  if (spacesS3.bucket && spacesS3.bucket === config.frozenS3.bucket)
+    return 'NUXT_SPACES_S3_BUCKET and NUXT_FROZEN_S3_BUCKET name the same bucket: the images of the spaces need another one, whose key may delete.'
   const { studio, decks } = config.origins
   if (decks === null || studio === null)
     return 'NUXT_PUBLIC_DECKS_URL and NUXT_STUDIO_URL are addresses, such as https://decks.example.org.'
@@ -173,4 +183,6 @@ export function productionConfigProblem(config: Pick<ServerConfig, 'database' | 
     return 'NUXT_SPACE_ADDRESSES=1 serves the decks of each space from a subdomain: set NUXT_PUBLIC_DECKS_URL and NUXT_STUDIO_URL.'
   if (config.spaceSignup && !opensSpaces(config))
     return 'NUXT_SPACE_SIGNUP=1 lets any account create a space: set NUXT_SPACE_ADDRESSES=1, on a PostgreSQL database.'
+  if (config.spaceSignup && config.database.driver === 'postgres' && !isS3BucketConfigured(spacesS3))
+    return 'NUXT_SPACE_SIGNUP=1 lets any account create a space, whose images need a bucket apart: set NUXT_SPACES_S3_BUCKET, NUXT_SPACES_S3_ACCESS_KEY_ID and NUXT_SPACES_S3_SECRET_ACCESS_KEY.'
 }

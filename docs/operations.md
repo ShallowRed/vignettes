@@ -1,6 +1,6 @@
 # Operations
 
-An instance is one database, one bucket, its domains and its OAuth apps, for one organisation ([0009](decisions/0009-one-instance-per-organisation.md)). It runs as one process ([0004](decisions/0004-one-process-per-instance.md)), from the Docker image of the repository or on a Node platform such as Scalingo.
+An instance is one database, one bucket, or two when accounts create spaces, its domains and its OAuth apps, for one organisation ([0009](decisions/0009-one-instance-per-organisation.md)). It runs as one process ([0004](decisions/0004-one-process-per-instance.md)), from the Docker image of the repository or on a Node platform such as Scalingo.
 
 ## Configuration
 
@@ -12,7 +12,7 @@ An instance is one database, one bucket, its domains and its OAuth apps, for one
 - `NUXT_FROZEN_S3_BUCKET` and its two keys, for the images, the published themes and the frozen bundles.
 - `NUXT_TRUSTED_PROXY_HOPS`, the number of proxies in front of the server, which the rate limits need. The proxy keeps `Host` and sends `X-Forwarded-Proto: https`.
 
-An instance that shows decks to other people also sets `NUXT_PUBLIC_DECKS_URL` and `NUXT_STUDIO_URL`, on two registrable domains ([deck origin](architecture.md#deck-origin)). `NUXT_SPACE_ADDRESSES=1` then lets it serve several [spaces](architecture.md#spaces), and `NUXT_SPACE_SIGNUP=1` lets accounts create theirs, on PostgreSQL. Over https, `Strict-Transport-Security` covers the subdomains of the studio and of the deck address, which must then all answer over https.
+An instance that shows decks to other people also sets `NUXT_PUBLIC_DECKS_URL` and `NUXT_STUDIO_URL`, on two registrable domains ([deck origin](architecture.md#deck-origin)). `NUXT_SPACE_ADDRESSES=1` then lets it serve several [spaces](architecture.md#spaces), and `NUXT_SPACE_SIGNUP=1` lets accounts create theirs, on PostgreSQL and with a [bucket for their images](#create-the-bucket-of-the-spaces). Over https, `Strict-Transport-Security` covers the subdomains of the studio and of the deck address, which must then all answer over https.
 
 ### Secrets and settings of a task
 
@@ -71,6 +71,17 @@ The defaults of the app are those of Scaleway Object Storage in `fr-par`; set `N
 1. Create a private bucket for the instances of this organisation alone, since the keys of the images and of the bundles name no instance. The server reads the objects and serves them itself ([0015](decisions/0015-private-bucket-served-by-the-application.md)).
 2. Create an IAM application with an API key, and a policy on the project of the bucket with `ObjectStorageObjectsRead`, `ObjectStorageObjectsWrite` and `ObjectStorageBucketsRead`.
 
+### Create the bucket of the spaces
+
+An instance where accounts create spaces keeps the images of every space but the first in a second bucket, `NUXT_SPACES_S3_BUCKET`, whose key may delete ([0047](decisions/0047-the-images-of-the-other-spaces-in-their-own-bucket.md)). For a provider other than Scaleway `fr-par`, set `NUXT_SPACES_S3_ENDPOINT` and `NUXT_SPACES_S3_REGION` too: this bucket takes nothing from the settings of the first.
+
+1. Create a private bucket without versioning, in a Scaleway project of its own: a permission covers every bucket of a project. Each instance has its own bucket, since the spaces of two databases have the same numbers.
+2. Create an IAM application with an API key, and a policy on that project alone with `ObjectStorageObjectsRead`, `ObjectStorageObjectsWrite`, `ObjectStorageObjectsDelete` and `ObjectStorageBucketsRead`.
+3. When a space other than the first already has images, copy `spaces/` from the first bucket to the second, set the variables, restart, then copy again for the images sent in between. The keys name no instance, so the copy from a shared bucket also takes the images of the other instances.
+4. Once every instance that shares the first bucket has its own second bucket, and has checked its copy, delete `spaces/` from the first with an account that has the right to: the server deletes only in the second.
+
+To go back to an instance without these variables, make the same two copies from the second bucket to the first, before and after the restart.
+
 ### Set the variables
 
 Create a GitHub OAuth app with the address of the studio as its homepage and `<address>/auth/github` as its callback. Then:
@@ -87,7 +98,7 @@ sc env-set \
 
 The single quotes keep `$` for Scalingo, which replaces the name with the address of the addon.
 
-Set the credentials of the OAuth app and of the bucket, `NUXT_OWNER_LOGINS` and the optional variables of `.env.example` in the Environment tab, or with `sc env-set --file <file>` from a file outside the repository. Each address of `NUXT_PUBLIC_DECKS_URL` and `NUXT_STUDIO_URL` is a domain of the app. Leave the canonical domain unset, since Scalingo would redirect the deck address to it.
+Set the credentials of the OAuth app and of the buckets, `NUXT_OWNER_LOGINS` and the optional variables of `.env.example` in the Environment tab, or with `sc env-set --file <file>` from a file outside the repository. Each address of `NUXT_PUBLIC_DECKS_URL` and `NUXT_STUDIO_URL` is a domain of the app. Leave the canonical domain unset, since Scalingo would redirect the deck address to it.
 
 A running container keeps the variables it started with: `sc restart` applies a change.
 
