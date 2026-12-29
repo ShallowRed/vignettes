@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Vignettes turns a plain Markdown file into a well-composed presentation. You write what you want to say, and the slides come out looking as if someone had taken care over the layout. The design lives in a theme your team can make its own, so you can spend your time on the content.
+Vignettes turns a plain Markdown file into a well-composed presentation. You write what you want to say, and the slides come out looking as if someone had taken care over the layout. The design comes from a theme your team can make its own, so you can spend your time on the content.
 
 [Website](https://vignettes.io) · [Documentation](https://vignettes.io/en/docs) · [Playground](https://vignettes.io/en/playground) · [Command line on npm](https://www.npmjs.com/package/@vignettes/cli)
 
