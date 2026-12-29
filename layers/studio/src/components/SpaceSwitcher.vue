@@ -18,9 +18,13 @@ const creates = computed(() => loggedIn.value && session.value?.opensSpaces)
 const switches = computed(() => creates.value || spaces.value.some(({ id }) => id !== space.value?.id))
 const items = computed<DropdownMenuItem[][]>(() => [
   spaces.value.length ? [{ type: 'label' as const, label: t('common.header.spaces') }] : [],
-  spaces.value.map(({ id, slug, name, kind, role, suspended }) => ({
+  spaces.value.map(({ id, slug, name, kind, role, suspended, invited }) => ({
     label: name,
-    description: suspended ? t('common.header.suspendedSpace') : t(kind === 'personal' && role === 'owner' ? 'space.kind.personal' : ROLE_CONFIG[role].labelKey),
+    description: suspended
+      ? t('common.header.suspendedSpace')
+      : invited
+        ? t('common.header.invitation')
+        : t(kind === 'personal' && role === 'owner' ? 'space.kind.personal' : ROLE_CONFIG[role].labelKey),
     type: 'checkbox' as const,
     checked: id === space.value?.id,
     onSelect: () => openSpace(slug),

@@ -36,7 +36,6 @@
       },
       "tooMany": "You have already created {count} spaces, the most an account can create.",
       "signedOut": "Your session has expired: sign in again in another tab, then try again.",
-      "tooManyAttempts": "Too many attempts. Try again in a few minutes.",
       "failed": "The space could not be created."
     }
   }

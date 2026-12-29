@@ -198,6 +198,13 @@ describe('the space of a command (packages/cli/src/space.ts)', () => {
     expect(calls).toEqual(['GET /api/tokens/current', 'GET /api/tokens/current'])
   })
 
+  it('works in the only space the person joined while an invitation to another is pending', async () => {
+    const token = await secretOf('eve')
+    await db.inSpace(ATELIER).members.invite({ userId: 2, role: 'viewer', invitedAs: 'eve', grantedBy: 'someone' })
+    expect((await run('folders', token)).document).toMatchObject({ ok: true, space: 'equipe' })
+    expect((await run('folders', token, { space: 'atelier' })).document).toMatchObject({ ok: true, space: 'atelier' })
+  })
+
   it('refuses a space without the account, a name no space has had, and a path', async () => {
     const token = await secretOf('eve')
     for (const name of ['atelier', 'inconnu', '..', 'equipe/..']) {

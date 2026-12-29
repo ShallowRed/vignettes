@@ -10,7 +10,7 @@ import { useProjectModals } from '../composables/useProjectModals'
 // Catalog home. Everyone lands on the project folders (the primary entry point);
 // privileged users can flip to the flat management console for cross-project work.
 const { t } = useI18n()
-const { privileged, loggedIn, role, owner: isOwner, publishes, user } = useAppSession()
+const { privileged, loggedIn, role, owner: isOwner, publishes, user, space } = useAppSession()
 const { signInAddress } = useSpaceAddress()
 const { welcome } = useRuntimeConfig().public
 useHead({ title: () => t('catalog.home.title') })
@@ -49,6 +49,17 @@ defineShortcuts({
 // Management modals (privileged): one instance at page level, targeted per deck.
 const createOpen = ref(false)
 const createProjectOpen = ref(false)
+const inviteOpen = ref(false)
+// An empty team space offers its owner to invite the team.
+const invites = computed(() => isOwner.value && space.value?.kind !== 'personal')
+const emptyDescription = computed(() => {
+  const login = user.value?.login ?? ''
+  if (privileged.value)
+    return t(invites.value ? 'catalog.home.emptyTeam' : 'catalog.home.emptyPrivileged')
+  if (!loggedIn.value)
+    return t('catalog.home.emptyAnonymous')
+  return t(role.value === 'anonymous' ? 'catalog.home.emptyOutsider' : 'catalog.home.emptyViewer', { login })
+})
 const { target, metaOpen, metaFocus, deleteOpen, duplicateOpen, duplicateMode, openMeta, openDelete, openDuplicate } = useModalTarget<PresentationListItem>()
 
 // Folder management from the cards (owner), mirroring the deck pattern: one
@@ -77,17 +88,13 @@ const { projectTarget, projectDeckCount, projectSubfolderCount, editProjectOpen,
       :error="error"
       :loaded="loaded"
       :retry="refreshAll"
-      :empty="presentations.length === 0"
+      :empty="presentations.length === 0 && projects.length === 0"
     >
       <template #empty>
         <UEmpty
           icon="i-lucide-presentation"
-          :title="t('catalog.home.emptyTitle')"
-          :description="privileged
-            ? t('catalog.home.emptyPrivileged')
-            : loggedIn
-              ? t(role === 'anonymous' ? 'catalog.home.emptyOutsider' : 'catalog.home.emptyLoggedIn', { login: user?.login ?? '' })
-              : t('catalog.home.emptyAnonymous')"
+          :title="t(role === 'viewer' ? 'catalog.home.emptyViewerTitle' : 'catalog.home.emptyTitle')"
+          :description="emptyDescription"
           variant="naked"
           size="lg"
           :actions="!loggedIn
@@ -96,8 +103,16 @@ const { projectTarget, projectDeckCount, projectSubfolderCount, editProjectOpen,
         />
         <div
           v-if="privileged"
-          class="flex justify-center gap-2 mt-4"
+          class="flex flex-wrap justify-center gap-2 mt-4"
         >
+          <UButton
+            v-if="invites"
+            icon="i-lucide-user-plus"
+            :label="t('admin.invite.submit')"
+            color="neutral"
+            variant="subtle"
+            @click="inviteOpen = true"
+          />
           <UButton
             icon="i-lucide-folder-plus"
             :label="t('common.actions.newFolder')"
@@ -207,6 +222,10 @@ const { projectTarget, projectDeckCount, projectSubfolderCount, editProjectOpen,
     <DeckCreateModal
       v-model:open="createOpen"
       :projects="projects"
+    />
+    <UserInviteModal
+      v-if="invites"
+      v-model:open="inviteOpen"
     />
     <ProjectCreateModal
       v-model:open="createProjectOpen"

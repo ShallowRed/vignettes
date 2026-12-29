@@ -67,6 +67,13 @@
       "joinDescription": "Un propriétaire de cet espace peut vous inviter avec votre identifiant.",
       "github": "Votre identifiant GitHub",
       "google": "L'adresse de votre compte Google"
+    },
+    "invitation": {
+      "pageTitle": "Invitation",
+      "title": "Vous avez une invitation | Vous avez une invitation | Vous avez {n} invitations",
+      "description": "Une fois l'espace ouvert, les personnes qui le gèrent verront votre nom et votre photo. | Une fois l'espace ouvert, les personnes qui le gèrent verront votre nom et votre photo. | Une fois un espace ouvert, les personnes qui le gèrent verront votre nom et votre photo.",
+      "open": "Ouvrir",
+      "openNamed": "Ouvrir {space}"
     }
   }
 }

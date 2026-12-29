@@ -3,17 +3,16 @@ import { z } from 'zod'
 /**
  * Provider handles: how an account is named before it has ever logged in — a
  * Google email or a GitHub username. The shape check is shared by the sharing
- * panels and the accounts page so both enable their button on the same rule;
+ * panels and the members page so both enable their button on the same rule;
  * the routes that invite a handle validate it with `ProviderHandleSchema`.
  */
 
 export type IdentityProvider = 'google' | 'github'
 
 // A GitHub username can never contain `@`, so the two namespaces stay distinct.
-export const ProviderHandleSchema = z.discriminatedUnion('provider', [
-  z.object({ provider: z.literal('google'), handle: z.string().email().max(254) }).strict(),
-  z.object({ provider: z.literal('github'), handle: z.string().regex(/^[a-z0-9][a-z0-9-]{0,38}$/i) }).strict(),
-])
+export const GoogleHandleSchema = z.object({ provider: z.literal('google'), handle: z.string().email().max(254) })
+export const GitHubHandleSchema = z.object({ provider: z.literal('github'), handle: z.string().regex(/^[a-z0-9][a-z0-9-]{0,38}$/i) })
+export const ProviderHandleSchema = z.discriminatedUnion('provider', [GoogleHandleSchema.strict(), GitHubHandleSchema.strict()])
 export type ProviderHandle = z.infer<typeof ProviderHandleSchema>
 
 /** Offered by every provider picker, in one order. */

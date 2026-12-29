@@ -1,5 +1,6 @@
 import type { AccountStore } from '#shared/access'
 import type { PostgresDb } from './index.ts'
+import { randomInt } from 'node:crypto'
 import { and, asc, eq, ne, sql } from 'drizzle-orm'
 import { FIRST_SPACE } from '../../../shared/spaces/index.ts'
 import { handleKey, invitedPlaceholder, isInvitedPlaceholder } from '../identities.ts'
@@ -10,9 +11,17 @@ import { PERSONAL_ACCOUNT, SUSPENSION } from './space-store.ts'
 
 type NewUser = Omit<typeof users.$inferInsert, 'id'>
 
+/**
+ * Adds an account under an id drawn at random: ids that follow each other would
+ * tell whether an invited account already existed. The range stands above the
+ * ids of the earlier accounts and of the tools of the instance.
+ */
 async function insertUser(db: PostgresDb, values: NewUser): Promise<typeof users.$inferSelect> {
-  const [row] = await db.insert(users).values(values).returning()
-  return row!
+  for (;;) {
+    const [row] = await db.insert(users).values({ ...values, id: randomInt(1_000_000_000, 2 ** 31) }).onConflictDoNothing({ target: users.id }).returning()
+    if (row)
+      return row
+  }
 }
 
 /** PostgreSQL adapter for the `AccountStore` port. */
@@ -81,50 +90,43 @@ export function createAccountStore(db: PostgresDb): AccountStore {
 
     async upsertOnLogin(profile) {
       const now = new Date()
-      return db.transaction(async (tx) => {
-        await tx.insert(users)
-          .values({
-            id: profile.id,
-            // As the SQLite 0010 backfill does, so the (provider, provider_id) unique
-            // index holds: two synthetic accounts must not share ('github', '').
-            provider: 'github',
-            providerId: String(profile.id),
+      await db.insert(users)
+        .values({
+          id: profile.id,
+          // As the SQLite 0010 backfill does, so the (provider, provider_id) unique
+          // index holds: two synthetic accounts must not share ('github', '').
+          provider: 'github',
+          providerId: String(profile.id),
+          login: profile.login,
+          name: profile.name ?? null,
+          avatarUrl: profile.avatarUrl ?? null,
+          createdAt: now,
+          lastLoginAt: now,
+        })
+        .onConflictDoUpdate({
+          target: users.id,
+          set: {
             login: profile.login,
             name: profile.name ?? null,
             avatarUrl: profile.avatarUrl ?? null,
-            createdAt: now,
             lastLoginAt: now,
-          })
-          .onConflictDoUpdate({
-            target: users.id,
-            set: {
-              login: profile.login,
-              name: profile.name ?? null,
-              avatarUrl: profile.avatarUrl ?? null,
-              lastLoginAt: now,
-            },
-          })
-        // An explicit id leaves the identity sequence behind. The sequence moves to
-        // the greater of that id and its next value, so it never goes back, and a
-        // new id is above every id given, as with the SQLite AUTOINCREMENT.
-        const sequence = sql`pg_get_serial_sequence('users', 'id')`
-        await tx.execute(sql`select setval(${sequence}, greatest(${profile.id}, nextval(${sequence})))`)
-      })
+          },
+        })
     },
 
     async invite({ provider, handle }) {
       const login = handle.trim().toLowerCase()
       const now = new Date()
       // Find-or-invite: an existing account with this login, or the same handle
-      // under another spelling, is returned untouched.
-      const [sameLogin] = await db.select().from(users).where(eq(users.login, login))
-      const existing = sameLogin ?? await findAccountByHandle(provider, login)
-      const row = existing ?? await insertUser(db, {
-        provider,
-        providerId: invitedPlaceholder(login),
-        login,
-        createdAt: now,
-        lastLoginAt: now,
+      // under another spelling, is returned untouched. Two invitations of one
+      // person at the same time add one account, which the second one reads.
+      const find = async () => (await db.select().from(users).where(eq(users.login, login)))[0] ?? await findAccountByHandle(provider, login)
+      const placeholder = { provider, providerId: invitedPlaceholder(login), login, createdAt: now, lastLoginAt: now }
+      const row = await find() ?? await insertUser(db, placeholder).catch(async (error) => {
+        const added = await find()
+        if (!added)
+          throw error
+        return added
       })
       return {
         id: row.id,
@@ -175,14 +177,14 @@ export function createAccountStore(db: PostgresDb): AccountStore {
     async spaces(id) {
       const rows = await db.transaction(async (tx) => {
         await tx.execute(asAccount(id))
-        return tx.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, role: spaceMembers.role, suspension: SUSPENSION })
+        return tx.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, role: spaceMembers.role, invitedAs: spaceMembers.invitedAs, suspension: SUSPENSION })
           .from(spaceMembers)
           .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
           .leftJoin(users, PERSONAL_ACCOUNT)
           .where(and(eq(spaceMembers.userId, id), ne(spaceMembers.role, 'anonymous')))
           .orderBy(asc(spaces.id))
       })
-      return rows.map(({ suspension, ...space }) => ({ ...space, role: readRole(space.role)!, suspended: suspension !== null }))
+      return rows.map(({ suspension, invitedAs, ...space }) => ({ ...space, role: readRole(space.role)!, suspended: suspension !== null, invited: invitedAs !== null }))
     },
   }
 }

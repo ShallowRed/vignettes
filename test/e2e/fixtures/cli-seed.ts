@@ -22,7 +22,7 @@ import { sha256Hex } from '@vignettes/core/digest'
 import { describeDatabase } from '../../../layers/studio/server/db/config.ts'
 import { firstSpace, openDatabaseFile } from '../../../layers/studio/server/db/open.ts'
 import { scriptDatabaseConfig } from '../../../scripts/lib/database.ts'
-import { CLI_ACCOUNTS, CLI_CASES, CLI_FOLDER, CREATORS, SUSPENSIONS, tokensFile } from './cli-cases.ts'
+import { CLI_ACCOUNTS, CLI_CASES, CLI_FOLDER, CREATORS, GUESTS, SUSPENSIONS, tokensFile } from './cli-cases.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -48,7 +48,7 @@ async function seed() {
       await accounts.upsertOnLogin({ id, login })
       await members.join(id, role)
     }
-    for (const account of [SUSPENSIONS.spaceOwner, SUSPENSIONS.account])
+    for (const account of [SUSPENSIONS.spaceOwner, SUSPENSIONS.account, ...GUESTS])
       await accounts.upsertOnLogin(account)
     for (const account of CREATORS) {
       await accounts.upsertOnLogin(account)

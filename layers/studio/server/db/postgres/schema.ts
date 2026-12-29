@@ -17,9 +17,8 @@ const bytea = customType<{ data: Uint8Array, driverData: Uint8Array }>({
 const date = (name: string) => timestamp(name, { mode: 'date', withTimezone: true, precision: 3 })
 
 /**
- * `id` takes the next value of its identity sequence, which only grows, as the
- * SQLite `AUTOINCREMENT`: an id is never given twice, historical GitHub ids
- * included.
+ * The store draws the `id` of a new account at random (`insertUser`); the
+ * earlier ids are GitHub ids and the values of the identity sequence.
  */
 export const users = pgTable('users', {
   id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
@@ -130,6 +129,8 @@ export const spaceMembers = pgTable('space_members', {
   spaceId: spaceId(),
   userId: integer('user_id').notNull().references(() => users.id),
   role: text('role').notNull(),
+  /** The handle an invitation or a share named, until the account first opens a page of the space. */
+  invitedAs: text('invited_as'),
 }, table => [primaryKey({ columns: [table.spaceId, table.userId] })])
 
 export const projects = pgTable('projects', {

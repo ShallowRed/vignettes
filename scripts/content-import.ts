@@ -138,7 +138,7 @@ if (REMOTE) {
     console.log(`mode     : ${APPLY ? 'APPLY (écriture distante)' : 'DRY-RUN (aucune écriture)'}`)
     const label: Record<string, string> = {
       'republish': 'à republier',
-      'create': 'à créer (accès dérivés du frontmatter)',
+      'missing': 'absente de l\'instance (mise run content:push la crée)',
       'identical': 'identique à la version publiée',
       'unpublished-draft': 'REFUSÉ : brouillon édité en ligne et non publié (--force pour écraser)',
     }

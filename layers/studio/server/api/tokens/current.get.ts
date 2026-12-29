@@ -15,7 +15,7 @@ interface CurrentToken {
   expiresAt: string
   /** With the space addresses, the space the address names, `slug` being its current name. */
   space?: Pick<AccountSpace, 'id' | 'slug'>
-  /** With the space addresses, the spaces of the account and the role the token has in each. */
+  /** With the space addresses, the spaces the account has joined and the role the token has in each. */
   spaces?: (Pick<AccountSpace, 'id' | 'slug' | 'name'> & { role: Role })[]
 }
 
@@ -33,7 +33,8 @@ export default defineEventHandler(async (event): Promise<CurrentToken> => {
   if (!serverConfig().spaceAddresses)
     return current
   const space = event.context.requestSpace as RequestSpace
-  const spaces = await useAccountStore().spaces(actor.id)
+  // An invitation is not a space the account works in: a command would open it, or ask to choose.
+  const spaces = (await useAccountStore().spaces(actor.id)).filter(({ invited }) => !invited)
   return {
     ...current,
     ...(space.slug !== null && { space: { id: space.id, slug: space.slug } }),

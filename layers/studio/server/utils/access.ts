@@ -195,17 +195,21 @@ async function assertActorCanEdit(event: H3Event, actor: Actor, slug: string): P
 
 /**
  * Refuses unless the actor may manage the grants of this deck (`canShare`), with
- * the answers of `assertCanEditDeck`. A slug with no deck answers 404, except to
- * the owner, who may grant a deck before it exists.
+ * the answers of `assertCanEditDeck`. A slug with no deck answers 404.
  */
 export async function assertCanShareDeck(event: H3Event, slug: string): Promise<Actor> {
   const actor = await getActor(event)
   if (!canShare(actor.role, await resolveGrant(actor, slug)))
     throw await refusalOnDeck(event, actor, slug)
   await assertNotTrashed(slug)
-  if (actor.role !== 'owner' && await gateOptionsOf(slug) === null)
-    throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  await assertDeckExists(slug)
   return actor
+}
+
+/** 404 for a slug with no deck: `POST /api/presentations` creates one. */
+export async function assertDeckExists(slug: string): Promise<void> {
+  if (await gateOptionsOf(slug) === null)
+    throw createError({ statusCode: 404, statusMessage: 'Not found' })
 }
 
 /**

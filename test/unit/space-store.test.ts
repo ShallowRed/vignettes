@@ -195,7 +195,7 @@ describe.each(ADAPTERS)('the spaces of an account ($name)', (adapter) => {
   it('are those it is a member of', async () => {
     await seedUser(db.rows, 1, 'ann', { role: 'editor' })
     await seedUser(db.rows, 2, 'bob', { role: 'anonymous' as 'viewer' })
-    await expect(db.instance.accounts.spaces(1)).resolves.toEqual([{ id: 1, slug: 'default', name: 'Default', kind: 'team', role: 'editor', suspended: false }])
+    await expect(db.instance.accounts.spaces(1)).resolves.toEqual([{ id: 1, slug: 'default', name: 'Default', kind: 'team', role: 'editor', suspended: false, invited: false }])
     await expect(db.instance.accounts.spaces(2)).resolves.toEqual([])
     await expect(db.instance.accounts.spaces(404)).resolves.toEqual([])
   })

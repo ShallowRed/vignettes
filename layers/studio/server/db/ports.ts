@@ -217,7 +217,7 @@ export interface GrantRecord {
   role: DeckGrant
   grantedBy: string
   createdAt: Date
-  /** The account was pre-provisioned by invitation and never logged in. */
+  /** Invited: the person has not opened the space, or has never logged in. */
   invited: boolean
   /** Null = permanent. In the past = expired (listed for the owner, never resolved). */
   expiresAt: Date | null
@@ -630,6 +630,14 @@ export class SpaceOpeningError extends Error {
     super(`The account cannot create a space: ${reason}`)
     this.name = 'SpaceOpeningError'
     this.reason = reason
+  }
+}
+
+/** An invitation shares a folder that the space does not have, or has in its trash. */
+export class FolderMissingError extends Error {
+  constructor(folder: string) {
+    super(`The space has no folder ${folder}`)
+    this.name = 'FolderMissingError'
   }
 }
 

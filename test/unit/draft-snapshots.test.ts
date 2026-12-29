@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 import { noteContributor, recordDraftSnapshot, SNAPSHOT_INTERVAL_MS, useCollabServer, useDraftStore, useSnapshotStore, writeDraftText } from '../../layers/studio/server/utils/collab'
 import { replaceText } from '../../layers/studio/shared/collab/ydoc'
-import { asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
+import { asUser, seedAccount, seedDeckRow, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 // The fine history of the draft: what the collab hooks and the solo save keep.
 stubH3Globals()
@@ -32,6 +32,7 @@ async function store(doc: Document, clientsCount: number) {
 beforeEach(async () => {
   shared = new Document('deck')
   await seedAccount(3, 'ed', 'editor')
+  await seedDeckRow()
   useCollabServer().documents.delete('deck')
 })
 afterEach(() => {

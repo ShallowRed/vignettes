@@ -218,6 +218,13 @@
       "when": 1798540771333,
       "tag": "0030_space_creation",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1798542576106,
+      "tag": "0031_space_invitations",
+      "breakpoints": true
     }
   ]
 }

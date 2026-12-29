@@ -6,6 +6,7 @@ import { serverConfig } from '../utils/config'
 import { requestSide } from '../utils/deck-origin'
 import { keepLastSpace, spaceOfRequest } from '../utils/space'
 import { assertSpaceOpen, hideSuspendedSpace } from '../utils/space-suspension'
+import { useMemberStore } from '../utils/users'
 
 /**
  * Writes the name of the space in the addresses of the rendered page: the base
@@ -27,9 +28,15 @@ function addressPage(event: H3Event, slug: string): void {
   event.$fetch = ((request, options) => fetchAsRequest(request, { ...options, baseURL: options?.baseURL ?? baseURL })) as typeof event.$fetch
 }
 
-/** Whether the request opens a page of the studio in the space its address names. */
-function opensStudioPage(event: H3Event): boolean {
-  return event.method === 'GET' && requestSide(event) === 'studio' && pageOwner(event.path) === 'space' && !isDeckPage(event.path)
+/** Whether the request opens a page in the space its address names, on the studio, the way to a deck included. */
+function opensPage(event: H3Event): boolean {
+  return event.method === 'GET' && requestSide(event) === 'studio' && pageOwner(event.path) === 'space'
+}
+
+/** Whether a person opens the page in a tab: a frame, an image or a script of another site gives another mode or destination. */
+function isNavigation(event: H3Event): boolean {
+  return (getRequestHeader(event, 'sec-fetch-mode') ?? 'navigate') === 'navigate'
+    && (getRequestHeader(event, 'sec-fetch-dest') ?? 'document') === 'document'
 }
 
 /**
@@ -47,6 +54,13 @@ export default defineEventHandler(async (event) => {
     return
   addressPage(event, space.slug)
   await assertSpaceOpen(event, space)
-  if (opensStudioPage(event) && (await getActor(event)).role !== 'anonymous')
+  if (!opensPage(event))
+    return
+  const { id, role } = await getActor(event)
+  if (id === undefined || role === 'anonymous')
+    return
+  if (isNavigation(event))
+    await useMemberStore().visit(id)
+  if (!isDeckPage(event.path))
     keepLastSpace(event)
 })

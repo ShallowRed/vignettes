@@ -80,7 +80,7 @@ const { mutate: create, isLoading: pending, status } = useMutation({
     else if (error?.statusCode === 401)
       errorMessage.value = t('space.new.signedOut')
     else
-      errorMessage.value = error?.statusCode === 429 ? t('space.new.tooManyAttempts') : requestErrorMessage(error, t('space.new.failed'))
+      errorMessage.value = error?.statusCode === 429 ? t('common.tooManyAttempts') : requestErrorMessage(error, t('space.new.failed'))
   },
 })
 // The page stays until the browser has loaded the new space.

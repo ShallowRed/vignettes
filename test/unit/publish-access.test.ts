@@ -4,7 +4,7 @@ import { gateOptionsOf } from '../../layers/studio/server/utils/access'
 import { listVisiblePresentations } from '../../layers/studio/server/utils/catalog'
 import { useInstanceStores } from '../../layers/studio/server/utils/db'
 import { useGrants, usePermissionStore, useProjectPermissionStore } from '../../layers/studio/server/utils/sources'
-import { anon, asUser, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
+import { anon, asUser, seedAccount, seedDeckRow, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
 // The access axes a publication gives a deck row that is not managed, by the account that publishes.
 stubH3Globals()
@@ -58,6 +58,7 @@ beforeAll(() => {
 })
 beforeEach(async () => {
   await seedAccount(3, 'ed', 'editor')
+  await seedDeckRow()
   await seedAccount(10, 'collab', 'viewer')
 })
 afterAll(() => {
@@ -78,7 +79,7 @@ describe('a publication in a space that does not publish', () => {
 
 describe('the first publication of a row that is not managed and has no published version', () => {
   beforeEach(async () => {
-    // The draft save inserts the row unmanaged, without a folder.
+    // The row is unmanaged, without a folder.
     await saveDraft(editor({ ...slug, body: { raw: OPEN_TEXT } }))
     expect(await axes()).toMatchObject({ managed: false, project: null })
   })

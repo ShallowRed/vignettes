@@ -161,6 +161,8 @@ export const spaceMembers = sqliteTable('space_members', {
   spaceId: spaceId(),
   userId: integer('user_id').notNull().references(() => users.id),
   role: text('role').notNull(),
+  /** The handle an invitation or a share named, until the account first opens a page of the space. */
+  invitedAs: text('invited_as'),
 }, table => [primaryKey({ columns: [table.spaceId, table.userId] })])
 
 /** Catalog grouping axis (absorbs projects.yml). */

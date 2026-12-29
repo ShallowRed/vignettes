@@ -134,12 +134,14 @@ export function keepLastSpace(event: H3Event): void {
  * The last space an account opened in this browser, among the spaces it is a
  * member of (`AccountStore.spaces`, by id): the first of them without a cookie,
  * or when the cookie names another space. An account whose spaces are all
- * suspended gets one of them, whose error page gives its owner the reason.
+ * suspended gets one of them, whose error page gives its owner the reason. A
+ * space that invites the account waits for it to open that space itself.
  */
 export function lastSpaceOf(event: H3Event, spaces: AccountSpace[]): AccountSpace | undefined {
   const last = getCookie(event, LAST_SPACE_COOKIE)
-  const open = spaces.filter(space => !space.suspended)
-  const among = open.length > 0 ? open : spaces
+  const joined = spaces.filter(space => !space.invited)
+  const open = joined.filter(space => !space.suspended)
+  const among = open.length > 0 ? open : joined
   return among.find(space => String(space.id) === last) ?? among[0]
 }
 

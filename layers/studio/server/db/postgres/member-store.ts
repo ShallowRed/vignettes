@@ -1,9 +1,11 @@
 import type { MemberStore } from '#shared/access'
 import type { PostgresDb } from './index.ts'
-import { asc, eq, ne } from 'drizzle-orm'
-import { isInvitedPlaceholder } from '../identities.ts'
+import { and, asc, eq, isNotNull, isNull, ne } from 'drizzle-orm'
+import { shownMember } from '../identities.ts'
+import { FolderMissingError } from '../ports.ts'
 import { readRole } from '../stored-values.ts'
-import { deckPermissions, projectPermissions, spaceMembers, users } from './schema.ts'
+import { deckPermissions, projectPermissions, projects, spaceMembers, users } from './schema.ts'
+import { shownLogin } from './shown-login.ts'
 
 /** PostgreSQL adapter for the members of a space. */
 export function createMemberStore(db: PostgresDb): MemberStore {
@@ -18,15 +20,12 @@ export function createMemberStore(db: PostgresDb): MemberStore {
         .from(spaceMembers)
         .innerJoin(users, eq(users.id, spaceMembers.userId))
         .where(ne(spaceMembers.role, 'anonymous'))
-        .orderBy(asc(users.login))
+        .orderBy(asc(shownLogin))
       return rows.map(({ member, account }) => ({
         id: account.id,
-        login: account.login,
-        name: account.name,
-        avatarUrl: account.avatarUrl,
+        ...shownMember(account, member.invitedAs),
         role: readRole(member.role)!,
         lastLoginAt: account.lastLoginAt,
-        invited: isInvitedPlaceholder(account.providerId),
       }))
     },
 
@@ -34,6 +33,27 @@ export function createMemberStore(db: PostgresDb): MemberStore {
       await db.insert(spaceMembers).values({ userId, role }).onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.userId], set: { role }, setWhere: eq(spaceMembers.role, 'anonymous') })
       const [row] = await db.select({ role: spaceMembers.role }).from(spaceMembers).where(eq(spaceMembers.userId, userId))
       return readRole(row!.role)!
+    },
+
+    async invite({ userId, role, invitedAs, folder, grantedBy }) {
+      return db.transaction(async (tx) => {
+        const [added] = await tx.insert(spaceMembers).values({ userId, role, invitedAs }).onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.userId], set: { role, invitedAs }, setWhere: eq(spaceMembers.role, 'anonymous') }).returning({ userId: spaceMembers.userId })
+        if (!added)
+          return false
+        if (folder !== undefined) {
+          // The lock keeps the folder until the grant names it.
+          const [found] = await tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, folder), isNull(projects.deletedAt))).for('key share')
+          if (!found)
+            throw new FolderMissingError(folder)
+          const grant = { role: 'viewer', grantedBy, createdAt: new Date(), expiresAt: null }
+          await tx.insert(projectPermissions).values({ projectSlug: folder, userId, ...grant }).onConflictDoUpdate({ target: [projectPermissions.spaceId, projectPermissions.projectSlug, projectPermissions.userId], set: grant })
+        }
+        return true
+      })
+    },
+
+    async visit(userId) {
+      await db.update(spaceMembers).set({ invitedAs: null }).where(and(eq(spaceMembers.userId, userId), isNotNull(spaceMembers.invitedAs)))
     },
 
     async setRole(userId, role) {

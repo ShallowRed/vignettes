@@ -58,8 +58,8 @@ const nob: Visitor = over => asUser(6, 'nob', over)
 interface Outcome { redirect?: string, kept?: string, session: AppSession }
 
 /** What the studio answers to a page or a route asked in a space, or without one. */
-async function open(visitor: Visitor, path: string, { named, last, method = 'GET' }: { named?: string, last?: number | string, method?: string } = {}): Promise<Outcome> {
-  event = visitor({ method, path, headers: { host: 'app.example' }, context: { spaceSlug: named }, cookies: last === undefined ? {} : { last_space: String(last) } })
+async function open(visitor: Visitor, path: string, { named, last, method = 'GET', headers = {} }: { named?: string, last?: number | string, method?: string, headers?: Record<string, string> } = {}): Promise<Outcome> {
+  event = visitor({ method, path, headers: { host: 'app.example', ...headers }, context: { spaceSlug: named }, cookies: last === undefined ? {} : { last_space: String(last) } })
   await space(event)
   await origins(event)
   return { redirect: event.redirectedTo, kept: event.setCookies?.last_space, session: await getAppSession(event) }
@@ -88,6 +88,43 @@ describe('the last space of an account', () => {
       [eve, '/tokens', {}],
     ] as const)
       expect((await open(visitor, path, options)).kept, `${path} in ${'named' in options ? options.named : 'no space'}`).toBeUndefined()
+  })
+})
+
+describe('an invitation', () => {
+  const NAVIGATION = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' }
+  const invitedAs = async (id: number) => (await db.instance.accounts.spaces(id)).map(({ slug, invited }) => [slug, invited])
+  beforeEach(async () => {
+    for (const userId of [5, 6])
+      await db.inSpace(ATELIER).members.invite({ userId, role: 'viewer', invitedAs: 'someone', grantedBy: 'boss' })
+  })
+
+  it('waits for the person to open the space: their login leads to another one, or to the page without a space', async () => {
+    expect((await open(eve, '/')).redirect).toBe('/equipe/')
+    const { redirect, session } = await open(nob, '/', { last: ATELIER })
+    expect(redirect).toBeUndefined()
+    expect(outsideSpaces(session)).toBe(true)
+    expect(session.spaces).toMatchObject([{ slug: 'atelier', invited: true }])
+    expect((await open(nob, '/tokens')).session.space).toBeUndefined()
+    await expect(invitedAs(6)).resolves.toEqual([['atelier', true]])
+  })
+
+  it.each([
+    ['its catalog', '/', NAVIGATION],
+    ['a deck', '/slides/talk', NAVIGATION],
+    ['its catalog in a browser that sends no such header', '/', {}],
+  ])('ends when the person opens %s', async (_, path, headers) => {
+    await open(nob, path, { named: 'atelier', headers })
+    await expect(invitedAs(6)).resolves.toEqual([['atelier', false]])
+  })
+
+  it.each([
+    ['a frame', '/', { ...NAVIGATION, 'sec-fetch-dest': 'iframe' }],
+    ['a request of a script', '/', { 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' }],
+    ['an API route', '/api/projects', NAVIGATION],
+  ])('goes on after %s', async (_, path, headers) => {
+    await open(nob, path, { named: 'atelier', headers })
+    await expect(invitedAs(6)).resolves.toEqual([['atelier', true]])
   })
 })
 

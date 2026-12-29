@@ -13,7 +13,8 @@ import { assertMember, useAccountStore, useMemberStore } from '../../../utils/us
  * stays a two-step act). A live session of the member has no role in the space
  * from its next request: the account that left keeps its identity, and the
  * session of a deleted one is anonymous, since `getActor` refuses a session
- * whose id names no row and the store never gives that id to another account.
+ * whose id names no row, and a new account gets another id: the next one on
+ * SQLite, one drawn at random among a billion on PostgreSQL.
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertOwner(event)

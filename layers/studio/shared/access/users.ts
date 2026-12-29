@@ -17,17 +17,20 @@ export interface UserProfile {
 export interface UserAccount extends UserProfile {
   role: Role
   lastLoginAt: Date
-  /** Pre-provisioned by invitation, not logged in yet (identity unclaimed). */
+  /** Invited, and shown by the handle of the invitation: the person has not opened the space, or has never logged in. */
   invited?: boolean
 }
 
-/** An account as the accounts page lists it. */
+/** An account as the members page lists it. */
 export interface AccountSummary extends Omit<UserAccount, 'lastLoginAt'> {
   /** Absent with the space addresses, where the last login belongs to the account in every space. */
   lastLoginAt?: Date
   /** Personal tokens neither revoked nor expired; absent with the space addresses, where they act in every space. */
   activeTokens?: number
 }
+
+/** The answer to an invitation: the account it names, and whether it joined the space or was a member already. */
+export type InvitationResult = AccountSummary & { joined: boolean }
 
 /**
  * External OAuth identity. `providerId` stays a string: Google subs are ~21
@@ -55,6 +58,8 @@ export interface AccountSpace {
   role: AccountRole
   /** Whether the space is suspended (`Space.suspension`), and answers nobody. */
   suspended: boolean
+  /** The person was invited, or got a share, and has not opened the space yet. */
+  invited: boolean
 }
 
 /**
@@ -121,6 +126,15 @@ export interface MemberStore {
   list: () => Promise<UserAccount[]>
   /** Adds the account with `role` when it is not a member; returns the role it holds. */
   join: (userId: number, role: AccountRole) => Promise<AccountRole>
+  /**
+   * Adds an invited account when it is not a member, with a viewer grant on a
+   * top-level folder when there is one, and tells whether it joined: a member
+   * keeps its role and its grants. The space shows the account by `invitedAs`
+   * until `visit`; null shows its name at once. Throws `FolderMissingError`.
+   */
+  invite: (invitation: { userId: number, role: AccountRole, invitedAs: string | null, folder?: string, grantedBy: string }) => Promise<boolean>
+  /** Records that the account opened the space, which then shows its name. */
+  visit: (userId: number) => Promise<void>
   /** Sets the role of the account, which becomes a member when it is not one. */
   setRole: (userId: number, role: AccountRole) => Promise<void>
   /**

@@ -65,7 +65,7 @@ export interface AppSession {
   suspension?: string
 }
 
-/** Whether a page belongs to no space and its account to none, on an instance with the space addresses. */
+/** Whether a page belongs to no space and its account to none but the ones that invite it, on an instance with the space addresses. */
 export function outsideSpaces(session: AppSession | null): boolean {
-  return session?.spaces?.length === 0 && !session.space
+  return Boolean(session?.spaces?.every(space => space.invited)) && !session?.space
 }

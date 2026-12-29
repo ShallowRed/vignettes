@@ -10,7 +10,7 @@ import { readDeckArchive } from '@vignettes/archive'
 import { isArchiveProblem } from '@vignettes/core/deck'
 import { routeOwner } from '../../layers/studio/shared/origins/routes.ts'
 import { deckOriginOf, splitSpacePath } from '../../layers/studio/shared/origins/space-address.ts'
-import { CLI_ACCOUNTS, CREATORS, SUSPENSIONS } from './fixtures/cli-cases.ts'
+import { CLI_ACCOUNTS, CREATORS, GUESTS, SUSPENSIONS } from './fixtures/cli-cases.ts'
 import { dragFile } from './fixtures/file-drag.ts'
 import { gotoHydrated, waitForHydration } from './fixtures/hydration.ts'
 import { PIXEL } from './fixtures/pixel.ts'
@@ -237,9 +237,9 @@ test('an account of two spaces changes space from the header, and the studio lea
   await expect(page).toHaveURL(`${SPACES.studio}/tokens`)
   await expect(header.getByRole('button', { name: 'Switch space, Atelier' })).toBeVisible()
   await header.getByRole('button', { name: CLI_ACCOUNTS.owner.login }).click()
-  await page.getByRole('menuitem', { name: 'Accounts' }).click()
+  await page.getByRole('menuitem', { name: 'Members' }).click()
   await expect(page).toHaveURL(`${SPACES.studio}/${SPACES.first}/users`)
-  await expect(page.getByRole('heading', { name: 'Accounts' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Members' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Remove / }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: /^Revoke / })).toHaveCount(0)
 })
@@ -272,7 +272,7 @@ test('the error page of an address without a known space leads a member back to 
     await expect(page.getByText('404')).toBeVisible()
     const account = page.getByRole('banner').getByRole('button', { name: CLI_ACCOUNTS.owner.login })
     await account.click()
-    for (const [item, path] of [['Accounts', 'users'], ['Trash', 'trash']] as const)
+    for (const [item, path] of [['Members', 'users'], ['Trash', 'trash']] as const)
       await expect(page.getByRole('menuitem', { name: item }), address).toHaveAttribute('href', `/${SPACES.second}/${path}`)
     await page.keyboard.press('Escape')
     await page.getByRole('link', { name }).click()
@@ -468,6 +468,62 @@ test('an account without a space creates its personal space, then a team space f
   expect(await page.content()).not.toContain('Camille Roche')
 })
 
+test('a team invites a person, who opens the space from their home page and finds the folder shared with them', async ({ page }, { retry }) => {
+  homeOpened = true
+  const [owner, guest] = [CREATORS[retry]!, GUESTS[retry]!]
+  const team = `accueil-${randomBytes(3).toString('hex')}`
+  opened.push(team)
+  const space = `${SPACES.studio}/${team}`
+  const write = { headers: { origin: SPACES.studio } }
+  const main = page.getByRole('main')
+  await signInAs(page, owner, SPACES.studio)
+  expect((await page.request.post(`${SPACES.studio}/api/spaces`, { ...write, data: { kind: 'team', slug: team, title: 'Accueil des usagers' } })).ok()).toBe(true)
+  await gotoHydrated(page, `${space}/`)
+  await main.getByRole('button', { name: 'Invite' }).click()
+  const modal = page.getByRole('dialog')
+  await expect(modal).toContainText('Accueil des usagers')
+  await expect(modal.getByLabel('Folder to share')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  expect((await page.request.post(`${space}/api/admin/projects`, { ...write, data: { title: 'Guides', slug: 'guides' } })).ok()).toBe(true)
+
+  await gotoHydrated(page, `${space}/users`)
+  await main.getByRole('button', { name: 'Invite' }).click()
+  await modal.getByRole('combobox', { name: 'Sign-in provider' }).click()
+  await page.getByRole('option', { name: 'GitHub' }).click()
+  await modal.getByRole('textbox').fill(guest.login)
+  await modal.getByRole('radio', { name: 'Editor' }).check()
+  await expect(modal.getByLabel('Folder to share')).toHaveCount(0)
+  await modal.getByRole('radio', { name: 'Viewer' }).check()
+  await modal.getByLabel('Folder to share').click()
+  await page.getByRole('option', { name: 'Guides' }).click()
+  await modal.getByRole('button', { name: 'Invite' }).click()
+  await expect(modal.getByLabel('Link to send them')).toHaveValue(`${space}/`)
+  await modal.getByRole('button', { name: 'Done' }).click()
+  const entry = main.getByRole('listitem').filter({ hasText: guest.login })
+  await expect(entry).toContainText('Invitation pending')
+  await main.getByRole('button', { name: 'Invite' }).click()
+  await modal.getByRole('combobox', { name: 'Sign-in provider' }).click()
+  await page.getByRole('option', { name: 'GitHub' }).click()
+  await modal.getByRole('textbox').fill(guest.login)
+  await modal.getByRole('button', { name: 'Invite' }).click()
+  await expect(modal.getByText('This person is already a member of the space.')).toBeVisible()
+
+  await page.context().clearCookies()
+  await signInAs(page, guest, SPACES.studio)
+  await gotoHydrated(page, `${SPACES.studio}/`)
+  await expect(main.getByRole('heading', { name: 'You have an invitation' })).toBeVisible()
+  await expect(main.getByRole('link', { name: 'Create a space' })).toBeVisible()
+  await main.getByRole('link', { name: 'Open Accueil des usagers' }).click()
+  await expect(page).toHaveURL(`${space}/`)
+  await expect(main.getByRole('heading', { name: 'Guides' })).toBeVisible()
+
+  await page.context().clearCookies()
+  await signInAs(page, owner, SPACES.studio)
+  await gotoHydrated(page, `${space}/users`)
+  await expect(entry).toBeVisible()
+  await expect(entry).not.toContainText('Invitation pending')
+})
+
 test('the page that creates a space asks a visitor to sign in, and an account to verify its address', async ({ page }) => {
   await gotoHydrated(page, `${SPACES.studio}/spaces/new`)
   await expect(page).toHaveURL(`${SPACES.studio}/login?redirect=/spaces/new`)
@@ -546,6 +602,7 @@ test('a suspended space is unknown to a visitor, and gives its owner the reason 
   expect(invited.ok()).toBe(true)
   await page.context().clearCookies()
   await signInAs(page, SUSPENSIONS.spaceOwner, SPACES.studio)
+  await page.goto(`${SPACE}/`)
   await gotoHydrated(page, `${SPACES.studio}/${SPACES.suspended}/`)
   await main.getByRole('link', { name: 'Open another space' }).click()
   await expect(page).toHaveURL(`${SPACE}/`)

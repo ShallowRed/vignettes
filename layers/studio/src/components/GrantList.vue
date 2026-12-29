@@ -6,8 +6,8 @@ import { shortDate } from '../utils/short-date'
 
 /**
  * The grants of a scope, each with its role select and its remove button. On a
- * narrow panel the login keeps its full width and the mentions (never signed
- * in, expiry) move to the next line first. `locked` grants keep their role, and
+ * narrow panel the login keeps its full width and the mentions (pending
+ * invitation, expiry) move to the next line first. `locked` grants keep their role, and
  * a role disabled for a grant gives its reason under the row, which describes
  * the select. A `readonly` list names the role among the mentions, for grants
  * managed from another scope.
@@ -51,7 +51,7 @@ const rows = computed(() => props.grants.map((grant) => {
           <span
             v-if="grant.invited"
             class="text-xs text-dimmed"
-          >{{ t('deck.sharing.neverSignedIn') }}</span>
+          >{{ t('deck.sharing.invitationPending') }}</span>
           <span
             v-if="grant.expiresAt"
             class="text-xs"

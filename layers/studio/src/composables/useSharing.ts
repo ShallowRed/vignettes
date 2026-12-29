@@ -132,7 +132,7 @@ export function useSharing(scope: () => SharedItem, enabled: () => boolean, dire
     return refetchAfterWrite(queryCache, sharingKey(() => item))
   }
   function onError(error: any, action: string, subject: string) {
-    toast.add({ title: requestErrorMessage(error, action), description: subject, icon: 'i-lucide-triangle-alert', color: 'error' })
+    toast.add({ title: error?.statusCode === 429 ? t('common.tooManyAttempts') : requestErrorMessage(error, action), description: subject, icon: 'i-lucide-triangle-alert', color: 'error' })
   }
 
   const grantExpiry = () => endOf(grantDays.value!)?.toISOString() ?? null
@@ -177,12 +177,12 @@ export function useSharing(scope: () => SharedItem, enabled: () => boolean, dire
     submitGrant({ item: scope(), userId: grantUserId.value, role: grantRole.value, expiresAt: grantExpiry() })
   }
 
-  // Invite on the fly: a handle that never logged in becomes a pre-provisioned
-  // account (server-side), immediately selectable in the picker — the grant then
+  // Invite on the fly: a handle that is not in the space becomes a member
+  // (server-side), immediately selectable in the picker: the grant then
   // goes through the normal flow above. Works for both providers: a Google email
   // or a GitHub username.
   const { mutate: submitInvite, isLoading: inviting } = useMutation({
-    mutation: ({ provider, handle }: ProviderHandle) => usersApi.invite(requestFetch, provider, handle),
+    mutation: (account: ProviderHandle) => usersApi.invite(requestFetch, account),
     async onSuccess(account) {
       await refetchAfterWrite(queryCache, usersKeys.all)
       if (openSinceSent()) {
