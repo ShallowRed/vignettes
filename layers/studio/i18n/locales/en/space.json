@@ -14,6 +14,7 @@
         "team": "To write together, with the people you invite."
       },
       "hasPersonal": "You already have a personal space.",
+      "closedPersonal": "Your personal space is deleted. You can restore it from your account until {date}.",
       "teamPlaceholder": "Name of the team",
       "address": {
         "help": "It will be in your links, and anyone will be able to tell that it is taken.",

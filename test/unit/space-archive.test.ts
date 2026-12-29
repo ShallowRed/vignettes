@@ -232,8 +232,8 @@ const eve: Visitor = over => asUser(EVE, 'eve', over)
 const edi: Visitor = over => asUser(EDI, 'edi', over)
 const nob: Visitor = over => asUser(NOB, 'nob', over)
 
-/** Asks for the archive as the studio does: the status of a refusal, or the names of its files. */
-async function ask(visitor: Visitor, id: number | string = space): Promise<number | string[]> {
+/** Asks for the archive as the studio does: the status of a refusal, the address of a redirect, or the names of its files. */
+async function ask(visitor: Visitor, id: number | string = space): Promise<number | string | string[]> {
   const path = `/api/spaces/${id}/archive`
   const res = new PassThrough()
   const chunks: Buffer[] = []
@@ -242,6 +242,8 @@ async function ask(visitor: Visitor, id: number | string = space): Promise<numbe
   try {
     await middleware(event)
     await (download as any)(event)
+    if (event.redirectedTo)
+      return event.redirectedTo
     return Object.keys(await unzip(chunks))
   }
   catch (error: any) {
@@ -253,6 +255,7 @@ async function ask(visitor: Visitor, id: number | string = space): Promise<numbe
 
 describe('the route of the archive', () => {
   const FILES = ['bilan.zip', 'guide.md']
+  const LATER = '/account?download=later'
 
   it('answers an owner of a closed space alone', async () => {
     await expect(ask(eve)).resolves.toBe(409)
@@ -280,10 +283,11 @@ describe('the route of the archive', () => {
   it('writes one archive at a time for an account, two on the instance, and gives each place back', async () => {
     await db.instance.spaces.close(space, EVE)
     const release = takeArchivePlace(EVE)
-    await expect(ask(eve)).resolves.toBe(429)
-    ;(release as () => void)()
-    const others = [takeArchivePlace(100), takeArchivePlace(101)] as (() => void)[]
-    await expect(ask(eve)).resolves.toBe(503)
+    await expect(ask(eve)).resolves.toBe(LATER)
+    expect(event.redirectCode).toBe(303)
+    release!()
+    const others = [takeArchivePlace(100)!, takeArchivePlace(101)!]
+    await expect(ask(eve)).resolves.toBe(LATER)
     others.forEach(give => give())
     fixture.readMedia = async () => {
       throw new Error('The bucket does not answer')
@@ -294,7 +298,7 @@ describe('the route of the archive', () => {
     fixture.readMedia = async key => ({ body: media.get(key)! })
     for (let left = 4; left > 0; left--)
       await expect(ask(eve)).resolves.toEqual(FILES)
-    await expect(ask(eve)).resolves.toBe(429)
+    await expect(ask(eve)).resolves.toBe(LATER)
   })
 
   it('answers without the creation of spaces, and not without their addresses', async () => {

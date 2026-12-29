@@ -12,6 +12,7 @@
  * space.
  */
 export const RESERVED_SPACE_NAMES: ReadonlySet<string> = new Set([
+  'account',
   'admin',
   'api',
   'auth',

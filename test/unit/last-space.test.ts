@@ -190,8 +190,12 @@ describe('the session a page shows', () => {
       await expect(rendered(visitor, error, { last: CLUB })).resolves.toMatchObject({ role: 'anonymous', space: undefined, spaces: [] })
   })
 
-  it('reads the role of the first space for a route asked without a space', async () => {
-    const { session } = await open(eve, '/api/auth/session', { last: CLUB })
+  it('keeps the last space when a page of the instance reads its session again', async () => {
+    await expect(open(eve, '/api/auth/session', { last: CLUB })).resolves.toMatchObject({ session: { role: 'owner', space: { id: CLUB, slug: 'club' } } })
+  })
+
+  it('reads the role of the first space for another route asked without a space', async () => {
+    const { session } = await open(eve, '/api/presentations', { last: CLUB })
     expect(session.role).toBe('anonymous')
     expect(session.space).toBeUndefined()
   })

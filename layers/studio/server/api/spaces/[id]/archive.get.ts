@@ -5,17 +5,22 @@ import { assertSpaceAddresses, closedSpaceOf } from '../../../utils/space-lifecy
 
 const ARCHIVES_PER_ACCOUNT = 5
 const WINDOW_MS = 10 * 60_000
+const LATER = '/account?download=later'
 
-/** GET /api/spaces/:id/archive: a zip file of the decks of a closed space, trash included, for one of its owners. */
+/**
+ * GET /api/spaces/:id/archive: a zip file of the decks of a closed space, trash
+ * included, for one of its owners. A link of a page opens it: past its limits,
+ * the browser goes to the page of the account, which says to try again.
+ */
 export default defineEventHandler(async (event) => {
   assertSpaceAddresses()
   const { space, account, login } = await closedSpaceOf(event)
   const release = takeArchivePlace(account)
-  if (typeof release === 'string')
-    throw createError({ statusCode: release === 'account-busy' ? 429 : 503, statusMessage: 'Another archive is being written, try again later' })
+  if (!release)
+    return sendRedirect(event, LATER, 303)
   try {
     if (!hitRateLimit(`space-archive:${account}`, ARCHIVES_PER_ACCOUNT, WINDOW_MS))
-      throw createError({ statusCode: 429, statusMessage: 'Too many archives, try again later' })
+      return await sendRedirect(event, LATER, 303)
     securityLog(event, 'space-download', { target: space.id }, login)
     setResponseHeader(event, 'Content-Type', 'application/zip')
     setResponseHeader(event, 'Content-Disposition', `attachment; filename="${space.slug}.zip"`)

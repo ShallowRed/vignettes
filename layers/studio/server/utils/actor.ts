@@ -2,7 +2,8 @@ import type { AppSession, Role, TokenScope } from '#shared/access'
 import type { H3Event } from 'h3'
 import type { RequestSpace } from './space'
 import { isPrivileged, tokenRole } from '#shared/access'
-import { isErrorPage, pageOwner } from '#shared/origins'
+import { isErrorPage, isSessionRoute, pageOwner } from '#shared/origins'
+import { closingEnd } from '#shared/spaces'
 import { unsealSession } from 'h3'
 import { measureActorRead } from './actor-read'
 import { opensSpaces, serverConfig, sessionSettings } from './config'
@@ -244,7 +245,7 @@ export async function sessionEndsAt(event: H3Event): Promise<number | null> {
 export async function getAppSession(event: H3Event): Promise<AppSession> {
   const actor = await getActor(event)
   const session = actor.id ? await getUserSession(event).catch(() => null) : null
-  const identity = { user: session?.user || null, loggedIn: !!session?.user, ...(opensSpaces() && { opensSpaces: true }), ...(actor.suspension !== undefined && { suspension: actor.suspension }), ...(actor.closing && { closing: true as const }) }
+  const identity = { user: session?.user || null, loggedIn: !!session?.user, ...(opensSpaces() && { opensSpaces: true }), ...(actor.suspension !== undefined && { suspension: actor.suspension }), ...(actor.closing && { closingUntil: closingEnd(actor.closing.since).toISOString() }) }
   const inSpace = async () => ({ ...identity, role: actor.role, ...(isPrivileged(actor.role) && { publishes: await spacePublishes() }) })
   if (!serverConfig().spaceAddresses)
     return await inSpace()
@@ -255,7 +256,7 @@ export async function getAppSession(event: H3Event): Promise<AppSession> {
     const title = member || await spacePublishes() ? name! : slug
     return { ...await inSpace(), space: { id, slug, name: title, ...(member && { kind: kind! }) }, spaces }
   }
-  if (pageOwner(event.path) !== 'instance' && !isErrorPage(event.path))
+  if (pageOwner(event.path) !== 'instance' && !isErrorPage(event.path) && !isSessionRoute(event.path))
     return { ...identity, role: actor.role, spaces }
   const last = lastSpaceOf(event, spaces)
   return { ...identity, role: last?.role ?? 'anonymous', space: last && { id: last.id, slug: last.slug, name: last.name, kind: last.kind }, spaces }

@@ -14,6 +14,7 @@ export type PageViewKind = 'count' | 'deck' | 'skip'
 /** Every page of the studio, by its route template, written out. */
 export const PAGE_VIEW_PAGES: Record<string, PageViewKind> = {
   '/': 'count',
+  '/account': 'count',
   '/confidentialite': 'count',
   '/edit/:slug': 'count',
   '/login': 'count',

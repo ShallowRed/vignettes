@@ -382,9 +382,9 @@ export type ArchiveWrite
     | { kind: 'alias', alias: string, slug: string }
 
 /**
- * The rows the archive of a space lists, and the ones the content scripts read and write: `content-import` and
- * `content-export` between the database and git, `content-pull` from another
- * instance, `freeze` for the deck it bundles.
+ * The rows the archive of a space lists, and the ones the content scripts
+ * exchange: `content-import` and `content-export` between the database and
+ * git, `content-pull` from another instance, `freeze` for the deck it bundles.
  */
 export interface ContentArchive {
   /** Every deck row, trashed ones included, by slug. */

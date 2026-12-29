@@ -3,6 +3,7 @@
     "tooManyAttempts": "Too many attempts. Try again in a few minutes.",
     "actions": {
       "cancel": "Cancel",
+      "close": "Close",
       "save": "Save",
       "restore": "Restore",
       "edit": "Edit",

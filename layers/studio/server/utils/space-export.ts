@@ -30,12 +30,10 @@ const PIECE_BYTES = 64 * 1024
 const MAX_ARCHIVES = 2
 const sending = new Set<number>()
 
-/** Takes the place of an archive for an account, one at a time: the call that gives it back, or why there is none. */
-export function takeArchivePlace(account: number): (() => void) | 'account-busy' | 'instance-busy' {
-  if (sending.has(account))
-    return 'account-busy'
-  if (sending.size >= MAX_ARCHIVES)
-    return 'instance-busy'
+/** Takes the place of an archive for an account, one at a time: the call that gives it back, undefined when there is none. */
+export function takeArchivePlace(account: number): (() => void) | undefined {
+  if (sending.has(account) || sending.size >= MAX_ARCHIVES)
+    return undefined
   sending.add(account)
   return () => sending.delete(account)
 }

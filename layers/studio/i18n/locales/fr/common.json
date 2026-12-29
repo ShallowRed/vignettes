@@ -3,6 +3,7 @@
     "tooManyAttempts": "Trop de tentatives. Réessayez dans quelques minutes.",
     "actions": {
       "cancel": "Annuler",
+      "close": "Fermer",
       "save": "Enregistrer",
       "restore": "Restaurer",
       "edit": "Modifier",

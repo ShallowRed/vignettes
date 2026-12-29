@@ -14,9 +14,11 @@ import { useAccountStore } from '../../utils/users'
 export default defineEventHandler(async (event) => {
   assertMethod(event, 'POST')
   const actor = await getActor(event)
-  if (actor.id) {
-    await useAccountStore().endSessions(actor.id)
-    securityLog(event, 'logout', { account: actor.id }, actor.login)
+  // An account that its person closed signs out as an open one does.
+  const { id, login } = actor.closing ?? actor
+  if (id) {
+    await useAccountStore().endSessions(id)
+    securityLog(event, 'logout', { account: id }, login)
   }
   await clearUserSession(event)
   clearRecettePass(event)

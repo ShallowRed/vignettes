@@ -12,11 +12,11 @@ import { uiThemeMenuItems } from '../utils/ui-themes'
 // the privacy page, then the account pages. One menu
 // holds them, opened by the account once signed in and by a menu button for a
 // visitor, who signs in beside it.
-const { loggedIn, role, user, privileged, owner } = useAppSession()
+const { session, loggedIn, role, user, privileged, owner, spaces } = useAppSession()
 const { t, locale, locales, setLocale } = useI18n()
 const colorMode = useColorMode()
 const links = useInstanceLinks()
-const { spaceLink, signInAddress } = useSpaceAddress()
+const { spaceLink, accountLink, signInAddress } = useSpaceAddress()
 const route = useRoute()
 const uiTheme = useUiTheme()
 
@@ -62,6 +62,8 @@ const preferences = computed<DropdownMenuItem[]>(() => [
 // The links open in a new tab; their arrow takes the place of a submenu's chevron.
 const linkItems = computed<DropdownMenuItem[]>(() => links.value.map(link => ({ label: link.label, icon: link.icon, to: link.url, target: '_blank', slot: 'external' as const })))
 
+// Where accounts create no space, the page of the account serves to reopen a closed one.
+const hasAccountPage = computed(() => session.value?.opensSpaces || spaces.value.some(space => space.closingUntil !== null))
 const items = computed<DropdownMenuItem[][]>(() => [
   ...(loggedIn.value
     ? [[{ type: 'label' as const, label: user.value?.login || user.value?.name || t('common.header.account'), description: role.value === 'anonymous' ? undefined : t(ROLE_CONFIG[role.value].labelKey), avatar: user.value?.avatar ? { src: user.value.avatar } : undefined }]]
@@ -72,6 +74,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
   ...(loggedIn.value
     ? [
         [
+          ...(hasAccountPage.value ? [{ label: t('account.page.title'), icon: 'i-lucide-circle-user-round', ...accountLink() }] : []),
           { label: t('common.header.tokens'), icon: 'i-lucide-key-round', to: '/tokens' },
           ...(owner.value ? [{ label: t('common.header.accounts'), icon: 'i-lucide-users', ...spaceLink('/users') }] : []),
           ...(privileged.value ? [{ label: t('common.header.trash'), icon: 'i-lucide-trash-2', ...spaceLink('/trash') }] : []),

@@ -7,7 +7,7 @@ import { recordDeckMedia } from './media-index.ts'
 import { reserveDecks } from './quota.ts'
 import { deckAliases, decks, deckVersions, projects } from './schema.ts'
 
-/** PostgreSQL adapter for the rows the archive of a space and the content scripts read. */
+/** PostgreSQL adapter for the rows the archive of a space lists and the content scripts exchange. */
 export function createContentArchive(db: PostgresDb): ContentArchive {
   return {
     async decks() {

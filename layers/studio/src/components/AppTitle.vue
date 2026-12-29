@@ -7,20 +7,24 @@ import { useAppSession } from '../composables/useAppSession'
 // the `lg` width the breadcrumb shows its last two items, the home page apart:
 // the brand mark leads there. With the space addresses, the name of the space
 // takes the place of the name of the studio and of the home page in the path.
+// A closed account has one page, the one that reopens it.
 defineProps<{ items?: BreadcrumbItem[] }>()
 
 const { t } = useI18n()
 const { instanceName } = useRuntimeConfig().public
-const { space } = useAppSession()
-const { spaceLink } = useSpaceAddress()
+const { space, session } = useAppSession()
+const { spaceLink, accountLink } = useSpaceAddress()
+const home = computed(() => session.value?.closingUntil
+  ? { label: t('account.page.title'), link: accountLink() }
+  : { label: t('common.header.backHome'), link: spaceLink('/') })
 </script>
 
 <template>
   <div class="flex items-center gap-2.5 min-w-0">
-    <UTooltip :text="t('common.header.backHome')">
+    <UTooltip :text="home.label">
       <NuxtLink
-        v-bind="spaceLink('/')"
-        :aria-label="t('common.header.backHome')"
+        v-bind="home.link"
+        :aria-label="home.label"
         class="grid place-items-center size-8 shrink-0 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors outline-primary/25 focus-visible:outline-3"
       >
         <VignettesMark class="w-5" />

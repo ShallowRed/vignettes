@@ -1,3 +1,4 @@
+export * from './account'
 export * from './catalog'
 export * from './history'
 export * from './keys'

@@ -74,6 +74,86 @@
       "description": "Une fois l'espace ouvert, les personnes qui le gèrent verront votre nom et votre photo. | Une fois l'espace ouvert, les personnes qui le gèrent verront votre nom et votre photo. | Une fois un espace ouvert, les personnes qui le gèrent verront votre nom et votre photo.",
       "open": "Ouvrir",
       "openNamed": "Ouvrir {space}"
+    },
+    "page": {
+      "title": "Votre compte",
+      "github": "{login} sur GitHub",
+      "google": "Compte Google",
+      "actionsOf": "Actions sur {space}",
+      "closed": "Supprimé",
+      "reopenBefore": "Supprimé, à restaurer avant le {date}",
+      "later": "Le téléchargement n'a pas pu commencer. Réessayez dans quelques minutes."
+    },
+    "space": {
+      "leave": "Quitter…",
+      "close": "Supprimer…",
+      "reopen": "Restaurer",
+      "reopenNamed": "Restaurer {space}",
+      "reopenSpace": "Restaurer l'espace",
+      "download": "Télécharger les présentations",
+      "reopened": "Espace restauré",
+      "reopenFailed": "L'espace n'a pas pu être restauré"
+    },
+    "leave": {
+      "title": "Quitter l'espace\u00a0?",
+      "notice": "Vous n'aurez plus accès à ses présentations.",
+      "description": "Celles que vous avez écrites resteront dans l'espace. Pour revenir, il vous faudra une nouvelle invitation.",
+      "submit": "Quitter l'espace",
+      "done": "Vous avez quitté l'espace",
+      "failed": "Vous n'avez pas pu quitter l'espace"
+    },
+    "soleOwner": {
+      "title": "Vous êtes le seul propriétaire",
+      "leave": "Pour quitter l'espace, donnez d'abord le rôle de propriétaire à un autre membre.",
+      "unused": "Si l'espace ne sert plus, vous pouvez le supprimer.",
+      "close": "Avant de supprimer le compte, donnez le rôle de propriétaire à un autre membre de l'espace, ou supprimez l'espace. | Avant de supprimer le compte, donnez le rôle de propriétaire à un autre membre de l'espace, ou supprimez l'espace. | Avant de supprimer le compte, donnez le rôle de propriétaire à un autre membre de chaque espace, ou supprimez ces espaces.",
+      "closeFirst": "Avant de supprimer le compte, donnez le rôle de propriétaire à un autre membre de l'espace. | Avant de supprimer le compte, donnez le rôle de propriétaire à un autre membre de l'espace. | Avant de supprimer le compte, donnez le rôle de propriétaire à un autre membre de chaque espace.",
+      "members": "Voir les membres",
+      "membersOf": "Voir les membres de {space}"
+    },
+    "closeSpace": {
+      "title": "Supprimer l'espace\u00a0?",
+      "personal": "{space}, espace personnel",
+      "submit": "Supprimer l'espace",
+      "done": "Espace supprimé",
+      "failed": "L'espace n'a pas pu être supprimé",
+      "notice": {
+        "team": "L'espace sera fermé tout de suite, pour vous et pour ses membres.",
+        "personal": "L'espace et ses partages seront fermés tout de suite."
+      },
+      "description": {
+        "team": "Jusqu'au {date}, un propriétaire pourra le restaurer ou télécharger ses présentations. Ensuite, elles seront effacées pour de bon.",
+        "personal": "Jusqu'au {date}, vous pourrez le restaurer ou télécharger ses présentations. Ensuite, elles seront effacées pour de bon."
+      }
+    },
+    "close": {
+      "section": "Suppression du compte",
+      "intro": "Vous aurez {days} jours pour changer d'avis.",
+      "introPersonal": "Votre espace personnel sera supprimé avec votre compte. Vous aurez {days} jours pour changer d'avis.",
+      "open": "Supprimer le compte…",
+      "title": "Supprimer le compte\u00a0?",
+      "submit": "Supprimer le compte",
+      "failed": "Le compte n'a pas pu être supprimé",
+      "notice": "Votre compte sera fermé tout de suite.",
+      "noticePersonal": "Votre compte et votre espace personnel seront fermés tout de suite.",
+      "description": "Pour le restaurer, reconnectez-vous avant le {date}. Ensuite, il sera effacé pour de bon.",
+      "descriptionPersonal": "Pour les restaurer, reconnectez-vous avant le {date}. Ensuite, ils seront effacés pour de bon, avec vos présentations.",
+      "descriptionApart": "Pour restaurer le compte, puis votre espace personnel déjà supprimé, reconnectez-vous avant le {date}. Ensuite, ils seront effacés pour de bon, avec vos présentations.",
+      "teams": "Vos présentations de l'espace {spaces} y resteront, sans votre nom. | Vos présentations de l'espace {spaces} y resteront, sans votre nom. | Vos présentations des espaces {spaces} y resteront, sans votre nom.",
+      "suspended": {
+        "title": "Espace suspendu",
+        "description": "Le compte ne peut pas être supprimé tant que cet espace est suspendu. | Le compte ne peut pas être supprimé tant que cet espace est suspendu. | Le compte ne peut pas être supprimé tant que ces espaces sont suspendus.",
+        "contact": "Pour demander la suppression du compte, écrivez à {contact}."
+      }
+    },
+    "closed": {
+      "title": "Compte supprimé",
+      "description": "Vous pouvez restaurer votre compte jusqu'au {date}. Ensuite, il sera effacé pour de bon.",
+      "descriptionPersonal": "Vous pouvez restaurer votre compte et votre espace personnel jusqu'au {date}. Ensuite, ils seront effacés pour de bon.",
+      "descriptionApart": "Vous pouvez restaurer votre compte jusqu'au {date}, puis votre espace personnel, déjà supprimé. Ensuite, ils seront effacés pour de bon.",
+      "reopen": "Restaurer le compte",
+      "reopened": "Compte restauré",
+      "reopenFailed": "Le compte n'a pas pu être restauré"
     }
   }
 }

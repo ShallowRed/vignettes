@@ -62,6 +62,15 @@ export const GUESTS = [
   { id: 920_000_008, login: 'second-guest' },
 ] as const
 
+/** The accounts the seed creates in no space, with a verified address, for the test of `spaces.e2e.ts` that closes a space and an account: one for each attempt. */
+export const LEAVERS = [
+  { id: 920_000_009, login: 'first-leaver' },
+  { id: 920_000_010, login: 'second-leaver' },
+] as const
+
+/** The account the seed creates in no space, for the same test: it joins the team of the person, then leaves it. */
+export const TEAMMATE = { id: 920_000_011, login: 'teammate' }
+
 /** The file the seed writes the secrets in, beside the database. */
 export const tokensFile = (database: string) => `${database}.cli-tokens.json`
 

@@ -72,10 +72,11 @@ export interface AccountProfile {
   avatarUrl: string | null
   /** The address its provider verified. */
   email: string | null
-  /** When the person closed it. */
-  closing: Date | null
-  /** Its spaces, by id, and whether it is the only open owner of each. */
-  spaces: (AccountSpace & { soleOwner: boolean })[]
+  /**
+   * Its spaces, by id: whether it is the only open owner of each, and whether
+   * a person closed the space itself, which stays closed when the account reopens.
+   */
+  spaces: (AccountSpace & { soleOwner: boolean, closedItself: boolean })[]
 }
 
 /**

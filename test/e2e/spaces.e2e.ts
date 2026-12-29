@@ -10,7 +10,7 @@ import { readDeckArchive } from '@vignettes/archive'
 import { isArchiveProblem } from '@vignettes/core/deck'
 import { routeOwner } from '../../layers/studio/shared/origins/routes.ts'
 import { deckOriginOf, splitSpacePath } from '../../layers/studio/shared/origins/space-address.ts'
-import { CLI_ACCOUNTS, CREATORS, GUESTS, SUSPENSIONS } from './fixtures/cli-cases.ts'
+import { CLI_ACCOUNTS, CREATORS, GUESTS, LEAVERS, SUSPENSIONS, TEAMMATE } from './fixtures/cli-cases.ts'
 import { dragFile } from './fixtures/file-drag.ts'
 import { gotoHydrated, waitForHydration } from './fixtures/hydration.ts'
 import { PIXEL } from './fixtures/pixel.ts'
@@ -41,7 +41,9 @@ test.beforeEach(({ context }) => {
   context.on('request', (request) => {
     const { host, pathname } = new URL(request.url())
     const home = homeOpened && pathname === '/' && request.isNavigationRequest()
-    const outside = (host === SERVERS.spaces.host && !home && !opened.includes(splitSpacePath(pathname).space ?? '')) || host === SERVERS.spaces.decksHost
+    // The page of an account, which is in no space, reads its session again after a change.
+    const account = pathname === '/api/auth/session' && new URL(request.frame().url()).pathname === '/account'
+    const outside = (host === SERVERS.spaces.host && !home && !account && !opened.includes(splitSpacePath(pathname).space ?? '')) || host === SERVERS.spaces.decksHost
     if (outside && routeOwner(pathname) === 'space' && !BUILD_FILES.has(pathname))
       unnamed.push(`${request.method()} ${request.url()}`)
   })
@@ -567,6 +569,94 @@ test('a space at its limits says so in the creation window and in the editor, wh
   await page.keyboard.press('End')
   await page.keyboard.type(` ${mark}`)
   await expect.poll(async () => (await (await page.request.get(`${space}/api/presentations/${slug}?draft`)).json()).content).toContain(mark)
+})
+
+test('a person closes a team and their account from its page, and finds both again', async ({ page, browser }, { retry }) => {
+  homeOpened = true
+  const leaver = LEAVERS[retry]!
+  const suffix = randomBytes(3).toString('hex')
+  const [personal, team] = [`lou-${suffix}`, `usagers-${suffix}`]
+  const title = `Usagers ${suffix}`
+  opened.push(personal, team)
+  await signInAs(page, leaver, SPACES.studio)
+  const write = { headers: { origin: SPACES.studio } }
+  for (const [kind, slug, name] of [['personal', personal, 'Lou Garnier'], ['team', team, title]])
+    expect((await page.request.post(`${SPACES.studio}/api/spaces`, { ...write, data: { kind, slug, title: name } })).ok()).toBe(true)
+  const raw = '---\ntitle: Bilan\n---\n\n# Bilan\n'
+  expect((await page.request.post(`${SPACES.studio}/${personal}/api/presentations`, { ...write, data: { slug: 'bilan', raw } })).ok()).toBe(true)
+
+  const main = page.getByRole('main')
+  const dialog = page.getByRole('dialog')
+  const row = (name: string) => main.getByRole('listitem').filter({ hasText: name })
+  await gotoHydrated(page, `${SPACES.studio}/${team}/`)
+  await page.getByRole('button', { name: leaver.login }).click()
+  await page.getByRole('menuitem', { name: 'Your account' }).click()
+  await expect(page).toHaveURL(`${SPACES.studio}/account`)
+  await waitForHydration(page)
+
+  // The spaces of a member who leaves the team go without it.
+  expect((await page.request.post(`${SPACES.studio}/${team}/api/admin/users/invite`, { ...write, data: { provider: 'github', handle: TEAMMATE.login, role: 'editor' } })).ok()).toBe(true)
+  const other = await browser.newContext()
+  const mate = await other.newPage()
+  await signInAs(mate, TEAMMATE, SPACES.studio)
+  await gotoHydrated(mate, `${SPACES.studio}/${team}/`)
+  await gotoHydrated(mate, `${SPACES.studio}/account`)
+  const joined = mate.getByRole('main').getByRole('listitem').filter({ hasText: title })
+  await expect(joined).toContainText('Editor')
+  await joined.getByRole('button').click()
+  await mate.getByRole('menuitem', { name: 'Leave…' }).click()
+  await mate.getByRole('dialog').getByRole('button', { name: 'Leave the space' }).click()
+  await expect(joined).toHaveCount(0)
+  await other.close()
+
+  // The team keeps its only owner, by a departure and by the end of the account.
+  await row(title).getByRole('button').click()
+  await page.getByRole('menuitem', { name: 'Leave…' }).click()
+  await expect(dialog.getByRole('heading', { name: 'You are the only owner' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await main.getByRole('button', { name: 'Delete the account…' }).click()
+  await expect(dialog.getByRole('listitem')).toContainText(title)
+  await dialog.getByText('Close', { exact: true }).last().click()
+  await expect(dialog).toHaveCount(0)
+
+  // The header leaves the closed team for the other space.
+  const closeTeam = async () => {
+    await row(title).getByRole('button').click()
+    await page.getByRole('menuitem', { name: 'Delete…' }).click()
+    await dialog.getByRole('button', { name: 'Delete the space' }).click()
+    await expect(row(title)).toContainText('Deleted, can be restored before')
+  }
+  await closeTeam()
+  await expect(page.getByRole('banner')).toContainText('Lou Garnier')
+  await row(title).getByRole('button', { name: `Restore ${title}` }).click()
+  await expect(row(title)).toContainText('Owner')
+  await closeTeam()
+
+  await page.goto(`${SPACES.studio}/${team}/`)
+  await expect(main.getByRole('heading', { name: 'Space deleted' })).toBeVisible()
+  await waitForHydration(page)
+  await main.getByRole('button', { name: 'Restore the space' }).click()
+  await expect(main.getByRole('heading', { name: 'Space deleted' })).toHaveCount(0)
+  await gotoHydrated(page, `${SPACES.studio}/account`)
+  await closeTeam()
+  await main.getByRole('button', { name: 'Delete the account…' }).click()
+  await dialog.getByRole('button', { name: 'Delete the account' }).click()
+  await expect(main.getByText('Account deleted')).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Your account' })).toHaveAttribute('href', '/account')
+  await page.goto(`${SPACES.studio}/${personal}/`)
+  await expect(page).toHaveURL(`${SPACES.studio}/account`)
+  await waitForHydration(page)
+  const download = page.waitForEvent('download')
+  await main.getByRole('link', { name: 'Download the presentations' }).click()
+  const archive = await download
+  expect(archive.suggestedFilename()).toBe(`${personal}.zip`)
+  expect((await readFile(await archive.path())).includes('bilan.md')).toBe(true)
+
+  await main.getByRole('button', { name: 'Restore the account' }).click()
+  await expect(row('Lou Garnier')).toContainText('Personal space')
+  await expect(dialog).toHaveCount(0)
+  await page.goto(`${SPACES.studio}/${personal}/slides/bilan?draft`)
+  await expect(page.locator('.reveal h1')).toHaveText('Bilan')
 })
 
 test('a suspended space is unknown to a visitor, and gives its owner the reason and the way to an open space', async ({ page }) => {

@@ -215,11 +215,12 @@ export function createAccountStore(db: PostgresDb): AccountStore {
     },
 
     async profile(id) {
-      const [row] = await db.select({ provider: users.provider, login: users.login, name: users.name, avatarUrl: users.avatarUrl, email: users.email, closing: users.closingAt }).from(users).where(eq(users.id, id))
+      const [row] = await db.select({ provider: users.provider, login: users.login, name: users.name, avatarUrl: users.avatarUrl, email: users.email }).from(users).where(eq(users.id, id))
       if (!row)
         return null
       const joined = await spacesOf(id)
       const owned = joined.filter(space => space.role === 'owner' && !space.invited)
+      const closed = new Set((await db.select({ id: spaces.id }).from(spaces).where(and(inArray(spaces.id, joined.map(space => space.id)), isNotNull(spaces.closingAt)))).map(space => space.id))
       const alone = new Set<number>()
       await db.transaction(async (tx) => {
         for (const space of owned) {
@@ -228,7 +229,7 @@ export function createAccountStore(db: PostgresDb): AccountStore {
             alone.add(space.id)
         }
       })
-      return { ...row, spaces: joined.map(space => ({ ...space, soleOwner: alone.has(space.id) })) }
+      return { ...row, spaces: joined.map(space => ({ ...space, soleOwner: alone.has(space.id), closedItself: closed.has(space.id) })) }
     },
 
     async close(id) {

@@ -74,6 +74,86 @@
       "description": "Once a space is open, the people who manage it will see your name and your photo. | Once the space is open, the people who manage it will see your name and your photo. | Once a space is open, the people who manage it will see your name and your photo.",
       "open": "Open",
       "openNamed": "Open {space}"
+    },
+    "page": {
+      "title": "Your account",
+      "github": "{login} on GitHub",
+      "google": "Google account",
+      "actionsOf": "Actions on {space}",
+      "closed": "Deleted",
+      "reopenBefore": "Deleted, can be restored before {date}",
+      "later": "The download could not start. Try again in a few minutes."
+    },
+    "space": {
+      "leave": "Leave…",
+      "close": "Delete…",
+      "reopen": "Restore",
+      "reopenNamed": "Restore {space}",
+      "reopenSpace": "Restore the space",
+      "download": "Download the presentations",
+      "reopened": "Space restored",
+      "reopenFailed": "The space could not be restored"
+    },
+    "leave": {
+      "title": "Leave the space?",
+      "notice": "You will lose access to its presentations.",
+      "description": "The ones you wrote will stay in the space. To come back, you will need a new invitation.",
+      "submit": "Leave the space",
+      "done": "You left the space",
+      "failed": "You could not leave the space"
+    },
+    "soleOwner": {
+      "title": "You are the only owner",
+      "leave": "To leave the space, first give the owner role to another member.",
+      "unused": "If the space is no longer used, you can delete it.",
+      "close": "Before you delete the account, give the owner role to another member of the space, or delete the space. | Before you delete the account, give the owner role to another member of the space, or delete the space. | Before you delete the account, give the owner role to another member of each space, or delete these spaces.",
+      "closeFirst": "Before you delete the account, give the owner role to another member of the space. | Before you delete the account, give the owner role to another member of the space. | Before you delete the account, give the owner role to another member of each space.",
+      "members": "View the members",
+      "membersOf": "View the members of {space}"
+    },
+    "closeSpace": {
+      "title": "Delete the space?",
+      "personal": "{space}, personal space",
+      "submit": "Delete the space",
+      "done": "Space deleted",
+      "failed": "The space could not be deleted",
+      "notice": {
+        "team": "The space will close at once, for you and for its members.",
+        "personal": "The space and its shares will close at once."
+      },
+      "description": {
+        "team": "Until {date}, an owner will be able to restore it or download its presentations. After that, they will be erased for good.",
+        "personal": "Until {date}, you will be able to restore it or download its presentations. After that, they will be erased for good."
+      }
+    },
+    "close": {
+      "section": "Account deletion",
+      "intro": "You will have {days} days to change your mind.",
+      "introPersonal": "Your personal space will be deleted with your account. You will have {days} days to change your mind.",
+      "open": "Delete the account…",
+      "title": "Delete the account?",
+      "submit": "Delete the account",
+      "failed": "The account could not be deleted",
+      "notice": "Your account will close at once.",
+      "noticePersonal": "Your account and your personal space will close at once.",
+      "description": "To restore it, sign in again before {date}. After that, it will be erased for good.",
+      "descriptionPersonal": "To restore them, sign in again before {date}. After that, they will be erased for good, with your presentations.",
+      "descriptionApart": "To restore the account, then your personal space already deleted, sign in again before {date}. After that, they will be erased for good, with your presentations.",
+      "teams": "Your presentations in the space {spaces} will stay there, without your name. | Your presentations in the space {spaces} will stay there, without your name. | Your presentations in the spaces {spaces} will stay there, without your name.",
+      "suspended": {
+        "title": "Space suspended",
+        "description": "The account cannot be deleted while this space is suspended. | The account cannot be deleted while this space is suspended. | The account cannot be deleted while these spaces are suspended.",
+        "contact": "To ask for the deletion of the account, write to {contact}."
+      }
+    },
+    "closed": {
+      "title": "Account deleted",
+      "description": "You can restore your account until {date}. After that, it will be erased for good.",
+      "descriptionPersonal": "You can restore your account and your personal space until {date}. After that, they will be erased for good.",
+      "descriptionApart": "You can restore your account until {date}, then your personal space, already deleted. After that, they will be erased for good.",
+      "reopen": "Restore the account",
+      "reopened": "Account restored",
+      "reopenFailed": "The account could not be restored"
     }
   }
 }

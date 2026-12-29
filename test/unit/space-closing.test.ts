@@ -27,6 +27,7 @@ const { default: origins } = await import('../../layers/studio/server/middleware
 const { getActor, getAppSession } = await import('../../layers/studio/server/utils/actor')
 const { mintToken } = await import('../../layers/studio/server/utils/personal-token')
 const { resetRateLimits } = await import('../../layers/studio/server/utils/rate-limit')
+const { default: logout } = await import('../../layers/studio/server/routes/auth/logout')
 const { default: readToken } = await import('../../layers/studio/server/api/tokens/current.get')
 const handlers = {
   '/api/account': (await import('../../layers/studio/server/api/account/index.get')).default,
@@ -93,7 +94,8 @@ async function ask(visitor: Visitor, action: string, id?: number | string): Prom
 }
 
 /** Opens a page or a route of a space, up to the end of the first middleware. */
-async function visit(visitor: Visitor, path = '/', { named = 'equipe', side = 'studio' } = {}): Promise<any> {
+async function visit(visitor: Visitor, path = '/', { side = 'studio', ...address }: { named?: string, side?: string } = {}): Promise<any> {
+  const named = 'named' in address ? address.named : 'equipe'
   event = visitor({ method: 'GET', path, headers: { host: side === 'studio' ? 'app.example' : `${named}.decks.example` }, context: side === 'studio' ? { spaceSlug: named } : {} })
   return await space(event).then(() => 'answered', ({ statusCode, data }: any) => ({ statusCode, data }))
 }
@@ -116,6 +118,13 @@ describe('a closed space', () => {
     await expect(ask(eve, 'reopen', team)).resolves.toEqual({ reopened: true })
     await expect(visit(edi)).resolves.toBe('answered')
     await expect(db.inSpace(team).members.roleOf(EDI)).resolves.toBe('editor')
+  })
+
+  it('offers its reopening only to an owner who has opened it', async () => {
+    await db.inSpace(team).members.invite({ userId: NOB, role: 'owner', invitedAs: 'nob', grantedBy: 'eve' })
+    await ask(eve, 'close', team)
+    await expect(visit(nob)).resolves.toEqual({ statusCode: 403, data: { reason: 'space-closing', until: after(30).toISOString() } })
+    await expect(ask(nob, 'reopen', team)).resolves.toEqual([404, undefined])
   })
 
   it('keeps its first date when it is closed again, and reopens after that date while it is there', async () => {
@@ -214,16 +223,38 @@ describe('a closed account', () => {
     await expect(closing(team)).resolves.toBeNull()
     await expect(visit(eve)).resolves.toBe('answered')
     await expect(getActor(event)).resolves.toEqual({ role: 'anonymous', closing: { id: EVE, login: 'eve', since: START } })
-    await expect(getAppSession(event)).resolves.toMatchObject({ user: null, loggedIn: false, role: 'anonymous', spaces: [], closing: true })
-    await expect(visit(eve, '/', { named: 'eve' })).resolves.toMatchObject({ statusCode: 404 })
-    await expect(ask(eve, '/api/account')).resolves.toMatchObject({ login: 'eve', closingUntil: after(30).toISOString(), spaces: [{ slug: 'eve', closingUntil: after(30).toISOString() }, { slug: 'equipe', closingUntil: null }] })
+    await expect(getAppSession(event)).resolves.toMatchObject({ user: null, loggedIn: false, role: 'anonymous', spaces: [], closingUntil: after(30).toISOString() })
+    await expect(visit(eve, '/api/presentations', { named: 'eve' })).resolves.toMatchObject({ statusCode: 404 })
+    await expect(ask(eve, '/api/account')).resolves.toMatchObject({ login: 'eve', spaces: [{ slug: 'eve', closingUntil: after(30).toISOString(), closedItself: false }, { slug: 'equipe', closingUntil: null }] })
     for (const action of ['close', 'reopen', 'leave'])
       await expect(ask(eve, action, personal)).resolves.toEqual([401, undefined])
     await expect(ask(eve, '/api/account/close')).resolves.toEqual([401, undefined])
 
     await expect(ask(eve, '/api/account/reopen')).resolves.toEqual({ reopened: true })
-    await expect(ask(eve, '/api/account')).resolves.toMatchObject({ closingUntil: null, spaces: [{ closingUntil: null }, { closingUntil: null }] })
+    await expect(ask(eve, '/api/account')).resolves.toMatchObject({ spaces: [{ closingUntil: null }, { closingUntil: null }] })
     await expect(visit(eve, '/', { named: 'eve' })).resolves.toBe('answered')
+  })
+
+  it('leads each page of the studio to its own, which is the one that reopens it', async () => {
+    const other = (await spaces().open({ slug: 'club', name: 'Club', kind: 'team', account: NOB })).id
+    await spaces().setSuspension(other, 'Hameçonnage')
+    await accounts().close(EVE)
+    for (const [path, named] of [['/', 'eve'], ['/', 'equipe'], ['/', 'club'], ['/account', 'equipe'], ['/', undefined], ['/login', undefined], ['/tokens', undefined], ['/spaces/new', undefined], ['/edit/talk', undefined]] as const) {
+      await visit(eve, path, { named })
+      expect(event.redirectedTo, `${named} ${path}`).toBe('/account')
+    }
+    for (const [visitor, path, options] of [[eve, '/account', {}], [eve, '/confidentialite', {}], [eve, '/slides/talk', {}], [eve, '/', { side: 'decks' }], [zoe, '/login', {}], [anon, '/login', {}]] as const) {
+      await visit(visitor, path, { named: undefined, ...options })
+      expect(event.redirectedTo, path).toBeUndefined()
+    }
+  })
+
+  it('ends its sessions when it signs out', async () => {
+    await accounts().close(EVE)
+    await visit(eve)
+    await logout(Object.assign(event, { method: 'POST' }))
+    await visit(eve)
+    await expect(getActor(event)).resolves.toEqual({ role: 'anonymous' })
   })
 
   it('is refused while a team would lose its only open owner, and named by it', async () => {
@@ -266,6 +297,7 @@ describe('a closed account', () => {
     await ask(eve, 'close', personal)
     vi.setSystemTime(after(10))
     await ask(eve, '/api/account/close')
+    await expect(ask(eve, '/api/account')).resolves.toMatchObject({ spaces: [{ slug: 'eve', closedItself: true }, { slug: 'equipe', closedItself: false }] })
     await expect(closing(personal)).resolves.toEqual(after(10))
     await ask(eve, '/api/account/reopen')
     await expect(closing(personal)).resolves.toEqual(after(10))
@@ -336,10 +368,9 @@ describe('the page of an account', () => {
       name: null,
       avatarUrl: null,
       email: 'eve@example.org',
-      closingUntil: null,
       spaces: [
-        { id: personal, slug: 'eve', name: 'Eve', kind: 'personal', role: 'owner', suspended: false, closingUntil: null, invited: false, soleOwner: true },
-        { id: team, slug: 'equipe', name: 'Équipe', kind: 'team', role: 'owner', suspended: false, closingUntil: null, invited: false, soleOwner: true },
+        { id: personal, slug: 'eve', name: 'Eve', kind: 'personal', role: 'owner', suspended: false, closingUntil: null, invited: false, soleOwner: true, closedItself: false },
+        { id: team, slug: 'equipe', name: 'Équipe', kind: 'team', role: 'owner', suspended: false, closingUntil: null, invited: false, soleOwner: true, closedItself: false },
       ],
     })
     await db.inSpace(team).members.setRole(ZOE, 'owner')
@@ -359,7 +390,7 @@ describe('the settings of the instance', () => {
     await expect(ask(eve, '/api/account/close')).resolves.toEqual([404, undefined])
     await expect(ask(eve, 'reopen', team)).resolves.toEqual({ reopened: true })
     await accounts().close(EVE)
-    await expect(ask(eve, '/api/account')).resolves.toMatchObject({ closingUntil: after(30).toISOString() })
+    await expect(ask(eve, '/api/account')).resolves.toMatchObject({ login: 'eve' })
     await expect(ask(eve, '/api/account/reopen')).resolves.toEqual({ reopened: true })
   })
 
