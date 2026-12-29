@@ -12,9 +12,13 @@ import { spacePublishes } from '../../../utils/space'
 
 /**
  * PATCH /api/admin/decks/:slug: edit the catalog and access metadata of a
- * `managed` deck. A personal token changes the fields of `TOKEN_META_FIELDS`
- * alone. `?dry-run` runs every check and answers the row the deck would have,
+ * `managed` deck. A personal token changes and reads the fields of
+ * `TOKEN_META_FIELDS` alone. `?dry-run` answers the row the deck would have,
  * without writing.
+ *
+ * @throws {409} `frozen`: the alias of a frozen or archived deck cannot change
+ * @throws {409} `name-taken`: another deck answers to the alias, or to the bundle name of this one
+ * @throws {409} `space-private`: the space does not publish
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertPrivileged(event)

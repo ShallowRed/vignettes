@@ -22,7 +22,17 @@ const BodySchema = z.object({
   folder: z.string().min(1).optional(),
 })
 
-/** POST /api/content/push, for `content:push`: publish stubs of the content directory, or plan it. */
+/**
+ * POST /api/content/push, for `content:push`: publish decks of the content
+ * directory, or plan it without `apply`. A refusal writes none of them.
+ *
+ * A deck the instance knows keeps its folder and its access, or becomes private
+ * in a space that does not publish.
+ *
+ * @throws {400} `data.problems`: a deck holds an error of `checkDeck` or is too heavy to read
+ * @throws {409} `name-taken`: an alias or a created slug belongs to another deck
+ * @throws {409} `data.conflict`: a published version changed while the server read the decks
+ */
 export default defineEventHandler(async (event) => {
   const actor = await assertContentScript(event)
   const parsed = BodySchema.safeParse(await readBody(event))

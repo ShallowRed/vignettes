@@ -6,11 +6,9 @@ import { useContentArchive } from '../../utils/sources'
 import { spacePublishes } from '../../utils/space'
 
 /**
- * GET /api/content/decks?slugs=a,b, for `content:pull`: the catalog axes, with
- * the status the space serves (`servedAccess`), and the
- * published markdown of these live decks, null for a slug the instance does not
- * serve. The access password column stays on the instance; a hash written in
- * the frontmatter travels with the markdown.
+ * GET /api/content/decks?slugs=a,b, for `content:pull`: the catalog fields and
+ * the published Markdown of these decks, null for a slug the instance does not
+ * serve. The password column stays on the instance.
  */
 export default defineEventHandler(async (event) => {
   await assertContentScript(event)

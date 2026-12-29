@@ -4,8 +4,10 @@ import { assertCanComment } from '../../../../../utils/access'
 import { assertCommentWriteRateLimit, requireCommentDeckSlug, requirePositiveIntParam, toCommentMessageDto, useCommentStore } from '../../../../../utils/comments'
 
 /**
- * Append a reply to an existing comment thread.
- * POST /api/presentations/:slug/comments/:id/replies
+ * POST /api/presentations/:slug/comments/:id/replies: reply to a comment
+ * thread.
+ *
+ * @throws {409} `limit-reached`: the thread is at its limit of messages
  */
 export default defineEventHandler(async (event): Promise<CommentMessageDto> => {
   const slug = requireCommentDeckSlug(event)

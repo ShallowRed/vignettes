@@ -1,16 +1,16 @@
 import { isFolderPath, ProjectPatchSchema, renamedSubfolderPath } from '#shared/projects'
 import { parentOf } from '@vignettes/core/deck'
-/**
- * PATCH /api/admin/projects/:slug: rename, recolor, reorder, or change the path
- * of a folder. Privileged only. `slug` is the new folder path, under the same
- * parent. A path change cascades to the folder's subfolders, decks and grants
- * (simple cascade: old `/projects/<path>` links stop resolving).
- */
 import { isReservedProjectSlug } from '../../../db/slugs'
 import { assertPrivileged } from '../../../utils/access'
 
 import { useProjectStore } from '../../../utils/sources'
 
+/**
+ * PATCH /api/admin/projects/:slug: rename, recolor or reorder a folder, or
+ * change its path under the same parent, for owners and editors. The
+ * subfolders, the decks and the grants follow it, and the links to the old path
+ * stop resolving.
+ */
 export default defineEventHandler(async (event) => {
   await assertPrivileged(event)
 

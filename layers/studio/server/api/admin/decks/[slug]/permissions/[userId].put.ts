@@ -6,14 +6,12 @@ import { usePermissionStore } from '../../../../../utils/sources'
 import { isMember } from '../../../../../utils/users'
 
 /**
- * PUT /api/admin/decks/:slug/permissions/:userId: grant editor/viewer on a deck.
- * The owner grants any member of the space by its id. Another sharer changes the
- * grants the deck already lists: an id is how the owner's account picker names an
- * account, and accepting any id would let a sharer read every login through the
- * grant list.
- * A sharer adds an account by its handle, through `POST .../permissions`, never
- * writes their own grant, and extends no grant past their own access
- * (`mayGrantUntil`).
+ * PUT /api/admin/decks/:slug/permissions/:userId: change a grant on a deck. An
+ * owner names any member of the space. Another sharer names an account the deck
+ * already lists, since any id would let them read every login, and cannot
+ * change their own grant.
+ *
+ * @throws {403} `data.until`: the grant would outlast the access of the sharer
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')

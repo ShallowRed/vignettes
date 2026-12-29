@@ -7,6 +7,8 @@ import type { Lifecycle } from '../access/status'
  * code of `LIFECYCLE_REFUSALS`, or null when the change may happen.
  */
 
+type NameTaken = Extract<LifecycleRefusal, 'name-taken'>
+
 /** What the freeze reads of a bundle, `readBundleState` of `server/utils/frozen-bundle.ts`. */
 export interface BundleState {
   /** Whether the page of the deck, `slides/<slug>--standalone/index.html`, exists. */
@@ -34,7 +36,7 @@ export interface LifecycleDeck {
  * bundle (`frozenBundle ?? slug`), its slug or its alias: `/frozen/<name>/`
  * would then serve the files of one deck behind the access of another.
  */
-export function bundleNameClash(entries: readonly DirectoryEntryNames[], slug: string, name: string): LifecycleRefusal | null {
+export function bundleNameClash(entries: readonly DirectoryEntryNames[], slug: string, name: string): NameTaken | null {
   const taken = entries.some(entry => entry.slug !== slug
     && [entry.frozenBundle ?? entry.slug, entry.slug, entry.alias].includes(name))
   return taken ? 'name-taken' : null
@@ -45,12 +47,12 @@ export function bundleNameClash(entries: readonly DirectoryEntryNames[], slug: s
  * deck (`slugs`, trashed decks included) or a name another deck of the
  * directory answers to: `/slides/<alias>` would lead to one of two decks.
  */
-export function aliasClash(entries: readonly DirectoryEntryNames[], slugs: ReadonlySet<string>, slug: string, alias: string): LifecycleRefusal | null {
+export function aliasClash(entries: readonly DirectoryEntryNames[], slugs: ReadonlySet<string>, slug: string, alias: string): NameTaken | null {
   return alias !== slug && slugs.has(alias) ? 'name-taken' : bundleNameClash(entries, slug, alias)
 }
 
 /** `name-taken` when the slug of a deck being created is the alias of another deck: `/slides/<slug>` leads to that deck. */
-export function slugClash(entries: readonly DirectoryEntryNames[], slug: string): LifecycleRefusal | null {
+export function slugClash(entries: readonly DirectoryEntryNames[], slug: string): NameTaken | null {
   return entries.some(entry => entry.slug !== slug && entry.alias === slug) ? 'name-taken' : null
 }
 
@@ -66,7 +68,7 @@ export function freezeRefusal(
   bundle: BundleState & { name: string },
   taken: readonly DirectoryEntryNames[],
   hasStaticBucket: boolean,
-): LifecycleRefusal | null {
+): Exclude<LifecycleRefusal, 'not-frozen' | 'changed' | 'frozen'> | null {
   if (deck.lifecycle === target)
     return 'already'
   if (!deck.alias)
@@ -80,6 +82,6 @@ export function freezeRefusal(
   return bundleNameClash(taken, deck.slug, bundle.name)
 }
 
-export function unfreezeRefusal(deck: Pick<LifecycleDeck, 'lifecycle'>): LifecycleRefusal | null {
+export function unfreezeRefusal(deck: Pick<LifecycleDeck, 'lifecycle'>): Extract<LifecycleRefusal, 'not-frozen'> | null {
   return deck.lifecycle === 'live' ? 'not-frozen' : null
 }

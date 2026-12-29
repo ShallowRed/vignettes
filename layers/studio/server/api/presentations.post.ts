@@ -34,10 +34,12 @@ async function startingDeck(input: CreateInput): Promise<{ raw: string, title: s
 }
 
 /**
- * POST /api/presentations: create a deck entirely in the database, a first
- * draft plus a managed private row. Privileged roles create anywhere; a
- * collaborator holding an `editor` grant on a folder may create inside that
- * folder (`assertCanCreateInProject`).
+ * POST /api/presentations: create a deck as a private draft, from a template
+ * (`template`, `title`, `theme`) or from a Markdown file (`raw`). The row holds
+ * the status, which the draft leaves out.
+ *
+ * @throws {400} `data.issues`: the frontmatter of the file is refused, key by key
+ * @throws {409} `name-taken`: the slug is the alias of another deck
  */
 export default defineEventHandler(async (event) => {
   const parsed = CreateDeckSchema.safeParse(await readBody(event))

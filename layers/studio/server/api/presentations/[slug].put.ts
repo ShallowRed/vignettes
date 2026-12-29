@@ -1,29 +1,21 @@
-/**
- * Save a deck's markdown as its draft.
- * PUT /api/presentations/:slug   body: { raw, stamp?, publishedVersion?, draftDigest? }
- *
- * Saving and publishing are distinct acts: this writes the text of the draft in
- * its Yjs lineage (`writeDraftText`); `POST /:slug/publish` turns the draft into
- * the served version. Refused while a collab room is open or loading. A solo
- * save carries the `stamp` it loaded: when someone else saved since, it is
- * refused (409, `data.conflict`), and their draft stays. A save that loaded no
- * draft also carries the `publishedVersion` it loaded: an editor opened
- * meanwhile stores the published text as the draft, which the save may replace
- * while that version is still the one served. A save may also carry the
- * `draftDigest` of the draft it loaded (`textDigest`, null = no draft then),
- * which catches a write the stamp, kept to the second, misses: it is refused
- * (409, `data.conflict`) when the stored draft holds another text, except for
- * a save that loaded no draft facing the published version it loaded, as for
- * the stamp; the answer repeats the digest it compared. Each save also leaves
- * a snapshot in the history. A slug with no deck answers 404.
- */
-
 import { DeckWriteError, prepareDeckWrite } from '@vignettes/core/deck'
 import { isDigest, textDigest } from '@vignettes/core/digest'
 import { assertCanEditDeck, assertDeckExists } from '../../utils/access'
 import { currentDraftText, hasRoom, recordDraftSnapshot, useDraftStore, writeDraftText } from '../../utils/collab'
 import { useDbContent } from '../../utils/sources'
 
+/**
+ * PUT /api/presentations/:slug, body `{ raw, stamp?, publishedVersion?,
+ * draftDigest? }`: save the draft of a deck. Refused while a real-time session
+ * is open.
+ *
+ * `stamp` is that of the draft the save loaded, null without one, and
+ * `publishedVersion` then names the version it loaded. `draftDigest` also
+ * catches a write within the same second. Without `stamp` and `draftDigest`,
+ * the save overwrites the draft.
+ *
+ * @throws {409} `data.conflict`: the draft is another one than the save loaded
+ */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
   if (!slug) {
