@@ -10,5 +10,8 @@ Spaces have owners, editors and viewers; decks can be public, password-protected
 - Someone you give edit access to a deck can't change its status, password or folder, or move it to the trash.
 - The CLI uses a personal token. Even an owner's token has at most editor privileges and can never change a deck's status, password or sharing list.
 - Where accounts can create spaces (`NUXT_SPACE_SIGNUP=1`), an owner can delete a space, and you can delete your account, from the page `/account`. For 30 days, either can be restored as it was. The first space can't be deleted. The code calls this closing and reopening.
-- When you delete your account, your personal space goes too, but decks you wrote in a team's space stay there.
+- After those 30 days, the server erases the space or the account for good, if its operator has turned this on (`NUXT_SPACE_PURGE`). The address of an erased space is never given to another one.
+- Nothing suspended is erased: neither a suspended space, nor the account of its owner, nor a suspended account. A deleted team also waits while the only owner who could restore it is suspended. A deleted account waits while it is the only one that can restore a deleted team that still has days left.
+- An invited person who never signed in, and who is a member of no space, is erased too, 30 days after the invitation at the earliest.
+- When you delete your account, your personal space goes too, but decks you wrote in a team's space stay there. Once your account is erased, their history shows a deleted account in place of your name.
 - A space that is open always keeps an owner: the server refuses a change that would remove the last one, with a `409`. Only suspending an account can leave it without one.

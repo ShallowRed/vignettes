@@ -2,6 +2,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { DeckContent } from '../ports.ts'
 import { prepareDeckWrite, splitFrontmatter } from '@vignettes/core/deck'
 import { and, eq, isNull } from 'drizzle-orm'
+import { storedAuthor } from '../../../shared/presentations/authors.ts'
 import { publicationAccess, readsPublishedText } from '../../../shared/presentations/publication-access.ts'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
@@ -66,6 +67,7 @@ export function createDbContent(db: Db): DeckContent {
         const { publishes } = db.select({ publishes: spaces.publishes }).from(spaces).get()!
         const accessAxes = publicationAccess(current, prepared.raw, { accessFromText: input.accessFromText, publishedRaw, publishes })
 
+        const publisher = storedAuthor(input.actor)
         const derived = {
           title: (meta.title as string) || prepared.slug,
           theme: (meta.theme as string) ?? null,
@@ -83,7 +85,8 @@ export function createDbContent(db: Db): DeckContent {
             .values({
               deckSlug: prepared.slug,
               raw: prepared.raw,
-              publishedBy: input.actor ?? 'unknown',
+              publishedBy: publisher.login,
+              publishedById: publisher.id,
               publishedAt: now,
             })
             .returning({ id: deckVersions.id })

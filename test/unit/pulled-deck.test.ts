@@ -57,7 +57,7 @@ describe('writePulledDeck', () => {
     await database.migrateSchema()
     await database.migrateData()
     const { archive } = database.inSpace(await singleSpace(database))
-    await writePulledDeck(archive, deck, { project: null, by: 'test', at: new Date() })
+    await writePulledDeck(archive, deck, { project: null, by: 'unknown', at: new Date() })
     const [row] = await archive.decks()
     await database.close()
     expect(row).toMatchObject({ slug: 'bilan', alias: 'bilan-2026', theme: 'dsfr', lifecycle: 'live', project: null, raw: deck.raw })

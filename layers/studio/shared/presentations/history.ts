@@ -9,8 +9,8 @@ export interface DraftSnapshotEntry {
   id: number
   /** When it was taken, in milliseconds. */
   at: number
-  /** Logins of the accounts that edited since the previous snapshot. */
-  authors: string[]
+  /** Logins of the accounts that edited since the previous snapshot; null for a removed one. */
+  authors: (string | null)[]
   label: string | null
   /** Size of the markdown, in bytes. */
   bytes: number
@@ -21,8 +21,8 @@ export interface PublishedEntry {
   id: number
   /** Publication time, in milliseconds. */
   at: number
-  /** Login of the account that published. */
-  publishedBy: string
+  /** Login of the account that published; null once it is removed. */
+  publishedBy: string | null
   /** Size of the markdown, in bytes. */
   bytes: number
   /** True for the version the visitors see. */

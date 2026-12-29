@@ -30,7 +30,7 @@ describe('the row security of the spaces on PostgreSQL', () => {
   it('opens a space without a change to the decks of another, even under a role that no policy holds', async () => {
     const { spaces } = postgresInstanceStores(db())
     for (const spaceId of [1, 2])
-      await database.inSpace(spaceId).content.writer.save({ slug: 'talk', raw: '# Talk', actor: 'ann', accessFromText: true })
+      await database.inSpace(spaceId).content.writer.save({ slug: 'talk', raw: '# Talk', actor: 'unknown', accessFromText: true })
     await db().execute(sql`reset role`)
     try {
       await db().update(pgSchema.decks).set({ status: 'semi-private', accessPasswordHash: 'hash', managed: false })

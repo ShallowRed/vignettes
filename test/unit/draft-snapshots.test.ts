@@ -1,3 +1,4 @@
+import type { AccountAuthor } from '../../layers/studio/shared/presentations/authors'
 import { Document } from '@hocuspocus/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
@@ -11,6 +12,9 @@ setupServerDb()
 
 const { default: saveDraft } = await import('../../layers/studio/server/api/presentations/[slug].put')
 
+const ANA = { id: 1, login: 'ana' }
+const BOB = { id: 2, login: 'bob' }
+
 const hooks = () => useCollabServer().configuration
 const editor = (over: Record<string, unknown>) => asUser(3, 'ed', over)
 
@@ -21,7 +25,7 @@ function room(text: string) {
   replaceText(shared.getText('codemirror'), text)
   return shared
 }
-function change(user: string) {
+function change(user: AccountAuthor) {
   return hooks().onChange!({ documentName: 'deck', document: new Document('deck'), context: { deck: 'deck', space: 1, user } } as any)
 }
 async function store(doc: Document, clientsCount: number) {
@@ -32,6 +36,8 @@ async function store(doc: Document, clientsCount: number) {
 beforeEach(async () => {
   shared = new Document('deck')
   await seedAccount(3, 'ed', 'editor')
+  for (const { id, login } of [ANA, BOB])
+    await seedAccount(id, login, 'editor')
   await seedDeckRow()
   useCollabServer().documents.delete('deck')
 })
@@ -41,12 +47,12 @@ afterEach(() => {
 
 describe('snapshots while people edit', () => {
   it('keeps the first store, then waits the interval, with the logins that edited', async () => {
-    await change('ana')
-    await change('bob')
+    await change(ANA)
+    await change(BOB)
     await store(room('# one'), 2)
     expect(await useSnapshotStore().list('deck')).toMatchObject([{ authors: ['ana', 'bob'] }])
 
-    await change('ana')
+    await change(ANA)
     await store(room('# two'), 2)
     expect(await useSnapshotStore().list('deck')).toHaveLength(1)
 
@@ -73,9 +79,9 @@ describe('snapshots while people edit', () => {
 describe('recordDraftSnapshot', () => {
   it('names the contributors noted since the last snapshot, then forgets them', async () => {
     await writeDraftText('deck', '# x')
-    noteContributor('deck', 'ana')
+    noteContributor('deck', ANA)
     noteContributor('deck', null)
-    expect(await recordDraftSnapshot('deck', '# x', { by: 'ed', force: true })).toEqual(expect.any(Number))
+    expect(await recordDraftSnapshot('deck', '# x', { by: { id: 3, login: 'ed' }, force: true })).toEqual(expect.any(Number))
     expect(await recordDraftSnapshot('deck', '# y', { force: true })).toEqual(expect.any(Number))
     expect((await useSnapshotStore().list('deck')).map(s => s.authors)).toEqual([[], ['ana', 'ed']])
   })

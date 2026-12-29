@@ -1,3 +1,4 @@
+import { authorOf } from '#shared/presentations'
 import { DeckWriteError, prepareDeckWrite } from '@vignettes/core/deck'
 import { isDigest, textDigest } from '@vignettes/core/digest'
 import { assertCanEditDeck, assertDeckExists } from '../../utils/access'
@@ -74,9 +75,9 @@ export default defineEventHandler(async (event) => {
 
   try {
     const prepared = prepareDeckWrite({ slug, raw })
-    await writeDraftText(prepared.slug, prepared.raw, editor.login)
+    await writeDraftText(prepared.slug, prepared.raw, authorOf(editor))
     // An explicit save is a moment worth keeping.
-    await recordDraftSnapshot(prepared.slug, prepared.raw, { by: editor.login, force: true })
+    await recordDraftSnapshot(prepared.slug, prepared.raw, { by: authorOf(editor), force: true })
     return {
       ok: true,
       key: `draft:${prepared.slug}`,

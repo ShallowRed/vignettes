@@ -121,7 +121,7 @@ describe('the content routes', () => {
   it('push refuses (409) a deck published while the server reads the batch, and writes none of it', async () => {
     await push(token({ body: { stubs: [stub('owned', V1)], apply: true } }))
     readInProcess(async (request) => {
-      await useDbContent().writer.save({ slug: 'owned', raw: '---\ntitle: V\n---\n\n# From the editor', actor: 'ed', accessFromText: true })
+      await useDbContent().writer.save({ slug: 'owned', raw: '---\ntitle: V\n---\n\n# From the editor', actor: 'unknown', accessFromText: true })
       return answerTo(request)
     })
     await expect(push(token({ body: { stubs: [stub('fresh', V1), stub('owned', V2)], apply: true } }))).rejects.toMatchObject({ statusCode: 409, data: { conflict: true } })

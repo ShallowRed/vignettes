@@ -62,7 +62,7 @@ describe('creating a deck from a template (POST /api/presentations)', () => {
   })
 
   it('refuses a slug that is the alias of another deck (409)', async () => {
-    await useDbContent().writer.save({ slug: 'talk', raw: '---\ntitle: Talk\n---\n\n# Talk\n', actor: 'boss', accessFromText: true })
+    await useDbContent().writer.save({ slug: 'talk', raw: '---\ntitle: Talk\n---\n\n# Talk\n', actor: 'unknown', accessFromText: true })
     await useDeckMeta().update('talk', { alias: 'bilan' })
     await expect(createDeck(owner({ body: { slug: 'bilan', title: 'Bilan' } }))).rejects.toMatchObject({ statusCode: 409, data: { reason: 'name-taken' } })
   })
@@ -101,7 +101,7 @@ describe('importing a file at creation (POST /api/presentations)', () => {
   })
 
   it('refuses a slug already taken (409)', async () => {
-    await useDbContent().writer.save({ slug: 'revue', raw: '# Autre', actor: 'boss', accessFromText: true })
+    await useDbContent().writer.save({ slug: 'revue', raw: '# Autre', actor: 'unknown', accessFromText: true })
     await expect(createDeck(owner({ body: { slug: 'revue', raw: file } }))).rejects.toMatchObject({ statusCode: 409 })
   })
 

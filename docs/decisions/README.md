@@ -49,3 +49,5 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0044](0044-a-migration-that-removes-ships-in-its-own-version.md) A migration that removes something ships in its own version.
 - [0045](0045-a-new-space-keeps-its-decks-private.md) A new space keeps its decks private.
 - [0046](0046-a-person-creates-their-spaces.md) A person creates their spaces.
+- [0047](0047-the-images-of-the-other-spaces-in-their-own-bucket.md) The images of the other spaces are in their own bucket.
+- [0048](0048-the-server-erases-the-closed-spaces-itself.md) The server erases the closed spaces itself.

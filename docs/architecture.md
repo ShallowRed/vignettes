@@ -40,6 +40,8 @@ PostgreSQL itself hides rows of other spaces ([0040](decisions/0040-the-database
 
 The database cannot protect what you keep outside it. Include the space in every cookie, file name or cache entry, or two teams get mixed up.
 
+The server can erase a space deleted more than 30 days ago ([0048](decisions/0048-the-server-erases-the-closed-spaces-itself.md)). The row of the space stays, with a date in `purging_at`. A transaction that adds a row to a space must first call `lockSpace()`, which refuses an erased space, or add a row that names a deck, which the erasure deletes. Otherwise the space keeps a row that nothing removes. Call it before you lock a row of `decks`: in the other order, two transactions can block each other.
+
 Some things exist only for the first space:
 
 - frozen decks, which are fixed copies of a deck;

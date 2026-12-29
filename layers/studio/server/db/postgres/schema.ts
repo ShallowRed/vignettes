@@ -48,6 +48,8 @@ export const spaces = pgTable('spaces', {
   createdAt: date('created_at'),
   createdBy: integer('created_by').references(() => users.id),
   closingAt: date('closing_at'),
+  purgingAt: date('purging_at'),
+  purgedAt: date('purged_at'),
 }, table => [uniqueIndex('spaces_personal_account').on(table.createdBy).where(sql`${table.kind} = 'personal'`)])
 
 export const spaceNames = pgTable('space_names', {
@@ -97,6 +99,7 @@ export const deckVersions = pgTable('deck_versions', {
   deckSlug: text('deck_slug').notNull(),
   raw: text('raw').notNull(),
   publishedBy: text('published_by').notNull(),
+  publishedById: integer('published_by_id'),
   publishedAt: date('published_at').notNull(),
 }, table => [
   deckKey(table),
@@ -110,6 +113,7 @@ export const deckDraftSnapshots = pgTable('deck_draft_snapshots', {
   deckSlug: text('deck_slug').notNull(),
   raw: text('raw').notNull(),
   authors: json('authors').$type<string[]>().notNull(),
+  authorIds: json('author_ids').$type<(number | null)[]>(),
   label: text('label'),
   createdAt: date('created_at').notNull(),
 }, table => [
@@ -164,6 +168,7 @@ export const deckPermissions = pgTable('deck_permissions', {
   userId: integer('user_id').notNull().references(() => users.id),
   role: text('role').notNull(),
   grantedBy: text('granted_by').notNull(),
+  grantedById: integer('granted_by_id'),
   createdAt: date('created_at').notNull(),
   expiresAt: date('expires_at'),
 }, table => [
@@ -177,6 +182,7 @@ export const projectPermissions = pgTable('project_permissions', {
   userId: integer('user_id').notNull().references(() => users.id),
   role: text('role').notNull(),
   grantedBy: text('granted_by').notNull(),
+  grantedById: integer('granted_by_id'),
   createdAt: date('created_at').notNull(),
   expiresAt: date('expires_at'),
 }, table => [

@@ -2,6 +2,7 @@ import type { ContentRewrites, StoredContent } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { eq } from 'drizzle-orm'
 import { recordDeckMedia } from './media-index.ts'
+import { lockSpace } from './quota.ts'
 import { dataMigrations, deckAliases, deckDrafts, deckDraftSnapshots, decks, deckVersions } from './schema.ts'
 
 /**
@@ -28,6 +29,8 @@ export function createContentRewrites(db: PostgresDb): ContentRewrites {
 
     async rewrite(change, { migration, at } = {}) {
       return db.transaction(async (tx) => {
+        // Before the rows of `decks`, as `lockSpace` asks.
+        await lockSpace(tx)
         const changes = change(await readContent(tx))
         const stamp = at ? { updatedAt: at } : {}
         for (const { slug, theme } of changes.themes ?? [])

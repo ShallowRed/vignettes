@@ -57,6 +57,10 @@ export const spaces = sqliteTable('spaces', {
   createdBy: integer('created_by').references(() => users.id),
   /** When an owner closed the space (`closingEnd`); null for an open one. */
   closingAt: integer('closing_at', { mode: 'timestamp' }),
+  /** When the instance erased the rows of the space, whose images stay `MEDIA_KEPT_DAYS` longer. */
+  purgingAt: integer('purging_at', { mode: 'timestamp' }),
+  /** When it erased the images too. */
+  purgedAt: integer('purged_at', { mode: 'timestamp' }),
 }, table => [uniqueIndex('spaces_personal_account').on(table.createdBy).where(sql`${table.kind} = 'personal'`)])
 
 /**
@@ -122,6 +126,7 @@ export const deckVersions = sqliteTable('deck_versions', {
   deckSlug: text('deck_slug').notNull(),
   raw: text('raw').notNull(),
   publishedBy: text('published_by').notNull(),
+  publishedById: integer('published_by_id'),
   publishedAt: integer('published_at', { mode: 'timestamp' }).notNull(),
 }, table => [
   deckKey(table),
@@ -142,6 +147,7 @@ export const deckDraftSnapshots = sqliteTable('deck_draft_snapshots', {
   raw: text('raw').notNull(),
   /** Logins of the accounts that edited since the previous snapshot. */
   authors: text('authors', { mode: 'json' }).$type<string[]>().notNull(),
+  authorIds: text('author_ids', { mode: 'json' }).$type<(number | null)[]>(),
   label: text('label'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
 }, table => [
@@ -203,6 +209,7 @@ export const deckPermissions = sqliteTable('deck_permissions', {
   userId: integer('user_id').notNull().references(() => users.id),
   role: text('role').notNull(),
   grantedBy: text('granted_by').notNull(),
+  grantedById: integer('granted_by_id'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   /** Null = no expiry. Past = the grant no longer resolves (kept listed for the owner). */
   expiresAt: integer('expires_at', { mode: 'timestamp' }),
@@ -221,6 +228,7 @@ export const projectPermissions = sqliteTable('project_permissions', {
   userId: integer('user_id').notNull().references(() => users.id),
   role: text('role').notNull(),
   grantedBy: text('granted_by').notNull(),
+  grantedById: integer('granted_by_id'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   /** Null = no expiry. Past = the grant no longer resolves (kept listed for the owner). */
   expiresAt: integer('expires_at', { mode: 'timestamp' }),

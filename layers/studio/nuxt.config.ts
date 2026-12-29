@@ -126,8 +126,10 @@ export default defineNuxtConfig({
     // (https://nitro.build/guide/storage, devStorage), from
     // the root of the repository where the dev server starts.
     devStorage: { 'recette-captures': { driver: 'fs', base: resolve(RECETTE_CAPTURE_DIR) } },
+    // Twice a day, in the time zone of the container (docs/decisions/0048-the-server-erases-the-closed-spaces-itself.md).
+    scheduledTasks: { '20 2,14 * * *': ['spaces:purge'] },
     // `useEvent()` hands `server/utils/space.ts` the event of the request, and
     // with it the space that `server/middleware/00.space.ts` sets.
-    experimental: { asyncContext: true },
+    experimental: { asyncContext: true, tasks: true },
   },
 })

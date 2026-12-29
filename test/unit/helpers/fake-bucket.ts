@@ -3,9 +3,10 @@ export interface Command { bucket: string, name: string, key?: string, contentTy
 
 /**
  * An S3 bucket held in memory, that records each command in a log shared by the
- * buckets of a test. With `keepOnDelete`, it refuses every deletion.
+ * buckets of a test. With `keepOnDelete`, it refuses every deletion. It lists
+ * `pageSize` keys at a time.
  */
-export function fakeBucket(name: string, log: Command[] = [], objects: Record<string, string> = {}, { keepOnDelete = false } = {}) {
+export function fakeBucket(name: string, log: Command[] = [], objects: Record<string, string> = {}, { keepOnDelete = false, pageSize = 1000 } = {}) {
   return {
     objects,
     log,
@@ -26,8 +27,11 @@ export function fakeBucket(name: string, log: Command[] = [], objects: Record<st
         if (typeof input.Body?.resume === 'function')
           await new Promise(done => input.Body.on('end', done).on('error', done).resume())
       }
-      if (kind === 'ListObjectsV2Command')
-        return { Contents: Object.keys(objects).filter(key => key.startsWith(input.Prefix)).map(Key => ({ Key })) }
+      if (kind === 'ListObjectsV2Command') {
+        const keys = Object.keys(objects).filter(key => key.startsWith(input.Prefix)).sort().filter(key => key > (input.ContinuationToken ?? ''))
+        const page = keys.slice(0, pageSize)
+        return { Contents: page.map(Key => ({ Key })), IsTruncated: keys.length > pageSize, NextContinuationToken: page.at(-1) }
+      }
       if (kind === 'DeleteObjectsCommand') {
         if (keepOnDelete)
           return { Errors: [{ Key: input.Delete.Objects[0].Key, Code: 'AccessDenied' }] }

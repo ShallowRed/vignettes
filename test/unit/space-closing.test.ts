@@ -1,6 +1,6 @@
 import type { InstanceStores, SpaceStores } from '../../layers/studio/server/db/ports'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SpacesChangedError } from '../../layers/studio/server/db/ports'
+import { ErasedSpaceError, SpacesChangedError } from '../../layers/studio/server/db/ports'
 import { closingEnd } from '../../layers/studio/shared/spaces'
 import { ADAPTERS, freshSqlite, useAdapter } from './helpers/adapters'
 import { anon, asUser, bearer, stubH3Globals } from './helpers/server-db'
@@ -122,7 +122,7 @@ describe('a closed space', () => {
   })
 
   it('offers its reopening only to an owner who has opened it', async () => {
-    await db.inSpace(team).members.invite({ userId: NOB, role: 'owner', invitedAs: 'nob', grantedBy: 'eve' })
+    await db.inSpace(team).members.invite({ userId: NOB, role: 'owner', invitedAs: 'nob', grantedBy: 'unknown' })
     await ask(eve, 'close', team)
     await expect(visit(nob)).resolves.toEqual({ statusCode: 403, data: { reason: 'space-closing', until: after(30).toISOString() } })
     await expect(ask(nob, 'reopen', team)).resolves.toEqual([404, undefined])
@@ -151,7 +151,7 @@ describe('a closed space', () => {
   })
 
   it('stays as it is for an owner who has not come yet', async () => {
-    await db.inSpace(team).members.invite({ userId: ZOE, role: 'owner', invitedAs: 'zoe', grantedBy: 'eve' })
+    await db.inSpace(team).members.invite({ userId: ZOE, role: 'owner', invitedAs: 'zoe', grantedBy: 'unknown' })
     for (const action of ['close', 'leave'])
       await expect(ask(zoe, action, team)).resolves.toEqual([404, undefined])
     await expect(spaces().close(team, ZOE)).resolves.toBe(false)
@@ -261,7 +261,7 @@ describe('a closed account', () => {
   it('is refused while a team would lose its only open owner, and named by it', async () => {
     const other = (await spaces().open({ slug: 'club', name: 'Club', kind: 'team', account: EVE })).id
     await expect(ask(eve, '/api/account/close')).resolves.toEqual([409, 'sole-owner', ['club']])
-    await db.inSpace(other).members.invite({ userId: NOB, role: 'owner', invitedAs: 'nob', grantedBy: 'eve' })
+    await db.inSpace(other).members.invite({ userId: NOB, role: 'owner', invitedAs: 'nob', grantedBy: 'unknown' })
     await expect(ask(eve, '/api/account/close')).resolves.toEqual([409, 'sole-owner', ['club']])
     await accounts().setSuspension(ZOE, 'Hameçonnage')
     await expect(ask(eve, '/api/account/close')).resolves.toEqual([409, 'sole-owner', ['equipe', 'club']])
@@ -272,7 +272,7 @@ describe('a closed account', () => {
   })
 
   it('closes whatever happens to a team that invited the person as its owner', async () => {
-    await db.inSpace(team).members.invite({ userId: NOB, role: 'owner', invitedAs: 'nob', grantedBy: 'eve' })
+    await db.inSpace(team).members.invite({ userId: NOB, role: 'owner', invitedAs: 'nob', grantedBy: 'unknown' })
     await accounts().setSuspension(EVE, 'Hameçonnage')
     await accounts().setSuspension(ZOE, 'Hameçonnage')
     await spaces().setSuspension(team, 'Hameçonnage')
@@ -308,6 +308,15 @@ describe('a closed account', () => {
   it('asks to try again when its spaces keep changing while it closes', async () => {
     vi.spyOn(accounts(), 'close').mockRejectedValueOnce(new SpacesChangedError())
     await expect(ask(eve, '/api/account/close')).resolves.toEqual([503, undefined])
+  })
+
+  it('is signed out, and its space unknown, when the instance erases them during a request', async () => {
+    vi.spyOn(spaces(), 'close').mockRejectedValueOnce(new ErasedSpaceError(team))
+    await expect(ask(eve, 'close', team)).resolves.toEqual([404, undefined])
+    await db.inSpace(team).members.setRole(ZOE, 'owner')
+    await ask(eve, '/api/account/close')
+    vi.spyOn(accounts(), 'reopen').mockResolvedValueOnce(false)
+    await expect(ask(eve, '/api/account/reopen')).resolves.toEqual([401, undefined])
   })
 
   it('creates no space', async () => {

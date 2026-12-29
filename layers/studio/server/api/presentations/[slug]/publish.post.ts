@@ -1,5 +1,5 @@
 import { isPrivileged } from '#shared/access'
-import { keptPrivate } from '#shared/presentations'
+import { authorOf, keptPrivate } from '#shared/presentations'
 import { DeckWriteError } from '@vignettes/core/deck'
 import { isDigest, textDigest } from '@vignettes/core/digest'
 import { PublishedVersionChangedError } from '../../../db/ports'
@@ -81,7 +81,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     // An account without a global role sets no access axis from the text it publishes.
-    const result = await useDbContent().writer.save({ slug, raw: draft, actor: editor.login ?? 'unknown', accessFromText: isPrivileged(editor.role), expectedPublishedVersion })
+    const result = await useDbContent().writer.save({ slug, raw: draft, actor: authorOf(editor), accessFromText: isPrivileged(editor.role), expectedPublishedVersion })
     published()
     announcePublication(slug)
     return { ok: true, ...result, ...(digest === undefined ? {} : { digest }), ...(expectedPublished === undefined ? {} : { expectedPublished }), ...(keptPrivate(draft, await spacePublishes()) ? { keptPrivate: true } : {}) }

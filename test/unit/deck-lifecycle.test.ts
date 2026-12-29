@@ -52,7 +52,7 @@ function writeBundle(name: string, slug: string, files: { page?: boolean, source
 }
 
 async function publish(slug: string, raw = TEXT) {
-  await useDbContent().writer.save({ slug, raw, actor: 'test', accessFromText: true })
+  await useDbContent().writer.save({ slug, raw, actor: 'unknown', accessFromText: true })
 }
 
 function request(user: { id: number, login: string }, slug: string, body?: unknown, over: Record<string, unknown> = {}) {

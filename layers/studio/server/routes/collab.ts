@@ -1,4 +1,5 @@
 import { CLOSE_REASONS } from '#shared/collab/close-reasons'
+import { authorOf } from '#shared/presentations'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { canActorEditDeck } from '../utils/access'
 import { getActorFromRequest } from '../utils/actor'
@@ -133,7 +134,7 @@ export default defineWebSocketHandler({
       // Hocuspocus reads the url and the headers of the request it is handed, and
       // the upgrade request carries both under a narrower type.
       const request = peer.request as unknown as Request
-      return { space, connection: useCollabServer().handleConnection(toWebSocketLike(peer), request, { deck, space, user: actor.login ?? null }) }
+      return { space, connection: useCollabServer().handleConnection(toWebSocketLike(peer), request, { deck, space, user: authorOf(actor) }) }
     })).catch((error) => {
       console.warn(`[collab] could not open "${deck}": ${(error as Error).message}`)
       peer.close(1011, 'Unavailable')

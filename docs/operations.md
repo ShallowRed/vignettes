@@ -44,6 +44,56 @@ insert into space_members (space_id, user_id, role)
 commit;
 ```
 
+## Spaces that people create
+
+With `NUXT_SPACE_SIGNUP=1`, anyone with an account can create a space.
+
+### Create the bucket of the spaces
+
+On PostgreSQL, this requires another private bucket, `NUXT_SPACES_S3_*`, for the images of every space but the first. The main bucket, `NUXT_FROZEN_S3_*`, keeps everything else. The server deletes images in the bucket of the spaces only ([0047](decisions/0047-the-images-of-the-other-spaces-in-their-own-bucket.md)).
+
+- Create it without versioning, in a Scaleway project of its own: a permission covers every bucket of a project.
+- Give each server its own: two databases give the same numbers to their spaces.
+- Its key needs `ObjectStorageObjectsRead`, `ObjectStorageObjectsWrite`, `ObjectStorageObjectsDelete` and `ObjectStorageBucketsRead`, on that project alone.
+
+If a space other than the first already has images, copy `spaces/` from the main bucket to the new one, set the variables, restart, then copy again for the images sent in between. Delete `spaces/` from the main bucket only once every server that shares it has its own bucket of the spaces and has checked its copy. To go back, make the same two copies the other way.
+
+### Erase what people deleted
+
+People can restore a space or an account for 30 days. After that, the server erases it only if you set `NUXT_SPACE_PURGE`, the number of spaces and accounts it may erase in one run. It runs at 2:20 and 14:20 in the container's time zone.
+
+- Before you turn it on, check that the key of the bucket of the spaces can neither read nor delete in the main one.
+- If more are due than this number, the run erases nothing and fails. Look for the cause before you raise the number.
+- Set `NUXT_PURGE_HEARTBEAT_URL` to a monitor that alerts when it hears nothing for a day. It receives a `POST` after each run without a failure.
+- Lines that start with `[purge]` in the log give the number of each erased space and account.
+
+### Restore a backup without erasing what was restored
+
+A restored database has forgotten which spaces people restored, and which ones you suspended, since the backup. Remove `NUXT_SPACE_PURGE` first, and list what is suspended in the database you replace, since the server log does not say it:
+
+```sql
+select id, slug, suspension_reason from spaces where suspension_reason is not null;
+select id, login, suspension_reason from users where suspension_reason is not null;
+```
+
+Once the backup is restored, run this before the server starts, to give everything deleted 30 more days:
+
+```sql
+begin;
+update spaces set closing_at = now() where closing_at is not null and purging_at is null;
+update users set closing_at = now() where closing_at is not null;
+select setval(pg_get_serial_sequence('spaces', 'id'), (select max(id) from spaces) + 1000);
+commit;
+```
+
+The last statement keeps a new space from taking the number of a space created after the backup, whose images are still in the bucket. Then:
+
+1. Suspend again what your list names, with `mise run space:suspension` and `mise run account:suspension`. If you could not read the old database, find your suspensions elsewhere before you go on.
+2. Read the `[security]` lines of the log since the backup. Ask people to restore again, within the 30 days, what they had restored (`space-reopening`, `account-reopening`), and to delete again what they had deleted and not restored (`space-closing`, `account-closing`).
+3. Set `NUXT_SPACE_PURGE` again.
+
+Images of an erased space stay ten days after its decks. An older backup brings the decks back without them.
+
 ## Decks and themes sent from files
 
 Decks, themes and images can be kept as files in a folder, `presentations/` or the one `NUXT_CONTENT_DIR` names: `<slug>.md` for a deck, `themes/<name>/` for a theme, `assets/` for images.

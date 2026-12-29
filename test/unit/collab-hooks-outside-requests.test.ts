@@ -19,7 +19,7 @@ afterAll(async () => cleanup())
 const server = () => useCollabServer()
 
 async function editedRoom(slug: string) {
-  await withSpace(1, () => useDbContent().writer.save({ slug, raw: '# room', actor: 'ed', accessFromText: true }))
+  await withSpace(1, () => useDbContent().writer.save({ slug, raw: '# room', actor: 'unknown', accessFromText: true }))
   const connection = await server().openDirectConnection(slug, { deck: slug, space: 1 })
   await connection.transact(document => document.getText('codemirror').insert(0, '# edited\n'))
   return connection

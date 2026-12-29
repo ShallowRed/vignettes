@@ -1,3 +1,4 @@
+import type { TechnicalAuthor } from '#shared/presentations'
 import type { H3Event } from 'h3'
 import type { Actor } from './actor'
 import { Buffer } from 'node:buffer'
@@ -13,7 +14,7 @@ import { inFirstSpace } from './space'
  * ignores it. It carries the editor role, never owner: users and grants stay
  * out of reach. It acts in the first space alone.
  */
-const CONTENT_TOKEN_LOGIN = 'content-token'
+const CONTENT_TOKEN_LOGIN = 'content-token' satisfies TechnicalAuthor
 
 function sameSecret(provided: string, expected: string): boolean {
   const a = Buffer.from(provided)

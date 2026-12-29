@@ -69,7 +69,7 @@ export function createSpaceStore(db: SqliteDb): SpaceStore {
 
     // A SQLite database holds the first space alone, which stays open and has no limit.
     async state() {
-      return { suspension: null, closing: null }
+      return { suspension: null, closing: null, erased: false }
     },
 
     async close() {

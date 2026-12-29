@@ -98,13 +98,21 @@ async function* textEntries(folder: string, slug: string, raw: string, base: () 
   yield* otherImageEntries(folder, slug, raw, missing)
 }
 
-/** The entries of the archive of the current space, which reads one deck at a time: its published text, and its draft when it differs. A suspension of the space stops it. */
+/** Stops the archive of a space that the operator suspended, or that the instance erased, whose decks would be missing. */
+async function assertStillClosed(): Promise<void> {
+  const { suspension, erased } = await useInstanceStores().spaces.state(currentSpace())
+  if (erased)
+    throw new Error('The space is erased during its download')
+  if (suspension !== null)
+    throw new Error('The space is suspended during its download')
+}
+
+/** The entries of the archive of the current space, which reads one deck at a time: its published text, and its draft when it differs. */
 async function* spaceEntries(names: Names): AsyncGenerator<ArchiveEntry> {
   const { archive, catalog } = useStores()
   const missing: string[] = []
   for (const { slug, trashed, publishedVersionId } of await archive.list()) {
-    if ((await useInstanceStores().spaces.state(currentSpace())).suspension !== null)
-      throw new Error('The space is suspended during its download')
+    await assertStillClosed()
     const folder = trashed ? `${names.trash}/` : ''
     const published = publishedVersionId === null ? null : (await catalog.versionTexts([publishedVersionId]))[0]?.raw ?? null
     const draft = await currentDraftText(slug)
@@ -113,6 +121,7 @@ async function* spaceEntries(names: Names): AsyncGenerator<ArchiveEntry> {
     if (draft !== null && draft !== published)
       yield* textEntries(`${folder}${names.drafts}/`, slug, draft, () => textBase({ published, draft }), missing)
   }
+  await assertStillClosed()
   if (missing.length)
     yield { path: names.missing, data: encoder.encode(`${missing.join('\n')}\n`) }
 }

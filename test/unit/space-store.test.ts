@@ -83,7 +83,7 @@ describe.each(ADAPTERS)('the setting that lets a space publish ($name)', (adapte
     const deck = { title: 'Talk', status: 'semi-private', accessPasswordHash: 'hash', managed: true, ...at }
     await db.rows.insert('decks', { slug: 'locked', ...deck })
     await db.rows.insert('decks', { slug: 'trashed', ...deck, deletedAt: new Date(0) })
-    await db.stores.content.writer.save({ slug: 'legacy', raw: '---\nstatus: public\n---\n\n# Legacy', actor: 'ann', accessFromText: true })
+    await db.stores.content.writer.save({ slug: 'legacy', raw: '---\nstatus: public\n---\n\n# Legacy', actor: 'unknown', accessFromText: true })
     await db.rows.update('decks', { managed: false }, { slug: 'legacy' })
     await db.rows.insert('decks', { slug: 'draft', title: 'Draft', status: 'private', managed: false, ...at })
   })
@@ -170,10 +170,10 @@ describe('the suspension of a space', () => {
     const { spaces } = db.instance
     const { id } = await spaces.create({ slug: 'atelier', name: 'Atelier' })
     await spaces.setSuspension(id, 'Hameçonnage')
-    await expect(spaces.state(id)).resolves.toEqual({ suspension: 'Hameçonnage', closing: null })
+    await expect(spaces.state(id)).resolves.toEqual({ suspension: 'Hameçonnage', closing: null, erased: false })
     await expect(spaces.bySlug('atelier')).resolves.toMatchObject({ suspension: 'Hameçonnage' })
     await spaces.setSuspension(id, null)
-    await expect(spaces.state(id)).resolves.toEqual({ suspension: null, closing: null })
+    await expect(spaces.state(id)).resolves.toEqual({ suspension: null, closing: null, erased: false })
     await expect(spaces.setSuspension(1, 'Hameçonnage')).rejects.toThrow('The first space')
   })
 })

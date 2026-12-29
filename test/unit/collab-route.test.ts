@@ -42,8 +42,8 @@ vi.mock('../../layers/studio/server/utils/collab', () => ({
   MAX_PEER_BYTES: 2048,
   PEER_WINDOW_MS: 10_000,
   useCollabServer: () => ({
-    handleConnection: (_socket: unknown, _request: unknown, context: { user: string }) => ({
-      handleMessage: (data: Uint8Array) => handled.push(`${context.user}:${new TextDecoder().decode(data)}`),
+    handleConnection: (_socket: unknown, _request: unknown, context: { user: { login: string } }) => ({
+      handleMessage: (data: Uint8Array) => handled.push(`${context.user.login}:${new TextDecoder().decode(data)}`),
       handleClose: () => handled.push('closed'),
     }),
   }),
@@ -62,7 +62,7 @@ describe('the collab socket', () => {
     collab.close!(peer as any, {} as any)
     // The route reads the actor once it knows the space of the socket.
     await vi.waitFor(() => expect(resolveActor).toBeDefined())
-    resolveActor!({ login: 'ana' })
+    resolveActor!({ id: 1, login: 'ana' })
     await vi.waitFor(() => expect(handled).toEqual(['ana:sync', 'ana:awareness', 'closed']))
   })
 
@@ -78,7 +78,7 @@ describe('the collab socket', () => {
       handled.length = closed.length = checkedIn.length = 0
       mayEdit = true
       suspension = async () => null
-      nextActor = async () => ({ login: 'ana' })
+      nextActor = async () => ({ id: 1, login: 'ana' })
     })
     afterEach(() => vi.useRealTimers())
 
@@ -149,7 +149,7 @@ describe('the collab socket', () => {
   it('closes a socket that sends more messages or bytes than a window allows, and counts again in the next window', async () => {
     handled.length = 0
     mayEdit = true
-    nextActor = async () => ({ login: 'ana' })
+    nextActor = async () => ({ id: 1, login: 'ana' })
     const closed: number[] = []
     const now = vi.spyOn(Date, 'now')
     now.mockReturnValue(100_000)

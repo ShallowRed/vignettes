@@ -1,11 +1,13 @@
 import type { MemberStore } from '#shared/access'
 import type { PostgresDb } from './index.ts'
 import { and, asc, eq, isNotNull, isNull, ne } from 'drizzle-orm'
+import { storedAuthor } from '../../../shared/presentations/authors.ts'
 import { shownMember } from '../identities.ts'
-import { FolderMissingError, LastOwnerError } from '../ports.ts'
+import { AccountGoneError, FolderMissingError, LastOwnerError } from '../ports.ts'
 import { readRole } from '../stored-values.ts'
 import { hasOtherOpenOwner } from './owners.ts'
 import { lockSpace } from './quota.ts'
+import { namesMissingRow } from './retry.ts'
 import { deckPermissions, projectPermissions, projects, spaceMembers, users } from './schema.ts'
 import { shownLogin } from './shown-login.ts'
 
@@ -39,14 +41,20 @@ export function createMemberStore(db: PostgresDb): MemberStore {
     },
 
     async join(userId, role) {
-      await db.insert(spaceMembers).values({ userId, role }).onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.userId], set: { role }, setWhere: eq(spaceMembers.role, 'anonymous') })
-      const [row] = await db.select({ role: spaceMembers.role }).from(spaceMembers).where(eq(spaceMembers.userId, userId))
-      return readRole(row!.role)!
+      return db.transaction(async (tx) => {
+        await lockSpace(tx)
+        await tx.insert(spaceMembers).values({ userId, role }).onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.userId], set: { role }, setWhere: eq(spaceMembers.role, 'anonymous') })
+        const [row] = await tx.select({ role: spaceMembers.role }).from(spaceMembers).where(eq(spaceMembers.userId, userId))
+        return readRole(row!.role)!
+      })
     },
 
     async invite({ userId, role, invitedAs, folder, grantedBy }) {
       return db.transaction(async (tx) => {
-        const [added] = await tx.insert(spaceMembers).values({ userId, role, invitedAs }).onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.userId], set: { role, invitedAs }, setWhere: eq(spaceMembers.role, 'anonymous') }).returning({ userId: spaceMembers.userId })
+        await lockSpace(tx)
+        const [added] = await tx.insert(spaceMembers).values({ userId, role, invitedAs }).onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.userId], set: { role, invitedAs }, setWhere: eq(spaceMembers.role, 'anonymous') }).returning({ userId: spaceMembers.userId }).catch((error: unknown) => {
+          throw namesMissingRow(error) ? new AccountGoneError(userId) : error
+        })
         if (!added)
           return false
         if (folder !== undefined) {
@@ -54,7 +62,8 @@ export function createMemberStore(db: PostgresDb): MemberStore {
           const [found] = await tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, folder), isNull(projects.deletedAt))).for('key share')
           if (!found)
             throw new FolderMissingError(folder)
-          const grant = { role: 'viewer', grantedBy, createdAt: new Date(), expiresAt: null }
+          const { login, id } = storedAuthor(grantedBy)
+          const grant = { role: 'viewer', grantedBy: login, grantedById: id, createdAt: new Date(), expiresAt: null }
           await tx.insert(projectPermissions).values({ projectSlug: folder, userId, ...grant }).onConflictDoUpdate({ target: [projectPermissions.spaceId, projectPermissions.projectSlug, projectPermissions.userId], set: grant })
         }
         return true

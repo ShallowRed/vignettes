@@ -7,7 +7,7 @@ const ROOT = join(import.meta.dirname, '../..')
 const read = (file: string) => readFileSync(join(ROOT, file), 'utf8')
 
 // Permission sets of Scaleway, which the guide names and the code does not.
-const SCALEWAY_PERMISSION = /^ObjectStorage(?:Objects|Buckets)(?:Read|Write)$/
+const SCALEWAY_PERMISSION = /^ObjectStorage(?:Objects|Buckets)(?:Read|Write|Delete)$/
 
 const CHECKED_PATH = /^(?:\.github|docs|examples|layers|packages|plugins|presentations|scripts|server|shared|site|src|test|themes)\/\S*$/
 // Files of the content directory, of a build or of a branch, which `main` does not hold.

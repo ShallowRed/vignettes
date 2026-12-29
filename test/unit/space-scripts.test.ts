@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { databaseEnv } from '../../layers/studio/server/db/config'
 import { openDatabaseFile } from '../../layers/studio/server/db/open'
 import { makePgliteDir, PGLITE_TIMEOUT } from './helpers/adapters'
@@ -100,6 +100,22 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
     expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 0, stdout: expect.stringContaining('complété sous le nom equipe') })
     const members = await onDatabase(async database => database.inSpace((await database.instance.spaces.bySlug('equipe'))!.id).members.list())
     expect(members.map(({ login, role }) => [login, role])).toEqual([['zoe', 'owner']])
+  })
+
+  it('give the name of an erased space to nobody, and a start of the server that listed it writes nothing in it', async () => {
+    await ownFirstSpace()
+    const applied = await onDatabase(async ({ inSpace, instance, migrateData }) => {
+      await instance.accounts.upsertOnLogin({ id: 9, login: 'eve' })
+      const { id } = await instance.spaces.create({ slug: 'equipe', name: 'Équipe' })
+      await inSpace(id).members.setRole(9, 'owner')
+      vi.spyOn(instance.spaces, 'list').mockResolvedValue(await instance.spaces.list())
+      await instance.spaces.close(id, 9)
+      await instance.purge.eraseSpace(id, new Date(Date.now() + 60_000))
+      await migrateData()
+      return await Promise.all([1, id].map(async space => (await inSpace(space).rewrites.appliedMigrations()).size > 0))
+    })
+    expect(applied).toEqual([true, false])
+    expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 1, stderr: expect.stringContaining('Un espace porte ou a porté le nom equipe.') })
   })
 
   it('let a space publish from its creation or later, and take the right back', async () => {

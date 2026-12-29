@@ -261,7 +261,7 @@ describe('seed', () => {
   it('spares a deck that only shares the prefix, and the kit folder holding it', async () => {
     await seedAccount(1, 'boss', 'owner')
     await seed(asUser(1, 'boss'))
-    await useDbContent().writer.save({ slug: 'recette-de-cuisine', raw: '---\ntitle: Mine\nproject: recette-partage\n---\n\n# Mine', actor: 'boss', accessFromText: true })
+    await useDbContent().writer.save({ slug: 'recette-de-cuisine', raw: '---\ntitle: Mine\nproject: recette-partage\n---\n\n# Mine', actor: 'unknown', accessFromText: true })
     await useDeckMeta().update('recette-de-cuisine', { title: 'Mine', project: 'recette-partage' })
 
     await resetRecette()
@@ -293,7 +293,7 @@ describe('seed', () => {
     await seed(asUser(1, 'boss'))
     await resetRecette()
     await useProjectStore().create({ title: 'Privé', slug: 'recette-prive' })
-    await useDbContent().writer.save({ slug: 'recette-non-listee', raw: '---\ntitle: Hidden\nproject: recette-prive\n---\n\n# Hidden', actor: 'boss', accessFromText: true })
+    await useDbContent().writer.save({ slug: 'recette-non-listee', raw: '---\ntitle: Hidden\nproject: recette-prive\n---\n\n# Hidden', actor: 'unknown', accessFromText: true })
     await useDeckMeta().update('recette-non-listee', { project: 'recette-prive' })
     expect(await hasRecetteData()).toBe(true)
 

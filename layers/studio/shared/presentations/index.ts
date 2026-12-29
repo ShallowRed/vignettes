@@ -1,3 +1,4 @@
+export * from './authors'
 export * from './catalog-view'
 export * from './deck-slug'
 export * from './family'

@@ -11,7 +11,7 @@ describe.each(ADAPTERS)('content archive ($name)', (adapter) => {
   it('reads every deck by slug, trashed ones included, with its served markdown', async () => {
     await seedDeck(db.rows, 'zeta', { managed: true, deletedAt: NOW })
     await seedDeck(db.rows, 'alpha', { alias: 'a', family: 'f' })
-    await db.stores.content.writer.save({ slug: 'alpha', raw: '# alpha', actor: 'ana', accessFromText: true })
+    await db.stores.content.writer.save({ slug: 'alpha', raw: '# alpha', actor: 'unknown', accessFromText: true })
     expect(await archive().decks()).toMatchObject([
       { slug: 'alpha', alias: 'a', family: 'f', managed: true, trashed: false, raw: '# alpha' },
       { slug: 'zeta', managed: true, trashed: true, raw: null },
@@ -104,7 +104,7 @@ describe.each(ADAPTERS)('a version that replaces another ($name)', (adapter) => 
 
   it('is refused with every write once another version is served', async () => {
     const { archive } = db.stores
-    const stamp = { by: 'test', at: NOW }
+    const stamp = { by: 'unknown', at: NOW }
     await archive.apply([{ kind: 'deck', slug: 'a', axes: {} }, { kind: 'version', slug: 'a', raw: '# One', replaces: null }], stamp)
     const [{ publishedVersionId }] = await archive.decks() as [{ publishedVersionId: number }]
     await archive.apply([{ kind: 'version', slug: 'a', raw: '# Two', replaces: publishedVersionId }], stamp)

@@ -1,3 +1,4 @@
+import type { Author } from '../presentations/authors'
 import type { SpaceKind } from '../spaces/index'
 import type { AccountRole, Role } from './roles'
 
@@ -126,8 +127,12 @@ export interface AccountStore {
    * `SoleOwnerError` when it is the only open owner of the space of a team.
    */
   close: (id: number) => Promise<void>
-  /** Opens again an account that its person closed; a space closed on its own stays closed. */
-  reopen: (id: number) => Promise<void>
+  /**
+   * Opens again an account that its person closed, and returns false when the
+   * instance erased it. A personal space closed on its own stays closed, for the
+   * whole `CLOSING_DAYS` again.
+   */
+  reopen: (id: number) => Promise<boolean>
   /**
    * Suspends an account for a reason, or opens it again with null: the end of a
    * suspension gives its person the whole `CLOSING_DAYS` again to reopen the
@@ -166,7 +171,7 @@ export interface MemberStore {
    * keeps its role and its grants. The space shows the account by `invitedAs`
    * until `visit`; null shows its name at once. Throws `FolderMissingError`.
    */
-  invite: (invitation: { userId: number, role: AccountRole, invitedAs: string | null, folder?: string, grantedBy: string }) => Promise<boolean>
+  invite: (invitation: { userId: number, role: AccountRole, invitedAs: string | null, folder?: string, grantedBy: Author }) => Promise<boolean>
   /** Records that the account opened the space, which then shows its name. */
   visit: (userId: number) => Promise<void>
   /**

@@ -1,6 +1,7 @@
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { ContentArchive } from '../ports.ts'
 import { asc, eq } from 'drizzle-orm'
+import { storedAuthor } from '../../../shared/presentations/authors.ts'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
@@ -58,6 +59,7 @@ export function createContentArchive(db: Db): ContentArchive {
     },
 
     async apply(writes, { by, at }) {
+      const author = storedAuthor(by)
       db.transaction((tx) => {
         for (const write of writes) {
           if (write.kind === 'project') {
@@ -81,7 +83,7 @@ export function createContentArchive(db: Db): ContentArchive {
                 throw new PublishedVersionChangedError(write.slug)
             }
             const version = tx.insert(deckVersions)
-              .values({ deckSlug: write.slug, raw: write.raw, publishedBy: by, publishedAt: at })
+              .values({ deckSlug: write.slug, raw: write.raw, publishedBy: author.login, publishedById: author.id, publishedAt: at })
               .returning({ id: deckVersions.id })
               .get()!
             tx.update(decks).set({ publishedVersionId: version.id, updatedAt: at }).where(eq(decks.slug, write.slug)).run()

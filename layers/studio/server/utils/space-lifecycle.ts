@@ -112,6 +112,7 @@ export async function reopenAccount(event: H3Event): Promise<void> {
   const { id, login, closing } = await accountOf(event)
   if (!closing)
     return
-  await useAccountStore().reopen(id)
+  if (!await useAccountStore().reopen(id))
+    throw createError({ statusCode: 401, statusMessage: 'Not signed in' })
   securityLog(event, 'account-reopening', { account: id }, login)
 }

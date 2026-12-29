@@ -2,6 +2,7 @@ import type { DeckContent } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { prepareDeckWrite, splitFrontmatter } from '@vignettes/core/deck'
 import { and, eq, isNull } from 'drizzle-orm'
+import { storedAuthor } from '../../../shared/presentations/authors.ts'
 import { publicationAccess, readsPublishedText } from '../../../shared/presentations/publication-access.ts'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
@@ -69,6 +70,7 @@ export function createDbContent(db: PostgresDb): DeckContent {
           const [space] = await tx.select({ publishes: spaces.publishes }).from(spaces).where(eq(spaces.id, TRANSACTION_SPACE))
           const accessAxes = publicationAccess(current, prepared.raw, { accessFromText: input.accessFromText, publishedRaw: published?.raw, publishes: space!.publishes })
 
+          const publisher = storedAuthor(input.actor)
           const derived = {
             title: (meta.title as string) || prepared.slug,
             theme: (meta.theme as string) ?? null,
@@ -83,7 +85,8 @@ export function createDbContent(db: PostgresDb): DeckContent {
             .values({
               deckSlug: prepared.slug,
               raw: prepared.raw,
-              publishedBy: input.actor ?? 'unknown',
+              publishedBy: publisher.login,
+              publishedById: publisher.id,
               publishedAt: now,
             })
             .returning({ id: deckVersions.id })

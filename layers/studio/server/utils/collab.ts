@@ -1,9 +1,11 @@
+import type { Author } from '#shared/presentations'
 import type { Connection, Document, onStoreDocumentPayload } from '@hocuspocus/server'
 import type { DraftStore } from '@vignettes/core/deck'
 import type { DraftFollow } from './content-push'
 import { CLOSE_REASONS, REFUSAL_REASONS } from '#shared/collab/close-reasons'
 import { roomName } from '#shared/collab/room'
 import { DECK_TEXT_FIELD, DraftLineageError, dropPending, followOutcome, followText, includesState, isDeckTextUpdate, markdownToYDocUpdate, mergeDraftUpdate, replaceText, sharesLineage, yDocUpdateToMarkdown } from '#shared/collab/ydoc'
+import { storedAuthor } from '#shared/presentations'
 import { Hocuspocus } from '@hocuspocus/server'
 import { isDeckSlug, MAX_DECK_LENGTH } from '@vignettes/core/deck'
 import * as Y from 'yjs'
@@ -44,8 +46,8 @@ export const MAX_PEER_BYTES = 2 * MAX_MESSAGE_BYTES
 export interface CollabContext {
   deck: string
   space: number
-  /** Login of the account behind the socket; null for a content token. */
-  user?: string | null
+  /** Who edits through the connection; null for a write of the server. */
+  user?: Author | null
   /** False for a write of the server that leaves no snapshot of its own. */
   snapshot?: boolean
 }
@@ -203,19 +205,20 @@ export const SNAPSHOT_INTERVAL_MS = 5 * 60_000
 // Who edited each room since its last snapshot. Process memory: a restart
 // between two snapshots forgets the logins of the interval, and a second
 // instance would keep its own list.
-const contributors = new Map<string, Set<string>>()
+const contributors = new Map<string, Map<string | number, Author>>()
 
 /** Adds `user` to the editors of the room, whom the next snapshot of its deck names. */
-export function noteContributor(room: string, user: string | null | undefined): void {
+export function noteContributor(room: string, user: Author | null | undefined): void {
   if (!user)
     return
   if (!contributors.has(room))
-    contributors.set(room, new Set())
-  contributors.get(room)!.add(user)
+    contributors.set(room, new Map())
+  const { id, login } = storedAuthor(user)
+  contributors.get(room)!.set(id ?? login, user)
 }
 
-function authorsOf(room: string, extra: string[] = []): string[] {
-  return [...new Set([...(contributors.get(room) ?? []), ...extra])]
+function authorsOf(room: string): Author[] {
+  return [...(contributors.get(room)?.values() ?? [])]
 }
 
 /**
@@ -225,7 +228,7 @@ function authorsOf(room: string, extra: string[] = []): string[] {
  * leaving, solo save, restore, request) does not. Returns the id, or null when
  * nothing was kept.
  */
-export async function recordDraftSnapshot(slug: string, raw: string, options: { by?: string | null, force?: boolean, label?: string | null } = {}): Promise<number | null> {
+export async function recordDraftSnapshot(slug: string, raw: string, options: { by?: Author | null, force?: boolean, label?: string | null } = {}): Promise<number | null> {
   const store = useSnapshotStore()
   const latest = await store.latest(slug)
   if (latest && latest.raw === raw && !options.label)
@@ -233,7 +236,8 @@ export async function recordDraftSnapshot(slug: string, raw: string, options: { 
   if (!options.force && latest && Date.now() - latest.createdAt < SNAPSHOT_INTERVAL_MS)
     return null
   const room = roomOf(slug)
-  const id = await store.add(slug, { raw, authors: authorsOf(room, options.by ? [options.by] : []), label: options.label })
+  noteContributor(room, options.by)
+  const id = await store.add(slug, { raw, authors: authorsOf(room), label: options.label })
   contributors.delete(room)
   return id
 }
@@ -467,7 +471,7 @@ async function endDirectWrite(slug: string, connection: Awaited<ReturnType<Hocus
  * draft. The write leaves no snapshot; the callers record theirs. Throws when
  * the stored draft does not hold the write.
  */
-export async function writeDraftText(slug: string, raw: string, by?: string | null): Promise<void> {
+export async function writeDraftText(slug: string, raw: string, by?: Author | null): Promise<void> {
   const drafts = useDraftStore()
   if (!await drafts.load(slug) && !await publishedSource.load(slug) && await drafts.create(slug, markdownToYDocUpdate(raw)))
     return
@@ -528,7 +532,7 @@ export function announcePublication(slug: string): void {
  * The text being replaced is kept as a snapshot first, so the restore can be
  * undone from the history.
  */
-export async function replaceDraft(slug: string, raw: string, by?: string | null): Promise<void> {
+export async function replaceDraft(slug: string, raw: string, by?: Author | null): Promise<void> {
   const current = await currentDraftText(slug)
   if (current !== null && current !== raw)
     await recordDraftSnapshot(slug, current, { by, force: true })

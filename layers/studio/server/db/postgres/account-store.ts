@@ -1,7 +1,10 @@
 import type { AccountSpace, AccountStore } from '#shared/access'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
+import type { AccountAuthor } from '../../../shared/presentations/authors.ts'
 import type { PostgresDb } from './index.ts'
 import { randomInt } from 'node:crypto'
-import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
+import { isTechnicalAuthor, withoutAuthor } from '../../../shared/presentations/authors.ts'
 import { closingEnd, FIRST_SPACE } from '../../../shared/spaces/index.ts'
 import { handleKey, invitedPlaceholder, isInvitedPlaceholder } from '../identities.ts'
 import { SoleOwnerError, SpacesChangedError, SuspendedSpaceError } from '../ports.ts'
@@ -9,7 +12,8 @@ import { readRole } from '../stored-values.ts'
 import { asAccount, enterSpace } from './index.ts'
 import { hasOtherOpenOwner, readOtherOpenOwner } from './owners.ts'
 import { lockSpaces } from './quota.ts'
-import { commentMessages, commentThreads, deckPermissions, personalTokens, projectPermissions, spaceMembers, spaces, users } from './schema.ts'
+import { retryOnce } from './retry.ts'
+import { commentMessages, commentThreads, deckDraftSnapshots, deckPermissions, deckVersions, personalTokens, projectPermissions, spaceMembers, spaces, users } from './schema.ts'
 import { CLOSING, PERSONAL_ACCOUNT, renewClosing, SUSPENSION } from './space-store.ts'
 
 type NewUser = Omit<typeof users.$inferInsert, 'id'>
@@ -35,7 +39,7 @@ const CLOSING_ATTEMPTS = 3
  * gives it no charge of a space. The policy `own_memberships` lists them until
  * the transaction enters a space.
  */
-async function ownedSpaces(tx: PostgresDb, id: number): Promise<number[]> {
+export async function ownedSpaces(tx: PostgresDb, id: number): Promise<number[]> {
   await tx.execute(asAccount(id))
   const rows = await tx.select({ id: spaceMembers.spaceId })
     .from(spaceMembers)
@@ -81,6 +85,47 @@ async function closeAccount(tx: PostgresDb, id: number): Promise<boolean> {
   return true
 }
 
+/**
+ * Empties the name and the id of an account where the current space keeps them
+ * as an author. A server before the ids wrote the login alone, which the account
+ * may share with a script or a token (`TECHNICAL_AUTHORS`).
+ */
+async function removeAuthor(tx: PostgresDb, account: AccountAuthor): Promise<void> {
+  const { id, login } = account
+  const wrote = (authorId: AnyPgColumn, name: AnyPgColumn) => isTechnicalAuthor(login) ? eq(authorId, id) : or(eq(authorId, id), and(isNull(authorId), eq(name, login)))
+  await tx.update(deckVersions).set({ publishedBy: '', publishedById: null }).where(wrote(deckVersions.publishedById, deckVersions.publishedBy))
+  await tx.update(deckPermissions).set({ grantedBy: '', grantedById: null }).where(wrote(deckPermissions.grantedById, deckPermissions.grantedBy))
+  await tx.update(projectPermissions).set({ grantedBy: '', grantedById: null }).where(wrote(projectPermissions.grantedById, projectPermissions.grantedBy))
+  const snapshots = await tx.select({ id: deckDraftSnapshots.id, authors: deckDraftSnapshots.authors, authorIds: deckDraftSnapshots.authorIds })
+    .from(deckDraftSnapshots)
+    .where(or(sql`${deckDraftSnapshots.authorIds}::jsonb @> to_jsonb(${id}::integer)`, sql`${deckDraftSnapshots.authors}::jsonb @> to_jsonb(${login}::text)`))
+  for (const { id: snapshot, ...authors } of snapshots)
+    await tx.update(deckDraftSnapshots).set(withoutAuthor(authors, account)).where(eq(deckDraftSnapshots.id, snapshot))
+}
+
+/**
+ * Removes an account, whose row the caller locked with the spaces it created:
+ * its comments and its versions stay, without its name.
+ */
+export async function removeAccount(tx: PostgresDb, account: AccountAuthor): Promise<void> {
+  const { id } = account
+  // The row security policies show the rows of the space set last in the
+  // transaction: each space in turn.
+  for (const space of await tx.select({ id: spaces.id }).from(spaces).where(isNull(spaces.purgingAt))) {
+    await tx.execute(enterSpace(space.id))
+    await tx.update(commentMessages).set({ authorUserId: null, authorLogin: null }).where(eq(commentMessages.authorUserId, id))
+    await tx.update(commentThreads).set({ authorUserId: null, authorLogin: null }).where(eq(commentThreads.authorUserId, id))
+    await tx.update(commentThreads).set({ resolvedByUserId: null, resolvedByLogin: null }).where(eq(commentThreads.resolvedByUserId, id))
+    await removeAuthor(tx, account)
+    await tx.delete(deckPermissions).where(eq(deckPermissions.userId, id))
+    await tx.delete(projectPermissions).where(eq(projectPermissions.userId, id))
+    await tx.delete(spaceMembers).where(eq(spaceMembers.userId, id))
+  }
+  await tx.update(spaces).set({ createdBy: null }).where(eq(spaces.createdBy, id))
+  await tx.delete(personalTokens).where(eq(personalTokens.userId, id))
+  await tx.delete(users).where(eq(users.id, id))
+}
+
 /** PostgreSQL adapter for the `AccountStore` port. */
 export function createAccountStore(db: PostgresDb): AccountStore {
   /** The account of this provider whose login names the same handle, if any. */
@@ -103,60 +148,70 @@ export function createAccountStore(db: PostgresDb): AccountStore {
     return rows.map(({ suspension, closing, invitedAs, ...space }) => ({ ...space, role: readRole(space.role)!, suspended: suspension !== null, closingUntil: closing && closingEnd(closing).toISOString(), invited: invitedAs !== null }))
   }
 
-  return {
-    async upsertOAuthLogin(identity, opts) {
-      const now = new Date()
-      const [existing] = await db.select({ id: users.id }).from(users).where(and(eq(users.provider, identity.provider), eq(users.providerId, identity.providerId)))
-      if (existing) {
-        await db.update(users)
+  /** Writes a login to its account, added when there is none; null when the instance erased that account meanwhile. */
+  async function writeLogin(...[identity, opts]: Parameters<AccountStore['upsertOAuthLogin']>): Promise<{ id: number } | null> {
+    const now = new Date()
+    const [existing] = await db.select({ id: users.id }).from(users).where(and(eq(users.provider, identity.provider), eq(users.providerId, identity.providerId)))
+    if (existing) {
+      const updated = await db.update(users)
+        .set({
+          login: identity.login,
+          name: identity.name ?? null,
+          avatarUrl: identity.avatarUrl ?? null,
+          email: identity.email,
+          lastLoginAt: now,
+        })
+        .where(eq(users.id, existing.id))
+        .returning({ id: users.id })
+      return updated[0] ?? null
+    }
+    // First login may claim an invited account; `../sqlite/account-store.ts` gives the rules.
+    if (opts?.claimInvited) {
+      const [placeholder] = await db.select().from(users).where(and(eq(users.provider, identity.provider), eq(users.providerId, invitedPlaceholder(identity.login))))
+      const candidate = placeholder ?? await findAccountByHandle(identity.provider, identity.login)
+      // Only an unclaimed placeholder may be taken over, a real account never.
+      const stub = candidate && isInvitedPlaceholder(candidate.providerId) ? candidate : undefined
+      if (stub) {
+        const claimed = await db.update(users)
           .set({
+            providerId: identity.providerId,
             login: identity.login,
             name: identity.name ?? null,
             avatarUrl: identity.avatarUrl ?? null,
             email: identity.email,
             lastLoginAt: now,
           })
-          .where(eq(users.id, existing.id))
-        return { id: existing.id }
+          .where(eq(users.id, stub.id))
+          .returning({ id: users.id })
+        return claimed[0] ?? null
       }
-      // First login may claim an invited account; `../sqlite/account-store.ts` gives the rules.
-      if (opts?.claimInvited) {
-        const [placeholder] = await db.select().from(users).where(and(eq(users.provider, identity.provider), eq(users.providerId, invitedPlaceholder(identity.login))))
-        const candidate = placeholder ?? await findAccountByHandle(identity.provider, identity.login)
-        // Only an unclaimed placeholder may be taken over, a real account never.
-        const stub = candidate && isInvitedPlaceholder(candidate.providerId) ? candidate : undefined
-        if (stub) {
-          await db.update(users)
-            .set({
-              providerId: identity.providerId,
-              login: identity.login,
-              name: identity.name ?? null,
-              avatarUrl: identity.avatarUrl ?? null,
-              email: identity.email,
-              lastLoginAt: now,
-            })
-            .where(eq(users.id, stub.id))
-          return { id: stub.id }
-        }
-      }
-      return db.transaction(async (tx) => {
-        const first = (await tx.select({ id: users.id }).from(users).limit(1)).length === 0
-        const row = await insertUser(tx, {
-          provider: identity.provider,
-          providerId: identity.providerId,
-          login: identity.login,
-          name: identity.name ?? null,
-          avatarUrl: identity.avatarUrl ?? null,
-          email: identity.email,
-          createdAt: now,
-          lastLoginAt: now,
-        })
-        if (first && opts?.firstIsOwner) {
-          await tx.execute(enterSpace(FIRST_SPACE))
-          await tx.insert(spaceMembers).values({ spaceId: FIRST_SPACE, userId: row.id, role: 'owner' })
-        }
-        return { id: row.id }
+    }
+    return db.transaction(async (tx) => {
+      const first = (await tx.select({ id: users.id }).from(users).limit(1)).length === 0
+      const row = await insertUser(tx, {
+        provider: identity.provider,
+        providerId: identity.providerId,
+        login: identity.login,
+        name: identity.name ?? null,
+        avatarUrl: identity.avatarUrl ?? null,
+        email: identity.email,
+        createdAt: now,
+        lastLoginAt: now,
       })
+      if (first && opts?.firstIsOwner) {
+        await tx.execute(enterSpace(FIRST_SPACE))
+        await tx.insert(spaceMembers).values({ spaceId: FIRST_SPACE, userId: row.id, role: 'owner' })
+      }
+      return { id: row.id }
+    })
+  }
+
+  return {
+    async upsertOAuthLogin(identity, opts) {
+      const account = await writeLogin(identity, opts) ?? await writeLogin(identity, opts)
+      if (!account)
+        throw new Error('The account of this login was erased twice')
+      return account
     },
 
     async upsertOnLogin(profile) {
@@ -241,7 +296,16 @@ export function createAccountStore(db: PostgresDb): AccountStore {
     },
 
     async reopen(id) {
-      await db.update(users).set({ closingAt: null }).where(eq(users.id, id))
+      return db.transaction(async (tx) => {
+        const personal = (await tx.select({ id: spaces.id }).from(spaces).where(and(eq(spaces.createdBy, id), eq(spaces.kind, 'personal')))).map(space => space.id)
+        // The space before the account, as every transaction that takes both.
+        await lockSpaces(tx, personal)
+        const reopened = await tx.update(users).set({ closingAt: null }).where(eq(users.id, id)).returning({ id: users.id })
+        if (reopened.length === 0)
+          return false
+        await renewClosing(tx, { spaces: personal })
+        return true
+      })
     },
 
     async endSessions(id) {
@@ -260,28 +324,15 @@ export function createAccountStore(db: PostgresDb): AccountStore {
       })
     },
 
-    async remove(id) {
-      return db.transaction(async (tx) => {
-        const [row] = await tx.select({ id: users.id }).from(users).where(eq(users.id, id))
-        if (!row)
-          return false
-        // The row security policies show the rows of the space set last in the
-        // transaction: each space in turn.
-        for (const space of await tx.select({ id: spaces.id }).from(spaces)) {
-          await tx.execute(enterSpace(space.id))
-          await tx.update(commentMessages).set({ authorUserId: null, authorLogin: null }).where(eq(commentMessages.authorUserId, id))
-          await tx.update(commentThreads).set({ authorUserId: null, authorLogin: null }).where(eq(commentThreads.authorUserId, id))
-          await tx.update(commentThreads).set({ resolvedByUserId: null, resolvedByLogin: null }).where(eq(commentThreads.resolvedByUserId, id))
-          await tx.delete(deckPermissions).where(eq(deckPermissions.userId, id))
-          await tx.delete(projectPermissions).where(eq(projectPermissions.userId, id))
-          await tx.delete(spaceMembers).where(eq(spaceMembers.userId, id))
-        }
-        await tx.update(spaces).set({ createdBy: null }).where(eq(spaces.createdBy, id))
-        await tx.delete(personalTokens).where(eq(personalTokens.userId, id))
-        await tx.delete(users).where(eq(users.id, id))
-        return true
-      })
-    },
+    remove: id => retryOnce(() => db.transaction(async (tx) => {
+      // The spaces before the account, the order of every transaction that locks both.
+      await lockSpaces(tx, (await tx.select({ id: spaces.id }).from(spaces).where(eq(spaces.createdBy, id))).map(space => space.id))
+      const [account] = await tx.select({ id: users.id, login: users.login }).from(users).where(eq(users.id, id)).for('update')
+      if (!account)
+        return false
+      await removeAccount(tx, account)
+      return true
+    })),
 
     spaces: spacesOf,
   }

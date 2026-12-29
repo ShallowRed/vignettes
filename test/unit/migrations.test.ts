@@ -1,5 +1,6 @@
 import type { InstanceStores, SpaceStores } from '../../layers/studio/server/db/ports'
 import type { PostgresDb } from '../../layers/studio/server/db/postgres/index'
+import type { Rows } from './helpers/adapters'
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,10 +12,10 @@ import { migrate as migrateSqliteFolder } from 'drizzle-orm/better-sqlite3/migra
 import { drizzle } from 'drizzle-orm/pglite'
 import { migrate as migratePgliteFolder } from 'drizzle-orm/pglite/migrator'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { openPglite, MIGRATIONS_DIR as POSTGRES_MIGRATIONS, postgresInstanceStores, SPACE_TABLES } from '../../layers/studio/server/db/postgres/index'
+import { enterSpace, openPglite, MIGRATIONS_DIR as POSTGRES_MIGRATIONS, postgresInstanceStores, SPACE_TABLES } from '../../layers/studio/server/db/postgres/index'
 import * as pgSchema from '../../layers/studio/server/db/postgres/schema'
 import { createSqliteInstanceStores, migrateSqlite, openSqlite, MIGRATIONS_DIR as REPOSITORY_MIGRATIONS, sqliteStoresInSpace } from '../../layers/studio/server/db/sqlite/index'
-import { freshSqlite, PGLITE_TIMEOUT } from './helpers/adapters'
+import { freshSqlite, PGLITE_TIMEOUT, postgresRows, sqliteRows } from './helpers/adapters'
 
 const MIGRATIONS_DIR = join(process.cwd(), REPOSITORY_MIGRATIONS)
 
@@ -316,6 +317,33 @@ async function expectReadableInSpace(stores: SpaceStores, instance: InstanceStor
   expect(await Promise.all([101, 202, 303].map(id => stores.members.roleOf(id)))).toEqual(['owner', 'editor', 'viewer'])
 }
 
+/** Rows of a deck by authors of every kind, one account with the login of a script. */
+function rowsByAuthors(at: string): string[] {
+  return [
+    `INSERT INTO users (id, provider, provider_id, login, role, created_at, last_login_at) VALUES (505, 'github', '505', 'content-push', 'viewer', ${at}, ${at})`,
+    `INSERT INTO deck_versions (id, deck_slug, raw, published_by, published_at) VALUES (2, 'deck', '# Two', 'content-push', ${at}), (3, 'deck', '# Three', 'gone', ${at})`,
+    `INSERT INTO deck_draft_snapshots (id, deck_slug, raw, authors, created_at) VALUES (2, 'deck', '# Four', '["carol", "gone", "content-push", "alice"]', ${at}), (3, 'deck', '# None', '[]', ${at})`,
+  ]
+}
+
+/** Rows of a second space, which bob signs. */
+const ROWS_OF_SECOND_SPACE = [
+  `INSERT INTO projects (slug, title, created_at, updated_at) VALUES ('atelier', 'Atelier', now(), now())`,
+  `INSERT INTO decks (slug, title, created_at, updated_at) VALUES ('deck', 'Deck', now(), now())`,
+  `INSERT INTO deck_versions (id, deck_slug, raw, published_by, published_at) VALUES (12, 'deck', '# Two', 'bob', now())`,
+  `INSERT INTO deck_draft_snapshots (id, deck_slug, raw, authors, created_at) VALUES (12, 'deck', '# Two', '["bob", "alice"]', now())`,
+  `INSERT INTO deck_permissions (deck_slug, user_id, role, granted_by, created_at) VALUES ('deck', 303, 'editor', 'bob', now())`,
+  `INSERT INTO project_permissions (project_slug, user_id, role, granted_by, created_at) VALUES ('atelier', 303, 'viewer', 'bob', now())`,
+]
+
+/** What the migrations write beside the authors of {@link rowsBeforeSpaces} and {@link rowsByAuthors}. */
+async function expectAuthorIds(rows: Rows): Promise<void> {
+  expect((await rows.select('deckVersions')).map(row => row.publishedById)).toEqual([101, null, null])
+  expect((await rows.select('deckDraftSnapshots')).map(row => row.authorIds)).toEqual([[101], [303, null, null, 101], []])
+  expect((await rows.select('deckPermissions')).map(row => row.grantedById)).toEqual([101])
+  expect((await rows.select('projectPermissions')).map(row => row.grantedById)).toEqual([101])
+}
+
 /**
  * Statements of a server that runs the code before the spaces, which writes the
  * role of an account in `users`, and of one that writes the membership.
@@ -450,6 +478,15 @@ describe('the migrations of the spaces, on SQLite', () => {
     db.$client.close()
   })
 
+  it('write the id of the account beside each author that has one', async () => {
+    const db = databaseBeforeSpaces()
+    for (const statement of rowsByAuthors('1700000000'))
+      db.$client.exec(statement)
+    await migrateSqliteInTwoStarts(db)
+    await expectAuthorIds(sqliteRows(db))
+    db.$client.close()
+  })
+
   it('leave no key between two tables of a space without the space', async () => {
     const db = await databaseWithSpaces()
     migrateSqlite(db)
@@ -539,6 +576,26 @@ describe('the migrations of the spaces, on PostgreSQL', () => {
     expect(await rowsOf(`select tgname from pg_trigger where not tgisinternal`)).toEqual([])
     expect(await rowsOf(`select proname from pg_proc where pronamespace = 'public'::regnamespace`)).toEqual([])
     await expectReadableInSpace(connection.inSpace(1), connection.instance)
+  }, PGLITE_TIMEOUT)
+
+  it('write the id of the account beside each author that has one', async () => {
+    for (const statement of rowsByAuthors(`'2023-11-14T22:13:20Z'`))
+      await rowsOf(statement)
+    await addSpaces()
+    await atVersionBefore(POSTGRES_MIGRATIONS, '0015_author_ids', () => connection.migrate())
+    await rowsOf(`insert into spaces (id, slug, name) values (2, 'second', 'Second')`)
+    await connection.db.transaction(async (tx) => {
+      await tx.execute(enterSpace(2))
+      for (const statement of ROWS_OF_SECOND_SPACE)
+        await tx.execute(sql.raw(statement))
+    })
+    await connection.migrate()
+    await expectAuthorIds(postgresRows(connection.db))
+    const second = postgresRows(connection.db, 2)
+    expect(await second.select('deckVersions')).toEqual([expect.objectContaining({ publishedBy: 'bob', publishedById: 202 })])
+    expect(await second.select('deckDraftSnapshots')).toEqual([expect.objectContaining({ authorIds: [202, 101] })])
+    expect(await second.select('deckPermissions')).toEqual([expect.objectContaining({ grantedById: 202 })])
+    expect(await second.select('projectPermissions')).toEqual([expect.objectContaining({ grantedById: 202 })])
   }, PGLITE_TIMEOUT)
 
   it('leave no key between two tables of a space without the space', async () => {
@@ -631,7 +688,7 @@ describe('a SQLite migration tried on a copy', () => {
     const path = join(dir, 'slides.db')
     const db = openSqlite(path)
     migrateSqlite(db)
-    await sqliteStoresInSpace(db, 1).content.writer.save({ slug: 'deck', raw: '# One', actor: 'alice', accessFromText: true })
+    await sqliteStoresInSpace(db, 1).content.writer.save({ slug: 'deck', raw: '# One', actor: 'unknown', accessFromText: true })
     const contents = () => ({
       decks: db.$client.prepare('select * from decks').all(),
       versions: db.$client.prepare('select * from deck_versions').all(),
