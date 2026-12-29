@@ -39,6 +39,8 @@ export interface ServerConfig {
   origins: Origins
   /** Whether the addresses name the space: a segment on the studio, a subdomain of the deck origin. */
   spaceAddresses: boolean
+  /** Whether any account may create a space (`NUXT_SPACE_SIGNUP`); the routes read `opensSpaces`. */
+  spaceSignup: boolean
   /** The origins of the telemetry services this instance sends to. */
   telemetryOrigins: string[]
 }
@@ -71,9 +73,12 @@ export function readOrigins(env: Record<string, string | undefined>, bundle: Pic
   return { studio: originOf(env.NUXT_STUDIO_URL), decks: originOf(env.NUXT_PUBLIC_DECKS_URL) }
 }
 
-/** A frozen bundle holds one deck and has neither origin: it leaves the setting out. */
-export function readSpaceAddresses(env: Record<string, string | undefined>, bundle: Pick<BundleConfig, 'enabled'>): boolean {
-  return env.NUXT_SPACE_ADDRESSES === '1' && !bundle.enabled
+/** A frozen bundle holds one deck and has neither origin: it leaves the settings of the spaces out. */
+export function readSpaceSettings(env: Record<string, string | undefined>, bundle: Pick<BundleConfig, 'enabled'>): { spaceAddresses: boolean, spaceSignup: boolean } {
+  return {
+    spaceAddresses: env.NUXT_SPACE_ADDRESSES === '1' && !bundle.enabled,
+    spaceSignup: env.NUXT_SPACE_SIGNUP === '1' && !bundle.enabled,
+  }
 }
 
 /**
@@ -107,9 +112,18 @@ export function serverConfig(): ServerConfig {
     trustedProxyHops: /^\d+$/.test(env.NUXT_TRUSTED_PROXY_HOPS ?? '') ? Number(env.NUXT_TRUSTED_PROXY_HOPS) : 0,
     bundle,
     origins: readOrigins(env, bundle),
-    spaceAddresses: readSpaceAddresses(env, bundle),
+    ...readSpaceSettings(env, bundle),
     telemetryOrigins: readTelemetryOrigins(env),
   }
+}
+
+/**
+ * Whether the accounts of this instance create spaces: with the setting, on a
+ * database that takes several spaces and with the addresses that name them.
+ * Without these addresses, a second space would stop the next start of the server.
+ */
+export function opensSpaces({ spaceSignup, spaceAddresses, database }: Pick<ServerConfig, 'spaceSignup' | 'spaceAddresses' | 'database'> = serverConfig()): boolean {
+  return spaceSignup && spaceAddresses && database.driver !== 'sqlite'
 }
 
 /** The session of the studio, as nuxt-auth-utils passes it to h3 `useSession`. */
@@ -147,7 +161,7 @@ export function sessionSettings(): SessionSettings {
  * each restart. The deck origin needs the studio origin, where it sends every
  * other route.
  */
-export function productionConfigProblem(config: Pick<ServerConfig, 'database' | 'frozenS3' | 'origins' | 'spaceAddresses'>): string | undefined {
+export function productionConfigProblem(config: Pick<ServerConfig, 'database' | 'frozenS3' | 'origins' | 'spaceAddresses' | 'spaceSignup'>): string | undefined {
   if (config.database.driver === 'postgres' && !isS3BucketConfigured(config.frozenS3))
     return 'NUXT_DATABASE_URL names a PostgreSQL server, and the bucket is not configured: set NUXT_FROZEN_S3_BUCKET, NUXT_FROZEN_S3_ACCESS_KEY_ID and NUXT_FROZEN_S3_SECRET_ACCESS_KEY.'
   const { studio, decks } = config.origins
@@ -157,4 +171,6 @@ export function productionConfigProblem(config: Pick<ServerConfig, 'database' | 
     return 'NUXT_PUBLIC_DECKS_URL serves the decks apart from the studio: set NUXT_STUDIO_URL to the address of the studio, another origin.'
   if (config.spaceAddresses && !decks)
     return 'NUXT_SPACE_ADDRESSES=1 serves the decks of each space from a subdomain: set NUXT_PUBLIC_DECKS_URL and NUXT_STUDIO_URL.'
+  if (config.spaceSignup && !opensSpaces(config))
+    return 'NUXT_SPACE_SIGNUP=1 lets any account create a space: set NUXT_SPACE_ADDRESSES=1, on a PostgreSQL database.'
 }

@@ -135,10 +135,13 @@ describe('sharing a deck by handle (POST /api/admin/decks/:slug/permissions)', (
     expect((await testRows().select('users')).map(u => u.login)).not.toContain('new-person')
   })
 
-  it('answers a deck that does not exist with 404, except to the owner', async () => {
-    const ghost = { params: { slug: 'ghost-deck' }, body: handleBody('outsider') }
-    await expect(shareByHandle(editor(ghost))).rejects.toMatchObject({ statusCode: 404 })
-    await expect(shareByHandle(owner(ghost))).resolves.toMatchObject({ ok: true })
+  it('answers a deck that does not exist with 404, and creates none', async () => {
+    const ghost = { params: { slug: 'ghost-deck', userId: '13' }, body: handleBody('outsider') }
+    for (const as of [editor, owner]) {
+      await expect(shareByHandle(as(ghost))).rejects.toMatchObject({ statusCode: 404 })
+      await expect(setGrant(as({ ...ghost, body: { role: 'viewer' } }))).rejects.toMatchObject({ statusCode: 404 })
+    }
+    expect((await testRows().select('decks')).map(row => row.slug)).not.toContain('ghost-deck')
   })
 
   it('refuses a trashed deck (404)', async () => {
@@ -337,7 +340,33 @@ describe('the routes the owner keeps', () => {
     expect(invited).toMatchObject({ login: 'someone', role: 'viewer', invited: true })
     await expect(useMemberStore().roleOf(invited.id)).resolves.toBe('viewer')
     await useMemberStore().setRole(invited.id, 'editor')
-    await expect(invite(owner({ body: { provider: 'github', handle: 'someone' } }))).resolves.toMatchObject({ id: invited.id, role: 'editor' })
+    await expect(invite(owner({ body: { provider: 'github', handle: 'someone', role: 'owner' } }))).resolves.toMatchObject({ id: invited.id, role: 'editor', joined: false })
+    await expect(useMemberStore().roleOf(invited.id)).resolves.toBe('editor')
+  })
+
+  it('shows the name of a known account at once, without the space addresses', async () => {
+    await useAccountStore().upsertOnLogin({ id: 60, login: 'known', name: 'Known Person' })
+    await expect(invite(owner({ body: { provider: 'github', handle: 'Known' } }))).resolves.toMatchObject({ id: 60, login: 'known', name: 'Known Person', invited: false, joined: true })
+  })
+
+  it('invites an account with a role, or a viewer with a folder to read', async () => {
+    await expect(invite(owner({ body: { provider: 'github', handle: 'writer', role: 'editor' } }))).resolves.toMatchObject({ role: 'editor', joined: true })
+    const { id } = await invite(owner({ body: { provider: 'google', handle: 'Ann@Example.org', folder: 'client' } }))
+    await expect(useProjectPermissionStore().get('client', id)).resolves.toBe('viewer')
+  })
+
+  it('refuses a folder for another role or a subfolder (400), and one the space does not have (404), and invites nobody', async () => {
+    await useProjectStore().create({ title: 'Bin', slug: 'bin' })
+    await useProjectStore().softDelete('bin')
+    for (const [body, status] of [[{ role: 'editor', folder: 'client' }, 400], [{ folder: 'client/sub' }, 400], [{ role: 'admin' }, 400], [{ folder: 'nowhere' }, 404], [{ folder: 'bin' }, 404]] as const)
+      await expect(invite(owner({ body: { provider: 'github', handle: 'new-person', ...body } }))).rejects.toMatchObject({ statusCode: status })
+    expect((await testRows().select('users')).map(u => u.login)).not.toContain('new-person')
+  })
+
+  it('counts the invitations with the shares of the account (429)', async () => {
+    for (let i = 0; i < 30; i++)
+      await invite(owner({ body: { provider: 'github', handle: `person-${i}` } }))
+    await expect(shareByHandle(owner(onDeck({ body: handleBody('one-more') })))).rejects.toMatchObject({ statusCode: 429 })
   })
 
   it('removes another owner once demoted, and refuses it before (400)', async () => {

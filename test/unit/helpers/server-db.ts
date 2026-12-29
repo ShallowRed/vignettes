@@ -170,6 +170,12 @@ export function bearer(token: string, over: Record<string, unknown> = {}): any {
   return anon({ headers: { authorization: `Bearer ${token}` }, ...over })
 }
 
+/** A deck row without a text, as `POST /api/presentations` anchors one before its first draft. */
+export async function seedDeckRow(slug = 'deck') {
+  const now = new Date()
+  await testRows().insert('decks', { slug, title: slug, createdAt: now, updatedAt: now })
+}
+
 /** An account the way a login creates it, and its membership of the space with this role. */
 export async function seedAccount(id: number, login: string, role: Exclude<Role, 'anonymous'>) {
   await useAccountStore().upsertOnLogin({ id, login })

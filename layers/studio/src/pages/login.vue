@@ -55,7 +55,7 @@ useHead({ title: () => closed.value ? t('auth.deckError.notFoundTitle') : t('aut
 // comes from.
 const { helpUrl, privacyContact } = useRuntimeConfig().public
 const suspension = computed(() => session.value?.suspension)
-const withoutSpace = computed(() => session.value?.spaces?.length === 0 && !suspension.value)
+const withoutSpace = computed(() => session.value?.spaces?.every(({ invited }) => invited) && !suspension.value)
 const siteUrl = computed(() => presentationAddress(helpUrl, locale.value))
 const catalogLink = computed(() => {
   if (!outsideSpaces(session.value))
@@ -246,7 +246,7 @@ const devRoles = computed(() => [
 
         <i18n-t
           v-if="withoutSpace"
-          :keypath="privacyContact ? 'auth.login.invitationContact' : 'auth.login.invitation'"
+          :keypath="session?.opensSpaces ? 'auth.login.creation' : privacyContact ? 'auth.login.invitationContact' : 'auth.login.invitation'"
           tag="p"
           class="mb-1 text-sm text-muted text-pretty"
           scope="global"

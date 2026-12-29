@@ -25,7 +25,7 @@ export interface RemoteDeps {
 
 export interface Stub { slug: string, raw: string }
 
-export type RemoteAction = 'republish' | 'create' | 'identical' | 'unpublished-draft'
+export type RemoteAction = 'republish' | 'missing' | 'identical' | 'unpublished-draft'
 
 export interface RemotePlanItem {
   slug: string
@@ -101,7 +101,7 @@ export async function planRemoteRepublish(
     const state = await loadRemoteDeck(deps, stub.slug)
     const base = { slug: stub.slug, title: titleOf(stub.raw), slides: slidesOf(stub.raw), raw: stub.raw, stamp: state?.stamp ?? null, publishedVersion: state?.publishedVersion ?? null }
     if (!state) {
-      items.push({ ...base, action: 'create' })
+      items.push({ ...base, action: 'missing' })
       continue
     }
     if (state.publishedRaw === stub.raw) {
@@ -124,7 +124,7 @@ export interface RemoteResult { slug: string, bytes: number }
 export async function applyRemoteRepublish(deps: RemoteDeps, items: RemotePlanItem[]): Promise<RemoteResult[]> {
   const results: RemoteResult[] = []
   for (const item of items) {
-    if (item.action !== 'republish' && item.action !== 'create')
+    if (item.action !== 'republish')
       continue
     const url = deckUrl(deps.remote, item.slug)
     const saved = await deps.fetch(url, {

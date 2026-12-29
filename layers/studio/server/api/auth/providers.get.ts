@@ -1,7 +1,4 @@
-/**
- * GET /api/auth/providers: the OAuth providers this deployment holds credentials
- * for. The login page shows a button for each one.
- */
+/** The OAuth providers this deployment holds credentials for; the login page shows their buttons only. */
 export default defineEventHandler((event) => {
   const oauth = useRuntimeConfig(event).oauth as
     { github?: { clientId?: string, clientSecret?: string }, google?: { clientId?: string, clientSecret?: string } } | undefined

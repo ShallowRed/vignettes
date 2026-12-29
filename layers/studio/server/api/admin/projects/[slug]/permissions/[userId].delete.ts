@@ -2,11 +2,7 @@ import { assertOwner, folderGrantSlug } from '../../../../../utils/access'
 import { securityLog } from '../../../../../utils/security-log'
 import { useProjectPermissionStore } from '../../../../../utils/sources'
 
-/**
- * DELETE /api/admin/projects/:slug/permissions/:userId: revoke a project grant (owner only).
- *
- * @throws {400} the user id is invalid, or the path is invalid or names a subfolder
- */
+/** DELETE /api/admin/projects/:slug/permissions/:userId — revoke a project grant (owner only). */
 export default defineEventHandler(async (event) => {
   const owner = await assertOwner(event)
 

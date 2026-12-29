@@ -6,8 +6,6 @@ import { securityLog } from '../../utils/security-log'
 /**
  * DELETE /api/tokens/:id: revokes an active token of the signed-in account, and
  * removes one that is already revoked or expired from its list.
- *
- * @throws {404} the account has no such token
  */
 export default defineEventHandler(async (event): Promise<{ action: 'revoked' | 'removed' }> => {
   const actor = await assertSignedIn(event)

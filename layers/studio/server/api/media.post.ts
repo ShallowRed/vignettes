@@ -19,18 +19,11 @@ function imageRefusal(reason: ImageRefusal, mime: string): Error {
 }
 
 /**
- * POST /api/media?deck=<slug>: upload an image, and answer its `src`,
- * `/media/<hash>.<ext>`, which names no bucket. An owner, an editor, or whoever
- * may edit the named deck: the editor offers paste and drop to every writer. The
- * bytes of the file decide its type.
+ * POST /api/media?deck=<slug>: upload an image, for whoever may edit the deck,
+ * and answer its `src`. The deck is recorded with the image, and `/media/**`
+ * opens the image to the readers of the deck.
  *
- * The upload records the deck in the media index, which `/media/**` reads to
- * decide who may see the image. The editor words a refusal in the language of
- * the interface from `data.reason`.
- *
- * @throws {400} the request holds no `file`
  * @throws {413} `size`: the image weighs more than `MAX_MEDIA_MEGABYTES`
- * @throws {413} `space-full`: the image would take the space past its limit, which `data.limit` gives in bytes
  * @throws {415} `type`: the format is not accepted
  * @throws {415} `content`: the bytes do not match the declared type
  * @throws {503} `storage`: the storage did not take the file

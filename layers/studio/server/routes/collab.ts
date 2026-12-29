@@ -18,13 +18,11 @@ interface OpenedPeer {
 }
 
 /**
- * What the route keeps of each peer. `open` resolves the space and the actor
- * before it hands the socket to Hocuspocus, and the first messages of the
- * client arrive meanwhile: the messages, then the close, run one after the
- * other on `queue`. Every `AUTHORIZATION_CHECK_MS`, `check` reads the edit right
- * again on that queue, so a sign-out, a removed grant or a suspension closes the
- * socket, whose later messages are dropped (`refused`). `window` counts the
- * messages of the current `PEER_WINDOW_MS` and their bytes.
+ * What the route keeps of each peer. The first messages of a client arrive
+ * while `open` still resolves the space and the actor: they run one after the
+ * other on `queue`, and so does `check`, which reads the edit right again every
+ * `AUTHORIZATION_CHECK_MS` and closes the socket of a peer that lost it.
+ * `window` counts the messages of the current `PEER_WINDOW_MS` and their bytes.
  */
 interface PeerState {
   deck: string
@@ -83,21 +81,10 @@ function toWebSocketLike(peer: Peer) {
 }
 
 /**
- * Real-time collaboration endpoint (`/collab?deck=<slug>&space=<name>`). The session cookie
- * rides the same-origin upgrade request, so auth happens here, and Hocuspocus
- * receives only already-authorized connections.
- *
- * The deck travels in the query, with the name of its space, because the upgrade must decide BEFORE the
- * Hocuspocus handshake reveals the document name. Authorization mirrors the HTTP
- * edit rule: a privileged role, or an `editor` grant on this deck, so a deck can
- * be shared with an outside collaborator without making them a global editor.
- * `collab.ts` (server/utils) then holds every hook to that same deck.
- *
- * @throws {400} the `deck` parameter is missing or invalid
- * @throws {401} the account may not edit the deck, or no deck has this slug
- * @throws {403} the request comes from a page of another origin, or reached the deck origin
- * @throws {404} the deck is in the trash, or the space does not exist or is suspended
- * @throws {503} the draft storage takes no write
+ * `/collab?deck=<slug>&space=<name>`: the real-time editing of a deck, for
+ * whoever may edit it. The address carries the deck and its space, since the
+ * upgrade is decided before the Hocuspocus handshake names the document.
+ * `collab.ts` of `server/utils` then holds every hook to that deck.
  */
 export default defineWebSocketHandler({
   async upgrade(request) {

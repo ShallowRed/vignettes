@@ -8,19 +8,12 @@ import { assertFreeSlug } from '../../../utils/deck-lifecycle'
 import { useDbContent, useDeckMeta } from '../../../utils/sources'
 
 /**
- * Copy a deck into a new one, as a draft: its published text, or its draft
- * when nothing is published. The copy keeps the folder and the theme of the
- * source, and its access for an account of a global role (`copyAccess`). A
- * variant joins the source's family, which the source's title names when it
- * had none; an edition replaces the source.
- * POST /api/presentations/:slug/duplicate   body: { slug, mode, title?, variantLabel?, sourceVariantLabel? }
+ * POST /api/presentations/:slug/duplicate, body `{ slug, mode, title?,
+ * variantLabel?, sourceVariantLabel? }`: copy the published text of a deck, or
+ * its draft, into a new draft. A variant joins the family of the source; an
+ * edition replaces the source. `copyAccess` decides the access of the copy.
  *
- * @throws {400} the slug is missing, or the body is invalid
- * @throws {404} the deck does not exist, or holds no text to copy
- * @throws {400} `deck-limit`: the space is at its limit of decks
- * @throws {409} a deck has this slug, in the trash included
  * @throws {409} `name-taken`: the slug is the alias of another deck
- * @throws {503} the draft storage takes no write
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')

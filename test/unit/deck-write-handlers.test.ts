@@ -8,7 +8,7 @@ import { useStores } from '../../layers/studio/server/utils/db'
 import { storeMedia } from '../../layers/studio/server/utils/media-store'
 import { useContentArchive, useDbContent, useDeckMeta, usePermissionStore, useProjectPermissionStore } from '../../layers/studio/server/utils/sources'
 import { DECK_TEXT_FIELD, yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
-import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
+import { anon, asUser, seedAccount, seedDeckRow, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 // Drive the write handlers directly: the h3 auto-imports read from the event
 // object each test builds, and the stores hit a migrated temp file.
@@ -39,6 +39,7 @@ const storedText = async () => yDocUpdateToMarkdown((await useDraftStore().load(
 
 beforeEach(async () => {
   await seedAccount(3, 'ed', 'editor')
+  await seedDeckRow()
   await seedAccount(10, 'collab', 'viewer')
 })
 

@@ -2,10 +2,11 @@ import type { DeckGrant } from '#shared/access'
 import type { DeckGrantStore, GrantRecord } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { and, eq, gt, isNull, or } from 'drizzle-orm'
-import { isInvitedPlaceholder } from '../identities.ts'
+import { shownMember } from '../identities.ts'
 import { readGrant } from '../stored-values.ts'
 import { reserveDecks } from './quota.ts'
-import { deckPermissions, decks, users } from './schema.ts'
+import { deckPermissions, decks, spaceMembers, users } from './schema.ts'
+import { shownLogin } from './shown-login.ts'
 
 /** An expired grant must not resolve; it stays listed so the owner can extend or drop it. */
 const notExpired = (col: typeof deckPermissions.expiresAt) => or(isNull(col), gt(col, new Date()))
@@ -21,18 +22,22 @@ export function createPermissionStore(db: PostgresDb): DeckGrantStore {
     async listForDeck(slug: string): Promise<GrantRecord[]> {
       const rows = await db.select({
         userId: deckPermissions.userId,
-        login: users.login,
+        account: users,
+        invitedAs: spaceMembers.invitedAs,
         role: deckPermissions.role,
         grantedBy: deckPermissions.grantedBy,
         createdAt: deckPermissions.createdAt,
         expiresAt: deckPermissions.expiresAt,
-        providerId: users.providerId,
       })
         .from(deckPermissions)
         .innerJoin(users, eq(users.id, deckPermissions.userId))
+        .leftJoin(spaceMembers, eq(spaceMembers.userId, deckPermissions.userId))
         .where(eq(deckPermissions.deckSlug, slug))
-        .orderBy(deckPermissions.createdAt, users.login)
-      return rows.map(({ providerId, ...r }) => ({ ...r, role: readGrant(r.role), invited: isInvitedPlaceholder(providerId) }))
+        .orderBy(deckPermissions.createdAt, shownLogin)
+      return rows.map(({ account, invitedAs, ...grant }) => {
+        const { login, invited } = shownMember(account, invitedAs)
+        return { ...grant, login, role: readGrant(grant.role), invited }
+      })
     },
 
     async listForUser(userId: number): Promise<Map<string, DeckGrant>> {

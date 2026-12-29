@@ -1,26 +1,27 @@
 import { resolveRole } from '#shared/access'
 import { openUserSession } from '../../utils/actor'
-import { serverConfig } from '../../utils/config'
+import { opensSpaces, serverConfig } from '../../utils/config'
 import { afterLoginPath } from '../../utils/deck-origin'
+import { verifiedGitHubEmail } from '../../utils/github-email'
 import { securityLog } from '../../utils/security-log'
 import { joinAtLogin, useAccountStore } from '../../utils/users'
 
 /**
- * GET /auth/github: the GitHub OAuth handler. It writes the account and its
- * membership (`joinAtLogin`); the database owns the role from then on, and
- * `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS` give the one of the first login.
- * The role in the session is for display (see `resolveActor`). Without a row
- * there is no safe internal id to seal, so a store failure leads to the login
- * page with an error.
+ * GET /auth/github: the GitHub OAuth handler. `NUXT_OWNER_LOGINS` and
+ * `NUXT_EDITOR_LOGINS` give the role of the first login, and the database holds
+ * it from then on. A store failure refuses the login, since the session needs
+ * the id of the account.
  */
 export default defineOAuthGitHubEventHandler({
-  config: {},
-  async onSuccess(event, { user }) {
+  // The creation of a space needs a verified address. Without `emailRequired`,
+  // which fails the login of an account whose address GitHub does not give.
+  config: opensSpaces() ? { scope: ['user:email'] } : {},
+  async onSuccess(event, { user, tokens }) {
     // Identity is (provider, providerId); the returned internal id, equal to
     // the GitHub id for rows that predate 0010, is what the session carries.
     const roles = serverConfig().roleMap
     const account = await useAccountStore().upsertOAuthLogin(
-      { provider: 'github', providerId: String(user.id), login: user.login, name: user.name, avatarUrl: user.avatar_url },
+      { provider: 'github', providerId: String(user.id), login: user.login, name: user.name, avatarUrl: user.avatar_url, email: opensSpaces() ? await verifiedGitHubEmail(tokens.access_token) : undefined },
       // The login is issued by GitHub itself, so it may claim an invitation.
       // Without an owner in the role map, the first account of the instance owns it.
       { claimInvited: true, firstIsOwner: roles.owner.length === 0 },

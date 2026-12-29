@@ -1,9 +1,9 @@
 import process from 'node:process'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { assertCanCreateInProject, assertCanEditDeck, assertCanReadComments, assertOwner, assertPrivileged, gateDeckAccess } from '../../layers/studio/server/utils/access'
-import { useDeckMeta, usePermissionStore } from '../../layers/studio/server/utils/sources'
+import { useDeckMeta, usePermissionStore, useProjectPermissionStore } from '../../layers/studio/server/utils/sources'
 import { joinAtLogin, useAccountStore, useMemberStore } from '../../layers/studio/server/utils/users'
-import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
+import { anon, asUser, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
 // The accounts of an instance with the space addresses: a login creates an
 // account without a space, which keeps its session and has no right in one.
@@ -13,6 +13,7 @@ process.env.NUXT_SESSION_PASSWORD = 'accounts-without-space-password-32-chars'
 
 const { default: listUsers } = await import('../../layers/studio/server/api/admin/users.get')
 const { default: invite } = await import('../../layers/studio/server/api/admin/users/invite.post')
+const { default: share } = await import('../../layers/studio/server/api/admin/decks/[slug]/permissions.post')
 const { default: changeRole } = await import('../../layers/studio/server/api/admin/users/[id].patch')
 const { default: removeUser } = await import('../../layers/studio/server/api/admin/users/[id].delete')
 const { default: revokeTokens } = await import('../../layers/studio/server/api/admin/users/[id]/tokens.delete')
@@ -81,8 +82,30 @@ describe('the accounts of a space, with the space addresses', () => {
     ])
   })
 
-  it('answer an invitation without the last login of an account that has one', async () => {
-    expect(await invite(owner({ body: { provider: 'github', handle: 'nob' } }))).toEqual({ id: 4, login: 'nob', name: null, avatarUrl: null, role: 'viewer', invited: false })
+  it('answer the same to an invitation and to a share, whether the instance has the account or not, until it opens the space', async () => {
+    await useAccountStore().upsertOnLogin({ id: 4, login: 'nob', name: 'Nob Dy', avatarUrl: 'https://example.org/nob.png' })
+    await useAccountStore().upsertOnLogin({ id: 5, login: 'eve', name: 'Eve', avatarUrl: 'https://example.org/eve.png' })
+    const pending = (login: string) => ({ id: expect.any(Number), login, name: null, avatarUrl: null, role: 'viewer', invited: true })
+    for (const login of ['nob', 'nobody-yet'])
+      expect(await invite(owner({ body: { provider: 'github', handle: login.toUpperCase() } }))).toEqual({ ...pending(login), joined: true })
+    for (const login of ['eve', 'neither-yet'])
+      expect(await share(owner({ params: { slug: 'deck' }, body: { account: { provider: 'github', handle: login }, role: 'viewer' } }))).toEqual({ ok: true, slug: 'deck', userId: expect.any(Number), login, role: 'viewer' })
+    expect(await invite(owner({ body: { provider: 'github', handle: 'nob' } }))).toEqual({ ...pending('nob'), joined: false })
+    await useProjectPermissionStore().set('client', 4, 'viewer', 'boss')
+    expect((await listUsers(owner())).filter(({ invited }) => invited)).toEqual(['eve', 'neither-yet', 'nob', 'nobody-yet'].map(pending))
+    expect((await usePermissionStore().listForDeck('deck')).map(({ login, invited }) => ({ login, invited }))).toEqual([{ login: 'eve', invited: true }, { login: 'neither-yet', invited: true }])
+    expect((await useProjectPermissionStore().listForProject('client')).map(({ login, invited }) => ({ login, invited }))).toEqual([{ login: 'nob', invited: true }])
+
+    await useMemberStore().visit(4)
+    expect((await listUsers(owner())).find(({ id }) => id === 4)).toEqual({ id: 4, login: 'nob', name: 'Nob Dy', avatarUrl: 'https://example.org/nob.png', role: 'viewer', invited: false })
+  })
+
+  it('take viewers alone in a personal space', async () => {
+    await testRows().update('spaces', { kind: 'personal' }, { id: 1 })
+    onTestFinished(() => testRows().update('spaces', { kind: 'team' }, { id: 1 }))
+    for (const role of ['editor', 'owner'])
+      await expect(invite(owner({ body: { provider: 'github', handle: 'nob', role } }))).rejects.toMatchObject({ statusCode: 400 })
+    await expect(invite(owner({ body: { provider: 'github', handle: 'nob' } }))).resolves.toMatchObject({ joined: true })
   })
 
   it('take a member out of the space with its grants, and keep its account', async () => {

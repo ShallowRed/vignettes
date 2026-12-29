@@ -15,8 +15,6 @@ const BodySchema = z.object({
  * POST /api/content/theme-rename, for `theme:rename`: rename the theme the decks
  * declare, in one transaction, or with `apply` false say which decks it would
  * rewrite.
- *
- * @throws {400} the body is invalid
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertContentScript(event)

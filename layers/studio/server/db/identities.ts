@@ -18,6 +18,18 @@ export function isInvitedPlaceholder(providerId: string): boolean {
   return providerId.startsWith(INVITED_PREFIX)
 }
 
+interface ShownAccount { login: string, name: string | null, avatarUrl: string | null, providerId: string }
+
+/**
+ * An account as the members of a space see it. Until it opens the space, that
+ * is the handle its invitation named (`invitedAs`), known or unknown to the instance.
+ */
+export function shownMember({ login, name, avatarUrl, providerId }: ShownAccount, invitedAs: string | null) {
+  return invitedAs === null
+    ? { login, name, avatarUrl, invited: isInvitedPlaceholder(providerId) }
+    : { login: invitedAs, name: null, avatarUrl: null, invited: true }
+}
+
 /**
  * The comparison key under which two handles name the same account, so an
  * invitation matches whatever spelling the provider reports at login.

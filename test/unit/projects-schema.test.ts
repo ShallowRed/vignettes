@@ -6,6 +6,7 @@ describe('slugifyProject', () => {
     expect(slugifyProject('Refonte Présentation')).toBe('refonte-presentation')
     expect(slugifyProject('  Été 2026 !! ')).toBe('ete-2026')
     expect(slugifyProject('Client — Acme')).toBe('client-acme')
+    expect(slugifyProject('Œuvres de Lætitia')).toBe('oeuvres-de-laetitia')
   })
 
   it('returns an empty string when nothing survives (caller falls back)', () => {

@@ -22,18 +22,10 @@ function normaliseAssetPath(parts: string[]): string[] {
 }
 
 /**
- * Frozen-bundle static server. `/frozen/<name>/<...>` resolves the name to its
- * deck, gates the request on that deck, then serves the asset of the deck's own
- * bundle from S3, or from the local `.frozen/` directory when no S3 credentials
- * are configured.
- * The bundle is resolved and the deck is read on every request: both are
- * lookups in the local database, and a memo here once left a closed deck open
- * and an undeclared bundle unreachable.
- * A published bundle has a publication mark beside its files: its pages, outside
- * `_storybook/`, then load their files from the static bucket at the address of
- * the mark (`withStaticBase`).
- *
- * @throws {404} the bundle or the file does not exist, or the space is not the first one
+ * `/frozen/<name>/<...>`: the files of a frozen bundle, for whoever may open
+ * its deck, from S3 or the local `.frozen/` directory. Each request reads the
+ * deck again, so that closing a deck closes its bundle. The pages of a
+ * published bundle load their files from the static bucket (`withStaticBase`).
  */
 export default defineEventHandler(async (event) => {
   const [name, ...rest] = requestPathSegments(event) as [string, ...string[]]

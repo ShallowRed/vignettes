@@ -207,7 +207,9 @@
     "home": {
       "emptyTitle": "Aucune présentation",
       "emptyPrivileged": "Créez un premier dossier ou une présentation pour démarrer.",
-      "emptyLoggedIn": "Votre compte {login} est un compte Lecteur. Pour ouvrir une présentation privée, demandez à un Propriétaire du studio ou à une personne qui édite la présentation de la partager avec ce compte.",
+      "emptyTeam": "Créez une présentation, ou invitez les membres de votre équipe.",
+      "emptyViewerTitle": "Aucune présentation partagée avec vous",
+      "emptyViewer": "Les présentations et les dossiers partagés avec votre compte {login} seront sur cette page.",
       "emptyOutsider": "Votre compte {login} n'est pas membre de cet espace. Pour voir ses présentations privées, demandez à l'un de ses propriétaires de vous inviter.",
       "emptyAnonymous": "Si des présentations vous ont été partagées, connectez-vous pour les voir.",
       "modeFolders": "Dossiers",

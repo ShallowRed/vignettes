@@ -5,14 +5,9 @@ import { useSnapshotStore } from '../../../utils/collab'
 import { useVersionHistory } from '../../../utils/sources'
 
 /**
- * The history of a deck: its published versions and the snapshots of its
- * draft, newest first.
- * GET /api/presentations/:slug/history
- *
- * Former texts may hold what the deck no longer shows, so the history is read
- * with the edit right, like the draft.
- *
- * @throws {400} the slug is missing
+ * GET /api/presentations/:slug/history: the published versions of a deck and
+ * the snapshots of its draft, newest first. It takes the right to edit, since a
+ * former text may hold what the deck does not show.
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')

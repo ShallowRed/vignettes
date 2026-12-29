@@ -48,8 +48,12 @@ export interface AppSession {
   /**
    * With the space addresses, the space the header names, where `role` applies:
    * the one of the address, or on a page without a space the last space of the account.
+   * A person who is not a member of a space that does not publish reads the name
+   * of the address as its title, and no kind.
    */
-  space?: Pick<AccountSpace, 'id' | 'slug' | 'name'>
+  space?: Pick<AccountSpace, 'id' | 'slug' | 'name'> & Partial<Pick<AccountSpace, 'kind'>>
+  /** Whether an account may create a space on this instance (`NUXT_SPACE_SIGNUP`). */
+  opensSpaces?: boolean
   /**
    * Whether the space of the address publishes (`Space.publishes`); absent on a
    * page of the instance, and for a role that does not set the access of a deck.
@@ -61,7 +65,7 @@ export interface AppSession {
   suspension?: string
 }
 
-/** Whether a page belongs to no space and its account to none, on an instance with the space addresses. */
+/** Whether a page belongs to no space and its account to none but the ones that invite it, on an instance with the space addresses. */
 export function outsideSpaces(session: AppSession | null): boolean {
-  return session?.spaces?.length === 0 && !session.space
+  return Boolean(session?.spaces?.every(space => space.invited)) && !session?.space
 }

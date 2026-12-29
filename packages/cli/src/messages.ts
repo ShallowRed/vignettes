@@ -475,7 +475,7 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
   'missing-instance': () => 'Name the instance with --instance <origin or name> or VIGNETTES_INSTANCE, or sign in with vignettes login --instance <origin>.',
   'missing-space': (origin, names) => `The account of this token is a member of several spaces on “${origin}”: name one of them with --space <name> (${names}).`,
   'unknown-space': (origin, name) => `The account of this token has no space “${name}” on “${origin}”: run vignettes whoami --instance ${origin} to read its spaces.`,
-  'no-space': origin => `The account of this token is a member of no space on “${origin}”: ask the owner of a space to add it.`,
+  'no-space': origin => `The account of this token is a member of no space on “${origin}”: open in the studio the space you are invited to, or ask the owner of a space for an invitation.`,
   'unknown-instance': name => `No registered instance is named “${name}”: give its origin, such as https://app.vignettes.io, or sign in to it with vignettes login.`,
   'invalid-instance': address => `“${address}” is not an address: write the origin of the instance, such as https://app.vignettes.io.`,
   'insecure-instance': address => `The address “${address}” does not start with https://: the command line sends a token over https only, or over http to localhost, 127.0.0.1 and [::1].`,

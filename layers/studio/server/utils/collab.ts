@@ -10,7 +10,7 @@ import * as Y from 'yjs'
 import { useStores } from './db'
 import { publishedSource, useMediaIndex } from './sources'
 import { currentSpace, withSpace } from './space'
-import { withinDeckLimit } from './space-limits'
+import { withinSpaceLimits } from './space-limits'
 
 /** A Yjs update of the longest deck, whose characters take up to 4 bytes: the largest message of a socket. */
 export const MAX_MESSAGE_BYTES = 4 * MAX_DECK_LENGTH
@@ -92,7 +92,7 @@ export function useDraftStore(): CollabDraftStore {
       await useMediaIndex().recordFromMarkdown(slug, yDocUpdateToMarkdown(ydoc))
     },
     async create(slug, ydoc) {
-      const created = await withinDeckLimit(store.create(slug, ydoc))
+      const created = await withinSpaceLimits(store.create(slug, ydoc))
       if (created)
         await useMediaIndex().recordFromMarkdown(slug, yDocUpdateToMarkdown(ydoc))
       return created

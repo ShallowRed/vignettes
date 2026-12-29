@@ -25,7 +25,7 @@ const { privacyContact } = useRuntimeConfig().public
 const back = computed(() => suspended.value ? undefined : { to: pageAddress('/'), external: true })
 const actions = computed<ButtonProps[]>(() => {
   if (suspended.value)
-    return spaces.value.some(space => !space.suspended) ? [{ label: t('common.error.suspendedSpace.openAnother'), ...homeLink() }] : []
+    return spaces.value.some(space => !space.suspended && !space.invited) ? [{ label: t('common.error.suspendedSpace.openAnother'), ...homeLink() }] : []
   return props.error.statusCode === 401 ? [{ label: t('common.actions.signIn'), icon: 'i-lucide-log-in', to: loginAddress(route.fullPath) }] : []
 })
 

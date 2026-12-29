@@ -9,14 +9,9 @@ import { fileUnder, requestPathSegments } from '../../utils/request-path'
 import { readObject } from '../../utils/s3-client'
 
 /**
- * Tenant theme files: `/themes/<name>.css` and `/themes/<name>/assets/...`
- * streamed from the themes folder of the instance in the bucket, or read from
- * the local `.themes/` directory on a deployment with no bucket credentials.
- * The application's own themes are static files under `public/themes/`, served
- * before this route; only names absent there reach it.
- * Theme files are public by nature (a stylesheet loads without a session).
- *
- * @throws {404} no published theme has this file
+ * `/themes/**`: the themes of the organisation, from the bucket or the local
+ * `.themes/` directory, open to everyone. The themes of the application are
+ * static files, served first.
  */
 export default defineEventHandler(async (event) => {
   const parts = requestPathSegments(event)

@@ -162,7 +162,7 @@
       "durationUntilMine": "Until {date}",
       "invitedAccount": "{login} (invited)",
       "roleOf": "Role of {login}",
-      "neverSignedIn": "never signed in",
+      "invitationPending": "invitation pending",
       "expired": "expired",
       "expiresOn": "expires on {date}",
       "removeGrant": "Remove the grant",
@@ -185,11 +185,11 @@
       "submitGrant": "Add the grant",
       "share": "Share",
       "allAccountsGranted": "The known accounts already have access through their role. Authorize a new address:",
-      "authorizeNewAccount": "Authorize an account that has never signed in…",
+      "authorizeNewAccount": "Authorize another person…",
       "provider": "Sign-in provider",
       "authorize": "Authorize",
       "ownHandle": "You cannot change your own grant.",
-      "noEmailNotice": "No email is sent: share the link yourself. The person will have this access from their first {provider} sign-in."
+      "noEmailNotice": "No email is sent: share the link yourself. The person will have this access from their sign-in with {provider}."
     },
     "handles": {
       "googleLabel": "Google account address",

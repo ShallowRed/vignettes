@@ -48,3 +48,4 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0043](0043-a-space-keeps-every-name-it-has-had.md) A space keeps every name it has had.
 - [0044](0044-a-migration-that-removes-ships-in-its-own-version.md) A migration that removes something ships in its own version.
 - [0045](0045-a-new-space-keeps-its-decks-private.md) A new space keeps its decks private.
+- [0046](0046-a-person-creates-their-spaces.md) A person creates their spaces.

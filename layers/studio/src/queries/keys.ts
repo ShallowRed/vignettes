@@ -26,6 +26,11 @@ export const tokenKeys = {
   all: ['tokens'] as const,
 }
 
+/** What the signed-in account may still create. */
+export const spaceKeys = {
+  opening: ['space-opening'] as const,
+}
+
 /** Known identities (for the sharing pickers). */
 export const usersKeys = {
   all: ['users'] as const,

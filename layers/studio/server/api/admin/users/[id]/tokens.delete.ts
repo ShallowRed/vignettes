@@ -8,10 +8,6 @@ import { assertMember } from '../../../../utils/users'
  * DELETE /api/admin/users/:id/tokens: revokes every active personal token of a
  * member (owner only). With the space addresses, a token acts in every space of
  * its account, and the route answers 403.
- *
- * @throws {400} the user id is invalid
- * @throws {403} the instance has the space addresses
- * @throws {404} the account is not a member of the space
  */
 export default defineEventHandler(async (event): Promise<{ revoked: number }> => {
   const actor = await assertOwner(event)

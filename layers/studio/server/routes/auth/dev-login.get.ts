@@ -10,16 +10,9 @@ const DEV_ACCOUNTS = {
 } as const
 
 /**
- * GET /auth/dev-login?role=<role>: sign in without OAuth, in development. It
- * opens a session for the synthetic account of the role, owner by default, in
- * the first space, then leads to `redirect`. In a production build
- * `import.meta.dev` is `false`, and the route always answers 404.
- *
- * The server reads the role from the database (`resolveActor`), so the route
- * writes the account and its membership with its role. An existing account keeps
- * its role, hence one account per role.
- *
- * @throws {404} the server is not in development
+ * GET /auth/dev-login?role=<role>: sign in without OAuth, in development. A
+ * production build answers 404, since `import.meta.dev` is false there. Each
+ * role has its account, because the database gives the role of a session.
  */
 export default defineEventHandler(async (event) => {
   if (!import.meta.dev)

@@ -6,14 +6,10 @@ import { assertPrivileged } from '../../../utils/access'
 import { useProjectStore } from '../../../utils/sources'
 
 /**
- * PATCH /api/admin/projects/:slug: rename, recolor, reorder, or change the path
- * of a folder. Privileged only. `slug` is the new folder path, under the same
- * parent. A path change cascades to the folder's subfolders, decks and grants
- * (simple cascade: old `/projects/<path>` links stop resolving).
- *
- * @throws {400} the path or the body is invalid, or the new path has another parent
- * @throws {404} no live folder has this path
- * @throws {409} the new path, or the one of a renamed subfolder, is taken or reserved
+ * PATCH /api/admin/projects/:slug: rename, recolor or reorder a folder, or
+ * change its path under the same parent, for owners and editors. The
+ * subfolders, the decks and the grants follow it, and the links to the old path
+ * stop resolving.
  */
 export default defineEventHandler(async (event) => {
   await assertPrivileged(event)

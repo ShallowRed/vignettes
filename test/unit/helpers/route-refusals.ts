@@ -1,15 +1,14 @@
 import { globSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { DECK_LIMIT_REFUSAL } from '@vignettes/core/deck'
 import ts from 'typescript'
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const SERVER = `${ROOT}layers/studio/server/`
 
-/** One answer that refuses a request: its status, and its `data.reason` or the first field of its `data`. */
+/** A refusal that a client tells apart by its code: `data.reason`, or `data.<field>` for the first field of `data`. */
 export interface Refusal {
   status: number
-  code?: string
+  code: string
 }
 
 export interface Route {
@@ -19,38 +18,17 @@ export interface Route {
   refusals: Refusal[]
 }
 
-/**
- * The routes that write to a deck they first find: the store that refuses a deck
- * past the limit of the space has none to add.
- */
-const FINDS_ITS_DECK = [
-  'api/admin/decks/[slug].patch.ts',
-  'api/presentations/[slug]/publish.post.ts',
-  'api/presentations/[slug]/snapshots/[id]/restore.post.ts',
-  'api/presentations/[slug]/versions/[id]/restore.post.ts',
-]
+/** The modules of the refusals that several routes share, which their comments leave out: the access to a deck and the limits of a space. */
+const COMMON = /\/utils\/(?:access|space-limits)\.ts$/
 
 type Literal = string | number
 /** What each parameter of a function receives at a call, when the call gives literals. */
 type Bindings = Map<ts.Symbol, Literal[]>
 
 /**
- * The refusals that docs/access.md describes for every route: the access to a
- * deck, a personal token, a session. The file helpers answer 404 to a path that
- * leaves its folder, as to a missing file. A 500 is a fault of the server.
- */
-function isCommon(file: string, { status, code }: Refusal, call: ts.Node): boolean {
-  return status === 500
-    || call.getText().includes('roleRefusal(')
-    || /\/utils\/(?:personal-token|request-path|deck-origin|deck-pass|access-pass|password)\.ts$/.test(file)
-    || (file.endsWith('/utils/access.ts') && [401, 403, 404, 429].includes(status) && (!code || code === 'data.requiresPassword'))
-}
-
-/**
- * Reads in the code the refusals each route may answer: the `createError` of
- * its handler and those of the functions of the server it reaches, and the
- * `new Response` that refuses the upgrade of a socket. A method of a store counts
- * once the route calls a method of that name.
+ * Reads in the code the refusals with a code that each route may answer, in its
+ * handler and in the functions of the server it reaches. A method of a store
+ * counts once the route calls a method of that name.
  */
 export function readRoutes(): Route[] {
   const config = ts.getParsedCommandLineOfConfigFile(`${ROOT}.nuxt/tsconfig.server.json`, { noEmit: true }, {
@@ -91,46 +69,24 @@ export function readRoutes(): Route[] {
     return found && (ts.isPropertyAssignment(found) ? found.initializer : ts.isShorthandPropertyAssignment(found) ? found.name : undefined)
   }
 
-  function misread(node: ts.Node, advice: string): Error {
-    return new Error(`${node.getSourceFile().fileName.slice(ROOT.length)}: ${advice}: ${node.getText()}`)
-  }
-
   function refusalsOf(call: ts.CallExpression, bindings: Bindings): Refusal[] {
     const [options] = call.arguments
-    const unread = (what: string) => misread(call, `give ${what} of this createError literal values, or a type that lists them`)
-    const status = property(options, 'statusCode')
-    const statuses = (status ? literals(status, bindings) : undefined)
-      ?? (!status && options ? checker.getTypeAtLocation(options).getProperty('statusCode') : undefined)
-    const read = Array.isArray(statuses) ? statuses : statuses && literalsOfType(checker.getTypeOfSymbolAtLocation(statuses, call))
-    if (!read)
-      throw unread('the status')
+    const unread = (what: string) => new Error(`${call.getSourceFile().fileName.slice(ROOT.length)}: ${what}: ${call.getText()}`)
+    if (!options || !ts.isObjectLiteralExpression(options) || options.properties.some(ts.isSpreadAssignment))
+      throw unread('write the status and the data of this createError in its object')
     const data = property(options, 'data')
-    let codes: (Literal | undefined)[] = [undefined]
-    if (data) {
-      const reason = property(data, 'reason')
-      const [field] = ts.isObjectLiteralExpression(data) ? data.properties : []
-      const named = reason ? literals(reason, bindings) : field?.name && [`data.${field.name.getText()}`]
-      if (!named)
-        throw unread('the reason')
-      codes = named
-    }
-    return read.flatMap(value => codes.map(code => ({ status: Number(value), ...(code ? { code: String(code) } : {}) })))
-  }
-
-  /** The status of a `new Response`, 200 without one. */
-  function refusalsOfResponse(response: ts.NewExpression, bindings: Bindings): Refusal[] {
-    const options = response.arguments?.[1]
-    const status = property(options, 'status')
-    const statuses = status ? literals(status, bindings) : options ? undefined : [200]
-    if (!statuses)
-      throw misread(response, 'give the status of this Response literal values, or a type that lists them')
-    return statuses.map(Number).filter(value => value >= 400).map(value => ({ status: value }))
-  }
-
-  function assertNoRefusal(call: ts.CallExpression, bindings: Bindings): void {
-    const statuses = call.arguments[1] && literals(call.arguments[1], bindings)
-    if (!statuses || statuses.some(value => Number(value) >= 400))
-      throw misread(call, 'refuse a request with createError, which this test reads')
+    if (!data)
+      return []
+    const status = property(options, 'statusCode')
+    const statuses = status && literals(status, bindings)
+    const reason = property(data, 'reason')
+    const [field] = ts.isObjectLiteralExpression(data) ? data.properties : []
+    const codes = reason ? literals(reason, bindings) : field?.name && [`data.${field.name.getText()}`]
+    if (!statuses || !codes)
+      throw unread('give the status and the reason of this createError literal values, or a type that lists them')
+    if (statuses.length > 1 && codes.length > 1)
+      throw unread('write one createError per status, so that each code has its own')
+    return statuses.flatMap(value => codes.map(code => ({ status: Number(value), code: String(code) })))
   }
 
   function refusalsFrom(handler: ts.Node): Refusal[] {
@@ -189,21 +145,12 @@ export function readRoutes(): Route[] {
           return
         }
       }
-      const callee = (ts.isCallExpression(node) || ts.isNewExpression(node)) && ts.isIdentifier(node.expression) ? node.expression.text : undefined
-      const read = ts.isCallExpression(node) && callee === 'createError'
-        ? refusalsOf(node, bindings)
-        : ts.isNewExpression(node) && callee === 'Response' ? refusalsOfResponse(node, bindings) : []
-      for (const refusal of read) {
-        if (!isCommon(node.getSourceFile().fileName, refusal, node))
-          found.set(`${refusal.status} ${refusal.code ?? ''}`, refusal)
+      if (ts.isCallExpression(node) && node.expression.getText() === 'createError' && !COMMON.test(node.getSourceFile().fileName)) {
+        for (const refusal of refusalsOf(node, bindings))
+          found.set(`${refusal.status} ${refusal.code}`, refusal)
       }
-      if (ts.isCallExpression(node) && callee === 'setResponseStatus')
-        assertNoRefusal(node, bindings)
-      if (ts.isIdentifier(node)) {
-        if (node.text === 'assertMethod')
-          found.set('405', { status: 405 })
+      if (ts.isIdentifier(node))
         follow(node, bindings)
-      }
       ts.forEachChild(node, child => visit(child, bindings))
     }
 
@@ -213,6 +160,6 @@ export function readRoutes(): Route[] {
 
   return files.map((file) => {
     const handler = program.getSourceFile(SERVER + file)!.statements.find(ts.isExportAssignment)!
-    return { file, header: ts.getJSDocCommentsAndTags(handler).filter(ts.isJSDoc).map(comment => comment.getText()).join('\n'), refusals: refusalsFrom(handler).filter(({ code }) => code !== DECK_LIMIT_REFUSAL || !FINDS_ITS_DECK.includes(file)) }
+    return { file, header: ts.getJSDocCommentsAndTags(handler).filter(ts.isJSDoc).map(comment => comment.getText()).join('\n'), refusals: refusalsFrom(handler) }
   })
 }

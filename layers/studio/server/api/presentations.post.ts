@@ -34,20 +34,12 @@ async function startingDeck(input: CreateInput): Promise<{ raw: string, title: s
 }
 
 /**
- * POST /api/presentations: create a deck entirely in the database, a first draft
- * plus a managed private row, from a template (`template`, `title`, `theme`) or
- * from a Markdown file (`raw`), whose frontmatter gives the title and the theme.
- * The draft takes the chosen folder in its frontmatter, and leaves out `status`,
- * which the row holds. Owners and editors create anywhere; a collaborator
- * holding an `editor` grant on a folder may create inside that folder
- * (`assertCanCreateInProject`).
+ * POST /api/presentations: create a deck as a private draft, from a template
+ * (`template`, `title`, `theme`) or from a Markdown file (`raw`). The row holds
+ * the status, which the draft leaves out.
  *
- * @throws {400} the slug or the body is invalid, or the folder or the template does not exist
  * @throws {400} `data.issues`: the frontmatter of the file is refused, key by key
- * @throws {400} `deck-limit`: the space is at its limit of decks
- * @throws {409} a deck has this slug, in the trash included
  * @throws {409} `name-taken`: the slug is the alias of another deck
- * @throws {503} the draft storage takes no write
  */
 export default defineEventHandler(async (event) => {
   const parsed = CreateDeckSchema.safeParse(await readBody(event))

@@ -73,7 +73,7 @@ export interface Project extends ProjectMeta {
 }
 
 /**
- * Derive a url-safe slug from a free-text project title: strip accents, lower,
+ * Derive a url-safe slug from a free-text project title: strip accents, split ligatures, lower,
  * keep `[a-z0-9-]`, collapse dashes. Returns `''` when nothing survives (the
  * caller falls back to a generated slug). Pure — unit-tested.
  */
@@ -82,6 +82,8 @@ export function slugifyProject(title: string): string {
     .normalize('NFD')
     .replace(/\p{M}/gu, '') // strip combining diacritics
     .toLowerCase()
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
 }

@@ -3,17 +3,9 @@ import { currentDraftText } from '../../../utils/collab'
 import { useDbContent } from '../../../utils/sources'
 
 /**
- * Download the Markdown of a deck, frontmatter included, as `<slug>.md`.
- * GET /api/presentations/:slug/markdown
- *
- * The published version follows the access rules of reading the deck. `?draft`
- * returns the working draft, the live text when a collab room is open, to
- * whoever may edit the deck, and the published text when no draft exists.
- * `GET /:slug` answers JSON with the resolved deck; this route sends the stored
- * text as a file.
- *
- * @throws {400} the slug is missing
- * @throws {404} no deck has this slug, or it has no text to send
+ * GET /api/presentations/:slug/markdown: the published Markdown of a deck, as
+ * the file `<slug>.md`. `?draft` sends the draft to whoever may edit the deck,
+ * or the published text without a draft.
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')

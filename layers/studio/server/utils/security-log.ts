@@ -18,6 +18,8 @@ export type SecurityEvent
     | 'deck-status-change'
     | 'token-creation'
     | 'token-revocation'
+    | 'space-creation'
+    | 'invitation'
 
 type Details = Record<string, string | number | null | undefined>
 

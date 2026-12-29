@@ -3,12 +3,9 @@ import { assertCanShareDeck, assertOwner, folderGrantSlug } from '../../../../ut
 import { folderGrantScope, useDeckMeta, useProjectPermissionStore } from '../../../../utils/sources'
 
 /**
- * GET /api/admin/projects/:slug/permissions: grants on a top-level folder. The
- * owner reads them for any folder. With `?deck=<slug>` of a deck these grants
- * open (one of the folder or of a live subfolder of it), whoever may share that
- * deck reads them too: its sharing panel lists them beside its own grants.
- *
- * @throws {400} the path is invalid or names a subfolder
+ * GET /api/admin/projects/:slug/permissions: grants on a top-level folder, for
+ * the owner. With `?deck=<slug>`, whoever may share that deck of the folder
+ * reads them too, for its sharing panel.
  */
 export default defineEventHandler(async (event) => {
   const slug = folderGrantSlug(event)

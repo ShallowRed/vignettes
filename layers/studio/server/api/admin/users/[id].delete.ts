@@ -4,19 +4,11 @@ import { securityLog } from '../../../utils/security-log'
 import { assertMember, useAccountStore, useMemberStore } from '../../../utils/users'
 
 /**
- * DELETE /api/admin/users/:id: remove a member and every grant it holds (owner
- * only). With the space addresses, the account leaves the space and keeps its
- * tokens and its other spaces (`scripts/account-remove.ts` deletes an account);
- * without them, the account is deleted. Permanent, but not destructive of
- * content: decks and versions never belong to a user. Guards: not yourself (no
- * lock-out), and never an owner (demote first, so removing the wrong account
- * stays a two-step act). A live session of the member has no role in the space
- * from its next request: the account that left keeps its identity, and the
- * session of a deleted one is anonymous, since `getActor` refuses a session
- * whose id names no row and the store never gives that id to another account.
- *
- * @throws {400} the user id is invalid, or names the account of the request or an owner
- * @throws {404} the account is not a member of the space
+ * DELETE /api/admin/users/:id: remove a member and their grants, for the owner.
+ * With the space addresses, the account leaves the space and keeps its tokens
+ * and its other spaces; without them, it is deleted. Decks and versions stay.
+ * An owner is demoted first, so that removing the wrong account takes two
+ * steps.
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertOwner(event)

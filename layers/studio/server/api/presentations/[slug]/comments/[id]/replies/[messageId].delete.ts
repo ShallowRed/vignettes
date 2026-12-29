@@ -5,10 +5,6 @@ import { assertCommentWriteRateLimit, requireCommentDeckSlug, requirePositiveInt
 /**
  * Delete a comment message, and its thread with the last one. `message` is what stays of a root message that has replies.
  * DELETE /api/presentations/:slug/comments/:id/replies/:messageId
- *
- * @throws {400} the slug or an id is invalid
- * @throws {404} the thread has no such message
- * @throws {429} the account made 60 comment actions in 10 minutes
  */
 export default defineEventHandler(async (event): Promise<{ deleted: true, deletedThread: boolean, message: CommentMessageDto | null }> => {
   const slug = requireCommentDeckSlug(event)

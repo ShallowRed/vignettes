@@ -5,12 +5,9 @@ import { gateDeckAccess, gateOptionsOf } from '../../utils/access'
 import { deckDirectory, publishedSource } from '../../utils/sources'
 
 /**
- * GET /api/p/:alias: resolve an alias through the directory and serve content
+ * GET /api/p/:alias — resolve an alias through the directory and serve content
  * per lifecycle: live (the published markdown) or frozen/archived (report the
  * static bundle URL). The body is always the deck's published database version.
- *
- * @throws {400} the alias is missing
- * @throws {404} no deck has this alias, or it has no published version
  */
 export default defineEventHandler(async (event) => {
   const alias = getRouterParam(event, 'alias')

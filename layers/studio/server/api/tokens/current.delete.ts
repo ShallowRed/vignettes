@@ -2,11 +2,7 @@ import { assertSignedIn } from '../../utils/access'
 import { useTokenStore } from '../../utils/personal-token'
 import { securityLog } from '../../utils/security-log'
 
-/**
- * DELETE /api/tokens/current: revokes the personal token of the request, for `vignettes logout`.
- *
- * @throws {400} the request carries no personal token
- */
+/** DELETE /api/tokens/current: revokes the personal token of the request, for `vignettes logout`. */
 export default defineEventHandler(async (event): Promise<{ action: 'revoked' }> => {
   const actor = await assertSignedIn(event)
   if (!actor.token)

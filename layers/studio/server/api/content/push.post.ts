@@ -23,27 +23,15 @@ const BodySchema = z.object({
 })
 
 /**
- * POST /api/content/push, for `content:push`: publish stubs of the content
- * directory, or plan it without `apply`. A refusal writes none of the decks.
+ * POST /api/content/push, for `content:push`: publish decks of the content
+ * directory, or plan it without `apply`. A refusal writes none of them.
  *
- * A created deck takes its access from its frontmatter, and its folder from
- * `folder`. A known deck keeps both, and a `folder` that differs from its own is
- * refused. A `registry` entry writes the alias alone. In a space that does not
- * publish, each deck written turns private and loses its password, and
- * `keptPrivate` says that its text asked for another status.
+ * A deck the instance knows keeps its folder and its access, or becomes private
+ * in a space that does not publish.
  *
- * The answer gives the `action` of each deck: a frozen or archived deck is left
- * with `frozen`, and a trashed one with `trashed`. For a republished deck,
- * `draft` says what became of its draft: `updated`, `kept` when it holds
- * unpublished changes, `none` without a draft, or `failed`.
- *
- * @throws {400} the body is invalid, or the folder does not exist
- * @throws {400} `data.problems`: a deck holds an error of `checkDeck` or is too heavy to read; each problem names its deck
- * @throws {400} `deck-limit`: the push would take the space past its limit of decks
+ * @throws {400} `data.problems`: a deck holds an error of `checkDeck` or is too heavy to read
  * @throws {409} `name-taken`: an alias or a created slug belongs to another deck
  * @throws {409} `data.conflict`: a published version changed while the server read the decks
- * @throws {429} the account already has two decks read, or used up its time of slow readings
- * @throws {503} the server did not read every deck in time; `Retry-After` gives the delay
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertContentScript(event)
@@ -91,7 +79,7 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 409, statusMessage: `${error.message}: push again`, data: { conflict: true } })
     const { statusCode } = error as { statusCode?: number }
     if (statusCode === 503)
-      throw createError({ statusCode: 503, statusMessage: stubs.length > 1 ? 'The server did not read every deck in time: send them in several pushes' : 'The server has other decks to read first: push again in a moment' })
+      throw createError({ statusCode, statusMessage: stubs.length > 1 ? 'The server did not read every deck in time: send them in several pushes' : 'The server has other decks to read first: push again in a moment' })
     // A refusal of `LIFECYCLE_REFUSALS` keeps its 409 and its `data.reason`, as the limit of the space keeps its own.
     if (statusCode === 409 || statusCode === 429 || (error as { data?: { reason?: string } }).data?.reason === DECK_LIMIT_REFUSAL)
       throw error

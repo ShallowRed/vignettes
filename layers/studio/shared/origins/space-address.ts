@@ -29,6 +29,7 @@ export const RESERVED_SPACE_NAMES: ReadonlySet<string> = new Set([
   'projects',
   'recette',
   'slides',
+  'spaces',
   'themes',
   'tokens',
   'trash',

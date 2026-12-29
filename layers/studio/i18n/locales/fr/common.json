@@ -1,5 +1,6 @@
 {
   "common": {
+    "tooManyAttempts": "Trop de tentatives. Réessayez dans quelques minutes.",
     "actions": {
       "cancel": "Annuler",
       "save": "Enregistrer",
@@ -41,7 +42,7 @@
     },
     "header": {
       "account": "Compte",
-      "accounts": "Comptes",
+      "accounts": "Membres",
       "tokens": "Jetons d'accès",
       "privacy": "Confidentialité",
       "trash": "Corbeille",
@@ -59,7 +60,8 @@
       "menu": "Menu",
       "spaces": "Vos espaces",
       "switchSpace": "Changer d'espace, {space}",
-      "suspendedSpace": "Suspendu"
+      "suspendedSpace": "Suspendu",
+      "invitation": "Invitation"
     },
     "refreshError": {
       "title": "La liste n'a pas pu être actualisée"

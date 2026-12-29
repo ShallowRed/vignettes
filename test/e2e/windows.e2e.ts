@@ -286,27 +286,26 @@ test('a grant added late leaves the choice made for another presentation, and a 
   await reread
 })
 
-test('an account added late keeps the role chosen for it, and leaves open the window of the next one', async ({ page }) => {
+test('a person invited late keeps the role chosen for it, and leaves open the window of the next one', async ({ page }) => {
   const mark = randomBytes(3).toString('hex')
   await signInAsOwner(page)
   await gotoHydrated(page, '/users')
   const { release } = await hold(page, /^\/api\/admin\/users\/invite$/)
-  const invite = page.getByRole('dialog', { name: 'Add an account' })
+  const invite = page.getByRole('dialog', { name: 'Invite a person' })
   const openInvite = async (email: string) => {
-    await page.getByRole('button', { name: 'Add an account' }).click()
+    await page.getByRole('button', { name: 'Invite' }).click()
     await invite.locator('input[type="email"]').fill(email)
   }
   await openInvite(`first-${mark}@example.com`)
-  await invite.getByRole('combobox', { name: 'Global role' }).click()
-  await page.getByRole('option', { name: 'Editor' }).click()
-  await invite.getByRole('button', { name: 'Add the account' }).click()
+  await invite.getByRole('radio', { name: 'Editor' }).check()
+  await invite.getByRole('button', { name: 'Invite' }).click()
   await page.keyboard.press('Escape')
   await expect(invite).toHaveCount(0)
   await openInvite(`second-${mark}@example.com`)
   release()
 
   const message = page.getByRole('region', { name: /notifications/i, includeHidden: true })
-  await expect(message.getByText('Account added', { exact: true })).toBeVisible()
+  await expect(message.getByText('Invitation ready', { exact: true })).toBeVisible()
   await expect(invite.locator('input[type="email"]')).toHaveValue(`second-${mark}@example.com`)
   await invite.getByRole('button', { name: 'Cancel' }).click()
   await expect(invite).toHaveCount(0)

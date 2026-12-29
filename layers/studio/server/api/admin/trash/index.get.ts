@@ -5,11 +5,9 @@ import { assertPrivileged } from '../../../utils/access'
 import { useDeckMeta, useProjectStore } from '../../../utils/sources'
 
 /**
- * GET /api/admin/trash: the corbeille: trashed folders whose parent is live,
- * each with the trashed subfolders and the deck count of its subtree, and the
- * trashed decks whose folder is live. A subfolder or a deck of a trashed folder's
- * subtree is listed under that folder, which restores and purges it. Privileged
- * only.
+ * GET /api/admin/trash: the trashed folders and decks, for owners and editors.
+ * A trashed folder gives its subfolders and the count of its decks, which are
+ * restored and erased with it.
  */
 export default defineEventHandler(async (event): Promise<TrashListing> => {
   await assertPrivileged(event)

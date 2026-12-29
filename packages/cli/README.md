@@ -122,7 +122,7 @@ A command takes its instance from `--instance`, an origin or a registered name, 
 
 ### The spaces of an instance
 
-An instance can serve several spaces, each with its members, its folders and its decks. The name of a space is the first part of its addresses: `atelier` in `https://app.vignettes.io/atelier/edit/talk`. `whoami` lists the spaces of the account, with its role in each.
+An instance can serve several spaces, each with its members, its folders and its decks. The name of a space is the first part of its addresses: `atelier` in `https://app.vignettes.io/atelier/edit/talk`. `whoami` lists the spaces of the account, with its role in each. A space you are invited to is listed once you have opened it in the studio; `--space` names it before that.
 
 ```bash
 vignettes push talk.md --space atelier

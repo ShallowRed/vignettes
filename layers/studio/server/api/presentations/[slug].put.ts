@@ -1,33 +1,20 @@
 import { DeckWriteError, prepareDeckWrite } from '@vignettes/core/deck'
 import { isDigest, textDigest } from '@vignettes/core/digest'
-import { assertCanEditDeck } from '../../utils/access'
+import { assertCanEditDeck, assertDeckExists } from '../../utils/access'
 import { currentDraftText, hasRoom, recordDraftSnapshot, useDraftStore, writeDraftText } from '../../utils/collab'
 import { useDbContent } from '../../utils/sources'
 
 /**
- * Save a deck's markdown as its draft.
- * PUT /api/presentations/:slug   body: { raw, stamp?, publishedVersion?, draftDigest? }
+ * PUT /api/presentations/:slug, body `{ raw, stamp?, publishedVersion?,
+ * draftDigest? }`: save the draft of a deck. Refused while a real-time session
+ * is open.
  *
- * Saving and publishing are distinct acts: this writes the text of the draft in
- * its Yjs lineage (`writeDraftText`); `POST /:slug/publish` turns the draft into
- * the served version. Refused while a collab room is open or loading. A solo
- * save carries the `stamp` it loaded: when someone else saved since, it is
- * refused (409, `data.conflict`), and their draft stays. A save that loaded no
- * draft also carries the `publishedVersion` it loaded: an editor opened
- * meanwhile stores the published text as the draft, which the save may replace
- * while that version is still the one served. A save may also carry the
- * `draftDigest` of the draft it loaded (`textDigest`, null = no draft then),
- * which catches a write the stamp, kept to the second, misses: it is refused
- * (409, `data.conflict`) when the stored draft holds another text, except for
- * a save that loaded no draft facing the published version it loaded, as for
- * the stamp; the answer repeats the digest it compared. Each save also leaves
- * a snapshot in the history.
+ * `stamp` is that of the draft the save loaded, null without one, and
+ * `publishedVersion` then names the version it loaded. `draftDigest` also
+ * catches a write within the same second. Without `stamp` and `draftDigest`,
+ * the save overwrites the draft.
  *
- * @throws {400} the slug is missing, or the body or `draftDigest` is invalid
- * @throws {400} `deck-limit`: no deck has this slug, and the space is at its limit of decks
- * @throws {409} a real-time session is open on the deck
  * @throws {409} `data.conflict`: the draft is another one than the save loaded
- * @throws {503} the draft storage takes no write
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
@@ -36,6 +23,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const editor = await assertCanEditDeck(event, slug, { contentToken: true })
+  await assertDeckExists(slug)
 
   const drafts = useDraftStore()
   if (!drafts.isWritable()) {

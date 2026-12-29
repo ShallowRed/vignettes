@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { describe, expect, it, vi } from 'vitest'
+import { runDataMigrations } from '../../layers/studio/server/db/data-migrations'
 import { headingParserInsertion } from '../../layers/studio/server/db/heading-parser'
 import { themeRenameChanges } from '../../layers/studio/server/utils/theme-rename'
 import { markdownToYDocUpdate, yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
@@ -71,6 +72,27 @@ describe.each(ADAPTERS)('data migrations ($name)', (adapter) => {
       { name: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.webp', slug: 'published' },
       { name: 'cccccccccccccccccccccccccccccccc.jpg', slug: 'drafted' },
     ])
+  })
+})
+
+describe('the data migrations of a space created while the server runs', () => {
+  const db = useAdapter(ADAPTERS.find(({ name }) => name === 'pglite')!)
+
+  it('leave its decks as they are at the next start', async () => {
+    const { accounts, spaces } = db.instance
+    await accounts.upsertOnLogin({ id: 5, login: 'eve' })
+    await accounts.upsertOAuthLogin({ provider: 'github', providerId: '5', login: 'eve', email: 'eve@example.org' })
+    const created = [
+      await spaces.open({ slug: 'perso', name: 'Perso', kind: 'personal', account: 5 }),
+      await spaces.create({ slug: 'equipe', name: 'Equipe' }),
+    ]
+    for (const { id } of created) {
+      const { rewrites } = db.inSpace(id)
+      const rewrite = vi.spyOn(rewrites, 'rewrite')
+      await runDataMigrations(rewrites)
+      expect(rewrite).not.toHaveBeenCalled()
+    }
+    await expect(db.inSpace(1).rewrites.appliedMigrations()).resolves.toEqual(new Set())
   })
 })
 

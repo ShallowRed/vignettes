@@ -1,14 +1,9 @@
 import { isDeckSlug } from '@vignettes/core/deck'
+/** POST /api/admin/trash/decks/:slug/restore — bring a trashed deck back. */
 import { assertPrivileged } from '../../../../../utils/access'
 
 import { useDeckMeta } from '../../../../../utils/sources'
 
-/**
- * POST /api/admin/trash/decks/:slug/restore: bring a trashed deck back. Owners and editors.
- *
- * @throws {400} the slug is invalid
- * @throws {404} no deck has this slug in the trash
- */
 export default defineEventHandler(async (event) => {
   await assertPrivileged(event)
 
