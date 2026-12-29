@@ -9,12 +9,17 @@ import { useDbContent, useDeckMeta } from '../../utils/sources'
 import { currentSpace, spacePublishes } from '../../utils/space'
 
 /**
- * Serve a deck by slug from its published database version. For managed decks the
- * database row is the status/access truth (admin edits win over the served
- * frontmatter).
+ * GET /api/presentations/:slug: the published version of a deck, with the status
+ * its access follows. The row of a managed deck gives the status, and its
+ * frontmatter otherwise.
  *
- * `?draft` (editors only) loads the working draft instead, with the published
- * text alongside so the editor can tell which changes the visitors do not see yet.
+ * `?draft` answers the working draft to whoever may edit the deck, the live text
+ * of an open room included, or the published text without a draft. The published
+ * text comes beside it, so that the editor shows what the visitors do not see
+ * yet. A solo save sends back `stamp` and `publishedVersion`.
+ *
+ * @throws {400} the slug is missing
+ * @throws {404} no deck has this slug, or it has no published version
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')

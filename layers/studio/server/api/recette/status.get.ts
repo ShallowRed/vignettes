@@ -9,6 +9,9 @@ import { firstSpaceName } from '../../utils/space'
  * GET /api/recette/status: the kit's state for the page. Opening it as an owner
  * issues the pass; afterwards any persona may read it with that pass. The
  * recette of the branch is read by `GET /api/recette/branch`.
+ *
+ * @throws {403} the request comes from no owner and carries no pass of one
+ * @throws {404} the kit is off, or the space is not the first one
  */
 export default defineEventHandler(async (event) => {
   const pass = await assertRecette(event)

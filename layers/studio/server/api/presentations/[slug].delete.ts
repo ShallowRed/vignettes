@@ -4,10 +4,14 @@ import { hasRoom } from '../../utils/collab'
 import { useDeckMeta } from '../../utils/sources'
 
 /**
- * DELETE /api/presentations/:slug — move the deck to the trash (soft-delete).
+ * DELETE /api/presentations/:slug: move the deck to the trash (soft-delete).
  * Reversible from the trash; the permanent erase is the trash purge endpoint.
  * Owner or editor role, as the restore from the trash, and refused while a
  * collab session is open on the deck.
+ *
+ * @throws {400} the slug is invalid
+ * @throws {404} no deck outside the trash has this slug
+ * @throws {409} a real-time session is open on the deck
  */
 export default defineEventHandler(async (event) => {
   await assertPrivileged(event)

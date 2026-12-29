@@ -16,6 +16,9 @@ const PatchSchema = z.object({
  * demotion by accident would lock the space out of user management. The role
  * is read again on each request, so a failure to end the sessions leaves the
  * new role in force, and the route answers that error.
+ *
+ * @throws {400} the user id or the role is invalid, or the account is the one of the request
+ * @throws {404} the account is not a member of the space
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertOwner(event)

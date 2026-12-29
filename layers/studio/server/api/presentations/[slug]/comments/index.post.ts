@@ -7,6 +7,11 @@ import { useDbContent } from '../../../../utils/sources'
 /**
  * Create a comment thread anchored to a published version of a deck.
  * POST /api/presentations/:slug/comments
+ *
+ * @throws {400} the slug or the body is invalid, or the version is not one of the deck
+ * @throws {404} the deck has no published version
+ * @throws {409} `limit-reached`: the deck is at its limit of threads
+ * @throws {429} the account made 60 comment actions in 10 minutes
  */
 export default defineEventHandler(async (event): Promise<CommentThreadDto> => {
   const slug = requireCommentDeckSlug(event)

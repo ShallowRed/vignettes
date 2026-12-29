@@ -7,6 +7,10 @@ import { useProjectStore } from '../../../utils/sources'
  * DELETE /api/admin/projects/:slug: move the folder, its subfolders and their
  * decks to the trash (soft cascade, reversible). Owner only, and refused while
  * any deck of the subtree has an open collab session.
+ *
+ * @throws {400} the slug is invalid
+ * @throws {404} no live folder has this path
+ * @throws {409} a real-time session is open on one of the decks
  */
 export default defineEventHandler(async (event) => {
   await assertOwner(event)

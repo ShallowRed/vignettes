@@ -13,6 +13,9 @@ const DAY_MS = 24 * 60 * 60 * 1000
  * POST /api/tokens `{ name, scope, days }`: creates a personal token for the
  * signed-in account. The response carries the secret, which the server never
  * shows again.
+ *
+ * @throws {400} the body is invalid
+ * @throws {429} the account created too many tokens
  */
 export default defineEventHandler(async (event): Promise<{ token: TokenSummary, secret: string }> => {
   const actor = await assertSignedIn(event)

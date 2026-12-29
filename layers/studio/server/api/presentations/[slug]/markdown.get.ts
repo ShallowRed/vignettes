@@ -11,6 +11,9 @@ import { useDbContent } from '../../../utils/sources'
  * whoever may edit the deck, and the published text when no draft exists.
  * `GET /:slug` answers JSON with the resolved deck; this route sends the stored
  * text as a file.
+ *
+ * @throws {400} the slug is missing
+ * @throws {404} no deck has this slug, or it has no text to send
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')

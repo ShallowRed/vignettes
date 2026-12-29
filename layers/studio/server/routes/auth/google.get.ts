@@ -1,12 +1,3 @@
-/**
- * Google OAuth handler, mirror of the GitHub one. Google has no handle, so the
- * email doubles as `login` — it is both what the catalog displays and what the
- * bootstrap role map (`NUXT_OWNER_LOGINS` / `NUXT_EDITOR_LOGINS`) keys on. The
- * `sub` claim stays a string end to end: at ~21 digits it does not fit a JS
- * number. No database fallback here — without a row there is no safe internal
- * id to seal, so a store failure falls through to onError (fail closed).
- */
-
 import { resolveRole } from '#shared/access'
 import { openUserSession } from '../../utils/actor'
 import { serverConfig } from '../../utils/config'
@@ -14,6 +5,14 @@ import { afterLoginPath } from '../../utils/deck-origin'
 import { securityLog } from '../../utils/security-log'
 import { joinAtLogin, useAccountStore } from '../../utils/users'
 
+/**
+ * GET /auth/google: the Google OAuth handler, which follows the GitHub one.
+ * Google has no handle, so the email is the `login`: the catalog displays it,
+ * and `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS` name it. The `sub` claim
+ * stays a string end to end: at ~21 digits it does not fit a JS number. Without
+ * a row there is no safe internal id to seal, so a store failure leads to the
+ * login page with an error.
+ */
 export default defineOAuthGoogleEventHandler({
   config: {},
   async onSuccess(event, { user }) {

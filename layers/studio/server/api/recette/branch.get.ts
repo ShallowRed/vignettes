@@ -8,6 +8,9 @@ import { branchRecetteCaptures, currentBranch, readBranchRecette, worktreeState 
  * questions, and the state of the worktree, which the capture run compares
  * before and after it. Development only: staging opens the kit, never the
  * working tree.
+ *
+ * @throws {403} the request comes from no owner and carries no pass of one
+ * @throws {404} the kit is off, the space is not the first one, or the server is not in development
  */
 export default defineEventHandler(async (event) => {
   if (!import.meta.dev)

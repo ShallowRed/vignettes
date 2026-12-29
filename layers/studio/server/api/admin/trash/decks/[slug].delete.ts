@@ -4,8 +4,12 @@ import { hasRoom } from '../../../../utils/collab'
 import { useDeckMeta } from '../../../../utils/sources'
 
 /**
- * DELETE /api/admin/trash/decks/:slug — permanently erase a trashed deck
+ * DELETE /api/admin/trash/decks/:slug: permanently erase a trashed deck
  * (grants, aliases, draft, versions, row). Owner only, irreversible.
+ *
+ * @throws {400} the slug is invalid
+ * @throws {404} no deck has this slug in the trash
+ * @throws {409} a real-time session is open on the deck
  */
 export default defineEventHandler(async (event) => {
   await assertOwner(event)

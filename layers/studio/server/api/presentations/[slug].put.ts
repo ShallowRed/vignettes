@@ -1,3 +1,9 @@
+import { DeckWriteError, prepareDeckWrite } from '@vignettes/core/deck'
+import { isDigest, textDigest } from '@vignettes/core/digest'
+import { assertCanEditDeck } from '../../utils/access'
+import { currentDraftText, hasRoom, recordDraftSnapshot, useDraftStore, writeDraftText } from '../../utils/collab'
+import { useDbContent } from '../../utils/sources'
+
 /**
  * Save a deck's markdown as its draft.
  * PUT /api/presentations/:slug   body: { raw, stamp?, publishedVersion?, draftDigest? }
@@ -16,14 +22,13 @@
  * a save that loaded no draft facing the published version it loaded, as for
  * the stamp; the answer repeats the digest it compared. Each save also leaves
  * a snapshot in the history.
+ *
+ * @throws {400} the slug is missing, or the body or `draftDigest` is invalid
+ * @throws {400} `deck-limit`: no deck has this slug, and the space is at its limit of decks
+ * @throws {409} a real-time session is open on the deck
+ * @throws {409} `data.conflict`: the draft is another one than the save loaded
+ * @throws {503} the draft storage takes no write
  */
-
-import { DeckWriteError, prepareDeckWrite } from '@vignettes/core/deck'
-import { isDigest, textDigest } from '@vignettes/core/digest'
-import { assertCanEditDeck } from '../../utils/access'
-import { currentDraftText, hasRoom, recordDraftSnapshot, useDraftStore, writeDraftText } from '../../utils/collab'
-import { useDbContent } from '../../utils/sources'
-
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
   if (!slug) {

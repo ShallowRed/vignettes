@@ -14,6 +14,13 @@ import { useDbContent, useDeckMeta } from '../../../utils/sources'
  * variant joins the source's family, which the source's title names when it
  * had none; an edition replaces the source.
  * POST /api/presentations/:slug/duplicate   body: { slug, mode, title?, variantLabel?, sourceVariantLabel? }
+ *
+ * @throws {400} the slug is missing, or the body is invalid
+ * @throws {404} the deck does not exist, or holds no text to copy
+ * @throws {400} `deck-limit`: the space is at its limit of decks
+ * @throws {409} a deck has this slug, in the trash included
+ * @throws {409} `name-taken`: the slug is the alias of another deck
+ * @throws {503} the draft storage takes no write
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')

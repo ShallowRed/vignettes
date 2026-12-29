@@ -14,6 +14,9 @@ import { assertMember, useAccountStore, useMemberStore } from '../../../utils/us
  * from its next request: the account that left keeps its identity, and the
  * session of a deleted one is anonymous, since `getActor` refuses a session
  * whose id names no row and the store never gives that id to another account.
+ *
+ * @throws {400} the user id is invalid, or names the account of the request or an owner
+ * @throws {404} the account is not a member of the space
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertOwner(event)

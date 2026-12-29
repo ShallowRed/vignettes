@@ -6,6 +6,11 @@ import { assertCommentWriteRateLimit, requireCommentDeckSlug, requirePositiveInt
 /**
  * Append a reply to an existing comment thread.
  * POST /api/presentations/:slug/comments/:id/replies
+ *
+ * @throws {400} the slug or an id is invalid, or the body is not `{ body }`
+ * @throws {404} the deck has no such thread
+ * @throws {409} `limit-reached`: the thread is at its limit of messages
+ * @throws {429} the account made 60 comment actions in 10 minutes
  */
 export default defineEventHandler(async (event): Promise<CommentMessageDto> => {
   const slug = requireCommentDeckSlug(event)

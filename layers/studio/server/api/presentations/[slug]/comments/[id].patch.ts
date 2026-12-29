@@ -7,6 +7,11 @@ import { useDbContent } from '../../../../utils/sources'
 /**
  * Update a comment thread: resolve/reopen (`status`) and/or reposition its anchor (`anchor`).
  * PATCH /api/presentations/:slug/comments/:id
+ *
+ * @throws {400} the slug or an id is invalid, or the body holds neither a status nor a valid anchor, or an unknown version
+ * @throws {403} a personal token sends an anchor
+ * @throws {404} the deck has no such thread, or is not published
+ * @throws {429} the account made 60 comment actions in 10 minutes
  */
 export default defineEventHandler(async (event): Promise<CommentThreadDto> => {
   const slug = requireCommentDeckSlug(event)

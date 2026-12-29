@@ -6,6 +6,9 @@ import { readVersionId } from '../../../../utils/version-id'
 /**
  * One snapshot of the draft, with its markdown.
  * GET /api/presentations/:slug/snapshots/:id
+ *
+ * @throws {400} the slug or the id is invalid
+ * @throws {404} the deck has no such snapshot
  */
 export default defineEventHandler(async (event): Promise<DraftSnapshotDetail> => {
   const slug = getRouterParam(event, 'slug')

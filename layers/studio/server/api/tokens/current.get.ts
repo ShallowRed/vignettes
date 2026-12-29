@@ -23,6 +23,8 @@ interface CurrentToken {
  * GET /api/tokens/current: the account and the token of a request made with a
  * personal token. The command line checks a token with it, and chooses the
  * space it works in.
+ *
+ * @throws {400} the request carries no personal token
  */
 export default defineEventHandler(async (event): Promise<CurrentToken> => {
   const actor = await assertSignedIn(event)

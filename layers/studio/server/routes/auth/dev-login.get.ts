@@ -1,17 +1,3 @@
-/**
- * Dev-only login. GitHub OAuth needs `NUXT_OAUTH_GITHUB_*` secrets and a network
- * round-trip, which makes local iteration on gated features (editor, admin)
- * painful. This route mints a privileged session for a synthetic per-role account
- * so you can test as owner/editor/viewer offline.
- *
- * Gated on `import.meta.dev`: in a production build the constant is `false`, the
- * guard becomes dead code and the route always 404s. It is never a prod path.
- *
- * Role resolution is database-first (`resolveActor` ignores the sealed role),
- * so we upsert the account and its membership of the first space with its
- * role, mirroring the real GitHub handler. An existing account keeps its role,
- * hence one account per role.
- */
 import { RoleSchema, safeRedirectPath } from '#shared/access'
 import { openUserSession } from '../../utils/actor'
 import { joinFirstSpace, useAccountStore } from '../../utils/users'
@@ -23,6 +9,18 @@ const DEV_ACCOUNTS = {
   viewer: { id: 900_000_003, login: 'dev-viewer', name: 'Dev Viewer' },
 } as const
 
+/**
+ * GET /auth/dev-login?role=<role>: sign in without OAuth, in development. It
+ * opens a session for the synthetic account of the role, owner by default, in
+ * the first space, then leads to `redirect`. In a production build
+ * `import.meta.dev` is `false`, and the route always answers 404.
+ *
+ * The server reads the role from the database (`resolveActor`), so the route
+ * writes the account and its membership with its role. An existing account keeps
+ * its role, hence one account per role.
+ *
+ * @throws {404} the server is not in development
+ */
 export default defineEventHandler(async (event) => {
   if (!import.meta.dev)
     throw createError({ statusCode: 404, statusMessage: 'Not found' })

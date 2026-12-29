@@ -7,6 +7,8 @@ import { invalidateTenantThemes, loadTenantThemes, publishedThemeVersionGaps } f
  * `theme:push`. Owner of the first space only: the themes are those of the
  * instance. `gaps` lists the published themes compiled with
  * other theme packages than this instance's.
+ *
+ * @throws {404} the space is not the first one
  */
 export default defineEventHandler(async (event) => {
   assertFirstSpace()

@@ -11,6 +11,8 @@ import { useVersionHistory } from '../../../utils/sources'
  *
  * Former texts may hold what the deck no longer shows, so the history is read
  * with the edit right, like the draft.
+ *
+ * @throws {400} the slug is missing
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')

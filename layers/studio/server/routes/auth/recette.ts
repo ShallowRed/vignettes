@@ -15,6 +15,11 @@ import { joinCurrentSpace, useAccountStore } from '../../utils/users'
  * A request made with a personal token opens the sessions whose role the token
  * may act with (`tokenRole`): the revocation of a token leaves the sessions it
  * opened running until they expire.
+ *
+ * @throws {400} the persona is unknown
+ * @throws {403} the request comes from no owner and carries no pass of one, or a personal token asks for the session of an owner
+ * @throws {404} the kit is off, or the space is not the first one
+ * @throws {405} the method is not POST
  */
 export default defineEventHandler(async (event) => {
   assertMethod(event, 'POST')

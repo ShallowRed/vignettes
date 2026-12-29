@@ -7,6 +7,11 @@ import { useDbContent } from '../../../../utils/sources'
 /**
  * List the comment threads of a published deck, filtered by `?status=open|resolved|all`.
  * GET /api/presentations/:slug/comments
+ *
+ * The answer gives `currentVersionId` and `currentVersionNumber`, and on each
+ * thread what the account may do: `canResolve`, `canEdit` and `canDelete`.
+ *
+ * @throws {400} the slug or the `status` filter is invalid
  */
 export default defineEventHandler(async (event): Promise<DeckCommentsResponse> => {
   const slug = requireCommentDeckSlug(event)

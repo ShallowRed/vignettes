@@ -11,6 +11,8 @@ import { spacePublishes } from '../../utils/space'
  * published markdown of these live decks, null for a slug the instance does not
  * serve. The access password column stays on the instance; a hash written in
  * the frontmatter travels with the markdown.
+ *
+ * @throws {400} the `slugs` parameter is missing or holds an invalid slug
  */
 export default defineEventHandler(async (event) => {
   await assertContentScript(event)

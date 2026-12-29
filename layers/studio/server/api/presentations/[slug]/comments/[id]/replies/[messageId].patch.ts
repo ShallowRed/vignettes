@@ -6,6 +6,10 @@ import { assertCommentWriteRateLimit, requireCommentDeckSlug, requirePositiveInt
 /**
  * Edit the text of a comment message written by the current actor.
  * PATCH /api/presentations/:slug/comments/:id/replies/:messageId
+ *
+ * @throws {400} the slug or an id is invalid, or the body is not `{ body }`
+ * @throws {404} the thread has no such message
+ * @throws {429} the account made 60 comment actions in 10 minutes
  */
 export default defineEventHandler(async (event): Promise<CommentMessageDto> => {
   const slug = requireCommentDeckSlug(event)

@@ -10,6 +10,8 @@ import { useAccountStore } from '../../utils/users'
  * or to the home page. A sealed cookie stays readable after the browser drops it,
  * and the session version is what refuses a copy. Another method answers 405,
  * so that a link or an image on another site cannot sign the visitor out.
+ *
+ * @throws {405} the method is not POST
  */
 export default defineEventHandler(async (event) => {
   assertMethod(event, 'POST')

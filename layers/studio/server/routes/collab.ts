@@ -84,14 +84,20 @@ function toWebSocketLike(peer: Peer) {
 
 /**
  * Real-time collaboration endpoint (`/collab?deck=<slug>&space=<name>`). The session cookie
- * rides the same-origin upgrade request, so auth happens here — Hocuspocus
+ * rides the same-origin upgrade request, so auth happens here, and Hocuspocus
  * receives only already-authorized connections.
  *
  * The deck travels in the query, with the name of its space, because the upgrade must decide BEFORE the
  * Hocuspocus handshake reveals the document name. Authorization mirrors the HTTP
- * edit rule: a privileged role, or an `editor` grant on THIS deck — so a deck can
+ * edit rule: a privileged role, or an `editor` grant on this deck, so a deck can
  * be shared with an outside collaborator without making them a global editor.
  * `collab.ts` (server/utils) then holds every hook to that same deck.
+ *
+ * @throws {400} the `deck` parameter is missing or invalid
+ * @throws {401} the account may not edit the deck, or no deck has this slug
+ * @throws {403} the request comes from a page of another origin, or reached the deck origin
+ * @throws {404} the deck is in the trash, or the space does not exist or is suspended
+ * @throws {503} the draft storage takes no write
  */
 export default defineWebSocketHandler({
   async upgrade(request) {

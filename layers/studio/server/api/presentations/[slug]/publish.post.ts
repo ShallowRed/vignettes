@@ -34,6 +34,13 @@ function publishedConflict() {
  * That reading takes a while: a version published meanwhile is refused too
  * (409, `data.conflict`), whatever the client sent. The answer carries
  * `keptPrivate` when the text asks for a status that the space does not allow.
+ *
+ * @throws {400} the slug is missing, or the body is invalid
+ * @throws {400} `data.problems`: the draft holds an error of `checkDeck`, or is too heavy to read
+ * @throws {404} the deck has no draft
+ * @throws {409} `data.conflict`: the draft or the published version is another one than the client read
+ * @throws {429} the account already has two decks read, or used up its time of slow readings
+ * @throws {503} the server did not read the draft in time; `Retry-After` gives the delay
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')

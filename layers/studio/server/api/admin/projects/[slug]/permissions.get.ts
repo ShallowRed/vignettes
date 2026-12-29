@@ -7,6 +7,8 @@ import { folderGrantScope, useDeckMeta, useProjectPermissionStore } from '../../
  * owner reads them for any folder. With `?deck=<slug>` of a deck these grants
  * open (one of the folder or of a live subfolder of it), whoever may share that
  * deck reads them too: its sharing panel lists them beside its own grants.
+ *
+ * @throws {400} the path is invalid or names a subfolder
  */
 export default defineEventHandler(async (event) => {
   const slug = folderGrantSlug(event)

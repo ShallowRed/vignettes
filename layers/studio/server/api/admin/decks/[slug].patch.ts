@@ -15,6 +15,16 @@ import { spacePublishes } from '../../../utils/space'
  * `managed` deck. A personal token changes the fields of `TOKEN_META_FIELDS`
  * alone. `?dry-run` runs every check and answers the row the deck would have,
  * without writing.
+ *
+ * A session receives the whole row, and a token the slug and the fields it may
+ * change.
+ *
+ * @throws {400} the slug or a field is invalid, the folder or the replacing deck does not exist, the replacement loops, or the family belongs to another folder
+ * @throws {403} a personal token sends a field of `SESSION_META_FIELDS`
+ * @throws {404} no deck outside the trash has this slug and a `managed` row
+ * @throws {409} `frozen`: the alias of a frozen or archived deck cannot change
+ * @throws {409} `name-taken`: another deck answers to the alias, or to the name of the bundle of this one
+ * @throws {409} `space-private`: the space does not publish, and the patch opens the deck or sets a password
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertPrivileged(event)

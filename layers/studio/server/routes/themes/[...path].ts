@@ -15,6 +15,8 @@ import { readObject } from '../../utils/s3-client'
  * The application's own themes are static files under `public/themes/`, served
  * before this route; only names absent there reach it.
  * Theme files are public by nature (a stylesheet loads without a session).
+ *
+ * @throws {404} no published theme has this file
  */
 export default defineEventHandler(async (event) => {
   const parts = requestPathSegments(event)

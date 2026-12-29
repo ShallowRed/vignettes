@@ -12,6 +12,15 @@ import { requestPathSegments } from '../../utils/request-path'
 import { deckOfBundleName } from '../../utils/sources'
 import { inFirstSpace } from '../../utils/space'
 
+/** Normalise the asset path within a bundle: directory-ish → index.html. */
+function normaliseAssetPath(parts: string[]): string[] {
+  if (parts.length === 0)
+    return ['index.html']
+  if (!extname(parts[parts.length - 1]!))
+    return [...parts, 'index.html']
+  return parts
+}
+
 /**
  * Frozen-bundle static server. `/frozen/<name>/<...>` resolves the name to its
  * deck, gates the request on that deck, then serves the asset of the deck's own
@@ -23,17 +32,9 @@ import { inFirstSpace } from '../../utils/space'
  * A published bundle has a publication mark beside its files: its pages, outside
  * `_storybook/`, then load their files from the static bucket at the address of
  * the mark (`withStaticBase`).
+ *
+ * @throws {404} the bundle or the file does not exist, or the space is not the first one
  */
-
-/** Normalise the asset path within a bundle: directory-ish → index.html. */
-function normaliseAssetPath(parts: string[]): string[] {
-  if (parts.length === 0)
-    return ['index.html']
-  if (!extname(parts[parts.length - 1]!))
-    return [...parts, 'index.html']
-  return parts
-}
-
 export default defineEventHandler(async (event) => {
   const [name, ...rest] = requestPathSegments(event) as [string, ...string[]]
   // The bundles are those of the first space (`freezeDeck`).

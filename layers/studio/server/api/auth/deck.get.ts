@@ -6,6 +6,8 @@ import { assertSignedIn, decidePageAccess } from '../../utils/access'
  * before it leads there, since the deck origin does not know the account of a
  * request without a ticket. A deck closed to the account answers 404, as a page
  * that names no deck.
+ *
+ * @throws {404} the page names no deck, or one closed to the account
  */
 export default defineEventHandler(async (event) => {
   await assertSignedIn(event)

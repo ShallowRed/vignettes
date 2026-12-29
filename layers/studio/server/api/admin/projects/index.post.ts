@@ -1,18 +1,21 @@
 import { CreateProjectSchema } from '#shared/projects'
 import { isDeckSlug, joinFolderPath } from '@vignettes/core/deck'
-/**
- * POST /api/admin/projects: create a project (a first-class catalog folder),
- * under `parent` when given, a live top-level folder, as a subfolder. Its
- * segment is the slug of the request, else one derived from the title and
- * disambiguated. Privileged only, like deck creation, a personal token of the
- * `write` scope included.
- */
 import { ParentFolderNotLiveError } from '../../../db/ports'
 import { isReservedProjectSlug } from '../../../db/slugs'
 import { assertPrivileged } from '../../../utils/access'
 import { actorLabel } from '../../../utils/actor'
 import { useProjectStore } from '../../../utils/sources'
 
+/**
+ * POST /api/admin/projects: create a project (a first-class catalog folder),
+ * under `parent` when given, a live top-level folder, as a subfolder. Its
+ * segment is the slug of the request, else one derived from the title and
+ * disambiguated. Privileged only, like deck creation, a personal token of the
+ * `write` scope included.
+ *
+ * @throws {400} the body is invalid, or `parent` names no live top-level folder
+ * @throws {409} the path is taken, in the trash included, or reserved
+ */
 export default defineEventHandler(async (event) => {
   const actor = await assertPrivileged(event)
 

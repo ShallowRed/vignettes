@@ -14,6 +14,12 @@ import { isMember } from '../../../../../utils/users'
  * A sharer adds an account by its handle, through `POST .../permissions`, never
  * writes their own grant, and extends no grant past their own access
  * (`mayGrantUntil`).
+ *
+ * @throws {400} the slug, the user id or the body is invalid
+ * @throws {400} `deck-limit`: no deck has this slug, and the space is at its limit of decks
+ * @throws {403} the sharer would change their own grant
+ * @throws {403} `data.until`: the grant would outlast the access of the sharer, which ends at that date
+ * @throws {404} the account is not a member, or the deck lists no grant for it
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')

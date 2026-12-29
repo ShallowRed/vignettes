@@ -8,6 +8,10 @@ import { useProjectStore } from '../../../../utils/sources'
  * its subfolders and their trashed decks; a live deck they hold moves to the
  * parent folder (`ProjectStore.purge`). Owner only, irreversible. Refused while
  * a trashed deck it erases has an open collab session.
+ *
+ * @throws {400} the path is invalid
+ * @throws {404} no folder has this path in the trash
+ * @throws {409} a real-time session is open on one of the trashed decks
  */
 export default defineEventHandler(async (event) => {
   await assertOwner(event)

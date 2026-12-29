@@ -8,8 +8,9 @@ import { requestPathSegments } from '../../utils/request-path'
  * content-hashed, so assets are immutable. An image is served with the
  * visibility of the decks that reference it (`decideMediaAccess`), and a shared
  * cache may keep it only when all of them are public.
+ *
+ * @throws {404} the file does not exist, or no deck that the actor may open cites it
  */
-
 export default defineEventHandler(async (event) => {
   const segments = requestPathSegments(event)
   const name = segments.join('/')
