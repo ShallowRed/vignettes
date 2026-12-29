@@ -98,7 +98,7 @@ const PPTX_ZIP = {
 }
 const ZIP_LIBRARIES = [ARCHIVE_ZIP, PPTX_ZIP]
 // The tests that open a written file with another library: the PowerPoint export and the archive of a space.
-const JSZIP_TESTS = ['test/unit/space-archive.test.ts', 'test/unit/pptx-write.test.ts', 'test/unit/pptx-forms.test.ts', 'test/e2e/origins.e2e.ts']
+const JSZIP_TESTS = ['test/unit/space-archive.test.ts', 'test/unit/space-export.test.ts', 'test/unit/pptx-write.test.ts', 'test/unit/pptx-forms.test.ts', 'test/e2e/origins.e2e.ts']
 
 const DOMAIN_IO = [
   MDC_READER,

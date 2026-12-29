@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { readOrigins } from '../../layers/studio/server/utils/config'
 import { afterLoginPath, sideOfOrigin } from '../../layers/studio/server/utils/deck-origin'
+import { readOrigins } from '../../layers/studio/shared/origins/instance'
 
 vi.stubGlobal('getRequestURL', (e: any) => new URL(`https://${e.headers.host}/`))
 

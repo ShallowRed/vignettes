@@ -10,6 +10,7 @@ export const COMMANDS = [
   'account-remove',
   'account-suspension',
   'space-create',
+  'space-export',
   'space-limits',
   'space-owner',
   'space-publishes',

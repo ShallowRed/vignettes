@@ -1,4 +1,5 @@
 import type { RoleMap } from '#shared/access'
+import type { Origins } from '#shared/origins/instance'
 import type { FrozenS3Config } from '#shared/storage/frozen-s3'
 import type { S3BucketConfig } from '#shared/storage/s3-bucket'
 import type { TrialFeature } from '#shared/trials'
@@ -7,6 +8,7 @@ import type { SessionConfig } from 'h3'
 import type { DatabaseConfig } from '../db/config'
 import process from 'node:process'
 import { readRoleMap } from '#shared/access'
+import { originOf, readOrigins } from '#shared/origins/instance'
 import { frozenS3ConfigFromEnv } from '#shared/storage/frozen-s3'
 import { isS3BucketConfigured, s3BucketConfigFromEnv } from '#shared/storage/s3-bucket'
 import { measuresAudience } from '#shared/telemetry/umami'
@@ -54,34 +56,6 @@ export interface ServerConfig {
   purgeHeartbeatUrl?: string
   /** The origins of the telemetry services this instance sends to. */
   telemetryOrigins: string[]
-}
-
-/**
- * The origins of an instance that serves its decks apart from the studio, so
- * that a script of a deck page never runs with a session of the studio. Without
- * `decks`, and in a frozen bundle, one origin serves everything. A value that is
- * not an address reads `null`.
- */
-export interface Origins {
-  studio?: string | null
-  decks?: string | null
-}
-
-function originOf(value: string | undefined): string | null | undefined {
-  if (!value?.trim())
-    return undefined
-  try {
-    return new URL(value.trim()).origin
-  }
-  catch {
-    return null
-  }
-}
-
-export function readOrigins(env: Record<string, string | undefined>, bundle: Pick<BundleConfig, 'enabled'>): Origins {
-  if (bundle.enabled)
-    return {}
-  return { studio: originOf(env.NUXT_STUDIO_URL), decks: originOf(env.NUXT_PUBLIC_DECKS_URL) }
 }
 
 /** A frozen bundle holds one deck and has neither origin: it leaves the settings of the spaces out. */

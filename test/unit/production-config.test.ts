@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readDatabaseConfig } from '../../layers/studio/server/db/config'
-import { opensSpaces, productionConfigProblem, readOrigins, readSpaceSettings } from '../../layers/studio/server/utils/config'
+import { opensSpaces, productionConfigProblem, readSpaceSettings } from '../../layers/studio/server/utils/config'
+import { readOrigins } from '../../layers/studio/shared/origins/instance'
 import { frozenS3ConfigFromEnv } from '../../layers/studio/shared/storage/frozen-s3'
 import { s3BucketConfigFromEnv } from '../../layers/studio/shared/storage/s3-bucket'
 

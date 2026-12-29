@@ -195,6 +195,15 @@ arg "[name]" help="A name of the space, current or earlier"
 """
 run = "node scripts/space-report.ts ${usage_name:+\"$usage_name\"}"
 
+[tasks."space:export"]
+description = "Write the files of a space, suspended or not, into an empty or new folder; needs NUXT_STUDIO_URL"
+depends = [ "install" ]
+usage = """
+arg "<name>" help="A name of the space, current or earlier"
+arg "<folder>" help="An empty folder, or a new one"
+"""
+run = "node scripts/space-export.ts \"$usage_name\" \"$usage_folder\""
+
 [tasks."account:suspension"]
 description = "Suspend an account, whose sessions and tokens then open nothing (on), or open it again (off)"
 depends = [ "install" ]
