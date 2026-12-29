@@ -15,6 +15,8 @@ import { FIRST_SPACE } from '../layers/studio/shared/spaces/index.ts'
 import { scriptDatabaseConfig } from './lib/database.ts'
 import { readSuspension } from './lib/suspension.ts'
 
+const isOpen = (account: { suspension: string | null, closing: Date | null } | null) => account?.suspension === null && account.closing === null
+
 const id = Number(process.argv[2])
 const suspension = readSuspension(process.argv.slice(3))
 if (!Number.isSafeInteger(id) || id <= 0 || !suspension) {
@@ -41,7 +43,7 @@ try {
     }
     const others: string[] = []
     for (const member of await database.inSpace(space.id).members.list()) {
-      if (member.role === 'owner' && !member.invited && (await accounts.getAccount(member.id))?.suspension === null)
+      if (member.role === 'owner' && !member.invited && isOpen(await accounts.getAccount(member.id)))
         others.push(member.login)
     }
     console.log(`propriétaire de ${space.slug}, ${others.length > 0 ? `avec ${others.join(', ')}` : 'sans autre propriétaire ouvert'}`)

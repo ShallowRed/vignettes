@@ -60,6 +60,7 @@ const DECK_ROUTES: Record<string, DeckRoute> = {
 
 /** The routes that read no deck, or that another check of this file or of `media-access.test.ts` covers. */
 const OTHER_ROUTES: Record<string, string> = {
+  'api/account/index.get.ts': 'the account and its spaces',
   'api/admin/users.get.ts': 'the accounts',
   'api/auth/providers.get.ts': 'the sign-in providers',
   'api/auth/session.get.ts': 'the session',

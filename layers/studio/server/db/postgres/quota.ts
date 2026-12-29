@@ -1,5 +1,5 @@
 import type { PostgresDb } from './index.ts'
-import { count, eq, inArray, sum } from 'drizzle-orm'
+import { asc, count, eq, inArray, sum } from 'drizzle-orm'
 import { SpaceLimitError } from '../ports.ts'
 import { decks, spaceMedia, spaces, TRANSACTION_SPACE } from './schema.ts'
 
@@ -16,6 +16,12 @@ export async function lockSpace(tx: PostgresDb) {
     .where(eq(spaces.id, TRANSACTION_SPACE))
     .for('no key update')
   return space!
+}
+
+/** `lockSpace` for spaces the transaction names, by id, the order in which every transaction takes several of them. */
+export async function lockSpaces(tx: PostgresDb, ids: number[]): Promise<void> {
+  if (ids.length > 0)
+    await tx.select({ id: spaces.id }).from(spaces).where(inArray(spaces.id, ids)).orderBy(asc(spaces.id)).for('no key update')
 }
 
 /**

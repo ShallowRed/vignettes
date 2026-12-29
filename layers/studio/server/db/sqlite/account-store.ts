@@ -140,7 +140,20 @@ export function createAccountStore(db: Db): AccountStore {
     },
 
     async getAccount(id) {
-      return db.select({ login: users.login, sessionVersion: users.sessionVersion, suspension: users.suspensionReason }).from(users).where(eq(users.id, id)).get() ?? null
+      return db.select({ login: users.login, sessionVersion: users.sessionVersion, suspension: users.suspensionReason, closing: users.closingAt }).from(users).where(eq(users.id, id)).get() ?? null
+    },
+
+    // `assertSpaceAddresses` answers 404 before the routes of an account reach SQLite.
+    async profile() {
+      throw new Error('A SQLite database holds a single space')
+    },
+
+    async close() {
+      throw new Error('A SQLite database holds a single space')
+    },
+
+    async reopen() {
+      throw new Error('A SQLite database holds a single space')
     },
 
     async endSessions(id) {
@@ -177,7 +190,7 @@ export function createAccountStore(db: Db): AccountStore {
         .where(and(eq(spaceMembers.userId, id), ne(spaceMembers.role, 'anonymous')))
         .orderBy(asc(spaces.id))
         .all()
-        .map(({ suspension, invitedAs, ...space }) => ({ ...space, role: readRole(space.role)!, suspended: suspension !== null, invited: invitedAs !== null }))
+        .map(({ suspension, invitedAs, ...space }) => ({ ...space, role: readRole(space.role)!, suspended: suspension !== null, closingUntil: null, invited: invitedAs !== null }))
     },
   }
 }

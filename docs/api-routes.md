@@ -113,12 +113,17 @@ A grant never lowers what the global role already allows; `strongerGrant` in `sh
 
 ## Spaces
 
-With `NUXT_SPACE_SIGNUP`; each route answers 404 without it.
+`POST /api/spaces`, `GET /api/spaces` and the routes that close or leave answer 404 without `NUXT_SPACE_SIGNUP`; the other ones need `NUXT_SPACE_ADDRESSES`. A space the account has not joined answers 404.
 
 | Route | Access | Effect |
 |-------|--------|--------|
 | `GET /api/spaces` | session | What the account may still create: whether it has a verified address and a personal space, and how many spaces it has created |
 | `POST /api/spaces` | session | Create a space `{ kind, slug, title }`, `personal` or `team`, that the account owns; the refusal gives its reason in `data.reason`: `400` `space-name-invalid`, `409` `space-name-taken` or `personal-space-exists`, `403` `email-unverified` or `too-many-spaces`; 20 attempts per account every ten minutes |
+| `POST /api/spaces/:id/close`, `/reopen` | owner of the space | [Close](access-matrix.md#closing) the space, or open it again; `403` `first-space` or `space-suspended` |
+| `POST /api/spaces/:id/leave` | member of the space | Leave the space, whose decks stay; `409` `last-owner` for its only open owner |
+| `GET /api/account` | session | The account, open or closed, with the date it reopens until, and its spaces, with `soleOwner` where it is the only open owner |
+| `POST /api/account/close` | session | Close the account and its personal space; `409` `sole-owner` or `403` `space-suspended`, with the spaces in `data.spaces` |
+| `POST /api/account/reopen` | session | Open again an account its person closed |
 
 ## Session
 
@@ -126,7 +131,7 @@ A session ends eight hours after the login, or after two hours without a `GET` r
 
 | Route | Effect |
 |-------|--------|
-| `GET /api/auth/session` | The current user, or `null`, and the resolved role; for an owner or an editor, whether the space publishes, in `publishes`; with `NUXT_SPACE_ADDRESSES`, the space of the address and the spaces of the account, with its role in each, its kind and whether it is suspended; with `NUXT_SPACE_SIGNUP`, `opensSpaces`; for a suspended account, a visitor with the reason in `suspension` |
+| `GET /api/auth/session` | The current user, or `null`, and the resolved role; for an owner or an editor, whether the space publishes, in `publishes`; with `NUXT_SPACE_ADDRESSES`, the space of the address and the spaces of the account, with its role in each, its kind, whether it is suspended and, for a closed one, the date it reopens until; with `NUXT_SPACE_SIGNUP`, `opensSpaces`; for a suspended account, a visitor with the reason in `suspension`, and for a closed one, a visitor with `closing` |
 | `GET /api/auth/providers` | The OAuth providers this deployment has credentials for |
 | `GET /api/auth/deck?page=<path>` | Whether the signed-in account may open the deck of this page, with its password when it has one; 404 for a deck closed to the account and for a page that names no deck, 401 for a visitor |
 | `GET /auth/github`, `GET /auth/google` | OAuth handlers, which keep the address the provider has verified (`users.email`); with `NUXT_SPACE_SIGNUP`, GitHub is asked for the right to read it (`user:email`), and the login succeeds without it; the role comes from `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS`, for a Google address once Google has verified it, and other handles become `viewer`; with `NUXT_SPACE_ADDRESSES`, those two give a role in the first space alone, and another login creates an account without a space |
@@ -168,7 +173,7 @@ The kit answers in the first space alone, when `NUXT_RECETTE_ENABLED=1` or the a
 
 ## Personal tokens
 
-A personal token lets the command line and the scripts act as an account without a browser session. A request carries `Authorization: Bearer vgt_…`; `getActor` reads it, refuses an unknown, revoked or expired token with 401, and answers 403 for a [suspended account](access-matrix.md#suspension), on a route outside `TOKEN_ROUTES` of `server/utils/personal-token.ts` or beyond the token's scope. The token acts with the rights of its account, its role capped at `editor`, as [access-matrix.md](access-matrix.md#personal-tokens) describes.
+A personal token lets the command line and the scripts act as an account without a browser session. A request carries `Authorization: Bearer vgt_…`; `getActor` reads it, refuses an unknown, revoked or expired token with 401, and answers 403 for a [suspended](access-matrix.md#suspension) or [closed](access-matrix.md#closing) account, on a route outside `TOKEN_ROUTES` of `server/utils/personal-token.ts` or beyond the token's scope. The token acts with the rights of its account, its role capped at `editor`, as [access-matrix.md](access-matrix.md#personal-tokens) describes.
 
 | Route | Access | Effect |
 |-------|--------|--------|

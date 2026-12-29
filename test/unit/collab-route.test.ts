@@ -8,6 +8,7 @@ stubH3Globals()
 
 let resolveActor: ((actor: { login: string }) => void) | undefined
 let suspension = async (): Promise<string | null> => null
+let closing: Date | null = null
 let nextActor: () => Promise<unknown> = () => new Promise((resolve) => {
   resolveActor = resolve
 })
@@ -19,7 +20,7 @@ const checkedIn: number[] = []
 vi.spyOn(console, 'warn').mockImplementation(() => {})
 vi.mock('../../layers/studio/server/utils/db', async importOriginal => ({
   ...await importOriginal<typeof import('../../layers/studio/server/utils/db')>(),
-  useInstanceStores: () => ({ spaces: { suspension: () => suspension() } }),
+  useInstanceStores: () => ({ spaces: { state: async () => ({ suspension: await suspension(), closing }) } }),
 }))
 vi.mock('../../layers/studio/server/utils/actor', () => ({
   getActorFromRequest: () => nextActor(),
@@ -110,6 +111,21 @@ describe('the collab socket', () => {
       collab.close!(ofAccount, {} as any)
       expect(closed).toEqual([[4403, 'Suspended'], [4403, 'Suspended']])
       expect(STOPPING_CLOSES).toContain('Suspended')
+    })
+
+    it('stops the tab of a closed space and of a closed account', async () => {
+      const inSpace = opened('p8')
+      closing = new Date()
+      await vi.advanceTimersByTimeAsync(30_000)
+      collab.close!(inSpace, {} as any)
+      closing = null
+      const ofAccount = opened('p9')
+      await vi.advanceTimersByTimeAsync(0)
+      nextActor = async () => ({ closing: { id: 1, login: 'ana', since: new Date() } })
+      await vi.advanceTimersByTimeAsync(30_000)
+      collab.close!(ofAccount, {} as any)
+      expect(closed).toEqual([[4403, 'Closed'], [4403, 'Closed']])
+      expect(STOPPING_CLOSES).toContain('Closed')
     })
 
     it.each([

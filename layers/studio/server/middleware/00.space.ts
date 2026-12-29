@@ -5,7 +5,7 @@ import { getActor } from '../utils/actor'
 import { serverConfig } from '../utils/config'
 import { requestSide } from '../utils/deck-origin'
 import { keepLastSpace, spaceOfRequest } from '../utils/space'
-import { assertSpaceOpen, hideSuspendedSpace } from '../utils/space-suspension'
+import { assertSpaceOpen, hideClosedSpace } from '../utils/space-state'
 import { useMemberStore } from '../utils/users'
 
 /**
@@ -49,7 +49,7 @@ export default defineEventHandler(async (event) => {
   event.context.space = space.id
   // `01.origins.ts` reads it, and the page through `useSpaceAddress`.
   event.context.requestSpace = space
-  await hideSuspendedSpace(event, space)
+  await hideClosedSpace(event, space)
   if (!space.slug)
     return
   addressPage(event, space.slug)

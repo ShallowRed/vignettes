@@ -33,6 +33,7 @@ export const users = pgTable('users', {
   suspensionReason: text('suspension_reason'),
   email: text('email'),
   spacesCreated: integer('spaces_created').notNull().default(0),
+  closingAt: date('closing_at'),
 }, table => [uniqueIndex('users_provider_identity').on(table.provider, table.providerId)])
 
 export const spaces = pgTable('spaces', {
@@ -46,6 +47,7 @@ export const spaces = pgTable('spaces', {
   kind: text('kind', { enum: SPACE_KINDS }).notNull().default('team'),
   createdAt: date('created_at'),
   createdBy: integer('created_by').references(() => users.id),
+  closingAt: date('closing_at'),
 }, table => [uniqueIndex('spaces_personal_account').on(table.createdBy).where(sql`${table.kind} = 'personal'`)])
 
 export const spaceNames = pgTable('space_names', {

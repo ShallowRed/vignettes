@@ -133,7 +133,7 @@ describe('the account ids on a populated database', () => {
     expect(db.$client.pragma('foreign_keys', { simple: true })).toBe(1)
     expect((await stores.members.list()).map(account => account.id)).toEqual([101, 202])
     expect((await stores.deckGrants.listForDeck('deck')).map(grant => grant.userId)).toEqual([202])
-    await expect(accounts.getAccount(101)).resolves.toEqual({ login: 'alice', sessionVersion: 0, suspension: null })
+    await expect(accounts.getAccount(101)).resolves.toEqual({ login: 'alice', sessionVersion: 0, suspension: null, closing: null })
     await expect(stores.members.roleOf(101)).resolves.toBe('viewer')
     await accounts.remove(202)
     await expect(accounts.upsertOAuthLogin(carol)).resolves.toMatchObject({ id: 203 })
@@ -309,9 +309,9 @@ async function expectReadableInSpace(stores: SpaceStores, instance: InstanceStor
   expect(await stores.rewrites.appliedMigrations()).toEqual(new Set(['index-existing-deck-media']))
   expect(await instance.tokens.listForUser(101)).toEqual([expect.objectContaining({ name: 'CLI', prefix: 'vgt_00000000' })])
   expect(await Promise.all([101, 202, 303].map(id => instance.accounts.getAccount(id)))).toEqual([
-    { login: 'alice', sessionVersion: 3, suspension: null },
-    { login: 'bob', sessionVersion: 0, suspension: null },
-    { login: 'carol', sessionVersion: 0, suspension: null },
+    { login: 'alice', sessionVersion: 3, suspension: null, closing: null },
+    { login: 'bob', sessionVersion: 0, suspension: null, closing: null },
+    { login: 'carol', sessionVersion: 0, suspension: null, closing: null },
   ])
   expect(await Promise.all([101, 202, 303].map(id => stores.members.roleOf(id)))).toEqual(['owner', 'editor', 'viewer'])
 }

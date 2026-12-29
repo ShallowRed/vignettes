@@ -185,7 +185,7 @@ describe('a server without the space addresses', () => {
     const cleanup = await useMigratedTestDb()
     await expect(spaceOfUpgrade({ url: 'http://app.example/collab?deck=talk&space=personne' })).resolves.toBe(1)
     // The host of a request stays unread: one that is not valid names no space.
-    await expect(spaceOfRequest({ node: { req: { headers: { host: 'a b' } } }, context: {}, headers: {} } as any)).resolves.toEqual({ id: 1, slug: null, name: null, kind: null, written: null, suspension: null })
+    await expect(spaceOfRequest({ node: { req: { headers: { host: 'a b' } } }, context: {}, headers: {} } as any)).resolves.toEqual({ id: 1, slug: null, name: null, kind: null, written: null, suspension: null, closing: null })
     await cleanup()
   })
 })

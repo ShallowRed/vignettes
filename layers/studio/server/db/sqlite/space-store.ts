@@ -5,7 +5,7 @@ import { isSpaceName } from '../../../shared/origins/space-address.ts'
 import { FirstSpaceError, InvalidSpaceNameError, SpaceNameTakenError } from '../ports.ts'
 import { decks, spaceNames, spaces } from './schema.ts'
 
-const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, publishes: spaces.publishes, suspension: spaces.suspensionReason, deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes }
+const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, publishes: spaces.publishes, suspension: spaces.suspensionReason, closing: spaces.closingAt, deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes }
 
 /** SQLite adapter for the spaces of the instance. */
 export function createSpaceStore(db: SqliteDb): SpaceStore {
@@ -68,8 +68,16 @@ export function createSpaceStore(db: SqliteDb): SpaceStore {
     },
 
     // A SQLite database holds the first space alone, which stays open and has no limit.
-    async suspension() {
-      return null
+    async state() {
+      return { suspension: null, closing: null }
+    },
+
+    async close() {
+      throw new FirstSpaceError('closed')
+    },
+
+    async reopen() {
+      throw new FirstSpaceError('closed')
     },
 
     async setSuspension() {

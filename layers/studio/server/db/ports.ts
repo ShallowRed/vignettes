@@ -461,7 +461,7 @@ export interface PersonalToken {
 /** A token found by its secret: its hash, and the login its account holds now. */
 export interface HeldToken extends PersonalToken {
   tokenHash: string
-  holder: { login: string, suspended: boolean }
+  holder: { login: string, suspended: boolean, closed: boolean }
 }
 
 export interface TokenInput {
@@ -620,6 +620,11 @@ export interface Space extends SpaceLimits {
    * space, the account that created it; null for an open one.
    */
   suspension: string | null
+  /**
+   * When an owner closed the space, or, for a personal space, when its person
+   * closed the account; null for an open one. It answers nobody meanwhile.
+   */
+  closing: Date | null
 }
 
 /** The account cannot create this space (`openingRefusal` of `shared/spaces`). */
@@ -659,7 +664,7 @@ export class InvalidSpaceNameError extends Error {
 
 /** The first space, which holds what the instance has once, stays open and has no limit. */
 export class FirstSpaceError extends Error {
-  constructor(refused: 'suspended' | 'limited') {
+  constructor(refused: 'suspended' | 'limited' | 'closed') {
     super(`The first space of the instance cannot be ${refused}`)
     this.name = 'FirstSpaceError'
   }
@@ -670,6 +675,39 @@ export class LastOwnerError extends Error {
   constructor(account: number) {
     super(`The space has no open owner but the account ${account}`)
     this.name = 'LastOwnerError'
+  }
+}
+
+/** What a refusal tells of a space that keeps an account open. */
+export type NamedSpace = Pick<Space, 'id' | 'slug' | 'name'>
+
+/** The account is the only open owner of these spaces, which it would leave without one. */
+export class SoleOwnerError extends Error {
+  readonly spaces: NamedSpace[]
+
+  constructor(spaces: NamedSpace[]) {
+    super(`These spaces have no other open owner: ${spaces.map(({ slug }) => slug).join(', ')}`)
+    this.name = 'SoleOwnerError'
+    this.spaces = spaces
+  }
+}
+
+/** The operator suspended these spaces, whose owner changes nothing until it opens them again. */
+export class SuspendedSpaceError extends Error {
+  readonly spaces: NamedSpace[]
+
+  constructor(spaces: NamedSpace[]) {
+    super(`These spaces are suspended: ${spaces.map(({ slug }) => slug).join(', ')}`)
+    this.name = 'SuspendedSpaceError'
+    this.spaces = spaces
+  }
+}
+
+/** The spaces of an account kept changing while it closed. */
+export class SpacesChangedError extends Error {
+  constructor() {
+    super('The spaces of the account changed while it closed')
+    this.name = 'SpacesChangedError'
   }
 }
 
@@ -728,9 +766,21 @@ export interface SpaceStore {
    * are. Returns whether the setting changed.
    */
   setPublishes: (id: number, publishes: boolean) => Promise<boolean>
-  /** Why the space of this id is suspended (`Space.suspension`); null for an open one. */
-  suspension: (id: number) => Promise<string | null>
-  /** Suspends a space for a reason, or opens it again with null; throws {@link FirstSpaceError} for the first one. */
+  /** Why the space of this id is suspended, and when it was closed. */
+  state: (id: number) => Promise<Pick<Space, 'suspension' | 'closing'>>
+  /**
+   * Closes a space for an account, and returns false when the account is not an
+   * open owner of it. Throws {@link FirstSpaceError} for the first one, and
+   * {@link SuspendedSpaceError}.
+   */
+  close: (id: number, account: number) => Promise<boolean>
+  /** Opens again a space that an owner closed, as {@link SpaceStore.close} closes it. */
+  reopen: (id: number, account: number) => Promise<boolean>
+  /**
+   * Suspends a space for a reason, or opens it again with null: the end of a
+   * suspension gives its owner the whole `CLOSING_DAYS` again to reopen it.
+   * Throws {@link FirstSpaceError} for the first one.
+   */
   setSuspension: (id: number, reason: string | null) => Promise<void>
   /** Changes the limits given; a space past a lower one keeps what it holds. Throws {@link FirstSpaceError} for the first one. */
   setLimits: (id: number, limits: Partial<SpaceLimits>) => Promise<void>

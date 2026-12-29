@@ -36,7 +36,7 @@ describe.each(ADAPTERS)('token store ($name)', (adapter) => {
       revokedAt: null,
     })
     expect(created).not.toHaveProperty('tokenHash')
-    await expect(store().findByHash('abc')).resolves.toEqual({ ...created, tokenHash: 'abc', holder: { login: 'alice', suspended: false } })
+    await expect(store().findByHash('abc')).resolves.toEqual({ ...created, tokenHash: 'abc', holder: { login: 'alice', suspended: false, closed: false } })
     await expect(store().findByHash('other')).resolves.toBeNull()
   })
 

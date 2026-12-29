@@ -91,6 +91,8 @@ export interface RequestSpace {
   written: string | null
   /** Why the space is suspended (`Space.suspension`). */
   suspension: string | null
+  /** When it was closed (`Space.closing`). */
+  closing: Date | null
 }
 
 /**
@@ -103,7 +105,7 @@ export async function spaceOfRequest(event: H3Event): Promise<RequestSpace> {
   await databaseReady()
   const name = deckSpaceName(event) ?? event.context.spaceSlug as string | undefined
   if (name === undefined)
-    return { id: servedSpace(), slug: null, name: null, kind: null, written: null, suspension: null }
+    return { id: servedSpace(), slug: null, name: null, kind: null, written: null, suspension: null, closing: null }
   const space = await spaceNamed(name)
   if (!space)
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
@@ -134,13 +136,13 @@ export function keepLastSpace(event: H3Event): void {
  * The last space an account opened in this browser, among the spaces it is a
  * member of (`AccountStore.spaces`, by id): the first of them without a cookie,
  * or when the cookie names another space. An account whose spaces are all
- * suspended gets one of them, whose error page gives its owner the reason. A
+ * suspended or closed gets one of them, whose error page tells its owner more. A
  * space that invites the account waits for it to open that space itself.
  */
 export function lastSpaceOf(event: H3Event, spaces: AccountSpace[]): AccountSpace | undefined {
   const last = getCookie(event, LAST_SPACE_COOKIE)
   const joined = spaces.filter(space => !space.invited)
-  const open = joined.filter(space => !space.suspended)
+  const open = joined.filter(space => !space.suspended && space.closingUntil === null)
   const among = open.length > 0 ? open : joined
   return among.find(space => String(space.id) === last) ?? among[0]
 }
@@ -148,7 +150,7 @@ export function lastSpaceOf(event: H3Event, spaces: AccountSpace[]): AccountSpac
 /**
  * The space of a collab socket, whose upgrade skips the plugins and the
  * middlewares of a request: its query names it (`?space=`). Without a name, the
- * first space; a name that no space has had, or a suspended space, refuses the upgrade.
+ * first space; a name that no space has had, or a suspended or closed space, refuses the upgrade.
  */
 export async function spaceOfUpgrade(request: Pick<Request, 'url'>): Promise<number> {
   await databaseReady()
@@ -156,7 +158,7 @@ export async function spaceOfUpgrade(request: Pick<Request, 'url'>): Promise<num
   if (name === null)
     return servedSpace()
   const space = await spaceNamed(name)
-  if (!space || space.suspension !== null)
+  if (!space || space.suspension !== null || space.closing !== null)
     throw new Response('Not found', { status: 404 })
   return space.id
 }

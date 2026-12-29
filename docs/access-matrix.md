@@ -37,13 +37,13 @@ A publication and `content:push` write a private deck there, and their answer ca
 
 `spaces.kind` is `team`, or `personal` for the space an account creates for itself. A personal space has one owner, the account that created it, and gives every other member the role `viewer`: `PATCH /api/admin/users/:id` refuses `owner` and `editor` there (`400`, `role-not-in-personal-space` in `data.reason`, from `memberRolesOf` of `shared/spaces/index.ts`). A grant still lets a viewer edit a deck or a folder.
 
-A space keeps at least one open owner: a person who has opened the space, and whose account logged in and is not suspended. Only the suspension of an account by the operator can leave a space without one. `MemberStore.setRole` and `leave` read the other owners under the lock of the row of the space, so that two changes at the same time leave one, and throw `LastOwnerError`, which a route answers with a `409` (`last-owner` in `data.reason`).
+An open space keeps at least one open owner: a person who has opened the space, and whose account logged in and is neither suspended nor closed. Only the suspension of an account by the operator can leave a space without one. `MemberStore.setRole` and `leave` read the other owners under the lock of the row of the space, so that two changes at the same time leave one, and throw `LastOwnerError`, which a route answers with a `409` (`last-owner` in `data.reason`).
 
 In a space that does not publish, the session gives a person who is not a member the name of the address in place of the title, and no kind.
 
 ### Suspension
 
-The operator of the instance suspends a space with `mise run space:suspension <name> on <reason>` and opens it again with `off`. `server/utils/space-suspension.ts` refuses every request of a suspended space before the other middlewares:
+The operator of the instance suspends a space with `mise run space:suspension <name> on <reason>` and opens it again with `off`. `server/utils/space-state.ts` refuses every request of a suspended space before the other middlewares:
 
 - a person who is not a member, and any request to the deck origin, get the 404 of a name that no space has had;
 - a member gets a 403 with `space-suspended` in `data.reason`, and an owner the reason of the operator in `data.explanation`; the routes of the instance, the error page and the session answer them, so that they reach another space.
@@ -51,6 +51,16 @@ The operator of the instance suspends a space with `mise run space:suspension <n
 `mise run account:suspension <id> on <reason>` suspends an account. The account then acts as a visitor in every space, the login page gives it the reason, and its personal tokens answer 403. Its personal space closes with it, for the reason of the account (`Space.suspension`), and its team spaces stay open to their other members. The first space of the instance and its owners cannot be suspended.
 
 An open editor reads the state of the space and the right of the account every 30 seconds, and its tab keeps the text once the server closes the connection. A suspension deletes nothing. A version of the server that predates it serves the suspended spaces and accounts as open ones.
+
+### Closing
+
+An owner closes a space, and a person closes their account, for `CLOSING_DAYS` of `shared/spaces/index.ts`: until the date of `closingEnd`, an owner opens the space again, and the person the account, as they were. The first space of the instance stays open.
+
+- A closed space answers as a suspended one: the 404 of a free name to a person who is not a member and to the deck origin, a 403 to a member, with `space-closing` in `data.reason`, the date in `data.until` and `data.owner` for an owner.
+- A closed account acts as a visitor in every space, and its personal tokens answer 403. Its personal space closes with it (`Space.closing`); its team spaces stay open to their other members, so the account of the only open owner of a team stays open unless the team is closed (`409`, `sole-owner`).
+- A suspension goes before: nobody closes or reopens a suspended space, and an account whose personal space is suspended stays open. The end of a suspension gives the whole `CLOSING_DAYS` again to the closed space, or to the closed account and the closed spaces it owns (`renewClosing`).
+
+An instance that stops creating spaces (`NUXT_SPACE_SIGNUP`) closes no more of them, and still reopens the closed ones.
 
 ### Uploaded images
 

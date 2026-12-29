@@ -15,7 +15,7 @@ function releaseRole(tx: Pick<SqliteDb, 'select'>, userId: number): void {
   const other = tx.select({ id: users.id })
     .from(spaceMembers)
     .innerJoin(users, eq(users.id, spaceMembers.userId))
-    .where(and(eq(spaceMembers.role, 'owner'), ne(spaceMembers.userId, userId), isNull(spaceMembers.invitedAs), notLike(users.providerId, INVITED_PATTERN), isNull(users.suspensionReason)))
+    .where(and(eq(spaceMembers.role, 'owner'), ne(spaceMembers.userId, userId), isNull(spaceMembers.invitedAs), notLike(users.providerId, INVITED_PATTERN), isNull(users.suspensionReason), isNull(users.closingAt)))
     .limit(1)
     .get()
   if (!other)

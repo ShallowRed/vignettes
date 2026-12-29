@@ -1,13 +1,16 @@
-import type { AccountStore } from '#shared/access'
+import type { AccountSpace, AccountStore } from '#shared/access'
 import type { PostgresDb } from './index.ts'
 import { randomInt } from 'node:crypto'
-import { and, asc, eq, ne, sql } from 'drizzle-orm'
-import { FIRST_SPACE } from '../../../shared/spaces/index.ts'
+import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import { closingEnd, FIRST_SPACE } from '../../../shared/spaces/index.ts'
 import { handleKey, invitedPlaceholder, isInvitedPlaceholder } from '../identities.ts'
+import { SoleOwnerError, SpacesChangedError, SuspendedSpaceError } from '../ports.ts'
 import { readRole } from '../stored-values.ts'
 import { asAccount, enterSpace } from './index.ts'
+import { hasOtherOpenOwner, readOtherOpenOwner } from './owners.ts'
+import { lockSpaces } from './quota.ts'
 import { commentMessages, commentThreads, deckPermissions, personalTokens, projectPermissions, spaceMembers, spaces, users } from './schema.ts'
-import { PERSONAL_ACCOUNT, SUSPENSION } from './space-store.ts'
+import { CLOSING, PERSONAL_ACCOUNT, renewClosing, SUSPENSION } from './space-store.ts'
 
 type NewUser = Omit<typeof users.$inferInsert, 'id'>
 
@@ -24,12 +27,80 @@ async function insertUser(db: PostgresDb, values: NewUser): Promise<typeof users
   }
 }
 
+/** How often the closing of an account starts again when its spaces change meanwhile. */
+const CLOSING_ATTEMPTS = 3
+
+/**
+ * The spaces that the account owns and has come to, by id: an invitation alone
+ * gives it no charge of a space. The policy `own_memberships` lists them until
+ * the transaction enters a space.
+ */
+async function ownedSpaces(tx: PostgresDb, id: number): Promise<number[]> {
+  await tx.execute(asAccount(id))
+  const rows = await tx.select({ id: spaceMembers.spaceId })
+    .from(spaceMembers)
+    .where(and(eq(spaceMembers.userId, id), eq(spaceMembers.role, 'owner'), isNull(spaceMembers.invitedAs)))
+    .orderBy(asc(spaceMembers.spaceId))
+  return rows.map(space => space.id)
+}
+
+/**
+ * Closes an account, or returns false when the spaces it owns changed while the
+ * transaction waited for their locks.
+ */
+async function closeAccount(tx: PostgresDb, id: number): Promise<boolean> {
+  const ids = await ownedSpaces(tx, id)
+  await lockSpaces(tx, ids)
+  await tx.select({ id: users.id }).from(users).where(eq(users.id, id)).for('no key update')
+  if ((await ownedSpaces(tx, id)).join() !== ids.join())
+    return false
+
+  const held = await tx.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, suspension: SUSPENSION, closing: CLOSING })
+    .from(spaces)
+    .leftJoin(users, PERSONAL_ACCOUNT)
+    .where(inArray(spaces.id, ids))
+    .orderBy(asc(spaces.id))
+  const suspended = held.filter(space => space.kind === 'personal' && space.suspension !== null)
+  const alone: typeof held = []
+  for (const space of held) {
+    if (space.kind === 'personal' || (space.closing !== null && space.suspension === null))
+      continue
+    await tx.execute(enterSpace(space.id))
+    if (!await hasOtherOpenOwner(tx, id))
+      (space.suspension === null ? alone : suspended).push(space)
+  }
+  if (suspended.length > 0)
+    throw new SuspendedSpaceError(suspended)
+  if (alone.length > 0)
+    throw new SoleOwnerError(alone)
+
+  const closingAt = new Date()
+  await tx.update(users).set({ closingAt }).where(eq(users.id, id))
+  // One date for both: the person reads until when the account and its space reopen.
+  await tx.update(spaces).set({ closingAt }).where(and(eq(spaces.createdBy, id), eq(spaces.kind, 'personal'), isNotNull(spaces.closingAt)))
+  return true
+}
+
 /** PostgreSQL adapter for the `AccountStore` port. */
 export function createAccountStore(db: PostgresDb): AccountStore {
   /** The account of this provider whose login names the same handle, if any. */
   async function findAccountByHandle(provider: string, login: string) {
     const target = handleKey(provider, login)
     return (await db.select().from(users).where(eq(users.provider, provider))).find(row => handleKey(provider, row.login) === target)
+  }
+
+  /** The spaces the account is a member of, by id. */
+  async function spacesOf(id: number): Promise<AccountSpace[]> {
+    const rows = await db.transaction(async (tx) => {
+      await tx.execute(asAccount(id))
+      return tx.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, role: spaceMembers.role, invitedAs: spaceMembers.invitedAs, suspension: SUSPENSION, closing: CLOSING })
+        .from(spaceMembers)
+        .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
+        .leftJoin(users, PERSONAL_ACCOUNT)
+        .where(and(eq(spaceMembers.userId, id), ne(spaceMembers.role, 'anonymous')))
+        .orderBy(asc(spaces.id))
+    })
+    return rows.map(({ suspension, closing, invitedAs, ...space }) => ({ ...space, role: readRole(space.role)!, suspended: suspension !== null, closingUntil: closing && closingEnd(closing).toISOString(), invited: invitedAs !== null }))
   }
 
   return {
@@ -139,8 +210,37 @@ export function createAccountStore(db: PostgresDb): AccountStore {
     },
 
     async getAccount(id) {
-      const [row] = await db.select({ login: users.login, sessionVersion: users.sessionVersion, suspension: users.suspensionReason }).from(users).where(eq(users.id, id))
+      const [row] = await db.select({ login: users.login, sessionVersion: users.sessionVersion, suspension: users.suspensionReason, closing: users.closingAt }).from(users).where(eq(users.id, id))
       return row ?? null
+    },
+
+    async profile(id) {
+      const [row] = await db.select({ provider: users.provider, login: users.login, name: users.name, avatarUrl: users.avatarUrl, email: users.email, closing: users.closingAt }).from(users).where(eq(users.id, id))
+      if (!row)
+        return null
+      const joined = await spacesOf(id)
+      const owned = joined.filter(space => space.role === 'owner' && !space.invited)
+      const alone = new Set<number>()
+      await db.transaction(async (tx) => {
+        for (const space of owned) {
+          await tx.execute(enterSpace(space.id))
+          if (!await readOtherOpenOwner(tx, id))
+            alone.add(space.id)
+        }
+      })
+      return { ...row, spaces: joined.map(space => ({ ...space, soleOwner: alone.has(space.id) })) }
+    },
+
+    async close(id) {
+      for (let attempt = 0; attempt < CLOSING_ATTEMPTS; attempt++) {
+        if (await db.transaction(tx => closeAccount(tx, id)))
+          return
+      }
+      throw new SpacesChangedError()
+    },
+
+    async reopen(id) {
+      await db.update(users).set({ closingAt: null }).where(eq(users.id, id))
     },
 
     async endSessions(id) {
@@ -148,7 +248,15 @@ export function createAccountStore(db: PostgresDb): AccountStore {
     },
 
     async setSuspension(id, reason) {
-      await db.update(users).set({ suspensionReason: reason }).where(eq(users.id, id))
+      await db.transaction(async (tx) => {
+        // The spaces before the account, as every transaction that takes both.
+        const owned = await ownedSpaces(tx, id)
+        await lockSpaces(tx, owned)
+        const [account] = await tx.select({ reason: users.suspensionReason }).from(users).where(eq(users.id, id)).for('no key update')
+        await tx.update(users).set({ suspensionReason: reason }).where(eq(users.id, id))
+        if (reason === null && account?.reason)
+          await renewClosing(tx, { spaces: owned, account: id })
+      })
     },
 
     async remove(id) {
@@ -174,17 +282,6 @@ export function createAccountStore(db: PostgresDb): AccountStore {
       })
     },
 
-    async spaces(id) {
-      const rows = await db.transaction(async (tx) => {
-        await tx.execute(asAccount(id))
-        return tx.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, role: spaceMembers.role, invitedAs: spaceMembers.invitedAs, suspension: SUSPENSION })
-          .from(spaceMembers)
-          .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
-          .leftJoin(users, PERSONAL_ACCOUNT)
-          .where(and(eq(spaceMembers.userId, id), ne(spaceMembers.role, 'anonymous')))
-          .orderBy(asc(spaces.id))
-      })
-      return rows.map(({ suspension, invitedAs, ...space }) => ({ ...space, role: readRole(space.role)!, suspended: suspension !== null, invited: invitedAs !== null }))
-    },
+    spaces: spacesOf,
   }
 }

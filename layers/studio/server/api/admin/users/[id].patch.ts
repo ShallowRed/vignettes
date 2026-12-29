@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { assertOwner } from '../../../utils/access'
 import { serverConfig } from '../../../utils/config'
 import { securityLog } from '../../../utils/security-log'
-import { keepingAnOwner } from '../../../utils/space-lifecycle'
+import { answeringRefusals } from '../../../utils/space-lifecycle'
 import { assertMember, assertMemberRole, useAccountStore, useMemberStore } from '../../../utils/users'
 
 const PatchSchema = z.object({
@@ -38,7 +38,7 @@ export default defineEventHandler(async (event) => {
 
   await assertMember(id)
   await assertMemberRole(parsed.data.role)
-  await keepingAnOwner(useMemberStore().setRole(id, parsed.data.role))
+  await answeringRefusals(useMemberStore().setRole(id, parsed.data.role))
   if (!serverConfig().spaceAddresses)
     await useAccountStore().endSessions(id)
   securityLog(event, 'role-change', { account: id, role: parsed.data.role }, actor.login)

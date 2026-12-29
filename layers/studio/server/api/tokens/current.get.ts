@@ -33,8 +33,8 @@ export default defineEventHandler(async (event): Promise<CurrentToken> => {
   if (!serverConfig().spaceAddresses)
     return current
   const space = event.context.requestSpace as RequestSpace
-  // An invitation is not a space the account works in: a command would open it, or ask to choose.
-  const spaces = (await useAccountStore().spaces(actor.id)).filter(({ invited }) => !invited)
+  // A command would open an invitation or a closed space, or ask to choose it.
+  const spaces = (await useAccountStore().spaces(actor.id)).filter(({ invited, closingUntil }) => !invited && closingUntil === null)
   return {
     ...current,
     ...(space.slug !== null && { space: { id: space.id, slug: space.slug } }),

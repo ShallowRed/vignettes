@@ -329,7 +329,7 @@ describe('an account of the instance that is not a member of the space', () => {
     await expect(call()).rejects.toMatchObject({ statusCode: 404, message: 'Unknown user' })
 
     expect((await listUsers(owner())).map(account => account.login)).not.toContain('stranger')
-    expect(await useAccountStore().getAccount(99)).toEqual({ login: 'stranger', sessionVersion: 0, suspension: null })
+    expect(await useAccountStore().getAccount(99)).toEqual({ login: 'stranger', sessionVersion: 0, suspension: null, closing: null })
     expect(await usePermissionStore().get('deck', 99)).toBeNull()
     expect((await useProjectPermissionStore().listForUser(99)).size).toBe(0)
   })

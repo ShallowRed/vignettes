@@ -61,6 +61,7 @@
       "spaces": "Your spaces",
       "switchSpace": "Switch space, {space}",
       "suspendedSpace": "Suspended",
+      "closedSpace": "Deleted",
       "invitation": "Invitation"
     },
     "refreshError": {
@@ -87,12 +88,17 @@
         "title": "Sign-in required",
         "description": "Sign in to open this page."
       },
+      "openAnotherSpace": "Open another space",
       "suspendedSpace": {
         "title": "Space suspended",
         "description": "The owner of the space knows the reason.",
         "reason": "Reason: {reason}",
-        "openAnother": "Open another space",
         "contact": "To ask for access to your presentations or for their deletion, write to {contact}."
+      },
+      "closedSpace": {
+        "title": "Space deleted",
+        "owner": "You can restore it until {date}. After that, its presentations will be erased for good.",
+        "member": "An owner of the space can restore it until {date}."
       },
       "other": {
         "title": "Something went wrong",

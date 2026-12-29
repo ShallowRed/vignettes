@@ -22,8 +22,8 @@ interface OpenedPeer {
  * before it hands the socket to Hocuspocus, and the first messages of the
  * client arrive meanwhile: the messages, then the close, run one after the
  * other on `queue`. Every `AUTHORIZATION_CHECK_MS`, `check` reads the edit right
- * again on that queue, so a sign-out, a removed grant or a suspension closes the
- * socket, whose later messages are dropped (`refused`). `window` counts the
+ * again on that queue, so a sign-out, a removed grant, a suspension or a closed
+ * space or account closes the socket, whose later messages are dropped (`refused`). `window` counts the
  * messages of the current `PEER_WINDOW_MS` and their bytes.
  */
 interface PeerState {
@@ -42,14 +42,19 @@ const AUTHORIZATION_CHECK_MS = 30_000
 // reads the database runs in the space of the peer.
 /** Why a peer loses its connection, as the reason of the close; null while it may edit the deck. Throws while the database does not answer. */
 async function refusalOf(peer: Peer, deck: string, space: number): Promise<string | null> {
-  if (await useInstanceStores().spaces.suspension(space) !== null)
+  const { suspension, closing } = await useInstanceStores().spaces.state(space)
+  if (suspension !== null)
     return CLOSE_REASONS.suspended
+  if (closing !== null)
+    return CLOSE_REASONS.closed
   return await withSpace(space, async () => {
     const actor = await getActorFromRequest(peer.request)
     if (actor.unread)
       throw new Error('the database did not give the account')
     if (actor.suspension !== undefined)
       return CLOSE_REASONS.suspended
+    if (actor.closing)
+      return CLOSE_REASONS.closed
     return await canActorEditDeck(actor, deck) ? null : 'Forbidden'
   })
 }

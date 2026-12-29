@@ -73,7 +73,7 @@ export function routeSide(method: string, path: string): RouteSide {
 export type RouteOwner = 'space' | 'instance'
 
 /** The routes of the instance; every other route is a route of a space. */
-const INSTANCE_ROUTE = /^\/(?:login|tokens|spaces|confidentialite|recette|auth|themes|backgrounds|pictograms|_i18n|api\/(?:auth\/providers|tokens|spaces|themes|pictograms|templates|recette|_nuxt_icon))(?:\/|$)/
+const INSTANCE_ROUTE = /^\/(?:login|tokens|spaces|confidentialite|recette|auth|themes|backgrounds|pictograms|_i18n|api\/(?:auth\/providers|tokens|spaces|account|themes|pictograms|templates|recette|_nuxt_icon))(?:\/|$)/
 
 /** The pages of the studio and of the decks, which the router also opens with a slash at the end of their path. */
 const PAGE = /^\/(?:edit|projects|slides|p|unlock)\/[^/]+(?:\/[^/]+)?\/?$|^\/(?:(?:trash|users|login|tokens|spaces\/new|confidentialite|recette(?:\/branche)?)\/?)?$/

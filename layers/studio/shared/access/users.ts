@@ -58,8 +58,24 @@ export interface AccountSpace {
   role: AccountRole
   /** Whether the space is suspended (`Space.suspension`), and answers nobody. */
   suspended: boolean
+  /** Until when an owner may reopen the space, as an ISO date: closed, it answers nobody. Null for an open space. */
+  closingUntil: string | null
   /** The person was invited, or got a share, and has not opened the space yet. */
   invited: boolean
+}
+
+/** An account as its own page shows it. */
+export interface AccountProfile {
+  provider: string
+  login: string
+  name: string | null
+  avatarUrl: string | null
+  /** The address its provider verified. */
+  email: string | null
+  /** When the person closed it. */
+  closing: Date | null
+  /** Its spaces, by id, and whether it is the only open owner of each. */
+  spaces: (AccountSpace & { soleOwner: boolean })[]
 }
 
 /**
@@ -94,11 +110,28 @@ export interface AccountStore {
   upsertOnLogin: (profile: UserProfile) => Promise<void>
   /**
    * The login and the session version of an account, for checking a session
-   * against its row, and why the operator suspended it, null for an open one. A
-   * session of another version is ended.
+   * against its row, why the operator suspended it, null for an open one, and
+   * when the person closed it. A session of another version is ended.
    */
-  getAccount: (id: number) => Promise<{ login: string, sessionVersion: number, suspension: string | null } | null>
-  /** Suspends an account for a reason, or opens it again with null. */
+  getAccount: (id: number) => Promise<{ login: string, sessionVersion: number, suspension: string | null, closing: Date | null } | null>
+  /**
+   * What the page of an account shows of it, its spaces included; null for an
+   * unknown id.
+   */
+  profile: (id: number) => Promise<AccountProfile | null>
+  /**
+   * Closes an account and its personal space with it. Throws `SuspendedSpaceError`
+   * when its personal space, or a team it alone owns, is suspended, and
+   * `SoleOwnerError` when it is the only open owner of the space of a team.
+   */
+  close: (id: number) => Promise<void>
+  /** Opens again an account that its person closed; a space closed on its own stays closed. */
+  reopen: (id: number) => Promise<void>
+  /**
+   * Suspends an account for a reason, or opens it again with null: the end of a
+   * suspension gives its person the whole `CLOSING_DAYS` again to reopen the
+   * account and the closed spaces it owns.
+   */
   setSuspension: (id: number, reason: string | null) => Promise<void>
   /** Raise the session version, which ends every session of the account. */
   endSessions: (id: number) => Promise<void>

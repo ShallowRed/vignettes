@@ -149,6 +149,18 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
     expect(run('account-suspension', [zoe, 'on', 'Hameçonnage'])).toMatchObject({ stdout: expect.stringContaining('sans autre propriétaire ouvert') })
     await onDatabase(({ instance }) => instance.accounts.upsertOAuthLogin({ provider: 'github', providerId: '77', login: 'yan' }, { claimInvited: true }))
 
+    // An owner whose account is closed keeps no space open.
+    await onDatabase(async ({ instance: { accounts } }) => {
+      await accounts.upsertOAuthLogin({ provider: 'github', providerId: '78', login: 'zoe' }, { claimInvited: true })
+      await accounts.setSuspension(Number(zoe), null)
+      await accounts.close(Number(zoe))
+    })
+    expect(run('account-suspension', [yan, 'on', 'Hameçonnage'])).toMatchObject({ status: 0, stdout: expect.stringContaining('sans autre propriétaire ouvert') })
+    await onDatabase(async ({ instance: { accounts } }) => {
+      await accounts.setSuspension(Number(yan), null)
+      await accounts.reopen(Number(zoe))
+    })
+
     expect(run('space-suspension', ['equipe', 'on', 'Page', 'd’hameçonnage'])).toMatchObject({ status: 0, stdout: expect.stringContaining('suspendu, motif « Page d’hameçonnage »') })
     expect(run('account-suspension', [zoe, 'on', 'Hameçonnage'])).toMatchObject({ status: 0, stdout: expect.stringMatching(/\(zoe\) : suspendu[\s\S]*propriétaire de equipe, avec yan/) })
     expect(run('account-suspension', [yan, 'on', 'Hameçonnage'])).toMatchObject({ status: 0, stdout: expect.stringContaining('propriétaire de equipe, sans autre propriétaire ouvert') })

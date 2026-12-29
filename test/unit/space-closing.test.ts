@@ -1,0 +1,383 @@
+import type { InstanceStores, SpaceStores } from '../../layers/studio/server/db/ports'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { closingEnd } from '../../layers/studio/shared/spaces'
+import { ADAPTERS, freshSqlite, useAdapter } from './helpers/adapters'
+import { anon, asUser, bearer, stubH3Globals } from './helpers/server-db'
+
+// What a person does to their spaces and their account, through the stores and
+// the routes, on PostgreSQL, the one database that takes a second space.
+stubH3Globals()
+const fixture = vi.hoisted(() => ({ inSpace: undefined as unknown as (space: number) => SpaceStores, instance: undefined as unknown as InstanceStores }))
+const { currentSpace, spaceOfUpgrade } = await import('../../layers/studio/server/utils/space')
+vi.mock('../../layers/studio/server/utils/db', () => ({
+  databaseReady: async () => {},
+  servedSpace: () => 1,
+  useStores: () => fixture.inSpace(currentSpace()),
+  useInstanceStores: () => fixture.instance,
+}))
+
+let event: any
+vi.stubGlobal('useEvent', () => event)
+vi.stubGlobal('getRequestURL', (e: any) => new URL(`http://${e.headers.host}${e.path}`))
+vi.stubGlobal('useRuntimeConfig', () => ({ app: {}, public: {}, session: {} }))
+const SETTINGS = { NUXT_SESSION_PASSWORD: 'closing-password-with-32-characters', NUXT_STUDIO_URL: 'http://app.example', NUXT_PUBLIC_DECKS_URL: 'http://decks.example', NUXT_SPACE_ADDRESSES: '1', NUXT_SPACE_SIGNUP: '1' }
+
+const { default: space } = await import('../../layers/studio/server/middleware/00.space')
+const { default: origins } = await import('../../layers/studio/server/middleware/01.origins')
+const { getActor, getAppSession } = await import('../../layers/studio/server/utils/actor')
+const { mintToken } = await import('../../layers/studio/server/utils/personal-token')
+const { resetRateLimits } = await import('../../layers/studio/server/utils/rate-limit')
+const { default: readToken } = await import('../../layers/studio/server/api/tokens/current.get')
+const handlers = {
+  '/api/account': (await import('../../layers/studio/server/api/account/index.get')).default,
+  '/api/account/close': (await import('../../layers/studio/server/api/account/close.post')).default,
+  '/api/account/reopen': (await import('../../layers/studio/server/api/account/reopen.post')).default,
+  'close': (await import('../../layers/studio/server/api/spaces/[id]/close.post')).default,
+  'reopen': (await import('../../layers/studio/server/api/spaces/[id]/reopen.post')).default,
+  'leave': (await import('../../layers/studio/server/api/spaces/[id]/leave.post')).default,
+} as Record<string, any>
+
+const db = useAdapter(ADAPTERS.find(adapter => adapter.name === 'pglite')!)
+const [EVE, EDI, ZOE, NOB] = [5, 6, 7, 8]
+const LOGINS = { [EVE]: 'eve', [EDI]: 'edi', [ZOE]: 'zoe', [NOB]: 'nob' }
+const DAY = 24 * 60 * 60 * 1000
+const START = new Date('2026-12-29T10:00:00Z')
+const after = (days: number) => new Date(START.getTime() + days * DAY)
+const spaces = () => db.instance.spaces
+const accounts = () => db.instance.accounts
+const closing = async (id: number) => (await spaces().state(id)).closing
+
+let personal: number
+let team: number
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: START })
+  for (const [name, value] of Object.entries(SETTINGS))
+    vi.stubEnv(name, value)
+  resetRateLimits()
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  fixture.inSpace = db.inSpace
+  fixture.instance = db.instance
+  await spaces().rename(1, 'atelier')
+  for (const [id, login] of Object.entries(LOGINS)) {
+    await accounts().upsertOnLogin({ id: Number(id), login })
+    await db.rows.update('users', { email: `${login}@example.org` }, { id: Number(id) })
+  }
+  personal = (await spaces().open({ slug: 'eve', name: 'Eve', kind: 'personal', account: EVE })).id
+  team = (await spaces().open({ slug: 'equipe', name: 'Équipe', kind: 'team', account: EVE })).id
+  await db.inSpace(team).members.setRole(EDI, 'editor')
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+afterAll(() => {
+  vi.unstubAllEnvs()
+})
+
+type Visitor = (over: any) => any
+const as = (id: number): Visitor => over => asUser(id, LOGINS[id]!, over)
+const [eve, edi, zoe, nob] = [as(EVE), as(EDI), as(ZOE), as(NOB)]
+
+/** Calls a route of the instance as the studio does, from an address without a space. */
+async function ask(visitor: Visitor, action: string, id?: number | string): Promise<any> {
+  const path = id === undefined ? action : `/api/spaces/${id}/${action}`
+  event = visitor({ method: path === '/api/account' ? 'GET' : 'POST', path, params: { id: String(id) }, headers: { host: 'app.example' }, context: {} })
+  try {
+    await space(event)
+    return await handlers[action](event)
+  }
+  catch (error: any) {
+    if (!error.statusCode)
+      throw error
+    return [error.statusCode, error.data?.reason, ...(error.data?.spaces ? [error.data.spaces.map((named: any) => named.slug)] : [])]
+  }
+}
+
+/** Opens a page or a route of a space, up to the end of the first middleware. */
+async function visit(visitor: Visitor, path = '/', { named = 'equipe', side = 'studio' } = {}): Promise<any> {
+  event = visitor({ method: 'GET', path, headers: { host: side === 'studio' ? 'app.example' : `${named}.decks.example` }, context: side === 'studio' ? { spaceSlug: named } : {} })
+  return await space(event).then(() => 'answered', ({ statusCode, data }: any) => ({ statusCode, data }))
+}
+
+describe('a closed space', () => {
+  it('answers as a free name to others, tells its members until when it reopens, and comes back as it was', async () => {
+    await expect(ask(eve, 'close', team)).resolves.toEqual({ closed: true })
+    const until = after(30).toISOString()
+    for (const path of ['/', '/api/presentations', '/slides/talk', '/__nuxt_error']) {
+      for (const visitor of [anon, nob])
+        await expect(visit(visitor, path)).resolves.toEqual(await visit(visitor, path, { named: 'personne' }))
+      await expect(visit(eve, path, { side: 'decks' })).resolves.toEqual({ statusCode: 404, data: undefined })
+    }
+    await expect(visit(eve)).resolves.toEqual({ statusCode: 403, data: { reason: 'space-closing', until, owner: true } })
+    await expect(visit(edi)).resolves.toEqual({ statusCode: 403, data: { reason: 'space-closing', until } })
+    await expect(visit(edi, '/__nuxt_error')).resolves.toBe('answered')
+    await expect(getAppSession(event)).resolves.toMatchObject({ loggedIn: true, spaces: [{ slug: 'equipe', closingUntil: until }] })
+    await expect(spaceOfUpgrade({ url: 'http://app.example/collab?deck=talk&space=equipe' })).rejects.toMatchObject({ status: 404 })
+
+    await expect(ask(eve, 'reopen', team)).resolves.toEqual({ reopened: true })
+    await expect(visit(edi)).resolves.toBe('answered')
+    await expect(db.inSpace(team).members.roleOf(EDI)).resolves.toBe('editor')
+  })
+
+  it('keeps its first date when it is closed again, and reopens after that date while it is there', async () => {
+    await ask(eve, 'close', team)
+    vi.setSystemTime(after(10))
+    await ask(eve, 'close', team)
+    await expect(closing(team)).resolves.toEqual(START)
+    vi.setSystemTime(after(40))
+    await expect(ask(eve, 'reopen', team)).resolves.toEqual({ reopened: true })
+  })
+
+  it('is closed and reopened by any of its owners, and by nobody else', async () => {
+    await db.inSpace(team).members.setRole(ZOE, 'owner')
+    await ask(eve, 'close', team)
+    for (const action of ['close', 'reopen']) {
+      await expect(ask(anon, action, team)).resolves.toEqual([401, undefined])
+      await expect(ask(nob, action, team)).resolves.toEqual([404, undefined])
+      await expect(ask(edi, action, team)).resolves.toEqual([403, undefined])
+      for (const id of [404, 'mot', '1.5', ''])
+        await expect(ask(eve, action, id)).resolves.toEqual([404, undefined])
+    }
+    await expect(ask(zoe, 'reopen', team)).resolves.toEqual({ reopened: true })
+  })
+
+  it('stays as it is for an owner who has not come yet', async () => {
+    await db.inSpace(team).members.invite({ userId: ZOE, role: 'owner', invitedAs: 'zoe', grantedBy: 'eve' })
+    for (const action of ['close', 'leave'])
+      await expect(ask(zoe, action, team)).resolves.toEqual([404, undefined])
+    await expect(spaces().close(team, ZOE)).resolves.toBe(false)
+  })
+
+  it('is neither the first space nor a suspended one', async () => {
+    await db.inSpace(1).members.setRole(EVE, 'owner')
+    for (const action of ['close', 'reopen'])
+      await expect(ask(eve, action, 1)).resolves.toEqual([403, 'first-space'])
+    await spaces().setSuspension(team, 'Hameçonnage')
+    for (const action of ['close', 'reopen'])
+      await expect(ask(eve, action, team)).resolves.toEqual([403, 'space-suspended', ['equipe']])
+    await expect(closing(team)).resolves.toBeNull()
+  })
+
+  it('is left out of the last space and of what a token works in', async () => {
+    const home = async () => {
+      event = eve({ method: 'GET', path: '/', headers: { host: 'app.example' }, context: {}, cookies: { last_space: String(team) } })
+      await space(event)
+      await origins(event)
+      return event.redirectedTo
+    }
+    const { secret, tokenHash, prefix } = mintToken()
+    await db.instance.tokens.create(EVE, { name: 'CLI', scope: 'write', tokenHash, prefix, expiresAt: after(60) }, START)
+    const byToken = async (path: string) => {
+      event = bearer(secret, { method: 'GET', path, headers: { host: 'app.example', authorization: `Bearer ${secret}` }, context: {} })
+      await space(event)
+      return await (readToken as any)(event)
+    }
+    await expect(home()).resolves.toBe('/equipe/')
+    await ask(eve, 'close', team)
+    await expect(home()).resolves.toBe('/eve/')
+    await expect(byToken('/api/tokens/current')).resolves.toMatchObject({ spaces: [{ slug: 'eve' }] })
+    await ask(eve, '/api/account/close')
+    await expect(byToken('/api/tokens/current')).rejects.toMatchObject({ statusCode: 403, statusMessage: 'The account of this token is closed' })
+  })
+})
+
+describe('leaving a space', () => {
+  it('takes out the member with its grants, from an open, a closed or a suspended space', async () => {
+    for (const before of [() => {}, () => spaces().close(team, EVE), () => spaces().setSuspension(team, 'Hameçonnage')]) {
+      await before()
+      await db.inSpace(team).members.setRole(EDI, 'editor')
+      await expect(ask(edi, 'leave', team)).resolves.toEqual({ left: true })
+      await expect(db.inSpace(team).members.roleOf(EDI)).resolves.toBeNull()
+      await expect(ask(edi, 'leave', team)).resolves.toEqual([404, undefined])
+    }
+  })
+
+  it('keeps the only open owner, of a personal space too', async () => {
+    await expect(ask(eve, 'leave', personal)).resolves.toEqual([409, 'last-owner'])
+    await expect(ask(eve, 'leave', team)).resolves.toEqual([409, 'last-owner'])
+    await db.inSpace(team).members.setRole(ZOE, 'owner')
+    await accounts().close(ZOE)
+    await expect(ask(eve, 'leave', team)).resolves.toEqual([409, 'last-owner'])
+    await accounts().reopen(ZOE)
+    await expect(ask(eve, 'leave', team)).resolves.toEqual({ left: true })
+    await expect(ask(zoe, 'leave', team)).resolves.toEqual([409, 'last-owner'])
+  })
+})
+
+describe('a closed account', () => {
+  beforeEach(async () => {
+    await db.inSpace(team).members.setRole(ZOE, 'owner')
+  })
+
+  it('is a visitor whose personal space is closed with it, and finds everything again', async () => {
+    await expect(ask(eve, '/api/account/close')).resolves.toEqual({ closed: true })
+    await expect(closing(personal)).resolves.toEqual(START)
+    await expect(closing(team)).resolves.toBeNull()
+    await expect(visit(eve)).resolves.toBe('answered')
+    await expect(getActor(event)).resolves.toEqual({ role: 'anonymous', closing: { id: EVE, login: 'eve', since: START } })
+    await expect(getAppSession(event)).resolves.toMatchObject({ user: null, loggedIn: false, role: 'anonymous', spaces: [], closing: true })
+    await expect(visit(eve, '/', { named: 'eve' })).resolves.toMatchObject({ statusCode: 404 })
+    await expect(ask(eve, '/api/account')).resolves.toMatchObject({ login: 'eve', closingUntil: after(30).toISOString(), spaces: [{ slug: 'eve', closingUntil: after(30).toISOString() }, { slug: 'equipe', closingUntil: null }] })
+    for (const action of ['close', 'reopen', 'leave'])
+      await expect(ask(eve, action, personal)).resolves.toEqual([401, undefined])
+    await expect(ask(eve, '/api/account/close')).resolves.toEqual([401, undefined])
+
+    await expect(ask(eve, '/api/account/reopen')).resolves.toEqual({ reopened: true })
+    await expect(ask(eve, '/api/account')).resolves.toMatchObject({ closingUntil: null, spaces: [{ closingUntil: null }, { closingUntil: null }] })
+    await expect(visit(eve, '/', { named: 'eve' })).resolves.toBe('answered')
+  })
+
+  it('is refused while a team would lose its only open owner, and named by it', async () => {
+    const other = (await spaces().open({ slug: 'club', name: 'Club', kind: 'team', account: EVE })).id
+    await expect(ask(eve, '/api/account/close')).resolves.toEqual([409, 'sole-owner', ['club']])
+    await db.inSpace(other).members.invite({ userId: NOB, role: 'owner', invitedAs: 'nob', grantedBy: 'eve' })
+    await expect(ask(eve, '/api/account/close')).resolves.toEqual([409, 'sole-owner', ['club']])
+    await accounts().setSuspension(ZOE, 'Hameçonnage')
+    await expect(ask(eve, '/api/account/close')).resolves.toEqual([409, 'sole-owner', ['equipe', 'club']])
+    await accounts().setSuspension(ZOE, null)
+    // A closed team leaves the account free to close.
+    await ask(eve, 'close', other)
+    await expect(ask(eve, '/api/account/close')).resolves.toEqual({ closed: true })
+  })
+
+  it('closes whatever happens to a team that invited the person as its owner', async () => {
+    await db.inSpace(team).members.invite({ userId: NOB, role: 'owner', invitedAs: 'nob', grantedBy: 'eve' })
+    await accounts().setSuspension(EVE, 'Hameçonnage')
+    await accounts().setSuspension(ZOE, 'Hameçonnage')
+    await spaces().setSuspension(team, 'Hameçonnage')
+    await expect(ask(nob, '/api/account')).resolves.toMatchObject({ spaces: [{ role: 'owner', invited: true, soleOwner: false }] })
+    await expect(ask(nob, '/api/account/close')).resolves.toEqual({ closed: true })
+  })
+
+  it('is refused while its personal space, or a team it alone owns, is suspended', async () => {
+    await spaces().setSuspension(personal, 'Hameçonnage')
+    await expect(ask(eve, '/api/account/close')).resolves.toEqual([403, 'space-suspended', ['eve']])
+    await spaces().setSuspension(personal, null)
+    await spaces().setSuspension(team, 'Hameçonnage')
+    await db.inSpace(team).members.setRole(ZOE, 'viewer')
+    await expect(ask(eve, '/api/account/close')).resolves.toEqual([403, 'space-suspended', ['equipe']])
+    // Closed before its suspension, the team still holds the account.
+    await db.rows.update('spaces', { closingAt: START }, { id: team })
+    await expect(ask(eve, '/api/account/close')).resolves.toEqual([403, 'space-suspended', ['equipe']])
+    await db.inSpace(team).members.setRole(ZOE, 'owner')
+    await expect(ask(eve, '/api/account/close')).resolves.toEqual({ closed: true })
+  })
+
+  it('gives one date to an account and to a personal space closed before it, which stays closed after', async () => {
+    await ask(eve, 'close', personal)
+    vi.setSystemTime(after(10))
+    await ask(eve, '/api/account/close')
+    await expect(closing(personal)).resolves.toEqual(after(10))
+    await ask(eve, '/api/account/reopen')
+    await expect(closing(personal)).resolves.toEqual(after(10))
+    await expect(spaces().opening(EVE)).resolves.toMatchObject({ hasPersonal: true, personalClosingUntil: closingEnd(after(10)).toISOString() })
+  })
+
+  it('creates no space', async () => {
+    await accounts().close(EVE)
+    await expect(spaces().open({ slug: 'club', name: 'Club', kind: 'team', account: EVE })).rejects.toThrow('No open account')
+  })
+})
+
+describe('the end of a suspension', () => {
+  it.each([
+    ['of the account, with a personal space closed before', () => spaces().close(personal, EVE), () => accounts().setSuspension(EVE, 'Hameçonnage'), () => accounts().setSuspension(EVE, null)],
+    ['of the personal space, with an account closed before', () => accounts().close(EVE), () => spaces().setSuspension(personal, 'Hameçonnage'), () => spaces().setSuspension(personal, null)],
+  ])('%s, gives the thirty days again', async (_, close, suspend, open) => {
+    await db.inSpace(team).members.setRole(ZOE, 'owner')
+    await close()
+    await suspend()
+    vi.setSystemTime(after(29))
+    await open()
+    await expect(closing(personal)).resolves.toEqual(after(29))
+    // Opening it again when it is open already moves nothing.
+    vi.setSystemTime(after(35))
+    await open()
+    await expect(closing(personal)).resolves.toEqual(after(29))
+  })
+
+  it('of the account gives the thirty days again to the teams it closed', async () => {
+    await spaces().close(team, EVE)
+    await accounts().setSuspension(EVE, 'Hameçonnage')
+    vi.setSystemTime(after(40))
+    await accounts().setSuspension(EVE, null)
+    await expect(closing(team)).resolves.toEqual(after(40))
+    await expect(closing(personal)).resolves.toBeNull()
+  })
+
+  it('of a team gives the thirty days again to the team alone', async () => {
+    await db.inSpace(team).members.setRole(ZOE, 'owner')
+    await spaces().close(team, EVE)
+    await accounts().close(EVE)
+    await spaces().setSuspension(team, 'Hameçonnage')
+    vi.setSystemTime(after(29))
+    await spaces().setSuspension(team, null)
+    await expect(closing(team)).resolves.toEqual(after(29))
+    await expect(closing(personal)).resolves.toEqual(START)
+  })
+})
+
+it('writes each change to the security log', async () => {
+  vi.mocked(console.info).mockClear()
+  await db.inSpace(team).members.setRole(ZOE, 'owner')
+  await ask(eve, 'close', team)
+  await ask(eve, 'reopen', team)
+  await ask(eve, 'leave', team)
+  await ask(eve, '/api/account/close')
+  await ask(eve, '/api/account/reopen')
+  const lines = vi.mocked(console.info).mock.calls.map(([line]) => String(line))
+  expect(lines).toEqual(['space-closing', 'space-reopening', 'membership-end', 'account-closing', 'account-reopening'].map(action => expect.stringMatching(new RegExp(`^\\[security\\] ${action} .*by eve`))))
+})
+
+describe('the page of an account', () => {
+  it('gives its identity, and tells of each space whether it is its only open owner', async () => {
+    await expect(ask(eve, '/api/account')).resolves.toEqual({
+      provider: 'github',
+      login: 'eve',
+      name: null,
+      avatarUrl: null,
+      email: 'eve@example.org',
+      closingUntil: null,
+      spaces: [
+        { id: personal, slug: 'eve', name: 'Eve', kind: 'personal', role: 'owner', suspended: false, closingUntil: null, invited: false, soleOwner: true },
+        { id: team, slug: 'equipe', name: 'Équipe', kind: 'team', role: 'owner', suspended: false, closingUntil: null, invited: false, soleOwner: true },
+      ],
+    })
+    await db.inSpace(team).members.setRole(ZOE, 'owner')
+    await expect(ask(eve, '/api/account')).resolves.toMatchObject({ spaces: [{ soleOwner: true }, { soleOwner: false }] })
+    await expect(ask(edi, '/api/account')).resolves.toMatchObject({ spaces: [{ role: 'editor', soleOwner: false }] })
+    await expect(ask(anon, '/api/account')).resolves.toEqual([401, undefined])
+  })
+})
+
+describe('the settings of the instance', () => {
+  it('close nothing more once it stops creating spaces, and still reopen', async () => {
+    await db.inSpace(team).members.setRole(ZOE, 'owner')
+    await ask(eve, 'close', team)
+    vi.stubEnv('NUXT_SPACE_SIGNUP', '')
+    for (const action of ['close', 'leave'])
+      await expect(ask(eve, action, team)).resolves.toEqual([404, undefined])
+    await expect(ask(eve, '/api/account/close')).resolves.toEqual([404, undefined])
+    await expect(ask(eve, 'reopen', team)).resolves.toEqual({ reopened: true })
+    await accounts().close(EVE)
+    await expect(ask(eve, '/api/account')).resolves.toMatchObject({ closingUntil: after(30).toISOString() })
+    await expect(ask(eve, '/api/account/reopen')).resolves.toEqual({ reopened: true })
+  })
+
+  it.each([
+    ['without the space addresses', 'NUXT_SPACE_ADDRESSES', ''],
+    ['on SQLite', 'NUXT_DATABASE_DRIVER', 'sqlite'],
+  ])('answer 404 %s', async (_, name, value) => {
+    vi.stubEnv(name, value)
+    for (const action of ['close', 'reopen', 'leave'])
+      await expect(ask(eve, action, team)).resolves.toEqual([404, undefined])
+    for (const path of ['/api/account', '/api/account/close', '/api/account/reopen'])
+      await expect(ask(eve, path)).resolves.toEqual([404, undefined])
+  })
+
+  it('close nothing on SQLite, which holds the first space alone', async () => {
+    const { createSqliteInstanceStores } = await import('../../layers/studio/server/db/sqlite/index')
+    const sqlite = createSqliteInstanceStores(freshSqlite())
+    await expect(sqlite.spaces.close(1, EVE)).rejects.toThrow('The first space')
+    await expect(sqlite.accounts.close(EVE)).rejects.toThrow('holds a single space')
+  })
+})
