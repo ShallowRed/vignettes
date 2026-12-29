@@ -1,19 +1,19 @@
 # @vignettes/freeze
 
-Builds one deck into a static bundle that holds its page, its theme, its images and its stories, and needs no server or database.
+Makes a frozen copy of a deck: static files that need neither server nor database.
 
-```ts
-import { buildFreezeDescriptor, freezeDeck } from '@vignettes/freeze'
+[`scripts/freeze.ts`](../../scripts/freeze.ts) calls this package. To freeze a deck, see [operations](../../docs/operations.md#freezing-a-deck). For the reasons, see [decision 0027](../../docs/decisions/0027-freezing-a-deck-in-two-gestures.md).
 
-const descriptor = buildFreezeDescriptor({ alias: 'my-deck', slug: 'my-deck' }, { theme: 'dsfr' })
+## What a copy holds
 
-freezeDeck({
-  root: process.cwd(),
-  descriptor,
-  raw: markdown,
-})
-```
+- the deck's page and its theme
+- images of the content folder (see [operations](../../docs/operations.md#decks-and-themes-sent-from-files))
+- the Markdown it comes from
+- a built Storybook, if you give one
 
-The caller brings the deck, and publishes the directory that `freezeDeck` returns. `build` names the command that generates the static site, `pnpm generate` by default, and `deckPath` where that site puts the deck page, `slides/<slug>` by default. The package builds the application for this deck alone, copies the theme and the images that the deck uses, makes the addresses of the stylesheets relative, embeds a built Storybook for a deck that shows stories, and writes the Markdown and a record of its origin beside the output.
+Images uploaded in the studio are not copied. Their addresses start with `/media/…`, and the page still asks the studio for them.
 
-`readBundleConfig` from `@vignettes/freeze/bundle` reads the environment the build sets, and belongs in the host's Nuxt configuration.
+## Before you change it
+
+- The page is built from the deck in the database. Markdown passed as `raw` serves only to find images and to keep a trace: changing it does not change the slides.
+- The page has no application script, only reveal.js. A component that draws itself in the browser, in `onMounted`, stays as the server rendered it.

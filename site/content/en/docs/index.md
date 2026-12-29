@@ -22,7 +22,7 @@ Roles and sharing, versions and the draft, the catalog, access tokens, comments 
 The theme of the Système de design de l'État, the French state design system, and writing the theme of your team.
 :::
 
-:::card{title="Reference" icon="i-lucide-book-open" to="/en/docs/reference/cli"}
+:::card{title="Reference" icon="i-lucide-book-open" to="/en/docs/reference/components"}
 The command line, the components and their attributes, the core of the format and the theme system.
 :::
 

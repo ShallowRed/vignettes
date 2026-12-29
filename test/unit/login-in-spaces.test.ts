@@ -43,9 +43,9 @@ describe('a login and a session of the tools, under the address of a second spac
   })
 })
 
-describe('the statements of docs/operations.md that give the instance an owner again', () => {
+describe('the statements of docs/operations.md that give a server an owner again', () => {
   const guide = readFileSync(new URL('../../docs/operations.md', import.meta.url), 'utf8')
-  const statements = guide.split('### Give the instance an owner again')[1]!.match(/```sql\n([\s\S]*?)```/)![1]!
+  const statements = guide.split('### Give your server an owner again')[1]!.match(/```sql\n([\s\S]*?)```/)![1]!
 
   it.each([
     ['is not a member of the space', undefined],

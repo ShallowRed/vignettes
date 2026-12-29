@@ -67,6 +67,6 @@ On choisit le thème avec la clé `theme` du frontmatter. Un thème est un dossi
 
 ## Et ensuite
 
-:quicklink{text="Le format complet" href="https://vignettes.io/fr/docs/reference/nuxt"}
+:quicklink{text="Le format complet" href="https://vignettes.io/fr/docs/writing/syntax"}
 
 Le catalogue classe les présentations par dossier, garde un historique des versions publiées et applique des règles d'accès à chaque présentation. Plusieurs personnes peuvent modifier la même présentation en même temps dans l'éditeur. On peut geler une présentation publiée en un paquet statique, qui fonctionne sans serveur.

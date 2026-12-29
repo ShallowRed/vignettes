@@ -2,7 +2,7 @@
 
 # Control deck
 
-Each slide role and each element a theme colors. Write the name of the theme under check in `theme:`; `theme-system.md`, section "Checking a theme", says what to read on each slide.
+Each slide role and each element a theme colors. Write the name of the theme under check in `theme:`; `theme-system.md`, section "Checking a theme", lists the pairs of colors to check.
 
 ````md
 ---

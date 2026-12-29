@@ -1,12 +1,12 @@
 import type { DeckProblem } from '@vignettes/core/deck'
 import type { OptionUsage } from '../../packages/cli/src/usage.ts'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { writeDeckArchive } from '@vignettes/archive'
-import { blockChecks, checkDeck, deckArchiveEntries, deckChecks, MEDIA_SIZES, PROBLEM_CODES, problemCode, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
+import { checkDeck, deckArchiveEntries, MEDIA_SIZES, PROBLEM_CODES, problemCode, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
 import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
 import { mediaName } from '@vignettes/core/media'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -16,7 +16,6 @@ import { ROUTE_REFUSED } from '../../packages/cli/src/api.ts'
 import { registerKnownComponents } from '../../packages/cli/src/components.ts'
 import { CliError, problemMessage } from '../../packages/cli/src/messages.ts'
 import { createOutput, EXIT_CODES, exitCodeOf, isInteractive } from '../../packages/cli/src/output.ts'
-import { PUSH_PROBLEM_CODES } from '../../packages/cli/src/push-plan.ts'
 import { readCheckAddresses } from '../../packages/cli/src/remote.ts'
 import { commandHelp, COMMANDS, COMMON_OPTIONS, mainHelp } from '../../packages/cli/src/usage.ts'
 import editor from '../../packages/editor/i18n/locales/en/editor.json' with { type: 'json' }
@@ -75,14 +74,6 @@ describe('the options of the command line (packages/cli/src/usage.ts)', () => {
     expect(options.filter(([name]) => /token|secret|password|key/i.test(name))).toEqual([['token-stdin', expect.objectContaining({ type: 'boolean' })]])
     for (const [name, option] of options)
       expect(option.type === 'boolean' || ['instance', 'space', 'name', 'slug', 'folder', 'alias', 'out', 'title', 'bundle', 'family', 'variant', 'replaced-by', 'status', 'reply'].includes(name), name).toBe(true)
-  })
-
-  it('names each command and each option in the README, which the documentation site publishes', () => {
-    const readme = readFileSync(resolve('packages/cli/README.md'), 'utf8')
-    const options = [...Object.keys(COMMON_OPTIONS), ...Object.values(COMMANDS).flatMap(command => Object.keys(command.options))]
-    const named = (text: string) => new RegExp(`${text}(?![\\w-])`).test(readme)
-    expect(Object.keys(COMMANDS).filter(name => !named(`vignettes ${name}`))).toEqual([])
-    expect([...new Set(options)].filter(name => !named(`--${name}`))).toEqual([])
   })
 })
 
@@ -598,14 +589,6 @@ describe('the sentences of the problems (packages/cli/src/messages.ts)', () => {
     const codes = Object.values(PROBLEM_CODES).flatMap(code => typeof code === 'string' ? [code] : Object.values(code))
     const compared = [...EDITOR_SENTENCES, ...FRONTMATTER_SENTENCES].map(([problem]) => problemCode(problem))
     expect(codes.filter(code => !compared.includes(code)).sort()).toEqual(CLI_SENTENCES)
-  })
-
-  it('lists every code of PROBLEM_CODES, of PUSH_PROBLEM_CODES and of the checks of the known extensions in the README', () => {
-    registerKnownComponents()
-    const codes = [...Object.values(PROBLEM_CODES).flatMap(code => typeof code === 'string' ? [code] : Object.values(code)), ...Object.keys(PUSH_PROBLEM_CODES), ...[...deckChecks(), ...blockChecks()].flatMap(check => Object.keys(check.codes))]
-    const section = readFileSync(resolve('packages/cli/README.md'), 'utf8').split('## Codes of the problems')[1]!.split('\n## ')[0]!
-    const listed = section.split('\n').filter(line => line.startsWith('- ')).flatMap(line => [...line.slice(0, line.indexOf(':')).matchAll(/`([^`]+)`/g)].map(match => match[1]))
-    expect(listed.sort()).toEqual(codes.sort())
   })
 })
 

@@ -169,7 +169,7 @@ export interface DeckComponent {
   group?: DeckComponentGroup | (string & {})
   /** The icon an editor shows beside its name, as an Iconify name (`i-lucide-quote`). */
   icon?: string
-  /** Its section on the documentation site, as a path (`/reference/nuxt#quote`) or a full address. */
+  /** Its section on the documentation site, as a path (`/reference/components#quote`) or a full address. */
   docs?: string
   /** Vue component this resolves to, when it differs from the authoring name. */
   component?: string
@@ -234,7 +234,7 @@ export const BUILT_IN_COMPONENTS: readonly DeckComponent[] = withAttributes([
     images: ['avatar'],
     example: { attributes: { author: { fr: '${Auteur}', en: '${Author}' }, role: { fr: '${Rôle}', en: '${Role}' } }, content: [{ fr: '${La citation.}', en: '${The quote.}' }] },
     description: { fr: 'Citation, avec son auteur', en: 'Quote, with its author' },
-    docs: '/reference/nuxt#quote',
+    docs: '/reference/components#quote',
   },
   {
     name: 'Iframe',
@@ -243,7 +243,7 @@ export const BUILT_IN_COMPONENTS: readonly DeckComponent[] = withAttributes([
     group: 'media',
     example: { attributes: { src: { fr: '${https://exemple.fr}', en: '${https://example.com}' }, title: { fr: '${Titre}', en: '${Title}' } } },
     description: { fr: 'Page web affichée dans la diapositive', en: 'Web page shown in the slide' },
-    docs: '/reference/nuxt#iframe',
+    docs: '/reference/components#iframe',
     layout: { attributes: { src: 'src', title: 'alt', lightbox: 'lightbox' }, type: 'iframe' },
   },
   {
@@ -255,7 +255,7 @@ export const BUILT_IN_COMPONENTS: readonly DeckComponent[] = withAttributes([
     images: ['src'],
     example: { attributes: { src: `\${${PLACEHOLDER_IMAGE}}`, alt: '${Description}' } },
     description: { fr: 'Image avec sa légende', en: 'Image with its caption' },
-    docs: '/reference/nuxt#image',
+    docs: '/reference/components#image',
     layout: { attributes: { src: 'src', alt: 'alt', fit: 'fit', position: 'position' }, type: 'image' },
   },
   {
@@ -265,7 +265,7 @@ export const BUILT_IN_COMPONENTS: readonly DeckComponent[] = withAttributes([
     group: 'diagram',
     example: { content: [{ fr: '```mermaid\nflowchart LR\n    A[${Départ}] --> B[${Arrivée}]\n```', en: '```mermaid\nflowchart LR\n    A[${Start}] --> B[${End}]\n```' }] },
     description: { fr: 'Schéma de boîtes et de flèches, décrit en texte', en: 'Diagram of boxes and arrows, written as text' },
-    docs: '/reference/nuxt#mermaid',
+    docs: '/reference/components#mermaid',
   },
   {
     name: 'IconInline',
@@ -275,7 +275,7 @@ export const BUILT_IN_COMPONENTS: readonly DeckComponent[] = withAttributes([
     aliases: ['i'],
     example: { name: 'i', inline: true, attributes: { name: '${ri:home-line}' } },
     description: { fr: 'Icône dans une phrase', en: 'Icon in a sentence' },
-    docs: '/reference/nuxt#iconinline',
+    docs: '/reference/components#iconinline',
   },
   {
     name: 'Columns',
@@ -290,7 +290,7 @@ export const BUILT_IN_COMPONENTS: readonly DeckComponent[] = withAttributes([
       ],
     },
     description: { fr: 'Blocs côte à côte', en: 'Blocks side by side' },
-    docs: '/reference/nuxt#columns',
+    docs: '/reference/components#columns',
   },
   {
     name: 'Column',
@@ -299,7 +299,7 @@ export const BUILT_IN_COMPONENTS: readonly DeckComponent[] = withAttributes([
     label: { fr: 'Colonne', en: 'Column' },
     example: { content: [{ fr: '${Contenu de la colonne}', en: '${Column content}' }] },
     description: { fr: 'Une colonne du bloc', en: 'One column of the block' },
-    docs: '/reference/nuxt#column',
+    docs: '/reference/components#column',
   },
   {
     name: 'Highlight',
@@ -308,7 +308,7 @@ export const BUILT_IN_COMPONENTS: readonly DeckComponent[] = withAttributes([
     group: 'text',
     example: { content: [{ fr: '${Message clé.}', en: '${Key message.}' }] },
     description: { fr: 'Message clé en gras, dans la couleur d\'accent, avec un liseré à gauche', en: 'Key message in bold, in the accent color, with a bar on its left' },
-    docs: '/reference/nuxt#highlight',
+    docs: '/reference/components#highlight',
   },
   {
     name: NOTES_COMPONENT,
@@ -318,7 +318,7 @@ export const BUILT_IN_COMPONENTS: readonly DeckComponent[] = withAttributes([
     aliases: ['notes'],
     example: { content: [{ fr: '${Ce que dit l\'orateur.}', en: '${What the speaker says.}' }] },
     description: { fr: 'Notes de l\'orateur, visibles dans la vue conférencier (touche S)', en: 'Speaker notes, shown in the speaker view (S key)' },
-    docs: '/reference/nuxt#notes',
+    docs: '/reference/components#notes',
   },
   {
     name: 'Fragments',
@@ -328,7 +328,7 @@ export const BUILT_IN_COMPONENTS: readonly DeckComponent[] = withAttributes([
     aliases: ['fragments'],
     example: { content: [{ fr: '- ${Premier point}\n- ${Deuxième point}', en: '- ${First point}\n- ${Second point}' }] },
     description: { fr: 'Liste dont les éléments apparaissent un par un', en: 'List whose items appear one at a time' },
-    docs: '/reference/nuxt#fragments',
+    docs: '/reference/components#fragments',
   },
 ], BUILT_IN_ATTRIBUTES)
 /* eslint-enable no-template-curly-in-string */

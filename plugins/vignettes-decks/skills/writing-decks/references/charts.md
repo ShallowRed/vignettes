@@ -2,7 +2,11 @@
 
 # @vignettes/charts
 
-Draws a chart on a slide with [Observable Plot](https://observablehq.com/plot/), from a description written in the YAML head of the block and CSV data written in its content. Each chart carries a text alternative and a data table that screen readers read.
+Draws a chart on a slide from CSV data, with [Observable Plot](https://observablehq.com/plot/).
+
+Start with the example of the [guide](https://vignettes.io/en/docs/writing/components#comparing-measures-in-a-chart). The [reference](https://vignettes.io/en/docs/reference/components#chart) lists all attributes.
+
+To use it in a Nuxt application, add both modules:
 
 ```ts
 export default defineNuxtConfig({
@@ -10,44 +14,18 @@ export default defineNuxtConfig({
 })
 ```
 
-## A chart
+You describe a chart with the names of Observable Plot, but only part of its options are accepted: no function, no link. The editor and `npx vignettes check` report an option that is not accepted.
 
-The YAML head describes the chart with the names of Observable Plot: `marks` lists the marks, each `{ mark, …options }`, whose channels (`x`, `y`, `fill`, `text`…) name columns of the data. The content holds one fenced code block in `csv`, its first row naming the columns.
+## Several measures side by side
 
-````markdown
-::Chart
----
-alt: "Script weight by approach, in kB: HTMX 54, Alpine.js 78, Vue islands 115, Astro 305."
-marks:
-  - { mark: barX, x: scripts, y: approach }
-  - { mark: text, x: scripts, y: approach, text: scripts, textAnchor: start, dx: 6 }
----
-```csv
-approach,scripts
-HTMX,54
-Alpine.js,78
-Vue islands,115
-Astro,305
-```
-::
-````
-
-The marks are `barX`, `barY`, `dot`, `line`, `lineX`, `lineY`, `areaY`, `text`, `ruleX`, `ruleY`, `tickX`, `tickY` and `cell`. A mark takes its channels, the style options `dx`, `dy`, `textAnchor`, `lineAnchor`, `fontSize`, `fontWeight`, `fillOpacity`, `strokeOpacity`, `strokeWidth`, `inset` and its sides, `curve`, and `sort`, as in Plot. An option that takes a function in Plot, or a link, cannot be written in a deck. An option outside these lists, a column that the data lacks or a CSV that cannot be read is an error: the editor and `vignettes check` mark it, and the studio refuses to publish the deck.
-
-Plot sorts the categories of an axis by name. In a mark, `sort: { y: -x }` writes the longest bar first, and `sort: { y: null }` keeps the order of the data.
-
-The texts of a chart set its margins, and leave its marks half of its height at least. The names of the categories go on several lines, lean or stand upright when their columns are narrow, a number written at the end of a bar stays inside the chart, and the numbers wider than their columns are smaller, down to half their size. When the names still lack room, all the texts of the chart are at 80% of those of the slide. Rows are as high as their names need; with `height`, they share the height it gives, and their names cover one another when it is too low. `marginLeft`, `marginRight`, `marginTop` and `marginBottom` give a side more room than its texts take.
-
-## Panels
-
-`panels` draws the same marks once per column of the data, side by side, each on its own scale, for measures in different units. In a mark, `$panel` names the column of the panel. The first panel shows the axis of the categories, and the rows of the panels line up:
+To compare measures in different units, list columns of your CSV data in `panels`: the same chart is drawn once per column. In `marks`, `$panel` stands for the column being drawn.
 
 ````markdown
 ::Chart
 ---
-alt: "Two bar charts, approaches 1 to 3. Scripts in kB: 54, 78, 115. Performance score: 85, 81, 82."
+alt: "Two bar charts. Scripts in kB: HTMX 54, Alpine.js 78. Performance score: 85, 81."
 marks:
-  - { mark: barX, x: $panel, y: approach }
+  - { mark: barX, x: $panel, y: approach, sort: { y: null } }
   - { mark: text, x: $panel, y: approach, text: $panel, textAnchor: start, dx: 6 }
 panels:
   - { field: scripts, title: Scripts, subtitle: in kB }
@@ -55,68 +33,36 @@ panels:
 ---
 ```csv
 approach,scripts,score
-1 · HTMX,54,85
-2 · Alpine.js,78,81
-3 · Vue islands,115,82
+HTMX,54,85
+Alpine.js,78,81
 ```
 ::
 ````
-
-With several panels, `sort` names no column: each panel would sort its rows by its own. `sort: { y: null }` or the `domain` of the scale of the categories gives their order.
-
-## The data
-
-The block follows RFC 4180: a cell holding a comma, a quote or a line break goes between quotes, and a quote inside doubles. A column whose cells are all numbers is numeric: a number takes a decimal comma or point and may group its digits by three with a space, so `"4,1"`, `4.1` and `1 179` are numbers. A column that mixes the comma and the point as decimal mark is reported, since `1,234` reads 1.234. A date stays a text. The chart writes its numbers in the language of the deck: in French, a value is `2 024`, and a category or a year on a horizontal scale is `2024`.
-
-## Accessibility
-
-`alt` gives the chart its accessible name: write what the chart shows, with its values. Under the chart, the component writes the data as a table, hidden on screen and read by screen readers, with the cells as the block writes them. The table is in the HTML of the server render, so a frozen deck and a reader without JavaScript keep it.
 
 ## Colors
 
-A mark without a color takes the accent of the theme. A color channel on a text column draws categories in the tints of the theme kit (`--palette-<name>-text`), which a theme holds at a contrast of 4.5:1 on its surface. A color written in a mark or in `color.range` takes over: a hexadecimal color, a CSS name or a custom property of the theme, `var(--accent)`.
+Without a color, a chart takes the main color of the theme. In a mark (one layer of a chart, such as bars or text), `fill` and `stroke` take either:
 
-## Chart
+- a column, which gives one color per category
+- a color: `red`, `#c00`, `var(--accent)`
 
-<!-- component: Chart -->
+## Accepted values
 
-Also written `chart`.
+- `mark`: `barX`, `barY`, `dot`, `line`, `lineX`, `lineY`, `areaY`, `text`, `ruleX`, `ruleY`, `tickX`, `tickY`, `cell`
+- `curve`: `linear`, `step`, `step-after`, `step-before`, `monotone-x`, `monotone-y`, `natural`, `basis`, `cardinal`, `catmull-rom`
+- `textAnchor`: `start`, `middle`, `end`
+- `lineAnchor`: `top`, `middle`, `bottom`
+- `fontWeight`: `normal`, `bold`, or a number
+- `reduce`, inside `sort`: `first`, `last`, `count`, `distinct`, `sum`, `min`, `max`, `mean`, `median`, `mode`
+- `axis` of a scale: `top`, `bottom`, `left`, `right`, or `null` to hide it
+- `type` of `x`, `y`, `fx` or `fy`: `linear`, `log`, `sqrt`, `band`, `point`
+- `type` of `color`: `categorical`, `ordinal`, `linear`, `sqrt`, `log`
+- `scheme` of `color`: `observable10`, `tableau10`, `category10`, `blues`, `greens`, `oranges`, `purples`, `reds`, `greys`, `viridis`, `rdbu`, `rdylbu`
 
-````markdown
-::Chart
----
-alt: "Script weight by approach: HTMX 54 kB, Vue islands 115 kB."
-marks:
-  - { mark: barX, x: scripts, y: approach }
----
-```csv
-approach,scripts
-HTMX,54
-Vue islands,115
-```
-::
-````
+## What to watch for
 
-Attributes:
+Nothing reports these:
 
-- `alt` (`string`, required): The text alternative of the chart: what it shows, with its values, read by a screen reader.
-- `title` (`string`): Title above the chart.
-- `subtitle` (`string`): Line under the title, such as the unit.
-- `caption` (`string`): Text under the chart, such as the source of the data.
-- `marks` (`ChartMark[]`, required): The marks, each `{ mark, …options }`: `barX`, `barY`, `dot`, `line`, `lineX`, `lineY`, `areaY`, `text`, `ruleX`, `ruleY`, `tickX`, `tickY` or `cell`, with channels that name fields of the data.
-- `panels` (`ChartPanel[]`): One panel per entry `{ field, title?, subtitle? }`, side by side, each on its own scale; `$panel` in a mark names the field of the panel.
-- `x` (`Record<string, unknown>`): Options of the horizontal scale: `label`, `domain`, `grid`, `axis`, `reverse`, `nice`, `zero`, `type`.
-- `y` (`Record<string, unknown>`): Options of the vertical scale, as for `x`.
-- `fx` (`Record<string, unknown>`): Options of the scale of the horizontal facets, as for `x`.
-- `fy` (`Record<string, unknown>`): Options of the scale of the vertical facets, as for `x`.
-- `color` (`Record<string, unknown>`): Options of the color scale: `domain`, `range`, `scheme`, `legend`, `type`; without them, the categories take the tints of the theme.
-- `height` (`number`): Height of each panel, in pixels of the slide; it grows when the texts leave the marks less than half of it.
-- `marginLeft` (`number`): Least room left of the first panel, which takes more when its texts need it.
-- `marginRight` (`number`): Least room right of each panel, as for `marginLeft`.
-- `marginTop` (`number`): Least room above each panel, as for `marginLeft`.
-- `marginBottom` (`number`): Least room under each panel, as for `marginLeft`.
-- `inset` (`number`): Room between the frame of a panel and its marks.
-
-Content: A fenced code block in `csv`: the data, its first row naming the fields.
-
-<!-- /component -->
+- `"1,234"` is read as 1.234, because a comma is a decimal mark. Write `1234` or `1 234`.
+- A unit in a cell, such as `54 kB`, turns its whole column into text. Put the unit in the title.
+- A `height` that is too small makes names overlap. Without `height`, a chart takes the room it needs.

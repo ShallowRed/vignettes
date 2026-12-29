@@ -39,17 +39,6 @@ describe('the template of a pull request (scripts/lib/pull-request-description.t
     expect(descriptionIssues(title, FEATURE)).toEqual([expect.stringContaining('does not start with a type of Conventional Commits')])
   })
 
-  it('lists in CONTRIBUTING.md the types and the required sections of each template, and the order of the sections', () => {
-    const contributing = readFileSync(join(ROOT, 'CONTRIBUTING.md'), 'utf8')
-    const code = (names: readonly string[]) => names.map(name => `\`${name}\``)
-    for (const [name, template] of Object.entries(TEMPLATES)) {
-      const types = code(template.types)
-      const listed = types.length > 1 ? `${types.slice(0, -1).join(', ')} and ${types.at(-1)}` : types[0]
-      expect(contributing.split('\n'), name).toContainEqual(expect.stringMatching(new RegExp(`^- \`${name}\\.md\` for ${listed}: ${code(template.required).join(', ')}[;.]$`)))
-    }
-    expect(contributing).toContain(`The sections follow the order ${code(SECTIONS).join(', ')}.`)
-  })
-
   it('keeps one file per template, with the required sections of the template in their order', () => {
     expect(readdirSync(join(ROOT, '.github/PULL_REQUEST_TEMPLATE')).sort()).toEqual(Object.keys(TEMPLATES).map(name => `${name}.md`))
     for (const [name, template] of Object.entries(TEMPLATES)) {

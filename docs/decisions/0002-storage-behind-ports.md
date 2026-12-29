@@ -30,4 +30,4 @@ The adapters and the tests that `DRIVER_TESTS` of `eslint.config.js` lists, the 
 
 - The `DATABASE_DRIVER` pattern of `eslint.config.js` refuses an import of drizzle-orm or of a driver outside the adapters and the tests of `DRIVER_TESTS`, in error.
 - The store tests are contracts: each suite runs over `ADAPTERS` of `test/unit/helpers/adapters.ts`, SQLite and PGlite, in error in the CI.
-- No check reads the database each instance runs on: we set it when we deploy an instance, following the guide of its platform.
+- No check reads the database each instance runs on: we set it when we deploy an instance.

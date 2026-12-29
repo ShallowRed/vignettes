@@ -10,7 +10,7 @@ export const referenceFolder = 'docs/5.reference'
 export const references = [
   { file: 'packages/cli/README.md', path: '/docs/reference/cli', title: { en: 'Command line', fr: 'Ligne de commande' } },
   { file: 'packages/nuxt/README.md', path: '/docs/reference/nuxt', title: { en: 'Render module', fr: 'Module de rendu' }, previous: '/ecrire/reference/nuxt' },
-  { file: 'packages/schemas/README.md', path: '/docs/reference/schemas', title: { en: 'Schema components', fr: 'Composants de schéma' }, previous: '/ecrire/reference/schemas' },
+  { file: 'packages/schemas/README.md', path: '/docs/reference/schemas', title: { en: 'Diagrams', fr: 'Schémas' }, previous: '/ecrire/reference/schemas' },
   { file: 'packages/storybook/README.md', path: '/docs/reference/storybook', title: { en: 'Storybook components', fr: 'Composants Storybook' }, previous: '/ecrire/reference/storybook' },
   { file: 'packages/charts/README.md', path: '/docs/reference/charts', title: { en: 'Charts', fr: 'Graphiques' } },
   { file: 'packages/core/README.md', path: '/docs/reference/core', title: { en: 'Format core', fr: 'Cœur du format' } },

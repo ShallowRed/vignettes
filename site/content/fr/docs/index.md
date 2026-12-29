@@ -22,7 +22,7 @@ Les rôles et le partage, les versions et le brouillon, le catalogue, les jetons
 Le thème du Système de design de l'État et l'écriture du thème de votre équipe.
 :::
 
-:::card{title="Référence" icon="i-lucide-book-open" to="/fr/docs/reference/cli"}
+:::card{title="Référence" icon="i-lucide-book-open" to="/fr/docs/reference/components"}
 La ligne de commande, les composants et leurs attributs, le cœur du format et le système de thèmes.
 :::
 

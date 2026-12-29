@@ -2,7 +2,7 @@
 
 # Deck format
 
-The names a deck can use, read from the code that parses and renders it. The slide boundaries and the syntax of each component are in `render-module.md`, `explanation-kit.md` and `storybook.md`.
+The names a deck can use, read from the code that parses and renders it. `syntax.md` gives the slide boundaries, and `component-reference.md` the attributes of each component.
 
 ## Frontmatter
 

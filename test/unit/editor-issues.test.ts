@@ -37,7 +37,7 @@ describe('editorIssues', () => {
       ...none,
       rendering: [{ name: 'i', line: 1, column: 0, length: 2 }],
     }, t, 'fr', docs => docs)
-    expect(issue).toMatchObject({ line: 1, severity: 'error', short: 'editor.diagnostics.renderFailedShort', message: 'editor.diagnostics.renderFailed', docs: '/reference/nuxt#iconinline' })
+    expect(issue).toMatchObject({ line: 1, severity: 'error', short: 'editor.diagnostics.renderFailedShort', message: 'editor.diagnostics.renderFailed', docs: '/reference/components#iconinline' })
   })
 
   it('states a legacy form in the interface language and offers its conversion for the text as it stands', () => {
