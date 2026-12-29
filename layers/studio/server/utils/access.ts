@@ -352,7 +352,7 @@ function asksToSignIn(actor: Actor): boolean {
 }
 
 /** The status of a refusal for want of a role: 401 to sign in, 404 to an account without one, 403 to a member. */
-export function roleRefusal(actor: Actor): number {
+export function roleRefusal(actor: Actor): 401 | 403 | 404 {
   return asksToSignIn(actor) ? 401 : actor.role === 'anonymous' ? 404 : 403
 }
 

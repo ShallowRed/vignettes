@@ -8,7 +8,7 @@ import { grantFolderOf } from '#shared/projects'
 import { isDeckSlug, parentOf } from '@vignettes/core/deck'
 import { useStores } from './db'
 import { spacePublishes } from './space'
-import { withinSpaceLimits } from './space-limits'
+import { withinDeckLimit, withinMediaLimit } from './space-limits'
 
 /**
  * The database is the runtime source of truth for all deck content and metadata;
@@ -18,7 +18,7 @@ import { withinSpaceLimits } from './space-limits'
 /** The database-backed content ports (published versions). */
 export function useDbContent() {
   const { writer, ...content } = useStores().content
-  return { ...content, writer: { ...writer, save: (deck: Parameters<typeof writer.save>[0]) => withinSpaceLimits(writer.save(deck)) } }
+  return { ...content, writer: { ...writer, save: (deck: Parameters<typeof writer.save>[0]) => withinDeckLimit(writer.save(deck)) } }
 }
 
 /** Published deck markdown: the database version. */
@@ -55,7 +55,7 @@ export function useDeckMeta(): DeckMetaStore {
       return (await rows.listTrashed()).map(row => servedAccess(row, publishes))
     },
     async update(slug, patch) {
-      return servedAccess(await withinSpaceLimits(rows.update(slug, patch)), await spacePublishes())
+      return servedAccess(await withinDeckLimit(rows.update(slug, patch)), await spacePublishes())
     },
   }
 }
@@ -63,13 +63,13 @@ export function useDeckMeta(): DeckMetaStore {
 /** Which decks reference each uploaded image (the visibility of `/media/**`). */
 export function useMediaIndex(): MediaIndex {
   const index = useStores().mediaIndex
-  return { ...index, reserve: (name, bytes) => withinSpaceLimits(index.reserve(name, bytes)) }
+  return { ...index, reserve: (name, bytes) => withinMediaLimit(index.reserve(name, bytes)) }
 }
 
 /** Per-deck permission grants. */
 export function usePermissionStore(): DeckGrantStore {
   const grants = useStores().deckGrants
-  return { ...grants, set: (...grant) => withinSpaceLimits(grants.set(...grant)) }
+  return { ...grants, set: (...grant) => withinDeckLimit(grants.set(...grant)) }
 }
 
 /** Project-scoped permission grants (master key over a project's decks). */
@@ -85,7 +85,7 @@ export function useProjectStore() {
 /** The rows the content scripts exchange with an instance. */
 export function useContentArchive(): ContentArchive {
   const archive = useStores().archive
-  return { ...archive, apply: (...writes) => withinSpaceLimits(archive.apply(...writes)) }
+  return { ...archive, apply: (...writes) => withinDeckLimit(archive.apply(...writes)) }
 }
 
 /** Rewrites of the stored content, such as a theme rename. */
