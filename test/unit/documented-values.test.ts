@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { chartSpecSchema } from '@vignettes/charts/runtime/spec.ts'
 import { LEGACY_FORMS } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
-import core from '../../packages/core/package.json' with { type: 'json' }
+import { z } from 'zod'
 import { documentationFiles } from './helpers/documentation.ts'
 
 const ROOT = join(import.meta.dirname, '../..')
@@ -24,9 +25,17 @@ describe('the values the documentation copies from the code', () => {
     expect(dates.filter(({ date }) => !readUntil.has(date))).toEqual([])
   })
 
-  it('lists in the README of the core each entry point of its package.json', () => {
-    const section = readFileSync(join(ROOT, 'packages/core/README.md'), 'utf8').split('## Entry points')[1]!.split('\n## ')[0]!
-    const listed = [...section.matchAll(/`(\.\/[^`]+)`/g)].map(([, entry]) => entry)
-    expect(listed.sort()).toEqual(Object.keys(core.exports).sort())
+  it('gives the values that the schema of a chart accepts', () => {
+    const accepted = new Set<string>()
+    JSON.stringify(z.toJSONSchema(chartSpecSchema, { io: 'input' }), (key, value) => {
+      if (key === 'enum')
+        accepted.add(value.join(' '))
+      return key === 'propertyNames' ? undefined : value
+    })
+    const readme = readFileSync(join(ROOT, 'packages/charts/README.md'), 'utf8')
+    const section = readme.split('## Accepted values')[1]!.split('\n## ')[0]!
+    const documented = [...section.matchAll(/^- [^:]+: (.+)$/gm)]
+      .map(([, values]) => [...values!.matchAll(/`([^`]+)`/g)].map(([, value]) => value).filter(value => value !== 'null').join(' '))
+    expect(documented.sort()).toEqual([...accepted].sort())
   })
 })

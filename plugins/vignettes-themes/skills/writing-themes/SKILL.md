@@ -13,7 +13,7 @@ description: >-
 
 A theme is a directory holding a `theme.json` manifest, an SCSS entry named after the theme and an optional `assets/` directory. The references beside this file are copied from the repository:
 
-- `references/theme-system.md`: the layers, the manifest, the publication of a tenant theme, the slide classes by role, and the section "Checking a theme".
+- `references/theme-system.md`: the manifest, the slide classes by role, the code size, and the section "Checking a theme".
 - `references/theme-kit.md`: `@vignettes/theme-kit`, the token contract, its base skin and its `layout` preset.
 - `references/theme-dsfr.md`: `@vignettes/theme-dsfr`, its Sass variables and its entries.
 - `references/control-deck.md`: the deck that shows each slide role and each element a theme colors.
@@ -28,4 +28,4 @@ The SCSS entry can `@use` the entries of `@vignettes/theme-kit` and `@vignettes/
 
 `mise run dev:nuxt` serves the studio on http://localhost:3000 and recompiles a theme when one of its `.scss` files changes; `/auth/dev-login?role=owner` signs in during development. Import the control deck with the theme's name in its `theme:`, then follow "Checking a theme" in `references/theme-system.md`.
 
-The operator of the instance publishes the theme with `mise run theme:push`, as "Tenant themes at runtime" in `references/theme-system.md` describes. Hand the operator the theme directory and its name.
+The operator of the instance publishes the theme with `mise run theme:push -- <name> --apply`; without `--apply`, the command shows the files to send. Hand the operator the theme directory and its name.

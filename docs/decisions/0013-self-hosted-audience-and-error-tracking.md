@@ -8,7 +8,7 @@ decision-makers: Lucas Poulain
 
 ## Context and problem
 
-Which services receive the page views and the errors of an instance? We read the errors of an instance outside the logs of its platform, and we count the visits of the studio, of the public decks and of the documentation site. The policy of a rendered page loads no script from another origin ([access.md](../access.md#headers)), and the privacy page of each instance states what is measured and how long it is kept.
+Which services receive the page views and the errors of an instance? We read the errors of an instance outside the logs of its platform, and we count the visits of the studio, of the public decks and of the documentation site. The policy of a rendered page loads no script from another origin ([security-headers.ts](../../layers/studio/server/utils/security-headers.ts)), and the privacy page of each instance states what is measured and how long it is kept.
 
 ## Considered options
 
@@ -32,4 +32,4 @@ The code reaches each service through one module. `layers/studio/src/utils/page-
 
 - The `ERROR_TRACKING_SDK` pattern of `eslint.config.js` refuses, in error, an import of `@sentry/*` outside the two configuration files, and the `UMAMI_SENDER` pattern refuses an import of `sendToUmami` outside `useStudioEvent.ts` and, in the site, the page views plugin and `useSandboxEvent.ts`.
 - `test/unit/error-tracking.test.ts` checks what `scrubErrorEvent` removes and the options of the SDK, and `test/unit/security-headers.test.ts` the origins of the services that the page policy allows, in error in the CI.
-- No check reads which services an instance sets: we set them when we deploy the instance, following the guide of its platform.
+- No check reads which services an instance sets: we set them when we deploy the instance.

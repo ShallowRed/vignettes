@@ -8,7 +8,7 @@ decision-makers: Lucas Poulain
 
 ## Context and problem
 
-Where does the server read the role of the person who makes a request, so that a lowered role or a removed account applies from the next request? The owner of an instance changes the role of an account in the studio, and a session cookie lasts up to eight hours ([access.md](../access.md#session)). A personal token and the view pass of the deck origin act as their account, with no session of the studio.
+Where does the server read the role of the person who makes a request, so that a lowered role or a removed account applies from the next request? The owner of an instance changes the role of an account in the studio, and a session cookie lasts up to eight hours ([nuxt.config.ts](../../nuxt.config.ts)). A personal token and the view pass of the deck origin act as their account, with no session of the studio.
 
 ## Considered options
 

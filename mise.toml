@@ -398,7 +398,7 @@ depends = [ "install" ]
 run = "pnpm build"
 
 [tasks.check]
-description = "Everything the CI checks: lint + types + tests"
+description = "Lint, types and unit tests; test:e2e and test:e2e:site run the browser tests"
 depends = [
   "lint",
   "typecheck",

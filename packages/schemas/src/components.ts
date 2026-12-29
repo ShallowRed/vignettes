@@ -21,7 +21,7 @@ export const SCHEMA_COMPONENTS: readonly DeckComponent[] = withAttributes([
       fr: 'Étapes illustrées reliées par des flèches, qui apparaissent une à une',
       en: 'Illustrated steps linked by arrows, which appear one at a time',
     },
-    docs: '/reference/schemas#scheme',
+    docs: '/reference/components#scheme',
   },
   {
     name: 'Step',
@@ -31,7 +31,7 @@ export const SCHEMA_COMPONENTS: readonly DeckComponent[] = withAttributes([
     label: { fr: 'Étape', en: 'Step' },
     example: { attributes: { picto: '${digital/coding}', title: { fr: '${Étape}', en: '${Step}' } }, content: [{ fr: '${Légende}', en: '${Caption}' }] },
     description: { fr: 'Une étape illustrée', en: 'One illustrated step' },
-    docs: '/reference/schemas#step',
+    docs: '/reference/components#step',
   },
   {
     name: 'Diagram',
@@ -51,7 +51,7 @@ export const SCHEMA_COMPONENTS: readonly DeckComponent[] = withAttributes([
       fr: 'Cartes reliées par des flèches, placées sur une grille',
       en: 'Cards linked by arrows, placed on a grid',
     },
-    docs: '/reference/schemas#diagram',
+    docs: '/reference/components#diagram',
   },
   {
     name: 'Node',
@@ -62,7 +62,7 @@ export const SCHEMA_COMPONENTS: readonly DeckComponent[] = withAttributes([
     label: { fr: 'Carte', en: 'Card' },
     example: { attributes: { id: '${id}', at: '${1,1}', title: { fr: '${Titre}', en: '${Title}' } } },
     description: { fr: 'Une carte du schéma, placée sur la grille', en: 'One card of the diagram, placed on the grid' },
-    docs: '/reference/schemas#node',
+    docs: '/reference/components#node',
   },
   {
     name: 'Edge',
@@ -73,7 +73,7 @@ export const SCHEMA_COMPONENTS: readonly DeckComponent[] = withAttributes([
     label: { fr: 'Flèche', en: 'Arrow' },
     example: { attributes: { from: '${a}', to: '${b}', label: { fr: '${libellé}', en: '${label}' } } },
     description: { fr: 'Une flèche entre deux cartes', en: 'An arrow between two cards' },
-    docs: '/reference/schemas#edge',
+    docs: '/reference/components#edge',
   },
   {
     name: 'Area',
@@ -83,7 +83,7 @@ export const SCHEMA_COMPONENTS: readonly DeckComponent[] = withAttributes([
     label: { fr: 'Zone', en: 'Area' },
     example: { attributes: { at: '${1,1}', span: '${2,1}', title: { fr: '${Zone}', en: '${Area}' } } },
     description: { fr: 'Une zone qui regroupe des cartes', en: 'A region that groups cards' },
-    docs: '/reference/schemas#area',
+    docs: '/reference/components#area',
   },
   {
     name: 'Sequence',
@@ -103,7 +103,7 @@ export const SCHEMA_COMPONENTS: readonly DeckComponent[] = withAttributes([
       fr: 'Échanges entre participants, une rangée par étape, révélées une à une',
       en: 'Exchanges between participants, one row per step, revealed one at a time',
     },
-    docs: '/reference/schemas#sequence',
+    docs: '/reference/components#sequence',
   },
   {
     name: 'Actor',
@@ -113,7 +113,7 @@ export const SCHEMA_COMPONENTS: readonly DeckComponent[] = withAttributes([
     label: { fr: 'Participant', en: 'Participant' },
     example: { attributes: { id: '${id}', icon: '${ri:user-line}', title: { fr: '${Participant}', en: '${Participant}' } } },
     description: { fr: 'Un participant, en tête de sa colonne', en: 'One participant, at the head of its column' },
-    docs: '/reference/schemas#actor',
+    docs: '/reference/components#actor',
   },
   {
     name: 'Message',
@@ -124,7 +124,7 @@ export const SCHEMA_COMPONENTS: readonly DeckComponent[] = withAttributes([
     label: { fr: 'Message', en: 'Message' },
     example: { attributes: { from: '${a}', to: '${b}', label: { fr: '${libellé}', en: '${label}' } } },
     description: { fr: 'Une flèche d\'un participant à un autre', en: 'An arrow from one participant to another' },
-    docs: '/reference/schemas#message',
+    docs: '/reference/components#message',
   },
   {
     name: 'State',
@@ -135,7 +135,7 @@ export const SCHEMA_COMPONENTS: readonly DeckComponent[] = withAttributes([
     label: { fr: 'État', en: 'State' },
     example: { attributes: { label: { fr: '${État}', en: '${State}' }, values: { fr: '${a=valeur|b=valeur}', en: '${a=value|b=value}' } } },
     description: { fr: 'Les valeurs que tiennent les participants à ce moment', en: 'The values the participants hold at that moment' },
-    docs: '/reference/schemas#state',
+    docs: '/reference/components#state',
   },
   {
     name: 'Remark',
@@ -146,7 +146,7 @@ export const SCHEMA_COMPONENTS: readonly DeckComponent[] = withAttributes([
     label: { fr: 'Remarque', en: 'Remark' },
     example: { attributes: { over: '${a,b}' }, content: [{ fr: '${Remarque}', en: '${Remark}' }] },
     description: { fr: 'Un texte posé sur les lignes de vie', en: 'A text laid over the lifelines' },
-    docs: '/reference/schemas#remark',
+    docs: '/reference/components#remark',
   },
   {
     name: 'JsonTour',
@@ -166,7 +166,7 @@ export const SCHEMA_COMPONENTS: readonly DeckComponent[] = withAttributes([
       fr: 'Fichier commenté zone par zone, à côté de ses explications',
       en: 'File explained zone by zone, beside its explanations',
     },
-    docs: '/reference/schemas#jsontour',
+    docs: '/reference/components#jsontour',
   },
   {
     name: 'Zone',
@@ -177,6 +177,6 @@ export const SCHEMA_COMPONENTS: readonly DeckComponent[] = withAttributes([
     label: { fr: 'Étape de la visite', en: 'Tour step' },
     example: { attributes: { lines: '${1-4}', title: { fr: '${Titre}', en: '${Title}' } }, content: [{ fr: '${Ce que contiennent ces lignes}', en: '${What these lines hold}' }] },
     description: { fr: 'Des lignes du fichier, expliquées', en: 'Lines of the file, explained' },
-    docs: '/reference/schemas#zone',
+    docs: '/reference/components#zone',
   },
 ], SCHEMA_ATTRIBUTES)

@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import antfu from '@antfu/eslint-config'
 
-// Architecture boundaries (docs/architecture.md), read by node/no-restricted-import
+// Architecture boundaries (docs/decisions/0010), read by node/no-restricted-import
 // of eslint-plugin-n: it reads import, export … from and import() of a literal,
 // and compares a module name to the name written and an absolute path to the file
 // the import resolves to. A type written import('x').T and an import() of a

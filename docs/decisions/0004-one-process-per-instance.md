@@ -26,4 +26,4 @@ An instance runs as one process, one web container on Scalingo (`sc scale web:1`
 
 ## Confirmation
 
-- No automatic check counts the processes of an instance. [operations.md](../operations.md#deploy) gives the command that sets one, and [architecture.md](../architecture.md#one-process) lists the state kept in memory, which the reviewer checks when a change adds to it.
+- No automatic check counts the processes of an instance. [operations.md](../operations.md#installing) says to run one container, and [architecture.md](../architecture.md#running-a-second-server) says why, which the reviewer checks when a change adds to it.

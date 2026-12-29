@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url'
 import { SPEAKER_VIEW_SCRIPT_HASHES } from '@vignettes/core/render'
 import { DECK_HIGHLIGHT, DECK_HIGHLIGHT_ALIAS } from '@vignettes/nuxt/build/highlight'
 import { UI_FONT_FAMILIES } from '../layers/studio/src/utils/ui-themes'
-import { COMPONENT_BLOCK, COMPONENT_REFERENCE_FR } from './component-reference'
 import { contactEmail } from './contact'
 import headingId from './heading-id'
 import { defaultLocale, locales } from './locales'
@@ -176,20 +175,8 @@ export default defineNuxtConfig({
   hooks: {
     // `%contact%` in a page stands for the address of the site, written as a link
     // before the parse: the Markdown that the site serves to agents gives it too.
-    //
-    // The README of a package of components gives the reference of each one in
-    // English between `<!-- component: Name -->` and `<!-- /component -->`:
-    // the French site publishes the French reference of `component-reference.ts` there.
-    'content:file:beforeParse': ({ file, collection }) => {
+    'content:file:beforeParse': ({ file }) => {
       file.body = file.body.replaceAll('%contact%', `[${contactEmail}](mailto:${contactEmail})`)
-      if (collection.name !== 'docs_fr')
-        return
-      file.body = file.body.replace(COMPONENT_BLOCK, (_, name: string) => {
-        const french = COMPONENT_REFERENCE_FR[name]
-        if (!french)
-          throw new Error(`${file.id}: ${name} has no French reference; run \`node scripts/component-reference.ts\``)
-        return french
-      })
     },
     // A reference is published at its path, without the file name segment
     // its source adds, and sorted by its rank in `references.ts`. It has no

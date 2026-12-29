@@ -6,7 +6,7 @@
  * values, so an event carries no text of a deck or of an account.
  *
  * An event keeps its name and the meaning of its data: a change that a series
- * read before it would misread adds another event (docs/architecture.md).
+ * read before it would misread adds another event (docs/decisions/0014).
  */
 
 import { BLOCKING_CODES } from '@vignettes/core/deck'

@@ -1,67 +1,45 @@
 # @vignettes/theme-dsfr
 
-A [Vignettes](https://github.com/ShallowRed/vignettes) theme that follows the [Système de Design de l'État](https://www.systeme-de-design.gouv.fr) (DSFR), the French state design system: its palette, Marianne typography and type scale, on light surfaces. Use it as it is for the deck of a public service, or build a brand on it.
+A [Vignettes](https://vignettes.io) theme that follows the [DSFR](https://www.systeme-de-design.gouv.fr), the design system of the French state, with its colors, its text sizes and its font, Marianne.
 
-This package is not an official French state product. It draws the bloc marque of the French state when a deck or a theme sets `brand`, and the bloc marque is reserved for the services of the state.
+This is not an official product of the French state. The logo of the state, called bloc marque, is reserved for its services.
 
-## Use
+To build your own theme from this one, follow the [tutorial](https://vignettes.io/en/docs/themes/your-team-theme).
+
+## Change a color
 
 ```scss
+@use 'pkg:@vignettes/theme-dsfr/variables' with (
+  $dsfr-blue-france-main-525: #6a1b9a
+);
 @use 'pkg:@vignettes/theme-dsfr';
 ```
 
-This entry includes [@vignettes/theme-kit](https://github.com/ShallowRed/vignettes/blob/main/packages/theme-kit/README.md), a peer dependency, with its `layout` preset. The README of the kit says how to compile it.
+Keep this order, and set variables in `with`. A variable set in any other way is ignored without a message, or changes one color and leaves those computed from it.
 
-## Extending it
+- [All variables](https://github.com/ShallowRed/vignettes/blob/main/packages/theme-dsfr/_variables.scss)
+- [Color names for diagrams](https://vignettes.io/en/docs/themes/dsfr-theme), such as `green-emeraude`
 
-```scss
-@use 'pkg:@vignettes/theme-dsfr/variables' as *;
-@use 'pkg:@vignettes/theme-dsfr';
+This package leaves the background of title and section slides to your theme: copy it from [`dsfr.scss`](https://github.com/ShallowRed/vignettes/blob/main/themes/dsfr/dsfr.scss).
 
-.reveal h1 { color: #0000cc; }
-.reveal section.slide-h2 h2 { color: var(--dsfr-grey-950) !important; }
-```
+## Bloc marque
 
-`variables` exposes the DSFR Sass variables, all declared `!default`, so your own values take precedence when you set them before the `@use` of the theme. The theme also publishes every token as a custom property (`--dsfr-blue-france-main-525`, `--dsfr-text-default` and so on) and maps them onto the engine's semantic contract (`--accent`, `--surface`, `--text-default`), which the components read under any theme.
-
-`_palette.scss` gives the cards and the regions of a diagram the DSFR illustrative palette. Each generic name of the theme kit points to one DSFR tone (`green` to `green-emeraude`, `blue` to `blue-cumulus`), and the theme also defines the eighteen DSFR names, such as `color="green-menthe"` or `color="orange-terre-battue"`.
-
-## The bloc marque
-
-A Vignettes deck sets `brand` in its frontmatter, or its theme in its manifest, and the theme draws the bloc marque of the state at the top of the title slide or of every slide: Marianne, the official title, the motto and, beside them, the logo of an operator. The theme takes the `fr-logo` stylesheet from [@gouvfr/dsfr](https://www.npmjs.com/package/@gouvfr/dsfr), a peer dependency.
-
-The version follows the background of the slide: in color on a light background, and in color on a white plate on a background image. On a background that Reveal marks `has-dark-background`, a dark color or a media under a veil, `onDark` chooses between the bloc marque in white, Marianne cut out of a white flag with the title and the motto in white (`white`, the default), and the bloc marque in color on the white plate (`color`).
+Write `brand` at the top of a deck, or in `theme.json` for all decks of a theme:
 
 ```yaml
 brand:
   ministry: [Ministère, de l'Intérieur]
-  operator: /images/operateur.svg
-  operatorAlt: Nom de l'opérateur
+  operator: /images/operator.svg
+  operatorAlt: Name of the operator
   slides: all
   onDark: color
 ```
 
-## Entries
+- `ministry`: name of the ministry, one item per line. If left out, `République française`.
+- `operator`, `operatorAlt`: logo of an operator, shown beside the bloc marque, and its text for screen readers.
+- `slides`: `cover` for the title slide only (default), or `all`.
+- `onDark`: on a dark background, `white` for a white logo (default), or `color` for a color logo on a white plate.
 
-- `pkg:@vignettes/theme-dsfr` is the theme: variables, fonts, theme kit, layout preset, base, typography, components, utilities, palette.
-- `pkg:@vignettes/theme-dsfr/variables` contains the Sass variables, to read or override them.
-- `pkg:@vignettes/theme-dsfr/fonts` contains the Marianne `@font-face` rules.
-- `pkg:@vignettes/theme-dsfr/preview` is the stylesheet of the catalog card, which a Vignettes manifest names in `preview.fonts`: the Marianne faces and the bloc marque.
+To remove the bloc marque from a deck, write `brand: false` in it.
 
-## The Marianne font files
-
-The `@font-face` rules point at `/themes/dsfr/fonts/Marianne-*.woff2`. The files come from [@gouvfr/dsfr](https://www.npmjs.com/package/@gouvfr/dsfr), and a Vignettes theme copies them through its manifest.
-
-```json
-{
-  "assets": [
-    { "from": "node_modules/@gouvfr/dsfr/dist/fonts", "to": "fonts", "match": "^Marianne-[A-Za-z]+\\.woff2?$" }
-  ]
-}
-```
-
-Outside Vignettes, serve those files at that path yourself, or override the `src` of each face. Without them the browser falls back to the next family in the stack.
-
-## License
-
-MIT. The DSFR itself is published by the French state under its own [license](https://github.com/GouvernementFR/dsfr/blob/main/LICENSE.md).
+With a theme that is not built on this package, `brand` shows nothing, and nothing reports it.

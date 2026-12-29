@@ -16,13 +16,15 @@ description: >-
 
 # Writing a Vignettes deck
 
-A deck is one markdown document with YAML frontmatter, written in the dialect that `@vignettes/core` defines and `@vignettes/nuxt` renders with reveal.js. The names this dialect accepts are listed in `references/format.md`, generated from the code; the syntax of each part is in the package documentation copied beside it:
+A deck is one markdown document with YAML frontmatter, written in the dialect that `@vignettes/core` defines and `@vignettes/nuxt` renders with reveal.js. The names this dialect accepts are listed in `references/format.md`, generated from the code; the other files teach how to write each part:
 
-- `references/format.md`: frontmatter keys, annotations, layouts, components.
-- `references/render-module.md`: frontmatter, slide boundaries, annotations, layouts and the components every deck has.
-- `references/explanation-kit.md`: `Scheme`, `Diagram`, `Sequence`, `JsonTour`.
-- `references/storybook.md`: live story embeds and frozen decks.
-- `references/charts.md`: `Chart`, a chart drawn with Observable Plot from CSV data, with its text alternative.
+- `references/format.md`: every frontmatter key, annotation, layout attribute and component, by name.
+- `references/syntax.md`: frontmatter, slide boundaries, annotations and layouts.
+- `references/components.md`: how to write a component, and which one to choose.
+- `references/component-reference.md`: each component with an example and its attributes.
+- `references/explanation-kit.md`: why an arrow, a color or a pictogram does not show, and a file commented over several slides.
+- `references/charts.md`: a chart over several panels, its colors, the values its options take.
+- `references/storybook-stories.md` and `references/storybook.md`: live stories, their size, and frozen decks.
 - `references/cli.md`: the `vignettes` command line, which checks a deck, sends it to an instance and reads it back.
 
 Use only the names these files list. An unknown component renders nothing, and an unknown layout falls back to the default one.
@@ -65,11 +67,11 @@ Declare one Storybook root in the frontmatter (`storybook: https://…`) and nam
 - A screen takes clicks once the audience clicks it, so a story with a `play` function leaves the keyboard to the deck.
 - `viewport` sets the width the story renders at before it is scaled to its frame: raise it to show more of the page, lower it to zoom in. Galleries of three columns or more read better with a lower value or `ratio="portrait"`.
 - `npx vignettes check` reads the `index.json` of the Storybook and warns, as `story-unknown`, on each id the index does not list as a story: fix the id before pushing.
-- A local Storybook that is stopped leaves empty frames; a deployed one must allow being framed by the instance. Freezing the deck (`references/storybook.md`, section on frozen decks) serves the stories from the deck itself.
+- A local Storybook that is stopped leaves empty frames; a deployed one must allow being framed by the instance. A deck frozen with a built Storybook serves the stories from its own copy (`references/storybook.md`, section on frozen decks).
 
 ## Checking and publishing the deck
 
-Run the command line with `npx vignettes`, or `vignettes` when it is installed; `references/cli.md` gives each option, result and exit code.
+Run the command line with `npx vignettes`, or `vignettes` when it is installed; `npx vignettes <command> --help` lists the options of a command, and `references/cli.md` explains when `push` stops and what each exit code means.
 
 1. `npx vignettes check <file> --json` reports the problems the studio editor shows, and reads the index of the Storybook a deck declares. Fix each error and each warning, then run it again until it reports no error.
 2. To send the deck to an instance, the person signs in once: they run `npx vignettes login --instance <origin>` and type a personal token from the Access tokens page of the studio. `npx vignettes whoami` shows the instance and the account the command line uses, and the spaces of the account. When it lists several spaces, ask the person which one holds the deck, and give `--space <name>` to each command below.

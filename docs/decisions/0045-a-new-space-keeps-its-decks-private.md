@@ -19,7 +19,7 @@ Who can open the decks of a space that a person creates on an instance they do n
 
 This decision amends [0023](0023-publication-by-an-account-without-a-global-role.md): the axes it gives a publication hold in a space that publishes, and in any other space a publication leaves its deck private, without a password. A space opens decks to people without a named right, by a public status or a password, when its setting `publishes` is on. A space that `space:create` adds starts with the setting off, the first space of an instance starts with it on, and the operator of the instance alone changes it, with `mise run space:publishes` or `space:create --publishes`. In a space that does not publish, the server serves each deck as private and without a password, whatever its row or its text holds, and it refuses a request for another status or a password. When the setting turns on, each deck of the space first turns private and loses its password, trash included.
 
-`servedAccess` of `shared/access/served.ts` applies the setting, in `useDeckMeta()` for a row and in `gateOptionsOf` for a published text. `publicationAccess` of `shared/presentations/publication-access.ts` applies it to a publication. [access.md](../access.md#a-space-that-does-not-publish) describes the answers of the routes.
+`servedAccess` of `shared/access/served.ts` applies the setting, in `useDeckMeta()` for a row and in `gateOptionsOf` for a published text. `publicationAccess` of `shared/presentations/publication-access.ts` applies it to a publication.
 
 ## Consequences
 

@@ -1,19 +1,13 @@
 # @vignettes/typographie
 
-French orthotypography applied to rendered text: a non-breaking space before the double punctuation marks, French quotes, and the spacing the language asks for.
+Fixes French typography on screen: it puts a narrow space before `:`, `;`, `?` and `!`, and inside « ». Saved text stays as it was typed.
 
-```ts
-import { vFrenchTypography } from '@vignettes/typographie'
+`@vignettes/nuxt` applies it to decks in French, and to decks that give no language.
 
-app.directive('french-typography', vFrenchTypography)
-```
+All rules are in [`src/french-typography.ts`](src/french-typography.ts). Code and web addresses are left alone.
 
-```vue
-<div v-french-typography="lang.startsWith('fr')">
-…
-</div>
-```
+## Surprises
 
-The directive treats the text of its element, with the content added later, and skips code and form fields. `v-french-typography="false"` leaves the text as it is, for a deck in another language.
-
-`@vignettes/nuxt` registers it for you.
+- `--` becomes a dash (–) and `---` a long dash (—). An option such as `--force` written outside code shows as –force.
+- `<<` and `>>` become « and », but straight quotes `"` stay straight.
+- Numbers, € and % get no space.

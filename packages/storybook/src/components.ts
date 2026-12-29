@@ -17,7 +17,7 @@ export const STORYBOOK_COMPONENTS: readonly DeckComponent[] = withAttributes([
       en: 'Screen of a Storybook story, from its id',
     },
     mediaLinks: ['href'],
-    docs: '/reference/storybook#storyframe',
+    docs: '/reference/components#storyframe',
     layout: { attributes: { src: 'src', type: 'type', fit: 'fit', viewport: 'viewport', previewWidth: 'viewport', lightbox: 'lightbox', title: 'alt', hint: 'hint' }, references: { story: STORY_SCHEME } },
   },
   {
@@ -36,6 +36,6 @@ export const STORYBOOK_COMPONENTS: readonly DeckComponent[] = withAttributes([
       fr: 'Plusieurs écrans Storybook côte à côte',
       en: 'Several Storybook screens side by side',
     },
-    docs: '/reference/storybook#screens',
+    docs: '/reference/components#screens',
   },
 ], STORYBOOK_ATTRIBUTES)

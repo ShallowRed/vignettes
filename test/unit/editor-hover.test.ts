@@ -24,7 +24,7 @@ describe('referenceAt', () => {
     expect(at('Quote')).toEqual({
       from: 0,
       to: 7,
-      card: { syntax: '::Quote', label: 'Citation', description: 'Citation, avec son auteur', attributes: ['author', 'role', 'avatar'], docs: 'https://docs.example.com/reference/nuxt#quote' },
+      card: { syntax: '::Quote', label: 'Citation', description: 'Citation, avec son auteur', attributes: ['author', 'role', 'avatar'], docs: 'https://docs.example.com/reference/components#quote' },
     })
   })
 
@@ -37,7 +37,7 @@ describe('referenceAt', () => {
     expect(at('author')).toEqual({
       from: 8,
       to: 14,
-      card: { syntax: 'author', description: 'Nom de la personne citée.', docs: 'https://docs.example.com/reference/nuxt#quote' },
+      card: { syntax: 'author', description: 'Nom de la personne citée.', docs: 'https://docs.example.com/reference/components#quote' },
     })
   })
 

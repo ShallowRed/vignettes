@@ -23,6 +23,6 @@ export const CHART_COMPONENTS: readonly DeckComponent[] = withAttributes([
       fr: 'Graphique tracé avec Observable Plot à partir de données CSV, avec un tableau des données pour les lecteurs d\'écran',
       en: 'Chart drawn with Observable Plot from CSV data, with a data table for screen readers',
     },
-    docs: '/reference/charts#chart',
+    docs: '/reference/components#chart',
   },
 ], CHART_ATTRIBUTES)
