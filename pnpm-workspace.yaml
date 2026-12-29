@@ -37,12 +37,11 @@ trustPolicy: no-downgrade
 
 trustPolicyExclude:
   - chokidar@4.0.3
-  - semver@6.3.1
 packages:
   - packages/*
   - site
 # The overrides without a comment force the releases past the advisories of
-# the production dependencies, in the major version their dependents accept.
+# the dependencies, in the major version their dependents accept.
 overrides:
   '@hono/node-server@2': ^2.1.6
   '@humanfs/node': ^0.16.8
@@ -62,20 +61,27 @@ overrides:
   ajv@6: ^6.14.0
   brace-expansion@1: ^1.1.20
   brace-expansion@2: ^2.1.6
+  browserslist@4: ^4.28.7
   cross-spawn@7: ^7.1.0
   # One d3 for mermaid and @observablehq/plot, which needs 7.9.2.
   d3@7: ^7.9.2
   defu: ^6.1.5
   domutils@4: ^4.1.0
+  # drizzle-kit declares @esbuild-kit/esm-loader and imports it nowhere: its
+  # esbuild 0.18 has no release past GHSA-67mh-4wv8-2f99.
+  drizzle-kit>@esbuild-kit/esm-loader: '-'
   es-toolkit@1: ^1.53.1
   fast-xml-parser@5: ^5.12.0
   flatted: ^3.4.2
+  # fontless minifies the CSS of the fonts with esbuild 0.27, which has no
+  # release past GHSA-g7r4-m6w7-qqqr.
+  fontless>esbuild: ^0.28.1
   glob@13: ^13.0.7
   h3@1: ^1.15.9
   # hast-util-raw 9.2 reads with parse5 8: parse5 7 has no release past
   # GHSA-wp8c-jm64-5g84.
   hast-util-raw@9: ^9.2.2
-  hono@4: ^4.13.16
+  hono@4: ^4.13.26
   # pptxgenjs declares `https`, an empty npm package: its code imports Node's
   # own `node:https`.
   https: '-'
@@ -83,6 +89,7 @@ overrides:
   js-yaml@4: ^4.3.2
   launch-editor: ^2.14.2
   lodash-es: ^4.18.0
+  lodash@4: ^4.18.0
   # mermaid 11 asks for katex 0.16, which GHSA-238p-pmpm-9mq7 affects. mermaid
   # calls only `katex.renderToString`, with `throwOnError`, `displayMode` and
   # `output`, and katex 0.18 keeps these options.
@@ -96,6 +103,7 @@ overrides:
   node-forge: ^1.5.0
   parse5@8: ^8.1.1
   picomatch@4: ^4.0.4
+  postcss-selector-parser@7: ^7.1.8
   postcss@8: ^8.5.23
   # pptxgenjs also declares the Node types as a runtime dependency, an older
   # line than the workspace's own `@types/node`.
@@ -103,6 +111,8 @@ overrides:
   # pptxgenjs declares image-size and imports it nowhere: its code names it in a
   # commented function only, and its `browser` field maps it to false.
   pptxgenjs>image-size: '-'
+  semver@6: ^6.3.2
+  semver@7: ^7.8.6
   serialize-javascript@7: ^7.1.3
   shell-quote: ^1.11.0
   source-map-js: ^1.2.2
