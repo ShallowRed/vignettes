@@ -135,11 +135,15 @@ export interface MemberStore {
   invite: (invitation: { userId: number, role: AccountRole, invitedAs: string | null, folder?: string, grantedBy: string }) => Promise<boolean>
   /** Records that the account opened the space, which then shows its name. */
   visit: (userId: number) => Promise<void>
-  /** Sets the role of the account, which becomes a member when it is not one. */
+  /**
+   * Sets the role of the account, which becomes a member when it is not one.
+   * Throws `LastOwnerError` when it would leave the space without an open owner.
+   */
   setRole: (userId: number, role: AccountRole) => Promise<void>
   /**
    * Takes the account out of the space with its grants on the decks and folders
-   * of the space; the account, its tokens and its other spaces stay.
+   * of the space; the account, its tokens and its other spaces stay. Throws
+   * `LastOwnerError` for the only open owner of the space.
    */
   leave: (userId: number) => Promise<void>
 }

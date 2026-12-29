@@ -17,7 +17,7 @@ beforeEach(resetRateLimits)
 
 describe('the role of a session', () => {
   it('is the role of the membership of its account', async () => {
-    for (const role of ['owner', 'editor', 'viewer'] as const) {
+    for (const role of ['viewer', 'editor', 'owner'] as const) {
       await seedAccount(1, 'ann', role)
       await expect(getActor(asUser(1, 'ann'))).resolves.toEqual({ id: 1, login: 'ann', role })
     }

@@ -65,6 +65,9 @@ export const SPACE_NAME_INVALID = 'space-name-invalid'
 /** The `data.reason` of the refusal of a role that a personal space gives to nobody. */
 export const ROLE_NOT_IN_PERSONAL_SPACE = 'role-not-in-personal-space'
 
+/** The `data.reason` of the refusal to take its only open owner from a space. */
+export const LAST_OWNER = 'last-owner'
+
 /** A weight as people read it, in megabytes or in gigabytes of 1024 megabytes: 200 MB, 1 GB. */
 export function weightLabel(bytes: number, locale: string): string {
   const [unit, weight] = bytes < 1024 ** 3 ? ['megabyte', 1024 ** 2] as const : ['gigabyte', 1024 ** 3] as const

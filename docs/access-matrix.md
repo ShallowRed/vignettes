@@ -37,6 +37,8 @@ A publication and `content:push` write a private deck there, and their answer ca
 
 `spaces.kind` is `team`, or `personal` for the space an account creates for itself. A personal space has one owner, the account that created it, and gives every other member the role `viewer`: `PATCH /api/admin/users/:id` refuses `owner` and `editor` there (`400`, `role-not-in-personal-space` in `data.reason`, from `memberRolesOf` of `shared/spaces/index.ts`). A grant still lets a viewer edit a deck or a folder.
 
+A space keeps at least one open owner: a person who has opened the space, and whose account logged in and is not suspended. Only the suspension of an account by the operator can leave a space without one. `MemberStore.setRole` and `leave` read the other owners under the lock of the row of the space, so that two changes at the same time leave one, and throw `LastOwnerError`, which a route answers with a `409` (`last-owner` in `data.reason`).
+
 In a space that does not publish, the session gives a person who is not a member the name of the address in place of the title, and no kind.
 
 ### Suspension

@@ -2,10 +2,19 @@ import type { MemberStore } from '#shared/access'
 import type { PostgresDb } from './index.ts'
 import { and, asc, eq, isNotNull, isNull, ne } from 'drizzle-orm'
 import { shownMember } from '../identities.ts'
-import { FolderMissingError } from '../ports.ts'
+import { FolderMissingError, LastOwnerError } from '../ports.ts'
 import { readRole } from '../stored-values.ts'
+import { hasOtherOpenOwner } from './owners.ts'
+import { lockSpace } from './quota.ts'
 import { deckPermissions, projectPermissions, projects, spaceMembers, users } from './schema.ts'
 import { shownLogin } from './shown-login.ts'
+
+/** Lets the account lose its role in the space, whose row stays locked; throws {@link LastOwnerError} for its only open owner. */
+async function releaseRole(tx: PostgresDb, userId: number): Promise<void> {
+  const [member] = await tx.select({ role: spaceMembers.role }).from(spaceMembers).where(eq(spaceMembers.userId, userId))
+  if (member?.role === 'owner' && !await hasOtherOpenOwner(tx, userId))
+    throw new LastOwnerError(userId)
+}
 
 /** PostgreSQL adapter for the members of a space. */
 export function createMemberStore(db: PostgresDb): MemberStore {
@@ -57,11 +66,18 @@ export function createMemberStore(db: PostgresDb): MemberStore {
     },
 
     async setRole(userId, role) {
-      await db.insert(spaceMembers).values({ userId, role }).onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.userId], set: { role } })
+      await db.transaction(async (tx) => {
+        await lockSpace(tx)
+        if (role !== 'owner')
+          await releaseRole(tx, userId)
+        await tx.insert(spaceMembers).values({ userId, role }).onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.userId], set: { role } })
+      })
     },
 
     async leave(userId) {
       await db.transaction(async (tx) => {
+        await lockSpace(tx)
+        await releaseRole(tx, userId)
         await tx.delete(deckPermissions).where(eq(deckPermissions.userId, userId))
         await tx.delete(projectPermissions).where(eq(projectPermissions.userId, userId))
         await tx.delete(spaceMembers).where(eq(spaceMembers.userId, userId))

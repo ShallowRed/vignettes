@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { LastOwnerError } from '../../layers/studio/server/db/ports'
 import { ADAPTERS, seedDeck, seedUser, useAdapter } from './helpers/adapters'
 
 const NOW = new Date('2026-12-21T10:00:00Z')
@@ -24,9 +25,46 @@ describe.each(ADAPTERS)('member store ($name)', (adapter) => {
 
   it('sets the role of a member, and of an account that is not one', async () => {
     await account(1, 'alice')
-    await store().setRole(1, 'owner')
+    await store().setRole(1, 'editor')
     await store().setRole(1, 'viewer')
     await expect(store().roleOf(1)).resolves.toBe('viewer')
+  })
+
+  describe('of an owner', () => {
+    beforeEach(async () => {
+      await seedUser(db.rows, 1, 'alice', { role: 'owner' })
+      await seedUser(db.rows, 2, 'bob', { role: 'owner' })
+    })
+
+    it('leaves the role to a space that keeps another open owner', async () => {
+      await store().setRole(1, 'viewer')
+      await expect(store().roleOf(1)).resolves.toBe('viewer')
+      await expect(store().setRole(2, 'editor')).rejects.toThrow(LastOwnerError)
+      await expect(store().leave(2)).rejects.toThrow(LastOwnerError)
+      await expect(store().roleOf(2)).resolves.toBe('owner')
+      await store().setRole(2, 'owner')
+      await store().leave(1)
+      await expect(store().roleOf(1)).resolves.toBeNull()
+    })
+
+    it.each([
+      ['suspended', () => db.instance.accounts.setSuspension(2, 'abus')],
+      ['that has not opened the space', () => db.rows.update('spaceMembers', { invitedAs: 'bob' }, { userId: 2 })],
+      ['that never logged in', () => db.rows.update('users', { providerId: 'invited:bob' }, { id: 2 })],
+    ])('does not count another owner %s', async (_, close) => {
+      await close()
+      await expect(store().leave(1)).rejects.toThrow(LastOwnerError)
+      await expect(store().setRole(1, 'viewer')).rejects.toThrow(LastOwnerError)
+      await expect(store().roleOf(1)).resolves.toBe('owner')
+    })
+
+    it('lets another member leave a space without an open owner', async () => {
+      await seedUser(db.rows, 3, 'carol', { role: 'viewer' })
+      await db.instance.accounts.setSuspension(1, 'abus')
+      await db.instance.accounts.setSuspension(2, 'abus')
+      await store().leave(3)
+      await expect(store().roleOf(3)).resolves.toBeNull()
+    })
   })
 
   it('lists the members by login, with their account and role', async () => {

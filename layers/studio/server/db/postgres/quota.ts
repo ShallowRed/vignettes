@@ -5,11 +5,12 @@ import { decks, spaceMedia, spaces, TRANSACTION_SPACE } from './schema.ts'
 
 /**
  * Locks the row of the space until the transaction ends, and reads its limits:
- * two additions to a space run one after the other, and the second one counts
- * the first. No transaction asks for this lock while it holds a row of `decks`,
- * since the additions take the two in the other order.
+ * two additions to a space, or two changes of its owners, run one after the
+ * other, and the second one reads what the first wrote. No transaction asks for
+ * this lock while it holds a row of `decks`, since the additions take the two in
+ * the other order.
  */
-async function lockSpace(tx: PostgresDb) {
+export async function lockSpace(tx: PostgresDb) {
   const [space] = await tx.select({ deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes })
     .from(spaces)
     .where(eq(spaces.id, TRANSACTION_SPACE))

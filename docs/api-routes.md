@@ -107,8 +107,8 @@ A grant never lowers what the global role already allows; `strongerGrant` in `sh
 |-------|--------|--------|
 | `GET /api/admin/users` | owner | Every member of the space, its role there, and without `NUXT_SPACE_ADDRESSES` its last login and its number of active personal tokens |
 | `POST /api/admin/users/invite` | owner | Invite a person by their provider handle, `{ provider, handle, role?, folder? }`: a `viewer` by default, who may get the right to read a top-level folder; the answer gives their role in the space, and `joined: false` for a member, whose role and grants stay; `404` for a folder that the space does not have; counted with the shares |
-| `PATCH /api/admin/users/:id` | owner | Change the role of a member of the space, `viewer` alone in a personal space, and, without `NUXT_SPACE_ADDRESSES`, end its sessions; an owner cannot change their own |
-| `DELETE /api/admin/users/:id` | owner | Remove the account of a member, its grants and its personal tokens; with `NUXT_SPACE_ADDRESSES`, take the member out of the space with its grants there, and `mise run account:remove` deletes an account; refused for yourself and for owners |
+| `PATCH /api/admin/users/:id` | owner | Change the role of a member of the space, `viewer` alone in a personal space, and, without `NUXT_SPACE_ADDRESSES`, end its sessions; an owner cannot change their own; `409` (`last-owner` in `data.reason`) when the space would keep no owner whose account is open |
+| `DELETE /api/admin/users/:id` | owner | Remove the account of a member, its grants and its personal tokens; with `NUXT_SPACE_ADDRESSES`, take the member out of the space with its grants there, and `mise run account:remove` deletes an account; refused for yourself and for owners; `409` as for a change of role |
 | `DELETE /api/admin/users/:id/tokens` | owner | Revoke every active personal token of a member; 403 with `NUXT_SPACE_ADDRESSES`, where a token acts in every space of its account |
 
 ## Spaces

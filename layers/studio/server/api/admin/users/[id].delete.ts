@@ -1,6 +1,7 @@
 import { assertOwner } from '../../../utils/access'
 import { serverConfig } from '../../../utils/config'
 import { securityLog } from '../../../utils/security-log'
+import { keepingAnOwner } from '../../../utils/space-lifecycle'
 import { assertMember, useAccountStore, useMemberStore } from '../../../utils/users'
 
 /**
@@ -29,7 +30,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Demote an owner before removing the account' })
 
   if (serverConfig().spaceAddresses) {
-    await useMemberStore().leave(id)
+    await keepingAnOwner(useMemberStore().leave(id))
     securityLog(event, 'membership-removal', { account: id }, actor.login)
     return { removed: true }
   }

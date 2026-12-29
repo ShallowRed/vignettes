@@ -41,7 +41,7 @@ try {
     }
     const others: string[] = []
     for (const member of await database.inSpace(space.id).members.list()) {
-      if (member.role === 'owner' && (await accounts.getAccount(member.id))?.suspension === null)
+      if (member.role === 'owner' && !member.invited && (await accounts.getAccount(member.id))?.suspension === null)
         others.push(member.login)
     }
     console.log(`propriétaire de ${space.slug}, ${others.length > 0 ? `avec ${others.join(', ')}` : 'sans autre propriétaire ouvert'}`)

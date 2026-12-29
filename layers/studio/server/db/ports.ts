@@ -665,6 +665,14 @@ export class FirstSpaceError extends Error {
   }
 }
 
+/** The change would leave the space without an open owner: this account is the only one. */
+export class LastOwnerError extends Error {
+  constructor(account: number) {
+    super(`The space has no open owner but the account ${account}`)
+    this.name = 'LastOwnerError'
+  }
+}
+
 /** What a space holds at most; null where it has no limit. */
 export interface SpaceLimits {
   /** Its decks, trash included. */

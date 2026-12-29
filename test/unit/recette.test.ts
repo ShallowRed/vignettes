@@ -83,12 +83,14 @@ describe('recette kit gate', () => {
 
   it('refuses the pass once its holder stopped being an owner', async () => {
     const pass = await ownerPass()
+    await seedAccount(9, 'chief', 'owner')
     await useMemberStore().setRole(1, 'viewer')
     try {
       await expect(status(asUser(2, 'v', { cookies: { recette_pass: pass } }))).rejects.toMatchObject({ statusCode: 403 })
     }
     finally {
       await useMemberStore().setRole(1, 'owner')
+      await useMemberStore().leave(9)
     }
   })
 
