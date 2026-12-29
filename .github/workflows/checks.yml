@@ -27,10 +27,12 @@ jobs:
   # What to run: on a pull request, the test job when the change touches more
   # than the documentation (the site, `docs/` and the Markdown files at the
   # root; `docs/theme-system.md` counts as code, since the deck plugin test
-  # reads it), the site job when it touches what the site or its browser tests
-  # read, the paths of `docs-site.yml` without `packages/cli/`, and the command
-  # line step of the test job when it touches `packages/cli/`, a package the
-  # built file holds or the dependencies.
+  # reads it), the documentation job when it touches `docs/` or these Markdown
+  # files and no other job runs the unit tests, the site job when it touches
+  # what the site or its browser tests read, the paths of `docs-site.yml`
+  # without `packages/cli/`, and the command line step of the test job when it
+  # touches `packages/cli/`, a package the built file holds or the
+  # dependencies.
   # A call runs what its scope names. GitHub applies the
   # `paths` filter to a whole workflow, not to one of its jobs
   # (https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onpushpull_requestpull_request_targetpathspaths-ignore),
@@ -42,6 +44,7 @@ jobs:
       contents: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      docs: ${{ steps.diff.outputs.docs }}
       site: ${{ steps.diff.outputs.site }}
       cli: ${{ steps.diff.outputs.cli }}
     steps:
@@ -58,12 +61,15 @@ jobs:
           RANGE: ${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            docs=false
             if [ "$SCOPE" = site ]; then code=false site=true cli=false; else code=true site=false cli=true; fi
           else
             files=$(git diff --name-only --no-renames "$RANGE")
-            code=false site=false cli=false
+            code=false docs=false site=false cli=false
             if printf '%s\n' "$files" | grep -vE '^(site/|docs/|[^/]+\.md$)' | grep -q . || printf '%s\n' "$files" | grep -qx docs/theme-system.md; then
               code=true
+            elif printf '%s\n' "$files" | grep -qE '^(docs/|[^/]+\.md$)'; then
+              docs=true
             fi
             if printf '%s\n' "$files" | grep -v '^packages/cli/' | grep -qE '^(site/|packages/|themes/|examples/|public/(pictograms|images)/|layers/studio/src/utils/(page-view|ui-themes)\.ts$|layers/studio/src/components/VignettesIcon\.vue$|layers/studio/src/assets/css/themes/|layers/studio/shared/origins/routes\.ts$|docs/theme-system\.md$|playwright\.site\.config\.ts$|test/e2e/(site|fixtures/decks|__snapshots__)/|test/e2e/fixtures/(slide-styles|file-drag|hydration|pixel|ports|umami)\.ts$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$)'; then
               site=true
@@ -73,8 +79,36 @@ jobs:
             fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
           echo "site=$site" >> "$GITHUB_OUTPUT"
           echo "cli=$cli" >> "$GITHUB_OUTPUT"
+
+  # The unit tests that read `docs/` and the Markdown files at the root, for a
+  # pull request that changes no code. The test job and the site job run them
+  # with the others.
+  documentation:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true' && needs.changes.outputs.site != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Tests of the documentation
+        run: pnpm test documentation docs-examples decisions login-in-spaces pull-request-description
 
   # The documentation site installs the render module and publishes the package
   # READMEs: generating it checks both. Same command as `mise run site:generate`.
