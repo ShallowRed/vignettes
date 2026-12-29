@@ -41,7 +41,11 @@ export function describeDatabase(config: DatabaseConfig): string {
     return `SQLite ${config.path}`
   if (config.driver === 'pglite')
     return `PGlite ${config.dir}`
-  const url = new URL(config.url)
-  url.password = ''
-  return `PostgreSQL ${url.host}${url.pathname}`
+  // A malformed address can hold the password in its path, which PostgreSQL
+  // names in its answer, and the error of `new URL` gives it whole.
+  const url = URL.parse(config.url)
+  const server = url?.host || url?.searchParams.get('host')
+  if (!url || !server || url.pathname.includes('@'))
+    throw new Error('NUXT_DATABASE_URL is not the address of a server.')
+  return `PostgreSQL ${server}${url.pathname}`
 }

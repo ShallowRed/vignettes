@@ -1,12 +1,13 @@
 import type { Database } from '../../layers/studio/server/db/ports'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { databaseEnv } from '../../layers/studio/server/db/config'
-import { openDatabaseFile } from '../../layers/studio/server/db/open'
+import { openDatabase, openDatabaseFile } from '../../layers/studio/server/db/open'
+import { COMMANDS } from '../../scripts/lib/commands'
 import { makePgliteDir, PGLITE_TIMEOUT } from './helpers/adapters'
 
 // The scripts run as the host runs them, on a PGlite database, which one
@@ -38,6 +39,11 @@ async function onDatabase<T>(work: (database: Database) => Promise<T>): Promise<
 
 const spaces = () => onDatabase(async ({ instance }) => (await instance.spaces.list()).map(space => space.slug))
 
+it('come with the built server', () => {
+  const scripts = readdirSync('scripts').filter(file => /^(?:space|account)-.*\.ts$/.test(file)).map(file => file.replace('.ts', ''))
+  expect(COMMANDS).toEqual(scripts.sort())
+})
+
 describe('the refusals before the database opens', () => {
   it.each([
     ['no title', ['equipe', OWNER], {}, 'Usage'],
@@ -65,6 +71,18 @@ describe('the refusals before the database opens', () => {
   })
 })
 
+it('leaves a database without the migrations of this version as it is', { timeout: PGLITE_TIMEOUT }, async () => {
+  await (await openDatabase({ driver: 'pglite', dir })).close()
+  expect(run('space-limits', ['default', '--decks=5'])).toMatchObject({ status: 1, stderr: expect.stringContaining('attend des migrations') })
+})
+
+it('tells in one sentence a database that does not open', () => {
+  expect(run('space-limits', ['equipe', '--decks=5'])).toMatchObject({ status: 1, stderr: expect.stringMatching(/^La base ne s'ouvre pas : No PGlite database in .*\n$/) })
+  for (const [url, reason] of [['postgres//user:secret@db/app', 'NUXT_DATABASE_URL is not the address of a server.'], ['postgres://user:secret@127.0.0.1:1/app', 'connect ECONNREFUSED 127.0.0.1:1']])
+    expect(run('space-limits', ['equipe', '--decks=5'], { NUXT_DATABASE_URL: url! })).toEqual({ status: 1, stdout: '', stderr: `La base ne s'ouvre pas : ${reason}\n` })
+  expect(run('space-limits', ['equipe', '--decks=5'], { NUXT_DATABASE_URL: 'postgres://user:secret@localhost:1/app' })).toMatchObject({ status: 1, stderr: expect.stringContaining('ECONNREFUSED') })
+})
+
 describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
   beforeEach(async () => {
     await makePgliteDir(dir)
@@ -72,6 +90,20 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
   const ownFirstSpace = () => onDatabase(async (database) => {
     await database.instance.accounts.upsertOnLogin({ id: 1, login: 'ann' })
     await database.inSpace(1).members.setRole(1, 'owner')
+  })
+
+  it('refuse in one sentence', async () => {
+    expect(run('space-limits', ['absent', '--decks=5'])).toEqual({ status: 1, stdout: '', stderr: `Aucun espace ne porte le nom absent dans PGlite ${dir}.\n` })
+    await onDatabase(async ({ instance }) => {
+      for (const slug of ['equipe', 'design'])
+        await instance.spaces.create({ slug, name: 'Équipe' })
+    })
+    expect(run('space-rename', ['equipe', 'design'])).toEqual({ status: 1, stdout: '', stderr: 'Un autre espace porte ou a porté ce nom.\n' })
+    expect(run('space-limits', ['equipe', '--deks=5'])).toMatchObject({ status: 2, stderr: expect.stringMatching(/^Unknown option '--deks'.*\n$/) })
+  })
+
+  it('tell an error of the database without the query and its parameters', () => {
+    expect(run('account-remove', ['99999999999'])).toMatchObject({ status: 1, stderr: expect.not.stringMatching(/Failed query|params/) })
   })
 
   it('leave a first space without an owner alone on the instance', async () => {
@@ -115,6 +147,7 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
       return await Promise.all([1, id].map(async space => (await inSpace(space).rewrites.appliedMigrations()).size > 0))
     })
     expect(applied).toEqual([true, false])
+    expect(run('space-suspension', ['equipe', 'on', 'Motif'])).toMatchObject({ status: 1, stderr: 'L\'espace equipe est effacé.\n' })
     expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 1, stderr: expect.stringContaining('Un espace porte ou a porté le nom equipe.') })
   })
 

@@ -35,6 +35,12 @@ describe('describeDatabase', () => {
     expect(describeDatabase({ driver: 'pglite', dir: '.data/pglite' })).toBe('PGlite .data/pglite')
     expect(describeDatabase({ driver: 'sqlite', path: '.data/slides.db' })).toBe('SQLite .data/slides.db')
   })
+
+  it('gives nothing of a malformed address, which can hold a password', () => {
+    for (const url of ['postgres//user:secret@db/app', 'postgres:user:secret@db/app', 'postgres:/user:secret@db/app', 'postgres:///user:secret@db/app', 'postgres:/user:se#cret@db/app', 'postgres://user:12/secret@db/app', 'user:secret@db/app'])
+      expect(() => describeDatabase({ driver: 'postgres', url }), url).toThrow(/^NUXT_DATABASE_URL is not the address of a server\.$/)
+    expect(describeDatabase({ driver: 'postgres', url: 'postgres:///app?host=/run/postgresql' })).toBe('PostgreSQL /run/postgresql/app')
+  })
 })
 
 describe('instanceFromEnv', () => {

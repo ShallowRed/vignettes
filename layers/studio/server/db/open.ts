@@ -8,7 +8,7 @@ import { DEFAULT_SQLITE_PATH } from './config.ts'
 import { runDataMigrations } from './data-migrations.ts'
 import { ErasedSpaceError } from './ports.ts'
 import { connectPostgres, openPglite } from './postgres/index.ts'
-import { createSqliteInstanceStores, migrateSqlite, openSqlite, openSqliteFile, sqliteStoresInSpace } from './sqlite/index.ts'
+import { createSqliteInstanceStores, migrateSqlite, openSqlite, openSqliteFile, pendingSqliteMigrations, sqliteStoresInSpace } from './sqlite/index.ts'
 
 /**
  * Opens the database the configuration names and its stores, for the server
@@ -25,6 +25,8 @@ export interface Database {
   unforcedTables: () => Promise<string[]>
   /** Applies the pending schema migrations; on PostgreSQL, refuses a role that escapes the row security. */
   migrateSchema: () => Promise<void>
+  /** The tags of the schema migrations of this version that the database lacks. */
+  pendingMigrations: () => Promise<string[]>
   /** Runs the data migrations not applied yet in each space, once the schema is current. */
   migrateData: () => Promise<void>
   close: () => Promise<void>
@@ -50,6 +52,7 @@ function database(adapter: Adapter): Database {
     instance: adapter.instance,
     unforcedTables: adapter.unforcedTables,
     migrateSchema: adapter.migrateSchema,
+    pendingMigrations: adapter.pendingMigrations,
     migrateData: () => adapter.exclusive(async () => {
       for (const space of await adapter.instance.spaces.list()) {
         await runDataMigrations(inSpace(space.id).rewrites).catch((error: unknown) => {
@@ -71,6 +74,7 @@ function sqliteDatabase(db: SqliteDb): Database {
     async migrateSchema() {
       migrateSqlite(db)
     },
+    pendingMigrations: async () => pendingSqliteMigrations(db),
     exclusive: work => work(),
     async close() {
       db.$client.close()
@@ -84,6 +88,7 @@ function postgresDatabase(connection: PostgresConnection): Database {
     instance: connection.instance,
     unforcedTables: connection.unforcedTables,
     migrateSchema: () => connection.exclusive(connection.migrate),
+    pendingMigrations: connection.pendingMigrations,
     exclusive: connection.exclusive,
     close: connection.close,
   })

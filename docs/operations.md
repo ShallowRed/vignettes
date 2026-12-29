@@ -44,6 +44,18 @@ insert into space_members (space_id, user_id, role)
 commit;
 ```
 
+## Run a command on a server
+
+The commands `space-*` and `account-*` come with the server, in `.output/server/commands/`. Without arguments, each prints its usage. In the Docker image, `docker-entrypoint.sh` gives them the settings of the server:
+
+```sh
+docker exec <container> docker-entrypoint.sh node .output/server/commands/space-suspension.mjs <name> on "<reason>"
+```
+
+When the server is stopped or refuses to start, use a container of its own: `docker compose run --rm <service> node .output/server/commands/…`. With SQLite, always stop the server first, and add `-e NUXT_DATABASE_DRIVER=sqlite`.
+
+From a checkout, the same commands are `mise run space:suspension` and so on. Take the version that the server runs: a command refuses a database that lacks one of its migrations. The server log does not record commands.
+
 ## Spaces that people create
 
 With `NUXT_SPACE_SIGNUP=1`, anyone with an account can create a space.
