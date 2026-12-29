@@ -1,12 +1,3 @@
-/**
- * GitHub OAuth handler. Upserts the account and its membership (`joinAtLogin`);
- * the database owns the role from then on, the env map (`NUXT_OWNER_LOGINS` /
- * `NUXT_EDITOR_LOGINS`) only seeds the first login. The role in the session is
- * a display snapshot, not an authority (see `resolveActor`). Without a row
- * there is no safe internal id to seal, so a store failure falls through to
- * onError (fail closed).
- */
-
 import { resolveRole } from '#shared/access'
 import { openUserSession } from '../../utils/actor'
 import { opensSpaces, serverConfig } from '../../utils/config'
@@ -15,6 +6,12 @@ import { verifiedGitHubEmail } from '../../utils/github-email'
 import { securityLog } from '../../utils/security-log'
 import { joinAtLogin, useAccountStore } from '../../utils/users'
 
+/**
+ * GET /auth/github: the GitHub OAuth handler. `NUXT_OWNER_LOGINS` and
+ * `NUXT_EDITOR_LOGINS` give the role of the first login, and the database holds
+ * it from then on. A store failure refuses the login, since the session needs
+ * the id of the account.
+ */
 export default defineOAuthGitHubEventHandler({
   // The creation of a space needs a verified address. Without `emailRequired`,
   // which fails the login of an account whose address GitHub does not give.

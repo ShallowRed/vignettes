@@ -3,12 +3,12 @@ import { assertPrivileged } from '../../../utils/access'
 import { unfreezeDeck } from '../../../utils/deck-lifecycle'
 
 /**
- * Unfreeze a frozen or archived deck: it becomes live and editable again, and
- * keeps the name of its bundle. An owner or an editor, by a session or a write
- * token.
- * POST /api/presentations/:slug/unfreeze
+ * POST /api/presentations/:slug/unfreeze: make a frozen or archived deck live
+ * and editable again, for owners and editors. It keeps the name of its bundle
+ * for the next freeze.
  *
- * A refusal answers 409 with a code of `LIFECYCLE_REFUSALS` in `data.reason`.
+ * @throws {409} `not-frozen`: the deck is live
+ * @throws {409} `changed`: the deck changed during the request
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertPrivileged(event)

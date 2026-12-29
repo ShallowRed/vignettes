@@ -4,10 +4,9 @@ import { readMedia } from '../../utils/media-store'
 import { requestPathSegments } from '../../utils/request-path'
 
 /**
- * Media server: `/media/<hash>.<ext>` serves an uploaded image. Names are
- * content-hashed, so assets are immutable. An image is served with the
- * visibility of the decks that reference it (`decideMediaAccess`), and a shared
- * cache may keep it only when all of them are public.
+ * `/media/<hash>.<ext>`: an uploaded image, for whoever may open a deck that
+ * cites it (`decideMediaAccess`). A shared cache keeps it when all these decks
+ * are public.
  */
 
 export default defineEventHandler(async (event) => {

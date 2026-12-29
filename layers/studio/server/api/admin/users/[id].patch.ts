@@ -10,13 +10,12 @@ const PatchSchema = z.object({
 }).strict()
 
 /**
- * PATCH /api/admin/users/:id: change the role of a member of the space
- * (owner only), then end its sessions. With the space addresses, the sessions
- * act in its other spaces too, and go on. An owner cannot edit their own role:
- * demotion by accident would lock the space out of user management. A personal
- * space keeps its one owner, and its other members are viewers. The role
- * is read again on each request, so a failure to end the sessions leaves the
- * new role in force, and the route answers that error.
+ * PATCH /api/admin/users/:id: change the role of a member, for the owner, who
+ * cannot change their own. Without the space addresses, it also ends the
+ * sessions of the account. A failure to end them leaves the new role in force,
+ * since each request reads it again.
+ *
+ * @throws {400} `role-not-in-personal-space`: a personal space has one owner, and its other members are viewers
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertOwner(event)

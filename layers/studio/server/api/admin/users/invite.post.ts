@@ -9,11 +9,12 @@ import { assertMemberRole, inviteToSpace, limitInvitations } from '../../../util
 const folderMissing = () => createError({ statusCode: 404, statusMessage: 'Unknown folder' })
 
 /**
- * POST /api/admin/users/invite `{ provider, handle, role?, folder? }`: makes a
- * person a member of the space before their first login (owner only), a viewer
- * by default, and gives a viewer the right to read a top-level folder. Another
- * sharer of a deck invites through `POST /api/admin/decks/:slug/permissions`.
- * A member keeps its role and its grants, and the answer says `joined: false`.
+ * POST /api/admin/users/invite, body `{ provider, handle, role?, folder? }`:
+ * make a person a member of the space before their first login, for the owner. A
+ * viewer, the default role, may receive a folder to read. A member keeps its
+ * role and its grants, and the answer says `joined: false`.
+ *
+ * @throws {400} `role-not-in-personal-space`: a personal space has one owner, and its other members are viewers
  */
 export default defineEventHandler(async (event): Promise<InvitationResult> => {
   const actor = await assertOwner(event)

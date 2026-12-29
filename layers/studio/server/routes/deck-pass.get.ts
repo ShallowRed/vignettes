@@ -5,10 +5,10 @@ import { redeemDeckTicket } from '../utils/deck-pass'
 import { deckOfPagePath } from '../utils/sources'
 
 /**
- * `/deck-pass?ticket=…&to=<deck page>` on the deck origin: sets the view pass of
- * the deck the ticket names, then opens the page. A ticket that is spent,
- * expired or for another deck opens the page without a pass. The address
- * carries the ticket: no cache keeps the answer, and no Referer repeats it.
+ * GET /deck-pass?ticket=…&to=<deck page>, on the deck origin: exchange the
+ * ticket for the view pass of its deck, then open the page. An invalid ticket
+ * opens it without a pass. No cache keeps the answer, whose address carries the
+ * ticket.
  */
 export default defineEventHandler(async (event) => {
   if (requestSide(event) !== 'decks')

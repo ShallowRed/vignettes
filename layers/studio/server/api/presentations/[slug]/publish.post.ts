@@ -19,21 +19,14 @@ function publishedConflict() {
 }
 
 /**
- * Publish a deck: derive the markdown from its draft and persist it as a new
- * immutable version (the explicit act separating "saved" from "visible").
- * POST /api/presentations/:slug/publish   body: { digest?, expectedPublished? }
+ * POST /api/presentations/:slug/publish, body `{ digest?, expectedPublished?
+ * }`: publish the draft of a deck as a new version. The client sends the digest
+ * of the draft it read, and in `expectedPublished` that of the published text,
+ * null when nothing was published. `keptPrivate` says that the space does not
+ * allow the status the text asks for.
  *
- * A client that knows the text it asks to publish sends its `digest`
- * (`textDigest`): the publication is refused (409, `data.conflict`) when the
- * draft, the live room included, holds another text, and the answer repeats the
- * digest it compared. A client that read the published version sends its
- * digest as `expectedPublished`, or null when there was none: the publication is
- * refused (409, `data.conflict`) when the published version is another one, and
- * the answer repeats the value it compared. A draft that holds an error of
- * `checkDeck`, or that the server cannot read, is refused (400, `data.problems`).
- * That reading takes a while: a version published meanwhile is refused too
- * (409, `data.conflict`), whatever the client sent. The answer carries
- * `keptPrivate` when the text asks for a status that the space does not allow.
+ * @throws {400} `data.problems`: the draft holds an error of `checkDeck`, or is too heavy to read
+ * @throws {409} `data.conflict`: the draft or the published version is another one than the client read
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
