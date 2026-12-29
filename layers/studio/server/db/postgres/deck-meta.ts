@@ -14,6 +14,8 @@ import { commentMessages, commentThreads, deckAliases, deckDrafts, deckDraftSnap
  * project purge so the cascade stays defined once.
  */
 export async function purgeDeckRows(tx: PostgresDb, slug: string): Promise<void> {
+  // A row that names the deck, such as an image a draft just cited, waits for the end of the deletion.
+  await tx.select({ slug: decks.slug }).from(decks).where(eq(decks.slug, slug)).for('update')
   const threadIds = (await tx.select({ id: commentThreads.id }).from(commentThreads).where(eq(commentThreads.deckSlug, slug))).map(row => row.id)
   if (threadIds.length > 0)
     await tx.delete(commentMessages).where(inArray(commentMessages.threadId, threadIds))

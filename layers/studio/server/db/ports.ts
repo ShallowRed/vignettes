@@ -857,6 +857,25 @@ export interface PurgeStore {
   pendingImages: (before: Date) => Promise<number[]>
   /** Records that the images of an erased space are erased too. */
   imagesErased: (id: number) => Promise<void>
+  /** The ids of the spaces whose unused images may go: neither suspended nor closed, the first one excepted. */
+  openSpaces: () => Promise<number[]>
+  /** Gives back the room of the images uploaded before `uploadedBefore` that no deck cites, and counts those a deck cites again. */
+  releaseUnused: (id: number, uploadedBefore: Date) => Promise<void>
+  /**
+   * Marks the images released before `releasedBefore` that no version, snapshot
+   * or draft of the space holds, up to 1,000, for the caller to delete their
+   * files at once; null without any, or once the space is suspended or closed. An upload of one
+   * of them is refused for an hour, unless {@link imagesRemoved} ends the removal.
+   */
+  takeReleased: (id: number, releasedBefore: Date) => Promise<TakenImages | null>
+  /** Forgets the images marked at `takenAt`, whose files are gone. */
+  imagesRemoved: (id: number, takenAt: Date) => Promise<void>
+}
+
+/** The images of one removal, and its mark. */
+export interface TakenImages {
+  takenAt: Date
+  images: { name: string, bytes: number }[]
 }
 
 /** The stores of the tables that belong to the instance (`ownership.ts`). */

@@ -7,11 +7,12 @@ import { TABLE_OWNERS } from '../ownership.ts'
 import { ErasedSpaceError, SpacesChangedError } from '../ports.ts'
 import { ownedSpaces, removeAccount } from './account-store.ts'
 import { asAccount, enterSpace } from './index.ts'
+import { forgetRemoved, releaseUnused, takeReleased } from './media-release.ts'
 import { readOtherOpenOwner, waitsForSuspendedOwner } from './owners.ts'
 import { lockSpace, lockSpaces } from './quota.ts'
 import { retryOnce } from './retry.ts'
 import * as schema from './schema.ts'
-import { PERSONAL_ACCOUNT, SUSPENSION } from './space-store.ts'
+import { PERSONAL_ACCOUNT, readOpenSpaces, SUSPENSION } from './space-store.ts'
 
 const { decks, spaceMembers, spaces, users } = schema
 
@@ -168,5 +169,10 @@ export function createPurgeStore(db: PostgresDb): PurgeStore {
     async imagesErased(id) {
       await db.update(spaces).set({ purgedAt: new Date() }).where(and(eq(spaces.id, id), isNotNull(spaces.purgingAt)))
     },
+
+    openSpaces: () => readOpenSpaces(db),
+    releaseUnused: (id, uploadedBefore) => releaseUnused(db, id, uploadedBefore),
+    takeReleased: (id, releasedBefore) => takeReleased(db, id, releasedBefore),
+    imagesRemoved: (id, takenAt) => forgetRemoved(db, id, takenAt),
   }
 }

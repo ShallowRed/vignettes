@@ -19,6 +19,16 @@ export const SUSPENSION = sql<string | null>`coalesce(${spaces.suspensionReason}
 /** When a space joined to {@link PERSONAL_ACCOUNT} was closed: a personal space closes with its account too. */
 export const CLOSING = sql<Date | null>`coalesce(${spaces.closingAt}, ${users.closingAt})`.mapWith(spaces.closingAt)
 
+/** The ids of the spaces that are neither suspended, closed nor erased, the first one excepted; with an id, that space alone, when it is one of them. */
+export async function readOpenSpaces(db: PostgresDb, id?: number): Promise<number[]> {
+  const rows = await db.select({ id: spaces.id })
+    .from(spaces)
+    .leftJoin(users, PERSONAL_ACCOUNT)
+    .where(and(ne(spaces.id, FIRST_SPACE), isNull(spaces.purgingAt), isNull(SUSPENSION), isNull(CLOSING), id === undefined ? undefined : eq(spaces.id, id)))
+    .orderBy(asc(spaces.id))
+  return rows.map(space => space.id)
+}
+
 /**
  * Gives spaces and an account the whole `CLOSING_DAYS` again, where a person
  * closed them: their owner could not reopen them while they were suspended, or

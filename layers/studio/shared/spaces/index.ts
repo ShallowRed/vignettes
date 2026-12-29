@@ -26,7 +26,7 @@ export function closedLongBefore(now: Date): Date {
   return new Date(now.getTime() - CLOSING_DAYS * DAY_MS)
 }
 
-/** The instance may erase the images of a space whose rows it erased before this date. */
+/** The instance may erase the images of a space whose rows it erased before this date, and those of an open space released before it. */
 export function erasedLongBefore(now: Date): Date {
   return new Date(now.getTime() - MEDIA_KEPT_DAYS * DAY_MS)
 }

@@ -17,13 +17,13 @@ What starts the erasure of the spaces and accounts that people closed more than 
 
 ## Decision
 
-A [scheduled task of Nitro](https://v2.nitro.build/guide/tasks), `spaces:purge`, runs in the process of the server ([0004](0004-one-process-per-instance.md)), twice a day. It erases nothing until the operator sets `NUXT_SPACE_PURGE`, which is also the number of spaces and accounts that one run may erase. A run without a failure sends a signal to a monitor (`NUXT_PURGE_HEARTBEAT_URL`). We revise this decision if Nitro removes its tasks, which its documentation calls experimental, or if an instance runs several processes.
+A [scheduled task of Nitro](https://v2.nitro.build/guide/tasks), `spaces:purge`, runs in the process of the server ([0004](0004-one-process-per-instance.md)), twice a day. It erases nothing until the operator sets `NUXT_SPACE_PURGE`, which is also the number of spaces and accounts that one run may erase. The same run deletes the images that no deck of an open space cites, `MEDIA_KEPT_DAYS` after the last one was deleted, up to 1,000 for each space. A run without a failure sends a signal to a monitor (`NUXT_PURGE_HEARTBEAT_URL`). We revise this decision if Nitro removes its tasks, which its documentation calls experimental, or if an instance runs several processes.
 
 ## Consequences
 
 - Every host runs the erasure without a schedule of its own.
 - A server that is down at the hour of a run skips it: the next run takes over what is left.
-- During a deployment two containers can run the task together. The erasures lock the rows, and the second one finds nothing left to do.
+- During a deployment two containers can run the task together. The erasures lock the rows, and the second one finds nothing left to do. An image is marked before its file is deleted, and the mark keeps the other container and a new upload away for an hour.
 - An operator learns of a failure by the silence of the monitor, and reads its cause in the log.
 
 ## Confirmation
