@@ -3,8 +3,10 @@ import { closeAccount } from '../../utils/space-lifecycle'
 
 /**
  * POST /api/account/close: closes the signed-in account and its personal space.
- * The refusal names the spaces that hold the account: 409 `sole-owner` for the
- * ones it would leave without an open owner, 403 `space-suspended`.
+ * `data.spaces` of a refusal names the spaces that hold the account.
+ *
+ * @throws {403} `space-suspended`: the operator suspended a space that has no other open owner
+ * @throws {409} `sole-owner`: a team would have no open owner
  */
 export default defineEventHandler(async (event) => {
   assertOpensSpaces()

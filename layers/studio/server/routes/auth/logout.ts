@@ -5,10 +5,8 @@ import { securityLog } from '../../utils/security-log'
 import { useAccountStore } from '../../utils/users'
 
 /**
- * POST /auth/logout, body `redirect=<path>`: ends every session of the account,
- * on every device, clears the cookie, then leads to that page of the instance,
- * or to the home page. A sealed cookie stays readable after the browser drops it,
- * and the session version is what refuses a copy. Another method answers 405,
+ * POST /auth/logout, body `redirect=<path>`: end every session of the account,
+ * since a copy of a sealed cookie stays readable. Another method answers 405,
  * so that a link or an image on another site cannot sign the visitor out.
  */
 export default defineEventHandler(async (event) => {

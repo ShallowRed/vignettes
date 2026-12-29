@@ -1,5 +1,6 @@
 import type { InstanceStores, SpaceStores } from '../../layers/studio/server/db/ports'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SpacesChangedError } from '../../layers/studio/server/db/ports'
 import { closingEnd } from '../../layers/studio/shared/spaces'
 import { ADAPTERS, freshSqlite, useAdapter } from './helpers/adapters'
 import { anon, asUser, bearer, stubH3Globals } from './helpers/server-db'
@@ -302,6 +303,11 @@ describe('a closed account', () => {
     await ask(eve, '/api/account/reopen')
     await expect(closing(personal)).resolves.toEqual(after(10))
     await expect(spaces().opening(EVE)).resolves.toMatchObject({ hasPersonal: true, personalClosingUntil: closingEnd(after(10)).toISOString() })
+  })
+
+  it('asks to try again when its spaces keep changing while it closes', async () => {
+    vi.spyOn(accounts(), 'close').mockRejectedValueOnce(new SpacesChangedError())
+    await expect(ask(eve, '/api/account/close')).resolves.toEqual([503, undefined])
   })
 
   it('creates no space', async () => {

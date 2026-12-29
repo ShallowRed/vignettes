@@ -5,8 +5,10 @@ import { assertCommentWriteRateLimit, requireCommentDeckSlug, toCommentThreadDto
 import { useDbContent } from '../../../../utils/sources'
 
 /**
- * Create a comment thread anchored to a published version of a deck.
- * POST /api/presentations/:slug/comments
+ * POST /api/presentations/:slug/comments: open a comment thread on a published
+ * version of a deck.
+ *
+ * @throws {409} `limit-reached`: the deck is at its limit of threads
  */
 export default defineEventHandler(async (event): Promise<CommentThreadDto> => {
   const slug = requireCommentDeckSlug(event)

@@ -5,16 +5,10 @@ import { assertRecette } from '../../utils/recette'
 import { joinCurrentSpace, useAccountStore } from '../../utils/users'
 
 /**
- * POST /auth/recette, body `as=<persona>|anonymous|me&redirect=<path>`: open the
- * app as one of the kit's personas, without a session (`anonymous`), or as the
- * owner who opened the kit (`me`). Requires the pass (see `assertRecette`).
- * The persona account and its membership are upserted with its role, so the
- * database-first role resolution agrees with the session; a persona account
- * that exists keeps the role it holds. Another method answers 405.
- *
- * A request made with a personal token opens the sessions whose role the token
- * may act with (`tokenRole`): the revocation of a token leaves the sessions it
- * opened running until they expire.
+ * POST /auth/recette, body `as=<persona>|anonymous|me&redirect=<path>`: open
+ * the app as a persona of the kit, without a session, or as the owner who
+ * opened the kit. It takes the pass of the kit (`assertRecette`). The sessions
+ * a personal token opens outlive its revocation.
  */
 export default defineEventHandler(async (event) => {
   assertMethod(event, 'POST')

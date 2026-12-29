@@ -4,13 +4,17 @@ import { assertPrivileged } from '../../../utils/access'
 import { freezeDeck } from '../../../utils/deck-lifecycle'
 
 /**
- * Freeze a deck: `/p/<alias>` then serves its published bundle, and its editors
- * cannot edit it until it is unfrozen. `archive: true` archives it,
- * which also takes it out of the public catalog. An owner or an editor, by a
- * session or a write token.
- * POST /api/presentations/:slug/freeze   body: { bundle?, archive? }
+ * POST /api/presentations/:slug/freeze, body `{ bundle?, archive? }`: serve the
+ * published bundle of a deck at `/p/<alias>` and close its text to edits, for
+ * owners and editors. `archive` also takes it out of the public catalog.
  *
- * A refusal answers 409 with a code of `LIFECYCLE_REFUSALS` in `data.reason`.
+ * @throws {409} `no-alias`: `/p/` cannot lead to the bundle of a deck without an alias
+ * @throws {409} `no-bundle`: the bundle does not hold the page of this deck
+ * @throws {409} `unpublished`: the bundle is not in the static bucket of the instance
+ * @throws {409} `stale`: the bundle was built from another text than the published version
+ * @throws {409} `name-taken`: another deck answers to the name of the bundle
+ * @throws {409} `already`: the deck is in the requested state
+ * @throws {409} `changed`: the deck changed during the request
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertPrivileged(event)

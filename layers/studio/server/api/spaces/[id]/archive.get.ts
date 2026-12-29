@@ -11,6 +11,8 @@ const LATER = '/account?download=later'
  * GET /api/spaces/:id/archive: a zip file of the decks of a closed space, trash
  * included, for one of its owners. A link of a page opens it: past its limits,
  * the browser goes to the page of the account, which says to try again.
+ *
+ * @throws {403} `space-suspended`: the operator suspended the space
  */
 export default defineEventHandler(async (event) => {
   assertSpaceAddresses()

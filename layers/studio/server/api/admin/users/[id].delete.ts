@@ -1,21 +1,17 @@
 import { assertOwner } from '../../../utils/access'
 import { serverConfig } from '../../../utils/config'
 import { securityLog } from '../../../utils/security-log'
-import { answeringRefusals } from '../../../utils/space-lifecycle'
+import { keepingOwner } from '../../../utils/space-lifecycle'
 import { assertMember, useAccountStore, useMemberStore } from '../../../utils/users'
 
 /**
- * DELETE /api/admin/users/:id: remove a member and every grant it holds (owner
- * only). With the space addresses, the account leaves the space and keeps its
- * tokens and its other spaces (`scripts/account-remove.ts` deletes an account);
- * without them, the account is deleted. Permanent, but not destructive of
- * content: decks and versions never belong to a user. Guards: not yourself (no
- * lock-out), and never an owner (demote first, so removing the wrong account
- * stays a two-step act). A live session of the member has no role in the space
- * from its next request: the account that left keeps its identity, and the
- * session of a deleted one is anonymous, since `getActor` refuses a session
- * whose id names no row, and a new account gets another id: the next one on
- * SQLite, one drawn at random among a billion on PostgreSQL.
+ * DELETE /api/admin/users/:id: remove a member and their grants, for the owner.
+ * With the space addresses, the account leaves the space and keeps its tokens
+ * and its other spaces; without them, it is deleted. Decks and versions stay.
+ * An owner is demoted first, so that removing the wrong account takes two
+ * steps.
+ *
+ * @throws {409} `last-owner`: the member became the only open owner of the space meanwhile
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertOwner(event)
@@ -30,7 +26,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Demote an owner before removing the account' })
 
   if (serverConfig().spaceAddresses) {
-    await answeringRefusals(useMemberStore().leave(id))
+    await keepingOwner(useMemberStore().leave(id))
     securityLog(event, 'membership-removal', { account: id }, actor.login)
     return { removed: true }
   }

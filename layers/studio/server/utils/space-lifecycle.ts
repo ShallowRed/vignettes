@@ -1,5 +1,6 @@
 import type { AccountSpace } from '#shared/access'
 import type { H3Event } from 'h3'
+import type { NamedSpace } from '../db/ports'
 import { FIRST_SPACE_STAYS, LAST_OWNER, SOLE_OWNER, SPACE_SUSPENDED } from '#shared/spaces'
 import { FirstSpaceError, LastOwnerError, SoleOwnerError, SpacesChangedError, SuspendedSpaceError } from '../db/ports'
 import { assertSignedIn } from './access'
@@ -15,28 +16,20 @@ import { leaveSpace, useAccountStore } from './users'
  * in the space of the route, and gives each refusal its status and its reason.
  */
 
-/** The answer to a change that the stores refuse; undefined for any other error. */
-function refusalOf(error: unknown): { statusCode: number, statusMessage: string, data?: object } | undefined {
-  if (error instanceof LastOwnerError)
-    return { statusCode: 409, statusMessage: 'The space keeps an owner whose account is open', data: { reason: LAST_OWNER } }
-  if (error instanceof SoleOwnerError)
-    return { statusCode: 409, statusMessage: 'The account is the only owner of a space', data: { reason: SOLE_OWNER, spaces: error.spaces.map(({ id, slug, name }) => ({ id, slug, name })) } }
-  if (error instanceof SuspendedSpaceError)
-    return { statusCode: 403, statusMessage: 'This space is suspended', data: { reason: SPACE_SUSPENDED, spaces: error.spaces.map(({ id, slug, name }) => ({ id, slug, name })) } }
-  if (error instanceof FirstSpaceError)
-    return { statusCode: 403, statusMessage: 'The first space of the instance stays open', data: { reason: FIRST_SPACE_STAYS } }
-  if (error instanceof SpacesChangedError)
-    return { statusCode: 503, statusMessage: 'The spaces of the account are changing, try again' }
-}
+const named = (spaces: NamedSpace[]) => spaces.map(({ id, slug, name }) => ({ id, slug, name }))
 
-/** Awaits a change of the members, of a space or of an account, and answers the refusal of the stores. */
-export async function answeringRefusals<T>(change: Promise<T>): Promise<T> {
+/** The refusal of a change that suspended spaces hold back. */
+const suspended = (spaces: NamedSpace[]) => createError({ statusCode: 403, statusMessage: 'This space is suspended', data: { reason: SPACE_SUSPENDED, spaces: named(spaces) } })
+
+/** Awaits a change of the members of a space, and answers 409 when it would leave the space without an open owner. */
+export async function keepingOwner(change: Promise<void>): Promise<void> {
   try {
-    return await change
+    await change
   }
   catch (error) {
-    const refusal = refusalOf(error)
-    throw refusal ? createError(refusal) : error
+    throw error instanceof LastOwnerError
+      ? createError({ statusCode: 409, statusMessage: 'The space keeps an owner whose account is open', data: { reason: LAST_OWNER } })
+      : error
   }
 }
 
@@ -69,7 +62,7 @@ export async function closedSpaceOf(event: H3Event): Promise<{ space: AccountSpa
   if (space.role !== 'owner')
     throw createError({ statusCode: 403, statusMessage: 'Owner role required' })
   if (space.suspended)
-    throw createError({ statusCode: 403, statusMessage: 'This space is suspended', data: { reason: SPACE_SUSPENDED } })
+    throw suspended([space])
   if (space.closingUntil === null)
     throw createError({ statusCode: 409, statusMessage: 'This space is open' })
   return { space, account, login }
@@ -79,7 +72,14 @@ export async function closedSpaceOf(event: H3Event): Promise<{ space: AccountSpa
 export async function changeSpace(event: H3Event, change: 'close' | 'reopen'): Promise<void> {
   const { id: account, login } = await assertSignedIn(event)
   const { id } = await joinedSpace(event, account)
-  if (!await answeringRefusals(useInstanceStores().spaces[change](id, account)))
+  const changed = await useInstanceStores().spaces[change](id, account).catch((error: unknown) => {
+    if (error instanceof SuspendedSpaceError)
+      throw suspended(error.spaces)
+    if (error instanceof FirstSpaceError)
+      throw createError({ statusCode: 403, statusMessage: 'The first space of the instance stays open', data: { reason: FIRST_SPACE_STAYS } })
+    throw error
+  })
+  if (!changed)
     throw createError({ statusCode: 403, statusMessage: 'Owner role required' })
   securityLog(event, change === 'close' ? 'space-closing' : 'space-reopening', { target: id }, login)
 }
@@ -88,14 +88,22 @@ export async function changeSpace(event: H3Event, change: 'close' | 'reopen'): P
 export async function endMembership(event: H3Event): Promise<void> {
   const { id: account, login } = await assertSignedIn(event)
   const { id } = await joinedSpace(event, account)
-  await answeringRefusals(leaveSpace(id, account))
+  await keepingOwner(leaveSpace(id, account))
   securityLog(event, 'membership-end', { target: id }, login)
 }
 
 /** Closes the account of the request, and its personal space with it. */
 export async function closeAccount(event: H3Event): Promise<void> {
   const { id, login } = await assertSignedIn(event)
-  await answeringRefusals(useAccountStore().close(id))
+  await useAccountStore().close(id).catch((error: unknown) => {
+    if (error instanceof SuspendedSpaceError)
+      throw suspended(error.spaces)
+    if (error instanceof SoleOwnerError)
+      throw createError({ statusCode: 409, statusMessage: 'The account is the only owner of a space', data: { reason: SOLE_OWNER, spaces: named(error.spaces) } })
+    if (error instanceof SpacesChangedError)
+      throw createError({ statusCode: 503, statusMessage: 'The spaces of the account are changing, try again' })
+    throw error
+  })
   securityLog(event, 'account-closing', { account: id }, login)
 }
 

@@ -80,7 +80,6 @@
       "github": "{login} on GitHub",
       "google": "Google account",
       "actionsOf": "Actions on {space}",
-      "closed": "Deleted",
       "reopenBefore": "Deleted, can be restored before {date}",
       "later": "The download could not start. Try again in a few minutes."
     },

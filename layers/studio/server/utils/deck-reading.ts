@@ -72,14 +72,19 @@ export async function startDeckReading(): Promise<void> {
   await readings().open()
 }
 
-/** The answer of a route to a text that the thread did not read. */
-function readingError(event: H3Event, error: unknown) {
+/** The answer of a page to a text that the thread did not read. */
+function pageError(event: H3Event, error: unknown) {
   if (error instanceof DeckTooHeavyError)
     return createError({ statusCode: 422, statusMessage: 'The deck is too heavy to draw', data: { reason: TOO_HEAVY_DECK } })
   if (error instanceof BrokenDeckError) {
     console.warn(`[reading] a deck cannot be read: ${error.message}`)
     return createError({ statusCode: 422, statusMessage: 'The deck holds an error that stops its reading' })
   }
+  return queueError(event, error)
+}
+
+/** The answer to a reading that the thread did not take or did not end. */
+function queueError(event: H3Event, error: unknown) {
   if (error instanceof TooManyReadingsError)
     return createError({ statusCode: 429, statusMessage: error.message })
   if (!(error instanceof ReadingLateError))
@@ -113,7 +118,7 @@ export async function readPage(event: H3Event, raw: string, { slug, draft }: { s
     return (await readings().read('present', raw, { ...options, signal })).reading
   }
   catch (error) {
-    throw readingError(event, error)
+    throw pageError(event, error)
   }
   finally {
     end()
@@ -135,7 +140,7 @@ export async function checkForPublication(event: H3Event, raw: string, actor: Ac
       console.warn(`[reading] a publication refused: ${error.message}`)
       return { problems: [{ code: PROBLEM_CODES.malformed, line: 1, column: 0 }], published: () => {} }
     }
-    throw readingError(event, error)
+    throw queueError(event, error)
   }
   finally {
     end()

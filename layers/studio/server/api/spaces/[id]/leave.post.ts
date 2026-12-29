@@ -3,8 +3,9 @@ import { endMembership } from '../../../utils/space-lifecycle'
 
 /**
  * POST /api/spaces/:id/leave: the signed-in account leaves the space, whose
- * decks stay. 409 for its only open owner. A suspended or closed space is left
- * in the same way.
+ * decks stay. A suspended or closed space is left in the same way.
+ *
+ * @throws {409} `last-owner`: the account is the only open owner of the space
  */
 export default defineEventHandler(async (event) => {
   assertOpensSpaces()

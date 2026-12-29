@@ -124,8 +124,6 @@ export default defineNuxtConfig({
       // h3 spreads `seal` over the iron defaults, and its type asks for all of them.
       seal: { ttl: 2 * 60 * 60 * 1000 } as SessionConfig['seal'],
     },
-    // Shared TTL (ms) for the file/registry content sources.
-    sourceCacheTtlMs: process.env.NUXT_SOURCE_CACHE_TTL_MS || '',
     public: {
       // Theme of a deck that declares none; `NUXT_PUBLIC_DEFAULT_THEME` overrides it.
       defaultTheme: 'dsfr',

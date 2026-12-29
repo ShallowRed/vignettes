@@ -6,13 +6,12 @@ import { usePermissionStore } from '../../../../utils/sources'
 import { inviteToSpace, limitInvitations } from '../../../../utils/users'
 
 /**
- * POST /api/admin/decks/:slug/permissions: grant editor/viewer on a deck to an
- * account named by its provider handle (whoever may share the deck). A handle
- * that is not a member is invited as a viewer of the space, and the grant
- * applies as soon as the person logs in. The sharer types the handle they know:
- * the list of accounts stays with the owner. A sharer other than the owner
- * never writes their own grant, and gives no access past their own
- * (`mayGrantUntil`).
+ * POST /api/admin/decks/:slug/permissions: grant a deck to an account named by
+ * its handle, for whoever may share the deck. A handle that is not a member is
+ * invited as a viewer of the space. A sharer other than the owner cannot change
+ * their own grant.
+ *
+ * @throws {403} `data.until`: the grant would outlast the access of the sharer
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
