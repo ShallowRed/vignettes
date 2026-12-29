@@ -89,6 +89,7 @@ An HTML comment that starts its line, or that opens and closes on one line, give
 
 - `image-refused`, error: the instance refused a local image, with its message and its reason.
 - `instance-refused`, error: the instance refused the request of a deck, with its message and the version of the command line.
+- `deck-limit`, error: the space holds as many decks as it may, trash included, and takes no new one; the decks that exist still go.
 - `deck-body-too-large`, error: the instance refused the request of a deck as too large (413), with its message.
 - `uploaded-image-unknown`, warning: the file cites an image uploaded to an instance, `/media/<name>`, that no text of the deck on this instance cites: the image may come from another instance.
 - `folder-ignored`, warning: `--folder` on a deck that exists, whose folder the command leaves as it is.

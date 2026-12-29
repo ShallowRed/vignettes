@@ -121,6 +121,9 @@ export const MAX_DECK_LENGTH = 100_000
  */
 export const MAX_JSON_BODY_BYTES = 2 * 1024 * 1024
 
+/** The `data.reason` of the 400 that refuses to add a deck to a space at its limit; `data.limit` gives the number of decks. */
+export const DECK_LIMIT_REFUSAL = 'deck-limit'
+
 /** Why `prepareDeckWrite` refuses a write: a slug outside `isDeckSlug`, an empty text, or a text longer than `MAX_DECK_LENGTH`. */
 export type DeckWriteRefusal = 'slug' | 'empty' | 'too-long'
 

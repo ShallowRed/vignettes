@@ -141,6 +141,8 @@ export function pushProblemMessage(code: PushProblemCode, value: string, deck: D
       return `The instance refused the image ${value}. Command line ${deck.cli}.`
     case 'instance-refused':
       return `The instance refused ${deck.slug}: ${value}. Command line ${deck.cli}: update it before you report this refusal in an issue of https://github.com/ShallowRed/vignettes/issues.`
+    case 'deck-limit':
+      return `The instance did not write ${deck.slug}. ${value}.`
     case 'deck-body-too-large':
       return `The request that sends ${deck.slug} weighs more than the instance reads: ${value}.`
     case 'uploaded-image-unknown':

@@ -336,6 +336,12 @@ describe('imageUploadFailure', () => {
     expect(imageUploadFailure(refused('storage'), file, t, 'en').description).toBe('editor.imageUpload.storage {}')
   })
 
+  it('gives the limit of the space, in the units of the language', () => {
+    const past = (limit: number) => ({ data: { statusMessage: 'Server text', data: { reason: 'space-full', limit } } })
+    expect(imageUploadFailure(past(200 * 1024 ** 2), file, t, 'fr').description).toMatch(/^editor\.imageUpload\.spaceFull \{"limit":"200\sMo"\}$/)
+    expect(imageUploadFailure(past(1024 ** 3), file, t, 'en').description).toBe('editor.imageUpload.spaceFull {"limit":"1 GB"}')
+  })
+
   it('gives the status of an answer that holds no message, such as the page of a proxy over HTTP/2', () => {
     expect(imageUploadFailure({ statusCode: 413, statusMessage: '', data: '<h1>413</h1>' }, file, t, 'en').description).toBe('editor.imageUpload.unreadable {"status":413}')
   })

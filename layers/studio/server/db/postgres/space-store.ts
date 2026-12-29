@@ -2,12 +2,12 @@ import type { SpaceStore } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { and, asc, eq, isNotNull, ne } from 'drizzle-orm'
 import { isSpaceName } from '../../../shared/origins/space-address.ts'
-import { FIRST_SPACE } from '../../../shared/spaces/index.ts'
-import { FirstSpaceSuspensionError, InvalidSpaceNameError, SpaceNameTakenError } from '../ports.ts'
+import { FIRST_SPACE, TEAM_LIMITS } from '../../../shared/spaces/index.ts'
+import { FirstSpaceError, InvalidSpaceNameError, SpaceNameTakenError } from '../ports.ts'
 import { enterSpace } from './index.ts'
 import { decks, spaceNames, spaces } from './schema.ts'
 
-const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, publishes: spaces.publishes, suspension: spaces.suspensionReason }
+const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, publishes: spaces.publishes, suspension: spaces.suspensionReason, deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes }
 
 /** Records a name of a space, unless it has it already; throws when another space does. */
 async function keepName(tx: PostgresDb, spaceId: number, name: string): Promise<void> {
@@ -36,7 +36,7 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
       if (!isSpaceName(slug))
         throw new InvalidSpaceNameError(slug)
       return db.transaction(async (tx) => {
-        const [space] = await tx.insert(spaces).values({ slug, name }).onConflictDoNothing().returning(COLUMNS)
+        const [space] = await tx.insert(spaces).values({ slug, name, ...TEAM_LIMITS }).onConflictDoNothing().returning(COLUMNS)
         if (!space)
           throw new SpaceNameTakenError(slug)
         await keepName(tx, space.id, slug)
@@ -75,8 +75,14 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
 
     async setSuspension(id, reason) {
       if (id === FIRST_SPACE)
-        throw new FirstSpaceSuspensionError()
+        throw new FirstSpaceError('suspended')
       await db.update(spaces).set({ suspensionReason: reason }).where(eq(spaces.id, id))
+    },
+
+    async setLimits(id, limits) {
+      if (id === FIRST_SPACE)
+        throw new FirstSpaceError('limited')
+      await db.update(spaces).set(limits).where(eq(spaces.id, id))
     },
   }
 }

@@ -1,4 +1,5 @@
 import { DeckSlugSchema } from '#shared/presentations'
+import { DECK_LIMIT_REFUSAL } from '@vignettes/core/deck'
 import { z } from 'zod'
 import { PublishedVersionChangedError } from '../../db/ports'
 import { assertContentScript } from '../../utils/access'
@@ -69,8 +70,8 @@ export default defineEventHandler(async (event) => {
     const { statusCode } = error as { statusCode?: number }
     if (statusCode === 503)
       throw createError({ statusCode, statusMessage: stubs.length > 1 ? 'The server did not read every deck in time: send them in several pushes' : 'The server has other decks to read first: push again in a moment' })
-    // A refusal of `LIFECYCLE_REFUSALS` keeps its 409 and its `data.reason`.
-    if (statusCode === 409 || statusCode === 429)
+    // A refusal of `LIFECYCLE_REFUSALS` keeps its 409 and its `data.reason`, as the limit of the space keeps its own.
+    if (statusCode === 409 || statusCode === 429 || (error as { data?: { reason?: string } }).data?.reason === DECK_LIMIT_REFUSAL)
       throw error
     throw createError({ statusCode: 400, statusMessage: (error as Error).message })
   }

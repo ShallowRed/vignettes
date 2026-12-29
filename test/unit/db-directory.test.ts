@@ -27,6 +27,21 @@ describe.each(ADAPTERS)('db directory ($name)', (adapter) => {
     expect(await decks().list()).toEqual([])
   })
 
+  it('lists each deck with its own historical aliases', async () => {
+    await seedDeck(db.rows, 'budget', { alias: 'budget-2026' })
+    await seedDeck(db.rows, 'recrutement', { alias: 'pipeline' })
+    await seedDeck(db.rows, 'seminaire', { alias: 'seminaire' })
+    await db.rows.insert('deckAliases', [
+      { alias: 'codimd/budget', deckSlug: 'budget' },
+      { alias: 'codimd/recrutement', deckSlug: 'recrutement' },
+    ])
+    expect((await decks().list()).map(({ slug, aliases }) => [slug, aliases])).toEqual([
+      ['budget', ['codimd/budget']],
+      ['recrutement', ['codimd/recrutement']],
+      ['seminaire', undefined],
+    ])
+  })
+
   it('lists projects ordered, resolving one by slug', async () => {
     await db.rows.insert('projects', [
       { slug: 'zeta', title: 'Zeta', order: 2, createdAt: NOW, updatedAt: NOW },

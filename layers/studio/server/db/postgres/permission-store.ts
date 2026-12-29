@@ -4,6 +4,7 @@ import type { PostgresDb } from './index.ts'
 import { and, eq, gt, isNull, or } from 'drizzle-orm'
 import { isInvitedPlaceholder } from '../identities.ts'
 import { readGrant } from '../stored-values.ts'
+import { reserveDecks } from './quota.ts'
 import { deckPermissions, decks, users } from './schema.ts'
 
 /** An expired grant must not resolve; it stays listed so the owner can extend or drop it. */
@@ -42,6 +43,7 @@ export function createPermissionStore(db: PostgresDb): DeckGrantStore {
     async set(slug: string, userId: number, role: DeckGrant, grantedBy: string, expiresAt: Date | null = null): Promise<void> {
       const now = new Date()
       await db.transaction(async (tx) => {
+        await reserveDecks(tx, [slug])
         // FK anchor for decks not yet in the database (file-only decks are grantable too).
         await tx.insert(decks)
           .values({ slug, title: slug, createdAt: now, updatedAt: now })

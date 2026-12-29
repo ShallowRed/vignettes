@@ -53,6 +53,9 @@ export default defineEventHandler(async (event) => {
     await storeMedia(name, file.data, type)
   }
   catch (cause) {
+    // The space lacks room for the image.
+    if ((cause as { statusCode?: number }).statusCode === 413)
+      throw cause
     throw createError({
       statusCode: 503,
       statusMessage: 'The image storage did not accept the file',

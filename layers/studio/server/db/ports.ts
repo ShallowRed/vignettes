@@ -294,6 +294,11 @@ export interface SnapshotStore {
  * may open it.
  */
 export interface MediaIndex {
+  /**
+   * Counts an image among those of the space, once, before its bytes go to the
+   * storage; throws {@link SpaceLimitError} when the space lacks room for it.
+   */
+  reserve: (mediaName: string, bytes: number) => Promise<void>
   /** Records the upload of these images to this deck, which then governs them. */
   record: (deckSlug: string, names: string[]) => Promise<void>
   recordFromMarkdown: (deckSlug: string, raw: string) => Promise<void>
@@ -600,7 +605,7 @@ export interface CommentStore {
 }
 
 /** A space of the instance. */
-export interface Space {
+export interface Space extends SpaceLimits {
   id: number
   /** The current name of the space in its addresses. */
   slug: string
@@ -628,11 +633,32 @@ export class InvalidSpaceNameError extends Error {
   }
 }
 
-/** The first space, which holds what the instance has once, stays open. */
-export class FirstSpaceSuspensionError extends Error {
-  constructor() {
-    super('The first space of the instance cannot be suspended')
-    this.name = 'FirstSpaceSuspensionError'
+/** The first space, which holds what the instance has once, stays open and has no limit. */
+export class FirstSpaceError extends Error {
+  constructor(refused: 'suspended' | 'limited') {
+    super(`The first space of the instance cannot be ${refused}`)
+    this.name = 'FirstSpaceError'
+  }
+}
+
+/** What a space holds at most; null where it has no limit. */
+export interface SpaceLimits {
+  /** Its decks, trash included. */
+  deckLimit: number | null
+  /** The weight of its images. */
+  mediaLimitBytes: number | null
+}
+
+/** An addition would take the decks or the images of the space past their limit, a number of decks or of bytes. */
+export class SpaceLimitError extends Error {
+  readonly kind: 'decks' | 'media'
+  readonly limit: number
+
+  constructor(kind: 'decks' | 'media', limit: number) {
+    super(`The space reaches its limit of ${kind === 'decks' ? `${limit} decks` : `${limit} bytes of images`}`)
+    this.name = 'SpaceLimitError'
+    this.kind = kind
+    this.limit = limit
   }
 }
 
@@ -649,7 +675,7 @@ export interface SpaceStore {
   bySlug: (slug: string) => Promise<Space | null>
   /** Whether the space of this id publishes; false without one. */
   publishes: (id: number) => Promise<boolean>
-  /** Adds a space without a member, which does not publish. A SQLite database refuses it: it holds a single space. */
+  /** Adds a space without a member, which does not publish and has the limits of a team (`TEAM_LIMITS`). A SQLite database refuses it: it holds a single space. */
   create: (space: Pick<Space, 'slug' | 'name'>) => Promise<Space>
   /** Gives a space a current name, one it has had included, and a title when there is one; the earlier names stay its own. */
   rename: (id: number, slug: string, title?: string) => Promise<void>
@@ -662,8 +688,10 @@ export interface SpaceStore {
   setPublishes: (id: number, publishes: boolean) => Promise<boolean>
   /** Why the space of this id is suspended; null for an open one. */
   suspension: (id: number) => Promise<string | null>
-  /** Suspends a space for a reason, or opens it again with null; throws {@link FirstSpaceSuspensionError} for the first one. */
+  /** Suspends a space for a reason, or opens it again with null; throws {@link FirstSpaceError} for the first one. */
   setSuspension: (id: number, reason: string | null) => Promise<void>
+  /** Changes the limits given; a space past a lower one keeps what it holds. Throws {@link FirstSpaceError} for the first one. */
+  setLimits: (id: number, limits: Partial<SpaceLimits>) => Promise<void>
 }
 
 /** The stores of the tables that belong to the instance (`ownership.ts`). */

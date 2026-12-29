@@ -8,7 +8,7 @@
  * NUXT_STUDIO_URL and NUXT_PUBLIC_DECKS_URL, which give the name of the studio
  * under the deck domain, a name that no space takes. Every deck of the space is
  * private, unless `--publishes` lets it publish, as scripts/space-publishes.ts
- * does later.
+ * does later. Its limits are those of a team, which scripts/space-limits.ts changes.
  *
  *   node scripts/space-create.ts <name> --title="Équipe design" --owner=github:octocat [--publishes]
  *   node scripts/space-create.ts <name> --title="Équipe design" --owner=google:ann@example.org

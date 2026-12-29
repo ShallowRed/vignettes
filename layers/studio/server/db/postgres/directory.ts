@@ -1,7 +1,7 @@
 import type { ProjectDirectory } from '#shared/projects'
 import type { DeckDirectory, DeckDirectoryEntry } from '@vignettes/core/deck'
 import type { PostgresDb } from './index.ts'
-import { and, asc, eq, isNotNull, isNull, or } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { folderFromRow } from '../../../shared/projects/folders.ts'
 import { deckAliases, decks, projects } from './schema.ts'
 
@@ -13,16 +13,18 @@ type DeckRow = typeof decks.$inferSelect
  * `deck_aliases`.
  */
 export function createDbDirectory(db: PostgresDb): { decks: DeckDirectory, projects: ProjectDirectory } {
-  async function toEntry(row: DeckRow): Promise<DeckDirectoryEntry> {
-    const historical = (await db.select({ alias: deckAliases.alias }).from(deckAliases).where(eq(deckAliases.deckSlug, row.slug))).map(r => r.alias)
-    return {
+  /** The entries of these decks, whose historical aliases one query reads. */
+  async function toEntries(rows: DeckRow[]): Promise<DeckDirectoryEntry[]> {
+    const historical = rows.length ? await db.select({ alias: deckAliases.alias, slug: deckAliases.deckSlug }).from(deckAliases).where(inArray(deckAliases.deckSlug, rows.map(row => row.slug))) : []
+    const aliases = Map.groupBy(historical, row => row.slug)
+    return rows.map(row => ({
       alias: row.alias!,
       slug: row.slug,
       title: row.title,
       lifecycle: row.lifecycle as DeckDirectoryEntry['lifecycle'],
       frozenBundle: row.frozenBundle ?? undefined,
-      aliases: historical.length ? historical : undefined,
-    }
+      aliases: aliases.get(row.slug)?.map(({ alias }) => alias),
+    }))
   }
 
   async function liveDeck(slug: string): Promise<DeckRow | undefined> {
@@ -37,18 +39,17 @@ export function createDbDirectory(db: PostgresDb): { decks: DeckDirectory, proje
         const matches = await db.select().from(decks).where(and(or(eq(decks.alias, alias), eq(decks.slug, alias)), isNull(decks.deletedAt)))
         const direct = matches.find(row => row.alias === alias) ?? matches.find(row => row.slug === alias)
         if (direct?.alias)
-          return toEntry(direct)
+          return (await toEntries([direct]))[0]!
 
         const [historical] = await db.select().from(deckAliases).where(eq(deckAliases.alias, alias))
         if (!historical)
           return null
         const deck = await liveDeck(historical.deckSlug)
-        return deck?.alias ? toEntry(deck) : null
+        return deck?.alias ? (await toEntries([deck]))[0]! : null
       },
 
       async list() {
-        const rows = await db.select().from(decks).where(and(isNotNull(decks.alias), isNull(decks.deletedAt))).orderBy(asc(decks.slug))
-        return Promise.all(rows.map(toEntry))
+        return toEntries(await db.select().from(decks).where(and(isNotNull(decks.alias), isNull(decks.deletedAt))).orderBy(asc(decks.slug)))
       },
     },
 

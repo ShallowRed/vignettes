@@ -156,6 +156,11 @@ mise run space:create equipe --title=Équipe --owner=github:<login> --publishes
 node .output/server/index.mjs
 ```
 
+### Limits of a space
+A space holds a number of decks at most, trash included, and a weight of images at most: `deck_limit` and `media_limit_bytes` of its row in `spaces`, where null means no limit. A space that `space:create` adds has the limits of a team (`TEAM_LIMITS` of `shared/spaces/index.ts`), `mise run space:limits <name>` changes them, and the first space of an instance has none. A space at a limit refuses what it would add; the decks and the images it holds stay open to reading, writing and deletion, and deleting a deck permanently makes room for another.
+
+`server/db/postgres/quota.ts` counts both. `reserveDecks` runs before each insertion into `decks`, in the same transaction, and locks the row of the space so that two additions run one after the other; no transaction asks for that lock while it holds a row of `decks`, which would deadlock with an addition. `reserveMedia` counts each image of the space once in `space_media`, before `storeMedia` writes its bytes. An image removed from its decks keeps its room, since nothing deletes the stored file. An image without a row there counts from its next upload. `withinSpaceLimits` of `server/utils/space-limits.ts` turns the refusal into the answer of the route: 400 with `deck-limit` in `data.reason` for a deck, 413 with `space-full` for an image, and the limit in `data.limit`.
+
 ### Deck history
 A deck keeps every publication as an immutable `deck_versions` row, and its draft as `deck_draft_snapshots` rows taken while people edit (at most one every five minutes, plus one when the last editor leaves), on each solo save, before a restore, and on demand with a label. `snapshotsToDrop` in `server/db/snapshot-retention.ts` prunes them: the last day whole, then one per hour for a month, then one per day, labelled ones kept, with a cap on each group. Restoring copies a version or a snapshot into the draft through the open collab room when there is one, and keeps the replaced draft as a snapshot, so the history only grows. The logins of the editors between two snapshots are gathered in process memory by the collab hooks: a restart forgets the interval, and the deployment runs one instance. Times are stored to the second; `compareHistoryEntries` orders equal seconds.
 

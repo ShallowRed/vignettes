@@ -156,6 +156,16 @@ arg "<state>" help="on or off" {
 """
 run = "node scripts/space-publishes.ts \"$usage_name\" \"$usage_state\""
 
+[tasks."space:limits"]
+description = "Set the most decks a space holds, trash included, and the most megabytes of images, or lift a limit (none)"
+depends = [ "install" ]
+usage = """
+arg "<name>" help="A name of the space, current or earlier"
+flag "--decks <decks>" help="A number of decks, or none"
+flag "--images <megabytes>" help="A number of megabytes, or none"
+"""
+run = "node scripts/space-limits.ts \"$usage_name\" ${usage_decks:+--decks=\"$usage_decks\"} ${usage_images:+--images=\"$usage_images\"}"
+
 [tasks."space:suspension"]
 description = "Suspend a space, which then answers nobody and gives its owner the reason (on), or open it again (off)"
 depends = [ "install" ]

@@ -4,6 +4,7 @@ import { asc, eq } from 'drizzle-orm'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
+import { reserveDecks } from './quota.ts'
 import { deckAliases, decks, deckVersions, projects } from './schema.ts'
 
 /** PostgreSQL adapter for the rows the content scripts exchange. */
@@ -47,6 +48,7 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
 
     async apply(writes, { by, at }) {
       await db.transaction(async (tx) => {
+        await reserveDecks(tx, writes.flatMap(write => write.kind === 'deck' ? [write.slug] : []))
         for (const write of writes) {
           if (write.kind === 'project') {
             const { slug, ...fields } = write.project

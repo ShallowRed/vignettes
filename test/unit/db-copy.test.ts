@@ -28,6 +28,8 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     await fromInstance.accounts.remove(202)
     await fromInstance.spaces.rename(1, 'atelier-lilas')
     await fromInstance.spaces.setPublishes(1, false)
+    source.update(sqliteSchema.spaces).set({ deckLimit: 5, mediaLimitBytes: 3 * 1024 ** 3 }).run()
+    await from.mediaIndex.reserve('a.png', 60)
     await from.projects.create({ title: 'Atelier' })
     await from.content.writer.save({ slug: 'deck', raw: '---\ntitle: Deck\nproject: atelier\n---\n\n# One', actor: 'alice', accessFromText: true })
     await from.drafts.create('deck', markdownToYDocUpdate('# Draft'))
@@ -41,7 +43,7 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     await rows.insert('dataMigrations', { name: 'index-existing-deck-media', appliedAt: NOW })
     const copied = await copySqliteToPostgres(source, target.db)
 
-    expect(copied).toMatchObject({ users: 1, projects: 1, decks: 1, deck_versions: 1, deck_draft_snapshots: 1, deck_drafts: 1, deck_permissions: 1, personal_tokens: 1, data_migrations: 0 })
+    expect(copied).toMatchObject({ users: 1, projects: 1, decks: 1, deck_versions: 1, deck_draft_snapshots: 1, deck_drafts: 1, deck_permissions: 1, personal_tokens: 1, space_media: 1, data_migrations: 0 })
     // A table of either schema left out of the copy fails here.
     expect(Object.keys(copied).sort()).toEqual(schemaTableNames(pgSchema))
     expect(Object.keys(copied).sort()).toEqual(schemaTableNames(sqliteSchema))

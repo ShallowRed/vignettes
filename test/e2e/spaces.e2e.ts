@@ -395,6 +395,40 @@ test('an account without a space reads the handle to give to the owner of a spac
   await expect(page.getByLabel('Google account address')).toHaveValue(google)
 })
 
+test('a space at its limits says so in the creation window and in the editor, which keeps saving', async ({ page }) => {
+  opened.push(SPACES.limited)
+  const space = `${SPACES.studio}/${SPACES.limited}`
+  const slug = 'seconde'
+  await signInAsOwner(page, SPACES.studio)
+  for (const name of ['premiere', slug]) {
+    const created = await page.request.post(`${space}/api/presentations`, { headers: { origin: SPACES.studio }, data: { slug: name, raw: `---\ntitle: ${name}\n---\n\n# ${name}\n\n---\n\n## Image\n` } })
+    // A retry finds the decks of the earlier attempt.
+    expect([201, 409]).toContain(created.status())
+  }
+
+  await gotoHydrated(page, `${space}/`)
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.getByRole('button', { name: 'New presentation' }).first().click()
+  const modal = page.getByRole('dialog', { name: 'New presentation' })
+  await modal.getByRole('textbox', { name: /title/i }).fill('Troisième')
+  await modal.getByRole('button', { name: 'Create and edit' }).click()
+  // On a small window the fields leave no room for the refusal, which scrolls into view.
+  await expect(modal.getByRole('alert')).toContainText('This space has reached its limit of 2 presentations, trash included.')
+  await expect(modal.getByRole('alert')).toBeInViewport({ ratio: 1 })
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto(`${space}/edit/${slug}`)
+  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+  await page.locator('.cm-line', { hasText: '## Image' }).click()
+  const image = fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url))
+  await (await dragFile(page, page.getByRole('group', { name: 'Slide' }), image)).drop()
+  await expect(page.getByText('With this image, the space would exceed its limit of 0 MB of images.').first()).toBeVisible()
+  const mark = randomBytes(3).toString('hex')
+  await page.keyboard.press('End')
+  await page.keyboard.type(` ${mark}`)
+  await expect.poll(async () => (await (await page.request.get(`${space}/api/presentations/${slug}?draft`)).json()).content).toContain(mark)
+})
+
 test('a suspended space is unknown to a visitor, and gives its owner the reason and the way to an open space', async ({ page }) => {
   homeOpened = true
   opened.push(SPACES.suspended, 'personne')

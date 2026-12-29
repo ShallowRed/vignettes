@@ -193,7 +193,7 @@ describe('freezing a deck', () => {
 
   it('answers changed when a publication lands between the read and the write', async () => {
     const original = useDbContent().publishedVersion
-    vi.spyOn(useDbContent(), 'publishedVersion').mockImplementationOnce(async (slug) => {
+    vi.spyOn(useStores().content, 'publishedVersion').mockImplementationOnce(async (slug) => {
       const id = await original(slug)
       await publish('talk', `${TEXT}\nMore.\n`)
       return id

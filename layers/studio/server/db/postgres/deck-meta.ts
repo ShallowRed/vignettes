@@ -3,6 +3,7 @@ import type { DeckMetaPatch, DeckMetaRecord, DeckMetaStore } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { readStatus } from '../stored-values.ts'
+import { reserveDecks } from './quota.ts'
 import { commentMessages, commentThreads, deckAliases, deckDrafts, deckDraftSnapshots, deckMedia, deckPermissions, decks, deckVersions } from './schema.ts'
 
 /**
@@ -70,11 +71,14 @@ export function createDeckMeta(db: PostgresDb): DeckMetaStore {
     async update(slug: string, patch: DeckMetaPatch) {
       const now = new Date()
       const set = { ...patch, managed: true, updatedAt: now }
-      const [row] = await db.insert(decks)
-        .values({ slug, title: patch.title ?? slug, createdAt: now, ...set })
-        .onConflictDoUpdate({ target: [decks.spaceId, decks.slug], set })
-        .returning()
-      return toMeta(row!)
+      return db.transaction(async (tx) => {
+        await reserveDecks(tx, [slug])
+        const [row] = await tx.insert(decks)
+          .values({ slug, title: patch.title ?? slug, createdAt: now, ...set })
+          .onConflictDoUpdate({ target: [decks.spaceId, decks.slug], set })
+          .returning()
+        return toMeta(row!)
+      })
     },
 
     async replacePasswordHash(slug, from, to) {

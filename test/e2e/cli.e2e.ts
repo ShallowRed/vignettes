@@ -651,7 +651,7 @@ test.describe('vignettes --space', () => {
       c.write(`${slug}.md`, `---\ntitle: Space\n---\n\n# Space\n\n![photo](./photo.png)\n`)
       const unnamed = await c.push([`${slug}.md`])
       expect(unnamed.status).toBe(2)
-      expect(unnamed.document.error).toMatchObject({ code: 'missing-space', message: expect.stringContaining(`(${SPACES.first}, ${SPACES.second})`) })
+      expect(unnamed.document.error).toMatchObject({ code: 'missing-space', message: expect.stringContaining(`(${SPACES.first}, ${SPACES.second}, ${SPACES.limited})`) })
       expect(writesOf(c.relay)).toEqual([])
 
       const inSecond = ['--space', SPACES.second]

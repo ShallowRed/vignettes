@@ -15,13 +15,18 @@ import { hashAccessPassword } from '../../layers/studio/server/utils/password'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { securityLog } from '../../layers/studio/server/utils/security-log'
 import { useDbContent, useMediaIndex } from '../../layers/studio/server/utils/sources'
-import { withSpace } from '../../layers/studio/server/utils/space'
+import { currentSpace, withSpace } from '../../layers/studio/server/utils/space'
 import { anon, bearer, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 // What the server keeps out of the database, on a deck of the same slug in the
 // first space, where each test runs, and in a second one.
 stubH3Globals()
 setupServerDb()
+// The SQLite database holds the first space alone, so the images of the second one are not counted.
+vi.mock('../../layers/studio/server/utils/sources', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../layers/studio/server/utils/sources')>()
+  return { ...original, useMediaIndex: () => currentSpace() === 1 ? original.useMediaIndex() : { reserve: async () => {} } }
+})
 process.env.NUXT_SESSION_PASSWORD = 'second-space-password-with-32-characters'
 
 const { default: serveImage } = await import('../../layers/studio/server/routes/images/[...path]')

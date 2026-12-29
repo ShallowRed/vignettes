@@ -2,6 +2,7 @@ import type { MediaIndex } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { eq } from 'drizzle-orm'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
+import { reserveMedia } from './quota.ts'
 import { deckMedia } from './schema.ts'
 
 /**
@@ -25,6 +26,10 @@ export async function recordDeckMedia(db: PostgresDb, deckSlug: string, names: s
 
 export function createMediaIndex(db: PostgresDb): MediaIndex {
   return {
+    async reserve(mediaName, bytes) {
+      await db.transaction(tx => reserveMedia(tx, mediaName, bytes))
+    },
+
     async record(deckSlug, names) {
       await recordDeckMedia(db, deckSlug, names, { origin: true })
     },

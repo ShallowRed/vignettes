@@ -14,8 +14,8 @@ import { useDeckArchiveImport } from '../composables/useDeckArchiveImport'
 import { useDerivedSlug } from '../composables/useDerivedSlug'
 import { useFormModal } from '../composables/useFormModal'
 import { templatesQuery } from '../queries'
+import { creationRefusalMessage } from '../utils/deck-lifecycle-actions'
 import { imageUploadFailure } from '../utils/image-upload-failure'
-import { requestErrorMessage } from '../utils/request-error'
 
 // Create-deck modal: the deck is born in the database (draft status) and opens
 // in the editor. It starts from a template, with the title and theme typed here,
@@ -205,7 +205,7 @@ const { mutate: runCreate, isLoading: pending } = useMutation({
     const issues = e?.data?.data?.issues as DeckFileIssue[] | undefined
     showRefusal(issues?.length
       ? issuesMessage(issues)
-      : requestErrorMessage(e, t('catalog.form.createFailed')), sent.title)
+      : creationRefusalMessage(e, t('catalog.form.createFailed'), t), sent.title)
   },
 })
 

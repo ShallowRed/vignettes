@@ -1,6 +1,7 @@
 import type { DraftStore } from '@vignettes/core/deck'
 import type { PostgresDb } from './index.ts'
 import { eq } from 'drizzle-orm'
+import { reserveDecks } from './quota.ts'
 import { deckDrafts, decks } from './schema.ts'
 
 /**
@@ -25,6 +26,7 @@ export function createDraftStore(db: PostgresDb): DraftStore {
     async create(slug, ydoc) {
       const now = new Date()
       return db.transaction(async (tx) => {
+        await reserveDecks(tx, [slug])
         await tx.insert(decks)
           .values({ slug, title: slug, createdAt: now, updatedAt: now })
           .onConflictDoNothing({ target: [decks.spaceId, decks.slug] })

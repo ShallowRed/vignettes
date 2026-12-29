@@ -1,6 +1,6 @@
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
-import { boolean, customType, doublePrecision, foreignKey, index, integer, json, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { bigint, boolean, customType, doublePrecision, foreignKey, index, integer, json, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 /**
  * The PostgreSQL tables, with the names, columns and TypeScript keys of the
@@ -21,6 +21,8 @@ export const spaces = pgTable('spaces', {
   name: text('name').notNull(),
   publishes: boolean('publishes').notNull().default(false),
   suspensionReason: text('suspension_reason'),
+  deckLimit: integer('deck_limit'),
+  mediaLimitBytes: bigint('media_limit_bytes', { mode: 'number' }),
 })
 
 export const spaceNames = pgTable('space_names', {
@@ -182,6 +184,15 @@ export const deckMedia = pgTable('deck_media', {
 }, table => [
   primaryKey({ columns: [table.spaceId, table.mediaName, table.deckSlug] }),
   deckKey(table),
+])
+
+export const spaceMedia = pgTable('space_media', {
+  spaceId: spaceId(),
+  mediaName: text('media_name').notNull(),
+  bytes: integer('bytes').notNull(),
+  createdAt: date('created_at').notNull(),
+}, table => [
+  primaryKey({ columns: [table.spaceId, table.mediaName] }),
 ])
 
 export const dataMigrations = pgTable('data_migrations', {

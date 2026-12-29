@@ -302,6 +302,14 @@ describe('the answers of an instance to push (packages/cli/src/commands/push.ts)
     expect([...text.stdout + text.stderr].filter(character => character < ' ' && character !== '\n')).toEqual([])
   })
 
+  it('refuses a deck the space has no room for with the message of the server, and sends the next decks', async () => {
+    const run = await pushBoth(call => call.route === 'create' && call.slug === 'first' ? Response.json({ statusCode: 400, statusMessage: 'The space reaches its limit of 3 decks', data: { reason: 'deck-limit', limit: 3 } }, { status: 400 }) : undefined)
+    const [first, second] = run.document.results
+    expect(first).toMatchObject({ action: 'refused', problems: [{ severity: 'error', code: 'deck-limit', message: 'The instance did not write first. The space reaches its limit of 3 decks.' }] })
+    expect(second.action).toBe('created')
+    expect(run.code).toBe(EXIT_CODES.deckError)
+  })
+
   it('names each image it sends, in the result and in the text output, and an image the instance refuses with its reason', async () => {
     const name = (await readLocalDeck(join(folder, 'first.md'))).images[0]!.name
     const run = await pushBoth(() => undefined)
