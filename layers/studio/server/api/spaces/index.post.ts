@@ -15,8 +15,13 @@ const WINDOW_MS = 10 * 60_000
 /**
  * POST /api/spaces `{ kind, slug, title }`: creates a space that the signed-in
  * account owns, and answers its name. The space does not publish and has the
- * limits of its kind. A refusal carries its `data.reason`: the account
- * (`OpeningRefusal`) or the name.
+ * limits of its kind.
+ *
+ * @throws {400} `space-name-invalid`: no space takes this name
+ * @throws {403} `email-unverified`: no provider verified an address of the account
+ * @throws {403} `too-many-spaces`: the account has created `MAX_SPACES_PER_ACCOUNT` spaces
+ * @throws {409} `personal-space-exists`: the account has its personal space
+ * @throws {409} `space-name-taken`: another space has, or has had, this name
  */
 export default defineEventHandler(async (event): Promise<{ slug: string }> => {
   assertOpensSpaces()
@@ -39,8 +44,12 @@ export default defineEventHandler(async (event): Promise<{ slug: string }> => {
   catch (error) {
     if (error instanceof SpaceNameTakenError)
       throw createError({ statusCode: 409, statusMessage: 'This name is taken', data: { reason: SPACE_NAME_TAKEN } })
-    if (error instanceof SpaceOpeningError)
-      throw createError({ statusCode: error.reason === 'personal-space-exists' ? 409 : 403, statusMessage: 'This account cannot create this space', data: { reason: error.reason } })
-    throw error
+    if (!(error instanceof SpaceOpeningError))
+      throw error
+    const { reason } = error
+    const statusMessage = 'This account cannot create this space'
+    throw reason === 'personal-space-exists'
+      ? createError({ statusCode: 409, statusMessage, data: { reason } })
+      : createError({ statusCode: 403, statusMessage, data: { reason } })
   }
 })
