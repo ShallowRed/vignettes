@@ -102,3 +102,8 @@ export async function joinAtLogin(account: { id: number }, role: Role): Promise<
     ? await joinCurrentSpace(account, role)
     : await useMemberStore().roleOf(account.id) ?? 'anonymous')
 }
+
+/** Takes an account out of a space it names in a route of the instance, with its grants there. */
+export async function leaveSpace(space: number, account: number): Promise<void> {
+  await withSpace(space, () => useMemberStore().leave(account))
+}

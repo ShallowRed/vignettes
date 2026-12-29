@@ -2,7 +2,8 @@ import type { AppSession, Role, TokenScope } from '#shared/access'
 import type { H3Event } from 'h3'
 import type { RequestSpace } from './space'
 import { isPrivileged, tokenRole } from '#shared/access'
-import { isErrorPage, pageOwner } from '#shared/origins'
+import { isErrorPage, isSessionRoute, pageOwner } from '#shared/origins'
+import { closingEnd } from '#shared/spaces'
 import { unsealSession } from 'h3'
 import { measureActorRead } from './actor-read'
 import { opensSpaces, serverConfig, sessionSettings } from './config'
@@ -46,6 +47,8 @@ export interface Actor {
   token?: { id: number, name: string, prefix: string, scope: TokenScope, expiresAt: Date }
   /** Why the operator suspended the account of the session: the actor is then a visitor, without an identity. */
   suspension?: string
+  /** The account of the session, when its person closed it: the actor is then a visitor, and reaches only what reopens it (`accountOf`). */
+  closing?: { id: number, login: string, since: Date }
   /** Whether the database did not answer: the actor is then a visitor, whatever the session holds. */
   unread?: true
 }
@@ -94,7 +97,8 @@ async function tokenActor(event: H3Event): Promise<Actor | null> {
  * the account ended its sessions after this one opened (logout, role change).
  * A visitor (`unread`) while the database does not answer, so that a lowered role cannot
  * come back from the env login map or the session; the cookie stays. The session
- * of a suspended account stays too, for the login page to give the reason.
+ * of a suspended account stays too, for the login page to give the reason, and
+ * the one of a closed account, for its person to reopen it.
  */
 async function resolveActor(user: SessionUser | undefined): Promise<Actor | null> {
   if (!user?.id)
@@ -111,6 +115,8 @@ async function resolveActor(user: SessionUser | undefined): Promise<Actor | null
     return null
   if (account.suspension !== null)
     return { ...ANONYMOUS, suspension: account.suspension }
+  if (account.closing !== null)
+    return { ...ANONYMOUS, closing: { id, login: account.login, since: account.closing } }
   return { id, login: account.login, role }
 }
 
@@ -142,6 +148,16 @@ export async function getActor(event: H3Event): Promise<Actor> {
   if (event.context)
     event.context.actor = actor
   return actor
+}
+
+/** The account of a request, open or closed by its person, for the routes that show, reopen or download what is theirs; 401 without one. */
+export async function accountOf(event: H3Event): Promise<{ id: number, login: string, closing: Date | null }> {
+  const { id, login, closing } = await getActor(event)
+  if (closing)
+    return { id: closing.id, login: closing.login, closing: closing.since }
+  if (id === undefined || !login)
+    throw createError({ statusCode: 401, statusMessage: 'Authentication required' })
+  return { id, login, closing: null }
 }
 
 /** Makes the next `getActor` read the role of the account again, after a long wait. A personal token keeps the role read at the start of the request (docs/decisions/0036-the-server-reads-the-decks-in-a-thread.md). */
@@ -229,7 +245,7 @@ export async function sessionEndsAt(event: H3Event): Promise<number | null> {
 export async function getAppSession(event: H3Event): Promise<AppSession> {
   const actor = await getActor(event)
   const session = actor.id ? await getUserSession(event).catch(() => null) : null
-  const identity = { user: session?.user || null, loggedIn: !!session?.user, ...(opensSpaces() && { opensSpaces: true }), ...(actor.suspension !== undefined && { suspension: actor.suspension }) }
+  const identity = { user: session?.user || null, loggedIn: !!session?.user, ...(opensSpaces() && { opensSpaces: true }), ...(actor.suspension !== undefined && { suspension: actor.suspension }), ...(actor.closing && { closingUntil: closingEnd(actor.closing.since).toISOString() }) }
   const inSpace = async () => ({ ...identity, role: actor.role, ...(isPrivileged(actor.role) && { publishes: await spacePublishes() }) })
   if (!serverConfig().spaceAddresses)
     return await inSpace()
@@ -240,7 +256,7 @@ export async function getAppSession(event: H3Event): Promise<AppSession> {
     const title = member || await spacePublishes() ? name! : slug
     return { ...await inSpace(), space: { id, slug, name: title, ...(member && { kind: kind! }) }, spaces }
   }
-  if (pageOwner(event.path) !== 'instance' && !isErrorPage(event.path))
+  if (pageOwner(event.path) !== 'instance' && !isErrorPage(event.path) && !isSessionRoute(event.path))
     return { ...identity, role: actor.role, spaces }
   const last = lastSpaceOf(event, spaces)
   return { ...identity, role: last?.role ?? 'anonymous', space: last && { id: last.id, slug: last.slug, name: last.name, kind: last.kind }, spaces }

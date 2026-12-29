@@ -11,7 +11,7 @@ const { spaceLink } = useSpaceAddress()
 const { host } = useRequestURL()
 const { privacyContact } = useRuntimeConfig().public
 
-const invitations = computed(() => spaces.value.filter(({ invited, suspended }) => invited && !suspended))
+const invitations = computed(() => spaces.value.filter(({ invited, suspended, closingUntil }) => invited && !suspended && !closingUntil))
 const invited = computed(() => invitations.value.length > 0)
 useHead({ title: () => t(invited.value ? 'account.invitation.pageTitle' : 'account.noSpace.pageTitle') })
 

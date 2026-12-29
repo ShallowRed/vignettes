@@ -76,7 +76,7 @@ const shortcuts = computed(() => EDITOR_SHORTCUTS.filter(entry => props.saves ||
     :modal="false"
     :overlay="false"
     :title="t('reference.help.title')"
-    :ui="{ content: 'sm:max-w-xl', body: 'p-0 sm:p-0' }"
+    :ui="{ content: 'sm:max-w-xl', wrapper: 'pe-0', body: 'p-0 sm:p-0' }"
   >
     <template
       v-if="docsHome"

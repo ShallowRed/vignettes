@@ -1,20 +1,27 @@
 import type { PostgresDb } from './index.ts'
-import { count, eq, inArray, sum } from 'drizzle-orm'
+import { asc, count, eq, inArray, sum } from 'drizzle-orm'
 import { SpaceLimitError } from '../ports.ts'
 import { decks, spaceMedia, spaces, TRANSACTION_SPACE } from './schema.ts'
 
 /**
  * Locks the row of the space until the transaction ends, and reads its limits:
- * two additions to a space run one after the other, and the second one counts
- * the first. No transaction asks for this lock while it holds a row of `decks`,
- * since the additions take the two in the other order.
+ * two additions to a space, or two changes of its owners, run one after the
+ * other, and the second one reads what the first wrote. No transaction asks for
+ * this lock while it holds a row of `decks`, since the additions take the two in
+ * the other order.
  */
-async function lockSpace(tx: PostgresDb) {
+export async function lockSpace(tx: PostgresDb) {
   const [space] = await tx.select({ deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes })
     .from(spaces)
     .where(eq(spaces.id, TRANSACTION_SPACE))
     .for('no key update')
   return space!
+}
+
+/** `lockSpace` for spaces the transaction names, by id, the order in which every transaction takes several of them. */
+export async function lockSpaces(tx: PostgresDb, ids: number[]): Promise<void> {
+  if (ids.length > 0)
+    await tx.select({ id: spaces.id }).from(spaces).where(inArray(spaces.id, ids)).orderBy(asc(spaces.id)).for('no key update')
 }
 
 /**

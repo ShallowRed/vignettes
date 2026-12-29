@@ -3,6 +3,7 @@
     "tooManyAttempts": "Trop de tentatives. Réessayez dans quelques minutes.",
     "actions": {
       "cancel": "Annuler",
+      "close": "Fermer",
       "save": "Enregistrer",
       "restore": "Restaurer",
       "edit": "Modifier",
@@ -61,6 +62,7 @@
       "spaces": "Vos espaces",
       "switchSpace": "Changer d'espace, {space}",
       "suspendedSpace": "Suspendu",
+      "closedSpace": "Supprimé",
       "invitation": "Invitation"
     },
     "refreshError": {
@@ -87,12 +89,17 @@
         "title": "Connexion requise",
         "description": "Connectez-vous pour ouvrir cette page."
       },
+      "openAnotherSpace": "Ouvrir un autre espace",
       "suspendedSpace": {
         "title": "Espace suspendu",
         "description": "Le propriétaire de l'espace en connaît le motif.",
         "reason": "Motif\u00a0: {reason}",
-        "openAnother": "Ouvrir un autre espace",
         "contact": "Pour demander l'accès à vos présentations ou leur suppression, écrivez à {contact}."
+      },
+      "closedSpace": {
+        "title": "Espace supprimé",
+        "owner": "Vous pouvez le restaurer jusqu'au {date}. Ensuite, ses présentations seront effacées pour de bon.",
+        "member": "Un propriétaire de l'espace peut le restaurer jusqu'au {date}."
       },
       "other": {
         "title": "Une erreur est survenue",

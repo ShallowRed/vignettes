@@ -63,7 +63,7 @@ A middleware opens the space of a request. An application that extends the layer
 
 With `NUXT_SPACE_ADDRESSES=1`, the studio names the space in its path, and each space has its own deck host ([0042](decisions/0042-the-decks-of-a-space-on-a-subdomain-of-the-deck-origin.md)). The server takes the name out of the path before it routes the request. The first space keeps what an instance has once: the frozen bundles, the files of the content directory, the content token and the acceptance kit.
 
-With `NUXT_SPACE_SIGNUP=1`, an account with a verified address creates its spaces ([0046](decisions/0046-a-person-creates-their-spaces.md)), and `openingRefusal()` holds the conditions.
+With `NUXT_SPACE_SIGNUP=1`, an account with a verified address creates its spaces ([0046](decisions/0046-a-person-creates-their-spaces.md)), and `openingRefusal()` holds the conditions. From `/account`, a person closes a space they own, or their account ([access.md](access.md#closing)): the stores lock the rows of the spaces by increasing id, then those of the accounts, so that two changes at the same time neither deadlock nor leave a space without an owner.
 
 A space can have a limit of decks and of image weight. `reserveDecks()` locks the row of the space before it inserts a deck: a transaction that already holds a row of `decks` and asks for that lock would deadlock.
 

@@ -1,3 +1,4 @@
+import { LAST_OWNER } from '#shared/spaces'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { resetRateLimits } from '../../layers/studio/server/utils/rate-limit'
 import { useDeckMeta, usePermissionStore, useProjectPermissionStore, useProjectStore } from '../../layers/studio/server/utils/sources'
@@ -328,7 +329,7 @@ describe('an account of the instance that is not a member of the space', () => {
     await expect(call()).rejects.toMatchObject({ statusCode: 404, message: 'Unknown user' })
 
     expect((await listUsers(owner())).map(account => account.login)).not.toContain('stranger')
-    expect(await useAccountStore().getAccount(99)).toEqual({ login: 'stranger', sessionVersion: 0, suspension: null })
+    expect(await useAccountStore().getAccount(99)).toEqual({ login: 'stranger', sessionVersion: 0, suspension: null, closing: null })
     expect(await usePermissionStore().get('deck', 99)).toBeNull()
     expect((await useProjectPermissionStore().listForUser(99)).size).toBe(0)
   })
@@ -376,6 +377,13 @@ describe('the routes the owner keeps', () => {
     await changeRole(owner({ params: { id: '3' }, body: { role: 'viewer' } }))
     await expect(removeUser(owner({ params: { id: '3' } }))).resolves.toEqual({ removed: true })
     await expect(useAccountStore().getAccount(3)).resolves.toBeNull()
+  })
+
+  it('refuses a change that would leave no open owner (409), as when two owners demote each other', async () => {
+    await useMemberStore().setRole(3, 'owner')
+    await testRows().update('spaceMembers', { invitedAs: 'boss' }, { userId: 1 })
+    await expect(changeRole(owner({ params: { id: '3' }, body: { role: 'viewer' } }))).rejects.toMatchObject({ statusCode: 409, data: { reason: LAST_OWNER } })
+    await expect(useMemberStore().roleOf(3)).resolves.toBe('owner')
   })
 
   it('refuses a folder grant, the account list and an invitation to a global editor (403)', async () => {

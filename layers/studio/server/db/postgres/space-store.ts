@@ -1,12 +1,14 @@
 import type { SpaceOpening } from '../../../shared/spaces/index.ts'
 import type { Space, SpaceStore } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
-import { and, asc, eq, isNotNull, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { isSpaceName } from '../../../shared/origins/space-address.ts'
-import { FIRST_SPACE, limitsOf, openingRefusal, TEAM_LIMITS } from '../../../shared/spaces/index.ts'
+import { closingEnd, FIRST_SPACE, limitsOf, openingRefusal, TEAM_LIMITS } from '../../../shared/spaces/index.ts'
 import { DATA_MIGRATION_NAMES } from '../data-migrations.ts'
-import { FirstSpaceError, InvalidSpaceNameError, SpaceNameTakenError, SpaceOpeningError } from '../ports.ts'
+import { FirstSpaceError, InvalidSpaceNameError, SpaceNameTakenError, SpaceOpeningError, SuspendedSpaceError } from '../ports.ts'
 import { enterSpace } from './index.ts'
+import { isOpenOwner } from './owners.ts'
+import { lockSpace } from './quota.ts'
 import { dataMigrations, decks, spaceMembers, spaceNames, spaces, users } from './schema.ts'
 
 /** Joins the account of a personal space, whose suspension closes the space too. */
@@ -14,8 +16,23 @@ export const PERSONAL_ACCOUNT = and(eq(users.id, spaces.createdBy), eq(spaces.ki
 /** Why a space joined to {@link PERSONAL_ACCOUNT} answers nobody. */
 export const SUSPENSION = sql<string | null>`coalesce(${spaces.suspensionReason}, ${users.suspensionReason})`
 
+/** When a space joined to {@link PERSONAL_ACCOUNT} was closed: a personal space closes with its account too. */
+export const CLOSING = sql<Date | null>`coalesce(${spaces.closingAt}, ${users.closingAt})`.mapWith(spaces.closingAt)
+
+/**
+ * Gives spaces and an account the whole `CLOSING_DAYS` again, where a person
+ * closed them: their owner could not reopen them during a suspension.
+ */
+export async function renewClosing(tx: PostgresDb, { spaces: ids, account }: { spaces: number[], account?: number }): Promise<void> {
+  const closingAt = new Date()
+  if (ids.length > 0)
+    await tx.update(spaces).set({ closingAt }).where(and(inArray(spaces.id, ids), isNotNull(spaces.closingAt)))
+  if (account !== undefined)
+    await tx.update(users).set({ closingAt }).where(and(eq(users.id, account), isNotNull(users.closingAt)))
+}
+
 const STORED = { id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, publishes: spaces.publishes, deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes }
-const COLUMNS = { ...STORED, suspension: SUSPENSION }
+const COLUMNS = { ...STORED, suspension: SUSPENSION, closing: CLOSING }
 
 /** Records a name of a space, unless it has it already; throws when another space does. */
 async function keepName(tx: PostgresDb, spaceId: number, name: string): Promise<void> {
@@ -37,7 +54,7 @@ async function insertSpace(tx: PostgresDb, values: typeof spaces.$inferInsert): 
   await keepName(tx, space.id, values.slug)
   await tx.execute(enterSpace(space.id))
   await tx.insert(dataMigrations).values(DATA_MIGRATION_NAMES.map(name => ({ spaceId: space.id, name, appliedAt: new Date() })))
-  return { ...space, suspension: null }
+  return { ...space, suspension: null, closing: null }
 }
 
 /**
@@ -46,16 +63,36 @@ async function insertSpace(tx: PostgresDb, values: typeof spaces.$inferInsert): 
  * and the second one counts the first.
  */
 async function openingOf(tx: PostgresDb, account: number, { lock }: { lock: boolean }): Promise<SpaceOpening> {
-  const query = tx.select({ email: users.email, created: users.spacesCreated }).from(users).where(eq(users.id, account))
+  const query = tx.select({ email: users.email, created: users.spacesCreated }).from(users).where(and(eq(users.id, account), isNull(users.closingAt)))
   const [row] = await (lock ? query.for('no key update') : query)
   if (!row)
-    throw new Error(`No account has the id ${account}`)
-  const personal = await tx.select({ id: spaces.id }).from(spaces).where(and(eq(spaces.createdBy, account), eq(spaces.kind, 'personal')))
-  return { emailVerified: row.email !== null, hasPersonal: personal.length > 0, created: row.created }
+    throw new Error(`No open account has the id ${account}`)
+  const [personal] = await tx.select({ closing: spaces.closingAt }).from(spaces).where(and(eq(spaces.createdBy, account), eq(spaces.kind, 'personal')))
+  return { emailVerified: row.email !== null, hasPersonal: personal !== undefined, personalClosingUntil: personal?.closing ? closingEnd(personal.closing).toISOString() : null, created: row.created }
 }
 
 /** PostgreSQL adapter for the spaces of the instance. */
 export function createSpaceStore(db: PostgresDb): SpaceStore {
+  /** Sets when a space was closed, for an account that is an open owner of it; false for another account. */
+  async function setClosing(id: number, account: number, closingAt: Date | null): Promise<boolean> {
+    if (id === FIRST_SPACE)
+      throw new FirstSpaceError('closed')
+    return db.transaction(async (tx) => {
+      await tx.execute(enterSpace(id))
+      await lockSpace(tx)
+      if (!await isOpenOwner(tx, account))
+        return false
+      // Read under the lock: the operator may have suspended the space while this transaction waited.
+      const [space] = await tx.select(COLUMNS).from(spaces).leftJoin(users, PERSONAL_ACCOUNT).where(eq(spaces.id, id))
+      if (space!.suspension !== null)
+        throw new SuspendedSpaceError([space!])
+      // A second request to close it keeps the first date.
+      if (closingAt === null || space!.closing === null)
+        await tx.update(spaces).set({ closingAt }).where(eq(spaces.id, id))
+      return true
+    })
+  }
+
   return {
     list: () => db.select(COLUMNS).from(spaces).leftJoin(users, PERSONAL_ACCOUNT).orderBy(asc(spaces.id)),
 
@@ -121,15 +158,23 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
       })
     },
 
-    async suspension(id) {
-      const [space] = await db.select({ reason: SUSPENSION }).from(spaces).leftJoin(users, PERSONAL_ACCOUNT).where(eq(spaces.id, id))
-      return space?.reason ?? null
+    async state(id) {
+      const [space] = await db.select({ suspension: SUSPENSION, closing: CLOSING }).from(spaces).leftJoin(users, PERSONAL_ACCOUNT).where(eq(spaces.id, id))
+      return space!
     },
+
+    close: (id, account) => setClosing(id, account, new Date()),
+    reopen: (id, account) => setClosing(id, account, null),
 
     async setSuspension(id, reason) {
       if (id === FIRST_SPACE)
         throw new FirstSpaceError('suspended')
-      await db.update(spaces).set({ suspensionReason: reason }).where(eq(spaces.id, id))
+      await db.transaction(async (tx) => {
+        const [space] = await tx.select({ kind: spaces.kind, createdBy: spaces.createdBy, reason: spaces.suspensionReason }).from(spaces).where(eq(spaces.id, id)).for('no key update')
+        await tx.update(spaces).set({ suspensionReason: reason }).where(eq(spaces.id, id))
+        if (reason === null && space?.reason)
+          await renewClosing(tx, { spaces: [id], account: space.kind === 'personal' && space.createdBy !== null ? space.createdBy : undefined })
+      })
     },
 
     async setLimits(id, limits) {

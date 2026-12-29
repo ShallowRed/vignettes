@@ -10,6 +10,17 @@ export { FIRST_SPACE } from '@vignettes/core/deck'
 /** The `data.reason` of a refusal in a space that the operator suspended. */
 export const SPACE_SUSPENDED = 'space-suspended'
 
+/** The `data.reason` of a refusal in a space that its owner closed. */
+export const SPACE_CLOSING = 'space-closing'
+
+/** How long a closed space or account reopens as it was, in days. */
+export const CLOSING_DAYS = 30
+
+/** The day from which the instance may erase what a person closed at this date: until it does, the person reopens it. */
+export function closingEnd(closedAt: Date): Date {
+  return new Date(closedAt.getTime() + CLOSING_DAYS * 24 * 60 * 60 * 1000)
+}
+
 /** What the space of a team holds at most, until the operator changes it: 300 decks, and 1 GB of images. */
 export const TEAM_LIMITS = { deckLimit: 300, mediaLimitBytes: 1024 ** 3 }
 
@@ -45,6 +56,8 @@ export interface SpaceOpening {
   emailVerified: boolean
   /** Whether the account has its personal space. */
   hasPersonal: boolean
+  /** Until when it may reopen its personal space, as an ISO date; null when it has none or an open one. */
+  personalClosingUntil: string | null
   /** How many spaces it has created. */
   created: number
 }
@@ -64,6 +77,14 @@ export const SPACE_NAME_TAKEN = 'space-name-taken'
 export const SPACE_NAME_INVALID = 'space-name-invalid'
 /** The `data.reason` of the refusal of a role that a personal space gives to nobody. */
 export const ROLE_NOT_IN_PERSONAL_SPACE = 'role-not-in-personal-space'
+
+/** The `data.reason` of the refusal to take its only open owner from a space. */
+export const LAST_OWNER = 'last-owner'
+
+/** The `data.reason` of the refusal to close an account that leaves spaces without an open owner. */
+export const SOLE_OWNER = 'sole-owner'
+/** The `data.reason` of the refusal to close the first space of the instance. */
+export const FIRST_SPACE_STAYS = 'first-space'
 
 /** A weight as people read it, in megabytes or in gigabytes of 1024 megabytes: 200 MB, 1 GB. */
 export function weightLabel(bytes: number, locale: string): string {

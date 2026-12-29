@@ -55,11 +55,11 @@ afterAll(() => {
 describe('spaceStore.open', () => {
   it('gives the account a space of its kind, which it owns and which does not publish', async () => {
     const personal = await open('eve', 'personal')
-    expect(personal).toMatchObject({ slug: 'eve', name: 'EVE', kind: 'personal', publishes: false, suspension: null, ...PERSONAL_LIMITS })
+    expect(personal).toMatchObject({ slug: 'eve', name: 'EVE', kind: 'personal', publishes: false, suspension: null, closing: null, ...PERSONAL_LIMITS })
     await expect(open('equipe')).resolves.toMatchObject({ kind: 'team', publishes: false, ...TEAM_LIMITS })
     await expect(db.inSpace(personal.id).members.list()).resolves.toMatchObject([{ id: EVE, role: 'owner' }])
     await expect(db.instance.accounts.spaces(EVE)).resolves.toMatchObject([{ slug: 'eve', kind: 'personal', role: 'owner' }, { slug: 'equipe', kind: 'team', role: 'owner' }])
-    await expect(spaces().opening(EVE)).resolves.toEqual({ emailVerified: true, hasPersonal: true, created: 2 })
+    await expect(spaces().opening(EVE)).resolves.toEqual({ emailVerified: true, hasPersonal: true, personalClosingUntil: null, created: 2 })
     await expect(db.rows.select('spaces', { id: personal.id })).resolves.toMatchObject([{ createdBy: EVE, createdAt: expect.any(Date) }])
   })
 
@@ -96,7 +96,7 @@ describe('spaceStore.open', () => {
 describe('the suspension of an account', () => {
   it('closes its personal space with its reason, leaves its team space open, and ends with it', async () => {
     const [personal, team] = [await open('eve', 'personal'), await open('equipe')]
-    const states = async () => [await spaces().suspension(personal.id), (await spaces().bySlug('eve'))!.suspension, await spaces().suspension(team.id), (await db.instance.accounts.spaces(EVE)).map(({ suspended }) => suspended)]
+    const states = async () => [(await spaces().state(personal.id)).suspension, (await spaces().bySlug('eve'))!.suspension, (await spaces().state(team.id)).suspension, (await db.instance.accounts.spaces(EVE)).map(({ suspended }) => suspended)]
     await db.instance.accounts.setSuspension(EVE, 'Contenu illicite')
     await expect(states()).resolves.toEqual(['Contenu illicite', 'Contenu illicite', null, [true, false]])
     await spaces().setSuspension(personal.id, 'Motif de l\'espace')
@@ -136,8 +136,8 @@ describe('the routes of /api/spaces', () => {
     await expect(create(eve)).resolves.toEqual({ slug: 'equipe' })
     expect(event.answered).toBe(201)
     await expect(spaces().bySlug('equipe')).resolves.toMatchObject({ name: 'Équipe', kind: 'team' })
-    await expect(ask(readOpening, eve)).resolves.toEqual({ emailVerified: true, hasPersonal: false, created: 1 })
-    await expect(ask(readOpening, nob)).resolves.toEqual({ emailVerified: false, hasPersonal: false, created: 0 })
+    await expect(ask(readOpening, eve)).resolves.toEqual({ emailVerified: true, hasPersonal: false, personalClosingUntil: null, created: 1 })
+    await expect(ask(readOpening, nob)).resolves.toEqual({ emailVerified: false, hasPersonal: false, personalClosingUntil: null, created: 0 })
   })
 
   it('refuse a creation with its reason', async () => {

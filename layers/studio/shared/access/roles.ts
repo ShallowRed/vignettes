@@ -63,6 +63,8 @@ export interface AppSession {
   spaces?: AccountSpace[]
   /** Why the operator suspended the account of the session, which then acts as a visitor. */
   suspension?: string
+  /** The person of the session closed its account, and acts as a visitor: until when they may reopen it. */
+  closingUntil?: string
 }
 
 /** Whether a page belongs to no space and its account to none but the ones that invite it, on an instance with the space addresses. */

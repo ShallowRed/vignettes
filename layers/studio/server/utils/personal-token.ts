@@ -164,7 +164,8 @@ const authenticated = new WeakMap<H3Event, Promise<TokenAccount | null>>()
 /**
  * The account of a request that carries a personal token, null for any other
  * request, whatever the route. Refuses an unknown, revoked or expired token
- * (401), the token of a suspended account (403), and a client or a token over its rate limit (429).
+ * (401), the token of a suspended or closed account (403), and a client or a
+ * token over its rate limit (429).
  */
 export function authenticatePersonalToken(event: H3Event): Promise<TokenAccount | null> {
   let actor = authenticated.get(event)
@@ -215,6 +216,8 @@ async function authenticate(event: H3Event): Promise<TokenAccount | null> {
 
   if (token.holder.suspended)
     throw refuse(403, 'The account of this token is suspended')
+  if (token.holder.closed)
+    throw refuse(403, 'The account of this token is closed')
 
   if (!hitRateLimit(`token:${token.id}`, REQUESTS_PER_TOKEN, REQUEST_WINDOW_MS))
     throw refuse(429, TOO_MANY_TOKEN_REQUESTS)

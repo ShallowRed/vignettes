@@ -12,6 +12,8 @@ An account is `owner`, `editor` or `viewer` in a space, and `anonymous` without 
 
 A personal space has one owner, and its other members are viewers.
 
+An open space keeps at least one open owner: a person who has opened the space, and whose account is neither suspended nor closed. The routes refuse the departure, the change of role or the closing of an account that would leave it without one (409). Only the suspension of an account can.
+
 An owner invites a person by their handle. Until this person opens the space, its members see the handle alone, so that nobody learns whether the instance had the account.
 
 ## Opening a deck
@@ -38,7 +40,18 @@ The decks of a new space open to its editors, its owners and the holders of a gr
 
 ## Suspension
 
-`mise run space:suspension` closes a space: its members read that it is suspended, its owners read the reason, and everyone else gets the 404 of an unknown space. `mise run account:suspension` makes an account act as a visitor in every space, and closes its personal space. Neither deletes anything.
+`mise run space:suspension` suspends a space: its members read that it is suspended, its owners read the reason, and everyone else gets the 404 of an unknown space. `mise run account:suspension` makes an account act as a visitor in every space, and suspends its personal space. Neither deletes anything.
+
+## Closing
+
+An owner closes a space, and a person closes their account, from the page `/account`. An owner who has opened the space, or the person, opens it again as it was within `CLOSING_DAYS`. The first space of the instance stays open.
+
+- A closed space gives everyone the 404 of an unknown space, except its members, who read on the studio until when it can be opened again (403, `space-closing`).
+- A closed account acts as a visitor in every space, and its personal tokens answer 403. The pages of the studio, the privacy page apart, lead it to `/account`. Its personal space closes with it, and its decks stay in the spaces of its teams.
+- An owner downloads the decks of a closed space, trash included.
+- A suspension goes before: nobody closes, reopens or downloads a suspended space. Its end gives the whole `CLOSING_DAYS` again.
+
+Without `NUXT_SPACE_SIGNUP`, an instance closes nothing more, and still reopens what is closed.
 
 ## Comments
 

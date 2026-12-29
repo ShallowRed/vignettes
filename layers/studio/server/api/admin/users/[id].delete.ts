@@ -1,6 +1,7 @@
 import { assertOwner } from '../../../utils/access'
 import { serverConfig } from '../../../utils/config'
 import { securityLog } from '../../../utils/security-log'
+import { keepingOwner } from '../../../utils/space-lifecycle'
 import { assertMember, useAccountStore, useMemberStore } from '../../../utils/users'
 
 /**
@@ -9,6 +10,8 @@ import { assertMember, useAccountStore, useMemberStore } from '../../../utils/us
  * and its other spaces; without them, it is deleted. Decks and versions stay.
  * An owner is demoted first, so that removing the wrong account takes two
  * steps.
+ *
+ * @throws {409} `last-owner`: the member became the only open owner of the space meanwhile
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertOwner(event)
@@ -23,7 +26,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Demote an owner before removing the account' })
 
   if (serverConfig().spaceAddresses) {
-    await useMemberStore().leave(id)
+    await keepingOwner(useMemberStore().leave(id))
     securityLog(event, 'membership-removal', { account: id }, actor.login)
     return { removed: true }
   }

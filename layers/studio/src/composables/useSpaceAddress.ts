@@ -1,3 +1,4 @@
+import type { AppSession } from '#shared/access'
 import { loginHref } from '#shared/access'
 import { routeOwner } from '#shared/origins/routes'
 import { spacePath } from '#shared/origins/space-address'
@@ -14,8 +15,9 @@ export function useSpaceAddress() {
   const space = useState<string | null>('space-name', () => (import.meta.server ? useRequestEvent()?.context.requestSpace?.slug : undefined) ?? null)
   // A page of the instance has no space in its address, and the error page may
   // have none: their links lead to the last space of the account, which the
-  // server gives with the session.
-  const linkedSpace = useState<string | null>('linked-space-name', () => space.value ?? (import.meta.server ? useRequestEvent()?.context.appSession?.space?.slug : undefined) ?? null)
+  // session names, also after the account has left or closed another one.
+  const session = useState<AppSession | null>('app-session')
+  const linkedSpace = computed(() => space.value ?? session.value?.space?.slug ?? null)
   const originSide = useOriginSide()
 
   /** The address of a page of the space on the studio. */
@@ -88,5 +90,18 @@ export function useSpaceAddress() {
     return routeOwner(src) === 'space' ? studioAddress(src) : src
   }
 
-  return { space, pageAddress, spaceLink, openSpace, loginAddress, signInAddress, homeLink, openHome, collabAddress, deckFileAddress }
+  /**
+   * The link to the page of the account, which the browser loads: the changes
+   * made there may close the space that the address of this page names.
+   */
+  function accountLink(): { to: string, external: true } {
+    return { to: '/account', external: true }
+  }
+
+  /** The link that downloads the decks of a closed space, for one of its owners. */
+  function archiveLink(id: number): { to: string, external: true } {
+    return { to: `/api/spaces/${id}/archive`, external: true }
+  }
+
+  return { space, pageAddress, spaceLink, accountLink, archiveLink, openSpace, loginAddress, signInAddress, homeLink, openHome, collabAddress, deckFileAddress }
 }

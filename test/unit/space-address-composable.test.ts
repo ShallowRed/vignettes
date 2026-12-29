@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useSpaceAddress } from '../../layers/studio/src/composables/useSpaceAddress'
 import { deckImageUrl } from '../../packages/nuxt/src/runtime/composables/useDeckImageUrl.ts'
 
@@ -7,7 +7,8 @@ import { deckImageUrl } from '../../packages/nuxt/src/runtime/composables/useDec
 let space: string | null
 let linkedSpace: string | null
 let side: string
-vi.stubGlobal('useState', (key: string) => ref({ 'space-name': space, 'linked-space-name': linkedSpace }[key]))
+vi.stubGlobal('computed', computed)
+vi.stubGlobal('useState', (key: string) => ref({ 'space-name': space, 'app-session': linkedSpace && { space: { slug: linkedSpace } } }[key]))
 vi.stubGlobal('useOriginSide', () => ref(side))
 beforeEach(() => {
   space = 'atelier'

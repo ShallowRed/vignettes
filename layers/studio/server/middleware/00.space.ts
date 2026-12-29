@@ -1,11 +1,12 @@
 import type { H3Event } from 'h3'
-import { isDeckPage, pageOwner } from '#shared/origins'
+import type { RequestSpace } from '../utils/space'
+import { isDeckPage, pageOwner, pathnameOf } from '#shared/origins'
 import { deckOriginOf, spacePath } from '#shared/origins/space-address'
 import { getActor } from '../utils/actor'
 import { serverConfig } from '../utils/config'
 import { requestSide } from '../utils/deck-origin'
 import { keepLastSpace, spaceOfRequest } from '../utils/space'
-import { assertSpaceOpen, hideSuspendedSpace } from '../utils/space-suspension'
+import { assertSpaceOpen, hideClosedSpace } from '../utils/space-state'
 import { useMemberStore } from '../utils/users'
 
 /**
@@ -33,6 +34,19 @@ function opensPage(event: H3Event): boolean {
   return event.method === 'GET' && requestSide(event) === 'studio' && pageOwner(event.path) === 'space'
 }
 
+/** The pages that a closed account opens, at their address without a space: its own, which reopens it, and the privacy page. */
+const CLOSED_ACCOUNT_PAGE = /^\/(?:account|confidentialite)\/?$/
+
+/** Whether the request opens a page of the studio that a closed account leaves for its own page. A deck opens for it as for a visitor. */
+async function leadsToAccount(event: H3Event, space: RequestSpace): Promise<boolean> {
+  if (event.method !== 'GET' || requestSide(event) !== 'studio' || !pageOwner(event.path) || isDeckPage(event.path))
+    return false
+  if (!space.slug && CLOSED_ACCOUNT_PAGE.test(pathnameOf(event.path)))
+    return false
+  const actor = await getActor(event).catch(() => undefined)
+  return actor?.closing !== undefined
+}
+
 /** Whether a person opens the page in a tab: a frame, an image or a script of another site gives another mode or destination. */
 function isNavigation(event: H3Event): boolean {
   return (getRequestHeader(event, 'sec-fetch-mode') ?? 'navigate') === 'navigate'
@@ -49,7 +63,9 @@ export default defineEventHandler(async (event) => {
   event.context.space = space.id
   // `01.origins.ts` reads it, and the page through `useSpaceAddress`.
   event.context.requestSpace = space
-  await hideSuspendedSpace(event, space)
+  if (await leadsToAccount(event, space))
+    return sendRedirect(event, '/account', 302)
+  await hideClosedSpace(event, space)
   if (!space.slug)
     return
   addressPage(event, space.slug)

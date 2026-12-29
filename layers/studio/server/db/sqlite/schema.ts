@@ -29,6 +29,8 @@ export const users = sqliteTable('users', {
   email: text('email'),
   /** How many spaces the account has created, the closed ones included. */
   spacesCreated: integer('spaces_created').notNull().default(0),
+  /** When the person closed the account, which closes its personal space too (`closingEnd`); null for an open one. */
+  closingAt: integer('closing_at', { mode: 'timestamp' }),
 }, table => [uniqueIndex('users_provider_identity').on(table.provider, table.providerId)])
 
 /**
@@ -53,6 +55,8 @@ export const spaces = sqliteTable('spaces', {
   createdAt: integer('created_at', { mode: 'timestamp' }),
   /** The account that created the space, one personal space at most; null when none did, or once it is removed. */
   createdBy: integer('created_by').references(() => users.id),
+  /** When an owner closed the space (`closingEnd`); null for an open one. */
+  closingAt: integer('closing_at', { mode: 'timestamp' }),
 }, table => [uniqueIndex('spaces_personal_account').on(table.createdBy).where(sql`${table.kind} = 'personal'`)])
 
 /**

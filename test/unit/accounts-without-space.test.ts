@@ -1,5 +1,6 @@
 import process from 'node:process'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { LastOwnerError } from '../../layers/studio/server/db/ports'
 import { assertCanCreateInProject, assertCanEditDeck, assertCanReadComments, assertOwner, assertPrivileged, gateDeckAccess } from '../../layers/studio/server/utils/access'
 import { useDeckMeta, usePermissionStore, useProjectPermissionStore } from '../../layers/studio/server/utils/sources'
 import { joinAtLogin, useAccountStore, useMemberStore } from '../../layers/studio/server/utils/users'
@@ -106,6 +107,12 @@ describe('the accounts of a space, with the space addresses', () => {
     for (const role of ['editor', 'owner'])
       await expect(invite(owner({ body: { provider: 'github', handle: 'nob', role } }))).rejects.toMatchObject({ statusCode: 400 })
     await expect(invite(owner({ body: { provider: 'github', handle: 'nob' } }))).resolves.toMatchObject({ joined: true })
+  })
+
+  it('keep a member who became the last owner meanwhile', async () => {
+    const leave = vi.spyOn(useMemberStore(), 'leave').mockRejectedValueOnce(new LastOwnerError(2))
+    onTestFinished(() => leave.mockRestore())
+    await expect(removeUser(owner({ params: { id: '2' } }))).rejects.toMatchObject({ statusCode: 409, data: { reason: 'last-owner' } })
   })
 
   it('take a member out of the space with its grants, and keep its account', async () => {

@@ -7,6 +7,7 @@ import { useMutation } from '@pinia/colada'
 import { spacesApi } from '../api'
 import { useDerivedSlug } from '../composables/useDerivedSlug'
 import { refusalData, requestErrorMessage } from '../utils/request-error'
+import { longDate } from '../utils/short-date'
 
 /**
  * The kind, the name and the address of a new space, which opens once created.
@@ -15,6 +16,8 @@ import { refusalData, requestErrorMessage } from '../utils/request-error'
 const props = defineProps<{
   /** The account has its personal space, and creates team spaces alone. */
   hasPersonal: boolean
+  /** Until when it may reopen its closed personal space. */
+  personalClosingUntil: string | null
   /** The name of the person, which a personal space takes at first. */
   person: string
 }>()
@@ -40,9 +43,10 @@ const slug = computed({
   set: (value) => { drafts[kind.value].slug.value = value.trim().toLowerCase() },
 })
 
+const hadPersonal = computed(() => props.personalClosingUntil === null ? t('space.new.hasPersonal') : t('space.new.closedPersonal', { date: longDate(props.personalClosingUntil, locale.value) }))
 const kinds = computed(() => SPACE_KINDS.map((value) => {
   const had = value === 'personal' && props.hasPersonal
-  return { value, label: t(`space.kind.${value}`), description: t(had ? 'space.new.hasPersonal' : `space.new.kind.${value}`), disabled: had }
+  return { value, label: t(`space.kind.${value}`), description: had ? hadPersonal.value : t(`space.new.kind.${value}`), disabled: had }
 }))
 
 const limits = computed(() => {
@@ -58,7 +62,7 @@ const slugError = computed(() => {
 })
 const blockedReason = computed(() => {
   if (kind.value === 'personal' && props.hasPersonal)
-    return t('space.new.hasPersonal')
+    return hadPersonal.value
   if (!title.value.trim())
     return t('catalog.form.missing.name')
   if (!slug.value)

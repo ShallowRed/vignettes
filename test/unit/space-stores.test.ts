@@ -10,7 +10,7 @@ const NOT_STORES = ['index.ts', 'schema.ts', 'copy-from-sqlite.ts', 'pglite-lock
 const INSTANCE_STORES = ['space-store.ts', 'account-store.ts', 'token-store.ts']
 
 /** The files that join the accounts from a row of the space. */
-const JOIN_ACCOUNTS = ['member-store.ts', 'permission-store.ts', 'project-permission-store.ts', 'comment-store.ts', 'shown-login.ts']
+const JOIN_ACCOUNTS = ['member-store.ts', 'owners.ts', 'permission-store.ts', 'project-permission-store.ts', 'comment-store.ts', 'shown-login.ts']
 
 const SCHEMA_IMPORT = /import\s*(?:type\s*)?(\*\s*as\s+\w+|\{[^}]*\})\s*from\s*'\.\/schema(?:\.ts)?'/g
 

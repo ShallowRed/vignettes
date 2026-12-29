@@ -21,6 +21,11 @@ export const trashKeys = {
   all: ['trash'] as const,
 }
 
+/** The account of the session and its spaces, on its own page. */
+export const accountKeys = {
+  all: ['account'] as const,
+}
+
 /** The personal access tokens of the signed-in account. */
 export const tokenKeys = {
   all: ['tokens'] as const,

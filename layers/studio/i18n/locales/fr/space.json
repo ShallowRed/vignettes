@@ -14,6 +14,7 @@
         "team": "Pour écrire à plusieurs, avec les personnes que vous invitez."
       },
       "hasPersonal": "Vous avez déjà un espace personnel.",
+      "closedPersonal": "Votre espace personnel est supprimé. Vous pouvez le restaurer depuis votre compte jusqu'au {date}.",
       "teamPlaceholder": "Nom de l'équipe",
       "address": {
         "help": "Elle sera dans vos liens, et toute personne pourra savoir qu'elle est prise.",

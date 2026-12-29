@@ -1,7 +1,7 @@
-import type { ArchiveDescription, ArchiveEntry, ArchiveEntryKind, ArchiveProblem } from '@vignettes/core/deck'
+import type { ArchiveDescription, ArchiveEntry, ArchiveEntryKind, ArchiveOrigin, ArchiveProblem } from '@vignettes/core/deck'
 import type { UnzipFile, Zippable } from 'fflate'
-import { ARCHIVE_DESCRIPTION, archiveDescription, archiveEntryBound, deckArchiveLayout, isArchiveProblem, MAX_ARCHIVE_BYTES } from '@vignettes/core/deck'
-import { Unzip, UnzipInflate, zipSync } from 'fflate'
+import { ARCHIVE_DESCRIPTION, archiveDescription, archiveEntryBound, archiveImages, deckArchiveEntries, deckArchiveLayout, isArchiveProblem, MAX_ARCHIVE_BYTES, pulledImageNames, writtenArchiveProblem } from '@vignettes/core/deck'
+import { Unzip, UnzipInflate, Zip, ZipDeflate, ZipPassThrough, zipSync } from 'fflate'
 
 /**
  * The date of every entry of a written archive, so that a deck written twice
@@ -20,6 +20,77 @@ export function writeDeckArchive(entries: readonly ArchiveEntry[]): Uint8Array {
   for (const { path, data } of entries)
     files[path] = [data, { level: path.endsWith('.md') || path === ARCHIVE_DESCRIPTION ? 6 : 0, mtime: ENTRY_DATE }]
   return zipSync(files)
+}
+
+/** A text of a deck to download. */
+export interface DeckText {
+  slug: string
+  raw: string
+  /** Where the text comes from, read for an archive only. */
+  origin: () => Promise<ArchiveOrigin>
+  /** An uploaded image by its name, undefined for one that the archive goes without. */
+  read: (name: string) => Promise<Uint8Array | undefined>
+}
+
+/**
+ * The file that carries a text of a deck and its uploaded images: its archive,
+ * with the names of the images left out, which keep their address
+ * `/media/<name>` in the text; or the text alone, because it cites no uploaded
+ * image, because none of them answers, or because they pass the bounds of an archive.
+ */
+export type DeckFile
+  = | { kind: 'archive', data: Uint8Array, missing: string[] }
+    | { kind: 'text', reason: 'no-image-cited' | 'no-image-read' | 'too-large' }
+
+export async function deckFile({ slug, raw, origin, read }: DeckText): Promise<DeckFile> {
+  const cited = pulledImageNames(raw)
+  if (!cited.length)
+    return { kind: 'text', reason: 'no-image-cited' }
+  const kept = await archiveImages(raw, read)
+  if (isArchiveProblem(kept))
+    return { kind: 'text', reason: 'too-large' }
+  if (!kept.images.length)
+    return { kind: 'text', reason: 'no-image-read' }
+  const entries = deckArchiveEntries({ slug, raw, images: kept.images, origin: await origin() })
+  const data = writeDeckArchive(entries)
+  if (writtenArchiveProblem(entries, data))
+    return { kind: 'text', reason: 'too-large' }
+  const names = new Set(kept.images.map(image => image.name))
+  return { kind: 'archive', data, missing: cited.filter(name => !names.has(name)) }
+}
+
+/** The largest zip file {@link zipWriter} writes: the format gives 32 bits to a position in the file. */
+const MAX_ZIP_BYTES = 2 ** 32 - 1
+
+/** Writes a zip file entry by entry, for a file too large to hold: each call returns the bytes it adds to the file. */
+export function zipWriter(): { add: (entry: ArchiveEntry) => Uint8Array[], end: () => Uint8Array[] } {
+  let chunks: Uint8Array[] = []
+  let written = 0
+  const zip = new Zip((error, chunk) => {
+    if (error)
+      throw error
+    chunks.push(chunk)
+  })
+  const added = () => {
+    const ready = chunks
+    chunks = []
+    written += ready.reduce((sum, chunk) => sum + chunk.length, 0)
+    if (written > MAX_ZIP_BYTES)
+      throw new Error('The files pass the 4 GB of a zip file')
+    return ready
+  }
+  return {
+    add({ path, data }) {
+      const file = /\.(?:md|txt)$/.test(path) ? new ZipDeflate(path) : new ZipPassThrough(path)
+      zip.add(file)
+      file.push(data, true)
+      return added()
+    },
+    end() {
+      zip.end()
+      return added()
+    },
+  }
 }
 
 /** The deck an archive holds: its slug, its text, its description and its images, by their path from the root of the deck. */

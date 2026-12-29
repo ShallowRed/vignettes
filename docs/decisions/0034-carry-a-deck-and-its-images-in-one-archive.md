@@ -35,6 +35,6 @@ The archive of a deck is a zip file that holds at its root one `<slug>.md`, the 
 
 ## Confirmation
 
-- `eslint.config.js`, in error in the CI: `fflate` is imported in `packages/archive/src` alone, and `jszip` in `packages/pptx/src` and three tests of the PowerPoint export.
+- `eslint.config.js`, in error in the CI: `fflate` is imported in `packages/archive/src` alone, and `jszip` in `packages/pptx/src`, three tests of the PowerPoint export and the test of the archive of a space.
 - The unit tests of the layout, of the reading of hand-written archives and of `push` and `check` of an archive, in error in the CI.
 - The end-to-end tests of the studio that create a deck from an archive and download one, in error in the CI.

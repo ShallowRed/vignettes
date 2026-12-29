@@ -4,6 +4,17 @@ export default defineAppConfig({
       primary: 'blue',
       neutral: 'neutral',
     },
+    // A long title wraps before the button that closes the window.
+    modal: {
+      slots: {
+        wrapper: 'min-w-0 pe-10',
+      },
+    },
+    slideover: {
+      slots: {
+        wrapper: 'min-w-0 pe-10',
+      },
+    },
     radioGroup: {
       variants: {
         variant: {

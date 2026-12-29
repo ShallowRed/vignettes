@@ -10,7 +10,7 @@ import { hasRecetteData, isRecetteSeeded, recetteImages, resetRecette } from '..
 import { useDbContent, useDeckMeta, useGrants, useMediaIndex, useProjectStore } from '../../layers/studio/server/utils/sources'
 import { useAccountStore, useMemberStore } from '../../layers/studio/server/utils/users'
 import { RECETTE_INVITED_HANDLE, RECETTE_PERSONAS } from '../../layers/studio/shared/recette/personas'
-import { anon, asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
+import { anon, asUser, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
 // The kit is gated twice: the environment flag, then an owner session (which
 // mints the pass) or the pass itself. Persona logins and the seed run against
@@ -83,23 +83,28 @@ describe('recette kit gate', () => {
 
   it('refuses the pass once its holder stopped being an owner', async () => {
     const pass = await ownerPass()
+    await seedAccount(9, 'chief', 'owner')
     await useMemberStore().setRole(1, 'viewer')
     try {
       await expect(status(asUser(2, 'v', { cookies: { recette_pass: pass } }))).rejects.toMatchObject({ statusCode: 403 })
     }
     finally {
       await useMemberStore().setRole(1, 'owner')
+      await useMemberStore().leave(9)
     }
   })
 
-  it('refuses the pass once the account of its holder is suspended', async () => {
+  it.each([
+    ['suspended', { suspensionReason: 'Hameçonnage' }, { suspensionReason: null }],
+    ['closed', { closingAt: new Date() }, { closingAt: null }],
+  ])('refuses the pass once the account of its holder is %s', async (_, change, back) => {
     const pass = await ownerPass()
-    await useAccountStore().setSuspension(1, 'Hameçonnage')
+    await testRows().update('users', change, { id: 1 })
     try {
       await expect(status(asUser(2, 'v', { cookies: { recette_pass: pass } }))).rejects.toMatchObject({ statusCode: 403 })
     }
     finally {
-      await useAccountStore().setSuspension(1, null)
+      await testRows().update('users', back, { id: 1 })
     }
   })
 

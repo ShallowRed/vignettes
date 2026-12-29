@@ -14,6 +14,9 @@ export function invitedPlaceholder(login: string): string {
   return `${INVITED_PREFIX}${login}`
 }
 
+/** The SQL pattern of the placeholders. */
+export const INVITED_PATTERN = `${INVITED_PREFIX}%`
+
 export function isInvitedPlaceholder(providerId: string): boolean {
   return providerId.startsWith(INVITED_PREFIX)
 }

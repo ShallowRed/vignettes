@@ -40,14 +40,19 @@ const AUTHORIZATION_CHECK_MS = 30_000
 // reads the database runs in the space of the peer.
 /** Why a peer loses its connection, as the reason of the close; null while it may edit the deck. Throws while the database does not answer. */
 async function refusalOf(peer: Peer, deck: string, space: number): Promise<string | null> {
-  if (await useInstanceStores().spaces.suspension(space) !== null)
+  const { suspension, closing } = await useInstanceStores().spaces.state(space)
+  if (suspension !== null)
     return CLOSE_REASONS.suspended
+  if (closing !== null)
+    return CLOSE_REASONS.closed
   return await withSpace(space, async () => {
     const actor = await getActorFromRequest(peer.request)
     if (actor.unread)
       throw new Error('the database did not give the account')
     if (actor.suspension !== undefined)
       return CLOSE_REASONS.suspended
+    if (actor.closing)
+      return CLOSE_REASONS.closed
     return await canActorEditDeck(actor, deck) ? null : 'Forbidden'
   })
 }

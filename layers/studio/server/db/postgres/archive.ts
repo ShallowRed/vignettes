@@ -7,7 +7,7 @@ import { recordDeckMedia } from './media-index.ts'
 import { reserveDecks } from './quota.ts'
 import { deckAliases, decks, deckVersions, projects } from './schema.ts'
 
-/** PostgreSQL adapter for the rows the content scripts exchange. */
+/** PostgreSQL adapter for the rows the archive of a space lists and the content scripts exchange. */
 export function createContentArchive(db: PostgresDb): ContentArchive {
   return {
     async decks() {
@@ -32,6 +32,11 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
         .from(decks)
         .leftJoin(deckVersions, eq(deckVersions.id, decks.publishedVersionId))
         .orderBy(asc(decks.slug))
+      return rows.map(({ deletedAt, ...row }) => ({ ...row, trashed: deletedAt !== null }))
+    },
+
+    async list() {
+      const rows = await db.select({ slug: decks.slug, publishedVersionId: decks.publishedVersionId, deletedAt: decks.deletedAt }).from(decks).orderBy(asc(decks.slug))
       return rows.map(({ deletedAt, ...row }) => ({ ...row, trashed: deletedAt !== null }))
     },
 

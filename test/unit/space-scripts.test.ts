@@ -146,6 +146,20 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
       await inSpace((await instance.spaces.bySlug('equipe'))!.id).members.setRole(id, 'owner')
       return id
     }))
+    expect(run('account-suspension', [zoe, 'on', 'Hameçonnage'])).toMatchObject({ stdout: expect.stringContaining('sans autre propriétaire ouvert') })
+    await onDatabase(({ instance }) => instance.accounts.upsertOAuthLogin({ provider: 'github', providerId: '77', login: 'yan' }, { claimInvited: true }))
+
+    // An owner whose account is closed keeps no space open.
+    await onDatabase(async ({ instance: { accounts } }) => {
+      await accounts.upsertOAuthLogin({ provider: 'github', providerId: '78', login: 'zoe' }, { claimInvited: true })
+      await accounts.setSuspension(Number(zoe), null)
+      await accounts.close(Number(zoe))
+    })
+    expect(run('account-suspension', [yan, 'on', 'Hameçonnage'])).toMatchObject({ status: 0, stdout: expect.stringContaining('sans autre propriétaire ouvert') })
+    await onDatabase(async ({ instance: { accounts } }) => {
+      await accounts.setSuspension(Number(yan), null)
+      await accounts.reopen(Number(zoe))
+    })
 
     expect(run('space-suspension', ['equipe', 'on', 'Page', 'd’hameçonnage'])).toMatchObject({ status: 0, stdout: expect.stringContaining('suspendu, motif « Page d’hameçonnage »') })
     expect(run('account-suspension', [zoe, 'on', 'Hameçonnage'])).toMatchObject({ status: 0, stdout: expect.stringMatching(/\(zoe\) : suspendu[\s\S]*propriétaire de equipe, avec yan/) })
@@ -164,9 +178,11 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
   it('delete an account of the instance, unless it owns a space', async () => {
     await ownFirstSpace()
     const role = (value: 'owner' | 'viewer') => onDatabase(async ({ instance, inSpace }) => inSpace((await instance.spaces.bySlug('equipe'))!.id).members.setRole(2, value))
-    await onDatabase(async ({ instance }) => {
+    await onDatabase(async ({ instance, inSpace }) => {
       await instance.accounts.upsertOnLogin({ id: 2, login: 'zoe' })
-      await instance.spaces.create({ slug: 'equipe', name: 'Équipe' })
+      await instance.accounts.upsertOnLogin({ id: 3, login: 'yan' })
+      const { id } = await instance.spaces.create({ slug: 'equipe', name: 'Équipe' })
+      await inSpace(id).members.setRole(3, 'owner')
     })
     const account = () => onDatabase(({ instance }) => instance.accounts.getAccount(2))
 

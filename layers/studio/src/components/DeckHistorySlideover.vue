@@ -265,7 +265,7 @@ useFocusAfterWait(() => restoring.value)
   <USlideover
     v-model:open="open"
     :title="t('deck.history.title')"
-    :ui="{ content: 'sm:max-w-5xl', body: 'p-0 sm:p-0' }"
+    :ui="{ content: 'sm:max-w-5xl', wrapper: 'pe-0', body: 'p-0 sm:p-0' }"
   >
     <template #actions>
       <UButton

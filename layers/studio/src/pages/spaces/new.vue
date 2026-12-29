@@ -94,6 +94,7 @@ const provider = computed(() => providerOf(user.value?.login ?? ''))
           <SpaceCreateForm
             v-else
             :has-personal="opening.hasPersonal"
+            :personal-closing-until="opening.personalClosingUntil"
             :person="user?.name || user?.login || ''"
             @cancel="openHome"
             @refused="refetch()"
