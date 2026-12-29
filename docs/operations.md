@@ -63,7 +63,7 @@ install -d -m 700 -o 1000 -g 1000 <folder>
 docker compose run --rm --no-deps -v <folder>:/export <service> node .output/server/commands/space-export.mjs <name> /export
 ```
 
-It writes what the person's own download would give. Delete the folder once you have sent it. The command ends with an error when images are missing, and lists them in `images-manquantes.txt`. If the output is `Killed`, or the exit code 137, the container ran out of memory and the export is incomplete: empty the folder and start again with a higher memory limit.
+It writes what the person's own download would give. Delete the folder once you have sent it. The command ends with an error when images are missing, and lists them in `images-manquantes.txt`. With the exit code 137, the container ran out of memory and the export is incomplete: empty the folder and start again with a higher memory limit.
 
 From a checkout, the same commands are `mise run space:suspension` and so on. Take the version that the server runs: a command refuses a database that lacks one of its migrations. The server log does not record commands.
 
