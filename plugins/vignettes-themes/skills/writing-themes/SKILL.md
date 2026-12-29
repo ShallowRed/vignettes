@@ -13,14 +13,14 @@ description: >-
 
 A theme is a directory holding a `theme.json` manifest, an SCSS entry named after the theme and an optional `assets/` directory. The references beside this file are copied from the repository:
 
-- `references/theme-system.md`: the layers, the manifest, the token contract, the compilation, the publication of a tenant theme, the slide classes by role, and the section "Checking a theme".
-- `references/theme-kit.md`: `@vignettes/theme-kit`, its base skin and its `layout` preset.
+- `references/theme-system.md`: the layers, the manifest, the publication of a tenant theme, the slide classes by role, and the section "Checking a theme".
+- `references/theme-kit.md`: `@vignettes/theme-kit`, the token contract, its base skin and its `layout` preset.
 - `references/theme-dsfr.md`: `@vignettes/theme-dsfr`, its Sass variables and its entries.
 - `references/control-deck.md`: the deck that shows each slide role and each element a theme colors.
 
 ## Where a theme is written
 
-Writing and checking a theme needs a clone of the Vignettes repository (`ShallowRed/vignettes`, private), set up with `mise install` and `mise run setup`. A team theme goes in `presentations/themes/<name>/`, the content directory of the instance, and takes a name other than `dsfr` and `minimal`. Start from a copy of `examples/themes/exemple-marque`, which sets the twelve tokens, paints the section slides and fills `preview`; rename its directory, its SCSS file and the `name` of its manifest.
+Writing and checking a theme needs a clone of the Vignettes repository (`https://github.com/ShallowRed/vignettes`), set up with `mise install` and `mise run setup`. A team theme goes in `presentations/themes/<name>/`, the content directory of the instance, and takes a name other than `dsfr` and `minimal`. Start from a copy of `examples/themes/exemple-marque`, which sets the twelve tokens, paints the section slides and fills `preview`; rename its directory, its SCSS file and the `name` of its manifest.
 
 The SCSS entry can `@use` the entries of `@vignettes/theme-kit` and `@vignettes/theme-dsfr` and the files of the theme directory: the operator of the instance compiles it in a clone of the repository. Fonts and images go in `assets/`, served at `/themes/<name>/assets/`.
 

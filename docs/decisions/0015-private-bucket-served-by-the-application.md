@@ -8,7 +8,7 @@ decision-makers: Lucas Poulain
 
 ## Context and problem
 
-How does a reader reach the files that an instance keeps in its bucket, uploaded media, frozen bundles and published themes, when some of them belong to a private deck? A private or semi-private deck opens only to the people that [access-matrix.md](../access-matrix.md) names, and an image it cites or the bundle it was frozen to must not open to anyone else. The bucket is S3-compatible, and another provider changes its endpoint, its region and its keys.
+How does a reader reach the files that an instance keeps in its bucket, uploaded media, frozen bundles and published themes, when some of them belong to a private deck? A private or semi-private deck opens only to the people that [access.md](../access.md) names, and an image it cites or the bundle it was frozen to must not open to anyone else. The bucket is S3-compatible, and another provider changes its endpoint, its region and its keys.
 
 ## Considered options
 
@@ -35,4 +35,4 @@ Without bucket keys, the same routes read local folders: `.media/`, `.frozen/`, 
 ## Confirmation
 
 - `test/unit/media-access.test.ts` checks that `decideMediaAccess` refuses an image of a private deck, of a semi-private deck without its password and of no deck, and that the `/media/**` route answers 404 then; `test/unit/frozen-route.test.ts` checks that a bundle closes with its deck and that a name is gated on the deck whose bundle it reads. Both run in error in the CI.
-- No check reads whether the bucket of an instance is private: we create it private when we deploy the instance, following the guide of its platform ([deploy-scalingo.md](../deploy-scalingo.md)).
+- No check reads whether the bucket of an instance is private: we create it private when we deploy the instance, as [operations.md](../operations.md#create-the-bucket) says.

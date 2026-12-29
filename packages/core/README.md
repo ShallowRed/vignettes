@@ -1,14 +1,10 @@
 # @vignettes/core
 
-What a deck is, without a framework: the dialect contract, the metadata schema, the slide model, deck resolution, the render transforms and the theme tokens. It depends on `zod`, `js-yaml`, `yaml`, `flat` and `slugify`, and runs the same on a client, a server or in a command.
-
-```bash
-pnpm add @vignettes/core
-```
+The deck format of Vignettes, without a framework: the frontmatter schema, the slide boundaries, the component contract, the checks, the render transforms and the theme tokens. It runs the same in a browser, on a server and in a command.
 
 ## Deck resolution
 
-`resolveDeck` is the single answer to "what is the configuration of this deck?". It merges the layers a deck is made of, validates them once through the zod schema, and returns metadata, body and provenance.
+`resolveDeck` answers what the configuration of a deck is. It merges the layers of a deck, validates them once, and returns the metadata, the body and the origin of each value.
 
 ```ts
 import { resolveDeck } from '@vignettes/core/deck'
@@ -16,20 +12,11 @@ import { resolveDeck } from '@vignettes/core/deck'
 const { meta, body, provenance } = await resolveDeck({ raw, preset })
 ```
 
-## Ports
-
-The core declares the contracts and leaves the implementations to whoever has the I/O.
-
-| port | answers |
-|---|---|
-| `ContentSource` | where a deck's markdown comes from |
-| `ContentWriter` | where an edit is persisted |
-| `DraftStore` | the collaborative state of a deck being written |
-| `DeckParser` | how markdown becomes slides, by headings or by separators |
+The package declares four ports, which the host implements: `ContentSource`, where the Markdown of a deck comes from, `ContentWriter`, where an edit goes, `DraftStore`, the collaborative state of a draft, and `DeckParser`, how Markdown becomes slides.
 
 ## The component contract
 
-`BUILT_IN_COMPONENTS` lists what the render layer ships. `registerDeckComponents` adds to it, which is how an extension module or a tenant declares its own components: the parser then knows whether one takes the whole slide, and the renderer resolves its authoring name. A component declared with an `example` and a `description` is offered by the editor of the studio, in its help, its insert menu and its autocompletion, in the language of the interface. The example gives the attributes and the content the editor inserts, each text the same in every language or given in French and in English (`{ fr, en }`), with `${…}` placeholders; `exampleSource` writes it in the deck syntax.
+`BUILT_IN_COMPONENTS` lists the components of the render module, and `registerDeckComponents` adds those of an extension or of an application. The editor of the studio offers a component that has an `example` and a `description`. The example gives the attributes and the content to insert, in one text or in French and English (`{ fr, en }`), with `${…}` placeholders.
 
 ```ts
 import { registerDeckComponents } from '@vignettes/core/deck'
@@ -47,7 +34,7 @@ registerDeckComponents([
 
 ## Extensions
 
-`registerDeckExtension` adds to the format what an extension package declares: its components, which it passes to `registerDeckComponents`, the group an editor lists them under, its media schemes, one key of the frontmatter under the name of the extension, its checks and its block checks. A package calls it in a plugin of the application and in a server plugin, before a deck is read, as `@vignettes/storybook` does with `STORYBOOK_EXTENSION` ([decision 0026](https://github.com/ShallowRed/vignettes/blob/main/docs/decisions/0026-extensions-add-media-schemes-a-key-and-checks.md)). It throws for a scheme name outside the form `^[a-z][a-z\d-]*$` or that names an address scheme (`https`, `data`, `javascript`…), a scheme that another extension declares, a problem code that another extension or the core declares, a key of the frontmatter of the core, a group of components that another extension or the core declares, and a check of a scheme or a component the extension does not declare.
+`registerDeckExtension` adds to the format what an extension package declares: its components, which it passes to `registerDeckComponents`, the group an editor lists them under, its media schemes, one key of the frontmatter under the name of the extension, its checks and its block checks. A package calls it in a plugin of the application and in a server plugin, before a deck is read, as `@vignettes/storybook` does with `STORYBOOK_EXTENSION` ([decision 0026](https://github.com/ShallowRed/vignettes/blob/main/docs/decisions/0026-extensions-add-media-schemes-a-key-and-checks.md)). It throws for a name that the core or another extension already declares, and for a check of a scheme or a component that the extension does not declare.
 
 - A media scheme gives the `src` of `:layout` the form `<scheme>:<id>`. The scheme resolves the id to the address of a frame, from the frontmatter of the deck, and the core keeps that address when `isDeckUrl` takes it as a page and `isRefusedEmbedUrl` lets the page load it. A reference whose scheme no extension declares gives the warning `layout-unknown-scheme`, and the slide has no media. `parseMediaReference` reads a reference, and `mediaReferences` finds the references of a deck with their place in the text.
 - The key of the frontmatter joins the schema that `deckMetaSchema()` returns.

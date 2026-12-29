@@ -8,7 +8,7 @@ decision-makers: Lucas Poulain
 
 ## Context and problem
 
-How does Vignettes serve several organisations, each with its decks, its themes and its people? The application of an organisation extends the studio layer and adds its themes and its components in code, such as its brand component (Directory Structure in [architecture.md](../architecture.md)). The data of one organisation must stay out of reach of the people of another.
+How does Vignettes serve several organisations, each with its decks, its themes and its people? The application of an organisation extends the studio layer and adds its themes and its components in code, such as its brand component ([architecture.md](../architecture.md#layers)). The data of one organisation must stay out of reach of the people of another.
 
 ## Considered options
 
@@ -22,10 +22,10 @@ One instance serves one organisation. [0039](0039-an-instance-serves-several-spa
 
 - No table has a column of organisation: an account, a deck or a grant belongs to the instance whose database holds it, and a person who works with two organisations has an account on each instance.
 - The instances that share a bucket share their uploaded media and their frozen bundles, whose keys (`media/…`, `frozen/…`) carry no prefix of instance.
-- Each organisation runs its own database, bucket, domains and OAuth apps, which [deploy-scalingo.md](../deploy-scalingo.md) creates for each instance.
+- Each organisation runs its own database, bucket, domains and OAuth apps, which [operations.md](../operations.md) creates for each instance.
 - We publish a theme to each instance that uses it with `mise run theme:push`, and again after a change of `@vignettes/theme-kit` or `@vignettes/theme-dsfr`, which the server reports as a gap ([theme-system.md](../theme-system.md)).
 - Another arrangement may replace this one or run beside it when a need calls for it.
-- A deck moves to another instance as its Markdown file, which `mise run content:push` sends; an image it cites by path or that the editor uploaded keeps working there ([presentation-format.md](../presentation-format.md)).
+- A deck moves to another instance as its Markdown file, which `mise run content:push` sends; an image it cites by path or that the editor uploaded keeps working there ([operations.md](../operations.md#content)).
 
 ## Confirmation
 
