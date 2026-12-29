@@ -82,6 +82,9 @@ const DATA_MIGRATIONS: DataMigration[] = [
   { name: 'replace-directory-names-that-are-not-slugs', change: replaceDirectoryNamesThatAreNotSlugs },
 ]
 
+/** What a new space records as applied: its content is written by the version of the server that knows these migrations. */
+export const DATA_MIGRATION_NAMES: string[] = DATA_MIGRATIONS.map(({ name }) => name)
+
 /** Runs the data migrations not applied yet in the space of `rewrites`, each in its own transaction. */
 export async function runDataMigrations(rewrites: ContentRewrites): Promise<void> {
   const applied = await rewrites.appliedMigrations()

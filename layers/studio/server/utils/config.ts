@@ -73,9 +73,12 @@ export function readOrigins(env: Record<string, string | undefined>, bundle: Pic
   return { studio: originOf(env.NUXT_STUDIO_URL), decks: originOf(env.NUXT_PUBLIC_DECKS_URL) }
 }
 
-/** A frozen bundle holds one deck and has neither origin: it leaves the setting out. */
-export function readSpaceAddresses(env: Record<string, string | undefined>, bundle: Pick<BundleConfig, 'enabled'>): boolean {
-  return env.NUXT_SPACE_ADDRESSES === '1' && !bundle.enabled
+/** A frozen bundle holds one deck and has neither origin: it leaves the settings of the spaces out. */
+export function readSpaceSettings(env: Record<string, string | undefined>, bundle: Pick<BundleConfig, 'enabled'>): { spaceAddresses: boolean, spaceSignup: boolean } {
+  return {
+    spaceAddresses: env.NUXT_SPACE_ADDRESSES === '1' && !bundle.enabled,
+    spaceSignup: env.NUXT_SPACE_SIGNUP === '1' && !bundle.enabled,
+  }
 }
 
 /**
@@ -109,8 +112,7 @@ export function serverConfig(): ServerConfig {
     trustedProxyHops: /^\d+$/.test(env.NUXT_TRUSTED_PROXY_HOPS ?? '') ? Number(env.NUXT_TRUSTED_PROXY_HOPS) : 0,
     bundle,
     origins: readOrigins(env, bundle),
-    spaceAddresses: readSpaceAddresses(env, bundle),
-    spaceSignup: env.NUXT_SPACE_SIGNUP === '1',
+    ...readSpaceSettings(env, bundle),
     telemetryOrigins: readTelemetryOrigins(env),
   }
 }

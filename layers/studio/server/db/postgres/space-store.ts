@@ -4,9 +4,10 @@ import type { PostgresDb } from './index.ts'
 import { and, asc, eq, isNotNull, ne, sql } from 'drizzle-orm'
 import { isSpaceName } from '../../../shared/origins/space-address.ts'
 import { FIRST_SPACE, limitsOf, openingRefusal, TEAM_LIMITS } from '../../../shared/spaces/index.ts'
+import { DATA_MIGRATION_NAMES } from '../data-migrations.ts'
 import { FirstSpaceError, InvalidSpaceNameError, SpaceNameTakenError, SpaceOpeningError } from '../ports.ts'
 import { enterSpace } from './index.ts'
-import { decks, spaceMembers, spaceNames, spaces, users } from './schema.ts'
+import { dataMigrations, decks, spaceMembers, spaceNames, spaces, users } from './schema.ts'
 
 /** Joins the account of a personal space, whose suspension closes the space too. */
 export const PERSONAL_ACCOUNT = and(eq(users.id, spaces.createdBy), eq(spaces.kind, 'personal'))
@@ -24,12 +25,18 @@ async function keepName(tx: PostgresDb, spaceId: number, name: string): Promise<
     throw new SpaceNameTakenError(name)
 }
 
-/** Adds a space under its first name; throws when another space has, or has had, it. */
+/**
+ * Adds a space under its first name, and enters it for the rest of the
+ * transaction; throws when another space has, or has had, that name. The next
+ * start of the server would rewrite the decks of a space without its data migrations.
+ */
 async function insertSpace(tx: PostgresDb, values: typeof spaces.$inferInsert): Promise<Space> {
   const [space] = await tx.insert(spaces).values(values).onConflictDoNothing().returning(STORED)
   if (!space)
     throw new SpaceNameTakenError(values.slug)
   await keepName(tx, space.id, values.slug)
+  await tx.execute(enterSpace(space.id))
+  await tx.insert(dataMigrations).values(DATA_MIGRATION_NAMES.map(name => ({ spaceId: space.id, name, appliedAt: new Date() })))
   return { ...space, suspension: null }
 }
 
@@ -79,7 +86,6 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
         if (refusal)
           throw new SpaceOpeningError(refusal)
         const space = await insertSpace(tx, { slug, name, kind, ...limitsOf(kind), createdAt: new Date(), createdBy: account })
-        await tx.execute(enterSpace(space.id))
         await tx.insert(spaceMembers).values({ spaceId: space.id, userId: account, role: 'owner' })
         await tx.update(users).set({ spacesCreated: opening.created + 1 }).where(eq(users.id, account))
         return space
