@@ -5,11 +5,11 @@
   </picture>
 </h1>
 
-Vignettes is a self-hosted studio for slide decks written in Markdown. A team writes its decks together in the browser, with components for quotes, diagrams, charts and live Storybook stories, and publishes each one for everyone, behind a password or for named people.
+Vignettes turns a plain Markdown file into a well-composed presentation. You write what you want to say, and the slides come out looking as if someone had taken care over the layout. The design lives in a theme your team can make its own, so you can spend your time on the content.
 
 [Website](https://vignettes.io) · [Documentation](https://vignettes.io/en/docs) · [Playground](https://vignettes.io/en/playground) · [Command line on npm](https://www.npmjs.com/package/@vignettes/cli)
 
-![The editor: Markdown on the left, the rendered slide on the right](docs/assets/editor.png)
+![Four slides of a deck: a title, a text beside an illustration, a diagram of three steps and a bar chart](docs/assets/slides.png)
 
 ## A deck
 
@@ -17,19 +17,23 @@ A deck is one Markdown file. `---` starts a slide, `----` a vertical one, and th
 
 ```markdown
 ---
-title: My deck
+title: Monday update
 theme: dsfr
 ---
 
-# Title slide
+# Monday update
+
+:subtitle{text="December 8"}
 
 ---
 
-## First section
+### Welcoming Camille
 
-::Quote{author="Ada Lovelace"}
-The engine might compose elaborate pieces of music.
-::
+:layout{media="right" src="/images/desk.svg" alt="A desk ready for a new arrival"}
+
+She joins the team on January 4.
+
+Her desk is ready.
 ```
 
 The [guide for authors](https://vignettes.io/en/docs) teaches the format, and [examples/vignettes-demo.md](examples/vignettes-demo.md) is a complete deck.
