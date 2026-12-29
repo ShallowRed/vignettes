@@ -297,14 +297,13 @@ export function createAccountStore(db: PostgresDb): AccountStore {
 
     async reopen(id) {
       return db.transaction(async (tx) => {
-        const personal = and(eq(spaces.createdBy, id), eq(spaces.kind, 'personal'))
+        const personal = (await tx.select({ id: spaces.id }).from(spaces).where(and(eq(spaces.createdBy, id), eq(spaces.kind, 'personal')))).map(space => space.id)
         // The space before the account, as every transaction that takes both.
-        await lockSpaces(tx, (await tx.select({ id: spaces.id }).from(spaces).where(personal)).map(space => space.id))
+        await lockSpaces(tx, personal)
         const reopened = await tx.update(users).set({ closingAt: null }).where(eq(users.id, id)).returning({ id: users.id })
         if (reopened.length === 0)
           return false
-        // A space the person closed apart stays closed, and gets the whole `CLOSING_DAYS` again.
-        await tx.update(spaces).set({ closingAt: new Date() }).where(and(personal, isNotNull(spaces.closingAt)))
+        await renewClosing(tx, { spaces: personal })
         return true
       })
     },

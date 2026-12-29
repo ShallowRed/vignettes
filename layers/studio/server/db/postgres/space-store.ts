@@ -21,7 +21,8 @@ export const CLOSING = sql<Date | null>`coalesce(${spaces.closingAt}, ${users.cl
 
 /**
  * Gives spaces and an account the whole `CLOSING_DAYS` again, where a person
- * closed them: their owner could not reopen them during a suspension.
+ * closed them: their owner could not reopen them while they were suspended, or
+ * while the account of that owner was closed.
  */
 export async function renewClosing(tx: PostgresDb, { spaces: ids, account }: { spaces: number[], account?: number }): Promise<void> {
   const closingAt = new Date()

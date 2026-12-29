@@ -207,7 +207,7 @@ select setval(pg_get_serial_sequence('spaces', 'id'), (select max(id) from space
 commit;
 ```
 
-The last statement keeps a new space away from the number of a space created after the backup, whose images are still in the bucket. Suspend again the spaces and the accounts suspended since the backup, which the lines `[security]` of the log name, then set `NUXT_SPACE_PURGE` again.
+The images of an erased space stay `MEDIA_KEPT_DAYS` after its rows: an older backup brings its decks back without them. The last statement keeps a new space away from the number of a space created after the backup, whose images are still in the bucket. Suspend again the spaces and the accounts suspended since the backup, which the lines `[security]` of the log name, then set `NUXT_SPACE_PURGE` again.
 
 ## Content
 
