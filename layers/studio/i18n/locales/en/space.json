@@ -1,0 +1,43 @@
+{
+  "space": {
+    "create": "Create a space",
+    "kind": {
+      "personal": "Personal space",
+      "team": "Team space"
+    },
+    "new": {
+      "title": "New space",
+      "submit": "Create the space",
+      "kind": {
+        "label": "Type of space",
+        "personal": "For your presentations, which you share with the people you choose.",
+        "team": "To write together, with the people you invite."
+      },
+      "hasPersonal": "You already have a personal space.",
+      "teamPlaceholder": "Name of the team",
+      "address": {
+        "help": "It will be in your links, and anyone will be able to tell that it is taken.",
+        "taken": "This address is already taken.",
+        "reserved": "This address is reserved.",
+        "invalid": "An address is written with lowercase letters without accents, digits and hyphens.",
+        "change": "Change the address."
+      },
+      "privacy": {
+        "personal": "Your presentations will be private: a person will need a share to read them.",
+        "team": "The presentations will be private: a person outside the team will need a share to read them."
+      },
+      "limits": "The space can hold {decks} presentations and {images} of images.",
+      "unverified": {
+        "title": "Email address to verify",
+        "github": "Vignettes has no verified address for your GitHub account, and creating a space requires one. Once the address is verified in the GitHub settings, sign in again.",
+        "google": "Vignettes has no verified address for your Google account, and creating a space requires one. Once the address is verified in your Google account, sign in again.",
+        "settings": "Open the GitHub settings",
+        "signIn": "Sign in again"
+      },
+      "tooMany": "You have already created {count} spaces, the most an account can create.",
+      "signedOut": "Your session has expired: sign in again in another tab, then try again.",
+      "tooManyAttempts": "Too many attempts. Try again in a few minutes.",
+      "failed": "The space could not be created."
+    }
+  }
+}

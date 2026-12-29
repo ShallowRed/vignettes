@@ -1,4 +1,5 @@
 import type { AccountSpace } from '#shared/access'
+import type { SpaceKind } from '#shared/spaces'
 import type { H3Event } from 'h3'
 import type { Space } from '../db/ports'
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -86,8 +87,9 @@ export interface RequestSpace {
   id: number
   slug: string | null
   name: string | null
+  kind: SpaceKind | null
   written: string | null
-  /** Why the operator suspended the space (`Space.suspension`). */
+  /** Why the space is suspended (`Space.suspension`). */
   suspension: string | null
 }
 
@@ -101,7 +103,7 @@ export async function spaceOfRequest(event: H3Event): Promise<RequestSpace> {
   await databaseReady()
   const name = deckSpaceName(event) ?? event.context.spaceSlug as string | undefined
   if (name === undefined)
-    return { id: servedSpace(), slug: null, name: null, written: null, suspension: null }
+    return { id: servedSpace(), slug: null, name: null, kind: null, written: null, suspension: null }
   const space = await spaceNamed(name)
   if (!space)
     throw createError({ statusCode: 404, statusMessage: 'Not found' })

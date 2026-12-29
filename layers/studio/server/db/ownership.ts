@@ -6,9 +6,9 @@ export type TableOwner = 'instance' | 'space'
  * owner, each after the tables its foreign keys name.
  */
 export const TABLE_OWNERS = [
+  { table: 'users', owner: 'instance' },
   { table: 'spaces', owner: 'instance' },
   { table: 'spaceNames', owner: 'instance' },
-  { table: 'users', owner: 'instance' },
   { table: 'spaceMembers', owner: 'space' },
   { table: 'projects', owner: 'space' },
   { table: 'decks', owner: 'space' },

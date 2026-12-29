@@ -1,6 +1,7 @@
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, customType, doublePrecision, foreignKey, index, integer, json, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { SPACE_KINDS } from '../../../shared/spaces/index.ts'
 
 /**
  * The PostgreSQL tables, with the names, columns and TypeScript keys of the
@@ -15,6 +16,26 @@ const bytea = customType<{ data: Uint8Array, driverData: Uint8Array }>({
 /** A date to the millisecond, the precision of a JavaScript `Date`. */
 const date = (name: string) => timestamp(name, { mode: 'date', withTimezone: true, precision: 3 })
 
+/**
+ * `id` takes the next value of its identity sequence, which only grows, as the
+ * SQLite `AUTOINCREMENT`: an id is never given twice, historical GitHub ids
+ * included.
+ */
+export const users = pgTable('users', {
+  id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
+  provider: text('provider').notNull().default('github'),
+  providerId: text('provider_id').notNull().default(''),
+  login: text('login').notNull().unique(),
+  name: text('name'),
+  avatarUrl: text('avatar_url'),
+  createdAt: date('created_at').notNull(),
+  lastLoginAt: date('last_login_at').notNull(),
+  sessionVersion: integer('session_version').notNull().default(0),
+  suspensionReason: text('suspension_reason'),
+  email: text('email'),
+  spacesCreated: integer('spaces_created').notNull().default(0),
+}, table => [uniqueIndex('users_provider_identity').on(table.provider, table.providerId)])
+
 export const spaces = pgTable('spaces', {
   id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
   slug: text('slug').notNull().unique(),
@@ -23,7 +44,10 @@ export const spaces = pgTable('spaces', {
   suspensionReason: text('suspension_reason'),
   deckLimit: integer('deck_limit'),
   mediaLimitBytes: bigint('media_limit_bytes', { mode: 'number' }),
-})
+  kind: text('kind', { enum: SPACE_KINDS }).notNull().default('team'),
+  createdAt: date('created_at'),
+  createdBy: integer('created_by').references(() => users.id),
+}, table => [uniqueIndex('spaces_personal_account').on(table.createdBy).where(sql`${table.kind} = 'personal'`)])
 
 export const spaceNames = pgTable('space_names', {
   name: text('name').primaryKey(),
@@ -101,24 +125,6 @@ export const deckDrafts = pgTable('deck_drafts', {
   primaryKey({ columns: [table.spaceId, table.deckSlug] }),
   deckKey(table),
 ])
-
-/**
- * `id` takes the next value of its identity sequence, which only grows, as the
- * SQLite `AUTOINCREMENT`: an id is never given twice, historical GitHub ids
- * included.
- */
-export const users = pgTable('users', {
-  id: integer('id').primaryKey().generatedByDefaultAsIdentity(),
-  provider: text('provider').notNull().default('github'),
-  providerId: text('provider_id').notNull().default(''),
-  login: text('login').notNull().unique(),
-  name: text('name'),
-  avatarUrl: text('avatar_url'),
-  createdAt: date('created_at').notNull(),
-  lastLoginAt: date('last_login_at').notNull(),
-  sessionVersion: integer('session_version').notNull().default(0),
-  suspensionReason: text('suspension_reason'),
-}, table => [uniqueIndex('users_provider_identity').on(table.provider, table.providerId)])
 
 export const spaceMembers = pgTable('space_members', {
   spaceId: spaceId(),

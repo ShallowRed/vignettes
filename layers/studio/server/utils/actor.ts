@@ -5,7 +5,7 @@ import { isPrivileged, tokenRole } from '#shared/access'
 import { isErrorPage, pageOwner } from '#shared/origins'
 import { unsealSession } from 'h3'
 import { measureActorRead } from './actor-read'
-import { serverConfig, sessionSettings } from './config'
+import { opensSpaces, serverConfig, sessionSettings } from './config'
 import { requestSide } from './deck-origin'
 import { viewPassIdentity } from './deck-pass'
 import { authenticatePersonalToken, personalTokenActor } from './personal-token'
@@ -222,23 +222,28 @@ export async function sessionEndsAt(event: H3Event): Promise<number | null> {
  * and the SSR seed, so the header renders the same branch on server and client.
  * With the space addresses, it names the spaces of the account and the one the
  * header shows: a page of the instance, and the error page of an address that
- * names no space, show the last space, with its role there.
+ * names no space, show the last space, with its role there. A person who is
+ * not a member of a space that does not publish gets the name of its address in
+ * place of its title.
  */
 export async function getAppSession(event: H3Event): Promise<AppSession> {
   const actor = await getActor(event)
   const session = actor.id ? await getUserSession(event).catch(() => null) : null
-  const identity = { user: session?.user || null, loggedIn: !!session?.user, ...(actor.suspension !== undefined && { suspension: actor.suspension }) }
+  const identity = { user: session?.user || null, loggedIn: !!session?.user, ...(opensSpaces() && { opensSpaces: true }), ...(actor.suspension !== undefined && { suspension: actor.suspension }) }
   const inSpace = async () => ({ ...identity, role: actor.role, ...(isPrivileged(actor.role) && { publishes: await spacePublishes() }) })
   if (!serverConfig().spaceAddresses)
     return await inSpace()
   const spaces = identity.loggedIn ? await useAccountStore().spaces(actor.id!) : []
-  const { id, slug, name } = event.context.requestSpace as RequestSpace
-  if (slug !== null)
-    return { ...await inSpace(), space: { id, slug, name: name! }, spaces }
+  const { id, slug, name, kind } = event.context.requestSpace as RequestSpace
+  if (slug !== null) {
+    const member = actor.role !== 'anonymous'
+    const title = member || await spacePublishes() ? name! : slug
+    return { ...await inSpace(), space: { id, slug, name: title, ...(member && { kind: kind! }) }, spaces }
+  }
   if (pageOwner(event.path) !== 'instance' && !isErrorPage(event.path))
     return { ...identity, role: actor.role, spaces }
   const last = lastSpaceOf(event, spaces)
-  return { ...identity, role: last?.role ?? 'anonymous', space: last && { id: last.id, slug: last.slug, name: last.name }, spaces }
+  return { ...identity, role: last?.role ?? 'anonymous', space: last && { id: last.id, slug: last.slug, name: last.name, kind: last.kind }, spaces }
 }
 
 function readCookie(header: string | null, name: string): string | undefined {

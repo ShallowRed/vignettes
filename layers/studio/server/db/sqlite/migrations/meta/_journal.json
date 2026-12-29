@@ -211,6 +211,13 @@
       "when": 1798493840772,
       "tag": "0029_space_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1798540771333,
+      "tag": "0030_space_creation",
+      "breakpoints": true
     }
   ]
 }

@@ -77,6 +77,7 @@ export default defineConfig({
     }),
     server(SERVERS.spaces, {
       NUXT_SPACE_ADDRESSES: '1',
+      NUXT_SPACE_SIGNUP: '1',
       NUXT_STUDIO_URL: SPACES.studio,
       NUXT_PUBLIC_DECKS_URL: SPACES.decks,
       NUXT_PUBLIC_PRIVACY_CONTACT: 'contact@example.org',

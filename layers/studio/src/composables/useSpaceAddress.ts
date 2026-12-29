@@ -68,6 +68,11 @@ export function useSpaceAddress() {
     return { to: '/', external: true }
   }
 
+  /** Opens the home page of the studio, as {@link homeLink}. */
+  function openHome(): void {
+    window.location.assign('/')
+  }
+
   /** The path of the socket of a shared draft, whose upgrade reads the space in the query. */
   function collabAddress(deck: string): string {
     return `/collab?${new URLSearchParams({ deck, ...(space.value ? { space: space.value } : {}) })}`
@@ -83,5 +88,5 @@ export function useSpaceAddress() {
     return routeOwner(src) === 'space' ? studioAddress(src) : src
   }
 
-  return { space, pageAddress, spaceLink, openSpace, loginAddress, signInAddress, homeLink, collabAddress, deckFileAddress }
+  return { space, pageAddress, spaceLink, openSpace, loginAddress, signInAddress, homeLink, openHome, collabAddress, deckFileAddress }
 }

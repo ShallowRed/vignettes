@@ -35,6 +35,10 @@ try {
   await accounts.setSuspension(id, suspension.reason)
   console.log(`compte ${id} (${account.login}) : ${suspension.reason === null ? 'ouvert' : `suspendu, motif « ${suspension.reason} »`} dans ${describeDatabase(config)}`)
   for (const space of suspension.reason === null ? [] : owned) {
+    if (space.kind === 'personal') {
+      console.log(`espace personnel ${space.slug}, suspendu avec le compte`)
+      continue
+    }
     const others: string[] = []
     for (const member of await database.inSpace(space.id).members.list()) {
       if (member.role === 'owner' && (await accounts.getAccount(member.id))?.suspension === null)

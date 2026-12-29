@@ -74,6 +74,14 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
       expect((await user(first.id)).name).toBe('C.')
     })
 
+    it('keeps the last address the provider gave, and clears it for an account without a verified one', async () => {
+      const signIn = async (email?: string | null) => (await user((await store().upsertOAuthLogin({ provider: 'github', providerId: '77', login: 'dana', email })).id)).email
+      expect(await signIn('dana@example.org')).toBe('dana@example.org')
+      expect(await signIn()).toBe('dana@example.org')
+      expect(await signIn(null)).toBeNull()
+      expect(await signIn('dana@example.net')).toBe('dana@example.net')
+    })
+
     it('makes the first account of the instance alone an owner of the first space', async () => {
       const first = await store().upsertOAuthLogin(carol, { firstIsOwner: true })
       await expect(db.stores.members.roleOf(first.id)).resolves.toBe('owner')

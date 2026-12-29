@@ -1,3 +1,4 @@
+import type { SpaceKind } from '../spaces/index'
 import type { AccountRole, Role } from './roles'
 
 /**
@@ -38,6 +39,8 @@ export interface OAuthIdentity {
   login: string
   name?: string | null
   avatarUrl?: string | null
+  /** The address the provider verified, null without one; absent when this login did not read it. */
+  email?: string | null
 }
 
 /** An account of the instance, without the role it holds in a space. */
@@ -48,8 +51,9 @@ export interface AccountSpace {
   id: number
   slug: string
   name: string
+  kind: SpaceKind
   role: AccountRole
-  /** Whether the operator suspended the space, which then answers nobody. */
+  /** Whether the space is suspended (`Space.suspension`), and answers nobody. */
   suspended: boolean
 }
 

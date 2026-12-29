@@ -121,6 +121,8 @@ export const STATIC_API_ROUTES = [
   'GET /api/admin/trash',
   'GET /api/admin/users',
   'POST /api/admin/users/invite',
+  'GET /api/spaces',
+  'POST /api/spaces',
   'GET /api/auth/deck',
   'GET /api/auth/providers',
   'GET /api/auth/session',

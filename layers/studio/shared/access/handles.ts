@@ -30,6 +30,9 @@ export function isProviderHandle(provider: IdentityProvider, handle: string): bo
   return rest.length === 0 && !!local && !!domain && domain.includes('.')
 }
 
+/** The provider of a login: a Google account has its address as its login. */
+export const providerOf = (login: string): IdentityProvider => isProviderHandle('google', login) ? 'google' : 'github'
+
 /** Message keys of the label, the placeholder and the request for a valid handle of the handle field, per provider. */
 export function handleField(provider: IdentityProvider): { labelKey: string, placeholderKey: string, missingKey: string } {
   return provider === 'google'

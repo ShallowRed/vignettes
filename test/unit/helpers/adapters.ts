@@ -165,8 +165,8 @@ export function postgresRows(root: PostgresDb, spaceId = 1): Rows {
   }
 }
 
-/** Every table, by its SQL name, for the reset between tests. */
-const PG_TABLES = TABLES.map(name => getTableConfig(pgTable(name)).name).join(', ')
+/** Every table but `spaces` and `users`, by its SQL name, for the reset between tests: `spaces` names `users`, and a truncation of one would empty the other. */
+const PG_TABLES = TABLES.filter(name => name !== 'users').map(name => getTableConfig(pgTable(name)).name).join(', ')
 
 /** The SQL names of the tables a schema module declares, sorted. */
 export function schemaTableNames(module: Record<string, unknown>): string[] {
@@ -246,6 +246,8 @@ async function setupPglite(): Promise<AdapterFixture> {
     async reset() {
       await db.execute(sql.raw(`truncate ${PG_TABLES} restart identity cascade`))
       await db.execute(sql`delete from spaces where id <> 1`)
+      await db.execute(sql`delete from users`)
+      await db.execute(sql`select setval(pg_get_serial_sequence('users', 'id'), 1, false)`)
       await db.execute(sql`update spaces set slug = 'default', name = 'Default', publishes = true`)
       await db.execute(sql`insert into space_names (name, space_id, created_at) values ('default', 1, now())`)
       await db.execute(sql`select setval(pg_get_serial_sequence('spaces', 'id'), 1)`)

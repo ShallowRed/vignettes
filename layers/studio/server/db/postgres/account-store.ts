@@ -6,6 +6,7 @@ import { handleKey, invitedPlaceholder, isInvitedPlaceholder } from '../identiti
 import { readRole } from '../stored-values.ts'
 import { asAccount, enterSpace } from './index.ts'
 import { commentMessages, commentThreads, deckPermissions, personalTokens, projectPermissions, spaceMembers, spaces, users } from './schema.ts'
+import { PERSONAL_ACCOUNT, SUSPENSION } from './space-store.ts'
 
 type NewUser = Omit<typeof users.$inferInsert, 'id'>
 
@@ -32,6 +33,7 @@ export function createAccountStore(db: PostgresDb): AccountStore {
             login: identity.login,
             name: identity.name ?? null,
             avatarUrl: identity.avatarUrl ?? null,
+            email: identity.email,
             lastLoginAt: now,
           })
           .where(eq(users.id, existing.id))
@@ -50,6 +52,7 @@ export function createAccountStore(db: PostgresDb): AccountStore {
               login: identity.login,
               name: identity.name ?? null,
               avatarUrl: identity.avatarUrl ?? null,
+              email: identity.email,
               lastLoginAt: now,
             })
             .where(eq(users.id, stub.id))
@@ -64,6 +67,7 @@ export function createAccountStore(db: PostgresDb): AccountStore {
           login: identity.login,
           name: identity.name ?? null,
           avatarUrl: identity.avatarUrl ?? null,
+          email: identity.email,
           createdAt: now,
           lastLoginAt: now,
         })
@@ -161,6 +165,7 @@ export function createAccountStore(db: PostgresDb): AccountStore {
           await tx.delete(projectPermissions).where(eq(projectPermissions.userId, id))
           await tx.delete(spaceMembers).where(eq(spaceMembers.userId, id))
         }
+        await tx.update(spaces).set({ createdBy: null }).where(eq(spaces.createdBy, id))
         await tx.delete(personalTokens).where(eq(personalTokens.userId, id))
         await tx.delete(users).where(eq(users.id, id))
         return true
@@ -170,9 +175,10 @@ export function createAccountStore(db: PostgresDb): AccountStore {
     async spaces(id) {
       const rows = await db.transaction(async (tx) => {
         await tx.execute(asAccount(id))
-        return tx.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, role: spaceMembers.role, suspension: spaces.suspensionReason })
+        return tx.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, role: spaceMembers.role, suspension: SUSPENSION })
           .from(spaceMembers)
           .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
+          .leftJoin(users, PERSONAL_ACCOUNT)
           .where(and(eq(spaceMembers.userId, id), ne(spaceMembers.role, 'anonymous')))
           .orderBy(asc(spaces.id))
       })

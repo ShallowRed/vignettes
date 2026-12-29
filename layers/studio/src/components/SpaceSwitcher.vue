@@ -4,27 +4,29 @@ import { ROLE_CONFIG } from '#shared/access'
 import { useAppSession } from '../composables/useAppSession'
 
 // The name of the space of the page. It opens the list of the spaces of the
-// account when there is another one to go to.
+// account when there is another one to go to, or when the account may create one.
 defineProps<{
   /** On the home page of the space, where the name is the title of the header. */
   home?: boolean
 }>()
 
 const { t } = useI18n()
-const { space, spaces } = useAppSession()
+const { session, loggedIn, space, spaces } = useAppSession()
 const { spaceLink, openSpace } = useSpaceAddress()
 
-const switches = computed(() => spaces.value.some(({ id }) => id !== space.value?.id))
+const creates = computed(() => loggedIn.value && session.value?.opensSpaces)
+const switches = computed(() => creates.value || spaces.value.some(({ id }) => id !== space.value?.id))
 const items = computed<DropdownMenuItem[][]>(() => [
-  [{ type: 'label', label: t('common.header.spaces') }],
-  spaces.value.map(({ id, slug, name, role, suspended }) => ({
+  spaces.value.length ? [{ type: 'label' as const, label: t('common.header.spaces') }] : [],
+  spaces.value.map(({ id, slug, name, kind, role, suspended }) => ({
     label: name,
-    description: suspended ? t('common.header.suspendedSpace') : t(ROLE_CONFIG[role].labelKey),
+    description: suspended ? t('common.header.suspendedSpace') : t(kind === 'personal' && role === 'owner' ? 'space.kind.personal' : ROLE_CONFIG[role].labelKey),
     type: 'checkbox' as const,
     checked: id === space.value?.id,
     onSelect: () => openSpace(slug),
   })),
-])
+  creates.value ? [{ label: t('space.create'), icon: 'i-lucide-plus', to: '/spaces/new' }] : [],
+].filter(group => group.length > 0))
 </script>
 
 <template>

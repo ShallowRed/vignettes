@@ -1,5 +1,35 @@
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
+import { sql } from 'drizzle-orm'
 import { blob, foreignKey, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { SPACE_KINDS } from '../../../shared/spaces/index.ts'
+
+/**
+ * Identities seen at OAuth login. `id` is an internal key: historically the
+ * GitHub numeric id, then an autoincrement above every id ever given, so the id
+ * of a removed account is never given again. The external identity is
+ * `(provider, providerId)`, kept as text because Google subs overflow JS numbers.
+ * The role of an account is its membership of a space (`space_members`). For
+ * Google accounts `login` is the email (GitHub logins cannot contain `@`, so
+ * the namespaces cannot collide).
+ * A session carries the `sessionVersion` of its login, and a session of an
+ * older version is anonymous: raising it ends every session of the account.
+ */
+export const users = sqliteTable('users', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  provider: text('provider').notNull().default('github'),
+  providerId: text('provider_id').notNull().default(''),
+  login: text('login').notNull().unique(),
+  name: text('name'),
+  avatarUrl: text('avatar_url'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  lastLoginAt: integer('last_login_at', { mode: 'timestamp' }).notNull(),
+  sessionVersion: integer('session_version').notNull().default(0),
+  suspensionReason: text('suspension_reason'),
+  /** The address the provider verified, as of the last login that gave it; null without one. */
+  email: text('email'),
+  /** How many spaces the account has created, the closed ones included. */
+  spacesCreated: integer('spaces_created').notNull().default(0),
+}, table => [uniqueIndex('users_provider_identity').on(table.provider, table.providerId)])
 
 /**
  * The spaces of the instance; each row of a table of a space names its space.
@@ -17,7 +47,13 @@ export const spaces = sqliteTable('spaces', {
   deckLimit: integer('deck_limit'),
   /** The most bytes its images weigh; null without a limit. */
   mediaLimitBytes: integer('media_limit_bytes'),
-})
+  /** Whether the space is of one person, its only writer, or of a team. */
+  kind: text('kind', { enum: SPACE_KINDS }).notNull().default('team'),
+  /** When a person created the space; null for a space of the migrations or of the operator. */
+  createdAt: integer('created_at', { mode: 'timestamp' }),
+  /** The account that created the space, one personal space at most; null when none did, or once it is removed. */
+  createdBy: integer('created_by').references(() => users.id),
+}, table => [uniqueIndex('spaces_personal_account').on(table.createdBy).where(sql`${table.kind} = 'personal'`)])
 
 /**
  * Every name a space has had, its current one (`spaces.slug`) included. A name
@@ -119,30 +155,6 @@ export const deckDrafts = sqliteTable('deck_drafts', {
   primaryKey({ columns: [table.spaceId, table.deckSlug] }),
   deckKey(table),
 ])
-
-/**
- * Identities seen at OAuth login. `id` is an internal key: historically the
- * GitHub numeric id, then an autoincrement above every id ever given, so the id
- * of a removed account is never given again. The external identity is
- * `(provider, providerId)`, kept as text because Google subs overflow JS numbers.
- * The role of an account is its membership of a space (`space_members`). For
- * Google accounts `login` is the email (GitHub logins cannot contain `@`, so
- * the namespaces cannot collide).
- * A session carries the `sessionVersion` of its login, and a session of an
- * older version is anonymous: raising it ends every session of the account.
- */
-export const users = sqliteTable('users', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  provider: text('provider').notNull().default('github'),
-  providerId: text('provider_id').notNull().default(''),
-  login: text('login').notNull().unique(),
-  name: text('name'),
-  avatarUrl: text('avatar_url'),
-  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
-  lastLoginAt: integer('last_login_at', { mode: 'timestamp' }).notNull(),
-  sessionVersion: integer('session_version').notNull().default(0),
-  suspensionReason: text('suspension_reason'),
-}, table => [uniqueIndex('users_provider_identity').on(table.provider, table.providerId)])
 
 /** The role of an account in a space: `owner`, `editor` or `viewer`. */
 export const spaceMembers = sqliteTable('space_members', {

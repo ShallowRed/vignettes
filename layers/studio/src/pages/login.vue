@@ -246,7 +246,7 @@ const devRoles = computed(() => [
 
         <i18n-t
           v-if="withoutSpace"
-          :keypath="privacyContact ? 'auth.login.invitationContact' : 'auth.login.invitation'"
+          :keypath="session?.opensSpaces ? 'auth.login.creation' : privacyContact ? 'auth.login.invitationContact' : 'auth.login.invitation'"
           tag="p"
           class="mb-1 text-sm text-muted text-pretty"
           scope="global"

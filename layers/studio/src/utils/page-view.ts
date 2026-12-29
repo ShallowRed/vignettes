@@ -22,6 +22,7 @@ export const PAGE_VIEW_PAGES: Record<string, PageViewKind> = {
   '/recette': 'skip',
   '/recette/branche': 'skip',
   '/slides/:slug': 'deck',
+  '/spaces/new': 'count',
   '/tokens': 'count',
   '/trash': 'count',
   '/unlock/:slug': 'skip',

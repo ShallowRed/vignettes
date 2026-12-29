@@ -1,3 +1,5 @@
+import type { AccountRole } from '../access/roles.ts'
+
 /**
  * The space that the migration of the spaces created, which holds the decks an
  * instance had before. Its rooms and its files keep the names they had then, so
@@ -10,6 +12,58 @@ export const SPACE_SUSPENDED = 'space-suspended'
 
 /** What the space of a team holds at most, until the operator changes it: 300 decks, and 1 GB of images. */
 export const TEAM_LIMITS = { deckLimit: 300, mediaLimitBytes: 1024 ** 3 }
+
+/** What a personal space holds at most, until the operator changes it: 100 decks, and 200 MB of images. */
+export const PERSONAL_LIMITS = { deckLimit: 100, mediaLimitBytes: 200 * 1024 ** 2 }
+
+/**
+ * The kinds of a space: `personal`, where the account that created it is the
+ * only owner and nobody else has a role above viewer, and `team`.
+ */
+export const SPACE_KINDS = ['personal', 'team'] as const
+export type SpaceKind = typeof SPACE_KINDS[number]
+
+/** The limits a space of this kind starts with. */
+export function limitsOf(kind: SpaceKind) {
+  return kind === 'personal' ? PERSONAL_LIMITS : TEAM_LIMITS
+}
+
+/** The roles a space of this kind gives to the accounts its owner invites, weakest first. */
+export function memberRolesOf(kind: SpaceKind): readonly AccountRole[] {
+  return kind === 'personal' ? ['viewer'] : ['viewer', 'editor', 'owner']
+}
+
+/** The most spaces an account creates, the closed ones included. */
+export const MAX_SPACES_PER_ACCOUNT = 5
+
+/** Why an account cannot create a space, as the `data.reason` of the refusal. */
+export type OpeningRefusal = 'email-unverified' | 'too-many-spaces' | 'personal-space-exists'
+
+/** What an account may still create. */
+export interface SpaceOpening {
+  /** Whether a provider verified an address of the account. */
+  emailVerified: boolean
+  /** Whether the account has its personal space. */
+  hasPersonal: boolean
+  /** How many spaces it has created. */
+  created: number
+}
+
+/** Why an account cannot create a space of this kind, or null. */
+export function openingRefusal(kind: SpaceKind, { emailVerified, hasPersonal, created }: SpaceOpening): OpeningRefusal | null {
+  if (!emailVerified)
+    return 'email-unverified'
+  if (created >= MAX_SPACES_PER_ACCOUNT)
+    return 'too-many-spaces'
+  return kind === 'personal' && hasPersonal ? 'personal-space-exists' : null
+}
+
+/** The `data.reason` of the refusal of a name that another space has, or has had. */
+export const SPACE_NAME_TAKEN = 'space-name-taken'
+/** The `data.reason` of the refusal of a name that no space takes. */
+export const SPACE_NAME_INVALID = 'space-name-invalid'
+/** The `data.reason` of the refusal of a role that a personal space gives to nobody. */
+export const ROLE_NOT_IN_PERSONAL_SPACE = 'role-not-in-personal-space'
 
 /** A weight as people read it, in megabytes or in gigabytes of 1024 megabytes: 200 MB, 1 GB. */
 export function weightLabel(bytes: number, locale: string): string {

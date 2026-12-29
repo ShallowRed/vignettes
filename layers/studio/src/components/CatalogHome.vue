@@ -10,7 +10,7 @@ import { useProjectModals } from '../composables/useProjectModals'
 // Catalog home. Everyone lands on the project folders (the primary entry point);
 // privileged users can flip to the flat management console for cross-project work.
 const { t } = useI18n()
-const { privileged, loggedIn, role, owner: isOwner, user } = useAppSession()
+const { privileged, loggedIn, role, owner: isOwner, publishes, user } = useAppSession()
 const { signInAddress } = useSpaceAddress()
 const { welcome } = useRuntimeConfig().public
 useHead({ title: () => t('catalog.home.title') })
@@ -132,7 +132,7 @@ const { projectTarget, projectDeckCount, projectSubfolderCount, editProjectOpen,
           v-model="query"
           :items="presentations"
           :projects="projects"
-          show-status-filter
+          :show-status-filter="publishes"
           :show-sort="false"
           class="flex-1 min-w-64"
         />

@@ -31,7 +31,9 @@ try {
   if (space.id === FIRST_SPACE)
     throw new Error(`${name} est le premier espace de l'instance, qui reste ouvert.`)
   await spaces.setSuspension(space.id, suspension.reason)
-  console.log(`espace ${space.id} « ${space.name} » : ${suspension.reason === null ? 'ouvert' : `suspendu, motif « ${suspension.reason} »`} dans ${describeDatabase(config)}`)
+  const inForce = await spaces.suspension(space.id)
+  const state = suspension.reason === null && inForce !== null ? 'suspendu avec le compte qui l\'a créé' : 'suspendu'
+  console.log(`espace ${space.id} « ${space.name} » : ${inForce === null ? 'ouvert' : `${state}, motif « ${inForce} »`} dans ${describeDatabase(config)}`)
 }
 finally {
   await database.close()

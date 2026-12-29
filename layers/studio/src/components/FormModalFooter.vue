@@ -15,6 +15,8 @@ const props = defineProps<{
   held?: boolean
   /** What the form still needs; the button is disabled while it is set. */
   blockedReason?: string
+  /** `submit` when the footer stands inside its form, which then receives the event. */
+  type?: 'button' | 'submit'
 }>()
 
 const emit = defineEmits<{ cancel: [], submit: [] }>()
@@ -43,6 +45,7 @@ useFocusAfterWait(() => props.loading)
         @click="emit('cancel')"
       />
       <UButton
+        :type="type ?? 'button'"
         :label="label"
         :icon="icon"
         :color="color"

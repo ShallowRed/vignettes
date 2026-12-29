@@ -10,7 +10,7 @@ import { readDeckArchive } from '@vignettes/archive'
 import { isArchiveProblem } from '@vignettes/core/deck'
 import { routeOwner } from '../../layers/studio/shared/origins/routes.ts'
 import { deckOriginOf, splitSpacePath } from '../../layers/studio/shared/origins/space-address.ts'
-import { CLI_ACCOUNTS, SUSPENSIONS } from './fixtures/cli-cases.ts'
+import { CLI_ACCOUNTS, CREATORS, SUSPENSIONS } from './fixtures/cli-cases.ts'
 import { dragFile } from './fixtures/file-drag.ts'
 import { gotoHydrated, waitForHydration } from './fixtures/hydration.ts'
 import { PIXEL } from './fixtures/pixel.ts'
@@ -20,6 +20,7 @@ import { SERVERS, signInAs, signInAsOwner, SPACES } from './fixtures/servers.ts'
 // reaches at the addresses of that space alone.
 const SPACE = `${SPACES.studio}/${SPACES.second}`
 const DECK_ORIGIN = deckOriginOf(SPACES.second, SPACES.decks)
+const CREATION = 'With an account, you will be able to create a space.'
 
 // The files of the build, which keep an address without a space.
 const PUBLIC = fileURLToPath(new URL('../../.output/public/', import.meta.url))
@@ -280,10 +281,11 @@ test('the error page of an address without a known space leads a member back to 
   }
 })
 
-test('a visitor reads the name of the space in the header, without a menu', async ({ page }) => {
+test('a visitor reads the name of the address of a space that does not publish in the header, without a menu', async ({ page }) => {
   await gotoHydrated(page, `${SPACE}/`)
   const header = page.getByRole('banner')
-  await expect(header.getByText('Équipe', { exact: true })).toBeVisible()
+  await expect(header.getByText(SPACES.second, { exact: true })).toBeVisible()
+  await expect(page.getByText('Équipe')).toHaveCount(0)
   await expect(header.getByRole('button', { name: /^Switch space/ })).toHaveCount(0)
 
   await gotoHydrated(page, `${SPACE}/projects/divers`)
@@ -292,17 +294,18 @@ test('a visitor reads the name of the space in the header, without a menu', asyn
   await expect(page.getByText('A cookie of the same kind keeps the last space you opened.')).toBeVisible()
 })
 
-test('an account of one space reads its name without a menu there, and a menu leads back to it from another space', async ({ page }) => {
+test('an account of one space creates one from the menu of the header, which leads back to its own from another space', async ({ page }) => {
   opened.push(SPACES.first)
   await signInAs(page, CLI_ACCOUNTS.collaborator, SPACES.studio)
   const header = page.getByRole('banner')
   await gotoHydrated(page, `${SPACES.studio}/${SPACES.first}/`)
-  await expect(header.getByText('Atelier', { exact: true })).toBeVisible()
-  await expect(header.getByRole('button', { name: /^Switch space/ })).toHaveCount(0)
+  await header.getByRole('button', { name: 'Switch space, Atelier' }).click()
+  await expect(page.getByRole('menuitemcheckbox')).toHaveCount(1)
+  await expect(page.getByRole('menuitem', { name: 'Create a space' })).toBeVisible()
 
   await gotoHydrated(page, `${SPACE}/`)
-  await header.getByRole('button', { name: 'Switch space, Équipe' }).click()
-  await expect(page.getByRole('menuitemcheckbox', { name: 'Équipe' })).toHaveCount(0)
+  await header.getByRole('button', { name: `Switch space, ${SPACES.second}` }).click()
+  await expect(page.getByRole('menuitemcheckbox', { name: SPACES.second })).toHaveCount(0)
   const own = page.getByRole('menuitemcheckbox', { name: 'Atelier' })
   await expect(own).toContainText('Viewer')
   await own.click()
@@ -313,7 +316,7 @@ test('the address of the studio leads a visitor to the login page, which leads b
   homeOpened = true
   await gotoHydrated(page, `${SPACES.studio}/`)
   await expect(page).toHaveURL(`${SPACES.studio}/login`)
-  await expect(page.getByText('To join a space, ask your team for an invitation. To create a space, write to contact@example.org.')).toBeVisible()
+  await expect(page.getByText(CREATION)).toBeVisible()
   await expect(page.getByRole('link', { name: 'Discover Vignettes' })).toHaveAttribute('href', 'https://vignettes.io/en')
   const back = page.getByRole('link', { name: 'Back to presentations' })
   await expect(back).toHaveCount(0)
@@ -325,7 +328,7 @@ test('the address of the studio leads a visitor to the login page, which leads b
 
   await gotoHydrated(page, `${SPACE}/`)
   await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click()
-  await expect(page.getByText('To join a space, ask your team for an invitation.')).toBeVisible()
+  await expect(page.getByText(CREATION)).toBeVisible()
   await expect(back).toBeVisible()
   await page.reload()
   await expect(page).toHaveURL(url => url.origin === SPACES.studio && url.pathname === '/login' && url.searchParams.get('redirect') === `/${SPACES.second}/`)
@@ -362,7 +365,7 @@ test('a login given up leaves no address to the next one, and a failed login kee
   await expect.poll(destination).toBeUndefined()
 })
 
-test('an account without a space reads the handle to give to the owner of a space, and where to ask for one', async ({ page, context }) => {
+test('an account without a space reads how to create one, and the handle to give to the owner of another', async ({ page, context }) => {
   homeOpened = true
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: SPACES.studio })
   // An account whose only space takes it out keeps its session.
@@ -376,8 +379,8 @@ test('an account without a space reads the handle to give to the owner of a spac
   await gotoHydrated(page, `${SPACES.studio}/`)
   await expect(page).toHaveURL(`${SPACES.studio}/`)
   await expect(page.getByRole('heading', { name: 'Your account is not in any space' })).toBeVisible()
-  await expect(page.getByText('Your team has no space? Write to contact@example.org.')).toBeVisible()
-  await expect(page.getByLabel('GitHub username')).toHaveValue(login)
+  await expect(page.getByRole('link', { name: 'Create a space' })).toBeVisible()
+  await expect(page.getByLabel('Your GitHub username')).toHaveValue(login)
   await page.getByRole('button', { name: 'Copy the identifier' }).click()
   await expect(page.getByText('Identifier copied', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(login)
@@ -385,14 +388,95 @@ test('an account without a space reads the handle to give to the owner of a spac
   await gotoHydrated(page, `${SPACES.studio}/login`)
   await expect(page.getByText(`You are signed in as ${login}.`)).toBeVisible()
   await page.getByRole('link', { name: 'See my identifier' }).click()
-  await expect(page.getByLabel('GitHub username')).toHaveValue(login)
+  await expect(page.getByLabel('Your GitHub username')).toHaveValue(login)
 
   await gotoHydrated(page, `${SPACE}/`)
   await expect(page.getByText(`Your account ${login} is not a member of this space.`)).toBeVisible()
 
   await signInAs(page, accounts[1], SPACES.studio)
   await gotoHydrated(page, `${SPACES.studio}/`)
-  await expect(page.getByLabel('Google account address')).toHaveValue(google)
+  await expect(page.getByLabel('The address of your Google account')).toHaveValue(google)
+})
+
+test('an account without a space creates its personal space, then a team space from the menu', async ({ page }, { retry }) => {
+  homeOpened = true
+  const creator = CREATORS[retry]!
+  const [personal, team] = ['camille', 'usagers'].map(name => `${name}-${randomBytes(3).toString('hex')}`) as [string, string]
+  opened.push(personal, team)
+  const main = page.getByRole('main')
+  const header = page.getByRole('banner')
+  await signInAs(page, creator, SPACES.studio)
+  await gotoHydrated(page, `${SPACES.studio}/`)
+  await main.getByRole('link', { name: 'Create a space' }).click()
+  await expect(page).toHaveURL(`${SPACES.studio}/spaces/new`)
+
+  // The address follows the name until the person writes one.
+  const name = main.getByLabel('Name')
+  const address = main.getByLabel('Address')
+  await expect(main.getByRole('radio', { name: /^Personal space/ })).toBeChecked()
+  await name.fill('Équipe')
+  await expect(address).toHaveValue(SPACES.second)
+  await name.press('Enter')
+  await expect(main.getByText('This address is already taken.')).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Create the space' })).toBeDisabled()
+  await address.fill('Mon espace')
+  await expect(main.getByText('An address is written with lowercase letters', { exact: false })).toBeVisible()
+  await address.fill('')
+  await expect(address).toHaveValue('')
+  await expect(main.getByText('Type an address.')).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Create the space' })).toBeDisabled()
+  await address.fill(personal)
+  await name.fill('Camille Roche')
+  await expect(address).toHaveValue(personal)
+  // A session that ended leaves what the person typed.
+  await page.context().clearCookies()
+  await main.getByRole('button', { name: 'Create the space' }).click()
+  await expect(main.getByText('Your session has expired', { exact: false })).toBeVisible()
+  await expect(address).toHaveValue(personal)
+  await signInAs(page, creator, SPACES.studio)
+
+  // So does a personal space created meanwhile in another tab.
+  const late = await page.context().newPage()
+  await gotoHydrated(late, `${SPACES.studio}/spaces/new`)
+  await late.getByLabel('Name').fill('Mon carnet')
+  await main.getByRole('button', { name: 'Create the space' }).click()
+  await expect(page).toHaveURL(`${SPACES.studio}/${personal}/`)
+  await late.getByRole('button', { name: 'Create the space' }).click()
+  await expect(late.getByText('You already have a personal space.').first()).toBeVisible()
+  await expect(late.getByLabel('Name')).toHaveValue('Mon carnet')
+  await expect(late.getByRole('button', { name: 'Create the space' })).toBeDisabled()
+  await late.close()
+  await waitForHydration(page)
+  await header.getByRole('button', { name: 'Switch space, Camille Roche' }).click()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Camille Roche' })).toContainText('Personal space')
+
+  await page.getByRole('menuitem', { name: 'Create a space' }).click()
+  await expect(main.getByRole('radio', { name: /^Personal space/ })).toBeDisabled()
+  await expect(main.getByText('You already have a personal space.')).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Create the space' })).toBeDisabled()
+  await name.fill(team)
+  await main.getByRole('button', { name: 'Create the space' }).click()
+  await expect(page).toHaveURL(`${SPACES.studio}/${team}/`)
+  await waitForHydration(page)
+  await header.getByRole('button', { name: `Switch space, ${team}` }).click()
+  await expect(page.getByRole('menuitemcheckbox')).toHaveCount(2)
+
+  // A visitor of the personal space reads the name of its address alone.
+  await page.context().clearCookies()
+  await gotoHydrated(page, `${SPACES.studio}/${personal}/`)
+  await expect(header.getByText(personal, { exact: true })).toBeVisible()
+  expect(await page.content()).not.toContain('Camille Roche')
+})
+
+test('the page that creates a space asks a visitor to sign in, and an account to verify its address', async ({ page }) => {
+  await gotoHydrated(page, `${SPACES.studio}/spaces/new`)
+  await expect(page).toHaveURL(`${SPACES.studio}/login?redirect=/spaces/new`)
+  await signInAs(page, CLI_ACCOUNTS.collaborator, SPACES.studio)
+  await gotoHydrated(page, `${SPACES.studio}/spaces/new`)
+  await expect(page.getByText('Vignettes has no verified address for your GitHub account')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create the space' })).toHaveCount(0)
+  const answer = await page.request.get(`http://${SERVERS.origins.host}/spaces/new`)
+  expect(answer.status()).toBe(404)
 })
 
 test('a space at its limits says so in the creation window and in the editor, which keeps saving', async ({ page }) => {

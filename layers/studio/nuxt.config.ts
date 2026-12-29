@@ -7,7 +7,7 @@ import { RECETTE_CAPTURE_DIR } from './shared/recette/captures'
 import { UI_FONT_FAMILIES } from './src/utils/ui-themes'
 
 /** One file per area of the interface, the same list for every locale. */
-const MESSAGE_FILES = ['common', 'catalog', 'deck', 'editor', 'admin', 'account', 'auth', 'recette', 'privacy']
+const MESSAGE_FILES = ['common', 'catalog', 'deck', 'editor', 'admin', 'account', 'space', 'auth', 'recette', 'privacy']
 const messageFiles = (locale: string) => MESSAGE_FILES.map(area => `${locale}/${area}.json`)
 
 /**

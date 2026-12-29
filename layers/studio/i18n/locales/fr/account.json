@@ -61,7 +61,12 @@
       "copy": "Copier l'identifiant",
       "copied": "Identifiant copié",
       "copyFailed": "Le navigateur a refusé la copie. L'identifiant est sélectionné\u00a0: copiez-le au clavier.",
-      "contact": "Votre équipe n'a pas d'espace\u00a0? Écrivez à {contact}."
+      "contact": "Votre équipe n'a pas d'espace\u00a0? Écrivez à {contact}.",
+      "create": "Un espace réunit des présentations et les personnes qui y travaillent. Vous pouvez créer le vôtre, ou celui de votre équipe.",
+      "join": "Rejoindre l'espace d'une équipe",
+      "joinDescription": "Un propriétaire de cet espace peut vous inviter avec votre identifiant.",
+      "github": "Votre identifiant GitHub",
+      "google": "L'adresse de votre compte Google"
     }
   }
 }

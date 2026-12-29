@@ -1,9 +1,9 @@
 import type { AccountRole, AccountSummary, Role, UserAccount } from '#shared/access'
 import { isPrivileged } from '#shared/access'
-import { FIRST_SPACE } from '#shared/spaces'
+import { FIRST_SPACE, memberRolesOf, ROLE_NOT_IN_PERSONAL_SPACE } from '#shared/spaces'
 import { serverConfig } from './config'
 import { useInstanceStores, useStores } from './db'
-import { withSpace } from './space'
+import { currentSpace, withSpace } from './space'
 
 /** The accounts of the instance. */
 export function useAccountStore() {
@@ -38,6 +38,12 @@ export async function assertMember(id: number): Promise<AccountRole> {
   if (role === null)
     throw createError({ statusCode: 404, statusMessage: 'Unknown user' })
   return role
+}
+
+/** 400 for a role that the current space gives to no account but the one that created it (`memberRolesOf`). */
+export async function assertMemberRole(role: AccountRole): Promise<void> {
+  if (!memberRolesOf(await useInstanceStores().spaces.kind(currentSpace())).includes(role))
+    throw createError({ statusCode: 400, statusMessage: 'A personal space has no other owner or editor', data: { reason: ROLE_NOT_IN_PERSONAL_SPACE } })
 }
 
 /**

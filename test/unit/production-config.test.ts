@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readDatabaseConfig } from '../../layers/studio/server/db/config'
-import { productionConfigProblem, readOrigins, readSpaceAddresses } from '../../layers/studio/server/utils/config'
+import { opensSpaces, productionConfigProblem, readOrigins, readSpaceAddresses } from '../../layers/studio/server/utils/config'
 import { frozenS3ConfigFromEnv } from '../../layers/studio/shared/storage/frozen-s3'
 
 const BUCKET = {
@@ -10,7 +10,7 @@ const BUCKET = {
 }
 
 function problemWith(env: Record<string, string>): string | undefined {
-  return productionConfigProblem({ database: readDatabaseConfig(env), frozenS3: frozenS3ConfigFromEnv(env), origins: readOrigins(env, { enabled: false }), spaceAddresses: readSpaceAddresses(env, { enabled: false }) })
+  return productionConfigProblem({ database: readDatabaseConfig(env), frozenS3: frozenS3ConfigFromEnv(env), origins: readOrigins(env, { enabled: false }), spaceAddresses: readSpaceAddresses(env, { enabled: false }), spaceSignup: env.NUXT_SPACE_SIGNUP === '1' })
 }
 
 describe('productionConfigProblem', () => {
@@ -36,5 +36,18 @@ describe('productionConfigProblem', () => {
     expect(problemWith({ NUXT_SPACE_ADDRESSES: '1' })).toMatch(/NUXT_PUBLIC_DECKS_URL/)
     expect(problemWith({ NUXT_SPACE_ADDRESSES: '1', NUXT_PUBLIC_DECKS_URL: 'https://decks.example', NUXT_STUDIO_URL: 'https://app.example' })).toBeUndefined()
     expect(readSpaceAddresses({ NUXT_SPACE_ADDRESSES: '1' }, { enabled: true })).toBe(false)
+  })
+
+  it('refuses the creation of spaces without the space addresses or on SQLite, where it stays closed', () => {
+    const addresses = { NUXT_SPACE_ADDRESSES: '1', NUXT_PUBLIC_DECKS_URL: 'https://decks.example', NUXT_STUDIO_URL: 'https://app.example' }
+    expect(problemWith({ NUXT_SPACE_SIGNUP: '1' })).toMatch(/NUXT_SPACE_ADDRESSES/)
+    expect(problemWith({ NUXT_SPACE_SIGNUP: '1', ...addresses, NUXT_DATABASE_DRIVER: 'sqlite' })).toMatch(/PostgreSQL/)
+    expect(problemWith({ NUXT_SPACE_SIGNUP: '1', ...addresses })).toBeUndefined()
+
+    const database = readDatabaseConfig({})
+    expect(opensSpaces({ spaceSignup: true, spaceAddresses: true, database })).toBe(true)
+    expect(opensSpaces({ spaceSignup: false, spaceAddresses: true, database })).toBe(false)
+    expect(opensSpaces({ spaceSignup: true, spaceAddresses: false, database })).toBe(false)
+    expect(opensSpaces({ spaceSignup: true, spaceAddresses: true, database: readDatabaseConfig({ NUXT_DATABASE_DRIVER: 'sqlite' }) })).toBe(false)
   })
 })
