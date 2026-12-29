@@ -17,6 +17,8 @@ export function imageUploadFailure(error: unknown, file: File, t: Translate, loc
     return { title, description: t('editor.imageUpload.storage') }
   if (reason === 'space-full')
     return { title, description: t('editor.imageUpload.spaceFull', { limit: weightLabel(Number(refusal?.limit), locale) }) }
+  if (reason === 'space-storage-full')
+    return { title, description: t('editor.imageUpload.spaceStorageFull') }
   if (reason)
     return { title, description: imageRefusal(reason, file, t, locale) }
   const status = (error as { statusCode?: number } | null)?.statusCode

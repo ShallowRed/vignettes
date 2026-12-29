@@ -153,6 +153,7 @@ export function createProjectStore(db: PostgresDb): ProjectStore {
 
     async purge(slug) {
       return db.transaction(async (tx) => {
+        await lockSpace(tx)
         const [row] = await tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, slug), isNotNull(projects.deletedAt)))
         if (!row)
           return false

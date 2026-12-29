@@ -3,13 +3,15 @@ import type { DeckMetaPatch, DeckMetaRecord, DeckMetaStore } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { readStatus } from '../stored-values.ts'
-import { reserveDecks } from './quota.ts'
+import { releaseMedia } from './media-release.ts'
+import { lockSpace, reserveDecks } from './quota.ts'
 import { commentMessages, commentThreads, deckAliases, deckDrafts, deckDraftSnapshots, deckMedia, deckPermissions, decks, deckVersions } from './schema.ts'
 
 /**
  * Hard-delete one deck's rows (comments, grants, redirect aliases, draft, media keys,
- * snapshots, versions, row) inside the caller's transaction. Shared by deck
- * purge and project purge so the cascade stays defined once.
+ * snapshots, versions, row) inside the caller's transaction, which holds
+ * `lockSpace`, and give back the room of its images. Shared by deck purge and
+ * project purge so the cascade stays defined once.
  */
 export async function purgeDeckRows(tx: PostgresDb, slug: string): Promise<void> {
   const threadIds = (await tx.select({ id: commentThreads.id }).from(commentThreads).where(eq(commentThreads.deckSlug, slug))).map(row => row.id)
@@ -19,7 +21,8 @@ export async function purgeDeckRows(tx: PostgresDb, slug: string): Promise<void>
   await tx.delete(deckPermissions).where(eq(deckPermissions.deckSlug, slug))
   await tx.delete(deckAliases).where(eq(deckAliases.deckSlug, slug))
   await tx.delete(deckDrafts).where(eq(deckDrafts.deckSlug, slug))
-  await tx.delete(deckMedia).where(eq(deckMedia.deckSlug, slug))
+  const media = await tx.delete(deckMedia).where(eq(deckMedia.deckSlug, slug)).returning({ name: deckMedia.mediaName })
+  await releaseMedia(tx, media.map(({ name }) => name))
   await tx.delete(deckDraftSnapshots).where(eq(deckDraftSnapshots.deckSlug, slug))
   await tx.update(decks).set({ publishedVersionId: null }).where(eq(decks.slug, slug))
   await tx.delete(deckVersions).where(eq(deckVersions.deckSlug, slug))
@@ -120,6 +123,7 @@ export function createDeckMeta(db: PostgresDb): DeckMetaStore {
 
     async purge(slug) {
       return db.transaction(async (tx) => {
+        await lockSpace(tx)
         const [row] = await tx.select({ slug: decks.slug }).from(decks).where(eq(decks.slug, slug))
         if (!row)
           return false

@@ -76,6 +76,7 @@
       "notInserted": "The image “{name}” was not inserted: this tab has no access to the shared draft.",
       "storage": "The image storage is unavailable.",
       "spaceFull": "With this image, the space would exceed its limit of {limit} of images.",
+      "spaceStorageFull": "The space still holds the images of recently deleted decks. There will be room again in about ten days.",
       "unreadable": "The studio answered with an error ({status})."
     }
   }

@@ -391,6 +391,8 @@ export interface SpaceUsage {
   textBytes: number
   /** The weight of its images, those its limit counts (`SpaceLimits.mediaLimitBytes`). */
   imageBytes: number
+  /** The weight of the images left by deleted decks, whose files stay a few days. */
+  releasedBytes: number
 }
 
 /**
@@ -753,12 +755,12 @@ export interface SpaceLimits {
   mediaLimitBytes: number | null
 }
 
-/** An addition would take the decks or the images of the space past their limit, a number of decks or of bytes. */
+/** An addition would take the decks, the images, or the images with the released ones (`stored-media`) of the space past their limit, a number of decks or of bytes. */
 export class SpaceLimitError extends Error {
-  readonly kind: 'decks' | 'media'
+  readonly kind: 'decks' | 'media' | 'stored-media'
   readonly limit: number
 
-  constructor(kind: 'decks' | 'media', limit: number) {
+  constructor(kind: SpaceLimitError['kind'], limit: number) {
     super(`The space reaches its limit of ${kind === 'decks' ? `${limit} decks` : `${limit} bytes of images`}`)
     this.name = 'SpaceLimitError'
     this.kind = kind

@@ -206,6 +206,8 @@ export const spaceMedia = pgTable('space_media', {
   mediaName: text('media_name').notNull(),
   bytes: integer('bytes').notNull(),
   createdAt: date('created_at').notNull(),
+  releasedAt: date('released_at'),
+  removingAt: date('removing_at'),
 }, table => [
   primaryKey({ columns: [table.spaceId, table.mediaName] }),
 ])

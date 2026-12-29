@@ -110,6 +110,79 @@ describe('the limit of images', () => {
     await reserve('c.png', 1)
     await expect(db.inSpace(1).mediaIndex.reserve('a.png', 60)).resolves.toBeUndefined()
   })
+
+  const cite = async (slug: string, ...names: string[]) => {
+    await publish(slug)
+    await stores().mediaIndex.record(slug, names)
+  }
+  const usage = async () => {
+    const { imageBytes, releasedBytes } = await stores().archive.usage()
+    return [imageBytes, releasedBytes]
+  }
+
+  it('gives back the room of a permanently deleted deck at once, but not that of the images another deck cites', async () => {
+    await limit({ mediaLimitBytes: 100 })
+    await reserve('a.png', 60)
+    await reserve('b.png', 40)
+    await cite('first', 'a.png', 'b.png')
+    await cite('second', 'b.png')
+    await stores().deckMeta.softDelete('first')
+    await expect(usage()).resolves.toEqual([100, 0])
+    await stores().deckMeta.purge('first')
+    await expect(usage()).resolves.toEqual([40, 60])
+    await expect(db.rowsIn(EQUIPE).select('spaceMedia', { mediaName: 'b.png' })).resolves.toMatchObject([{ releasedAt: null }])
+    await reserve('c.png', 60)
+    await expect(reserve('d.png', 1)).rejects.toMatchObject({ kind: 'media', limit: 100 })
+    await expect(reserve('a.png', 60)).rejects.toMatchObject({ kind: 'media', limit: 100 })
+    await expect(usage()).resolves.toEqual([100, 60])
+  })
+
+  it('gives back the room of a permanently deleted folder', async () => {
+    const { slug } = await stores().projects.create({ title: 'Dossier' })
+    await reserve('a.png', 60)
+    await reserve('b.png', 40)
+    for (const [deck, image] of [['first', 'a.png'], ['second', 'b.png']] as const) {
+      await cite(deck, image)
+      await stores().deckMeta.update(deck, { project: slug })
+    }
+    await stores().projects.softDelete(slug)
+    await stores().projects.purge(slug)
+    await expect(usage()).resolves.toEqual([0, 100])
+  })
+
+  it('counts a released image again once a deck cites it, and refuses no text for it', async () => {
+    await limit({ mediaLimitBytes: 100 })
+    await reserve('a.png', 60)
+    await cite('first', 'a.png')
+    await stores().deckMeta.purge('first')
+    await reserve('b.png', 60)
+    await cite('second', 'a.png')
+    await expect(usage()).resolves.toEqual([120, 0])
+    await reserve('a.png', 60)
+    await expect(reserve('c.png', 1)).rejects.toMatchObject({ kind: 'media', limit: 100 })
+  })
+
+  it('stores at most twice the limit with the released images, and takes one of them back', async () => {
+    await limit({ mediaLimitBytes: 100 })
+    for (const name of ['a.png', 'b.png']) {
+      await reserve(name, 100)
+      await cite(name.slice(0, 1), name)
+      await stores().deckMeta.purge(name.slice(0, 1))
+    }
+    await expect(usage()).resolves.toEqual([0, 200])
+    await expect(reserve('c.png', 1)).rejects.toMatchObject({ kind: 'stored-media', limit: 200 })
+    await reserve('a.png', 100)
+    await expect(usage()).resolves.toEqual([100, 100])
+  })
+
+  it('releases nothing in the first space', async () => {
+    const first = db.inSpace(1)
+    await first.mediaIndex.reserve('a.png', 60)
+    await first.content.writer.save({ slug: 'deck', raw: RAW, actor: 'unknown', accessFromText: true })
+    await first.mediaIndex.record('deck', ['a.png'])
+    await first.deckMeta.purge('deck')
+    await expect(first.archive.usage()).resolves.toMatchObject({ imageBytes: 60, releasedBytes: 0 })
+  })
 })
 
 describe('a request past the limits of the space', () => {
@@ -161,5 +234,12 @@ describe('a request past the limits of the space', () => {
     await expect(upload(1)).resolves.toMatchObject({ src: expect.stringContaining('/media/') })
     await expect(upload(1)).resolves.toMatchObject({ src: expect.stringContaining('/media/') })
     await expect(upload(2)).rejects.toMatchObject({ statusCode: 413, statusMessage: expect.stringContaining('of images'), data: { reason: 'space-full', limit: 10 } })
+    for (const last of [1, 2]) {
+      const { src } = await upload(last) as { src: string }
+      await publish(`deck-${last}`)
+      await stores().mediaIndex.record(`deck-${last}`, [src.slice('/media/'.length)])
+      await stores().deckMeta.purge(`deck-${last}`)
+    }
+    await expect(upload(3)).rejects.toMatchObject({ statusCode: 413, statusMessage: expect.stringContaining('recently deleted decks'), data: { reason: 'space-storage-full', limit: 20 } })
   })
 })

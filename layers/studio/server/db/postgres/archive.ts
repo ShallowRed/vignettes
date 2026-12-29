@@ -6,7 +6,7 @@ import { storedAuthor } from '../../../shared/presentations/authors.ts'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
-import { lockSpace, mediaBytes, reserveDecks } from './quota.ts'
+import { lockSpace, mediaUsage, reserveDecks } from './quota.ts'
 import { deckAliases, deckDrafts, deckDraftSnapshots, decks, deckVersions, projects } from './schema.ts'
 
 /** PostgreSQL adapter for the rows the archive of a space lists and the content scripts exchange. */
@@ -60,7 +60,7 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
         return total!.bytes
       }
       const textBytes = await weigh(deckVersions, deckVersions.raw) + await weigh(deckDraftSnapshots, deckDraftSnapshots.raw) + await weigh(deckDrafts, deckDrafts.ydoc)
-      return { decks: held!.decks, textBytes, imageBytes: await mediaBytes(db) }
+      return { decks: held!.decks, textBytes, ...await mediaUsage(db) }
     },
 
     async apply(writes, { by, at }) {
