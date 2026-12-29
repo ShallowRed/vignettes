@@ -7,6 +7,13 @@ import { FIRST_SPACE } from '../spaces'
 // rules of an image and its name are in `@vignettes/core/media`.
 // Nuxt/Nitro-free so both the media store and the serving route reuse it.
 
+/** The folder of the bucket that holds the images of a space other than the first, and nothing else. */
+export function spaceMediaFolder(space: number): string {
+  if (!Number.isSafeInteger(space) || space <= FIRST_SPACE)
+    throw new Error(`The space ${space} has no folder of its own for its images`)
+  return `spaces/${space}/media/`
+}
+
 /** Object key for an uploaded media asset of a space. */
 export function mediaObjectKey(space: number, name: string): string {
   const key = `media/${name.split('/').filter(Boolean).join('/')}`

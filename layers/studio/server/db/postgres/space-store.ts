@@ -94,7 +94,7 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
   }
 
   return {
-    list: () => db.select(COLUMNS).from(spaces).leftJoin(users, PERSONAL_ACCOUNT).orderBy(asc(spaces.id)),
+    list: () => db.select(COLUMNS).from(spaces).leftJoin(users, PERSONAL_ACCOUNT).where(isNull(spaces.purgingAt)).orderBy(asc(spaces.id)),
 
     async bySlug(slug) {
       const [space] = await db.select(COLUMNS).from(spaceNames).innerJoin(spaces, eq(spaces.id, spaceNames.spaceId)).leftJoin(users, PERSONAL_ACCOUNT).where(eq(spaceNames.name, slug))
@@ -138,6 +138,8 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
       if (!isSpaceName(slug))
         throw new InvalidSpaceNameError(slug)
       await db.transaction(async (tx) => {
+        await tx.execute(enterSpace(id))
+        await lockSpace(tx)
         await keepName(tx, id, slug)
         await tx.update(spaces).set({ slug, name: title }).where(eq(spaces.id, id))
       })
@@ -145,11 +147,12 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
 
     async setPublishes(id, publishes) {
       return db.transaction(async (tx) => {
+        await tx.execute(enterSpace(id))
+        await lockSpace(tx)
         const changed = await tx.update(spaces).set({ publishes }).where(and(eq(spaces.id, id), ne(spaces.publishes, publishes))).returning({ id: spaces.id })
         if (changed.length === 0)
           return false
         if (publishes) {
-          await tx.execute(enterSpace(id))
           await tx.update(decks).set({ status: 'private', accessPasswordHash: null }).where(eq(decks.spaceId, id))
           // The access of a published deck that is not managed is the one of its text.
           await tx.update(decks).set({ managed: true }).where(and(eq(decks.spaceId, id), isNotNull(decks.publishedVersionId)))
@@ -159,8 +162,9 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
     },
 
     async state(id) {
-      const [space] = await db.select({ suspension: SUSPENSION, closing: CLOSING }).from(spaces).leftJoin(users, PERSONAL_ACCOUNT).where(eq(spaces.id, id))
-      return space!
+      const [space] = await db.select({ suspension: SUSPENSION, closing: CLOSING, purging: spaces.purgingAt }).from(spaces).leftJoin(users, PERSONAL_ACCOUNT).where(eq(spaces.id, id))
+      const { purging, ...state } = space!
+      return { ...state, erased: purging !== null }
     },
 
     close: (id, account) => setClosing(id, account, new Date()),
@@ -170,7 +174,9 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
       if (id === FIRST_SPACE)
         throw new FirstSpaceError('suspended')
       await db.transaction(async (tx) => {
-        const [space] = await tx.select({ kind: spaces.kind, createdBy: spaces.createdBy, reason: spaces.suspensionReason }).from(spaces).where(eq(spaces.id, id)).for('no key update')
+        await tx.execute(enterSpace(id))
+        await lockSpace(tx)
+        const [space] = await tx.select({ kind: spaces.kind, createdBy: spaces.createdBy, reason: spaces.suspensionReason }).from(spaces).where(eq(spaces.id, id))
         await tx.update(spaces).set({ suspensionReason: reason }).where(eq(spaces.id, id))
         if (reason === null && space?.reason)
           await renewClosing(tx, { spaces: [id], account: space.kind === 'personal' && space.createdBy !== null ? space.createdBy : undefined })
@@ -180,7 +186,11 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
     async setLimits(id, limits) {
       if (id === FIRST_SPACE)
         throw new FirstSpaceError('limited')
-      await db.update(spaces).set(limits).where(eq(spaces.id, id))
+      await db.transaction(async (tx) => {
+        await tx.execute(enterSpace(id))
+        await lockSpace(tx)
+        await tx.update(spaces).set(limits).where(eq(spaces.id, id))
+      })
     },
   }
 }

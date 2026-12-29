@@ -44,6 +44,14 @@ export interface ServerConfig {
   spaceAddresses: boolean
   /** Whether any account may create a space (`NUXT_SPACE_SIGNUP`); the routes read `opensSpaces`. */
   spaceSignup: boolean
+  /**
+   * How many closed spaces and accounts one run of the task `spaces:purge` may
+   * erase (`NUXT_SPACE_PURGE`): without it, the task erases nothing. A value that
+   * is no such number reads `null`.
+   */
+  spacePurge?: number | null
+  /** The address that receives a signal after each run of the task without a failure. */
+  purgeHeartbeatUrl?: string
   /** The origins of the telemetry services this instance sends to. */
   telemetryOrigins: string[]
 }
@@ -77,8 +85,10 @@ export function readOrigins(env: Record<string, string | undefined>, bundle: Pic
 }
 
 /** A frozen bundle holds one deck and has neither origin: it leaves the settings of the spaces out. */
-export function readSpaceSettings(env: Record<string, string | undefined>, bundle: Pick<BundleConfig, 'enabled'>): { spaceAddresses: boolean, spaceSignup: boolean } {
+export function readSpaceSettings(env: Record<string, string | undefined>, bundle: Pick<BundleConfig, 'enabled'>): Pick<ServerConfig, 'spaceAddresses' | 'spaceSignup' | 'spacePurge'> {
+  const purge = env.NUXT_SPACE_PURGE?.trim()
   return {
+    spacePurge: purge && !bundle.enabled ? (/^[1-9]\d{0,5}$/.test(purge) ? Number(purge) : null) : undefined,
     spaceAddresses: env.NUXT_SPACE_ADDRESSES === '1' && !bundle.enabled,
     spaceSignup: env.NUXT_SPACE_SIGNUP === '1' && !bundle.enabled,
   }
@@ -117,6 +127,7 @@ export function serverConfig(): ServerConfig {
     bundle,
     origins: readOrigins(env, bundle),
     ...readSpaceSettings(env, bundle),
+    purgeHeartbeatUrl: env.NUXT_PURGE_HEARTBEAT_URL?.trim() || undefined,
     telemetryOrigins: readTelemetryOrigins(env),
   }
 }
@@ -166,7 +177,7 @@ export function sessionSettings(): SessionSettings {
  * their own, whose key may delete. The deck origin needs the studio origin,
  * where it sends every other route.
  */
-export function productionConfigProblem(config: Pick<ServerConfig, 'database' | 'frozenS3' | 'spacesS3' | 'origins' | 'spaceAddresses' | 'spaceSignup'>): string | undefined {
+export function productionConfigProblem(config: Pick<ServerConfig, 'database' | 'frozenS3' | 'spacesS3' | 'origins' | 'spaceAddresses' | 'spaceSignup' | 'spacePurge'>): string | undefined {
   if (config.database.driver === 'postgres' && !isS3BucketConfigured(config.frozenS3))
     return 'NUXT_DATABASE_URL names a PostgreSQL server, and the bucket is not configured: set NUXT_FROZEN_S3_BUCKET, NUXT_FROZEN_S3_ACCESS_KEY_ID and NUXT_FROZEN_S3_SECRET_ACCESS_KEY.'
   const { spacesS3 } = config
@@ -185,4 +196,8 @@ export function productionConfigProblem(config: Pick<ServerConfig, 'database' | 
     return 'NUXT_SPACE_SIGNUP=1 lets any account create a space: set NUXT_SPACE_ADDRESSES=1, on a PostgreSQL database.'
   if (config.spaceSignup && config.database.driver === 'postgres' && !isS3BucketConfigured(spacesS3))
     return 'NUXT_SPACE_SIGNUP=1 lets any account create a space, whose images need a bucket apart: set NUXT_SPACES_S3_BUCKET, NUXT_SPACES_S3_ACCESS_KEY_ID and NUXT_SPACES_S3_SECRET_ACCESS_KEY.'
+  if (config.spacePurge === null)
+    return 'NUXT_SPACE_PURGE is the number of closed spaces and accounts that one run may erase: set a whole number from 1, or remove it.'
+  if (config.spacePurge && config.database.driver === 'postgres' && !isS3BucketConfigured(spacesS3))
+    return 'NUXT_SPACE_PURGE erases the images of the spaces in their own bucket: set NUXT_SPACES_S3_BUCKET, NUXT_SPACES_S3_ACCESS_KEY_ID and NUXT_SPACES_S3_SECRET_ACCESS_KEY.'
 }

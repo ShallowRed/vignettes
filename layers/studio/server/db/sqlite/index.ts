@@ -20,6 +20,7 @@ import { createMemberStore } from './member-store.ts'
 import { createPermissionStore } from './permission-store.ts'
 import { createProjectPermissionStore } from './project-permission-store.ts'
 import { createProjectStore } from './project-store.ts'
+import { createPurgeStore } from './purge-store.ts'
 import * as schema from './schema.ts'
 import { createSnapshotStore } from './snapshot-store.ts'
 import { createSpaceStore } from './space-store.ts'
@@ -161,5 +162,5 @@ export function sqliteStoresInSpace(db: SqliteDb, spaceId: number): SpaceStores 
 
 /** The SQLite adapter of the stores of the instance. */
 export function createSqliteInstanceStores(db: SqliteDb): InstanceStores {
-  return { accounts: createAccountStore(db), tokens: createTokenStore(db), spaces: createSpaceStore(db) }
+  return { accounts: createAccountStore(db), tokens: createTokenStore(db), spaces: createSpaceStore(db), purge: createPurgeStore() }
 }

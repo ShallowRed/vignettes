@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
 import { FIRST_SPACE } from '../../shared/spaces/index.ts'
 import { DEFAULT_SQLITE_PATH } from './config.ts'
 import { runDataMigrations } from './data-migrations.ts'
+import { ErasedSpaceError } from './ports.ts'
 import { connectPostgres, openPglite } from './postgres/index.ts'
 import { createSqliteInstanceStores, migrateSqlite, openSqlite, openSqliteFile, sqliteStoresInSpace } from './sqlite/index.ts'
 
@@ -50,8 +51,13 @@ function database(adapter: Adapter): Database {
     unforcedTables: adapter.unforcedTables,
     migrateSchema: adapter.migrateSchema,
     migrateData: () => adapter.exclusive(async () => {
-      for (const space of await adapter.instance.spaces.list())
-        await runDataMigrations(inSpace(space.id).rewrites)
+      for (const space of await adapter.instance.spaces.list()) {
+        await runDataMigrations(inSpace(space.id).rewrites).catch((error: unknown) => {
+          // Another container of the instance erased the space since the list.
+          if (!(error instanceof ErasedSpaceError))
+            throw error
+        })
+      }
     }),
     close: adapter.close,
   }

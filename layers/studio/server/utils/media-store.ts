@@ -1,13 +1,14 @@
 import type { S3BucketConfig } from '#shared/storage/s3-bucket'
 import type { Buffer } from 'node:buffer'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { FIRST_SPACE } from '#shared/spaces'
-import { mediaObjectKey } from '#shared/storage/media-s3'
+import { mediaObjectKey, spaceMediaFolder } from '#shared/storage/media-s3'
 import { isS3BucketConfigured } from '#shared/storage/s3-bucket'
-import { PutObjectCommand } from '@aws-sdk/client-s3'
+import { DeleteObjectsCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3'
 import { serverConfig } from './config'
+import { useInstanceStores } from './db'
 import { fileUnder } from './request-path'
 import { makeS3Client, readObject } from './s3-client'
 import { useMediaIndex } from './sources'
@@ -59,4 +60,34 @@ export async function readMedia(name: string): Promise<{ body: Buffer, contentTy
   if (!bucket)
     return await readFile(localFile(name)).then(body => ({ body }), () => undefined)
   return await readObject(bucket, mediaObjectKey(currentSpace(), name))
+}
+
+/**
+ * Deletes the images of an erased space: its folder in the bucket of the spaces,
+ * or under `.media/` without bucket credentials. Throws when one of them stays.
+ */
+export async function eraseSpaceMedia(space: number): Promise<void> {
+  const folder = spaceMediaFolder(space)
+  if (!(await useInstanceStores().spaces.state(space)).erased)
+    throw new Error(`The space ${space} is not erased: its images stay`)
+  const { frozenS3, spacesS3 } = serverConfig()
+  if (!isS3BucketConfigured(spacesS3)) {
+    if (isS3BucketConfigured(frozenS3))
+      throw new Error('The images of the spaces are deleted in their own bucket alone: set NUXT_SPACES_S3_BUCKET')
+    await rm(join(process.cwd(), '.media', folder), { recursive: true, force: true })
+    return
+  }
+  const client = makeS3Client(spacesS3)
+  let token: string | undefined
+  do {
+    const page = await client.send(new ListObjectsV2Command({ Bucket: spacesS3.bucket, Prefix: folder, ContinuationToken: token }))
+    const keys = (page.Contents ?? []).map(({ Key }) => ({ Key: Key! }))
+    if (keys.length > 0) {
+      // The answer is 200 even when a key stays.
+      const { Errors: errors } = await client.send(new DeleteObjectsCommand({ Bucket: spacesS3.bucket, Delete: { Objects: keys } }))
+      if (errors?.length)
+        throw new Error(`The bucket kept ${errors.length} images of the space ${space}: ${errors[0]!.Code} on ${errors[0]!.Key}`)
+    }
+    token = page.IsTruncated ? page.NextContinuationToken : undefined
+  } while (token)
 }

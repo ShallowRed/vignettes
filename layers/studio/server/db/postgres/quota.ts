@@ -1,6 +1,6 @@
 import type { PostgresDb } from './index.ts'
 import { asc, count, eq, inArray, sum } from 'drizzle-orm'
-import { SpaceLimitError } from '../ports.ts'
+import { ErasedSpaceError, SpaceLimitError } from '../ports.ts'
 import { decks, spaceMedia, spaces, TRANSACTION_SPACE } from './schema.ts'
 
 /**
@@ -8,13 +8,17 @@ import { decks, spaceMedia, spaces, TRANSACTION_SPACE } from './schema.ts'
  * two additions to a space, or two changes of its owners, run one after the
  * other, and the second one reads what the first wrote. No transaction asks for
  * this lock while it holds a row of `decks`, since the additions take the two in
- * the other order.
+ * the other order. Throws {@link ErasedSpaceError} for a space whose rows are
+ * erased: every transaction that adds a row to a space takes this lock, or adds
+ * one that names a deck, which the erasure deletes.
  */
 export async function lockSpace(tx: PostgresDb) {
-  const [space] = await tx.select({ deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes })
+  const [space] = await tx.select({ id: spaces.id, purgingAt: spaces.purgingAt, deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes })
     .from(spaces)
     .where(eq(spaces.id, TRANSACTION_SPACE))
     .for('no key update')
+  if (space?.purgingAt)
+    throw new ErasedSpaceError(space.id)
   return space!
 }
 

@@ -47,7 +47,7 @@ try {
   const { accounts, spaces } = database.instance
   // A run stopped between the space and its owner left a space without an owner, which this run completes.
   const earlier = await spaces.bySlug(slug)
-  if (earlier && (earlier.slug !== slug || (await database.inSpace(earlier.id).members.list()).some(member => member.role === 'owner')))
+  if (earlier && (earlier.slug !== slug || (await spaces.state(earlier.id)).erased || (await database.inSpace(earlier.id).members.list()).some(member => member.role === 'owner')))
     throw new Error(`Un espace porte ou a porté le nom ${slug}.`)
   if (!(await firstSpace(database).members.list()).some(member => member.role === 'owner'))
     throw new Error('Le premier espace n\'a pas de propriétaire : se connecter une première fois au studio.')

@@ -16,9 +16,24 @@ export const SPACE_CLOSING = 'space-closing'
 /** How long a closed space or account reopens as it was, in days. */
 export const CLOSING_DAYS = 30
 
+/** How long the images of an erased space stay, in days: a restored backup may bring back its rows from that far. */
+export const MEDIA_KEPT_DAYS = 10
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** The instance may erase what a person closed before this date. */
+export function closedLongBefore(now: Date): Date {
+  return new Date(now.getTime() - CLOSING_DAYS * DAY_MS)
+}
+
+/** The instance may erase the images of a space whose rows it erased before this date. */
+export function erasedLongBefore(now: Date): Date {
+  return new Date(now.getTime() - MEDIA_KEPT_DAYS * DAY_MS)
+}
+
 /** The day from which the instance may erase what a person closed at this date: until it does, the person reopens it. */
 export function closingEnd(closedAt: Date): Date {
-  return new Date(closedAt.getTime() + CLOSING_DAYS * 24 * 60 * 60 * 1000)
+  return new Date(closedAt.getTime() + CLOSING_DAYS * DAY_MS)
 }
 
 /** What the space of a team holds at most, until the operator changes it: 300 decks, and 1 GB of images. */

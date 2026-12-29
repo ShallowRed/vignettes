@@ -650,6 +650,14 @@ export class FolderMissingError extends Error {
   }
 }
 
+/** The account to invite was erased meanwhile: a second invitation adds it again. */
+export class AccountGoneError extends Error {
+  constructor(account: number) {
+    super(`No account has the id ${account} any longer`)
+    this.name = 'AccountGoneError'
+  }
+}
+
 /** Another space has, or has had, this name. */
 export class SpaceNameTakenError extends Error {
   constructor(name: string) {
@@ -671,6 +679,17 @@ export class FirstSpaceError extends Error {
   constructor(refused: 'suspended' | 'limited' | 'closed') {
     super(`The first space of the instance cannot be ${refused}`)
     this.name = 'FirstSpaceError'
+  }
+}
+
+/** The instance erased the rows of this space: nothing is written there again. */
+export class ErasedSpaceError extends Error {
+  /** The status h3 gives to a request that the erasure overtook, whatever its route: the one of an unknown space. */
+  readonly statusCode = 404
+
+  constructor(space: number) {
+    super(`The space ${space} is erased`)
+    this.name = 'ErasedSpaceError'
   }
 }
 
@@ -743,7 +762,7 @@ export class SpaceLimitError extends Error {
  * {@link SpaceNameTakenError}.
  */
 export interface SpaceStore {
-  /** Every space, by id. */
+  /** Every space but the erased ones, by id. */
   list: () => Promise<Space[]>
   /** The space that has, or has had, this slug, with its current one; null without one. */
   bySlug: (slug: string) => Promise<Space | null>
@@ -770,8 +789,8 @@ export interface SpaceStore {
    * are. Returns whether the setting changed.
    */
   setPublishes: (id: number, publishes: boolean) => Promise<boolean>
-  /** Why the space of this id is suspended, and when it was closed. */
-  state: (id: number) => Promise<Pick<Space, 'suspension' | 'closing'>>
+  /** Why the space of this id is suspended, when it was closed, and whether the instance erased its rows. */
+  state: (id: number) => Promise<Pick<Space, 'suspension' | 'closing'> & { erased: boolean }>
   /**
    * Closes a space for an account, and returns false when the account is not an
    * open owner of it. Throws {@link FirstSpaceError} for the first one, and
@@ -790,11 +809,49 @@ export interface SpaceStore {
   setLimits: (id: number, limits: Partial<SpaceLimits>) => Promise<void>
 }
 
+/** A space whose rows the instance erased, with the number of decks it held. */
+export interface ErasedSpace {
+  id: number
+  decks: number
+}
+
+/**
+ * The end of the closed spaces and accounts, for good. The erasure of one reads
+ * its conditions again in the transaction that erases it, under the locks that a
+ * reopening and a suspension take, and returns null when they do not hold.
+ *
+ * A space goes when a person closed it before `before`, unless it is the first
+ * one, it is suspended, it goes with its closed account, or none of its owners
+ * is open and one of them is suspended. An account goes when its person closed
+ * it before `before`, unless it is suspended, it owns a suspended space, or it
+ * alone can reopen a team closed later.
+ */
+export interface PurgeStore {
+  /** The ids of the spaces and the accounts to erase. A personal space that goes with its account is not among the spaces. */
+  due: (before: Date) => Promise<{ spaces: number[], accounts: number[] }>
+  /** The ids of the invited accounts to erase: they never logged in, date from before `before`, belong to no space and are not suspended. */
+  dueInvitations: (before: Date) => Promise<number[]>
+  /**
+   * Erases every row of a space but its own, which keeps its id, its names, its
+   * kind, its limits and its dates.
+   */
+  eraseSpace: (id: number, before: Date) => Promise<ErasedSpace | null>
+  /** Erases an account as `AccountStore.remove` does, with its personal space. */
+  eraseAccount: (id: number, before: Date) => Promise<{ space: ErasedSpace | null } | null>
+  /** Erases an invited account; false when it stays. */
+  eraseInvited: (id: number, before: Date) => Promise<boolean>
+  /** The ids of the spaces whose rows were erased before `before`, and whose images remain. */
+  pendingImages: (before: Date) => Promise<number[]>
+  /** Records that the images of an erased space are erased too. */
+  imagesErased: (id: number) => Promise<void>
+}
+
 /** The stores of the tables that belong to the instance (`ownership.ts`). */
 export interface InstanceStores {
   accounts: AccountStore
   tokens: TokenStore
   spaces: SpaceStore
+  purge: PurgeStore
 }
 
 /** The stores of the tables that belong to a space, over one database. */

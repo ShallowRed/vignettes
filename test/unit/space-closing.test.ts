@@ -1,6 +1,6 @@
 import type { InstanceStores, SpaceStores } from '../../layers/studio/server/db/ports'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SpacesChangedError } from '../../layers/studio/server/db/ports'
+import { ErasedSpaceError, SpacesChangedError } from '../../layers/studio/server/db/ports'
 import { closingEnd } from '../../layers/studio/shared/spaces'
 import { ADAPTERS, freshSqlite, useAdapter } from './helpers/adapters'
 import { anon, asUser, bearer, stubH3Globals } from './helpers/server-db'
@@ -308,6 +308,15 @@ describe('a closed account', () => {
   it('asks to try again when its spaces keep changing while it closes', async () => {
     vi.spyOn(accounts(), 'close').mockRejectedValueOnce(new SpacesChangedError())
     await expect(ask(eve, '/api/account/close')).resolves.toEqual([503, undefined])
+  })
+
+  it('is signed out, and its space unknown, when the instance erases them during a request', async () => {
+    vi.spyOn(spaces(), 'close').mockRejectedValueOnce(new ErasedSpaceError(team))
+    await expect(ask(eve, 'close', team)).resolves.toEqual([404, undefined])
+    await db.inSpace(team).members.setRole(ZOE, 'owner')
+    await ask(eve, '/api/account/close')
+    vi.spyOn(accounts(), 'reopen').mockResolvedValueOnce(false)
+    await expect(ask(eve, '/api/account/reopen')).resolves.toEqual([401, undefined])
   })
 
   it('creates no space', async () => {

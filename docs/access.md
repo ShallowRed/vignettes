@@ -53,6 +53,14 @@ An owner closes a space, and a person closes their account, from the page `/acco
 
 Without `NUXT_SPACE_SIGNUP`, an instance closes nothing more, and still reopens what is closed.
 
+With `NUXT_SPACE_PURGE`, the server then erases for good what nobody opened again within `CLOSING_DAYS`:
+
+- An erased space keeps no deck, folder, comment, member or title. Its address stays taken, and answers the 404 of an unknown space.
+- An erased account takes its personal space with it. Its decks stay in the spaces of its teams, where the history and the comments show a deleted account. A later login creates a new account.
+- An account waits, with its personal space, while it is suspended, while a space it owns is suspended, or while a team that it alone can open again was closed later than itself.
+- A closed team waits while one of its owners is suspended and none can open it again.
+- An invited person who never logged in is erased `CLOSING_DAYS` after the invitation at the earliest, once no space counts them as a member.
+
 ## Comments
 
 The editors, the owners and the holders of a grant read and write the comments of a deck, even a public one ([0037](decisions/0037-comments-on-deck-pages.md)). A message is edited by its author, and deleted by its author or an owner.

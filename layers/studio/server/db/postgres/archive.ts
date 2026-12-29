@@ -5,7 +5,7 @@ import { storedAuthor } from '../../../shared/presentations/authors.ts'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
-import { reserveDecks } from './quota.ts'
+import { lockSpace, reserveDecks } from './quota.ts'
 import { deckAliases, decks, deckVersions, projects } from './schema.ts'
 
 /** PostgreSQL adapter for the rows the archive of a space lists and the content scripts exchange. */
@@ -55,6 +55,7 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
     async apply(writes, { by, at }) {
       const author = storedAuthor(by)
       await db.transaction(async (tx) => {
+        await lockSpace(tx)
         await reserveDecks(tx, writes.flatMap(write => write.kind === 'deck' ? [write.slug] : []))
         for (const write of writes) {
           if (write.kind === 'project') {

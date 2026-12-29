@@ -42,13 +42,23 @@ describe('productionConfigProblem', () => {
   it('refuses the space addresses without the two origins, except in the build of a frozen bundle', () => {
     expect(problemWith({ NUXT_SPACE_ADDRESSES: '1' })).toMatch(/NUXT_PUBLIC_DECKS_URL/)
     expect(problemWith({ NUXT_SPACE_ADDRESSES: '1', NUXT_PUBLIC_DECKS_URL: 'https://decks.example', NUXT_STUDIO_URL: 'https://app.example' })).toBeUndefined()
-    expect(readSpaceSettings({ NUXT_SPACE_ADDRESSES: '1', NUXT_SPACE_SIGNUP: '1' }, { enabled: true })).toEqual({ spaceAddresses: false, spaceSignup: false })
+    expect(readSpaceSettings({ NUXT_SPACE_ADDRESSES: '1', NUXT_SPACE_SIGNUP: '1' }, { enabled: true })).toEqual({ spaceAddresses: false, spaceSignup: false, spacePurge: undefined })
   })
 
   it('refuses the creation of spaces on a PostgreSQL server without the bucket of their images', () => {
     const signup = { NUXT_DATABASE_URL: 'postgres://db/app', ...BUCKET, NUXT_SPACE_SIGNUP: '1', NUXT_SPACE_ADDRESSES: '1', NUXT_PUBLIC_DECKS_URL: 'https://decks.example', NUXT_STUDIO_URL: 'https://app.example' }
     expect(problemWith(signup)).toMatch(/NUXT_SPACES_S3_BUCKET/)
     expect(problemWith({ ...signup, ...SPACES_BUCKET })).toBeUndefined()
+  })
+
+  it('refuses an erasure of the spaces without their bucket on a PostgreSQL server, or with another limit than a number from 1', () => {
+    const server = { NUXT_DATABASE_URL: 'postgres://db/app', ...BUCKET }
+    expect(problemWith({ ...server, NUXT_SPACE_PURGE: '20' })).toMatch(/NUXT_SPACES_S3_BUCKET/)
+    expect(problemWith({ ...server, ...SPACES_BUCKET, NUXT_SPACE_PURGE: '20' })).toBeUndefined()
+    expect(problemWith({ NUXT_SPACE_PURGE: '20' })).toBeUndefined()
+    for (const value of ['0', '-1', '2.5', 'true', '1e3'])
+      expect(problemWith({ ...server, ...SPACES_BUCKET, NUXT_SPACE_PURGE: value }), value).toMatch(/whole number/)
+    expect(readSpaceSettings({ NUXT_SPACE_PURGE: '20' }, { enabled: true }).spacePurge).toBeUndefined()
   })
 
   it('refuses a bucket of the spaces without its keys, or that is the one of the instance', () => {

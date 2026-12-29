@@ -6,6 +6,7 @@ import { folderFromRow, isInSubtree, renamedSubfolderPath } from '../../../share
 import { ParentFolderNotLiveError } from '../ports.ts'
 import { freeProjectSlug } from '../slugs.ts'
 import { purgeDeckRows } from './deck-meta.ts'
+import { lockSpace } from './quota.ts'
 import { decks, projectPermissions, projects } from './schema.ts'
 
 type ProjectRow = typeof projects.$inferSelect
@@ -46,6 +47,7 @@ export function createProjectStore(db: PostgresDb): ProjectStore {
     async create({ title, color, icon, parent, slug: wanted }) {
       const now = new Date()
       const row = await db.transaction(async (tx) => {
+        await lockSpace(tx)
         // Two creations with one title under one parent wait for each other, so they get two paths.
         await lockProjects(tx)
         await assertParentLive(tx, parent)
@@ -76,6 +78,7 @@ export function createProjectStore(db: PostgresDb): ProjectStore {
 
     async rename(oldSlug, newSlug) {
       return db.transaction(async (tx) => {
+        await lockSpace(tx)
         const [current] = await tx.select().from(projects).where(eq(projects.slug, oldSlug))
         if (!current)
           return null

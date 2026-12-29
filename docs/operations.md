@@ -185,6 +185,30 @@ The console answers `INSERT 0 1`, or `INSERT 0 0` when no account has this login
 
 The tasks `space:*` and `account:*`, which `mise tasks` describes, administer the spaces and the accounts of the database that `NUXT_DATABASE_URL` names, or of the local one without it. [access.md](access.md) says what they change for the people.
 
+### Erase the closed spaces and accounts
+
+The server erases the spaces and the accounts closed more than `CLOSING_DAYS` ago once `NUXT_SPACE_PURGE` is set, at 2:20 and 14:20 in the time zone of the container ([0048](decisions/0048-the-server-erases-the-closed-spaces-itself.md)).
+
+1. Create the [bucket of the spaces](#create-the-bucket-of-the-spaces), and check that its key can neither read nor delete in the first bucket: the server refuses to start without this bucket on PostgreSQL.
+2. Create a heartbeat monitor that alerts when it receives nothing for a day, and set its address in `NUXT_PURGE_HEARTBEAT_URL`. A run without a failure sends it a `POST`.
+3. Set `NUXT_SPACE_PURGE` to the number of spaces and accounts that one run may erase, such as `20`, and restart.
+
+When more are to erase, the run erases nothing and fails: read in the log how many, and look for the cause before you raise the number. The log names each erased space and account by its number, on lines that start with `[purge]`.
+
+### Restore a backup without erasing what was reopened
+
+A restored database has forgotten the reopenings and the suspensions made since the backup. Remove `NUXT_SPACE_PURGE` before you restore, then give every closed space and account the whole `CLOSING_DAYS` again, before the server starts on the restored database:
+
+```sql
+begin;
+update spaces set closing_at = now() where closing_at is not null and purging_at is null;
+update users set closing_at = now() where closing_at is not null;
+select setval(pg_get_serial_sequence('spaces', 'id'), (select max(id) from spaces) + 1000);
+commit;
+```
+
+The last statement keeps a new space away from the number of a space created after the backup, whose images are still in the bucket. Suspend again the spaces and the accounts suspended since the backup, which the lines `[security]` of the log name, then set `NUXT_SPACE_PURGE` again.
+
 ## Content
 
 The database holds the decks. The content directory, `presentations/` by default (`NUXT_CONTENT_DIR`), holds what an instance keeps in files, often in a repository of its own:

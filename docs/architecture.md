@@ -65,6 +65,8 @@ With `NUXT_SPACE_ADDRESSES=1`, the studio names the space in its path, and each 
 
 With `NUXT_SPACE_SIGNUP=1`, an account with a verified address creates its spaces ([0046](decisions/0046-a-person-creates-their-spaces.md)), and `openingRefusal()` holds the conditions. From `/account`, a person closes a space they own, or their account ([access.md](access.md#closing)): the stores lock the rows of the spaces by increasing id, then those of the accounts, so that two changes at the same time neither deadlock nor leave a space without an owner.
 
+With `NUXT_SPACE_PURGE`, the Nitro task `spaces:purge` erases twice a day what people closed more than `CLOSING_DAYS` ago ([0048](decisions/0048-the-server-erases-the-closed-spaces-itself.md)). `PurgeStore` reads its conditions again under the locks of a reopening, in the transaction that deletes the rows. The row of the space stays, with the date in `purging_at`: `lockSpace()` refuses it from then on, so a transaction that adds a row to a space calls it, or adds a row that names a deck, which the erasure deletes. The images go `MEDIA_KEPT_DAYS` later.
+
 A space can have a limit of decks and of image weight. `reserveDecks()` locks the row of the space before it inserts a deck: a transaction that already holds a row of `decks` and asks for that lock would deadlock.
 
 ## One process

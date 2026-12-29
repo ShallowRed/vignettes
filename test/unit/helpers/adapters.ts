@@ -49,6 +49,8 @@ export interface AdapterFixture {
   addSpace: () => Promise<number>
   /** The rows of space 1. */
   rows: Rows
+  /** The rows of a space, and those of the instance. */
+  rowsIn: (spaceId: number) => Rows
   /** Runs the data migrations not applied yet. */
   migrateData: () => Promise<void>
   /** Empties every table but space 1, and restarts the ids. */
@@ -119,6 +121,7 @@ async function setupSqlite(): Promise<AdapterFixture> {
       return space!.id
     },
     rows,
+    rowsIn: () => rows,
     migrateData: () => runDataMigrations(stores.rewrites),
     async reset() {
       emptySqlite(db)
@@ -242,6 +245,7 @@ async function setupPglite(): Promise<AdapterFixture> {
       }
     },
     rows: postgresRows(db),
+    rowsIn: spaceId => postgresRows(db, spaceId),
     migrateData: () => runDataMigrations(stores.rewrites),
     async reset() {
       await db.execute(sql.raw(`truncate ${PG_TABLES} restart identity cascade`))
@@ -292,6 +296,7 @@ export function useAdapter(adapter: StoreAdapter): AdapterFixture {
     get rows() {
       return open().rows
     },
+    rowsIn: spaceId => open().rowsIn(spaceId),
     migrateData: () => open().migrateData(),
     reset: () => open().reset(),
     execute: statement => open().execute(statement),

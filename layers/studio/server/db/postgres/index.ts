@@ -29,6 +29,7 @@ import { createPermissionStore } from './permission-store.ts'
 import { lockPgliteDir } from './pglite-lock.ts'
 import { createProjectPermissionStore } from './project-permission-store.ts'
 import { createProjectStore } from './project-store.ts'
+import { createPurgeStore } from './purge-store.ts'
 import * as schema from './schema.ts'
 import { createSnapshotStore } from './snapshot-store.ts'
 import { createSpaceStore } from './space-store.ts'
@@ -118,7 +119,7 @@ const POOL_SIZE = 5
 
 /** The stores of the instance, whose tables have no row security policies. */
 export function postgresInstanceStores(db: PostgresDb): InstanceStores {
-  return { accounts: createAccountStore(db), tokens: createTokenStore(db), spaces: createSpaceStore(db) }
+  return { accounts: createAccountStore(db), tokens: createTokenStore(db), spaces: createSpaceStore(db), purge: createPurgeStore(db) }
 }
 
 /** The tables of a space, by their SQL name. */

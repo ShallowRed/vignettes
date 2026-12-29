@@ -6,8 +6,8 @@ const ADAPTERS = ['postgres', 'sqlite']
 /** The files of an adapter that open, describe or copy the whole database. */
 const NOT_STORES = ['index.ts', 'schema.ts', 'copy-from-sqlite.ts', 'pglite-lock.ts']
 
-/** The stores of the instance (`InstanceStores`): the spaces, the accounts and their tokens. */
-const INSTANCE_STORES = ['space-store.ts', 'account-store.ts', 'token-store.ts']
+/** The stores of the instance (`InstanceStores`): the spaces, the accounts, their tokens and the end of the closed ones. */
+const INSTANCE_STORES = ['space-store.ts', 'account-store.ts', 'token-store.ts', 'purge-store.ts']
 
 /** The files that read the accounts a row of the space names. */
 const JOIN_ACCOUNTS = ['member-store.ts', 'owners.ts', 'permission-store.ts', 'project-permission-store.ts', 'comment-store.ts', 'shown-login.ts', 'snapshot-store.ts']

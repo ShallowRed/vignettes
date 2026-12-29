@@ -2,6 +2,7 @@ import type { AccountRole, AccountSummary, InvitationResult, ProviderHandle, Rol
 import type { Author } from '#shared/presentations'
 import { isPrivileged } from '#shared/access'
 import { FIRST_SPACE, memberRolesOf, ROLE_NOT_IN_PERSONAL_SPACE } from '#shared/spaces'
+import { AccountGoneError } from '../db/ports'
 import { serverConfig } from './config'
 import { useInstanceStores, useStores } from './db'
 import { hitRateLimit } from './rate-limit'
@@ -65,10 +66,18 @@ export function limitInvitations(actor: { id?: number }): void {
  * had their account or not.
  */
 export async function inviteToSpace(handle: ProviderHandle, { role, folder, by }: { role: AccountRole, folder?: string, by: Author }): Promise<InvitationResult> {
-  const { id } = await useAccountStore().invite(handle)
   const invitedAs = serverConfig().spaceAddresses ? handle.handle.trim().toLowerCase() : null
   const members = useMemberStore()
-  const joined = await members.invite({ userId: id, role, invitedAs, folder, grantedBy: by })
+  const invite = async () => {
+    const { id } = await useAccountStore().invite(handle)
+    return { id, joined: await members.invite({ userId: id, role, invitedAs, folder, grantedBy: by }) }
+  }
+  const { id, joined } = await invite().catch((error: unknown) => {
+    // The instance erased an old invitation of this person meanwhile.
+    if (error instanceof AccountGoneError)
+      return invite()
+    throw error
+  })
   const member = (await members.list()).find(account => account.id === id)!
   return { ...accountSummary(member), joined }
 }

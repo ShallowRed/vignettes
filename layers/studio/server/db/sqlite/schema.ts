@@ -57,6 +57,10 @@ export const spaces = sqliteTable('spaces', {
   createdBy: integer('created_by').references(() => users.id),
   /** When an owner closed the space (`closingEnd`); null for an open one. */
   closingAt: integer('closing_at', { mode: 'timestamp' }),
+  /** When the instance erased the rows of the space, whose images stay `MEDIA_KEPT_DAYS` longer. */
+  purgingAt: integer('purging_at', { mode: 'timestamp' }),
+  /** When it erased the images too. */
+  purgedAt: integer('purged_at', { mode: 'timestamp' }),
 }, table => [uniqueIndex('spaces_personal_account').on(table.createdBy).where(sql`${table.kind} = 'personal'`)])
 
 /**

@@ -48,6 +48,8 @@ export const spaces = pgTable('spaces', {
   createdAt: date('created_at'),
   createdBy: integer('created_by').references(() => users.id),
   closingAt: date('closing_at'),
+  purgingAt: date('purging_at'),
+  purgedAt: date('purged_at'),
 }, table => [uniqueIndex('spaces_personal_account').on(table.createdBy).where(sql`${table.kind} = 'personal'`)])
 
 export const spaceNames = pgTable('space_names', {

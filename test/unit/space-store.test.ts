@@ -170,10 +170,10 @@ describe('the suspension of a space', () => {
     const { spaces } = db.instance
     const { id } = await spaces.create({ slug: 'atelier', name: 'Atelier' })
     await spaces.setSuspension(id, 'Hameçonnage')
-    await expect(spaces.state(id)).resolves.toEqual({ suspension: 'Hameçonnage', closing: null })
+    await expect(spaces.state(id)).resolves.toEqual({ suspension: 'Hameçonnage', closing: null, erased: false })
     await expect(spaces.bySlug('atelier')).resolves.toMatchObject({ suspension: 'Hameçonnage' })
     await spaces.setSuspension(id, null)
-    await expect(spaces.state(id)).resolves.toEqual({ suspension: null, closing: null })
+    await expect(spaces.state(id)).resolves.toEqual({ suspension: null, closing: null, erased: false })
     await expect(spaces.setSuspension(1, 'Hameçonnage')).rejects.toThrow('The first space')
   })
 })

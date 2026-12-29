@@ -137,6 +137,20 @@ describe('the archive of a space', () => {
     await expect(sendSpaceArchive(space, undefined, new PassThrough().on('error', () => {}).resume())).rejects.toThrow('suspended')
   })
 
+  it('fails when the instance erases the space, during its last deck too', async () => {
+    await publish(space, 'zone', citing('Zone', own))
+    await db.instance.spaces.close(space, EVE)
+    const readMedia = fixture.readMedia
+    let left = 3
+    fixture.readMedia = async (key) => {
+      if (--left === 0)
+        await db.instance.purge.eraseSpace(space, new Date(Date.now() + 60_000))
+      return await readMedia(key)
+    }
+    await expect(sendSpaceArchive(space, undefined, new PassThrough().on('error', () => {}).resume())).rejects.toThrow('erased')
+    expect(left).toBe(0)
+  })
+
   it('gives a large image by pieces, and takes the time the bucket needs', async () => {
     const large = new Uint8Array(200 * 1024)
     large.set(OWN)

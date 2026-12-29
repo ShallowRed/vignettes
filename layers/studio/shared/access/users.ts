@@ -127,8 +127,12 @@ export interface AccountStore {
    * `SoleOwnerError` when it is the only open owner of the space of a team.
    */
   close: (id: number) => Promise<void>
-  /** Opens again an account that its person closed; a space closed on its own stays closed. */
-  reopen: (id: number) => Promise<void>
+  /**
+   * Opens again an account that its person closed, and returns false when the
+   * instance erased it. A personal space closed on its own stays closed, for the
+   * whole `CLOSING_DAYS` again.
+   */
+  reopen: (id: number) => Promise<boolean>
   /**
    * Suspends an account for a reason, or opens it again with null: the end of a
    * suspension gives its person the whole `CLOSING_DAYS` again to reopen the

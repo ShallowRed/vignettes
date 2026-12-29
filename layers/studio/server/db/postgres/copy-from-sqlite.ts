@@ -55,7 +55,7 @@ export async function copySqliteToPostgres(source: SqliteDb, target: PostgresDb)
       for (let from = 0; from < rows.length; from += BATCH) {
         const statement = tx.insert(postgres[name]).values(rows.slice(from, from + BATCH) as any)
         if (name === 'spaces')
-          await statement.onConflictDoUpdate({ target: postgres.spaces.id, set: { slug: sql`excluded.slug`, name: sql`excluded.name`, publishes: sql`excluded.publishes`, suspensionReason: sql`excluded.suspension_reason`, deckLimit: sql`excluded.deck_limit`, mediaLimitBytes: sql`excluded.media_limit_bytes`, kind: sql`excluded.kind`, createdAt: sql`excluded.created_at`, createdBy: sql`excluded.created_by`, closingAt: sql`excluded.closing_at` } })
+          await statement.onConflictDoUpdate({ target: postgres.spaces.id, set: { slug: sql`excluded.slug`, name: sql`excluded.name`, publishes: sql`excluded.publishes`, suspensionReason: sql`excluded.suspension_reason`, deckLimit: sql`excluded.deck_limit`, mediaLimitBytes: sql`excluded.media_limit_bytes`, kind: sql`excluded.kind`, createdAt: sql`excluded.created_at`, createdBy: sql`excluded.created_by`, closingAt: sql`excluded.closing_at`, purgingAt: sql`excluded.purging_at`, purgedAt: sql`excluded.purged_at` } })
         else
           await statement
       }
