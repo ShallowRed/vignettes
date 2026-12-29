@@ -12,7 +12,7 @@ import { useAccountStore, useMemberStore } from '../../layers/studio/server/util
 import { scopeAllows, tokenRole, tokenState } from '../../layers/studio/shared/access/tokens'
 import { TOKEN_LIST_FIELDS } from '../../layers/studio/shared/presentations/list-item'
 import { TOKEN_META_FIELDS } from '../../layers/studio/shared/presentations/requests'
-import { anon, asUser, bearer, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
+import { anon, asUser, bearer, seedAccount, seedDeckRow, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
 stubH3Globals()
 setupServerDb()
@@ -274,6 +274,8 @@ describe('a request with a token', () => {
   it('reads with the read scope the uploaded image of a deck its account reads, and nothing on a path out of /media', async () => {
     const secret = await tokenOf(VIEWER, { scope: 'read' })
     const media = (path: string) => bearer(secret, { method: 'GET', path, params: { path: path.slice('/media/'.length) }, context: { matchedRoute: { path: '/media/**:path' } } })
+    await seedDeckRow('open')
+    await seedDeckRow('closed')
     await saveDraft(session(OWNER, 'PUT', '/api/presentations/open', { params: { slug: 'open' }, body: { raw: `${raw}\n![](/media/${'a'.repeat(32)}.png)\n` } }))
     await publish(session(OWNER, 'POST', '/api/presentations/open/publish', { params: { slug: 'open' } }))
     await useDeckMeta().update('open', { status: 'public' })
@@ -286,6 +288,7 @@ describe('a request with a token', () => {
 
   it('lists with the read scope the decks of the catalog its account sees, with the fields of a token alone', async () => {
     const deckOf = async (slug: string, status: 'public' | 'private') => {
+      await seedDeckRow(slug)
       await saveDraft(session(OWNER, 'PUT', `/api/presentations/${slug}`, { params: { slug }, body: { raw } }))
       await publish(session(OWNER, 'POST', `/api/presentations/${slug}/publish`, { params: { slug } }))
       await useDeckMeta().update(slug, { status })

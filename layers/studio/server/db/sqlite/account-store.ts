@@ -26,6 +26,7 @@ export function createAccountStore(db: Db): AccountStore {
             login: identity.login,
             name: identity.name ?? null,
             avatarUrl: identity.avatarUrl ?? null,
+            email: identity.email,
             lastLoginAt: now,
           })
           .where(eq(users.id, existing.id))
@@ -49,6 +50,7 @@ export function createAccountStore(db: Db): AccountStore {
               login: identity.login,
               name: identity.name ?? null,
               avatarUrl: identity.avatarUrl ?? null,
+              email: identity.email,
               lastLoginAt: now,
             })
             .where(eq(users.id, stub.id))
@@ -67,6 +69,7 @@ export function createAccountStore(db: Db): AccountStore {
             login: identity.login,
             name: identity.name ?? null,
             avatarUrl: identity.avatarUrl ?? null,
+            email: identity.email,
             createdAt: now,
             lastLoginAt: now,
           })
@@ -160,6 +163,7 @@ export function createAccountStore(db: Db): AccountStore {
         tx.delete(deckPermissions).where(eq(deckPermissions.userId, id)).run()
         tx.delete(projectPermissions).where(eq(projectPermissions.userId, id)).run()
         tx.delete(spaceMembers).where(eq(spaceMembers.userId, id)).run()
+        tx.update(spaces).set({ createdBy: null }).where(eq(spaces.createdBy, id)).run()
         tx.delete(personalTokens).where(eq(personalTokens.userId, id)).run()
         tx.delete(users).where(eq(users.id, id)).run()
       })
@@ -167,13 +171,13 @@ export function createAccountStore(db: Db): AccountStore {
     },
 
     async spaces(id) {
-      return db.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, role: spaceMembers.role, suspension: spaces.suspensionReason })
+      return db.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, role: spaceMembers.role, invitedAs: spaceMembers.invitedAs, suspension: spaces.suspensionReason })
         .from(spaceMembers)
         .innerJoin(spaces, eq(spaces.id, spaceMembers.spaceId))
         .where(and(eq(spaceMembers.userId, id), ne(spaceMembers.role, 'anonymous')))
         .orderBy(asc(spaces.id))
         .all()
-        .map(({ suspension, ...space }) => ({ ...space, role: readRole(space.role)!, suspended: suspension !== null }))
+        .map(({ suspension, invitedAs, ...space }) => ({ ...space, role: readRole(space.role)!, suspended: suspension !== null, invited: invitedAs !== null }))
     },
   }
 }

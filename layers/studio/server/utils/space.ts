@@ -1,4 +1,5 @@
 import type { AccountSpace } from '#shared/access'
+import type { SpaceKind } from '#shared/spaces'
 import type { H3Event } from 'h3'
 import type { Space } from '../db/ports'
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -86,8 +87,9 @@ export interface RequestSpace {
   id: number
   slug: string | null
   name: string | null
+  kind: SpaceKind | null
   written: string | null
-  /** Why the operator suspended the space (`Space.suspension`). */
+  /** Why the space is suspended (`Space.suspension`). */
   suspension: string | null
 }
 
@@ -101,7 +103,7 @@ export async function spaceOfRequest(event: H3Event): Promise<RequestSpace> {
   await databaseReady()
   const name = deckSpaceName(event) ?? event.context.spaceSlug as string | undefined
   if (name === undefined)
-    return { id: servedSpace(), slug: null, name: null, written: null, suspension: null }
+    return { id: servedSpace(), slug: null, name: null, kind: null, written: null, suspension: null }
   const space = await spaceNamed(name)
   if (!space)
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
@@ -132,12 +134,14 @@ export function keepLastSpace(event: H3Event): void {
  * The last space an account opened in this browser, among the spaces it is a
  * member of (`AccountStore.spaces`, by id): the first of them without a cookie,
  * or when the cookie names another space. An account whose spaces are all
- * suspended gets one of them, whose error page gives its owner the reason.
+ * suspended gets one of them, whose error page gives its owner the reason. A
+ * space that invites the account waits for it to open that space itself.
  */
 export function lastSpaceOf(event: H3Event, spaces: AccountSpace[]): AccountSpace | undefined {
   const last = getCookie(event, LAST_SPACE_COOKIE)
-  const open = spaces.filter(space => !space.suspended)
-  const among = open.length > 0 ? open : spaces
+  const joined = spaces.filter(space => !space.invited)
+  const open = joined.filter(space => !space.suspended)
+  const among = open.length > 0 ? open : joined
   return among.find(space => String(space.id) === last) ?? among[0]
 }
 

@@ -33,6 +33,12 @@ A space opens its decks by a public status or a password when its `publishes` se
 
 A publication and `content:push` write a private deck there, and their answer carries `keptPrivate` when the text asks for another status. `PATCH /api/admin/decks/:slug` refuses another status and a password (`409`, `space-private` in `data.reason`), and the settings of a deck offer neither, from `publishes` of the session. Turning the setting off keeps the status and the password of the rows, which a version of the server without this setting serves as they are. Turning it on makes each deck of the space private and erases its password, trash included: an access written before opens nothing until an owner or an editor chooses it, so turning the setting off and on again loses the public statuses and the passwords of the space. The named grants stay.
 
+### The kind of a space
+
+`spaces.kind` is `team`, or `personal` for the space an account creates for itself. A personal space has one owner, the account that created it, and gives every other member the role `viewer`: `PATCH /api/admin/users/:id` refuses `owner` and `editor` there (`400`, `role-not-in-personal-space` in `data.reason`, from `memberRolesOf` of `shared/spaces/index.ts`). A grant still lets a viewer edit a deck or a folder.
+
+In a space that does not publish, the session gives a person who is not a member the name of the address in place of the title, and no kind.
+
 ### Suspension
 
 The operator of the instance suspends a space with `mise run space:suspension <name> on <reason>` and opens it again with `off`. `server/utils/space-suspension.ts` refuses every request of a suspended space before the other middlewares:
@@ -40,7 +46,7 @@ The operator of the instance suspends a space with `mise run space:suspension <n
 - a person who is not a member, and any request to the deck origin, get the 404 of a name that no space has had;
 - a member gets a 403 with `space-suspended` in `data.reason`, and an owner the reason of the operator in `data.explanation`; the routes of the instance, the error page and the session answer them, so that they reach another space.
 
-`mise run account:suspension <id> on <reason>` suspends an account. The account then acts as a visitor in every space, the login page gives it the reason, and its personal tokens answer 403. Its spaces stay open to their other members. The first space of the instance and its owners cannot be suspended.
+`mise run account:suspension <id> on <reason>` suspends an account. The account then acts as a visitor in every space, the login page gives it the reason, and its personal tokens answer 403. Its personal space closes with it, for the reason of the account (`Space.suspension`), and its team spaces stay open to their other members. The first space of the instance and its owners cannot be suspended.
 
 An open editor reads the state of the space and the right of the account every 30 seconds, and its tab keeps the text once the server closes the connection. A suspension deletes nothing. A version of the server that predates it serves the suspended spaces and accounts as open ones.
 
@@ -54,7 +60,7 @@ An image of `/media/<hash>.<ext>` is served with the visibility of the decks tha
 - A folder grant (`project_permissions`, the "master key") does the same on EVERY deck of the project. The fold takes the stronger of the two (`strongerGrant`).
 - A folder grant is set on a top-level folder and opens the decks of its live subfolders too: `folderGrantScope` in `server/utils/sources.ts` reads the grants of a deck of `a/b` on `a` while `a/b` is a live folder. A deck whose folder path names a trashed or unknown subfolder takes no folder grant, only its own; a deck of a top-level folder takes the grants of that folder, in the trash or not. The catalog lists `a` to whoever lists a deck of `a` or of a live subfolder of `a`, or holds a grant on `a`, and `a/b` to whoever lists a deck of `a/b` or holds a grant on `a`.
 - A grant never gives `admin`: the global roles, the folder grants and the accounts belong to the global owner role.
-- `canShare(role, grant)` in `decide.ts` decides who shares a deck: whoever may edit the deck (global owner or editor, `editor` grant on the deck or its folder). They list, add, change and remove the per-deck grants, up to `editor`, with an expiry or none. The routes check it through `assertCanShareDeck`, which also answers 404 for a slug with no deck, except to the owner. Two rules bound a sharer other than the owner. `mayWriteGrantOf`: they do not write their own grant; removing it stays open to everyone. `sharingLimit` and `mayGrantUntil`: when their own editor grants expire, the latest of them is their limit, and a grant they give or change ends by that limit, or, without raising its role, no later than it already did; a permanent editor grant or a global role sets no limit. Every sharer, the owner included, makes 30 shares at most every 10 minutes through `POST .../permissions`, since each one may create an invited account.
+- `canShare(role, grant)` in `decide.ts` decides who shares a deck: whoever may edit the deck (global owner or editor, `editor` grant on the deck or its folder). They list, add, change and remove the per-deck grants, up to `editor`, with an expiry or none. The routes check it through `assertCanShareDeck`, which also answers 404 for a slug with no deck. Two rules bound a sharer other than the owner. `mayWriteGrantOf`: they do not write their own grant; removing it stays open to everyone. `sharingLimit` and `mayGrantUntil`: when their own editor grants expire, the latest of them is their limit, and a grant they give or change ends by that limit, or, without raising its role, no later than it already did; a permanent editor grant or a global role sets no limit. Every sharer, the owner included, makes 30 shares and invitations at most every 10 minutes, since each one may create an account (`limitInvitations` of `server/utils/users.ts`).
 - The password and the grants are **orthogonal**: the password covers sharing without an account (client demo), the grant covers identified collaboration. A grant holder skips the password.
 
 ## Publishing a deck
@@ -68,9 +74,13 @@ A publication writes the title and the theme of its frontmatter on the deck row,
 
 ## Decision: the editors of a deck share it
 
-A team works on its own instance with one owner, and sharing a deck must not go through that owner. Whoever may edit a deck therefore manages its per-deck grants. The owner keeps the global roles, the folder grants, the accounts page and the trash. The status and the password stay with the global editor and owner roles (`PATCH /api/admin/decks/:slug`).
+A team works on its own instance with one owner, and sharing a deck must not go through that owner. Whoever may edit a deck therefore manages its per-deck grants. The owner keeps the global roles, the folder grants, the members page and the trash. The status and the password stay with the global editor and owner roles (`PATCH /api/admin/decks/:slug`).
 
 A sharer other than the owner names an account by its provider handle: they type the GitHub username or the Google address, and `POST /api/admin/decks/:slug/permissions` finds that exact account or invites it, then grants it. The list of accounts (`GET /api/admin/users`) stays with the owner: a search by prefix, or the accounts of the folder, would show logins the sharer does not already know. For the same reason, `PUT .../permissions/:userId` from a sharer other than the owner changes a grant the deck already lists: accepting any id would let them read every login through the grant list. The deck's panel reads the grants of the folder whose grants open the deck, the top-level folder of a subfolder, through the deck (`GET /api/admin/projects/:slug/permissions?deck=<slug>`), since they open the deck too.
+
+## Invitations to a space
+
+With `NUXT_SPACE_ADDRESSES`, a space must not learn from an invitation whether the instance already had the account. `space_members.invited_as` keeps the handle that the invitation or the share named, and every list of the space shows that handle alone, as a pending invitation, until the person opens a page of the space (`shownMember` of `server/db/identities.ts`, `visit` of `MemberStore`). An invitation opens no space by itself: after a login, a person without another space reads their invitations on the home page of the studio, and the name and the photo of the account appear to the members once it has opened the space. PostgreSQL draws the id of a new account at random for the same reason.
 
 ## Collaborators (global `viewer` role + `editor` grant)
 

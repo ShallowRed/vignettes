@@ -50,6 +50,18 @@ export const SUSPENSIONS = {
   account: { id: 920_000_004, login: 'suspended-account' },
 } as const
 
+/** The accounts the seed creates in no space, with a verified address, for `spaces.e2e.ts`: one for each attempt of the test that creates a space. */
+export const CREATORS = [
+  { id: 920_000_005, login: 'first-creator' },
+  { id: 920_000_006, login: 'second-creator' },
+] as const
+
+/** The accounts the seed creates in no space, for the test of `spaces.e2e.ts` that invites a person: one for each attempt. */
+export const GUESTS = [
+  { id: 920_000_007, login: 'first-guest' },
+  { id: 920_000_008, login: 'second-guest' },
+] as const
+
 /** The file the seed writes the secrets in, beside the database. */
 export const tokensFile = (database: string) => `${database}.cli-tokens.json`
 

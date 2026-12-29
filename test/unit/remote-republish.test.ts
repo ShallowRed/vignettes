@@ -35,7 +35,7 @@ describe('planRemoteRepublish', () => {
       ['same', 'identical', 2, 'T same'],
       ['changed', 'republish', 2, 'T changed'],
       ['edited', 'unpublished-draft', 2, 'T edited'],
-      ['fresh', 'create', 2, 'T fresh'],
+      ['fresh', 'missing', 2, 'T fresh'],
     ])
   })
 
@@ -67,7 +67,7 @@ describe('applyRemoteRepublish', () => {
       changed: { content: 'old', from: 'published', publishedRaw: 'old', publishedVersion: 12, stamp: 3 },
       same: { content: 'old', from: 'published', publishedRaw: stub('same', 'old').raw, stamp: null },
     })
-    const plan = await planRemoteRepublish(deps, [stub('changed', 'new'), stub('same', 'old')])
+    const plan = await planRemoteRepublish(deps, [stub('changed', 'new'), stub('same', 'old'), stub('fresh', 'x')])
     calls.length = 0
     const results = await applyRemoteRepublish(deps, plan)
     expect(results).toEqual([{ slug: 'changed', bytes: 7 }])

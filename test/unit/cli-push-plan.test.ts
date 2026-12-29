@@ -195,7 +195,7 @@ describe('the folders where an account creates a deck (packages/cli/src/push-pla
 // The classification of `content:republish:prod`, through a fetch that answers
 // `GET …?draft` with each state: the same actions, but for the two rows where
 // push publishes what the script refuses.
-const SCRIPT_ACTION = { 'create': 'create', 'identical': 'identical', 'publish': 'republish', 'unpublished-draft': 'unpublished-draft' } as const
+const SCRIPT_ACTION = { 'create': 'missing', 'identical': 'identical', 'publish': 'republish', 'unpublished-draft': 'unpublished-draft' } as const
 
 describe('the classification of scripts/lib/remote-republish.ts', () => {
   const ROWS: [string, RemoteDraft | null, boolean, string][] = [

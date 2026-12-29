@@ -15,12 +15,12 @@
  * (409, `data.conflict`) when the stored draft holds another text, except for
  * a save that loaded no draft facing the published version it loaded, as for
  * the stamp; the answer repeats the digest it compared. Each save also leaves
- * a snapshot in the history.
+ * a snapshot in the history. A slug with no deck answers 404.
  */
 
 import { DeckWriteError, prepareDeckWrite } from '@vignettes/core/deck'
 import { isDigest, textDigest } from '@vignettes/core/digest'
-import { assertCanEditDeck } from '../../utils/access'
+import { assertCanEditDeck, assertDeckExists } from '../../utils/access'
 import { currentDraftText, hasRoom, recordDraftSnapshot, useDraftStore, writeDraftText } from '../../utils/collab'
 import { useDbContent } from '../../utils/sources'
 
@@ -31,6 +31,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const editor = await assertCanEditDeck(event, slug, { contentToken: true })
+  await assertDeckExists(slug)
 
   const drafts = useDraftStore()
   if (!drafts.isWritable()) {

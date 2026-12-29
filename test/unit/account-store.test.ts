@@ -39,8 +39,10 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
     await store().remove(50)
     await store().remove(eve.id)
     const zoe = await store().upsertOAuthLogin({ provider: 'google', providerId: 'sub-zoe', login: 'zoe@example.com' })
-    expect(eve.id).toBeGreaterThan(50)
-    expect(zoe.id).toBeGreaterThan(eve.id)
+    // PostgreSQL draws the ids at random.
+    if (adapter.name === 'sqlite')
+      expect(zoe.id).toBeGreaterThan(eve.id)
+    expect(new Set([50, eve.id, zoe.id]).size).toBe(3)
     await expect(store().getAccount(eve.id)).resolves.toBeNull()
     await expect(store().getAccount(zoe.id)).resolves.toEqual({ login: 'zoe@example.com', sessionVersion: 0, suspension: null })
   })
@@ -72,6 +74,14 @@ describe.each(ADAPTERS)('account store ($name)', (adapter) => {
       const again = await store().upsertOAuthLogin({ ...carol, name: 'C.' })
       expect(again).toEqual({ id: first.id })
       expect((await user(first.id)).name).toBe('C.')
+    })
+
+    it('keeps the last address the provider gave, and clears it for an account without a verified one', async () => {
+      const signIn = async (email?: string | null) => (await user((await store().upsertOAuthLogin({ provider: 'github', providerId: '77', login: 'dana', email })).id)).email
+      expect(await signIn('dana@example.org')).toBe('dana@example.org')
+      expect(await signIn()).toBe('dana@example.org')
+      expect(await signIn(null)).toBeNull()
+      expect(await signIn('dana@example.net')).toBe('dana@example.net')
     })
 
     it('makes the first account of the instance alone an owner of the first space', async () => {

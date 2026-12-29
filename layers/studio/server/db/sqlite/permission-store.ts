@@ -2,9 +2,9 @@ import type { DeckGrant } from '#shared/access'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { DeckGrantStore, GrantRecord } from '../ports.ts'
 import { and, eq, gt, isNull, or } from 'drizzle-orm'
-import { isInvitedPlaceholder } from '../identities.ts'
+import { shownMember } from '../identities.ts'
 import { readGrant } from '../stored-values.ts'
-import { deckPermissions, decks, users } from './schema.ts'
+import { deckPermissions, decks, spaceMembers, users } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
 
@@ -22,18 +22,22 @@ export function createPermissionStore(db: Db): DeckGrantStore {
     async listForDeck(slug: string): Promise<GrantRecord[]> {
       return db.select({
         userId: deckPermissions.userId,
-        login: users.login,
+        account: users,
+        invitedAs: spaceMembers.invitedAs,
         role: deckPermissions.role,
         grantedBy: deckPermissions.grantedBy,
         createdAt: deckPermissions.createdAt,
         expiresAt: deckPermissions.expiresAt,
-        providerId: users.providerId,
       })
         .from(deckPermissions)
         .innerJoin(users, eq(users.id, deckPermissions.userId))
+        .leftJoin(spaceMembers, eq(spaceMembers.userId, deckPermissions.userId))
         .where(eq(deckPermissions.deckSlug, slug))
         .all()
-        .map(({ providerId, ...r }) => ({ ...r, role: readGrant(r.role), invited: isInvitedPlaceholder(providerId) }))
+        .map(({ account, invitedAs, ...grant }) => {
+          const { login, invited } = shownMember(account, invitedAs)
+          return { ...grant, login, role: readGrant(grant.role), invited }
+        })
     },
 
     /** slug → grant, for catalog visibility in one lookup. */

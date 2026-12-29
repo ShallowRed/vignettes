@@ -1,9 +1,10 @@
-import type { AccountRole, AccountSummary, Role, UserAccount } from '#shared/access'
+import type { AccountRole, AccountSummary, InvitationResult, ProviderHandle, Role, UserAccount } from '#shared/access'
 import { isPrivileged } from '#shared/access'
-import { FIRST_SPACE } from '#shared/spaces'
+import { FIRST_SPACE, memberRolesOf, ROLE_NOT_IN_PERSONAL_SPACE } from '#shared/spaces'
 import { serverConfig } from './config'
 import { useInstanceStores, useStores } from './db'
-import { withSpace } from './space'
+import { hitRateLimit } from './rate-limit'
+import { currentSpace, withSpace } from './space'
 
 /** The accounts of the instance. */
 export function useAccountStore() {
@@ -40,11 +41,42 @@ export async function assertMember(id: number): Promise<AccountRole> {
   return role
 }
 
+/** 400 for a role that the current space gives to no account but the one that created it (`memberRolesOf`). */
+export async function assertMemberRole(role: AccountRole): Promise<void> {
+  if (!memberRolesOf(await useInstanceStores().spaces.kind(currentSpace())).includes(role))
+    throw createError({ statusCode: 400, statusMessage: 'A personal space has no other owner or editor', data: { reason: ROLE_NOT_IN_PERSONAL_SPACE } })
+}
+
+// Each request may create an account: cap them per person who invites or shares.
+const INVITATIONS = 30
+const INVITATION_WINDOW_MS = 10 * 60 * 1000
+
+/** 429 past the invitations and shares by handle a person makes in ten minutes. */
+export function limitInvitations(actor: { id?: number }): void {
+  if (!hitRateLimit(`share:${actor.id}`, INVITATIONS, INVITATION_WINDOW_MS))
+    throw createError({ statusCode: 429, statusMessage: 'Too many shares, try again later' })
+}
+
 /**
- * Writes the membership of an account in the current space as it logs in or
- * is invited, and returns the role it holds there: a member keeps its role,
- * and another account takes `role`. An empty login resolves to `anonymous`
- * (`resolveRole`), which no account holds: such an account joins as a viewer.
+ * Invites a person into the current space by their handle, with a folder to
+ * read when there is one. With the space addresses, the space shows the handle
+ * alone until the person opens it: the answer is the same whether the instance
+ * had their account or not.
+ */
+export async function inviteToSpace(handle: ProviderHandle, { role, folder, by }: { role: AccountRole, folder?: string, by: string }): Promise<InvitationResult> {
+  const { id } = await useAccountStore().invite(handle)
+  const invitedAs = serverConfig().spaceAddresses ? handle.handle.trim().toLowerCase() : null
+  const members = useMemberStore()
+  const joined = await members.invite({ userId: id, role, invitedAs, folder, grantedBy: by })
+  const member = (await members.list()).find(account => account.id === id)!
+  return { ...accountSummary(member), joined }
+}
+
+/**
+ * Writes the membership of an account in the current space as it logs in, and
+ * returns the role it holds there: a member keeps its role, and another account
+ * takes `role`. An empty login resolves to `anonymous` (`resolveRole`), which no
+ * account holds: such an account joins as a viewer.
  */
 export async function joinCurrentSpace(account: { id: number }, role: Role): Promise<AccountRole> {
   return await useMemberStore().join(account.id, role === 'anonymous' ? 'viewer' : role)

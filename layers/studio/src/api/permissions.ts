@@ -14,7 +14,7 @@ export const permissionsApi = {
   /** `deck` reads a folder's grants through one of its decks, for whoever may share that deck. */
   list: (fetch: Fetcher, scope: PermissionScope, opts: { deck?: string } = {}) =>
     fetch<GrantSummary[]>(scopePath(scope), opts.deck ? { query: { deck: opts.deck } } : {}),
-  /** Grant a deck to an account named by its provider handle, invited when it never logged in. */
+  /** Grant a deck to an account named by its provider handle, invited when it is not a member of the space. */
   shareByHandle: (fetch: Fetcher, slug: string, account: ProviderHandle, role: DeckGrant, expiresAt: string | null) =>
     fetch<{ userId: number, login: string }>(scopePath({ kind: 'deck', slug }), { method: 'POST', body: { account, role, expiresAt } }),
   set: (fetch: Fetcher, scope: PermissionScope, userId: number, role: DeckGrant, expiresAt?: string | null) =>

@@ -26,7 +26,7 @@ A route that adds a deck to a space at its limit of decks answers `400`, with `d
 |-------|--------|--------|
 | `POST /api/presentations` | privileged, creation right on the project | Create a deck from a template (`template`, `title`, `theme`) or from a Markdown file (`raw`), whose frontmatter gives the title and the theme; a refused frontmatter answers 400 with the key in `data.issues`. The route writes the chosen folder in the draft's frontmatter and removes `status`, which the row holds. A `400` refuses a folder path, top-level or subfolder, that names no live folder. A `409` with `name-taken` refuses a slug that is the alias of another deck |
 | `POST /api/presentations/:slug/duplicate` | may edit, creation right on the folder | Copy the deck as a new draft: a variant of its family, or the edition replacing it. The copy keeps the access of the source for a privileged account, and is private without a password for another (`copyAccess`). A `409` with `name-taken` refuses a slug that is the alias of another deck |
-| `PUT /api/presentations/:slug` | may edit | Save the markdown as the draft, and keep it as a snapshot; the body `{ raw, stamp?, publishedVersion?, draftDigest? }` names the draft or the version the save loaded, and a `409` refuses a save over a newer draft or while a collab room is open. `draftDigest` is the SHA-256 of the draft the save loaded, in lowercase hexadecimal, or `null` without a draft: a `409` refuses the save when the stored draft has another digest, and the answer repeats `draftDigest` |
+| `PUT /api/presentations/:slug` | may edit | Save the markdown as the draft, and keep it as a snapshot; the body `{ raw, stamp?, publishedVersion?, draftDigest? }` names the draft or the version the save loaded, and a `409` refuses a save over a newer draft or while a collab room is open. `draftDigest` is the SHA-256 of the draft the save loaded, in lowercase hexadecimal, or `null` without a draft: a `409` refuses the save when the stored draft has another digest, and the answer repeats `draftDigest`. A slug with no deck answers `404` |
 | `POST /api/presentations/:slug/publish` | may edit | Persist the draft as a new immutable version and point readers to it; the optional body `{ digest }`, the SHA-256 of the text to publish in lowercase hexadecimal, makes a `409` refuse the publication when the draft, an open collab room included, holds another text, and the answer repeats `digest`; `{ expectedPublished }`, the SHA-256 of the published text the client read or `null` when there was none, makes a `409` refuse the publication when the published version is another one, a version published while this publication runs included, and the answer repeats it; the server reads the draft before it writes, and a version published during that reading makes a `409` (`data.conflict`) refuse the publication, whatever the body holds; a `400` refuses a draft that holds an error of `checkDeck`, and lists each one in `data.problems` by its `code`, `line` and `column`, or one the server cannot read, with the code `deck-too-heavy` ([0036](decisions/0036-the-server-reads-the-decks-in-a-thread.md)); a `429` refuses an account that already has two decks read, or used up its time of slow readings; a `503` with `Retry-After` says that the server did not read the draft in 25 s; the answer carries `keptPrivate` when the text asks for a status that the space does not allow |
 | `GET /api/presentations/:slug/history` | may edit | The published versions and the draft snapshots, newest first, with the version readers see marked |
 | `GET /api/presentations/:slug/versions/:id` | may edit | One published version with its markdown |
@@ -92,7 +92,7 @@ A folder is named by its path, `folder` or `folder/subfolder`. In a route, `:slu
 | Route | Access | Effect |
 |-------|--------|--------|
 | `GET /api/admin/decks/:slug/permissions` | sharer | Grants on a deck |
-| `POST /api/admin/decks/:slug/permissions` | sharer | Grant `editor` or `viewer` on a deck to an account named by its provider handle, invited when it never logged in; 30 per sharer every 10 minutes |
+| `POST /api/admin/decks/:slug/permissions` | sharer | Grant `editor` or `viewer` on a deck to an account named by its provider handle, invited when it is not a member of the space; 30 invitations and shares per person every 10 minutes |
 | `PUT /api/admin/decks/:slug/permissions/:userId` | sharer | Grant `editor` or `viewer` on a deck, with an optional expiry; a sharer other than the owner changes a listed grant, never their own, within the bounds of [access-matrix.md](access-matrix.md#grants-targeted-escalation) |
 | `DELETE /api/admin/decks/:slug/permissions/:userId` | sharer | Revoke a deck grant, their own included |
 | `GET /api/admin/projects/:slug/permissions` | owner, or a sharer of `?deck=<slug>` whose decks these grants open | Grants on a top-level folder |
@@ -106,10 +106,19 @@ A grant never lowers what the global role already allows; `strongerGrant` in `sh
 | Route | Access | Effect |
 |-------|--------|--------|
 | `GET /api/admin/users` | owner | Every member of the space, its role there, and without `NUXT_SPACE_ADDRESSES` its last login and its number of active personal tokens |
-| `POST /api/admin/users/invite` | owner | Pre-provision an account by provider handle so grants apply before its first login; the answer gives its role in the space, and without `NUXT_SPACE_ADDRESSES` its last login |
-| `PATCH /api/admin/users/:id` | owner | Change the role of a member of the space and, without `NUXT_SPACE_ADDRESSES`, end its sessions; an owner cannot change their own |
+| `POST /api/admin/users/invite` | owner | Invite a person by their provider handle, `{ provider, handle, role?, folder? }`: a `viewer` by default, who may get the right to read a top-level folder; the answer gives their role in the space, and `joined: false` for a member, whose role and grants stay; `404` for a folder that the space does not have; counted with the shares |
+| `PATCH /api/admin/users/:id` | owner | Change the role of a member of the space, `viewer` alone in a personal space, and, without `NUXT_SPACE_ADDRESSES`, end its sessions; an owner cannot change their own |
 | `DELETE /api/admin/users/:id` | owner | Remove the account of a member, its grants and its personal tokens; with `NUXT_SPACE_ADDRESSES`, take the member out of the space with its grants there, and `mise run account:remove` deletes an account; refused for yourself and for owners |
 | `DELETE /api/admin/users/:id/tokens` | owner | Revoke every active personal token of a member; 403 with `NUXT_SPACE_ADDRESSES`, where a token acts in every space of its account |
+
+## Spaces
+
+With `NUXT_SPACE_SIGNUP`; each route answers 404 without it.
+
+| Route | Access | Effect |
+|-------|--------|--------|
+| `GET /api/spaces` | session | What the account may still create: whether it has a verified address and a personal space, and how many spaces it has created |
+| `POST /api/spaces` | session | Create a space `{ kind, slug, title }`, `personal` or `team`, that the account owns; the refusal gives its reason in `data.reason`: `400` `space-name-invalid`, `409` `space-name-taken` or `personal-space-exists`, `403` `email-unverified` or `too-many-spaces`; 20 attempts per account every ten minutes |
 
 ## Session
 
@@ -117,10 +126,10 @@ A session ends eight hours after the login, or after two hours without a `GET` r
 
 | Route | Effect |
 |-------|--------|
-| `GET /api/auth/session` | The current user, or `null`, and the resolved role; for an owner or an editor, whether the space publishes, in `publishes`; with `NUXT_SPACE_ADDRESSES`, the space of the address and the spaces of the account, with its role in each and whether it is suspended; for a suspended account, a visitor with the reason in `suspension` |
+| `GET /api/auth/session` | The current user, or `null`, and the resolved role; for an owner or an editor, whether the space publishes, in `publishes`; with `NUXT_SPACE_ADDRESSES`, the space of the address and the spaces of the account, with its role in each, its kind and whether it is suspended; with `NUXT_SPACE_SIGNUP`, `opensSpaces`; for a suspended account, a visitor with the reason in `suspension` |
 | `GET /api/auth/providers` | The OAuth providers this deployment has credentials for |
 | `GET /api/auth/deck?page=<path>` | Whether the signed-in account may open the deck of this page, with its password when it has one; 404 for a deck closed to the account and for a page that names no deck, 401 for a visitor |
-| `GET /auth/github`, `GET /auth/google` | OAuth handlers; the role comes from `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS`, for a Google address once Google has verified it, and other handles become `viewer`; with `NUXT_SPACE_ADDRESSES`, those two give a role in the first space alone, and another login creates an account without a space |
+| `GET /auth/github`, `GET /auth/google` | OAuth handlers, which keep the address the provider has verified (`users.email`); with `NUXT_SPACE_SIGNUP`, GitHub is asked for the right to read it (`user:email`), and the login succeeds without it; the role comes from `NUXT_OWNER_LOGINS` and `NUXT_EDITOR_LOGINS`, for a Google address once Google has verified it, and other handles become `viewer`; with `NUXT_SPACE_ADDRESSES`, those two give a role in the first space alone, and another login creates an account without a space |
 | `POST /auth/logout` | End every session of the account and clear the cookie, then lead to the page `redirect` of the body, or to the home page; another method answers 405 |
 | `GET /auth/dev-login?role=<role>` | Development only: sign in as a given role in the first space |
 | `POST /api/admin/hash-password` | Hash a password for a semi-private deck |
@@ -166,7 +175,7 @@ A personal token lets the command line and the scripts act as an account without
 | `GET /api/tokens` | session | The tokens of the account, newest first, with their state: active, revoked or expired |
 | `POST /api/tokens` | session | Create a token `{ name, scope, days }`: `read` or `write`, 90 days by default, 365 at most; the response carries the secret, and the server shows it only in this response; 10 per account every hour |
 | `DELETE /api/tokens/:id` | session | Revoke an active token of the account; remove a revoked or expired one from its list |
-| `GET /api/tokens/current` | token | The account, its role as the token applies it, the name, prefix, scope and expiry of the token; with `NUXT_SPACE_ADDRESSES`, the space that the address names and the spaces of the account, with the role the token applies in each |
+| `GET /api/tokens/current` | token | The account, its role as the token applies it, the name, prefix, scope and expiry of the token; with `NUXT_SPACE_ADDRESSES`, the space that the address names and the spaces that the account has joined, a pending invitation left out, with the role the token applies in each |
 | `DELETE /api/tokens/current` | token | Revoke the token of the request |
 
 The routes that accept a token, with the scope each one requires:

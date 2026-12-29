@@ -1,9 +1,11 @@
 import type { MemberStore } from '#shared/access'
 import type { SqliteDb } from './index.ts'
-import { asc, eq, ne } from 'drizzle-orm'
-import { isInvitedPlaceholder } from '../identities.ts'
+import { and, asc, eq, isNotNull, isNull, ne } from 'drizzle-orm'
+import { shownMember } from '../identities.ts'
+import { FolderMissingError } from '../ports.ts'
 import { readRole } from '../stored-values.ts'
-import { deckPermissions, projectPermissions, spaceMembers, users } from './schema.ts'
+import { deckPermissions, projectPermissions, projects, spaceMembers, users } from './schema.ts'
+import { shownLogin } from './shown-login.ts'
 
 /** SQLite adapter for the members of a space. */
 export function createMemberStore(db: SqliteDb): MemberStore {
@@ -20,22 +22,38 @@ export function createMemberStore(db: SqliteDb): MemberStore {
         .from(spaceMembers)
         .innerJoin(users, eq(users.id, spaceMembers.userId))
         .where(ne(spaceMembers.role, 'anonymous'))
-        .orderBy(asc(users.login))
+        .orderBy(asc(shownLogin))
         .all()
         .map(({ member, account }) => ({
           id: account.id,
-          login: account.login,
-          name: account.name,
-          avatarUrl: account.avatarUrl,
+          ...shownMember(account, member.invitedAs),
           role: readRole(member.role)!,
           lastLoginAt: account.lastLoginAt,
-          invited: isInvitedPlaceholder(account.providerId),
         }))
     },
 
     async join(userId, role) {
       db.insert(spaceMembers).values({ userId, role }).onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.userId], set: { role }, setWhere: eq(spaceMembers.role, 'anonymous') }).run()
       return readRole(roleOf(userId)!.role)!
+    },
+
+    async invite({ userId, role, invitedAs, folder, grantedBy }) {
+      return db.transaction((tx) => {
+        const added = tx.insert(spaceMembers).values({ userId, role, invitedAs }).onConflictDoUpdate({ target: [spaceMembers.spaceId, spaceMembers.userId], set: { role, invitedAs }, setWhere: eq(spaceMembers.role, 'anonymous') }).returning({ role: spaceMembers.role }).get()
+        if (!added)
+          return false
+        if (folder !== undefined) {
+          if (!tx.select({ slug: projects.slug }).from(projects).where(and(eq(projects.slug, folder), isNull(projects.deletedAt))).get())
+            throw new FolderMissingError(folder)
+          const grant = { role: 'viewer', grantedBy, createdAt: new Date(), expiresAt: null }
+          tx.insert(projectPermissions).values({ projectSlug: folder, userId, ...grant }).onConflictDoUpdate({ target: [projectPermissions.spaceId, projectPermissions.projectSlug, projectPermissions.userId], set: grant }).run()
+        }
+        return true
+      })
+    },
+
+    async visit(userId) {
+      db.update(spaceMembers).set({ invitedAs: null }).where(and(eq(spaceMembers.userId, userId), isNotNull(spaceMembers.invitedAs))).run()
     },
 
     async setRole(userId, role) {

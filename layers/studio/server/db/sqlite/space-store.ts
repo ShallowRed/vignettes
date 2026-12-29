@@ -5,7 +5,7 @@ import { isSpaceName } from '../../../shared/origins/space-address.ts'
 import { FirstSpaceError, InvalidSpaceNameError, SpaceNameTakenError } from '../ports.ts'
 import { decks, spaceNames, spaces } from './schema.ts'
 
-const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, publishes: spaces.publishes, suspension: spaces.suspensionReason, deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes }
+const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, publishes: spaces.publishes, suspension: spaces.suspensionReason, deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes }
 
 /** SQLite adapter for the spaces of the instance. */
 export function createSpaceStore(db: SqliteDb): SpaceStore {
@@ -27,6 +27,18 @@ export function createSpaceStore(db: SqliteDb): SpaceStore {
         throw new InvalidSpaceNameError(slug)
       // The trigger `spaces_single_row` refuses it.
       return db.insert(spaces).values({ slug, name }).returning(COLUMNS).get()
+    },
+
+    async opening() {
+      throw new Error('A SQLite database holds a single space')
+    },
+
+    async open() {
+      throw new Error('A SQLite database holds a single space')
+    },
+
+    async kind(id) {
+      return db.select({ kind: spaces.kind }).from(spaces).where(eq(spaces.id, id)).get()!.kind
     },
 
     async rename(id, slug, title) {

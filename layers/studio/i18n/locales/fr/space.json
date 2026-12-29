@@ -1,0 +1,42 @@
+{
+  "space": {
+    "create": "Créer un espace",
+    "kind": {
+      "personal": "Espace personnel",
+      "team": "Espace d'équipe"
+    },
+    "new": {
+      "title": "Nouvel espace",
+      "submit": "Créer l'espace",
+      "kind": {
+        "label": "Type d'espace",
+        "personal": "Pour vos présentations, que vous partagez avec les personnes de votre choix.",
+        "team": "Pour écrire à plusieurs, avec les personnes que vous invitez."
+      },
+      "hasPersonal": "Vous avez déjà un espace personnel.",
+      "teamPlaceholder": "Nom de l'équipe",
+      "address": {
+        "help": "Elle sera dans vos liens, et toute personne pourra savoir qu'elle est prise.",
+        "taken": "Cette adresse est déjà prise.",
+        "reserved": "Cette adresse est réservée.",
+        "invalid": "Une adresse s'écrit avec des lettres minuscules sans accent, des chiffres et des tirets.",
+        "change": "Changez l'adresse."
+      },
+      "privacy": {
+        "personal": "Vos présentations seront privées\u00a0: une personne aura besoin d'un partage pour les lire.",
+        "team": "Les présentations seront privées\u00a0: une personne extérieure à l'équipe aura besoin d'un partage pour les lire."
+      },
+      "limits": "L'espace peut contenir {decks} présentations et {images} d'images.",
+      "unverified": {
+        "title": "Adresse de courriel à vérifier",
+        "github": "Vignettes n'a aucune adresse vérifiée pour votre compte GitHub, et il en faut une pour créer un espace. Une fois l'adresse vérifiée dans les réglages de GitHub, reconnectez-vous.",
+        "google": "Vignettes n'a aucune adresse vérifiée pour votre compte Google, et il en faut une pour créer un espace. Une fois l'adresse vérifiée dans votre compte Google, reconnectez-vous.",
+        "settings": "Ouvrir les réglages de GitHub",
+        "signIn": "Se reconnecter"
+      },
+      "tooMany": "Vous avez déjà créé {count} espaces, le maximum pour un compte.",
+      "signedOut": "Votre session a expiré\u00a0: reconnectez-vous dans un autre onglet, puis réessayez.",
+      "failed": "L'espace n'a pas pu être créé."
+    }
+  }
+}

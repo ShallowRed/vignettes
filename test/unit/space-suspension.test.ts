@@ -97,7 +97,7 @@ const paths = ['api', 'routes'].flatMap(dir => readdirSync(`${ROUTES}${dir}`, { 
   }))
 const PAGES = ['/', '/trash', '/users', '/edit/talk', '/projects/divers', '/slides/talk', '/p/talk'].map(path => ({ path, method: 'GET' }))
 /** The first segments of the routes that answer the members of a suspended space, whose answers hold nothing of it. */
-const ANSWERED = /^\/(?:auth|themes|backgrounds|pictograms|api\/(?:auth\/(?:providers|session)|tokens|themes|pictograms|templates|recette))(?:\/|$)/
+const ANSWERED = /^\/(?:auth|themes|backgrounds|pictograms|api\/(?:auth\/(?:providers|session)|tokens|spaces|themes|pictograms|templates|recette))(?:\/|$)/
 
 describe('a suspended space', () => {
   it('answers a person who is not a member, and any request to its decks, as a name no space has had', async () => {

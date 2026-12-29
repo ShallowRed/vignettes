@@ -129,8 +129,6 @@ describe('a request past the limits of the space', () => {
   const REQUESTS: [string, () => Promise<unknown>][] = [
     ['a creation', () => send(createDeck, { body: { slug: 'new', title: 'New' } })],
     ['a copy', () => send(duplicateDeck, { params: { slug: 'known' }, body: { slug: 'new', mode: 'edition', title: 'New' } })],
-    ['a save at a free address', () => send(saveDraft, { params: { slug: 'new' }, body: { raw: RAW } })],
-    ['a share', () => send(grantDeck, { params: { slug: 'new', userId: String(OWNER) }, body: { role: 'editor' } })],
     // These two routes need a deck, which a permanent deletion may take away before they write.
     ['a publication', () => withSpace(EQUIPE, () => useDbContent().writer.save({ slug: 'new', raw: RAW, actor: 'eve', accessFromText: true }))],
     ['a metadata change', () => withSpace(EQUIPE, () => useDeckMeta().update('new', { title: 'New' }))],
@@ -141,6 +139,12 @@ describe('a request past the limits of the space', () => {
     await publish('known')
     await limit({ deckLimit: 1 })
     await expect(request()).rejects.toMatchObject({ statusCode: 400, statusMessage: expect.stringContaining('its limit of 1 decks, trash included'), data: { reason: 'deck-limit', limit: 1 } })
+    await expect(stores().deckMeta.existsIncludingTrashed('new')).resolves.toBe(false)
+  })
+
+  it('answers a save and a share at a free address with 404, and creates no deck there', async () => {
+    await expect(send(saveDraft, { params: { slug: 'new' }, body: { raw: RAW } })).rejects.toMatchObject({ statusCode: 404 })
+    await expect(send(grantDeck, { params: { slug: 'new', userId: String(OWNER) }, body: { role: 'editor' } })).rejects.toMatchObject({ statusCode: 404 })
     await expect(stores().deckMeta.existsIncludingTrashed('new')).resolves.toBe(false)
   })
 

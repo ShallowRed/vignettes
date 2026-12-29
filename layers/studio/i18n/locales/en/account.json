@@ -61,7 +61,19 @@
       "copy": "Copy the identifier",
       "copied": "Identifier copied",
       "copyFailed": "The browser refused the copy. The identifier is selected: copy it with the keyboard.",
-      "contact": "Your team has no space? Write to {contact}."
+      "contact": "Your team has no space? Write to {contact}.",
+      "create": "A space holds presentations and the people who work on them. You can create your own, or the one of your team.",
+      "join": "Join the space of a team",
+      "joinDescription": "An owner of this space can invite you with your identifier.",
+      "github": "Your GitHub username",
+      "google": "The address of your Google account"
+    },
+    "invitation": {
+      "pageTitle": "Invitation",
+      "title": "You have {n} invitations | You have an invitation | You have {n} invitations",
+      "description": "Once a space is open, the people who manage it will see your name and your photo. | Once the space is open, the people who manage it will see your name and your photo. | Once a space is open, the people who manage it will see your name and your photo.",
+      "open": "Open",
+      "openNamed": "Open {space}"
     }
   }
 }

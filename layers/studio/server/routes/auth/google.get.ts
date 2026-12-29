@@ -24,7 +24,7 @@ export default defineOAuthGoogleEventHandler({
     // the first account of the instance, or a pre-provisioned invited account,
     // goes to a verified email only.
     const account = await useAccountStore().upsertOAuthLogin(
-      { provider: 'google', providerId: String(user.sub), login, name: user.name, avatarUrl: user.picture },
+      { provider: 'google', providerId: String(user.sub), login, name: user.name, avatarUrl: user.picture, email: verified ? login : null },
       { claimInvited: verified, firstIsOwner: verified && roles.owner.length === 0 },
     )
     const role = await joinAtLogin(account, verified ? resolveRole(login, roles) : 'viewer')

@@ -2,6 +2,7 @@ import type { AccountStore, DeckGrant, Lifecycle, MemberStore, PublicationStatus
 import type { CommentFrameKind, CommentStatus } from '#shared/comments'
 import type { PublishedEntry, PublishedEntryDetail } from '#shared/presentations'
 import type { Project, ProjectDirectory } from '#shared/projects'
+import type { OpeningRefusal, SpaceKind, SpaceOpening } from '#shared/spaces'
 import type { ContentSource, ContentWriter, DeckDirectory, DeckWriteInput, DeckWriteResult, DraftStore } from '@vignettes/core/deck'
 
 /**
@@ -216,7 +217,7 @@ export interface GrantRecord {
   role: DeckGrant
   grantedBy: string
   createdAt: Date
-  /** The account was pre-provisioned by invitation and never logged in. */
+  /** Invited: the person has not opened the space, or has never logged in. */
   invited: boolean
   /** Null = permanent. In the past = expired (listed for the owner, never resolved). */
   expiresAt: Date | null
@@ -613,8 +614,31 @@ export interface Space extends SpaceLimits {
   name: string
   /** Whether a deck of the space may open without a named right, by its public status or its password. */
   publishes: boolean
-  /** Why the operator suspended the space, which then answers nobody; null for an open one. */
+  kind: SpaceKind
+  /**
+   * Why the space answers nobody: the operator suspended it, or, for a personal
+   * space, the account that created it; null for an open one.
+   */
   suspension: string | null
+}
+
+/** The account cannot create this space (`openingRefusal` of `shared/spaces`). */
+export class SpaceOpeningError extends Error {
+  readonly reason: OpeningRefusal
+
+  constructor(reason: OpeningRefusal) {
+    super(`The account cannot create a space: ${reason}`)
+    this.name = 'SpaceOpeningError'
+    this.reason = reason
+  }
+}
+
+/** An invitation shares a folder that the space does not have, or has in its trash. */
+export class FolderMissingError extends Error {
+  constructor(folder: string) {
+    super(`The space has no folder ${folder}`)
+    this.name = 'FolderMissingError'
+  }
 }
 
 /** Another space has, or has had, this name. */
@@ -663,8 +687,8 @@ export class SpaceLimitError extends Error {
 }
 
 /**
- * The spaces of the instance. `create` and `rename` are the only writers of the
- * names: each writes the current name and the list of the names in one
+ * The spaces of the instance. `create`, `open` and `rename` are the only writers
+ * of the names: each writes the current name and the list of the names in one
  * transaction, and throws {@link InvalidSpaceNameError} or
  * {@link SpaceNameTakenError}.
  */
@@ -677,6 +701,16 @@ export interface SpaceStore {
   publishes: (id: number) => Promise<boolean>
   /** Adds a space without a member, which does not publish and has the limits of a team (`TEAM_LIMITS`). A SQLite database refuses it: it holds a single space. */
   create: (space: Pick<Space, 'slug' | 'name'>) => Promise<Space>
+  /** What the account may still create. */
+  opening: (account: number) => Promise<SpaceOpening>
+  /**
+   * Adds a space that the account creates and owns, with the limits of its kind,
+   * in one transaction; throws {@link SpaceOpeningError}. It does not publish.
+   * A SQLite database refuses it.
+   */
+  open: (space: Pick<Space, 'slug' | 'name' | 'kind'> & { account: number }) => Promise<Space>
+  /** The kind of the space of this id. */
+  kind: (id: number) => Promise<SpaceKind>
   /** Gives a space a current name, one it has had included, and a title when there is one; the earlier names stay its own. */
   rename: (id: number, slug: string, title?: string) => Promise<void>
   /**
@@ -686,7 +720,7 @@ export interface SpaceStore {
    * are. Returns whether the setting changed.
    */
   setPublishes: (id: number, publishes: boolean) => Promise<boolean>
-  /** Why the space of this id is suspended; null for an open one. */
+  /** Why the space of this id is suspended (`Space.suspension`); null for an open one. */
   suspension: (id: number) => Promise<string | null>
   /** Suspends a space for a reason, or opens it again with null; throws {@link FirstSpaceError} for the first one. */
   setSuspension: (id: number, reason: string | null) => Promise<void>

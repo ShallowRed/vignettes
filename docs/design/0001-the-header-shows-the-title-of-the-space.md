@@ -14,7 +14,7 @@ How does a person know which space a page belongs to, and how do they go to anot
 
 With the space addresses ([0042](../decisions/0042-the-decks-of-a-space-on-a-subdomain-of-the-deck-origin.md)), the header of the studio shows the title of the space of the page. On the home page of the space, it takes the place of the name of the studio; on the other pages, it takes the place of the home page at the start of the path. A page that belongs to no space, such as the access tokens, shows the last space of the account.
 
-The title opens the list of the spaces of the account, with the role held in each, as soon as the account has another space to go to. Choosing a space opens its home page. For a visitor, or an account whose one space is the one on screen, the title opens no list.
+The title opens the list of the spaces of the account, with the role held in each, as soon as the account has another space to go to. On an instance where accounts create spaces, it opens the list for every signed-in account, and the list ends with the way to create one. A personal space shows its kind to its owner in place of the role. Choosing a space opens its home page. For a visitor, the title opens no list, nor for an account whose one space is the one on screen where accounts create none. To a person who is not a member of a space that does not publish, the header shows the name of the address in place of the title.
 
 Below the `lg` width, the title is hidden outside the home page, and the mark of Vignettes leads to the home page of the space.
 

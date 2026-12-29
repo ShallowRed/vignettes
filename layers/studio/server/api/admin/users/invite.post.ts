@@ -1,24 +1,36 @@
-import type { AccountSummary } from '#shared/access'
-import { ProviderHandleSchema } from '#shared/access'
+import type { InvitationResult } from '#shared/access'
+import { InvitationSchema } from '#shared/access'
+import { FolderMissingError } from '../../../db/ports'
 import { assertOwner } from '../../../utils/access'
-import { accountSummary, joinCurrentSpace, useAccountStore } from '../../../utils/users'
+import { securityLog } from '../../../utils/security-log'
+import { useProjectStore } from '../../../utils/sources'
+import { assertMemberRole, inviteToSpace, limitInvitations } from '../../../utils/users'
+
+const folderMissing = () => createError({ statusCode: 404, statusMessage: 'Unknown folder' })
 
 /**
- * POST /api/admin/users/invite — pre-provision an account by provider handle so
- * it can be granted deck/project access before its first login (the sharing
- * UI's "authorize on the fly"). Owner only: it feeds the owner's account picker;
- * another sharer of a deck invites through `POST /api/admin/decks/:slug/permissions`.
- * Idempotent: an existing account for this handle is returned untouched. The
- * account joins the space as a viewer when it is not a member, and the answer
- * holds what `GET /api/admin/users` gives of it, without its tokens.
+ * POST /api/admin/users/invite `{ provider, handle, role?, folder? }`: makes a
+ * person a member of the space before their first login (owner only), a viewer
+ * by default, and gives a viewer the right to read a top-level folder. Another
+ * sharer of a deck invites through `POST /api/admin/decks/:slug/permissions`.
+ * A member keeps its role and its grants, and the answer says `joined: false`.
  */
-export default defineEventHandler(async (event): Promise<AccountSummary> => {
-  await assertOwner(event)
+export default defineEventHandler(async (event): Promise<InvitationResult> => {
+  const actor = await assertOwner(event)
 
-  const parsed = ProviderHandleSchema.safeParse(await readBody(event))
+  const parsed = InvitationSchema.safeParse(await readBody(event))
   if (!parsed.success)
-    throw createError({ statusCode: 400, statusMessage: 'A provider and a valid handle are required' })
+    throw createError({ statusCode: 400, statusMessage: 'Body must be { provider, handle, role?, folder? }, with a folder for a viewer alone' })
+  const { role, folder, ...handle } = parsed.data
+  await assertMemberRole(role)
+  limitInvitations(actor)
+  if (folder !== undefined && !await useProjectStore().isLive(folder))
+    throw folderMissing()
 
-  const account = await useAccountStore().invite(parsed.data)
-  return accountSummary({ ...account, role: await joinCurrentSpace(account, 'viewer') })
+  const invited = await inviteToSpace(handle, { role, folder, by: actor.login ?? 'unknown' }).catch((error) => {
+    throw error instanceof FolderMissingError ? folderMissing() : error
+  })
+  if (invited.joined)
+    securityLog(event, 'invitation', { account: invited.id, role, folder }, actor.login)
+  return invited
 })

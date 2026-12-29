@@ -5,7 +5,7 @@ import { useCollabServer } from '../../layers/studio/server/utils/collab'
 import { useStores } from '../../layers/studio/server/utils/db'
 import { readInProcess, readPage } from '../../layers/studio/server/utils/deck-reading'
 import { useDbContent } from '../../layers/studio/server/utils/sources'
-import { asUser, seedAccount, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
+import { asUser, seedAccount, seedDeckRow, setupServerDb, stubH3Globals, testRows } from './helpers/server-db'
 
 // Drive the publication handler directly, as deck-write-handlers.test.ts does for the other writes.
 stubH3Globals()
@@ -24,6 +24,7 @@ const published = async () => (await useDbContent().source.load('deck'))?.raw
 beforeEach(async () => {
   readInProcess(answerTo)
   await seedAccount(3, 'ed', 'editor')
+  await seedDeckRow()
   await saveDraft(editor({ params: { slug: 'deck' }, body: { raw: RAW } }))
 })
 

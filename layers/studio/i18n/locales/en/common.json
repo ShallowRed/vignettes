@@ -1,5 +1,6 @@
 {
   "common": {
+    "tooManyAttempts": "Too many attempts. Try again in a few minutes.",
     "actions": {
       "cancel": "Cancel",
       "save": "Save",
@@ -41,7 +42,7 @@
     },
     "header": {
       "account": "Account",
-      "accounts": "Accounts",
+      "accounts": "Members",
       "tokens": "Access tokens",
       "privacy": "Privacy",
       "trash": "Trash",
@@ -59,7 +60,8 @@
       "menu": "Menu",
       "spaces": "Your spaces",
       "switchSpace": "Switch space, {space}",
-      "suspendedSpace": "Suspended"
+      "suspendedSpace": "Suspended",
+      "invitation": "Invitation"
     },
     "refreshError": {
       "title": "The list could not be refreshed"
