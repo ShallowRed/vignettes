@@ -73,7 +73,7 @@ const SPACE_CONTEXT = [
   ...['node:async_hooks', 'async_hooks'].map(name => ({ name, importNames: ['AsyncLocalStorage'], message: SPACE_MESSAGE })),
   ...['nitropack/runtime', '#imports'].map(name => ({ name, importNames: ['useEvent'], message: SPACE_MESSAGE })),
 ]
-const WITH_SPACE_HOME = ['plugins/recette-dataset.ts', 'utils/collab.ts', 'routes/collab.ts', 'utils/users.ts'].map(file => `layers/studio/server/${file}`)
+const WITH_SPACE_HOME = ['plugins/recette-dataset.ts', 'utils/collab.ts', 'routes/collab.ts', 'utils/users.ts', 'utils/space-export.ts'].map(file => `layers/studio/server/${file}`)
 const WITH_SPACE_MESSAGE = `withSpace() of layers/studio/server/utils/space.ts opens a space outside a request, in ${WITH_SPACE_HOME.join(', ')}; server/db/ and the scripts open one through Database.inSpace().`
 const WITH_SPACE = { group: ['**/utils/space', '**/utils/space.ts', './space', './space.ts'], importNames: ['withSpace'], message: WITH_SPACE_MESSAGE }
 const WITH_SPACE_IMPORTS = { name: '#imports', importNames: ['withSpace'], message: WITH_SPACE_MESSAGE }
@@ -97,8 +97,8 @@ const PPTX_ZIP = {
   message: 'jszip is read in packages/pptx/src, for the PowerPoint file: read or write the archive of a deck through @vignettes/archive.',
 }
 const ZIP_LIBRARIES = [ARCHIVE_ZIP, PPTX_ZIP]
-// The tests of the PowerPoint export open the file it writes.
-const PPTX_ZIP_TESTS = ['test/unit/pptx-write.test.ts', 'test/unit/pptx-forms.test.ts', 'test/e2e/origins.e2e.ts']
+// The tests that open a written file with another library: the PowerPoint export and the archive of a space.
+const JSZIP_TESTS = ['test/unit/space-archive.test.ts', 'test/unit/pptx-write.test.ts', 'test/unit/pptx-forms.test.ts', 'test/e2e/origins.e2e.ts']
 
 const DOMAIN_IO = [
   MDC_READER,
@@ -431,7 +431,7 @@ export default antfu({
     'node/no-restricted-import': ['error', [ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ...ZIP_LIBRARIES]],
   },
 }, {
-  files: PPTX_ZIP_TESTS,
+  files: JSZIP_TESTS,
   rules: {
     'node/no-restricted-import': ['error', [DATABASE_DRIVER, ERROR_TRACKING_SDK, STRUCTURED_YJS_BINDING, ARCHIVE_ZIP]],
   },

@@ -56,6 +56,25 @@ async function joinedSpace(event: H3Event, account: number): Promise<AccountSpac
   return space
 }
 
+/**
+ * The closed space of the route, for one of its owners to download it: their
+ * account may be closed with it, when it is their personal space. 409 while the
+ * space is open.
+ */
+export async function closedSpaceOf(event: H3Event): Promise<{ space: AccountSpace, account: number, login: string }> {
+  const { id: account, login, closing } = await accountOf(event)
+  const space = await joinedSpace(event, account)
+  if (closing && space.kind !== 'personal')
+    throw createError({ statusCode: 404, statusMessage: 'Not found' })
+  if (space.role !== 'owner')
+    throw createError({ statusCode: 403, statusMessage: 'Owner role required' })
+  if (space.suspended)
+    throw createError({ statusCode: 403, statusMessage: 'This space is suspended', data: { reason: SPACE_SUSPENDED } })
+  if (space.closingUntil === null)
+    throw createError({ statusCode: 409, statusMessage: 'This space is open' })
+  return { space, account, login }
+}
+
 /** Closes or reopens the space of the route, for one of its owners. */
 export async function changeSpace(event: H3Event, change: 'close' | 'reopen'): Promise<void> {
   const { id: account, login } = await assertSignedIn(event)

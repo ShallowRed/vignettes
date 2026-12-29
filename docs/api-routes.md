@@ -121,6 +121,7 @@ A grant never lowers what the global role already allows; `strongerGrant` in `sh
 | `POST /api/spaces` | session | Create a space `{ kind, slug, title }`, `personal` or `team`, that the account owns; the refusal gives its reason in `data.reason`: `400` `space-name-invalid`, `409` `space-name-taken` or `personal-space-exists`, `403` `email-unverified` or `too-many-spaces`; 20 attempts per account every ten minutes |
 | `POST /api/spaces/:id/close`, `/reopen` | owner of the space | [Close](access-matrix.md#closing) the space, or open it again; `403` `first-space` or `space-suspended` |
 | `POST /api/spaces/:id/leave` | member of the space | Leave the space, whose decks stay; `409` `last-owner` for its only open owner |
+| `GET /api/spaces/:id/archive` | owner of the space | A zip file of the decks of a closed space, trash included, each as its own download gives it, with the images its text names in another way in a folder `<slug>.images/`; `409` for an open space, `403` for a suspended one, whose suspension also stops an archive at its next deck, `429` past five downloads in ten minutes or during another one, `503` during two others on the instance |
 | `GET /api/account` | session | The account, open or closed, with the date it reopens until, and its spaces, with `soleOwner` where it is the only open owner |
 | `POST /api/account/close` | session | Close the account and its personal space; `409` `sole-owner` or `403` `space-suspended`, with the spaces in `data.spaces` |
 | `POST /api/account/reopen` | session | Open again an account its person closed |

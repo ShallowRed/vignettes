@@ -68,6 +68,7 @@ const OTHER_ROUTES: Record<string, string> = {
   'api/recette/branch.get.ts': 'the acceptance kit of the first space, for its owner',
   'api/recette/captures/[...key].get.ts': 'the acceptance kit of the first space, for its owner',
   'api/recette/status.get.ts': 'the acceptance kit of the first space, for its owner',
+  'api/spaces/[id]/archive.get.ts': 'the decks of a closed space, for its owner',
   'api/spaces/index.get.ts': 'what the account may create',
   'api/templates.get.ts': 'the templates of the instance',
   'api/themes/version-gaps.get.ts': 'the themes',

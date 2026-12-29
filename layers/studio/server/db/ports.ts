@@ -382,13 +382,15 @@ export type ArchiveWrite
     | { kind: 'alias', alias: string, slug: string }
 
 /**
- * The rows the content scripts read and write: `content-import` and
+ * The rows the archive of a space lists, and the ones the content scripts read and write: `content-import` and
  * `content-export` between the database and git, `content-pull` from another
  * instance, `freeze` for the deck it bundles.
  */
 export interface ContentArchive {
   /** Every deck row, trashed ones included, by slug. */
   decks: () => Promise<ArchivedDeck[]>
+  /** Every deck row, trashed ones included, by slug, without its text. */
+  list: () => Promise<Pick<ArchivedDeck, 'slug' | 'trashed' | 'publishedVersionId'>[]>
   /** Every project row, trashed ones included, by order then slug. */
   projects: () => Promise<(ArchivedProject & { trashed: boolean })[]>
   /** Every historical alias, by alias. */

@@ -1,7 +1,7 @@
 import type { DeckDraftSource } from '#shared/presentations'
 import type { Base } from '@vignettes/core/digest'
 import { FIRST_SPACE } from '#shared/spaces'
-import { archiveImages, deckArchiveEntries, isArchiveProblem, MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, pulledImageNames, writtenArchiveProblem } from '@vignettes/core/deck'
+import { MAX_ARCHIVE_IMAGES, MAX_ARCHIVE_MEGABYTES, pulledImageNames } from '@vignettes/core/deck'
 import { textBase } from '@vignettes/core/digest'
 import { saveFile } from '@vignettes/nuxt/save-file'
 import { catalogApi, deckApi, mediaApi } from '../api'
@@ -13,9 +13,8 @@ import { useAppSession } from './useAppSession'
  * The download of a text of a deck (docs/decisions/0034-carry-a-deck-and-its-images-in-one-archive.md):
  * the archive of the deck when the text cites uploaded images, its `.md` file
  * otherwise. The archive names the space and the version the text comes
- * from, which `vignettes push` reads as the base of the archive. An image that
- * does not answer keeps its address `/media/<name>` in the text; a deck past
- * the bounds of an archive, or none of whose images answers, gives its `.md`.
+ * from, which `vignettes push` reads as the base of the archive. `deckFile` of
+ * `@vignettes/archive` chooses the file.
  */
 export function useDeckDownload() {
   const { t } = useI18n()
@@ -23,34 +22,27 @@ export function useDeckDownload() {
   const { space } = useAppSession()
 
   const warn = (title: string) => toast.add({ title, icon: 'i-lucide-triangle-alert', color: 'warning' })
-  const tooLarge = (name: string, raw: string) => {
-    warn(t('catalog.deck.archive.tooLarge', { megabytes: MAX_ARCHIVE_MEGABYTES, images: MAX_ARCHIVE_IMAGES }))
-    saveTextFile(`${name}.md`, raw, 'text/markdown')
-  }
 
   /** Saves `raw` as `<name>.zip` with its images, or as `<name>.md`; `base` gives the version it comes from, read only for an archive. */
   async function save(name: string, slug: string, raw: string, base: () => Promise<Base>) {
     if (!pulledImageNames(raw).length)
       return saveTextFile(`${name}.md`, raw, 'text/markdown')
-    // An image that does not answer keeps its address, as one the archive could not carry.
-    const kept = await archiveImages(raw, image => mediaApi.read($fetch, image).then(buffer => new Uint8Array(buffer)).catch(() => undefined))
-    if (isArchiveProblem(kept))
-      return tooLarge(name, raw)
-    const { images, left } = kept
-    if (!images.length) {
-      warn(t('catalog.deck.archive.noImage'))
+    const { deckFile } = await import('@vignettes/archive')
+    const spaceId = space.value?.id ?? FIRST_SPACE
+    const file = await deckFile({
+      slug,
+      raw,
+      origin: async () => ({ instance: location.origin, ...(spaceId !== FIRST_SPACE && { space: spaceId }), slug, ...await base() }),
+      // An image that does not answer keeps its address, as one the archive could not carry.
+      read: image => mediaApi.read($fetch, image).then(buffer => new Uint8Array(buffer)).catch(() => undefined),
+    })
+    if (file.kind === 'text') {
+      warn(file.reason === 'too-large' ? t('catalog.deck.archive.tooLarge', { megabytes: MAX_ARCHIVE_MEGABYTES, images: MAX_ARCHIVE_IMAGES }) : t('catalog.deck.archive.noImage'))
       return saveTextFile(`${name}.md`, raw, 'text/markdown')
     }
-    const { writeDeckArchive } = await import('@vignettes/archive')
-    const spaceId = space.value?.id ?? FIRST_SPACE
-    const origin = { instance: location.origin, ...(spaceId !== FIRST_SPACE && { space: spaceId }), slug, ...await base() }
-    const entries = deckArchiveEntries({ slug, raw, images, origin })
-    const archive = writeDeckArchive(entries)
-    if (writtenArchiveProblem(entries, archive))
-      return tooLarge(name, raw)
-    saveFile(`${name}.zip`, new Blob([archive as Uint8Array<ArrayBuffer>], { type: 'application/zip' }))
-    if (left)
-      warn(t('catalog.deck.archive.imagesMissing', { count: left }, left))
+    saveFile(`${name}.zip`, new Blob([file.data as Uint8Array<ArrayBuffer>], { type: 'application/zip' }))
+    if (file.missing.length)
+      warn(t('catalog.deck.archive.imagesMissing', { count: file.missing.length }, file.missing.length))
   }
 
   /** The versions the instance holds: its published version and, when it has one, its draft. */

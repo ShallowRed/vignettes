@@ -8,7 +8,7 @@ import { deckAliases, decks, deckVersions, projects } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
 
-/** SQLite adapter for the rows the content scripts exchange. */
+/** SQLite adapter for the rows the archive of a space and the content scripts read. */
 export function createContentArchive(db: Db): ContentArchive {
   return {
     async decks() {
@@ -32,6 +32,14 @@ export function createContentArchive(db: Db): ContentArchive {
       })
         .from(decks)
         .leftJoin(deckVersions, eq(deckVersions.id, decks.publishedVersionId))
+        .orderBy(asc(decks.slug))
+        .all()
+        .map(({ deletedAt, ...row }) => ({ ...row, trashed: deletedAt !== null }))
+    },
+
+    async list() {
+      return db.select({ slug: decks.slug, publishedVersionId: decks.publishedVersionId, deletedAt: decks.deletedAt })
+        .from(decks)
         .orderBy(asc(decks.slug))
         .all()
         .map(({ deletedAt, ...row }) => ({ ...row, trashed: deletedAt !== null }))

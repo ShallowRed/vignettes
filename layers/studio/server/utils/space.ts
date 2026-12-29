@@ -15,8 +15,8 @@ import { deckSpaceName } from './deck-origin'
  * `middleware/00.space.ts` sets before every other middleware, and Nitro hands
  * the event of the request to `useEvent()` (`nitro.experimental.asyncContext`).
  * Outside a request, the work runs in `withSpace(spaceId, work)`: the boot
- * plugins, and each hook of the collab server, with the space of its
- * connection context.
+ * plugins, each hook of the collab server, with the space of its connection
+ * context, and the archive of a space, read while it is sent.
  */
 
 const opened = new AsyncLocalStorage<number>()

@@ -21,6 +21,7 @@ export type SecurityEvent
     | 'space-creation'
     | 'space-closing'
     | 'space-reopening'
+    | 'space-download'
     | 'membership-end'
     | 'account-closing'
     | 'account-reopening'

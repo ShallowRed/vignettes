@@ -58,7 +58,7 @@ An owner closes a space, and a person closes their account, for `CLOSING_DAYS` o
 
 - A closed space answers as a suspended one: the 404 of a free name to a person who is not a member and to the deck origin, a 403 to a member, with `space-closing` in `data.reason`, the date in `data.until` and `data.owner` for an owner.
 - A closed account acts as a visitor in every space, and its personal tokens answer 403. Its personal space closes with it (`Space.closing`); its team spaces stay open to their other members, so the account of the only open owner of a team stays open unless the team is closed (`409`, `sole-owner`).
-- A suspension goes before: nobody closes or reopens a suspended space, and an account whose personal space is suspended stays open. The end of a suspension gives the whole `CLOSING_DAYS` again to the closed space, or to the closed account and the closed spaces it owns (`renewClosing`).
+- A suspension goes before: nobody closes, reopens or downloads a suspended space, and an account whose personal space is suspended stays open. The end of a suspension gives the whole `CLOSING_DAYS` again to the closed space, or to the closed account and the closed spaces it owns (`renewClosing`).
 
 An instance that stops creating spaces (`NUXT_SPACE_SIGNUP`) closes no more of them, and still reopens the closed ones.
 

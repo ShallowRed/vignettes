@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.1.0",
   "private": true,
-  "description": "Reads and writes the zip archive of a deck and its images.",
+  "description": "Reads and writes the zip archive of a deck and its images, and writes the one of a space.",
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts"
