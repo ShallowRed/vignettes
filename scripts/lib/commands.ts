@@ -11,8 +11,10 @@ export const COMMANDS = [
   'account-suspension',
   'space-create',
   'space-limits',
+  'space-owner',
   'space-publishes',
   'space-rename',
+  'space-report',
   'space-suspension',
 ]
 

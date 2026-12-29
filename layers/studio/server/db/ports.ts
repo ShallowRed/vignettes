@@ -383,6 +383,16 @@ export type ArchiveWrite
     }
     | { kind: 'alias', alias: string, slug: string }
 
+/** What a space holds. */
+export interface SpaceUsage {
+  /** Its decks, trash included. */
+  decks: number
+  /** The weight of its versions, snapshots and drafts. */
+  textBytes: number
+  /** The weight of its images, those its limit counts (`SpaceLimits.mediaLimitBytes`). */
+  imageBytes: number
+}
+
 /**
  * The rows the archive of a space lists, and the ones the content scripts
  * exchange: `content-import` and `content-export` between the database and
@@ -397,6 +407,7 @@ export interface ContentArchive {
   projects: () => Promise<(ArchivedProject & { trashed: boolean })[]>
   /** Every historical alias, by alias. */
   aliases: () => Promise<{ alias: string, slug: string }[]>
+  usage: () => Promise<SpaceUsage>
   /** Applies the writes in their order, in one transaction; `by` signs the versions, `at` dates every write. */
   apply: (writes: ArchiveWrite[], stamp: { by: Author, at: Date }) => Promise<void>
 }

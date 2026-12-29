@@ -15,9 +15,9 @@
  */
 import process from 'node:process'
 import { firstSpace } from '../layers/studio/server/db/open.ts'
-import { ProviderHandleSchema } from '../layers/studio/shared/access/handles.ts'
 import { readArgs } from './lib/args.ts'
 import { Refusal, scriptDatabaseConfig, withDatabase } from './lib/database.ts'
+import { inviteOwner, readHandle } from './lib/owner.ts'
 import { refusedSpaceName } from './lib/space-name.ts'
 
 function refuse(reason: string): never {
@@ -26,10 +26,9 @@ function refuse(reason: string): never {
 }
 
 const { positionals: [slug], values } = readArgs({ title: { type: 'string' }, owner: { type: 'string' }, publishes: { type: 'boolean', default: false } })
-const [provider, ...handle] = (values.owner ?? '').split(':')
 const title = values.title?.trim()
-const identity = ProviderHandleSchema.safeParse({ provider, handle: handle.join(':') })
-if (!slug || !title || !identity.success)
+const identity = readHandle(values.owner)
+if (!slug || !title || !identity)
   refuse('Usage : space-create <nom> --title="<titre>" --owner=<github:identifiant|google:adresse> [--publishes]')
 const refused = refusedSpaceName(slug)
 if (refused)
@@ -42,14 +41,14 @@ if (config.driver === 'sqlite')
   refuse('Une base SQLite contient un seul espace.')
 
 await withDatabase(async (database, place) => {
-  const { accounts, spaces } = database.instance
+  const { spaces } = database.instance
   // A run stopped between the space and its owner left a space without an owner, which this run completes.
   const earlier = await spaces.bySlug(slug)
   if (earlier && (earlier.slug !== slug || (await spaces.state(earlier.id)).erased || (await database.inSpace(earlier.id).members.list()).some(member => member.role === 'owner')))
     throw new Refusal(`Un espace porte ou a porté le nom ${slug}.`)
   if (!(await firstSpace(database).members.list()).some(member => member.role === 'owner'))
     throw new Refusal('Le premier espace n\'a pas de propriétaire : se connecter une première fois au studio.')
-  const owner = await accounts.invite(identity.data)
+  const owner = await inviteOwner(database, identity)
   const space = earlier ?? await spaces.create({ slug, name: title })
   if (values.publishes)
     await spaces.setPublishes(space.id, true)

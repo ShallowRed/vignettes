@@ -1,12 +1,13 @@
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type { ContentArchive } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
-import { asc, eq } from 'drizzle-orm'
+import { asc, count, eq, sql } from 'drizzle-orm'
 import { storedAuthor } from '../../../shared/presentations/authors.ts'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
-import { lockSpace, reserveDecks } from './quota.ts'
-import { deckAliases, decks, deckVersions, projects } from './schema.ts'
+import { lockSpace, mediaBytes, reserveDecks } from './quota.ts'
+import { deckAliases, deckDrafts, deckDraftSnapshots, decks, deckVersions, projects } from './schema.ts'
 
 /** PostgreSQL adapter for the rows the archive of a space lists and the content scripts exchange. */
 export function createContentArchive(db: PostgresDb): ContentArchive {
@@ -50,6 +51,16 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
 
     async aliases() {
       return db.select({ alias: deckAliases.alias, slug: deckAliases.deckSlug }).from(deckAliases).orderBy(asc(deckAliases.alias))
+    },
+
+    async usage() {
+      const [held] = await db.select({ decks: count() }).from(decks)
+      const weigh = async (table: PgTable, content: PgColumn) => {
+        const [total] = await db.select({ bytes: sql`coalesce(sum(octet_length(${content})), 0)`.mapWith(Number) }).from(table)
+        return total!.bytes
+      }
+      const textBytes = await weigh(deckVersions, deckVersions.raw) + await weigh(deckDraftSnapshots, deckDraftSnapshots.raw) + await weigh(deckDrafts, deckDrafts.ydoc)
+      return { decks: held!.decks, textBytes, imageBytes: await mediaBytes(db) }
     },
 
     async apply(writes, { by, at }) {

@@ -46,13 +46,15 @@ commit;
 
 ## Run a command on a server
 
-The commands `space-*` and `account-*` come with the server, in `.output/server/commands/`. Without arguments, each prints its usage. In the Docker image, `docker-entrypoint.sh` gives them the settings of the server:
+The commands `space-*` and `account-*` come with the server, in `.output/server/commands/`. Start with `space-report`, which lists the spaces with their state and owners; with the name of a space, it also gives the account numbers of its members. Without arguments, the other commands print their usage. In the Docker image, `docker-entrypoint.sh` gives them the settings of the server:
 
 ```sh
 docker exec <container> docker-entrypoint.sh node .output/server/commands/space-suspension.mjs <name> on "<reason>"
 ```
 
 When the server is stopped or refuses to start, use a container of its own: `docker compose run --rm <service> node .output/server/commands/…`. With SQLite, always stop the server first, and add `-e NUXT_DATABASE_DRIVER=sqlite`.
+
+When you suspend an account, the command names the teams left without an open owner. Give each another one with `space-owner <name> --owner=github:<username>`, or suspend it.
 
 From a checkout, the same commands are `mise run space:suspension` and so on. Take the version that the server runs: a command refuses a database that lacks one of its migrations. The server log does not record commands.
 

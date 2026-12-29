@@ -21,6 +21,7 @@ test('the commands run beside the built server', () => {
     expect(run('scripts/db-migrate.ts', [], process.cwd())).toMatchObject({ status: 0 })
     expect(command('space-rename', 'default', 'atelier')).toMatchObject({ status: 0, stdout: expect.stringContaining('default devient atelier') })
     expect(command('space-suspension', 'atelier', 'on', 'Motif')).toMatchObject({ status: 1, stdout: '', stderr: expect.stringContaining('est le premier espace') })
+    expect(command('space-report')).toMatchObject({ status: 0, stdout: expect.stringContaining('espace 1 atelier') })
     expect(command('account-remove', 'zoe')).toMatchObject({ status: 2, stderr: expect.stringContaining('Usage') })
   }
   finally {

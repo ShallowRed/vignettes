@@ -21,7 +21,7 @@ afterEach(() => rmSync(join(dir, '..'), { recursive: true }))
 const ENVIRONMENT = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(?:NUXT_|DATABASE_URL)/.test(name)))
 const OWNER = '--owner=github:zoe'
 
-function run(script: 'space-create' | 'space-limits' | 'space-publishes' | 'space-rename' | 'space-suspension' | 'account-remove' | 'account-suspension', args: string[], variables: Record<string, string> = {}) {
+function run(script: 'space-create' | 'space-limits' | 'space-owner' | 'space-publishes' | 'space-rename' | 'space-report' | 'space-suspension' | 'account-remove' | 'account-suspension', args: string[], variables: Record<string, string> = {}) {
   const env = { ...ENVIRONMENT, ...databaseEnv({ driver: 'pglite', dir }), NUXT_SPACE_ADDRESSES: '1', NUXT_STUDIO_URL: 'https://studio-equipe.decks.example', NUXT_PUBLIC_DECKS_URL: 'https://decks.example', ...variables }
   const { status, stdout, stderr } = spawnSync(process.execPath, [`scripts/${script}.ts`, ...args], { encoding: 'utf8', env })
   return { status, stdout, stderr }
@@ -222,6 +222,68 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
     expect(run('account-suspension', ['1', 'on', 'Motif'])).toMatchObject({ status: 1, stderr: expect.stringContaining('propriétaire du premier espace') })
     for (const args of [['equipe', 'on'], ['equipe', 'on', ' '], ['equipe', 'off', 'Motif']])
       expect(run('space-suspension', args)).toMatchObject({ status: 2, stderr: expect.stringContaining('Usage') })
+  })
+
+  it('name an owner of a team, at once for a person who opened it, from the first visit for another', async () => {
+    await ownFirstSpace()
+    expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 0 })
+    const roles = () => onDatabase(async ({ instance, inSpace }) => (await inSpace((await instance.spaces.bySlug('equipe'))!.id).members.list()).map(({ login, role, invited }) => [login, role, invited]))
+    await onDatabase(async ({ instance, inSpace }) => {
+      const max = await instance.accounts.invite({ provider: 'github', handle: 'max' })
+      await inSpace((await instance.spaces.bySlug('equipe'))!.id).members.invite({ userId: max.id, role: 'viewer', invitedAs: 'max', grantedBy: 'unknown' })
+      await instance.accounts.upsertOAuthLogin({ provider: 'github', providerId: '77', login: 'yan' })
+      const { id } = await instance.accounts.invite({ provider: 'github', handle: 'yan' })
+      await inSpace((await instance.spaces.bySlug('equipe'))!.id).members.setRole(id, 'viewer')
+    })
+    expect(run('space-owner', ['equipe', '--owner=github:yan'])).toMatchObject({ status: 0, stdout: expect.stringMatching(/yan \(compte \d+\) est propriétaire, dans/) })
+    for (const person of ['Eve', 'max'])
+      expect(run('space-owner', ['equipe', `--owner=github:${person}`])).toMatchObject({ status: 0, stdout: expect.stringMatching(/(?:eve|max) \(compte \d+\) est propriétaire à partir de sa première visite/) })
+    await expect(roles()).resolves.toEqual([['eve', 'owner', true], ['max', 'owner', true], ['yan', 'owner', false], ['zoe', 'owner', true]])
+
+    expect(run('space-owner', ['default', OWNER])).toMatchObject({ status: 1, stderr: expect.stringContaining('se nomment dans le studio') })
+    expect(run('space-owner', ['equipe', '--owner=zoe'])).toMatchObject({ status: 2, stderr: expect.stringContaining('Usage') })
+  })
+
+  it('name no owner of a personal space, of a deleted team that waits for a suspended owner, nor a closed account', async () => {
+    await ownFirstSpace()
+    const later = new Date(Date.now() + 60_000)
+    const due = () => onDatabase(async ({ instance }) => (await instance.purge.due(later)).spaces)
+    await onDatabase(async ({ instance: { accounts, spaces }, inSpace }) => {
+      await accounts.upsertOnLogin({ id: 9, login: 'eve' })
+      await accounts.upsertOnLogin({ id: 10, login: 'max' })
+      await accounts.setSuspension(10, 'Hameçonnage')
+      await accounts.upsertOnLogin({ id: 11, login: 'ida' })
+      await accounts.close(11)
+      const { id: account } = await accounts.upsertOAuthLogin({ provider: 'github', providerId: '78', login: 'lou', email: 'lou@example.org' })
+      await spaces.open({ slug: 'lou', name: 'Lou', kind: 'personal', account })
+      const { id } = await spaces.create({ slug: 'equipe', name: 'Équipe' })
+      await inSpace(id).members.setRole(9, 'owner')
+    })
+    expect(run('space-owner', ['lou', OWNER])).toMatchObject({ status: 1, stderr: expect.stringContaining('est un espace personnel') })
+    for (const [person, state] of [['max', 'suspendu'], ['ida', 'supprimé']])
+      expect(run('space-owner', ['equipe', `--owner=github:${person}`])).toMatchObject({ status: 1, stderr: expect.stringContaining(`(${person}) est ${state}`) })
+    expect(run('space-create', ['design', '--title=Design', '--owner=github:max'])).toMatchObject({ status: 1, stderr: expect.stringContaining('(max) est suspendu') })
+    await expect(spaces()).resolves.not.toContain('design')
+    await onDatabase(async ({ instance: { accounts, spaces } }) => {
+      await spaces.close((await spaces.bySlug('equipe'))!.id, 9)
+      await accounts.setSuspension(9, 'Hameçonnage')
+    })
+    await expect(due()).resolves.toEqual([])
+    expect(run('space-owner', ['equipe', OWNER])).toMatchObject({ status: 1, stderr: expect.stringContaining('est supprimé') })
+    expect(run('space-report', ['equipe']).stdout).toMatch(/« Équipe » ; équipe ; supprimé le \d.*\ncompte 9 eve ; owner ; suspendu, motif « Hameçonnage »\n$/)
+    await expect(due()).resolves.toEqual([])
+  })
+
+  it('list the spaces with their state, their owners and their weight, and the members of one', async () => {
+    await ownFirstSpace()
+    expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 0 })
+    expect(run('space-suspension', ['equipe', 'on', 'Hameçonnage'])).toMatchObject({ status: 0 })
+    const { status, stdout } = run('space-report', [])
+    expect({ status, lines: stdout.replaceAll(/[\u00A0\u202F]/g, ' ').trim().split('\n') }).toEqual({ status: 0, lines: [
+      expect.stringMatching(/^espace 1 default « .+ » ; équipe ; ouvert ; .* ; propriétaires : ann \(compte 1\) ; présentations : 0 ; textes : 0 Mo ; images : 0 Mo \(sans les plus anciennes\)$/),
+      expect.stringMatching(/^espace 2 equipe « Équipe » ; équipe ; suspendu, motif « Hameçonnage » ; présentations privées ; propriétaires : zoe \(compte \d+, invité\) ; présentations : 0 ; textes : 0 Mo ; images : 0 Mo$/),
+    ] })
+    expect(run('space-report', ['equipe']).stdout).toMatch(/^espace 2 .*\ncompte \d+ zoe ; owner, invité ; ouvert\n$/)
   })
 
   it('delete an account of the instance, unless it owns a space', async () => {
