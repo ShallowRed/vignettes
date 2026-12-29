@@ -1,16 +1,10 @@
-# pnpm audit skips four advisories without a patched release: node-forge comes
-# with listhen, the development server of Nuxt, braces with @parcel/watcher, and
-# picomatch with vite, unstorage and @nuxt/icon at build time. One more covers
-# zod 3, which @nuxt/content requires for the documentation site: the fix
-# shipped in zod 4.6.6. The others cover tar 7, which @mapbox/node-pre-gyp of
-# @vercel/nft requires when Nitro traces the server at build time: their fixes
-# shipped in tar 8. The built server contains none of these packages.
+# pnpm audit skips an advisory of zod 3, which @nuxt/content requires for the
+# documentation site: the fix shipped in zod 4.6.6. The others cover tar 7, which
+# @mapbox/node-pre-gyp of @vercel/nft requires when Nitro traces the server at
+# build time: their fixes shipped in tar 8. The built server contains neither.
 auditConfig:
   ignoreGhsas:
-    - GHSA-86w9-cpqp-85rv
-    - GHSA-vfj7-8cjw-p6xm
     - GHSA-mrhx-c7xc-m3w5
-    - GHSA-fc5q-39xc-vjpf
     - GHSA-25mm-r35j-6hgm
     - GHSA-mhqm-9wj8-w7r4
     - GHSA-jmj2-9c5q-vw73
@@ -99,7 +93,7 @@ overrides:
   # From 2.13.5, Nitro closes the websockets of the dev worker it replaces, and
   # that worker stops with its database.
   nitropack: ^2.13.5
-  node-forge: ^1.4.4
+  node-forge: ^1.5.0
   parse5@8: ^8.1.1
   picomatch@4: ^4.0.4
   postcss@8: ^8.5.23
