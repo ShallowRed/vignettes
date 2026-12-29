@@ -2,7 +2,7 @@
 
 Angle: what the tests of the branch prove and what they let through. The behaviour itself, the place of the code and the rendering on screen belong to the three other grids.
 
-Read: the sections "Checks" and "Local acceptance" of [CONTRIBUTING.md](../../CONTRIBUTING.md), `vitest.config.ts`, `playwright.config.ts`, the helpers and data of `test/unit` and `test/e2e` that the tests of the branch use or could use.
+Read: the sections "Checks" and "Local acceptance" of [development.md](../development.md), `vitest.config.ts`, `playwright.config.ts`, the helpers and data of `test/unit` and `test/e2e` that the tests of the branch use or could use.
 
 Questions:
 
@@ -13,7 +13,7 @@ Questions:
 - Does an end-to-end test wait for the hydration before a gesture, and find its elements by role and accessible name or by exact text? A fixed wait in milliseconds is a defect.
 - Do the data of the tests reuse the existing helpers?
 - Does the title of the test state the expected behaviour?
-- Does a recette file ask only visual judgments that no measure settles ("Local acceptance" of [CONTRIBUTING.md](../../CONTRIBUTING.md))?
+- Does a recette file ask only visual judgments that no measure settles ("Local acceptance" of [development.md](../development.md))?
 
 A finding names the behaviour, the test that is missing or proves nothing, and sketches the test to write, with its file. When the reviewer can run it, the finding gives the command and its output.
 

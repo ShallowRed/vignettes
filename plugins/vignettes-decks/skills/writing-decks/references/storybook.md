@@ -4,17 +4,13 @@
 
 Embeds a live Storybook story in a slide. The slide loads the story from the published Storybook, and shows the component as that Storybook renders it when the deck opens.
 
-```bash
-pnpm add @vignettes/storybook
-```
-
 ```ts
 export default defineNuxtConfig({
   modules: ['@vignettes/nuxt', '@vignettes/storybook'],
 })
 ```
 
-The module registers `STORYBOOK_EXTENSION`, exported by `@vignettes/storybook/extension`, with `registerDeckExtension` of `@vignettes/core/deck`, in a plugin of the application and in a server plugin. The extension adds to the deck format the `story` media scheme, the `storybook` key of the frontmatter, the `StoryFrame` and `Screens` components, and the check of the stories.
+The module adds to the deck format the `storybook` key of the frontmatter, the `story:` scheme of `:layout`, the `StoryFrame` and `Screens` components, and the check of the stories.
 
 A deck names its Storybook root under the `storybook` key, and each embed names a story id:
 

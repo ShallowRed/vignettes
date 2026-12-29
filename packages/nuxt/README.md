@@ -1,10 +1,6 @@
 # @vignettes/nuxt
 
-Renders a deck in a Nuxt application: the Reveal layer, the authoring components, the two slide parsers, the theme pipeline and the French orthotypography directive.
-
-```bash
-pnpm add @vignettes/nuxt @nuxtjs/mdc
-```
+Renders a deck in a Nuxt application, with reveal.js, the generic components, the two slide parsers, the compilation of the themes and French typography.
 
 ```ts
 import { DECK_HIGHLIGHT, DECK_HIGHLIGHT_ALIAS } from '@vignettes/nuxt/build/highlight'
@@ -16,11 +12,9 @@ export default defineNuxtConfig({
 })
 ```
 
-`DECK_HIGHLIGHT` gives the highlighter of MDC the themes and the languages of the code blocks of a deck, and `DECK_HIGHLIGHT_ALIAS` the path of the roles theme. The module highlights each code block of a deck with these themes and gives each token the class of its role (`code-key`, `code-string`…), which the code theme of the deck colors (frontmatter `code`). It highlights them in the process that reads the deck, the server or the browser, so the host serves no highlighting route.
+`DECK_HIGHLIGHT` and `DECK_HIGHLIGHT_ALIAS` give MDC the languages and the themes of the code blocks of a deck. The process that reads the deck highlights them, so the application serves no highlighting route.
 
-The module registers the authoring components globally, since a deck body names them in markdown and they are resolved at render time. `RevealPresentation` and `RevealSlides` are ordinary components, so their stylesheets are linked in the server-rendered page. `RevealPresentation` links the theme stylesheet in the document head and covers the deck with a loading veil until Reveal, the theme and the fonts are ready. It exposes the deck composables (`usePresentation`, `useReveal`, `useTheme` and the others of `runtime/composables`) as auto-imports; the slide helpers stay internal. It installs the plugins that seed the theme registry and the typography directive.
-
-The host application defines the routes and provides the content: it decides which page renders a deck, and where the markdown comes from. A page is as short as:
+The application defines the route of a deck and provides its Markdown. A page is as short as:
 
 ```vue
 <script setup lang="ts">
@@ -39,11 +33,12 @@ const { presentationData } = usePresentation(useRoute().params.slug as string)
 </template>
 ```
 
-`usePresentation(slug)` reads `{ content }`, the deck's markdown, from `/api/presentations/<slug>`, or from the URL given as its second argument. The deck fills the height of the window. A page that shows a deck among other content sets `--vignettes-deck-height` on the deck's container, for instance `100%` on a box with an aspect ratio.
+`usePresentation(slug)` reads `{ content }`, the Markdown, from `/api/presentations/<slug>` or from the address of its second argument. The module imports the composables of a deck on its own, and registers the components globally, since a deck names them in Markdown.
 
-The commands bar of `RevealPresentation` opens the print view and, when the page passes the parsed deck as `deck`, writes a PowerPoint file. A page that asks its reader before an export passes `confirmExport`, a function that receives `'pdf'` or `'pptx'` and returns a promise: `false` exports nothing. `exportDeck('pdf' | 'pptx')`, which the component exposes, runs a command again, for a page that first renders a newer text. A page whose address does not lead another person to the deck passes `:copies-link="false"`, which takes the command that copies the link out of the bar.
-
-A page that keeps images of the deck itself, in the storage of the browser for instance, provides `DECK_IMAGE_URL` of `@vignettes/nuxt/injection-keys` above the presentation: a function that receives the address of each image, sound and video of the deck, those of its styles and of its Mermaid diagrams included, and returns the address to load, such as a `blob:` address. The slides, their backgrounds and the PowerPoint export read it, and a source for which it returns `undefined` keeps its own address. The addresses are ready before `RevealPresentation` mounts: Reveal draws the backgrounds of the print view once. The PowerPoint export fetches a `blob:` address, which a page with a content security policy allows with `blob:` in `connect-src`.
+- `--vignettes-deck-height`, on the container of the deck, replaces the height of the window, for a deck among other content.
+- `deck`, the parsed deck, adds the PowerPoint export to the commands of `RevealPresentation`, beside the print view. `confirmExport` receives `'pdf'` or `'pptx'` before an export, and stops it by returning `false`. `exportDeck()`, which the component exposes, runs an export.
+- `:copies-link="false"` removes the command that copies the link.
+- `DECK_IMAGE_URL` of `@vignettes/nuxt/injection-keys` lets a page that keeps the images itself, in the storage of the browser for instance, give the address to load for each image, sound and video. Provide it above the presentation, with the addresses ready before it mounts. The export fetches a `blob:` address, which a content security policy allows in `connect-src`.
 
 ## The deck
 
@@ -66,13 +61,15 @@ brand: # bloc marque of the French state, drawn by the DSFR themes
 ---
 ```
 
-`brand` puts the bloc marque of the French state at the top of the title slide, or of every slide with `slides: all`: Marianne, the official title on the lines of `ministry`, the motto and, with `operator` and `operatorAlt`, the logo of an operator beside them. On a dark background, `onDark` draws it in white (`white`) or in color on a white plate (`color`). The keys override those the theme's manifest sets, and `brand: false` removes the theme's. A theme built on `@vignettes/theme-dsfr` draws it, and the others leave it out; it is reserved for the services of the state.
+`brand` puts the bloc marque of the French state at the top of the title slide, or of every slide: Marianne, the official title, the motto and, with `operator` and `operatorAlt`, the logo of an operator. A theme built on `@vignettes/theme-dsfr` draws it. Its keys override those of the manifest of the theme, and `brand: false` removes it. It is reserved for the services of the state.
+
+`backgrounds` gives the image behind the slides of each role, and `code` the colors of the code blocks: [the theme system](https://github.com/ShallowRed/vignettes/blob/main/docs/theme-system.md#background-images) describes both. An unknown key is kept and ignored, and a malformed value is refused with the name of its key.
 
 ## Slides
 
-By default, `---` separates horizontal slides and `----` vertical ones. With `split: heading` under `syntax:` (or the earlier root key `parser: heading`), `#` opens the title slide, `##` starts a horizontal slide, a thematic break (`---`, `***`) outside the title slide starts one too, and `###` nests a vertical slide under it. A line inside fenced code or inside a block component (`::Name` … `::`) never separates slides. `splitSlides` of `@vignettes/core/deck` defines these rules.
+By default, `---` separates horizontal slides and `----` vertical ones. With `split: heading` under `syntax:` (or the earlier root key `parser: heading`), `#` opens the title slide, `##` starts a horizontal slide, a thematic break (`---`, `***`) outside the title slide starts one too, and `###` nests a vertical slide under it. A line inside fenced code or a block component (`::Name` … `::`) never separates slides.
 
-Each slide is tagged with the class of its role, which themes style: `slide-h1` for the title slide, `slide-h2` for a section, `slide-h3` for a content slide. A section is a `##` slide made of its heading and at most one paragraph of 140 characters or fewer, besides its `::Notes` and its annotations other than `:layout`; `isSectionSlide` of `@vignettes/core/deck` defines this rule. A `##` slide with more content carries `slide-h3`, and the keys of `backgrounds` follow the same roles. A section holding vertical slides is wrapped in Reveal's stack, which carries `stack-h1` or `stack-h2` and no `slide-` class: the wrapper is not a slide, so a rule written for a slide role cannot reach the slides nested under it.
+A theme draws a slide by its role: title, section or content. A section is a `##` slide made of its heading and at most one paragraph of 140 characters, besides its `::Notes` and its annotations other than `:layout`. A `##` slide with more content is a content slide. [Slides by role](https://github.com/ShallowRed/vignettes/blob/main/docs/theme-system.md#slides-by-role) gives their classes.
 
 ## Annotations
 
@@ -84,7 +81,7 @@ An annotation is a `:tag{...}` directive the parser reads and removes from the b
 - `:layout{media="…" …}` places a media beside, above, below or behind the text, and sets the heading.
 - `:quicklink{text="…" href="…"}` pins a link at the bottom of the slide.
 
-`:layout` takes these attributes, defined once in `packages/core/src/deck/layout.ts`:
+`:layout` takes these attributes:
 
 - `media`: `right`, `left`, `top`, `bottom` or `behind`. A `src` without `media` goes to the right.
 - `size`: `1/3`, `1/2`, `2/3` or `3/4`, the share of the slide the media takes, of its width on a side and of its height at the top or the bottom. A side media takes `1/2` by default; at the top or the bottom, the media takes the height the text leaves. At `2/3` and `3/4` on a side, the text shrinks to fit its column.
@@ -97,9 +94,7 @@ An annotation is a `:tag{...}` directive the parser reads and removes from the b
 - `screen`, on a slide without a media pane, gives the screens of the body (`::StoryFrame`, `::Screens` of `@vignettes/storybook`) the whole height the heading leaves, and keeps the heading to one line unless `heading` names another mode.
 - `align`: `top`, `center` or `bottom`, the vertical alignment of the content: of the heading and the text on a title or a section slide, of the body under the heading on a content slide, of the text in its column beside a media, of the text card over an image. By default, the content is centered; a caption column at `3/4` and a text above or below a media start at the top; the card over an image sits at the bottom.
 
-An image in `cover` beside, above or below the text reaches the three edges of the screen on its side, and those of the printed page: the wider the screen, the more of the image shows. Where the bloc marque of the deck stands in its way, it starts under it. A page, a story and an image in `contain` extend to the edge of the slide on their side and keep a frame and the margins above and below. The text keeps its margins. A media behind the text is the slide background, over the whole screen and the printed page. The phone's scroll view stacks the text and the media.
-
-The parser also reads the attributes of decks written before `media` and `size`: `name="media-right"`, `-wide`, `-xwide`, `media-below`, `media-above`, `media-cover` and `grid-compact`, `previewWidth`, and the `FullScreenImage` and `SplitSlide` components.
+An image in `cover` beside, above or below the text reaches the three edges of the screen on its side, and starts under the bloc marque when the slide has one. A page, a story and an image in `contain` keep a frame and the margins of the slide. A media behind the text covers the whole screen. On a phone, the text and the media are stacked.
 
 ## Components
 
@@ -117,9 +112,9 @@ The engine might compose elaborate pieces of music.
 ::
 ```
 
-The check reads the attributes of the YAML head as those between braces, on their line. An attribute written in both places is reported, and a component receives one of the two values. The studio writes the attributes of a block in a YAML head past three attributes, and those of an annotation or an inline component between braces. An attribute whose type is a list or an object is written in the YAML head. A deck writes no YAML alias (`*name`), in a head or in its front matter: a text that starts with `*` goes between quotes.
+Write an attribute in one of the two places: the check reports one written in both. A list or an object goes in the YAML head, and the studio writes a head past three attributes. A deck writes no YAML alias (`*name`), in a head or in its frontmatter: a text that starts with `*` goes between quotes.
 
-The module ships the components below. Three more modules extend the set: `@vignettes/schemas` for the explanation kit, `@vignettes/storybook` for live story embeds, `@vignettes/charts` for charts. A tenant declares its own components the same way, with `registerDeckComponents` from `@vignettes/core/deck`, in a plugin of the application and in a server plugin, as `packages/schemas/src/runtime/server/register.ts` does: the server checks a deck before it publishes it.
+The module ships the components below. Three modules add their own: [`@vignettes/schemas`](https://github.com/ShallowRed/vignettes/blob/main/packages/schemas/README.md) for diagrams, [`@vignettes/storybook`](https://github.com/ShallowRed/vignettes/blob/main/packages/storybook/README.md) for live stories, [`@vignettes/charts`](https://github.com/ShallowRed/vignettes/blob/main/packages/charts/README.md) for charts. An application declares its components the same way, with `registerDeckComponents` of `@vignettes/core/deck`, in a plugin and in a server plugin, since the server checks a deck before it publishes it.
 
 ### Quote
 
@@ -340,9 +335,9 @@ Content: The notes, in markdown.
 
 ## Addresses and bound attributes
 
-An address in a deck, for `storybook`, a `src`, an `href`, a markdown link or `:slide-background`, is an `http://` or `https://` URL or a path on the site that shows the deck. An image also takes a `data:image` URL; a component lists its image props under `images` in its declaration. `isDeckUrl` of `@vignettes/core/deck` defines the rule: the schema reports another address, the parser and the renderer remove it, and the editor marks it in the `{…}` attributes of a component, an annotation or a span, and in an inline markdown link or image.
+An address in a deck, for `storybook`, a `src`, an `href`, a markdown link or `:slide-background`, is an `http://` or `https://` URL or a path on the site that shows the deck. An image also takes a `data:image` URL. The editor marks another address, and the renderer removes it (`isDeckUrl` of `@vignettes/core/deck`).
 
-The `src` of `:layout` also takes a media reference, `<scheme>:<id>`. The extension that declares the scheme resolves it to the address of a frame, and the renderer shows that address when `isDeckUrl` takes it as a page and `isRefusedEmbedUrl` lets the page load it.
+The `src` of `:layout` also takes a media reference, `<scheme>:<id>`, which the extension that declares the scheme resolves to the address of a page.
 
 An attribute written with a colon, as `:preview="true"`, takes a JSON value: `true`, `2`, `"text"`, an array or an object. The parser removes a bound attribute whose value is not JSON, and the directives `v-bind`, `v-on`, `@` and `v-model`.
 
@@ -350,4 +345,4 @@ Each frame of a slide carries a sandbox and the `strict-origin-when-cross-origin
 
 ## Themes
 
-A theme is a directory with a `theme.json` manifest and an SCSS entry that builds on `@vignettes/theme-kit`. The module compiles the themes it discovers in the application and in the content directory to `public/themes/` when Nuxt starts, in development and for a build, and watches them in development. An application that compiles its themes in its own build script sets `vignettes: { compileThemes: false }`. `docs/theme-system.md` of the repository describes the theme system.
+A theme is a directory with a `theme.json` manifest and an SCSS entry that builds on `@vignettes/theme-kit`. The module compiles the themes it discovers in the application and in the content directory to `public/themes/` when Nuxt starts, in development and for a build, and watches them in development. An application that compiles them itself sets `vignettes: { compileThemes: false }`. [The theme system](https://github.com/ShallowRed/vignettes/blob/main/docs/theme-system.md) describes the manifest and the tokens.

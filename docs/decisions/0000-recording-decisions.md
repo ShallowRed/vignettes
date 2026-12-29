@@ -53,7 +53,7 @@ The header is a YAML block with the keys of the [MADR 4.0 template](https://gith
 
 - `AGENTS.md` links to a decision without stating its rule again. `docs/architecture.md` and the guide of each tool describe how a part works, and link to the decision it applies.
 - The framing of the project gives the characteristics the code keeps and their priorities, and links to the decision of each pattern it applies.
-- The documents of the domain that we use when writing the code, such as `docs/access-matrix.md` and `docs/presentation-format.md`, stay in `docs/`.
+- The documents of the domain that we use when writing the code, such as `docs/access.md` and `docs/theme-system.md`, stay in `docs/`.
 - When a contract that plans a set of commits, or a study, leads to a decision, we write the decision in the registry, and the contract or the study states it in one sentence that links to its number.
 - We write a rule of the product, such as a label or the behaviour of a page, in the pull request or the issue that sets it.
 

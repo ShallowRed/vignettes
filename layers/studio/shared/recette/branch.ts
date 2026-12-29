@@ -51,7 +51,7 @@ export const RecetteFileSchema = z.object({
   title: z.string().trim().min(1),
   decks: z.array(RecetteDeckSchema).default([]).refine(decks => new Set(decks.map(deck => deck.slug)).size === decks.length, 'A trial deck slug appears once'),
   questions: z.array(RecetteQuestionSchema).min(1).refine(questions => new Set(questions.map(question => question.id)).size === questions.length, 'A question id appears once in its file'),
-  checks: z.undefined({ error: 'This recette file uses the earlier format: write its checks as questions (CONTRIBUTING.md#local-acceptance)' }).optional(),
+  checks: z.undefined({ error: 'This recette file uses the earlier format: write its checks as questions (docs/development.md#local-acceptance)' }).optional(),
 })
 
 export type RecetteDeck = z.infer<typeof RecetteDeckSchema>

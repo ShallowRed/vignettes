@@ -24,7 +24,7 @@ The migration of the second version joins `MIGRATION_STEPS` of `layers/studio/se
 
 - The previous container keeps saving the drafts during a deployment, and an instance goes back one version without restoring a backup.
 - A change that removes something takes two pull requests and two deployments per instance, and the first version keeps the earlier form and the one that replaces it in step.
-- When the first version holds a migration, an instance that skips it stops at boot with its schema unchanged: we deploy the first version there, then the second ([deploy-scalingo.md](../deploy-scalingo.md#migrations-and-checks-at-boot)).
+- When the first version holds a migration, an instance that skips it stops at boot with its schema unchanged: we deploy the first version there, then the second ([operations.md](../operations.md#migrations-and-checks-at-boot)).
 - When the first version holds no migration, such as one that only stops reading a column, the server applies the removal on an instance that skipped it. We check the version that each instance runs before we deploy the second there.
 
 ## Confirmation
