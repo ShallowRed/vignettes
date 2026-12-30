@@ -44,6 +44,8 @@ const RULES: RouteRule[] = [
   { pattern: new RegExp(`^/api/presentations/${SEGMENT}/comments/${SEGMENT}$`), side: 'both', methods: ['PATCH'] },
   { pattern: new RegExp(`^/api/presentations/${SEGMENT}/comments/${SEGMENT}/replies$`), side: 'both', methods: ['POST'] },
   { pattern: new RegExp(`^/api/presentations/${SEGMENT}/comments/${SEGMENT}/replies/${SEGMENT}$`), side: 'both', methods: ['PATCH', 'DELETE'] },
+  // The shared draft that the frame of the editor joins with its ticket.
+  { pattern: /^\/collab$/, side: 'both', methods: READ },
   // The session a page shows, which the deck origin answers as signed out.
   { pattern: /^\/api\/_?auth\/session$/, side: 'both', methods: READ },
   // The files and the module routes a deck page loads.

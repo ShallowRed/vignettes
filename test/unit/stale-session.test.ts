@@ -1,10 +1,9 @@
 import process from 'node:process'
-import { sealSession } from 'h3'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getActor, getAppSession } from '../../layers/studio/server/utils/actor'
 import { useDeckMeta, usePermissionStore } from '../../layers/studio/server/utils/sources'
 import { useAccountStore, useMemberStore } from '../../layers/studio/server/utils/users'
-import { asUser, seedAccount, setupServerDb, stubH3Globals } from './helpers/server-db'
+import { asUser, seedAccount, sessionCookie, setupServerDb, stubH3Globals } from './helpers/server-db'
 
 // A sealed session names its account by id and login. Once the account is
 // removed, or its id names another login, a request with that cookie is anonymous.
@@ -17,14 +16,7 @@ const { default: collab } = await import('../../layers/studio/server/routes/coll
 
 const google = (login: string) => ({ provider: 'google' as const, providerId: `sub-${login}`, login })
 
-/** The session cookie nuxt-auth-utils sets for this identity. */
-async function sessionCookie(id: number, login: string): Promise<string> {
-  const session = { id: 'session', createdAt: Date.now(), data: { user: { id, login } } }
-  const sealed = await sealSession({ context: { sessions: { 'nuxt-session': session } } } as any, { name: 'nuxt-session', password: process.env.NUXT_SESSION_PASSWORD! })
-  return `nuxt-session=${encodeURIComponent(sealed)}`
-}
-
-const knock = async (cookie: string) => collab.upgrade!(new Request('http://localhost/collab?deck=deck', { headers: { cookie, origin: 'http://localhost' } }) as any)
+const knock = async (cookie: string) => collab.upgrade!(Object.assign(new Request('http://localhost/collab?deck=deck', { headers: { cookie, origin: 'http://localhost' } }), { context: {} }) as any)
 
 /** Eve's account, removed by the owner, then Zoe's, created after, with an editor grant on `deck`. */
 async function removeEveThenAddZoe() {

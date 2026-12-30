@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import { serverConfig, sessionSettings } from './config'
-import { opened, sealed } from './seal'
+import { opened, sealed, spend } from './seal'
 import { currentSpace } from './space'
 
 /**
@@ -47,15 +47,16 @@ const TICKET_TTL_MS = 60 * 1000
 /** The decks one pass names at most, which bounds the size of its cookie. */
 export const PASS_DECKS = 30
 
-/** The nonces of the tickets already redeemed, until they expire. One process serves an instance. */
-const redeemed = new Map<string, number>()
-
-/** A pass lasts as long as an idle session: the life of a session seal. */
-function passLifetimeMs(): number {
+/**
+ * How long what a ticket opened lasts, in milliseconds: the life of an idle
+ * session, that of its seal, or the time left to the session that asked for the
+ * ticket and ends at `endsAt`, whichever is shorter.
+ */
+export function passLifetimeMs(endsAt: number): number {
   const ttl = sessionSettings().seal?.ttl
   if (!ttl)
     throw createError({ statusCode: 500, statusMessage: 'runtimeConfig.session.seal.ttl is required to seal deck passes' })
-  return ttl
+  return Math.min(ttl, endsAt - Date.now())
 }
 
 function viewPassCookieName(): string {
@@ -87,17 +88,10 @@ export function mintDeckTicket(identity: PassIdentity, slug: string, endsAt: num
  */
 export async function redeemDeckTicket(event: H3Event, raw: string | undefined, slug: string): Promise<boolean> {
   const ticket = await opened<Ticket>(raw, 'ticket')
-  const now = Date.now()
-  for (const [nonce, expiry] of redeemed) {
-    if (expiry <= now)
-      redeemed.delete(nonce)
-  }
-  if (!ticket || ticket.slug !== slug || !ofCurrentSpace(ticket) || redeemed.has(ticket.nonce))
+  if (!ticket || ticket.slug !== slug || !ofCurrentSpace(ticket) || !spend(ticket.nonce, TICKET_TTL_MS))
     return false
-  redeemed.set(ticket.nonce, now + TICKET_TTL_MS)
 
-  // A pass outlives neither an idle session nor the session that asked for it.
-  const lifetime = Math.min(passLifetimeMs(), ticket.endsAt - now)
+  const lifetime = passLifetimeMs(ticket.endsAt)
   if (lifetime <= 0)
     return false
   const { id, login, sessionVersion } = ticket

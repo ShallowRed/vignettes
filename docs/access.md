@@ -6,6 +6,7 @@ Spaces have owners, editors and viewers; decks can be public, password-protected
 - Everyone can find public decks in the catalog.
 - Even on a public deck, only space editors, space owners and people you've shared the deck with can read comments.
 - If a signed-in account can't open a deck, the server returns `404`, as if the deck didn't exist. A visitor who isn't signed in gets `401`.
+- To edit a shared draft from the deck origin, a page needs a ticket. The studio gives one to anyone who can edit the deck (`POST /api/presentations/<slug>/edit-ticket`), for that deck only, and it opens one connection within a minute. That connection ends when the session that asked for the ticket ends, or after two hours, whichever comes first. Losing edit access ends it within 30 seconds.
 - To share, type the account's exact handle. Only owners can see the account list.
 - Someone you give edit access to a deck can't change its status, password or folder, or move it to the trash.
 - The CLI uses a personal token. Even an owner's token has at most editor privileges and can never change a deck's status, password or sharing list.

@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
+import { sealSession } from 'h3'
 import { afterAll, aroundEach, beforeAll, beforeEach, vi } from 'vitest'
 import { openSqlite } from '../../../layers/studio/server/db/sqlite/index'
 import { closeDatabase, databaseReady } from '../../../layers/studio/server/utils/db'
@@ -158,6 +159,13 @@ function nodeOf({ path }: Record<string, unknown>) {
 /** An H3-ish event authenticated as the given user (role read from the db), in a session resealed just now. */
 export function asUser(id: number, login: string, over: Record<string, any> = {}): any {
   return { node: nodeOf(over), session: { user: { id, login }, activeAt: Date.now() }, ...over, cookies: { 'nuxt-session': 'sealed', ...over.cookies } }
+}
+
+/** The session cookie nuxt-auth-utils sets for this identity. */
+export async function sessionCookie(id: number, login: string): Promise<string> {
+  const session = { id: 'session', createdAt: Date.now(), data: { user: { id, login } } }
+  const sealed = await sealSession({ context: { sessions: { 'nuxt-session': session } } } as any, { name: 'nuxt-session', password: process.env.NUXT_SESSION_PASSWORD! })
+  return `nuxt-session=${encodeURIComponent(sealed)}`
 }
 
 /** An anonymous H3-ish event. */

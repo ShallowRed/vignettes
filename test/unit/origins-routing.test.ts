@@ -235,6 +235,11 @@ describe('a deck page of the studio', () => {
     expect(event.redirectedTo).toBe('http://decks.example/slides/secret')
   })
 
+  it('refuses a script that sends an unknown personal token', async () => {
+    const event = anon({ context: {}, method: 'GET', path: '/slides/secret', headers: { ...STUDIO, authorization: 'Bearer vgt_unknown' } })
+    await expect(origins(event)).rejects.toMatchObject({ statusCode: 401 })
+  })
+
   it('gives no ticket for a deck the person may not read', async () => {
     await usePermissionStore().remove('secret', 2)
     const event = asUser(2, 'ana', { context: {}, method: 'GET', path: '/slides/secret', headers: { ...STUDIO, ...CLICK } })

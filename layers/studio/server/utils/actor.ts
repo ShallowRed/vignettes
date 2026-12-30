@@ -1,5 +1,6 @@
 import type { AppSession, Role, TokenScope } from '#shared/access'
 import type { H3Event } from 'h3'
+import type { PassIdentity } from './deck-pass'
 import type { RequestSpace } from './space'
 import { isPrivileged, tokenRole } from '#shared/access'
 import { isErrorPage, isSessionRoute, pageOwner } from '#shared/origins'
@@ -176,7 +177,26 @@ export async function getDeckActor(event: H3Event, slug: string): Promise<Actor>
   if (requestSide(event) !== 'decks')
     return await getActor(event)
   const identity = await viewPassIdentity(event, slug)
-  return identity ? await resolveActor(identity) ?? ANONYMOUS : ANONYMOUS
+  return identity ? await actorOfPass(identity) : ANONYMOUS
+}
+
+/** The actor of the account that a pass or a ticket names, read again from the database as for a session. */
+export async function actorOfPass(identity: PassIdentity): Promise<Actor> {
+  return await resolveActor(identity) ?? ANONYMOUS
+}
+
+/**
+ * What a ticket holds of the session of this request: its account, its version,
+ * and when it ends, in milliseconds. `null` without a session. The version is
+ * the one the session holds: a ticket ends with the session that asked for it.
+ */
+export async function sessionForTicket(event: H3Event): Promise<{ identity: PassIdentity, endsAt: number } | null> {
+  const { id, login } = await getActor(event)
+  const endsAt = id && login ? await sessionEndsAt(event) : null
+  if (!id || !login || !endsAt)
+    return null
+  const { user } = await getUserSession(event) as SessionData
+  return { identity: { id, login, sessionVersion: user?.sessionVersion ?? 0 }, endsAt }
 }
 
 /**

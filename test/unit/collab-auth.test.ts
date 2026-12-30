@@ -17,7 +17,7 @@ vi.mock('../../layers/studio/server/utils/actor', async importOriginal => ({
 
 const { default: collab } = await import('../../layers/studio/server/routes/collab')
 function knock(deck: string, origin: string | null = 'http://localhost', instance = 'http://localhost') {
-  return collab.upgrade!(new Request(`${instance}/collab?deck=${deck}`, { headers: origin ? { origin } : {} }) as any)
+  return collab.upgrade!(Object.assign(new Request(`${instance}/collab?deck=${deck}`, { headers: origin ? { origin } : {} }), { context: {} }) as any)
 }
 
 beforeEach(async () => {
@@ -32,7 +32,7 @@ describe('collab room upgrade', () => {
     await expect(knock('deck')).resolves.toBeUndefined()
   })
 
-  it('refuses a socket of the deck origin, which holds no session (403)', async () => {
+  it('refuses a socket of the deck origin without a ticket (403)', async () => {
     await usePermissionStore().set('deck', 2, 'editor', 'boss')
     process.env.NUXT_PUBLIC_DECKS_URL = 'http://decks.localhost'
     process.env.NUXT_STUDIO_URL = 'http://localhost'

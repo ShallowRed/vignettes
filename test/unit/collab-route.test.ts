@@ -14,6 +14,8 @@ let nextActor: () => Promise<unknown> = () => new Promise((resolve) => {
 })
 let mayEdit = true
 const handled: string[] = []
+// The accounts read from the ticket of a socket, the session left aside.
+const ticketed: string[] = []
 // The space each reading of the edit right ran in.
 const checkedIn: number[] = []
 
@@ -24,6 +26,10 @@ vi.mock('../../layers/studio/server/utils/db', async importOriginal => ({
 }))
 vi.mock('../../layers/studio/server/utils/actor', () => ({
   getActorFromRequest: () => nextActor(),
+  actorOfPass: (identity: { login: string }) => {
+    ticketed.push(identity.login)
+    return nextActor()
+  },
 }))
 vi.mock('../../layers/studio/server/utils/access', () => ({
   canActorEditDeck: async () => {
@@ -55,7 +61,7 @@ const message = (text: string) => ({ uint8Array: () => new TextEncoder().encode(
 
 describe('the collab socket', () => {
   it('hands the messages sent before the actor resolves to the connection, in order', async () => {
-    const peer = { id: 'p1', request: { url: 'https://x/collab?deck=deck' }, send: () => {}, close: () => {} }
+    const peer = { id: 'p1', request: { url: 'https://x/collab?deck=deck' }, context: {}, send: () => {}, close: () => {} }
     collab.open!(peer as any)
     collab.message!(peer as any, message('sync') as any)
     collab.message!(peer as any, message('awareness') as any)
@@ -68,8 +74,8 @@ describe('the collab socket', () => {
 
   describe('every 30 seconds', () => {
     const closed: [number, string][] = []
-    const opened = (id: string) => {
-      const peer = { id, request: { url: 'https://x/collab?deck=deck' }, send: () => {}, close: (code: number, reason: string) => closed.push([code, reason]) }
+    const opened = (id: string, context = {}) => {
+      const peer = { id, request: { url: 'https://x/collab?deck=deck' }, context, send: () => {}, close: (code: number, reason: string) => closed.push([code, reason]) }
       collab.open!(peer as any)
       return peer as any
     }
@@ -128,6 +134,17 @@ describe('the collab socket', () => {
       expect(STOPPING_CLOSES).toContain('Closed')
     })
 
+    it('reads the account of its ticket, and ends the connection with the ticket, on which the tab opens another one', async () => {
+      const peer = opened('p10', { editPass: { identity: { id: 1, login: 'ana', sessionVersion: 0 }, endsAt: Date.now() + 45_000 } })
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(ticketed).toEqual(['ana', 'ana'])
+      expect(closed).toEqual([])
+      await vi.advanceTimersByTimeAsync(30_000)
+      collab.close!(peer, {} as any)
+      expect(closed).toEqual([[4403, 'Ticket ended']])
+      expect(STOPPING_CLOSES).not.toContain('Ticket ended')
+    })
+
     it.each([
       ['the space', () => { suspension = () => Promise.reject(new Error('no database')) }],
       ['the account', () => { nextActor = async () => ({ role: 'anonymous', unread: true }) }],
@@ -153,7 +170,7 @@ describe('the collab socket', () => {
     const closed: number[] = []
     const now = vi.spyOn(Date, 'now')
     now.mockReturnValue(100_000)
-    const peer = { id: 'p3', request: { url: 'https://x/collab?deck=deck' }, send: () => {}, close: (code: number) => closed.push(code) }
+    const peer = { id: 'p3', request: { url: 'https://x/collab?deck=deck' }, context: {}, send: () => {}, close: (code: number) => closed.push(code) }
     collab.open!(peer as any)
     for (const text of ['a', 'b', 'c'])
       collab.message!(peer as any, message(text) as any)
