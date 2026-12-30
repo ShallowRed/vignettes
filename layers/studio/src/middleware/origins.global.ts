@@ -11,10 +11,16 @@ import { isDeckPage } from '#shared/origins'
  * In the browser the middleware sets the address itself: `navigateTo` with
  * `external` stops the scope of the app first, which removes its head entries,
  * the colors of Nuxt UI among them, while the next page loads.
+ *
+ * A deck shown in a frame leaves for a page of the studio by a load too, on an
+ * instance of one origin as well: the policy of that page refuses the frame
+ * (`pagePolicy`), which a change of page inside the app would not read.
  */
 export default defineNuxtRouteMiddleware((to) => {
   const side = useOriginSide().value
-  if (side === 'single' || (side === 'decks') === isDeckPage(to.path))
+  const deck = isDeckPage(to.path)
+  const framed = import.meta.client && window.parent !== window
+  if (side === 'single' ? deck || !framed : (side === 'decks') === deck)
     return
   const { pageAddress } = useSpaceAddress()
   if (import.meta.server)
