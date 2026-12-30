@@ -16,7 +16,7 @@ import { frontmatterKeyLines, splitFrontmatter, unclosedFrontmatterLine } from '
 import { deckImageSources, leftImagePaths, unreadImagePaths } from './images.ts'
 import { layoutMentions, mediaReferences } from './layout.ts'
 import { legacyMentions } from './legacy-forms.ts'
-import { attributedDirective, attributeMentions, blocksInItems, componentAttributeIssues, componentMentions, malformedAttributeMentions, unclosedBlocks, valueMentions, valuePlace, writtenComponentNames } from './mentions.ts'
+import { attributedDirective, attributeMentions, blocksInItems, componentAttributeIssues, componentMentions, malformedAttributeMentions, refusedMarkupMentions, unclosedBlocks, valueMentions, valuePlace, writtenComponentNames } from './mentions.ts'
 import { longTable, slowParagraph } from './reading-cost.ts'
 import { outsideComments } from './scan.ts'
 import { readDeckFile } from './schema.ts'
@@ -264,7 +264,8 @@ export function checkDeck(raw: string): DeckProblem[] {
     ...componentAttributeIssues(raw).map(issue => ({ ...issue, check: 'component-attribute' as const, severity: TEXT_SEVERITIES['component-attribute'] })),
     ...unclosedBlocks(raw).map(block => ({ ...block, check: 'unclosed' as const, severity: TEXT_SEVERITIES.unclosed })),
     ...blocksInItems(raw).map(block => ({ ...block, check: 'block-in-item' as const, severity: TEXT_SEVERITIES['block-in-item'] })),
-    ...attributeMentions(raw).map(mention => ({ ...mention, check: 'refused' as const, severity: TEXT_SEVERITIES.refused })),
+    // The slide drops a refused element or attribute, but a line read alone may show one that is code or a title: it blocks no publication.
+    ...[...attributeMentions(raw), ...refusedMarkupMentions(raw)].map(mention => ({ ...mention, check: 'refused' as const, severity: mention.reason === 'element' || mention.reason === 'attribute' ? 'warning' as const : TEXT_SEVERITIES.refused })),
     ...layoutMentions(raw).map(mention => ({ ...mention, check: 'layout' as const, severity: LAYOUT_SEVERITIES[mention.kind] })),
     ...legacyMentions(raw).map(mention => ({ ...mention, check: 'legacy' as const, severity: TEXT_SEVERITIES.legacy })),
     ...componentMentions(raw, unknown).map(mention => ({ ...mention, check: 'unknown-component' as const, severity: TEXT_SEVERITIES['unknown-component'] })),

@@ -30,7 +30,7 @@ const COMPONENT_ATTRIBUTE: Record<ComponentAttributeIssue['kind'], (problem: Com
   'duplicate': ({ component, name }) => `“${name}” is written between braces and in the YAML head of ${component}: keep one of the two.`,
 }
 
-const REFUSED: Record<Problem<'refused'>['reason'], string> = {
+const REFUSED: Record<Exclude<Problem<'refused'>['reason'], 'attribute' | 'element'>, string> = {
   url: 'Address refused: write an address that starts with https://, or a path of this site that starts with /.',
   binding: 'Attribute refused: after “:”, write true, false, a number or a text between quotes, and remove v-bind, v-on, @ and v-model.',
   http: 'http:// address: the browser blocks this frame, image or video in the studio. Write the address with https://, or with http://localhost for a server on your computer.',
@@ -78,6 +78,10 @@ export function problemMessage(problem: DeckProblem): string {
     case 'block-in-item':
       return `Component ${problem.colons}${problem.name} right under a list item or a quote: add a blank line above it. Without it, the component goes into the last item.`
     case 'refused':
+      if (problem.reason === 'attribute')
+        return `Attribute refused in a presentation: remove “${problem.name}”.`
+      if (problem.reason === 'element')
+        return `HTML element refused in a presentation: remove <${problem.name}>, or write it between backticks to show it as code.`
       return REFUSED[problem.reason]
     case 'layout':
       return LAYOUT[problem.kind](problem.attribute)

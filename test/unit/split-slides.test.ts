@@ -1,6 +1,6 @@
 import type { MDCNode } from '@nuxtjs/mdc'
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
-import { attributeMentions, blockEndAround, bodyMedia, componentAttributeIssues, componentAttributeMentions, componentMentions, containerPrefix, directiveMentions, escapeBlockStart, escapeHeadingClose, headingTextRange, isSectionSlide, listItemTextStart, malformedAttributeMentions, opensBlock, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, slideOpenings, slideRanges, slideSourceAt, slideTitle, splitSlides, unclosedBlocks, valueMentions } from '@vignettes/core/deck'
+import { attributeMentions, blockEndAround, bodyMedia, checkDeck, componentAttributeIssues, componentAttributeMentions, componentMentions, containerPrefix, directiveMentions, escapeBlockStart, escapeHeadingClose, headingTextRange, isSectionSlide, listItemTextStart, malformedAttributeMentions, opensBlock, problemCode, refusedMarkupMentions, registerDeckComponents, registerDeckExtension, resetDeckComponents, resetDeckExtensions, slideOpenings, slideRanges, slideSourceAt, slideTitle, splitSlides, unclosedBlocks, valueMentions } from '@vignettes/core/deck'
 import { SCHEMA_COMPONENTS } from '@vignettes/schemas/components'
 import { STORYBOOK_EXTENSION } from '@vignettes/storybook/extension'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -217,6 +217,12 @@ describe('attributeMentions', () => {
     expect(found).toEqual([[1, 'http'], [2, 'http']])
   })
 
+  it('places an attribute that no slide keeps, with a value or written alone', () => {
+    const raw = '[a]{popover} [b]{contentEditable="true" title}\n::Image{src="/a.png" autofocus}\n{{ command }} {popover} [c]{.popover}'
+    const found = attributeMentions(raw).map(({ line, column, length, reason }) => [line, raw.split('\n')[line - 1]!.slice(column, column + length), reason])
+    expect(found).toEqual([[1, 'popover', 'attribute'], [1, 'contentEditable="true"', 'attribute'], [2, 'autofocus', 'attribute']])
+  })
+
   it('leaves out the frontmatter and fenced code', () => {
     const raw = '---\nstorybook: javascript:x\n---\n\n```md\n::Iframe{src="javascript:x"}\n```\n'
     expect(attributeMentions(raw)).toEqual([])
@@ -225,6 +231,36 @@ describe('attributeMentions', () => {
     const raw = '[x](<javascript:a b>) ![y](</images/a b.png>)'
     const found = attributeMentions(raw).map(({ column, length, reason }) => [raw.slice(column, column + length), reason])
     expect(found).toEqual([['javascript:a b', 'url']])
+  })
+})
+
+describe('refusedMarkupMentions', () => {
+  it('places the refused elements, as HTML or as a directive, and the refused attributes of an HTML element', () => {
+    const raw = [
+      '<button popovertarget="a">Go</button> <div id="a" popover>text</div>',
+      ':input{type="password"} ::notes',
+      '::Dialog',
+      '<DIV title="a popover" accesskey="s"> <textarea>',
+    ].join('\n')
+    const found = refusedMarkupMentions(raw).map(({ name, line, column, length, reason }) => [name, line, raw.split('\n')[line - 1]!.slice(column, column + length), reason])
+    expect(found).toEqual([
+      ['button', 1, '<button popovertarget="a">', 'element'],
+      ['popover', 1, 'popover', 'attribute'],
+      ['input', 2, ':input', 'element'],
+      ['dialog', 3, '::Dialog', 'element'],
+      ['accesskey', 4, 'accesskey="s"', 'attribute'],
+      ['textarea', 4, '<textarea>', 'element'],
+    ])
+  })
+
+  it('leaves out code, an escaped tag, a value between braces, a task list and a comparison', () => {
+    const raw = '`<button>` \\<button> [a]{title="<button> :input"}\n- [ ] a\n- [x] b\n1 <select et 2\n```html\n<form>\n```\n<details><summary>s</summary></details>'
+    expect(refusedMarkupMentions(raw)).toEqual([])
+  })
+
+  it('warns without blocking a publication, outside a comment', () => {
+    const problems = checkDeck('---\ntitle: t\n---\n\n<!-- <button> -->\n\n<button>Go</button> [a]{popover}\n').map(problem => [problem.line, problemCode(problem), problem.severity])
+    expect(problems).toEqual([[7, 'refused', 'warning'], [7, 'refused', 'warning']])
   })
 })
 

@@ -1,5 +1,6 @@
 import type { MDCElement, MDCNode, MDCRoot } from '@nuxtjs/mdc'
-import { isDeckUrl, PARAGRAPH_BRACKET_LIMIT, slowParagraph, urlKindOf } from '@vignettes/core/deck'
+import { parseMarkdown } from '@nuxtjs/mdc/runtime'
+import { checkDeck, isDeckUrl, isRefusedElement, PARAGRAPH_BRACKET_LIMIT, REFUSED_ATTRIBUTES, slowParagraph, urlKindOf } from '@vignettes/core/deck'
 import { describe, expect, it } from 'vitest'
 import { parseSettled } from '../../packages/nuxt/src/runtime/utils/settled-parse.ts'
 import { headingParser } from '../../packages/nuxt/src/runtime/utils/slide-ast.ts'
@@ -38,6 +39,19 @@ const HOSTILE = `# Titre
 
 <form action="https://evil.example"><button>Envoyer</button></form>
 
+<div id="over" popover="auto">couvre</div> <button popovertarget="over">Ouvrir</button> <input type="password">
+
+[porteur]{popover="auto" ^popover="auto" contentEditable="true" autofocus accesskey="s"} :button[Ouvrir]{popoverTarget="over"}
+
+<dialog open>Connexion</dialog> <select><option>a</option></select> <textarea>x</textarea>
+
+<input type="checkbox"> <input type="checkbox" checked>
+
+- [x] fait
+- [ ] à faire
+
+<svg><foreignObject><input type="password" popover="auto"></foreignObject></svg>
+
 <svg><a :href="storybook"><text>svg</text></a></svg>
 
 {{ $route.matched.0.instances.default.$el.ownerDocument.defaultView.alert }} {{ title }}
@@ -71,13 +85,24 @@ describe('a hostile deck', async () => {
     expect(names.filter(name => /^(?::|v-bind|v-on|@|v-model)/.test(name))).toEqual([])
   })
 
-  it('keeps no meta, style or form element, and draws a raw iframe with the Iframe component', () => {
+  it('keeps no refused element, and draws a raw iframe with the Iframe component', () => {
     const tags = found.map(element => element.tag)
-    for (const tag of ['meta', 'style', 'form', 'button'])
-      expect(tags).not.toContain(tag)
+    expect(tags.filter(tag => tag !== 'input' && isRefusedElement(tag))).toEqual([])
     const frames = found.filter(element => element.tag === 'iframe').map(element => element.props)
     expect(frames).toContainEqual({ src: 'https://evil.example' })
     expect(frames.filter(props => props && 'src' in props && !String(props.src).startsWith('https://'))).toEqual([])
+  })
+
+  it('keeps no attribute that opens an element over the page or takes its focus', () => {
+    const names = found.flatMap(element => Object.keys(element.props ?? {}).map(name => name.toLowerCase().replace(/[^a-z]/g, '')))
+    expect(names.filter(name => REFUSED_ATTRIBUTES.has(name))).toEqual([])
+  })
+
+  it('draws the boxes of a task list, disabled, as its only fields', () => {
+    expect(found.filter(element => element.tag === 'input').map(element => element.props)).toEqual([
+      { type: 'checkbox', disabled: true, checked: true },
+      { type: 'checkbox', disabled: true },
+    ])
   })
 
   it('keeps a binding that reads the deck data, and drops one that reaches the page', () => {
@@ -99,6 +124,50 @@ describe('a hostile deck', async () => {
       { type: 'element', tag: 'a', props: { href: '#' }, children: [] },
       { type: 'text', value: '' },
     ])
+  })
+})
+
+describe('the check of a deck, compared with its render', () => {
+  const FIELDS = new Set(['input', 'button', 'select', 'textarea', 'dialog', 'option', 'style', 'link'])
+
+  /** The refused elements that the parser of MDC reads in a text, before the slide leaves them out. */
+  async function read(raw: string): Promise<string[]> {
+    const { body } = await parseMarkdown(raw)
+    return elements(body.children).filter(({ tag, props }) => FIELDS.has(tag) && !props?.disabled).map(({ tag }) => tag)
+  }
+
+  it.each([
+    'Un lien :link: ici',
+    'Du code :\n\n    <button>Envoyer</button>',
+    '![capture du champ <input>](/a.png)',
+    '![un :input ici](/a.png "<button>")',
+    '[lien](/a "<button>")',
+    '<div title="<button>">a</div>',
+    '<div title=":input">a</div>',
+    'Si 1 <select et 2> 3',
+    'Si a <button= b>',
+    '\\<button> et `<select>`',
+    '- [ ] à faire\n- [x] fait',
+    'Le rapport 1:button',
+    '[a]{title=":input <button>"}',
+  ])('finds nothing in %j, where the render drops nothing', async (raw) => {
+    expect(await read(raw)).toEqual([])
+    expect(checkDeck(raw).filter(problem => problem.check === 'refused')).toEqual([])
+  })
+
+  it.each([
+    ['<button>Envoyer</button>', 'button'],
+    ['Un texte <input type="text" title="a>b"> ici', 'input'],
+    ['<BUTTON type=submit>a</BUTTON>', 'button'],
+    [':input{type="password"}', 'input'],
+    ['Ici :button[ok].', 'button'],
+    ['::Dialog\ntexte\n::', 'dialog'],
+    ['- <select><optgroup></optgroup></select>', 'select'],
+    ['[<textarea></textarea>](/a)', 'textarea'],
+    ['<style>a {}</style>', 'style'],
+  ])('finds the element that the render drops in %j', async (raw, name) => {
+    expect(await read(raw)).toContain(name)
+    expect(checkDeck(raw).filter(problem => problem.check === 'refused')).toContainEqual(expect.objectContaining({ name, reason: 'element' }))
   })
 })
 

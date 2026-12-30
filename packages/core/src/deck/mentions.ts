@@ -9,6 +9,7 @@ import { parseMediaReference } from './extensions.ts'
 import { frontmatterLineCount } from './frontmatter.ts'
 import { HTML_TAGS } from './html-tags.ts'
 import { LAYOUT_ATTRIBUTES, legacyComponentLayout } from './layout.ts'
+import { isRefusedElement } from './refused-markup.ts'
 import { ATX_RE, BLOCK_CLOSE_RE, BLOCK_OPEN_RE, blockAttributes, FENCE_RE, fromColumn, LIST_MARKER, OTHER_BLOCK_RE, proseLines, THEMATIC_BREAK_RE, walk } from './scan.ts'
 import { slideIndexAt } from './split.ts'
 import { yamlHeads } from './yaml-attributes.ts'
@@ -510,33 +511,35 @@ const ONE_WORD_RE = /^(?:[a-z][a-z\d]*|[A-Z][a-z\d]*|[A-Z][A-Z\d]*)$/
  * `legacyComponentLayout` reads.
  */
 export function writtenComponentNames(raw: string): string[] {
+  const topLevel = topLevelLines(raw)
+  const names = outsideAttributeBlocks(raw, directiveMentions(raw))
+    .filter(({ name }) => !(ONE_WORD_RE.test(name) && HTML_TAGS.has(name.toLowerCase())) && !legacyComponentLayout(name, {}))
+    .filter(mention => !isLiftedAnnotation(mention, topLevel.get(mention.line)))
+    .map(({ name }) => name)
+  return [...new Set(names)]
+}
+
+/** The mentions written outside the `{…}` blocks, where a directive or a tag is an attribute or a value; those of a line come in their order. */
+function outsideAttributeBlocks<Mention extends { line: number, column: number }>(raw: string, mentions: readonly Mention[]): Mention[] {
   const blocks = new Map<number, Array<{ from: number, to: number }>>()
   for (const { line, prose } of proseLines(raw))
     blocks.set(line, [...prose.matchAll(ATTRIBUTE_BLOCK_RE)].map(block => ({ from: block.index, to: block.index + block[0].length })))
-  const mentions = directiveMentions(raw)
-  for (const { line, attributes } of mentions) {
+  for (const { line, attributes } of directiveMentions(raw)) {
     if (attributes)
       blocks.get(line)?.push(attributes)
   }
-  const topLevel = topLevelLines(raw)
   for (const line of blocks.values())
     line.sort((a, b) => b.from - a.from)
   // The mentions of a line come in their order: the blocks opened before one stay read for the next.
   const reached = new Map<number, number>()
-  const inBlock = ({ line, column }: DirectiveMention) => {
+  return mentions.filter(({ line, column }) => {
     const opened = blocks.get(line) ?? []
     let to = reached.get(line) ?? 0
     while (opened.length && opened.at(-1)!.from < column)
       to = Math.max(to, opened.pop()!.to)
     reached.set(line, to)
-    return column < to
-  }
-  const names = mentions
-    .filter(mention => !inBlock(mention))
-    .filter(({ name }) => !(ONE_WORD_RE.test(name) && HTML_TAGS.has(name.toLowerCase())) && !legacyComponentLayout(name, {}))
-    .filter(mention => !isLiftedAnnotation(mention, topLevel.get(mention.line)))
-    .map(({ name }) => name)
-  return [...new Set(names)]
+    return column >= to
+  })
 }
 
 /** The lines of a deck outside the frontmatter, fenced code and MDC blocks, by their 1-based number. */
@@ -572,15 +575,16 @@ export function liftedAnnotations(raw: string): LiftedAnnotation[] {
 
 /**
  * An attribute written in the source that `readAttribute` refuses (`url`,
- * `binding`), or whose address the page refuses to load (`http`, see
- * `isRefusedEmbed`).
+ * `binding`, `attribute`), or whose address the page refuses to load (`http`,
+ * see `isRefusedEmbed`), or an element that the slide leaves out (`element`,
+ * see `isRefusedElement`).
  */
 export interface AttributeMention {
   name: string
-  reason: 'url' | 'binding' | 'http'
+  reason: 'url' | 'binding' | 'http' | 'attribute' | 'element'
   /** 1-based line in the whole document. */
   line: number
-  /** 0-based column of the attribute, and length of its text. */
+  /** 0-based column of the attribute or of the element, and length of its text. */
   column: number
   length: number
 }
@@ -650,7 +654,12 @@ function writtenValue(lines: readonly string[], value: string, form: YamlValueFo
  * the frontmatter, fenced code and inline code.
  */
 export function valueMentions(raw: string): ValueMention[] {
-  const mentions: ValueMention[] = []
+  return writtenMentions(raw).filter((mention): mention is ValueMention => mention.value !== undefined)
+}
+
+/** The values of `valueMentions`, and the attributes written alone on a component, a link or a span. */
+function writtenMentions(raw: string): Array<Omit<ValueMention, 'value'> & { value?: string }> {
+  const mentions: Array<Omit<ValueMention, 'value'> & { value?: string }> = []
   const heads = yamlHeadsByBlock(raw)
   // The rank of the `{…}` block that follows a directive, by the place of the directive.
   const ranks = new Map<string, number>()
@@ -671,7 +680,7 @@ export function valueMentions(raw: string): ValueMention[] {
       if (directive)
         ranks.set(`${line}:${directive.column}`, rank)
       for (const { name, value, column, length } of blockAttributes(block[1]!, block.index + 1)) {
-        if (value !== undefined && !fromHead.has(unbound(name)))
+        if ((value !== undefined || directive || /[\])]/.test(prose[block.index - 1] ?? '')) && !fromHead.has(unbound(name)))
           mentions.push({ tag, name, value, line, column, length, block: rank })
       }
       rank++
@@ -696,17 +705,82 @@ export function valueMentions(raw: string): ValueMention[] {
   return mentions.sort((a, b) => a.line - b.line)
 }
 
-/** The written values that the deck refuses, or whose address the page refuses to load. */
+/** The written attributes that the deck refuses, or whose address the page refuses to load. */
 export function attributeMentions(raw: string): AttributeMention[] {
   const mentions: AttributeMention[] = []
-  for (const { tag, name, value, line, column, length } of valueMentions(raw)) {
-    const reading = readAttribute(tag, name, value)
-    if ('refused' in reading)
-      mentions.push({ name, reason: reading.refused, line, column, length })
-    else if (isRefusedEmbed(tag, reading.name, reading.value))
+  for (const { tag, name, value, line, column, length } of writtenMentions(raw)) {
+    const reading = readAttribute(tag, name, value ?? true)
+    if ('refused' in reading) {
+      // An attribute written alone gives no address and no binding to refuse.
+      if (value !== undefined || reading.refused === 'attribute')
+        mentions.push({ name, reason: reading.refused, line, column, length })
+    }
+    else if (value !== undefined && isRefusedEmbed(tag, reading.name, reading.value)) {
       mentions.push({ name, reason: 'http', line, column, length })
+    }
   }
   return mentions
+}
+
+// The opening tag of an HTML element as CommonMark reads it on one line: a name,
+// then attributes, whose quoted values may hold `<` and `>`.
+const HTML_OPENING_RE = /<([a-z][a-z\d]*)((?:\s+[a-z_:@.^][\w:@.^-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>/iy
+// The longest opening tag read, so that a line of `<` alone reads fast.
+const MAX_HTML_OPENING_LENGTH = 1000
+// The alternative text and the address of an image, and the address and the title of a link, which hold no element.
+const LINK_TEXTS_RE = /!\[[^[\]]*\](?:\([^()]*\))?|\]\([^()]*\)/g
+// A line that Markdown may read as code, outside a list and a block.
+const INDENTED_RE = /^(?: {4}| {0,3}\t)/
+
+const blank = (text: string) => ' '.repeat(text.length)
+
+/** The opening HTML tags of a line, one after the other. */
+function* htmlOpenings(prose: string): Generator<{ name: string, attributes: string, from: number, to: number }> {
+  for (let from = prose.indexOf('<'); from !== -1;) {
+    HTML_OPENING_RE.lastIndex = 0
+    const match = prose[from - 1] === '\\' ? null : HTML_OPENING_RE.exec(prose.slice(from, from + MAX_HTML_OPENING_LENGTH))
+    const to = from + (match?.[0].length ?? 1)
+    if (match)
+      yield { name: match[1]!.toLowerCase(), attributes: match[2]!, from, to }
+    from = prose.indexOf('<', to)
+  }
+}
+
+/**
+ * The refused elements of a deck, written as a directive or as HTML, and the
+ * refused attributes of its HTML elements. Each line is read alone, and what
+ * the slide may show as a text is left out: an indented line, a tag over
+ * several lines, the text of an image, an emoji written `:link:`.
+ */
+export function refusedMarkupMentions(raw: string): AttributeMention[] {
+  const mentions: AttributeMention[] = []
+  // Each line with spaces in place of what holds no element: these texts, then the tags.
+  const outsideTags = new Map<number, string>()
+  for (const { line, prose } of proseLines(raw)) {
+    if (INDENTED_RE.test(prose))
+      continue
+    const written = prose.replace(LINK_TEXTS_RE, blank)
+    let outside = ''
+    for (const { name, attributes, from, to } of htmlOpenings(written)) {
+      outside += written.slice(outside.length, from) + blank(written.slice(from, to))
+      if (isRefusedElement(name)) {
+        mentions.push({ name, reason: 'element', line, column: from, length: to - from })
+        continue
+      }
+      for (const { name: attribute, value, column, length } of blockAttributes(attributes, from + 1 + name.length)) {
+        const reading = readAttribute(name, attribute, value ?? true)
+        if ('refused' in reading && reading.refused === 'attribute')
+          mentions.push({ name: attribute, reason: 'attribute', line, column, length })
+      }
+    }
+    outsideTags.set(line, outside + written.slice(outside.length))
+  }
+  for (const { name, line, column, length } of directiveMentions(raw)) {
+    const outside = outsideTags.get(line)
+    if (ONE_WORD_RE.test(name) && isRefusedElement(name) && outside?.[column] === ':' && outside[column + length] !== ':')
+      mentions.push({ name: name.toLowerCase(), reason: 'element', line, column, length })
+  }
+  return outsideAttributeBlocks(raw, mentions.sort((a, b) => a.line - b.line || a.column - b.column))
 }
 
 /**
