@@ -90,6 +90,8 @@ People can restore a space or an account for 30 days. After that, the server era
 - Set `NUXT_PURGE_HEARTBEAT_URL` to a monitor that alerts when it hears nothing for a day. It receives a `POST` after each run without a failure.
 - Lines that start with `[purge]` in the log give the number of each erased space and account.
 
+The same run deletes the images that permanently deleted decks left ten days before, in the spaces that are open. People get the room back as soon as they delete the deck, but a space stores at most twice its limit of images, deleted ones included. Without `NUXT_SPACE_PURGE`, the files stay, and a space that reaches this second limit takes no new image.
+
 ### Restore a backup without erasing what was restored
 
 A restored database has forgotten which spaces people restored, and which ones you suspended, since the backup. Remove `NUXT_SPACE_PURGE` first, and list what is suspended in the database you replace, since the server log does not say it:
@@ -115,7 +117,7 @@ The last statement keeps a new space from taking the number of a space created a
 2. Read the `[security]` lines of the log since the backup. Ask people to restore again, within the 30 days, what they had restored (`space-reopening`, `account-reopening`), and to delete again what they had deleted and not restored (`space-closing`, `account-closing`).
 3. Set `NUXT_SPACE_PURGE` again.
 
-Images of an erased space stay ten days after its decks. An older backup brings the decks back without them.
+Images of an erased space or of a permanently deleted deck stay ten days. An older backup brings the decks back without them.
 
 ## Decks and themes sent from files
 

@@ -10,5 +10,9 @@ export function createPurgeStore(): PurgeStore {
     eraseInvited: async () => false,
     pendingImages: async () => [],
     async imagesErased() {},
+    openSpaces: async () => [],
+    async releaseUnused() {},
+    takeReleased: async () => null,
+    async imagesRemoved() {},
   }
 }

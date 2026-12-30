@@ -1,7 +1,10 @@
+import type { SQL } from 'drizzle-orm'
+import type { SpaceUsage } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
-import { asc, count, eq, inArray, sum } from 'drizzle-orm'
+import { asc, count, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { MEDIA_STORED_FACTOR } from '../../../shared/spaces/index.ts'
 import { ErasedSpaceError, SpaceLimitError } from '../ports.ts'
-import { decks, spaceMedia, spaces, TRANSACTION_SPACE } from './schema.ts'
+import { deckMedia, decks, spaceMedia, spaces, TRANSACTION_SPACE } from './schema.ts'
 
 /**
  * Locks the row of the space until the transaction ends, and reads its limits:
@@ -48,21 +51,48 @@ export async function reserveDecks(tx: PostgresDb, slugs: string[]): Promise<voi
     throw new SpaceLimitError('decks', deckLimit)
 }
 
-/** The weight of the images of the space, which its limit holds. */
-export async function mediaBytes(db: PostgresDb): Promise<number> {
-  const [total] = await db.select({ bytes: sum(spaceMedia.bytes).mapWith(Number) }).from(spaceMedia)
-  return total!.bytes ?? 0
+/** Whether a deck of the space, trash included, cites the image of the row. */
+export const CITED = sql<boolean>`exists (select 1 from ${deckMedia} where ${deckMedia.spaceId} = ${spaceMedia.spaceId} and ${deckMedia.mediaName} = ${spaceMedia.mediaName})`
+
+/** Whether the limit of the space counts the image of the row. A text that cites a released image writes `deck_media` alone, so the image counts again. */
+const COUNTED = sql<boolean>`(${spaceMedia.releasedAt} is null or ${CITED})`
+
+/** How long the mark of a removal holds: the server deletes the files right after it, and an older mark comes from a run that stopped. */
+const REMOVAL_MS = 60 * 60 * 1000
+
+/** Whether no server is deleting the file of the image of the row. */
+export function removalStale() {
+  return or(isNull(spaceMedia.removingAt), lt(spaceMedia.removingAt, new Date(Date.now() - REMOVAL_MS)))
 }
 
-/** Counts an image among those of the space, once; throws {@link SpaceLimitError} when it would take them past their limit. */
+/** The weight of the images that the limit of the space counts, and of the released ones, whose files stay a few days. */
+export async function mediaUsage(db: PostgresDb): Promise<Pick<SpaceUsage, 'imageBytes' | 'releasedBytes'>> {
+  const weigh = (condition: SQL) => sql`coalesce(sum(${spaceMedia.bytes}) filter (where ${condition}), 0)`.mapWith(Number)
+  const [total] = await db.select({ imageBytes: weigh(COUNTED), releasedBytes: weigh(sql`not ${COUNTED}`) }).from(spaceMedia)
+  return total!
+}
+
+/**
+ * Counts an image among those of the space, once, released or not; throws
+ * {@link SpaceLimitError} when it would take them past their limit, or, with the
+ * released ones, past `MEDIA_STORED_FACTOR` times that limit: uploads followed by
+ * deletions would otherwise fill the storage. Refuses an image whose file the
+ * server is deleting, since the deletion could take the new one.
+ */
 export async function reserveMedia(tx: PostgresDb, mediaName: string, bytes: number): Promise<void> {
   const { mediaLimitBytes } = await lockSpace(tx)
-  const held = await tx.select({ name: spaceMedia.mediaName }).from(spaceMedia).where(eq(spaceMedia.mediaName, mediaName))
-  if (held.length > 0)
-    return
-  if (mediaLimitBytes !== null) {
-    if (await mediaBytes(tx) + bytes > mediaLimitBytes)
+  const [held] = await tx.select({ counted: COUNTED, free: sql<boolean>`${removalStale()}` }).from(spaceMedia).where(eq(spaceMedia.mediaName, mediaName))
+  if (held && !held.free)
+    throw new Error('The server is deleting this image: it takes it again in an hour')
+  if (mediaLimitBytes !== null && !held?.counted) {
+    const { imageBytes, releasedBytes } = await mediaUsage(tx)
+    if (imageBytes + bytes > mediaLimitBytes)
       throw new SpaceLimitError('media', mediaLimitBytes)
+    if (!held && imageBytes + releasedBytes + bytes > MEDIA_STORED_FACTOR * mediaLimitBytes)
+      throw new SpaceLimitError('stored-media', MEDIA_STORED_FACTOR * mediaLimitBytes)
   }
-  await tx.insert(spaceMedia).values({ mediaName, bytes, createdAt: new Date() })
+  const createdAt = new Date()
+  await tx.insert(spaceMedia)
+    .values({ mediaName, bytes, createdAt })
+    .onConflictDoUpdate({ target: [spaceMedia.spaceId, spaceMedia.mediaName], set: { createdAt, releasedAt: null, removingAt: null } })
 }

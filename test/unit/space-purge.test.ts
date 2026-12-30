@@ -8,6 +8,7 @@ import { S3Client } from '@aws-sdk/client-s3'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TABLE_OWNERS } from '../../layers/studio/server/db/ownership'
 import { ErasedSpaceError } from '../../layers/studio/server/db/ports'
+import { markdownToYDocUpdate } from '../../layers/studio/shared/collab/ydoc'
 import { closedLongBefore, erasedLongBefore } from '../../layers/studio/shared/spaces'
 import { ADAPTERS, NOW, useAdapter } from './helpers/adapters'
 import { fakeBucket } from './helpers/fake-bucket'
@@ -22,7 +23,7 @@ vi.mock('../../layers/studio/server/utils/db', () => ({
   useStores: () => fixture.inSpace(currentSpace()),
   useInstanceStores: () => fixture.instance,
 }))
-const { eraseSpaceMedia } = await import('../../layers/studio/server/utils/media-store')
+const { eraseMedia, eraseSpaceMedia } = await import('../../layers/studio/server/utils/media-store')
 const { purgeSpaces } = await import('../../layers/studio/server/utils/space-purge')
 const { inviteToSpace } = await import('../../layers/studio/server/utils/users')
 
@@ -411,11 +412,168 @@ describe('the images of an erased space', () => {
   it('stay for a space that is not erased, for the first one, and without the bucket of the spaces', async () => {
     await expect(eraseSpaceMedia(team)).rejects.toThrow('not erased')
     await expect(eraseSpaceMedia(1)).rejects.toThrow('no folder of its own')
+    await expect(eraseMedia(1, ['a.png'])).rejects.toThrow('no folder of its own')
     await spaces().close(team, EDI)
     await runAt(31)
     vi.stubEnv('NUXT_SPACES_S3_BUCKET', '')
     await expect(eraseSpaceMedia(team)).rejects.toThrow('NUXT_SPACES_S3_BUCKET')
+    await expect(eraseMedia(team, ['a.png'])).rejects.toThrow('NUXT_SPACES_S3_BUCKET')
     expect(commands).toEqual([])
+  })
+})
+
+describe('the unused images of an open space', () => {
+  const [USED, LEFT, NEVER] = ['a', 'b', 'c'].map(digit => `${digit.repeat(32)}.png`) as [string, string, string]
+  const key = (name: string, space = team) => `spaces/${space}/media/${name}`
+  const stores = (space = team) => db.inSpace(space)
+  const send = (name: string, space = team) => stores(space).mediaIndex.reserve(name, 10)
+  const publish = (slug: string, ...names: string[]) => stores().content.writer.save({ slug, raw: `# Deck\n\n${names.map(name => `![](/media/${name})`).join('\n\n')}\n`, actor: 'unknown', accessFromText: true })
+  const held = async (space = team) => (await db.rowsIn(space).select('spaceMedia')).map(row => row.mediaName).sort()
+
+  beforeEach(async () => {
+    for (const name of [USED, LEFT, NEVER]) {
+      objects[key(name)] = 'image'
+      await send(name)
+    }
+    objects[key(LEFT, personal)] = 'image'
+    await send(LEFT, personal)
+    await publish('kept', USED)
+    await publish('deleted', USED, LEFT)
+    await stores().deckMeta.purge('deleted')
+  })
+
+  it('go ten days after the deletion of the last deck, and those never cited eleven days after their upload', async () => {
+    await runAt(1.5)
+    await expect(stores().archive.usage()).resolves.toMatchObject({ imageBytes: 10, releasedBytes: 20 })
+    await runAt(9)
+    await expect(held()).resolves.toEqual([USED, LEFT, NEVER])
+    await runAt(10.5)
+    await expect(held()).resolves.toEqual([USED, NEVER])
+    await runAt(12)
+    await expect(held()).resolves.toEqual([USED])
+    await expect(held(personal)).resolves.toEqual([])
+    expect(Object.keys(objects)).toEqual([key(USED)])
+    expect(vi.mocked(console.info).mock.calls.flat()).toContain(`[purge] unused images of the space ${team} erased (1, 0 MB)`)
+  })
+
+  it.each([
+    ['a version', async () => void await db.rowsIn(team).insert('deckVersions', { deckSlug: 'kept', raw: `<!-- /media/${LEFT} -->`, publishedBy: 'edi', publishedAt: NOW })],
+    ['a snapshot', () => stores().snapshots.add('kept', { raw: `![](/media/${LEFT}?v=2)`, authors: [] })],
+    ['a draft', () => stores().drafts.create('kept', markdownToYDocUpdate(`![](/media/${LEFT})\n`))],
+  ])('stay when %s holds one that the index lacks, and take their room again', async (_, write) => {
+    await write()
+    await expect(stores().archive.usage()).resolves.toMatchObject({ releasedBytes: 10 })
+    await runAt(20)
+    await expect(held()).resolves.toContain(LEFT)
+    expect(objects).toHaveProperty([key(LEFT)])
+    await expect(stores().mediaIndex.decksFor(LEFT)).resolves.toEqual(['kept'])
+    await expect(stores().archive.usage()).resolves.toMatchObject({ imageBytes: 20 })
+  })
+
+  it('stay when a deck cites them again, and wait ten days after its own deletion', async () => {
+    vi.setSystemTime(after(9))
+    await publish('second', LEFT)
+    await runAt(12)
+    await expect(held()).resolves.toContain(LEFT)
+    await stores().deckMeta.purge('second')
+    await runAt(21)
+    await expect(held()).resolves.toContain(LEFT)
+    await runAt(23)
+    await expect(held()).resolves.not.toContain(LEFT)
+  })
+
+  it('wait ten days after the last of two deletions between two runs', async () => {
+    vi.setSystemTime(after(9))
+    await publish('second', LEFT)
+    await stores().deckMeta.purge('second')
+    await runAt(12)
+    await expect(held()).resolves.toContain(LEFT)
+    await runAt(20)
+    await expect(held()).resolves.not.toContain(LEFT)
+  })
+
+  it('go in one request, which is not sent again and does not wait forever', async () => {
+    await runAt(10.5)
+    const { calls, contexts } = vi.mocked(S3Client.prototype.send).mock as unknown as { calls: [object, { abortSignal?: AbortSignal }][], contexts: S3Client[] }
+    expect(calls).toHaveLength(1)
+    expect(calls[0]![1].abortSignal).toBeInstanceOf(AbortSignal)
+    await expect(contexts[0]!.config.maxAttempts()).resolves.toBe(1)
+  })
+
+  it('keep the mark of a removal until it ends, though a deck cites them, and each removal ends its own', async () => {
+    vi.setSystemTime(after(10.5))
+    const first = (await purge().takeReleased(team, after(1)))!
+    expect(first.images.map(image => image.name)).toEqual([LEFT])
+    await publish('second', LEFT)
+    await purge().releaseUnused(team, after(1))
+    await expect(send(LEFT)).rejects.toThrow('deleting this image')
+    vi.setSystemTime(after(11))
+    const second = (await purge().takeReleased(team, after(11)))!
+    expect(second.images.map(image => image.name)).toEqual([NEVER])
+    await purge().imagesRemoved(team, second.takenAt)
+    await expect(held()).resolves.toEqual([USED, LEFT])
+  })
+
+  it('stay for a day after a second upload', async () => {
+    vi.setSystemTime(after(1.2))
+    await send(NEVER)
+    await runAt(1.5)
+    await expect(stores().archive.usage()).resolves.toMatchObject({ imageBytes: 20, releasedBytes: 10 })
+  })
+
+  it('stay while the space is suspended or closed, and in the first space', async () => {
+    await db.rowsIn(1).insert('spaceMedia', { mediaName: LEFT, bytes: 10, createdAt: NOW, releasedAt: NOW })
+    await spaces().setSuspension(team, 'Hameçonnage')
+    await accounts().close(EVE)
+    await runAt(20)
+    await expect(held()).resolves.toEqual([USED, LEFT, NEVER])
+    await expect(held(personal)).resolves.toEqual([LEFT])
+    await expect(held(1)).resolves.toEqual([LEFT])
+    await expect(purge().takeReleased(team, after(20))).resolves.toBeNull()
+    expect(commands).toEqual([])
+  })
+
+  it('keep their row when the bucket keeps their file, and take no upload for an hour', async () => {
+    serveBucket({ keepOnDelete: true })
+    await expect(runAt(10.5)).rejects.toThrow('erasures failed')
+    await expect(held()).resolves.toContain(LEFT)
+    await expect(send(LEFT)).rejects.toThrow('deleting this image')
+    serveBucket()
+    vi.setSystemTime(after(10.5).getTime() + 59 * 60 * 1000)
+    await purgeSpaces()
+    await expect(held()).resolves.toContain(LEFT)
+    vi.setSystemTime(after(10.5).getTime() + 61 * 60 * 1000)
+    await send(LEFT)
+    await runAt(11)
+    await expect(held()).resolves.toContain(LEFT)
+  })
+
+  it('go a thousand at a time', async () => {
+    const names = Array.from({ length: 1001 }, (_, at) => `${at.toString(16).padStart(32, '0')}.png`)
+    await db.rowsIn(team).insert('spaceMedia', names.map(mediaName => ({ mediaName, bytes: 1, createdAt: NOW, releasedAt: NOW })))
+    await runAt(9)
+    await expect(held()).resolves.toHaveLength(4)
+    await runAt(9.5)
+    await expect(held()).resolves.toHaveLength(3)
+  })
+
+  it('go from the disk without a bucket', async () => {
+    const cwd = process.cwd()
+    const folder = mkdtempSync(join(tmpdir(), 'vignettes-unused-'))
+    process.chdir(folder)
+    try {
+      for (const name of ['NUXT_FROZEN_S3_BUCKET', 'NUXT_SPACES_S3_BUCKET'])
+        vi.stubEnv(name, '')
+      mkdirSync(join(folder, '.media', key('')), { recursive: true })
+      const files = [USED, LEFT].map(name => join(folder, '.media', key(name)))
+      files.forEach(file => writeFileSync(file, 'image'))
+      await runAt(10.5)
+      expect(files.map(file => existsSync(file))).toEqual([true, false])
+    }
+    finally {
+      process.chdir(cwd)
+      rmSync(folder, { recursive: true })
+    }
   })
 })
 

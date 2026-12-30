@@ -16,7 +16,7 @@ export const SPACE_CLOSING = 'space-closing'
 /** How long a closed space or account reopens as it was, in days. */
 export const CLOSING_DAYS = 30
 
-/** How long the images of an erased space stay, in days: a restored backup may bring back its rows from that far. */
+/** How long the images of an erased space or of a deleted deck stay, in days: a restored backup may bring back the rows that cite them from that far. */
 export const MEDIA_KEPT_DAYS = 10
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -26,7 +26,7 @@ export function closedLongBefore(now: Date): Date {
   return new Date(now.getTime() - CLOSING_DAYS * DAY_MS)
 }
 
-/** The instance may erase the images of a space whose rows it erased before this date. */
+/** The instance may erase the images of a space whose rows it erased before this date, and those of an open space released before it. */
 export function erasedLongBefore(now: Date): Date {
   return new Date(now.getTime() - MEDIA_KEPT_DAYS * DAY_MS)
 }
@@ -41,6 +41,9 @@ export const TEAM_LIMITS = { deckLimit: 300, mediaLimitBytes: 1024 ** 3 }
 
 /** What a personal space holds at most, until the operator changes it: 100 decks, and 200 MB of images. */
 export const PERSONAL_LIMITS = { deckLimit: 100, mediaLimitBytes: 200 * 1024 ** 2 }
+
+/** How many times its limit of images a space stores at most, the images of deleted decks included. */
+export const MEDIA_STORED_FACTOR = 2
 
 /**
  * The kinds of a space: `personal`, where the account that created it is the

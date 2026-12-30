@@ -342,6 +342,10 @@ describe('imageUploadFailure', () => {
     expect(imageUploadFailure(past(1024 ** 3), file, t, 'en').description).toBe('editor.imageUpload.spaceFull {"limit":"1 GB"}')
   })
 
+  it('says that the images of deleted decks still take room', () => {
+    expect(imageUploadFailure(refused('space-storage-full'), file, t, 'fr').description).toBe('editor.imageUpload.spaceStorageFull {}')
+  })
+
   it('gives the status of an answer that holds no message, such as the page of a proxy over HTTP/2', () => {
     expect(imageUploadFailure({ statusCode: 413, statusMessage: '', data: '<h1>413</h1>' }, file, t, 'en').description).toBe('editor.imageUpload.unreadable {"status":413}')
   })

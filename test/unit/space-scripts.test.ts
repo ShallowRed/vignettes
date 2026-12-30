@@ -278,10 +278,17 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
     await ownFirstSpace()
     expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 0 })
     expect(run('space-suspension', ['equipe', 'on', 'Hameçonnage'])).toMatchObject({ status: 0 })
+    await onDatabase(async ({ instance, inSpace }) => {
+      const { mediaIndex, content, deckMeta } = inSpace((await instance.spaces.bySlug('equipe'))!.id)
+      const image = `${'a'.repeat(32)}.png`
+      await mediaIndex.reserve(image, 2 * 1024 ** 2)
+      await content.writer.save({ slug: 'bilan', raw: `![](/media/${image})`, actor: 'unknown', accessFromText: false })
+      await deckMeta.purge('bilan')
+    })
     const { status, stdout } = run('space-report', [])
     expect({ status, lines: stdout.replaceAll(/[\u00A0\u202F]/g, ' ').trim().split('\n') }).toEqual({ status: 0, lines: [
       expect.stringMatching(/^espace 1 default « .+ » ; équipe ; ouvert ; .* ; propriétaires : ann \(compte 1\) ; présentations : 0 ; textes : 0 Mo ; images : 0 Mo \(sans les plus anciennes\)$/),
-      expect.stringMatching(/^espace 2 equipe « Équipe » ; équipe ; suspendu, motif « Hameçonnage » ; présentations privées ; propriétaires : zoe \(compte \d+, invité\) ; présentations : 0 ; textes : 0 Mo ; images : 0 Mo$/),
+      expect.stringMatching(/^espace 2 equipe « Équipe » ; équipe ; suspendu, motif « Hameçonnage » ; présentations privées ; propriétaires : zoe \(compte \d+, invité\) ; présentations : 0 ; textes : 0 Mo ; images : 0 Mo, plus 2 Mo d'images inutilisées$/),
     ] })
     expect(run('space-report', ['equipe']).stdout).toMatch(/^espace 2 .*\ncompte \d+ zoe ; owner, invité ; ouvert\n$/)
   })

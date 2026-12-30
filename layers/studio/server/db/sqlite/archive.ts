@@ -66,6 +66,8 @@ export function createContentArchive(db: Db): ContentArchive {
         decks: db.select({ decks: count() }).from(decks).get()!.decks,
         textBytes: weigh(deckVersions, deckVersions.raw) + weigh(deckDraftSnapshots, deckDraftSnapshots.raw) + weigh(deckDrafts, deckDrafts.ydoc),
         imageBytes: db.select({ bytes: sql`coalesce(sum(${spaceMedia.bytes}), 0)`.mapWith(Number) }).from(spaceMedia).get()!.bytes,
+        // The first space, the only one of a SQLite database, releases no image.
+        releasedBytes: 0,
       }
     },
 

@@ -1,15 +1,18 @@
-import { closedLongBefore, erasedLongBefore } from '#shared/spaces'
+import { closedLongBefore, erasedLongBefore, weightLabel } from '#shared/spaces'
 import { serverConfig } from './config'
 import { useInstanceStores } from './db'
-import { eraseSpaceMedia } from './media-store'
+import { eraseMedia, eraseSpaceMedia } from './media-store'
 
 const HEARTBEAT_TIMEOUT_MS = 10_000
+/** An image just sent waits for the text that cites it. */
+const UPLOAD_KEPT_MS = 24 * 60 * 60 * 1000
 
 /**
  * One run of the end of the closed spaces and accounts (`PurgeStore`), which the
  * task `spaces:purge` starts; nothing without `NUXT_SPACE_PURGE`. The rows go
  * first, so that nothing opens an image any longer, and the images
- * `MEDIA_KEPT_DAYS` later. A run stopped between two steps leaves a state that
+ * `MEDIA_KEPT_DAYS` later. The images that the deleted decks of an open space
+ * leave go after as many days. A run stopped between two steps leaves a state that
  * the next one takes over, and a failure on one space stops no other. Throws
  * when something failed, and before it erases anything when there is more than
  * the limit: such a number may come from a defect.
@@ -57,6 +60,16 @@ export async function purgeSpaces(): Promise<void> {
     await eraseSpaceMedia(id)
     await purge.imagesErased(id)
     return 'erased'
+  })
+  await each('unused images of the space', await purge.openSpaces(), async (id) => {
+    await purge.releaseUnused(id, new Date(now.getTime() - UPLOAD_KEPT_MS))
+    const taken = await purge.takeReleased(id, erasedLongBefore(now))
+    if (!taken)
+      return null
+    const { takenAt, images } = taken
+    await eraseMedia(id, images.map(image => image.name))
+    await purge.imagesRemoved(id, takenAt)
+    return `erased (${images.length}, ${weightLabel(images.reduce((sum, image) => sum + image.bytes, 0), 'en')})`
   })
   if (failures > 0)
     throw new Error(`[purge] ${failures} erasures failed: the next run takes them again`)

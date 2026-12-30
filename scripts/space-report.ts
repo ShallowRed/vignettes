@@ -25,7 +25,7 @@ function stateOf({ suspension, closing }: Pick<Space, 'suspension' | 'closing'>)
 async function describeSpace(database: Database, space: Space): Promise<string> {
   const { archive, members } = database.inSpace(space.id)
   const owners = (await members.list()).filter(member => member.role === 'owner')
-  const { decks, textBytes, imageBytes } = await archive.usage()
+  const { decks, textBytes, imageBytes, releasedBytes } = await archive.usage()
   return [
     `espace ${space.id} ${space.slug} « ${space.name} »`,
     space.kind === 'personal' ? 'personnel' : 'équipe',
@@ -34,7 +34,7 @@ async function describeSpace(database: Database, space: Space): Promise<string> 
     owners.length > 0 ? `propriétaires : ${owners.map(owner => `${owner.login} (compte ${owner.id}${owner.invited ? ', invité' : ''})`).join(', ')}` : 'sans propriétaire',
     `présentations : ${decks}`,
     `textes : ${weightLabel(textBytes, 'fr')}${textBytes > HEAVY_TEXTS ? ' (LOURD)' : ''}`,
-    `images : ${weightLabel(imageBytes, 'fr')}${space.id === FIRST_SPACE ? ' (sans les plus anciennes)' : ''}`,
+    `images : ${weightLabel(imageBytes, 'fr')}${space.id === FIRST_SPACE ? ' (sans les plus anciennes)' : ''}${releasedBytes > 0 ? `, plus ${weightLabel(releasedBytes, 'fr')} d'images inutilisées` : ''}`,
   ].join(' ; ')
 }
 

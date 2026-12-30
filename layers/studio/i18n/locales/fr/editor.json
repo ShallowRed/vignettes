@@ -76,6 +76,7 @@
       "notInserted": "L'image «\u00a0{name}\u00a0» n'a pas été insérée\u00a0: cet onglet n'a pas accès au brouillon partagé.",
       "storage": "Le stockage des images est indisponible.",
       "spaceFull": "Avec cette image, l'espace dépasserait sa limite de {limit} d'images.",
+      "spaceStorageFull": "L'espace contient encore les images des présentations supprimées récemment. Il y aura de nouveau de la place d'ici une dizaine de jours.",
       "unreadable": "Le studio a répondu par une erreur ({status})."
     }
   }

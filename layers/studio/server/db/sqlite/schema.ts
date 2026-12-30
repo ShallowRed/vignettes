@@ -259,7 +259,12 @@ export const spaceMedia = sqliteTable('space_media', {
   spaceId: spaceId(),
   mediaName: text('media_name').notNull(),
   bytes: integer('bytes').notNull(),
+  /** The last upload of the image on PostgreSQL, the first one on SQLite. */
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  /** When the last deck that cited the image was deleted: its file stays `MEDIA_KEPT_DAYS` longer. */
+  releasedAt: integer('released_at', { mode: 'timestamp' }),
+  /** When the server started to delete the file of the image; empty outside of a removal. */
+  removingAt: integer('removing_at', { mode: 'timestamp' }),
 }, table => [
   primaryKey({ columns: [table.spaceId, table.mediaName] }),
 ])

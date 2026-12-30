@@ -26,8 +26,10 @@ export async function withinSpaceLimits<T>(addition: Promise<T>): Promise<T> {
         })
       : createError({
           statusCode: 413,
-          statusMessage: `The image would take the space past its limit of ${weightLabel(limit, 'en')} of images`,
-          data: { reason: 'space-full' satisfies MediaRefusal, limit },
+          statusMessage: kind === 'media'
+            ? `The image would take the space past its limit of ${weightLabel(limit, 'en')} of images`
+            : 'The space still stores the images of recently deleted decks: there will be room in about ten days',
+          data: { reason: (kind === 'media' ? 'space-full' : 'space-storage-full') satisfies MediaRefusal, limit },
         })
   }
 }

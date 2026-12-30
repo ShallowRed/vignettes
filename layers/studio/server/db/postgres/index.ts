@@ -322,9 +322,10 @@ export function nodePostgresSpaceTransaction(pool: pg.Pool, db: PostgresDb): Spa
 }
 
 /**
- * Transactions that drizzle opens, the space set by a second query: on PGlite,
- * which runs in the process, `PGlite.transaction` sends `begin` itself, and
- * the client holds its other queries until the transaction ends.
+ * Transactions that drizzle opens, the space set by a second query: for the
+ * stores of the instance that enter a space, and on PGlite, which runs in the
+ * process: `PGlite.transaction` sends `begin` itself, and the client holds its
+ * other queries until the transaction ends.
  */
 export function drizzleSpaceTransaction(db: PostgresDb): SpaceTransaction {
   return async (spaceId, work) => {
