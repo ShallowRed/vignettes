@@ -19,6 +19,15 @@
       "pageTitle": "Modifier «\u00a0{title}\u00a0»",
       "versions": "Versions"
     },
+    "frame": {
+      "title": "Éditeur de la présentation",
+      "silent": "L'éditeur ne répond pas",
+      "version": "L'éditeur a été mis à jour",
+      "kept": "Vos dernières modifications n'ont peut-être pas été enregistrées",
+      "copyKept": "Copier ces modifications",
+      "copyFailed": "La copie a échoué",
+      "reload": "Recharger l'éditeur"
+    },
     "collab": {
       "offline": "Hors ligne",
       "connecting": "Connexion…",

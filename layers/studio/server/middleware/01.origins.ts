@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import type { RequestSpace } from '../utils/space'
-import { isDeckPage, pageOwner, pathnameOf, routeOwner, routeSide } from '#shared/origins'
+import { isDeckPage, isEditorFrame, pageOwner, pathnameOf, routeOwner, routeSide } from '#shared/origins'
 import { deckOriginOf, spacePath } from '#shared/origins/space-address'
 import { decidePageAccess } from '../utils/access'
 import { getActor, sessionForTicket } from '../utils/actor'
@@ -35,10 +35,13 @@ function sentPath(event: H3Event): string {
  */
 export default defineEventHandler(async (event) => {
   const side = requestSide(event)
-  // The page reads it through `useOriginSide`.
+  // The page reads it through `useOriginSide`, and the frame of the editor the origin through `useStudioOrigin`.
   event.context.originSide = side
   if (side === 'single')
     return
+  event.context.studioOrigin = serverConfig().origins.studio
+  if (side === 'studio' && isEditorFrame(event.path))
+    throw createError({ statusCode: 404, statusMessage: 'Not found' })
   if (serverConfig().spaceAddresses)
     return await redirectInSpaces(event)
   const { studio, decks } = serverConfig().origins

@@ -10,8 +10,14 @@ import { requestErrorMessage } from '../utils/request-error'
 
 interface DeckPublicationOptions {
   slug: string
-  /** The text in the editor. */
+  /** The text of the editor, a moment late: the editor writes in its frame. */
   raw: Ref<string>
+  /** The editor holds changes that `raw` does not have yet. */
+  ahead: Readonly<Ref<boolean>>
+  /** Brings into `raw` the text of the editor as it is now. */
+  take: () => Promise<void>
+  /** Puts a text in the place of the one of the editor. */
+  replace: (text: string) => void
   /** The draft as the page loaded it. */
   source: DeckDraftSource | null | undefined
   writable: Ref<boolean>
@@ -53,10 +59,10 @@ export function useDeckPublication(options: DeckPublicationOptions) {
   }
 
   // In solo mode the draft is only "unsaved" when it differs from what the server has.
-  const dirty = computed(() => !collab.value && raw.value !== lastSaved.value)
+  const dirty = computed(() => !collab.value && (options.ahead.value || raw.value !== lastSaved.value))
   const draft = computed(() => collab.value && !docSynced.value ? null : raw.value)
   const neverPublished = computed(() => publishedRaw.value === null)
-  const unpublished = computed(() => draftUnpublished(draft.value, publishedRaw.value))
+  const unpublished = computed(() => draft.value !== null && options.ahead.value ? true : draftUnpublished(draft.value, publishedRaw.value))
 
   // The versions are numbered in the order of their publication; the history
   // lists the newest first.
@@ -75,7 +81,7 @@ export function useDeckPublication(options: DeckPublicationOptions) {
     const date = publishedAtLabel.value
     const version = versionNumber.value
     // Until the shared document syncs, `raw` is the draft the page loaded.
-    if (raw.value !== publishedRaw.value) {
+    if (options.ahead.value || raw.value !== publishedRaw.value) {
       if (date && version)
         return t('editor.publication.hintUnpublishedVersion', { date, version })
       return date ? t('editor.publication.hintUnpublishedSince', { date }) : t('editor.publication.hintUnpublished')
@@ -97,13 +103,14 @@ export function useDeckPublication(options: DeckPublicationOptions) {
     if (collab.value)
       return
     const fresh = await deckApi.loadDraft($fetch, slug)
-    raw.value = fresh.content
+    options.replace(fresh.content)
     lastSaved.value = fresh.content
     draftStamp.value = stamp
     loadedVersion = fresh.publishedVersion
   }
 
   async function writeDraft() {
+    await options.take()
     const saved = raw.value
     const res = await deckApi.saveDraft($fetch, slug, { raw: saved, stamp: draftStamp.value, publishedVersion: loadedVersion })
     draftStamp.value = res.stamp ?? null
@@ -145,15 +152,13 @@ export function useDeckPublication(options: DeckPublicationOptions) {
       return
     publishState.value = 'publishing'
     // Solo mode: make sure the draft carries the current text before deriving.
-    if (!collab.value) {
-      try {
-        await writeDraft()
-      }
-      catch (e) {
-        publishState.value = 'error'
-        saveFailed(e)
-        return
-      }
+    try {
+      await (collab.value ? options.take() : writeDraft())
+    }
+    catch (e) {
+      publishState.value = 'error'
+      saveFailed(e)
+      return
     }
     // What is typed while the server reads the deck is not published.
     const sent = collab.value ? raw.value : lastSaved.value
@@ -162,6 +167,9 @@ export function useDeckPublication(options: DeckPublicationOptions) {
       track('deck-published', {})
       publishedRaw.value = sent
       publishedAt.value = Date.now()
+      // The server publishes the shared draft that it holds, which others write too.
+      if (collab.value)
+        await refreshPublished().catch(() => {})
       publishState.value = 'idle'
       historyQ.refetch()
       await options.onPublished()

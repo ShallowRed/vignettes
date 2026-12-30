@@ -198,6 +198,17 @@ describe('another address of the instance', () => {
   })
 })
 
+describe('the page of the editor', () => {
+  it('answers on the deck origin alone, which learns the origin of the studio', async () => {
+    const framed = anon({ context: {}, method: 'GET', path: '/editor-frame', headers: DECKS })
+    await origins(framed)
+    expect(framed.redirectedTo).toBeUndefined()
+    expect(framed.context.studioOrigin).toBe('http://app.example')
+    for (const path of ['/editor-frame', '/editor-frame/?a'])
+      await expect(origins(asUser(2, 'ana', { context: {}, method: 'GET', path, headers: { ...STUDIO, ...CLICK } })), path).rejects.toMatchObject({ statusCode: 404 })
+  })
+})
+
 describe('a deck page of the studio', () => {
   it('goes to the deck origin, with a ticket for a person who may read the deck', async () => {
     const anonymous = anon({ context: {}, method: 'GET', path: '/slides/secret?draft', headers: STUDIO })

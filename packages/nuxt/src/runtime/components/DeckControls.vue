@@ -428,8 +428,8 @@ async function copyLink() {
 /* The speaker view opens a second window, which a phone does not have, and the
    PowerPoint file is edited on a computer. */
 @media (max-width: 767px) {
-  .deck-controls__speaker,
-  .deck-controls__pptx {
+  .deck-controls__items > .deck-controls__speaker,
+  .deck-controls__items > .deck-controls__pptx {
     display: none;
   }
 }

@@ -17,6 +17,7 @@ export const PAGE_VIEW_PAGES: Record<string, PageViewKind> = {
   '/account': 'count',
   '/confidentialite': 'count',
   '/edit/:slug': 'count',
+  '/editor-frame': 'skip',
   '/login': 'count',
   '/p/:alias': 'deck',
   '/projects/:slug/:sub?': 'count',

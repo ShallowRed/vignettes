@@ -10,7 +10,7 @@ import { mediaName } from '@vignettes/core/media'
 import { hold } from './fixtures/hold.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
 import { PIXEL } from './fixtures/pixel.ts'
-import { signInAsEditor, STUDIO } from './fixtures/servers.ts'
+import { editorFrame, signInAsEditor, STUDIO } from './fixtures/servers.ts'
 import { interceptPageViews } from './fixtures/umami.ts'
 
 /** The archive of a deck of one image, under a slug of its own: a test imports several, and a retry holds those of the earlier attempt. */
@@ -37,7 +37,7 @@ test('an archive opened in the creation window creates its deck, whose image sho
   const modal = await openArchive(page, file)
   await modal.getByRole('button', { name: 'Create and edit' }).click()
   await page.waitForURL(`${STUDIO}/edit/${file.slug}`)
-  const image = page.locator(`.reveal img[src="/media/${file.name}"]`).first()
+  const image = editorFrame(page).locator('.reveal .slides section.present img[src^="blob:"]').first()
   await expect(image).toBeVisible()
   await expect(image).toHaveJSProperty('naturalWidth', 1)
 })
@@ -80,7 +80,7 @@ for (const [failure, answer, reason] of [
     await page.unroute('**/api/media?*')
     await modal.getByRole('button', { name: 'Send the image again' }).click()
     await page.waitForURL(`${STUDIO}/edit/${file.slug}`)
-    await expect(page.locator(`.reveal img[src="/media/${file.name}"]`).first()).toBeVisible()
+    await expect(editorFrame(page).locator('.reveal .slides section.present img[src^="blob:"]').first()).toHaveJSProperty('naturalWidth', 1)
   })
 }
 
@@ -91,7 +91,7 @@ test('an image that the text of an archive cites by two paths is sent once', asy
   page.on('request', request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/media' && media.push(request.url()))
   await modal.getByRole('button', { name: 'Create and edit' }).click()
   await page.waitForURL(`${STUDIO}/edit/${file.slug}`)
-  await expect(page.locator(`.reveal img[src="/media/${file.name}"]`)).toHaveCount(2)
+  await expect(editorFrame(page).locator('.reveal img[src^="blob:"]')).toHaveCount(2)
   expect(media).toHaveLength(1)
 })
 
@@ -239,7 +239,7 @@ test('the published version and an earlier version of the history download as ar
   await page.waitForURL(`${STUDIO}/edit/${file.slug}`)
   await publish(page, file.slug)
   // A change typed in the editor, saved to the draft, then published: version 2.
-  await page.locator('.cm-line', { hasText: '# One image' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '# One image' }).click()
   await page.keyboard.press('End')
   await page.keyboard.type(' again')
   await expect.poll(async () => (await deckSource(page, file.slug)).content).toContain('# One image again')

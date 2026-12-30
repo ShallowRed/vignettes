@@ -140,6 +140,7 @@ const SIDES: Record<string, RouteSide> = {
   'POST /__nuxt_island/**': 'studio',
   'GET /': 'studio',
   'GET /edit/[slug]': 'studio',
+  'GET /editor-frame': 'deck',
   'GET /confidentialite': 'studio',
   'GET /login': 'studio',
   'GET /p/[alias]': 'deck',
@@ -286,6 +287,7 @@ const OWNERS: Record<string, string> = {
   'POST /__nuxt_island/**': 'space',
   'GET /confidentialite': 'instance page',
   'GET /edit/[slug]': 'space page',
+  'GET /editor-frame': 'space page',
   'GET /': 'space page',
   'GET /login': 'instance page',
   'GET /p/[alias]': 'space page',
@@ -343,7 +345,7 @@ describe('routeSide', () => {
 
   it('names the pages of a deck', () => {
     expect(['/slides/talk', '/p/talk-2026', '/unlock/talk', '/frozen/talk/index.html'].every(isDeckPage)).toBe(true)
-    expect(['/slides/', '/edit/talk', '/', '/login', '/deck-pass'].some(isDeckPage)).toBe(false)
+    expect(['/slides/', '/edit/talk', '/', '/login', '/deck-pass', '/editor-frame'].some(isDeckPage)).toBe(false)
     expect(deckPage('/frozen/talk-2026/slides/talk--standalone/?x#/2')).toEqual({ page: 'frozen', rest: 'talk-2026/slides/talk--standalone/' })
   })
 })

@@ -11,6 +11,8 @@ defineProps<{
   fragmentSteps: boolean
   /** The preview follows the caret. */
   follow: boolean
+  /** The editor is not there to take the two toggles. */
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -34,6 +36,7 @@ const { t } = useI18n()
       :label="t('editor.preview.fragmentSteps')"
       :tip="fragmentSteps ? t('editor.preview.fragmentStepsActive') : undefined"
       :pressed="fragmentSteps"
+      :disabled="disabled"
       @click="emit('toggleSteps')"
     >
       <UIcon name="i-lucide-step-forward" />
@@ -42,6 +45,7 @@ const { t } = useI18n()
       :label="t('editor.preview.followCursor')"
       :tip="follow ? t('editor.preview.followCursorActive') : undefined"
       :pressed="follow"
+      :disabled="disabled"
       @click="emit('toggleFollow')"
     >
       <UIcon name="i-lucide-crosshair" />

@@ -12,6 +12,7 @@
     "./editor-reference": "./src/config/editor-reference.ts",
     "./editor-commands": "./src/utils/editor-commands.ts",
     "./file-drop": "./src/composables/useFileDrop.ts",
+    "./source-width": "./src/composables/useSourceWidth.ts",
     "./image-input": "./src/composables/useImageInput.ts",
     "./image-refusal": "./src/utils/image-refusal.ts",
     "./archive-refusal": "./src/utils/archive-refusal.ts",

@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test'
 import { DECK_HIGHLIGHT } from '@vignettes/nuxt/build/highlight'
 import { FOCUSING_PAGE, FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
 import { gotoHydrated } from './fixtures/hydration.ts'
-import { openEditor, SERVERS, signInAs, signInAsOwner, STUDIO } from './fixtures/servers.ts'
+import { editorFrame, openEditor, SERVERS, signInAs, signInAsOwner, STUDIO } from './fixtures/servers.ts'
 import { slideDisplays, slideStyles } from './fixtures/slide-styles.ts'
 import { wideHasSelectors } from './fixtures/wide-has-selectors.ts'
 
@@ -639,7 +639,7 @@ test('a deck whose theme the instance does not know draws the bundled icons and 
 test('a code block of each language takes the classes of its roles alike on the deck page and in the preview of the editor', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'The highlighting does not depend on the browser.')
   // The fixture deck `coloration` holds a block of each language that a host loads for a deck.
-  const markup = (root: Page) => Promise.all(DECK_HIGHLIGHT.langs.map(lang => root.locator(`.reveal .slides pre.language-${lang}`).first().evaluate(pre => ({ themes: pre.className, roles: [...pre.querySelectorAll('[class^="code-"]')].map(token => token.className) }))))
+  const markup = (root: Pick<Page, 'locator'>) => Promise.all(DECK_HIGHLIGHT.langs.map(lang => root.locator(`.reveal .slides pre.language-${lang}`).first().evaluate(pre => ({ themes: pre.className, roles: [...pre.querySelectorAll('[class^="code-"]')].map(token => token.className) }))))
   await page.goto(`${STUDIO}/slides/coloration`)
   await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
   const onDeckPage = await markup(page)
@@ -647,9 +647,9 @@ test('a code block of each language takes the classes of its roles alike on the 
     expect(onDeckPage[index]!.roles, lang).not.toEqual([])
 
   await openEditor(page, '/edit/coloration?solo')
-  await page.locator('.cm-line', { hasText: '## Un bloc de chaque langage' }).click()
-  await expect(page.locator('.reveal .slides section.present').getByRole('heading', { name: 'Un bloc de chaque langage' })).toBeVisible()
-  expect(await markup(page)).toEqual(onDeckPage)
+  await editorFrame(page).locator('.cm-line', { hasText: '## Un bloc de chaque langage' }).click()
+  await expect(editorFrame(page).locator('.reveal .slides section.present').getByRole('heading', { name: 'Un bloc de chaque langage' })).toBeVisible()
+  expect(await markup(editorFrame(page))).toEqual(onDeckPage)
 })
 
 test('each image of a deck keeps the address the deck writes', async ({ page, browserName }) => {
@@ -698,8 +698,8 @@ for (const deck of ['composants', 'mise-en-page', 'diapositives-sans-titre']) {
   test(`the slides of ${deck} off the screen keep the display of their theme in the preview of the editor`, async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
     await openEditor(page, `/edit/${deck}?solo`)
-    await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
-    expect(await slideDisplays(page.locator('.reveal'))).toMatchSnapshot(`deck-displays-${deck}.json`)
+    await expect(editorFrame(page).locator('.reveal')).toHaveClass(/\bready\b/)
+    expect(await slideDisplays(editorFrame(page).locator('.reveal'))).toMatchSnapshot(`deck-displays-${deck}.json`)
   })
 }
 
@@ -730,9 +730,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('in the preview of the editor', async ({ page, browserName }) => {
       test.skip(browserName !== 'chromium', 'The rules of the host page do not depend on the browser.')
       await openEditor(page, '/edit/styles-du-deck?solo')
-      await page.locator('.cm-line', { hasText: 'Un paragraphe avec' }).click()
-      await expect(page.locator('.reveal .slides section.present table')).toBeVisible()
-      expect(await slideStyles(page.locator('.reveal'))).toMatchSnapshot('deck-styles.json')
+      await editorFrame(page).locator('.cm-line', { hasText: 'Un paragraphe avec' }).click()
+      await expect(editorFrame(page).locator('.reveal .slides section.present table')).toBeVisible()
+      expect(await slideStyles(editorFrame(page).locator('.reveal'))).toMatchSnapshot('deck-styles.json')
     })
   })
 }

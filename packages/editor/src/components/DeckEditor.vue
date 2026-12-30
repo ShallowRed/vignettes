@@ -13,6 +13,7 @@ import type { SymbolKind } from '@vignettes/core/deck'
 import type { PresentationData } from '@vignettes/nuxt/types'
 import type { Ref } from 'vue'
 import type { PreviewInstance } from '../composables/useEditorPreview'
+import type { PreviewBar } from '../composables/useHostBar'
 import type { ImageGesture, ImagePlace } from '../composables/useImageInput'
 import type { LayoutProbeInstance } from '../composables/useLayoutProbe'
 import type { Translate } from '../config/editor-reference'
@@ -28,10 +29,12 @@ import { useCompletionKeys } from '../composables/useCompletionKeys'
 import { useEditorHistory } from '../composables/useEditorHistory'
 import { useEditorPreview } from '../composables/useEditorPreview'
 import { useFileDrop } from '../composables/useFileDrop'
+import { useHostBar } from '../composables/useHostBar'
 import { imageFilesFrom } from '../composables/useImageInput'
 import { LAYOUT_PROBE, useLayoutProbe } from '../composables/useLayoutProbe'
 import { usePreviewSource } from '../composables/usePreviewSource'
 import { useSlideTarget } from '../composables/useSlideTarget'
+import { SOURCE_WIDTH, useSourceWidth } from '../composables/useSourceWidth'
 import { componentEventName } from '../events'
 import { insertSnippet, wrapSelection } from '../utils/editor-commands'
 import { deckCompletions } from '../utils/editor-completions'
@@ -79,8 +82,16 @@ const props = withDefaults(defineProps<{
   initialSlide?: string
   /** The draft saves itself: the help gives the shortcuts of a shared draft. */
   autosave?: boolean
-  /** Where the width of the source pane is kept. */
-  layoutStorage: 'cookie' | 'local'
+  /** Where the width of the source pane is kept; without it, the host keeps the width, by `sourceWidth` and `onSourceWidth`. */
+  layoutStorage?: 'local'
+  /** The share of the width that the source pane takes first, in percent. */
+  sourceWidth?: number
+  /** The person changed the share of the source pane. */
+  onSourceWidth?: (share: number) => void
+  /** The size of the bar of the preview, for a host that draws it above the editor: the editor leaves its place empty. */
+  hostBar?: { width: number, height: number }
+  /** What that host draws in the bar. */
+  onBar?: (bar: PreviewBar) => void
   /** Takes the images a person picks in the toolbar or drops on the slide, which the editor offers only to a host that takes them. */
   onUploadImages?: (files: File[], gesture: ImageGesture, place?: ImagePlace) => void
   track: EditorTrack
@@ -238,6 +249,11 @@ function toggleFollow() {
   followCursor.value = !followCursor.value
 }
 
+const stage = useTemplateRef<HTMLElement>('stage')
+const barPlace = useTemplateRef<HTMLElement>('barPlace')
+useHostBar({ stage, place: barPlace, slide: cursorSlide, follow: followCursor, steps: () => slideSteps.value > 0, changed: bar => props.onBar?.(bar) })
+const { firstWidth, onEdgePress } = useSourceWidth(props.sourceWidth, share => props.onSourceWidth?.(share))
+
 const editorKeys: KeyBinding[] = [
   {
     key: 'Mod-b',
@@ -353,27 +369,30 @@ for (const [panel, opened] of Object.entries(PANELS) as [EditorPanel, Ref<boolea
   })
 }
 
-defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide })
+defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide, toggleFollow })
 </script>
 
 <template>
   <!-- The source pane takes a share of the width set by dragging its edge, kept
-       in the storage the host names: in a cookie, the page renders at that
-       share. Below the `md` width the slide sits above the source, across the
-       whole width. -->
+       in the browser or by the host. Below the `md` width the slide sits above
+       the source, across the whole width. -->
   <UDashboardGroup
     storage-key="editor"
     :storage="layoutStorage"
+    :persistent="Boolean(layoutStorage)"
     class="relative flex-1 min-h-0 max-md:flex-col"
+    @mousedown.capture="onEdgePress"
+    @touchstart.capture="onEdgePress"
+    @dblclick.capture="onEdgePress"
   >
     <!-- The source pane carries its own bar: formatting and insertion act on
          the text below it, and the preview follows its caret. -->
     <UDashboardPanel
       id="source"
       resizable
-      :default-size="50"
-      :min-size="35"
-      :max-size="75"
+      :default-size="firstWidth"
+      :min-size="SOURCE_WIDTH.min"
+      :max-size="SOURCE_WIDTH.max"
       role="region"
       :aria-label="t('editor.page.sourcePane')"
       :ui="{ root: 'min-h-0 max-md:flex-1 md:w-(--width) border-t md:border-t-0 md:border-e border-default bg-default overflow-hidden', handle: 'hidden md:block after:absolute after:inset-y-0 after:-left-px after:w-0.5 after:transition-colors hover:after:bg-primary active:after:bg-primary' }"
@@ -464,6 +483,7 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
     <!-- The preview pane shows the slide at scale, with the commands of the
          deck page in the same bar and the same corner. -->
     <section
+      ref="stage"
       class="editor-stage relative flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden"
       :style="{ '--ratio': previewRatio }"
       :aria-label="t('editor.preview.pane')"
@@ -525,7 +545,14 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
 
         <!-- The same bar as the deck page's commands: the settings of the
              preview, then the commands of the host. -->
+        <div
+          v-if="hostBar"
+          ref="barPlace"
+          class="editor-stage__controls shrink-0"
+          :style="{ width: `${hostBar.width}px`, height: `${hostBar.height}px` }"
+        />
         <PreviewControls
+          v-else
           class="editor-stage__controls"
           :steps="slideSteps > 0"
           :fragment-steps="fragmentSteps"

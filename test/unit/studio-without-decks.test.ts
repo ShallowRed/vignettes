@@ -18,17 +18,18 @@ const WITHOUT_DECK = ['BarButton', 'ChoiceRow', 'CodeText', 'DeckEditorPending',
 // A page of the studio runs with the session of the person, who may read a deck
 // that someone else wrote: the decks are drawn on the deck origin.
 describe('the pages of the studio', () => {
-  it('leave the drawing of a deck to the page of the deck and to the edit page', () => {
+  it('leave the drawing of a deck to the page of the deck and to the frame of the editor', () => {
     const editor = names('packages/editor/src/components')
     expect(editor).toEqual(expect.arrayContaining(['DeckEditor', 'LayoutProbe', 'OutlineThumbnail', ...WITHOUT_DECK]))
     expect(filesWith('RevealPresentation', 'RevealSlides', 'SlideContent', ...editor.filter(name => !WITHOUT_DECK.includes(name)))).toEqual([
+      'components/FramedEditor.vue',
       'components/StudioDeck.vue',
-      'pages/edit/[slug].vue',
     ])
   })
 
-  it('leave the page of a deck to the addresses of the deck origin', () => {
+  it('leave these two to the addresses of the deck origin', () => {
     expect(filesWith('StudioDeck')).toEqual(['pages/p/[alias].vue', 'pages/slides/[slug].vue'])
+    expect(filesWith('FramedEditor')).toEqual(['pages/editor-frame.vue'])
   })
 
   it('write no HTML of a deck', () => {

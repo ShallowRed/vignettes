@@ -1,28 +1,41 @@
 import type { Extension } from '@codemirror/state'
-import type { MaybeRefOrGetter, Ref } from 'vue'
+import type { Ref } from 'vue'
 import type { Peer } from '../utils/editor-peers'
 import { REFUSAL_REASONS, STOPPING_CLOSES } from '#shared/collab/close-reasons'
 import { roomName } from '#shared/collab/room'
 import { keymap } from '@codemirror/view'
 import { collabUndoKeys, collabWriteGate } from '../utils/collab-write-gate'
 import { awarenessPeers, peerColor } from '../utils/editor-peers'
-import { useAppSession } from './useAppSession'
 import { useSpaceAddress } from './useSpaceAddress'
+import { AskRefusal } from './useStudioPort'
 
-// The server acknowledges each keystroke within a moment; the indicator shows
-// the pending state only when it lasts, so it stays still while someone types.
-const SAVING_DELAY_MS = 1200
+// While the connection is down, a ticket is taken again before the one at hand
+// ends, a minute after it was given, and soon after a request that failed.
+const TICKET_EVERY_MS = 45_000
+const TICKET_RETRY_MS = 5_000
+
+interface CollabDraftOptions {
+  slug: string
+  /** The number of the space, which the name of the room holds. */
+  space: number
+  raw: Ref<string>
+  /** The draft is shared; the solo editor opens no connection. */
+  enabled: boolean
+  /** Who edits, for the caret the others see. */
+  person: { name: string, login?: string }
+  /** Gives a ticket that opens the connection once; throws an `AskRefusal`. */
+  ticket: () => Promise<string>
+}
 
 /**
  * The shared draft of a deck (Yjs + Hocuspocus), started on mount when `enabled`.
- * The collab stack is imported on the client only, so the server render and the
- * solo editor never load it. The Y.Text is the live document: it is mirrored
- * into `raw` for the preview, and y-codemirror.next drives the editor and the
- * remote carets through `extensions`.
+ * The collab stack is imported on the client only, so the solo editor never
+ * loads it. The Y.Text is the live document: it is mirrored into `raw` for the
+ * preview, and y-codemirror.next drives the editor and the remote carets
+ * through `extensions`.
  */
-export function useCollabDraft(slug: string, space: MaybeRefOrGetter<number>, raw: Ref<string>, enabled: MaybeRefOrGetter<boolean>) {
+export function useCollabDraft({ slug, space, raw, enabled, person, ticket }: CollabDraftOptions) {
   const { t } = useI18n()
-  const { user } = useAppSession()
   const { collabAddress } = useSpaceAddress()
 
   const status = ref<'connecting' | 'connected' | 'disconnected'>('connecting')
@@ -42,45 +55,89 @@ export function useCollabDraft(slug: string, space: MaybeRefOrGetter<number>, ra
   const extensions = shallowRef<Extension[]>([])
   let onPublished = () => {}
   let cleanup: (() => void) | null = null
+  let left = false
   let isolateUndo = () => {}
   let undo = () => {}
   // The changes of this tab: each one the shared undo history keeps, an undo
   // included, which adds to the redo stack.
   const localChanges = ref(0)
 
+  /** The first ticket, asked again while the network fails; null once the studio refuses it, or the editor has closed. */
+  async function firstTicket(): Promise<string | null> {
+    try {
+      return await ticket()
+    }
+    catch (error) {
+      if (left || (error instanceof AskRefusal && !error.refusal.again))
+        return null
+    }
+    await new Promise(resolve => setTimeout(resolve, TICKET_RETRY_MS))
+    return left ? null : await firstTicket()
+  }
+
   async function start() {
-    const [{ Doc, UndoManager }, { HocuspocusProvider }, { yCollab, yUndoManagerKeymap, yRemoteSelectionsTheme }, { DECK_TEXT_FIELD }] = await Promise.all([
+    const [first, { Doc, UndoManager }, { HocuspocusProvider }, { yCollab, yUndoManagerKeymap, yRemoteSelectionsTheme }, { DECK_TEXT_FIELD }] = await Promise.all([
+      firstTicket(),
       import('yjs'),
       import('@hocuspocus/provider'),
       import('y-codemirror.next'),
       import('#shared/collab/ydoc'),
     ])
+    if (left)
+      return
+    if (first === null) {
+      ended.value = 'refused'
+      status.value = 'disconnected'
+      return
+    }
 
     const ydoc = new Doc()
-    // Same-origin endpoint: the session cookie rides the upgrade request, so the
-    // server authorizes the connection there without a token.
-    const wsProtocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
-    const provider = new HocuspocusProvider({
-      // The deck rides the query so the upgrade can authorize it (per-deck grant)
-      // before Hocuspocus reveals the document name.
-      url: `${wsProtocol}://${window.location.host}${collabAddress(slug)}`,
-      name: roomName(toValue(space), slug),
-      document: ydoc,
-    })
-
     const ytext = ydoc.getText(DECK_TEXT_FIELD)
+    // The deck and its ticket ride the query, so that the upgrade can authorize
+    // the connection before Hocuspocus reveals the document name.
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
+    const socketUrl = (pass: string) => `${wsProtocol}://${window.location.host}${collabAddress(slug)}&${new URLSearchParams({ ticket: pass })}`
+    const provider = new HocuspocusProvider({ url: socketUrl(first), name: roomName(space, slug), document: ydoc })
+    // The next request of a ticket, while the connection is down.
+    let renewal: ReturnType<typeof setTimeout> | undefined
     // Retrying would meet the same answer: the provider stops, and the editor
     // keeps the text it has.
     const stop = (reason: 'refused' | 'tooLong' | 'closed') => {
       localText.value = ytext.toString()
       ended.value = reason
       status.value = 'disconnected'
+      clearTimeout(renewal)
       provider.destroy()
     }
 
+    // A ticket opens the connection once: each attempt after a cut takes the last
+    // one received, which the provider reads in its address.
+    let renewing = false
+    async function renewTicket() {
+      clearTimeout(renewal)
+      if (renewing || ended.value || left)
+        return
+      renewing = true
+      let next = TICKET_EVERY_MS
+      try {
+        provider.configuration.websocketProvider.setConfiguration({ url: socketUrl(await ticket()) })
+      }
+      catch (error) {
+        if (error instanceof AskRefusal && !error.refusal.again && !left)
+          stop('refused')
+        next = TICKET_RETRY_MS
+      }
+      renewing = false
+      if (status.value !== 'connected' && !ended.value && !left)
+        renewal = setTimeout(renewTicket, next)
+    }
+
     provider.on('status', (e: { status: string }) => {
-      if (!ended.value)
-        status.value = e.status === 'connected' ? 'connected' : 'connecting'
+      if (ended.value)
+        return
+      status.value = e.status === 'connected' ? 'connected' : 'connecting'
+      if (status.value === 'connected')
+        clearTimeout(renewal)
     })
     // The server refuses to load the room (no deck, a deck too long, another deck
     // than the one this socket was opened for, or storage unavailable).
@@ -88,6 +145,8 @@ export function useCollabDraft(slug: string, space: MaybeRefOrGetter<number>, ra
     provider.on('close', ({ event }: { event: { reason?: string } }) => {
       if (event.reason && STOPPING_CLOSES.includes(event.reason))
         stop('closed')
+      else
+        renewTicket()
     })
     provider.on('disconnect', () => {
       status.value = 'disconnected'
@@ -114,9 +173,9 @@ export function useCollabDraft(slug: string, space: MaybeRefOrGetter<number>, ra
     }
     ytext.observe(syncRaw)
 
-    const login = user.value?.login
+    const { login } = person
     provider.awareness?.setLocalStateField('user', {
-      name: user.value?.name || login || t('editor.page.anonymousPeer'),
+      name: person.name || login || t('editor.page.anonymousPeer'),
       color: peerColor(login),
       login,
     })
@@ -143,39 +202,19 @@ export function useCollabDraft(slug: string, space: MaybeRefOrGetter<number>, ra
     ]
 
     cleanup = () => {
+      clearTimeout(renewal)
       ytext.unobserve(syncRaw)
       provider.destroy()
       ydoc.destroy()
     }
   }
 
-  const savingShown = ref(false)
-  let savingTimer: ReturnType<typeof setTimeout> | undefined
-  watch(synced, (value) => {
-    clearTimeout(savingTimer)
-    if (value)
-      savingShown.value = false
-    else
-      savingTimer = setTimeout(() => savingShown.value = true, SAVING_DELAY_MS)
-  })
-
-  /** The state of the draft in the header: connection, then acknowledgement of the edits. */
-  const indicator = computed(() => {
-    if (status.value === 'disconnected')
-      return { icon: 'i-lucide-cloud-off', class: 'text-error', labelClass: 'text-error', label: t('editor.collab.offline') }
-    if (status.value !== 'connected' || !docSynced.value)
-      return { icon: 'i-lucide-loader-circle', class: 'text-dimmed animate-spin', labelClass: 'text-muted', label: t('editor.collab.connecting') }
-    if (savingShown.value)
-      return { icon: 'i-lucide-cloud-upload', class: 'text-warning', labelClass: 'text-muted', label: t('editor.collab.saving') }
-    return { icon: 'i-lucide-cloud-check', class: 'text-muted', labelClass: 'text-muted', label: t('editor.collab.synced') }
-  })
-
   onMounted(() => {
-    if (toValue(enabled))
+    if (enabled)
       start()
   })
   onBeforeUnmount(() => {
-    clearTimeout(savingTimer)
+    left = true
     cleanup?.()
   })
 
@@ -184,9 +223,10 @@ export function useCollabDraft(slug: string, space: MaybeRefOrGetter<number>, ra
     ended,
     localText,
     docSynced,
+    /** The server holds every change of this tab. */
+    synced: readonly(synced),
     peers,
     extensions,
-    indicator,
     /** Called when someone, maybe this tab, published the deck. */
     onPublished: (callback: () => void) => {
       onPublished = callback
