@@ -51,3 +51,4 @@ The decisions that shape the code of Vignettes, one per file. [0000](0000-record
 - [0046](0046-a-person-creates-their-spaces.md) A person creates their spaces.
 - [0047](0047-the-images-of-the-other-spaces-in-their-own-bucket.md) The images of the other spaces are in their own bucket.
 - [0048](0048-the-server-erases-the-closed-spaces-itself.md) The server erases the closed spaces itself.
+- [0049](0049-the-editor-runs-in-a-frame-of-the-deck-origin.md) The editor runs in a frame of the deck origin.

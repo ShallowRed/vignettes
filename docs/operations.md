@@ -13,6 +13,7 @@ Use this repository's Docker image or a Node host such as Scalingo.
 - **Without a database address, the Docker image uses SQLite**, in `/app/.data`. Keep that folder on a volume, or set an S3 bucket: the image continuously copies the database there and restores it from there. Several spaces require PostgreSQL.
 - **Never share a bucket between organisations.** File names do not say which server they come from.
 - **HTTPS commits your subdomains.** Browsers are told to require it for two years on every subdomain of both your studio address and your decks address.
+- **Your proxy must pass WebSocket connections on both addresses.** The editor runs on your decks address and saves shared drafts through one. If they are blocked there, the editor stays offline.
 
 On Scalingo:
 
