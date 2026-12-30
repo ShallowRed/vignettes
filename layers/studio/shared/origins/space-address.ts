@@ -39,6 +39,8 @@ export const RESERVED_SPACE_NAMES: ReadonlySet<string> = new Set([
   'users',
   // Hosts of the instance.
   'app',
+  'csplab',
+  'docs',
   'errors',
   'mail',
   'staging',

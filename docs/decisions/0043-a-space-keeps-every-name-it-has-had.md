@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-12-21
+date: 2026-12-30
 decision-makers: Lucas Poulain
 ---
 
@@ -18,7 +18,8 @@ The name of a space is a DNS label in lower case that is neither the first segme
 
 - A link shared under an earlier name keeps leading to the same space.
 - A name, once given, is never free again for another space.
-- Each name of a space needs a DNS record and a certificate on the deck domain, so the operator renames a space with `mise run space:rename`.
+- Every name of a space has its address as soon as it is given, through one DNS record and one certificate for all of them ([0050](0050-one-certificate-for-the-decks-of-every-space.md)). The operator renames a space, with `mise run space:rename`.
+- A subdomain of the deck host that already leads to another service joins the reserved names, once no space has or has had that name.
 - A new first segment of a route, a page or a public file of the instance joins the reserved names.
 
 ## Confirmation

@@ -206,7 +206,7 @@ describe('the name of a space', () => {
     expect(isSpaceName(name)).toBe(true)
   })
 
-  it.each(['', '-a', 'a-', 'A', 'a.b', 'a_b', 'é', 'a b', 'xn--caf-dma', 'a'.repeat(64), 'atelier\n', 'slides', 'www', 'default'])('is not %j', (name) => {
+  it.each(['', '-a', 'a-', 'A', 'a.b', 'a_b', 'é', 'a b', 'xn--caf-dma', 'a'.repeat(64), 'atelier\n', 'slides', 'www', 'docs', 'csplab', 'default'])('is not %j', (name) => {
     expect(isSpaceName(name)).toBe(false)
   })
 })
