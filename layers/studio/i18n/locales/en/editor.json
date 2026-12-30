@@ -19,6 +19,15 @@
       "pageTitle": "Edit “{title}”",
       "versions": "Versions"
     },
+    "frame": {
+      "title": "Editor of the presentation",
+      "silent": "The editor does not answer",
+      "version": "The editor has been updated",
+      "kept": "Your last changes may not be saved",
+      "copyKept": "Copy these changes",
+      "copyFailed": "The copy failed",
+      "reload": "Reload the editor"
+    },
     "collab": {
       "offline": "Offline",
       "connecting": "Connecting…",

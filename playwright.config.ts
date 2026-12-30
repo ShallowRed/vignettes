@@ -55,7 +55,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: ['site/**', 'origins.e2e.ts', 'telemetry.e2e.ts', 'cli.e2e.ts', 'commands.e2e.ts', 'editor.e2e.ts', 'heavy-deck.e2e.ts', 'spaces.e2e.ts', 'tokens.e2e.ts'] },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: ['site/**', 'origins.e2e.ts', 'telemetry.e2e.ts', 'cli.e2e.ts', 'commands.e2e.ts', 'editor.e2e.ts', 'editor-frame.e2e.ts', 'heavy-deck.e2e.ts', 'spaces.e2e.ts', 'tokens.e2e.ts'] },
   ],
   webServer: [
     server(SERVERS.first, {

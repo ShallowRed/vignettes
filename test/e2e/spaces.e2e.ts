@@ -14,7 +14,7 @@ import { CLI_ACCOUNTS, CREATORS, GUESTS, LEAVERS, SUSPENSIONS, TEAMMATE } from '
 import { dragFile } from './fixtures/file-drag.ts'
 import { gotoHydrated, waitForHydration } from './fixtures/hydration.ts'
 import { PIXEL } from './fixtures/pixel.ts'
-import { SERVERS, signInAs, signInAsOwner, SPACES } from './fixtures/servers.ts'
+import { editorFrame, expectEditorLoaded, SERVERS, signInAs, signInAsOwner, SPACES } from './fixtures/servers.ts'
 
 // The second space of the server with the space addresses, which its owner
 // reaches at the addresses of that space alone.
@@ -148,32 +148,34 @@ test('the owner edits a deck of the second space, with an image and a background
   await expect(page).toHaveURL(`${SPACE}/edit/${slug}`)
   const collab = new URL((await socket).url())
   expect([collab.pathname, collab.searchParams.get('deck'), collab.searchParams.get('space')]).toEqual(['/collab', slug, SPACES.second])
-  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+  await expectEditorLoaded(page)
 
   // A text typed in the shared draft reaches the draft of the second space.
   const mark = randomBytes(3).toString('hex')
-  await page.locator('.cm-line', { hasText: `# ${title}` }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: `# ${title}` }).click()
   await page.keyboard.press('End')
   await page.keyboard.type(` ${mark}`)
   await expect.poll(async () => (await (await page.request.get(`${SPACE}/api/presentations/${slug}?draft`)).json()).content).toContain(`# ${title} ${mark}`)
 
-  // An image dropped on the slide goes to the media of the space, and the preview reads it there.
+  // An image dropped on the slide goes to the media of the space, where the edit page reads it for the preview.
   const image = fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url))
-  await page.locator('.cm-line', { hasText: '## Image' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '## Image' }).click()
   const loaded = page.waitForResponse(response => response.url().startsWith(`${SPACE}/media/`))
-  await (await dragFile(page, page.getByRole('group', { name: 'Slide' }), image)).drop()
-  await expect(page.locator('.cm-content')).toContainText('::Image{src="/media/')
-  const media = (await page.locator('.cm-content').textContent())!.match(/\/media\/[\w.-]+/)![0]
+  await (await dragFile(page, editorFrame(page).getByRole('group', { name: 'Slide' }), image)).drop()
+  await expect(editorFrame(page).locator('.cm-content')).toContainText('::Image{src="/media/')
+  const media = (await editorFrame(page).locator('.cm-content').textContent())!.match(/\/media\/[\w.-]+/)![0]
   expect([(await loaded).url(), (await loaded).status()]).toEqual([`${SPACE}${media}`, 200])
-  await expect(page.locator(`.reveal img[src="/${SPACES.second}${media}"]`).first()).toBeAttached()
+  const preview = editorFrame(page).locator('.reveal .slides section.present img')
+  await expect(preview).toHaveAttribute('src', /^data:image\/svg\+xml/)
+  await expect(preview).not.toHaveJSProperty('naturalWidth', 0)
 
   // The same image as the background of the slide.
-  await page.locator('.cm-line', { hasText: '## Image' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '## Image' }).click()
   await page.keyboard.press('End')
   await page.keyboard.press('Enter')
   await page.keyboard.type(`:slide-background{image="${media}"}`)
   await page.keyboard.press('Escape')
-  await expect(page.locator(`.reveal section[data-background-image="/${SPACES.second}${media}"]`)).toHaveCount(1)
+  await expect(editorFrame(page).locator('.reveal section[data-background-image^="data:image/svg+xml"]')).toHaveCount(1)
 
   // The archive of the draft names its space, which `vignettes push` compares.
   await page.getByRole('button', { name: 'Versions' }).click()
@@ -571,11 +573,11 @@ test('a space at its limits says so in the creation window and in the editor, wh
 
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto(`${space}/edit/${slug}`)
-  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
-  await page.locator('.cm-line', { hasText: '## Image' }).click()
+  await expectEditorLoaded(page)
+  await editorFrame(page).locator('.cm-line', { hasText: '## Image' }).click()
   const image = fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url))
-  await (await dragFile(page, page.getByRole('group', { name: 'Slide' }), image)).drop()
-  await expect(page.getByText('With this image, the space would exceed its limit of 0 MB of images.').first()).toBeVisible()
+  await (await dragFile(page, editorFrame(page).getByRole('group', { name: 'Slide' }), image)).drop()
+  await expect(editorFrame(page).getByText('With this image, the space would exceed its limit of 0 MB of images.').first()).toBeVisible()
   const mark = randomBytes(3).toString('hex')
   await page.keyboard.press('End')
   await page.keyboard.type(` ${mark}`)

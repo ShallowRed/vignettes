@@ -21,6 +21,7 @@ export const RESERVED_SPACE_NAMES: ReadonlySet<string> = new Set([
   'confidentialite',
   'deck-pass',
   'edit',
+  'editor-frame',
   'frozen',
   'images',
   'login',

@@ -1,15 +1,16 @@
 import { createHash } from 'node:crypto'
 import { DECK_MESSAGES, SPEAKER_VIEW_SCRIPT_HASHES, speakerViewPage } from '@vignettes/core/render'
-import { createEvent, getRequestProtocol, getResponseHeader, setResponseHeader } from 'h3'
+import { createEvent, getRequestProtocol, getRequestURL, getResponseHeader, setResponseHeader } from 'h3'
 import { describe, expect, it, vi } from 'vitest'
 import { installedSpeakerView } from './helpers/fixtures'
 import { pageRoutes, samplePath } from './helpers/nitro-routes'
 
 vi.stubGlobal('defineNitroPlugin', (plugin: unknown) => plugin)
 vi.stubGlobal('getRequestProtocol', getRequestProtocol)
+vi.stubGlobal('getRequestURL', getRequestURL)
 vi.stubGlobal('setResponseHeader', setResponseHeader)
 const runtimeApp: { cdnURL: string } = { cdnURL: '' }
-vi.stubGlobal('useRuntimeConfig', () => ({ app: runtimeApp }))
+vi.stubGlobal('useRuntimeConfig', () => ({ app: runtimeApp, public: { decksUrl: 'https://atelier.decks.example.org' } }))
 
 const { default: securityHeaders } = await import('../../layers/studio/server/plugins/security-headers')
 const { readTelemetryOrigins } = await import('../../layers/studio/server/utils/config')
@@ -79,15 +80,35 @@ describe('the security headers plugin', () => {
     expect(html.body[0]).toBe('<div id="__nuxt"><script>injected()</script></div>')
   })
 
-  it('lets a page show the page of a deck in a frame, and no page of the studio', () => {
+  function policyOf(url: string, headers: Record<string, string> = {}) {
+    const event = request(headers, url)
+    hooks['render:html']!({ head: [], body: [], bodyAppend: [] }, { event })
+    return getResponseHeader(event, 'content-security-policy') as string
+  }
+
+  it('lets a page show the page of a deck and the editor in a frame, and no page of the studio', () => {
     const framed = pageRoutes().filter((route) => {
-      const event = request({}, samplePath(route.split(' ')[1]!))
-      hooks['render:html']!({ head: [], body: [], bodyAppend: [] }, { event })
-      const policy = getResponseHeader(event, 'content-security-policy') as string
+      const policy = policyOf(samplePath(route.split(' ')[1]!))
       expect(policy, route).toMatch(/(?:^|; )frame-ancestors '(?:self|none)'(?:;|$)/)
       return policy.includes('frame-ancestors \'self\'')
     })
-    expect(framed.sort()).toEqual(['GET /p/[alias]', 'GET /slides/[slug]', 'GET /unlock/[slug]'])
+    expect(framed.sort()).toEqual(['GET /editor-frame', 'GET /p/[alias]', 'GET /slides/[slug]', 'GET /unlock/[slug]'])
+  })
+
+  it('with a deck origin, shows the editor to the studio alone, and the deck origin alone in a page of the studio', () => {
+    vi.stubEnv('NUXT_STUDIO_URL', 'https://app.example.org')
+    vi.stubEnv('NUXT_PUBLIC_DECKS_URL', 'https://decks.example.org')
+    const [studio, decks] = [{ host: 'app.example.org' }, { host: 'atelier.decks.example.org' }]
+    const [editor, deck, ...pages] = [policyOf('/editor-frame', decks), policyOf('/slides/talk', decks), policyOf('/edit/talk', studio), policyOf('/trash', studio)]
+    vi.unstubAllEnvs()
+    expect(editor).toContain('; frame-ancestors https://app.example.org;')
+    expect(deck).toContain('; frame-ancestors \'self\';')
+    for (const policy of [editor, deck])
+      expect(policy).toContain('; frame-src \'self\' https: ')
+    for (const policy of pages) {
+      expect(policy).toContain('; frame-src https://atelier.decks.example.org;')
+      expect(policy).toContain('; frame-ancestors \'none\';')
+    }
   })
 
   it('draws a new nonce for each page', () => {
@@ -131,7 +152,7 @@ describe('the security headers plugin', () => {
     const { pagePolicy } = await import('../../layers/studio/server/utils/security-headers')
     const hashes = Object.values(SPEAKER_VIEW_SCRIPT_HASHES).map(hash => `'${hash}'`).join(' ')
     const local = 'http://localhost:* http://127.0.0.1:*'
-    expect(pagePolicy('n', [], 'none')).toBe([
+    expect(pagePolicy('n', [], { ancestors: '\'none\'' })).toBe([
       'default-src \'self\'',
       `script-src 'self' 'nonce-n' ${hashes} 'unsafe-eval'`,
       'style-src \'self\' \'unsafe-inline\'',

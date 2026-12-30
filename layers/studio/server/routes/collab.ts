@@ -1,11 +1,14 @@
-import { CLOSE_REASONS } from '#shared/collab/close-reasons'
+import type { Actor } from '../utils/actor'
+import type { EditPass } from '../utils/edit-ticket'
+import { CLOSE_REASONS, TICKET_ENDED } from '#shared/collab/close-reasons'
 import { authorOf } from '#shared/presentations'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { canActorEditDeck } from '../utils/access'
-import { getActorFromRequest } from '../utils/actor'
+import { actorOfPass, getActorFromRequest } from '../utils/actor'
 import { MAX_MESSAGE_BYTES, MAX_PEER_BYTES, MAX_PEER_MESSAGES, PEER_WINDOW_MS, useCollabServer, useDraftStore } from '../utils/collab'
 import { databaseReady, useInstanceStores } from '../utils/db'
 import { sideOfOrigin, upgradeOrigin } from '../utils/deck-origin'
+import { redeemEditTicket } from '../utils/edit-ticket'
 import { crossOriginRefusal } from '../utils/same-origin'
 import { useDeckMeta } from '../utils/sources'
 import { spaceOfUpgrade, withSpace } from '../utils/space'
@@ -37,17 +40,31 @@ interface PeerState {
 const peers = new Map<string, PeerState>()
 const AUTHORIZATION_CHECK_MS = 30_000
 
+/** The upgrade request and its peer share `context`, where the upgrade leaves what its ticket opens. */
+interface Socket {
+  request: Parameters<typeof getActorFromRequest>[0]
+  context: { editPass?: EditPass }
+}
+
+/** Who edits through a socket: the account of its ticket, or without one the account of the session. */
+function editorOf({ request, context: { editPass } }: Socket): Promise<Actor> {
+  return editPass ? actorOfPass(editPass.identity) : getActorFromRequest(request)
+}
+
 // The socket handlers run outside the request of the upgrade: each one that
 // reads the database runs in the space of the peer.
 /** Why a peer loses its connection, as the reason of the close; null while it may edit the deck. Throws while the database does not answer. */
 async function refusalOf(peer: Peer, deck: string, space: number): Promise<string | null> {
+  const { editPass }: Socket['context'] = peer.context
+  if (editPass && Date.now() >= editPass.endsAt)
+    return TICKET_ENDED
   const { suspension, closing } = await useInstanceStores().spaces.state(space)
   if (suspension !== null)
     return CLOSE_REASONS.suspended
   if (closing !== null)
     return CLOSE_REASONS.closed
   return await withSpace(space, async () => {
-    const actor = await getActorFromRequest(peer.request)
+    const actor = await editorOf(peer)
     if (actor.unread)
       throw new Error('the database did not give the account')
     if (actor.suspension !== undefined)
@@ -87,28 +104,39 @@ function toWebSocketLike(peer: Peer) {
 }
 
 /**
- * `/collab?deck=<slug>&space=<name>`: the real-time editing of a deck, for
- * whoever may edit it. The address carries the deck and its space, since the
- * upgrade is decided before the Hocuspocus handshake names the document.
+ * `/collab?deck=<slug>&space=<name>&ticket=<ticket>`: the real-time editing of
+ * a deck, for whoever may edit it. The address carries the deck and its space,
+ * since the upgrade is decided before the Hocuspocus handshake names the
+ * document. A ticket decides alone who edits, whatever the cookies; without
+ * one, the session of the studio does.
  * `collab.ts` of `server/utils` then holds every hook to that deck.
  */
 export default defineWebSocketHandler({
   async upgrade(request) {
     // A page of another origin would open the socket with its visitor's cookie.
-    // The deck origin holds no session to edit with: its pages open no socket.
+    // The deck origin holds no session to edit with: its pages need a ticket.
     const origin = upgradeOrigin(request)
-    if (crossOriginRefusal(request.headers, origin) || sideOfOrigin(origin) === 'decks')
+    const params = new URL(request.url).searchParams
+    const ticket = params.get('ticket')
+    if (crossOriginRefusal(request.headers, origin) || (ticket === null && sideOfOrigin(origin) === 'decks'))
       throw new Response('Forbidden', { status: 403 })
 
     // An upgrade skips the request hook that holds requests during the
     // migrations, and the middleware that sets the space of a request.
     await databaseReady()
-    const deck = new URL(request.url).searchParams.get('deck') ?? ''
+    const deck = params.get('deck') ?? ''
     if (!isDeckSlug(deck))
       throw new Response('A ?deck=<slug> parameter is required', { status: 400 })
 
     await withSpace(await spaceOfUpgrade(request), async () => {
-      const actor = await getActorFromRequest(request)
+      const context: Socket['context'] = request.context
+      if (ticket !== null) {
+        const editPass = await redeemEditTicket(ticket, deck)
+        if (!editPass)
+          throw new Response('Unauthorized', { status: 401 })
+        context.editPass = editPass
+      }
+      const actor = await editorOf({ request, context })
       // One answer for every refusal, a deck that does not exist included, so the
       // upgrade tells nothing about a slug. The editor page has already shown the
       // reason, through the HTTP edit guard, before it opens this socket.
@@ -130,7 +158,7 @@ export default defineWebSocketHandler({
     // connection context that every Hocuspocus hook sees (`CollabContext`).
     const deck = new URL(peer.request.url).searchParams.get('deck') ?? ''
     const opened = spaceOfUpgrade(peer.request).then(space => withSpace(space, async () => {
-      const actor = await getActorFromRequest(peer.request)
+      const actor = await editorOf(peer)
       // Hocuspocus reads the url and the headers of the request it is handed, and
       // the upgrade request carries both under a narrower type.
       const request = peer.request as unknown as Request

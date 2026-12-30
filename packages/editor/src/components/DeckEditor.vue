@@ -13,6 +13,7 @@ import type { SymbolKind } from '@vignettes/core/deck'
 import type { PresentationData } from '@vignettes/nuxt/types'
 import type { Ref } from 'vue'
 import type { PreviewInstance } from '../composables/useEditorPreview'
+import type { PreviewBar } from '../composables/useHostBar'
 import type { ImageGesture, ImagePlace } from '../composables/useImageInput'
 import type { LayoutProbeInstance } from '../composables/useLayoutProbe'
 import type { Translate } from '../config/editor-reference'
@@ -28,10 +29,12 @@ import { useCompletionKeys } from '../composables/useCompletionKeys'
 import { useEditorHistory } from '../composables/useEditorHistory'
 import { useEditorPreview } from '../composables/useEditorPreview'
 import { useFileDrop } from '../composables/useFileDrop'
+import { useHostBar } from '../composables/useHostBar'
 import { imageFilesFrom } from '../composables/useImageInput'
 import { LAYOUT_PROBE, useLayoutProbe } from '../composables/useLayoutProbe'
 import { usePreviewSource } from '../composables/usePreviewSource'
 import { useSlideTarget } from '../composables/useSlideTarget'
+import { SOURCE_WIDTH, useSourceWidth } from '../composables/useSourceWidth'
 import { componentEventName } from '../events'
 import { insertSnippet, wrapSelection } from '../utils/editor-commands'
 import { deckCompletions } from '../utils/editor-completions'
@@ -79,8 +82,16 @@ const props = withDefaults(defineProps<{
   initialSlide?: string
   /** The draft saves itself: the help gives the shortcuts of a shared draft. */
   autosave?: boolean
-  /** Where the width of the source pane is kept. */
-  layoutStorage: 'cookie' | 'local'
+  /** Where the width of the source pane is kept; without it, the host keeps the width, by `sourceWidth` and `onSourceWidth`. */
+  layoutStorage?: 'local'
+  /** The share of the width that the source pane takes first, in percent. */
+  sourceWidth?: number
+  /** The person changed the share of the source pane. */
+  onSourceWidth?: (share: number) => void
+  /** The size of the bar of the preview, for a host that draws it above the editor: the editor leaves its place empty. */
+  hostBar?: { width: number, height: number }
+  /** What that host draws in the bar. */
+  onBar?: (bar: PreviewBar) => void
   /** Takes the images a person picks in the toolbar or drops on the slide, which the editor offers only to a host that takes them. */
   onUploadImages?: (files: File[], gesture: ImageGesture, place?: ImagePlace) => void
   track: EditorTrack
@@ -238,6 +249,11 @@ function toggleFollow() {
   followCursor.value = !followCursor.value
 }
 
+const stage = useTemplateRef<HTMLElement>('stage')
+const barPlace = useTemplateRef<HTMLElement>('barPlace')
+useHostBar({ stage, place: barPlace, slide: cursorSlide, follow: followCursor, steps: () => slideSteps.value > 0, changed: bar => props.onBar?.(bar) })
+const { firstWidth, onEdgePress } = useSourceWidth(props.sourceWidth, share => props.onSourceWidth?.(share))
+
 const editorKeys: KeyBinding[] = [
   {
     key: 'Mod-b',
@@ -353,27 +369,30 @@ for (const [panel, opened] of Object.entries(PANELS) as [EditorPanel, Ref<boolea
   })
 }
 
-defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide })
+defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide, toggleFollow })
 </script>
 
 <template>
   <!-- The source pane takes a share of the width set by dragging its edge, kept
-       in the storage the host names: in a cookie, the page renders at that
-       share. Below the `md` width the slide sits above the source, across the
-       whole width. -->
+       in the browser or by the host. Below the `md` width the slide sits above
+       the source, across the whole width. -->
   <UDashboardGroup
     storage-key="editor"
     :storage="layoutStorage"
+    :persistent="Boolean(layoutStorage)"
     class="relative flex-1 min-h-0 max-md:flex-col"
+    @mousedown.capture="onEdgePress"
+    @touchstart.capture="onEdgePress"
+    @dblclick.capture="onEdgePress"
   >
     <!-- The source pane carries its own bar: formatting and insertion act on
          the text below it, and the preview follows its caret. -->
     <UDashboardPanel
       id="source"
       resizable
-      :default-size="50"
-      :min-size="35"
-      :max-size="75"
+      :default-size="firstWidth"
+      :min-size="SOURCE_WIDTH.min"
+      :max-size="SOURCE_WIDTH.max"
       role="region"
       :aria-label="t('editor.page.sourcePane')"
       :ui="{ root: 'min-h-0 max-md:flex-1 md:w-(--width) border-t md:border-t-0 md:border-e border-default bg-default overflow-hidden', handle: 'hidden md:block after:absolute after:inset-y-0 after:-left-px after:w-0.5 after:transition-colors hover:after:bg-primary active:after:bg-primary' }"
@@ -464,6 +483,7 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
     <!-- The preview pane shows the slide at scale, with the commands of the
          deck page in the same bar and the same corner. -->
     <section
+      ref="stage"
       class="editor-stage relative flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden"
       :style="{ '--ratio': previewRatio }"
       :aria-label="t('editor.preview.pane')"
@@ -526,35 +546,30 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
         <!-- The same bar as the deck page's commands: the settings of the
              preview, then the commands of the host. -->
         <div
+          v-if="hostBar"
+          ref="barPlace"
+          class="editor-stage__controls shrink-0"
+          :style="{ width: `${hostBar.width}px`, height: `${hostBar.height}px` }"
+        />
+        <PreviewControls
+          v-else
           class="editor-stage__controls"
-          role="toolbar"
-          :aria-label="t('editor.preview.controls')"
+          :steps="slideSteps > 0"
+          :fragment-steps="fragmentSteps"
+          :follow="followCursor"
+          @toggle-steps="toggleFragmentSteps"
+          @toggle-follow="toggleFollow"
         >
-          <DeckControlButton
-            v-if="slideSteps > 0"
-            :label="t('editor.preview.fragmentSteps')"
-            :tip="fragmentSteps ? t('editor.preview.fragmentStepsActive') : undefined"
-            :pressed="fragmentSteps"
-            @click="toggleFragmentSteps"
+          <template
+            v-if="$slots.commands"
+            #commands
           >
-            <UIcon name="i-lucide-step-forward" />
-          </DeckControlButton>
-          <DeckControlButton
-            :label="t('editor.preview.followCursor')"
-            :tip="followCursor ? t('editor.preview.followCursorActive') : undefined"
-            :pressed="followCursor"
-            @click="toggleFollow"
-          >
-            <UIcon name="i-lucide-crosshair" />
-          </DeckControlButton>
-          <template v-if="$slots.commands">
-            <span class="editor-stage__separator" />
             <slot
               name="commands"
               :slide-hash="cursorSlideHash"
             />
           </template>
-        </div>
+        </PreviewControls>
       </div>
 
       <div class="editor-stage__area">
@@ -712,65 +727,14 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
   gap: 4px;
 }
 
-/* The same bar as the deck page's commands, always open. */
 .editor-stage__controls {
-  flex: none;
   margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  background: rgba(22, 22, 26, 0.86);
-  border-radius: 10px;
-  /* The ring keeps the bar visible on the dark stage. */
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 6px 24px rgba(0, 0, 0, 0.25);
 }
 
-.editor-stage__separator {
-  width: 1px;
-  height: 20px;
-  margin: 0 2px;
-  background: rgba(255, 255, 255, 0.18);
-}
-
-.editor-stage__controls > :deep(.deck-control:nth-last-child(-n + 2) .deck-control__tip) {
-  right: 0;
-  left: auto;
-  transform: none;
-}
-
-/* The tooltips of the two toggles start at their left edge, so they stay inside the pane on a narrow screen. */
-.editor-stage__controls > :deep(.deck-control:nth-child(-n + 2) .deck-control__tip) {
-  right: auto;
-  left: 0;
-  transform: none;
-}
-
-/* On a stage that the bar would pass with its longest labels and the steps of a
-   slide, a labelled command that another one follows shows its icon, and its
-   tooltip names it: the last one says which version it presents. */
-@container (max-width: 620px) {
-  .editor-stage__controls :deep(.deck-control--labelled:has(~ .deck-control--labelled)) {
-    padding: 0 8px;
-  }
-
-  .editor-stage__controls :deep(.deck-control--labelled:has(~ .deck-control--labelled) .deck-control__label) {
-    display: none;
-  }
-}
-
-/* A narrow stage keeps the bar to itself, with icons alone, and puts the list below it. */
+/* A narrow stage keeps the bar to itself, and puts the list below it. */
 @container (max-width: 500px) {
   .editor-stage__issues {
     flex-basis: 100%;
-  }
-
-  .editor-stage__controls :deep(.deck-control--labelled) {
-    padding: 0 8px;
-  }
-
-  .editor-stage__controls :deep(.deck-control--labelled .deck-control__label) {
-    display: none;
   }
 }
 

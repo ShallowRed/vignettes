@@ -62,12 +62,11 @@ Run one process only. Documents being edited, and counters that limit repeated a
 
 Decks can contain scripts from their authors. That is why decks can be served from a second domain, where nobody is signed in to the studio: a script in a deck cannot act as its reader there ([0003](decisions/0003-separate-deck-origin.md)).
 
-Two holes remain:
+The editor draws decks too, so it runs on that second domain, in a frame of the edit page ([0049](decisions/0049-the-editor-runs-in-a-frame-of-the-deck-origin.md)). The frame has no session: it asks the edit page for what needs one, through the messages of `layers/studio/shared/editor-frame/messages.ts`. When you add a message, keep in mind that a script of a deck could send it. Draw no deck on a page of the studio.
 
-- the editor shows its preview on the studio's domain, so the second domain does not protect it;
-- decks served from the same address share their cookies, so never treat a cookie there as private to one deck.
+Decks served from the same address share their cookies, so never treat a cookie there as private to one deck.
 
 Two rules keep a deck from passing for the studio:
 
-- no page of the studio opens in a frame, so a deck cannot place one under a click of its reader. A deck page opens in a frame of its own address, for a deck that embeds another;
+- no page of the studio opens in a frame, so a deck cannot place one under a click of its reader. A deck page opens in a frame of its own address, for a deck that embeds another, and the page of the editor opens in the edit page of the studio;
 - a slide draws no field, button or dialog, and no element that opens over the whole page. `packages/core/src/deck/refused-markup.ts` lists the refused elements and attributes: the renderer drops them. The editor and the command line warn about those that they recognize on a line, without blocking the publication. A `style`, or an attribute that a component writes in its own, can still let a reader type over a text of the slide (`-webkit-user-modify`): the typed text goes nowhere, and the browser fills nothing in.

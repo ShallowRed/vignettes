@@ -1,9 +1,9 @@
 import type { H3Event } from 'h3'
 import type { RequestSpace } from '../utils/space'
-import { isDeckPage, pageOwner, pathnameOf, routeOwner, routeSide } from '#shared/origins'
+import { isDeckPage, isEditorFrame, pageOwner, pathnameOf, routeOwner, routeSide } from '#shared/origins'
 import { deckOriginOf, spacePath } from '#shared/origins/space-address'
 import { decidePageAccess } from '../utils/access'
-import { getActor, sessionEndsAt } from '../utils/actor'
+import { getActor, sessionForTicket } from '../utils/actor'
 import { serverConfig } from '../utils/config'
 import { requestOrigin, requestSide } from '../utils/deck-origin'
 import { mintDeckTicket } from '../utils/deck-pass'
@@ -35,10 +35,13 @@ function sentPath(event: H3Event): string {
  */
 export default defineEventHandler(async (event) => {
   const side = requestSide(event)
-  // The page reads it through `useOriginSide`.
+  // The page reads it through `useOriginSide`, and the frame of the editor the origin through `useStudioOrigin`.
   event.context.originSide = side
   if (side === 'single')
     return
+  event.context.studioOrigin = serverConfig().origins.studio
+  if (side === 'studio' && isEditorFrame(event.path))
+    throw createError({ statusCode: 404, statusMessage: 'Not found' })
   if (serverConfig().spaceAddresses)
     return await redirectInSpaces(event)
   const { studio, decks } = serverConfig().origins
@@ -136,15 +139,11 @@ async function ticketFor(event: H3Event): Promise<string | null> {
   const navigation = getRequestHeader(event, 'sec-fetch-mode') === 'navigate'
     && getRequestHeader(event, 'sec-fetch-dest') === 'document'
     && ['same-origin', 'none'].includes(getRequestHeader(event, 'sec-fetch-site') ?? '')
-  const actor = await getActor(event)
-  if (!navigation || !actor.id || !actor.login)
-    return null
-  const endsAt = await sessionEndsAt(event)
-  if (!endsAt)
+  const session = await sessionForTicket(event)
+  if (!navigation || !session)
     return null
   const page = await decidePageAccess(event, event.path)
   if (page?.decision.outcome !== 'allow')
     return null
-  const account = await useAccountStore().getAccount(actor.id)
-  return account ? await mintDeckTicket({ id: actor.id, login: actor.login, sessionVersion: account.sessionVersion }, page.slug, endsAt) : null
+  return await mintDeckTicket(session.identity, page.slug, session.endsAt)
 }

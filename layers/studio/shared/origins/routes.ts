@@ -27,6 +27,8 @@ const SEGMENT = '[^/]+'
 /** The pages of a deck: the kind of page, then the rest of its path. */
 const DECK_PAGE = /^\/(slides|p|unlock|frozen)\/(.+)$/
 
+const EDITOR_FRAME = /^\/editor-frame\/?$/
+
 /**
  * The routes of the deck origin. A route left out answers on the studio alone:
  * a new route stays there until it is listed here.
@@ -35,6 +37,8 @@ const RULES: RouteRule[] = [
   // The pages of a deck, and the route that turns a ticket into a view pass.
   { pattern: DECK_PAGE, side: 'deck', methods: READ },
   { pattern: /^\/deck-pass$/, side: 'deck', methods: READ },
+  // The editor of a deck, which the edit page of the studio shows in a frame.
+  { pattern: EDITOR_FRAME, side: 'deck', methods: READ },
   // The deck a page reads, and the password of a semi-private deck.
   { pattern: new RegExp(`^/api/presentations/${SEGMENT}(?:/viewer)?$`), side: 'both', methods: READ },
   { pattern: new RegExp(`^/api/p/${SEGMENT}$`), side: 'both', methods: READ },
@@ -44,6 +48,8 @@ const RULES: RouteRule[] = [
   { pattern: new RegExp(`^/api/presentations/${SEGMENT}/comments/${SEGMENT}$`), side: 'both', methods: ['PATCH'] },
   { pattern: new RegExp(`^/api/presentations/${SEGMENT}/comments/${SEGMENT}/replies$`), side: 'both', methods: ['POST'] },
   { pattern: new RegExp(`^/api/presentations/${SEGMENT}/comments/${SEGMENT}/replies/${SEGMENT}$`), side: 'both', methods: ['PATCH', 'DELETE'] },
+  // The shared draft that the frame of the editor joins with its ticket.
+  { pattern: /^\/collab$/, side: 'both', methods: READ },
   // The session a page shows, which the deck origin answers as signed out.
   { pattern: /^\/api\/_?auth\/session$/, side: 'both', methods: READ },
   // The files and the module routes a deck page loads.
@@ -76,7 +82,7 @@ export type RouteOwner = 'space' | 'instance'
 const INSTANCE_ROUTE = /^\/(?:login|account|tokens|spaces|confidentialite|recette|auth|themes|backgrounds|pictograms|_i18n|api\/(?:auth\/providers|tokens|spaces|account|themes|pictograms|templates|recette|_nuxt_icon))(?:\/|$)/
 
 /** The pages of the studio and of the decks, which the router also opens with a slash at the end of their path. */
-const PAGE = /^\/(?:edit|projects|slides|p|unlock)\/[^/]+(?:\/[^/]+)?\/?$|^\/(?:(?:trash|users|login|account|tokens|spaces\/new|confidentialite|recette(?:\/branche)?)\/?)?$/
+const PAGE = /^\/(?:edit|projects|slides|p|unlock)\/[^/]+(?:\/[^/]+)?\/?$|^\/(?:(?:trash|users|editor-frame|login|account|tokens|spaces\/new|confidentialite|recette(?:\/branche)?)\/?)?$/
 
 /** The owner of a route, from its path. */
 export function routeOwner(path: string): RouteOwner {
@@ -113,4 +119,9 @@ export function deckPage(path: string): DeckPage | null {
 /** Whether a path is a page of a deck. Another page of its origin may show it in a frame, as a deck that embeds a deck does; no page may show one of the studio (`pagePolicy`). */
 export function isDeckPage(path: string): boolean {
   return deckPage(path) !== null
+}
+
+/** Whether a path is the page of the editor, which draws the deck being written: the studio alone may show it in a frame, and does not answer it itself. */
+export function isEditorFrame(path: string): boolean {
+  return EDITOR_FRAME.test(pathnameOf(path))
 }

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { dragFile, recordDrags } from './fixtures/file-drag.ts'
 import { FRAMED_PAGE, serveFramedPage } from './fixtures/framed-page.ts'
-import { createDeck, DECKS, gotoEditor, openEditor, signInAsEditor, STUDIO } from './fixtures/servers.ts'
+import { createDeck, DECKS, editorFrame, expectEditorLoaded, gotoEditor, openEditor, signInAsEditor, STUDIO } from './fixtures/servers.ts'
 
 // The plugin `missing-messages.client.ts` of the editor writes each key a locale
 // lacks once the page carries its flag; a key of the messages of the editor fails the test.
@@ -44,8 +44,8 @@ test('a frame of the slide on screen loads again once the text of the slide chan
   await page.goto(`${STUDIO}/edit/cadres`)
 
   // The caret in the slide opens it in the preview, and Reveal loads its frame.
-  await page.locator('.cm-line', { hasText: '## Page intégrée' }).click()
-  const slide = page.locator('.reveal .slides section.present')
+  await editorFrame(page).locator('.cm-line', { hasText: '## Page intégrée' }).click()
+  const slide = editorFrame(page).locator('.reveal .slides section.present')
   await expect(slide.locator('iframe')).toHaveAttribute('src', FRAMED_PAGE)
 
   // A retry holds the title of the earlier attempt.
@@ -61,9 +61,9 @@ test('a slide drawn again keeps its place while the preview stays on its slide',
   await signInAsEditor(page)
   await page.goto(`${STUDIO}/edit/cadres`)
 
-  const heading = page.locator('.cm-line', { hasText: '## Page intégrée' })
+  const heading = editorFrame(page).locator('.cm-line', { hasText: '## Page intégrée' })
   await heading.click()
-  const slide = page.locator('.reveal .slides section.present')
+  const slide = editorFrame(page).locator('.reveal .slides section.present')
   await expect(slide.locator('iframe')).toHaveAttribute('src', FRAMED_PAGE)
   await page.getByRole('button', { name: 'Follow the slide under the cursor' }).click()
 
@@ -76,10 +76,10 @@ test('a slide drawn again keeps its place while the preview stays on its slide',
   await expect(slide.locator('iframe')).toHaveAttribute('src', FRAMED_PAGE)
 
   // The slide before it stays hidden.
-  await page.locator('.cm-line', { hasText: '## Quatre' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '## Quatre' }).click()
   await page.keyboard.press('End')
   await page.keyboard.type(` ${mark}`)
-  await expect(page.locator('.reveal .slides section', { hasText: `Quatre ${mark}` })).toBeHidden()
+  await expect(editorFrame(page).locator('.reveal .slides section', { hasText: `Quatre ${mark}` })).toBeHidden()
   await expect(slide.locator('h2')).toContainText('Page intégrée')
 })
 
@@ -112,10 +112,10 @@ backgrounds:
 ![Lente](https://lent.example/photo.png)
 `)
   await gotoEditor(page, `/edit/${slug}`)
-  const problems = page.getByRole('list', { name: 'Problems in the text' }).getByRole('button', { name: 'image not found' })
+  const problems = editorFrame(page).getByRole('list', { name: 'Problems in the text' }).getByRole('button', { name: 'image not found' })
   await expect(problems).toHaveText(['Line 4: image not found', 'Line 13: image not found', 'Line 21: image not found'])
 
-  await page.locator('.cm-line', { hasText: '[plan]:' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '[plan]:' }).click()
   await page.keyboard.press('End')
   await page.keyboard.press('Shift+Home')
   await page.keyboard.type('[plan]: /images/placeholder.svg')
@@ -125,7 +125,7 @@ backgrounds:
 test('the list of problems places on its line an alias of a YAML head, which the render refuses', async ({ page }) => {
   await signInAsEditor(page)
   await page.goto(`${STUDIO}/edit/cadres`)
-  const end = page.locator('.cm-line', { hasText: '## Fin' })
+  const end = editorFrame(page).locator('.cm-line', { hasText: '## Fin' })
   await end.click()
   await page.keyboard.press('End')
   for (const line of ['', '::Columns', '---', 'first: &a Ventes', 'other: *a', '---', 'Texte', '::']) {
@@ -135,13 +135,13 @@ test('the list of problems places on its line an alias of a YAML head, which the
     await page.keyboard.press('Escape')
   }
 
-  const lines = await page.locator('.cm-line').allTextContents()
+  const lines = await editorFrame(page).locator('.cm-line').allTextContents()
   const alias = lines.indexOf('other: *a') + 1
-  const issues = page.getByRole('list', { name: 'Problems in the text' })
+  const issues = editorFrame(page).getByRole('list', { name: 'Problems in the text' })
   await expect(issues).toContainText('Preview not updated')
   await issues.locator('[tabindex="0"]').focus()
-  await expect(page.getByRole('tooltip').filter({ hasText: 'The preview shows the last readable version' })).toHaveText('The preview shows the last readable version: fix first the lines listed beside this message.')
-  await page.locator('.cm-content').focus()
+  await expect(editorFrame(page).getByRole('tooltip').filter({ hasText: 'The preview shows the last readable version' })).toHaveText('The preview shows the last readable version: fix first the lines listed beside this message.')
+  await editorFrame(page).locator('.cm-content').focus()
   await expect(issues.getByRole('button', { name: `Line ${alias}: attributes of “Columns” to fix` })).toBeVisible()
 
   // The deck the other cases open stays readable.
@@ -149,13 +149,13 @@ test('the list of problems places on its line an alias of a YAML head, which the
     await page.keyboard.press('Shift+ArrowUp')
   await page.keyboard.press('Shift+End')
   await page.keyboard.press('Backspace')
-  await expect(page.getByText('Preview not updated')).toBeHidden()
+  await expect(editorFrame(page).getByText('Preview not updated')).toBeHidden()
 })
 
 test('the pane colors the names of the blocks and the keys of a YAML head, and dims its `---` like a separator', async ({ page }) => {
   await signInAsEditor(page)
   await page.goto(`${STUDIO}/edit/cadres`)
-  const end = page.locator('.cm-line', { hasText: '## Fin' })
+  const end = editorFrame(page).locator('.cm-line', { hasText: '## Fin' })
   await end.click()
   await page.keyboard.press('End')
   const typed = ['', '::::Columns', ':::Column', '::Chart', '---', 'alt: Ventes', '---', '::', ':::', '::::']
@@ -165,7 +165,7 @@ test('the pane colors the names of the blocks and the keys of a YAML head, and d
     await page.keyboard.press('Escape')
   }
 
-  const line = (text: string) => page.locator('.cm-line').filter({ hasText: new RegExp(`^${text}$`) })
+  const line = (text: string) => editorFrame(page).locator('.cm-line').filter({ hasText: new RegExp(`^${text}$`) })
   await expect(line('::::Columns').locator('.cm-mdc-name')).toHaveText('::::Columns')
   await expect(line('alt: Ventes').locator('.cm-yaml-key')).toHaveText('alt')
   // The first two are the `---` of the frontmatter; the last two are those of the head.
@@ -188,15 +188,15 @@ test('the preview colors a code block without a request to the server', async ({
   const requested: string[] = []
   page.on('request', request => requested.push(new URL(request.url()).pathname))
   await openEditor(page, '/edit/composants?solo')
-  await expect(page.locator('.reveal .code-key').first()).toBeAttached()
+  await expect(editorFrame(page).locator('.reveal .code-key').first()).toBeAttached()
   expect(requested.filter(path => path.startsWith('/api/_mdc'))).toEqual([])
 })
 
 test('a deck of the minimal theme offers the icons without the pictograms', async ({ page }) => {
   await signInAsEditor(page)
   await page.goto(`${STUDIO}/edit/mise-en-page-minimal`)
-  await page.getByRole('button', { name: 'Icons' }).click()
-  const panel = page.getByRole('dialog', { name: 'Icons' })
+  await editorFrame(page).getByRole('button', { name: 'Icons' }).click()
+  const panel = editorFrame(page).getByRole('dialog', { name: 'Icons' })
   await expect(panel).toBeVisible()
   await expect(panel.getByRole('tab')).toHaveCount(0)
   await expect(panel.getByText('Pictograms')).toHaveCount(0)
@@ -209,27 +209,27 @@ for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
   test(`the ${mode} edit page keeps its header and its source pane`, async ({ page }) => {
     await openEditor(page, `/edit/composants${query}`)
     await expect(page.getByRole('banner')).toMatchAriaSnapshot({ name: `${mode}-header.aria.yml` })
-    await expect(page.getByRole('region', { name: 'Presentation source' })).toMatchAriaSnapshot({ name: `${mode}-source.aria.yml` })
+    await expect(editorFrame(page).getByRole('region', { name: 'Presentation source' })).toMatchAriaSnapshot({ name: `${mode}-source.aria.yml` })
     await expect(page.getByRole('toolbar', { name: 'Preview controls' })).toMatchAriaSnapshot({ name: `${mode}-preview-bar.aria.yml` })
   })
 }
 
 test('the menu “Insert” keeps its entries', async ({ page }) => {
   await openEditor(page, '/edit/composants?solo')
-  await page.getByRole('button', { name: 'Insert' }).click()
-  await expect(page.getByRole('dialog', { name: 'Insert' })).toMatchAriaSnapshot({ name: 'insert-menu.aria.yml' })
+  await editorFrame(page).getByRole('button', { name: 'Insert' }).click()
+  await expect(editorFrame(page).getByRole('dialog', { name: 'Insert' })).toMatchAriaSnapshot({ name: 'insert-menu.aria.yml' })
 })
 
 test('the panel “Properties” keeps the attributes of the component under the cursor', async ({ page }) => {
   await openEditor(page, '/edit/composants?solo')
-  await page.locator('.cm-line', { hasText: '::Quote{' }).click()
-  await page.getByRole('button', { name: 'Properties' }).click()
-  await expect(page.getByRole('dialog', { name: 'Properties' })).toMatchAriaSnapshot({ name: 'properties-panel.aria.yml' })
+  await editorFrame(page).locator('.cm-line', { hasText: '::Quote{' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Properties' }).click()
+  await expect(editorFrame(page).getByRole('dialog', { name: 'Properties' })).toMatchAriaSnapshot({ name: 'properties-panel.aria.yml' })
 })
 
 test('the list of problems of a deck in fault keeps its entries', async ({ page }) => {
   await openEditor(page, '/edit/composant-en-faute')
-  await expect(page.getByRole('list', { name: 'Problems in the text' })).toMatchAriaSnapshot({ name: 'problems.aria.yml' })
+  await expect(editorFrame(page).getByRole('list', { name: 'Problems in the text' })).toMatchAriaSnapshot({ name: 'problems.aria.yml' })
 })
 
 test('the studio exports a deck in fault as a PDF and as a PowerPoint file at once', async ({ page }) => {
@@ -251,7 +251,7 @@ test('the studio exports a deck in fault as a PDF and as a PowerPoint file at on
 // takes its mark away and compares the title to the text it found.
 
 async function titleLine(page: Page) {
-  const line = page.locator('.cm-line').filter({ hasText: /^# Écrans/ })
+  const line = editorFrame(page).locator('.cm-line').filter({ hasText: /^# Écrans/ })
   return { line, text: (await line.textContent())! }
 }
 
@@ -260,7 +260,7 @@ async function titleLine(page: Page) {
 async function expectHeldByServer(page: Page, text: string) {
   const other = await page.context().newPage()
   await other.goto(page.url())
-  await expect(other.getByText('Loading the editor…')).toHaveCount(0)
+  await expectEditorLoaded(other)
   // The line of the other tab carries the caret of the first one, with its name.
   const { line } = await titleLine(other)
   await expect.poll(() => line.evaluate((node) => {
@@ -288,13 +288,13 @@ test('a text typed in the shared draft comes back after a reload', async ({ page
   await expectHeldByServer(page, `${text}${mark}`)
 
   await page.reload()
-  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+  await expectEditorLoaded(page)
   await expect(line).toHaveText(`${text}${mark}`)
 
   await eraseAtEnd(page, line, mark.length)
   await expectHeldByServer(page, text)
   await page.reload()
-  await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+  await expectEditorLoaded(page)
   await expect(line).toHaveText(text)
 })
 
@@ -336,11 +336,12 @@ async function openNewDeck(page: Page, raw = '---\ntitle: Solo\n---\n\n# Solo\n'
 
 test('from the keyboard, saving then publishing keeps the focus on the button', async ({ page }) => {
   await openNewDeck(page)
-  await page.locator('.cm-line', { hasText: '# Solo' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '# Solo' }).click()
   await page.keyboard.press('End')
   await page.keyboard.type(' typed')
   for (const name of ['Save', 'Publish']) {
     const command = page.getByRole('button', { name, exact: true })
+    await expect(command).toBeEnabled()
     await command.press('Enter')
     await expect(page.getByText(name === 'Save' ? 'Draft saved' : 'Published', { exact: true }).first()).toBeVisible()
     await expect(command).toBeDisabled()
@@ -361,7 +362,7 @@ test('in solo, a text typed while the server publishes stays to publish', async 
   })
   await publish.click()
   await expect(publish).toBeDisabled()
-  await page.locator('.cm-line', { hasText: '# Solo' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '# Solo' }).click()
   await page.keyboard.press('End')
   await page.keyboard.type(' typed')
   answer()
@@ -385,7 +386,7 @@ test('until the shared draft arrives, the editor compares the draft it loaded wi
   await expect(publish.getByRole('tooltip')).toHaveText(/^Visitors see this draft, published as version 1 on/)
 
   await gotoEditor(page, `/edit/${slug}?solo`)
-  await page.locator('.cm-line', { hasText: '# Solo' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '# Solo' }).click()
   await page.keyboard.press('End')
   await page.keyboard.type(' typed')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -408,7 +409,7 @@ test('a private presentation whose draft changed says who can open its link', as
 
   await page.getByRole('button', { name: 'Publish', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Present', exact: true })).toBeVisible()
-  await page.locator('.cm-line', { hasText: '# Solo' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '# Solo' }).click()
   await page.keyboard.press('End')
   await page.keyboard.type(' typed')
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).not.toHaveAttribute('aria-disabled')
@@ -467,12 +468,12 @@ for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
   test(`in the ${mode} mode, the notice of a slide deleted in the outline brings it back`, async ({ page }) => {
     await openEditor(page, `/edit/ecrans${query}`)
     const title = 'Galerie sur un écran'
-    const heading = page.locator('.cm-line', { hasText: `## ${title}` })
-    await page.getByRole('button', { name: 'Outline' }).click()
-    await page.getByRole('button', { name: `Actions of “${title}”` }).click()
-    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    const heading = editorFrame(page).locator('.cm-line', { hasText: `## ${title}` })
+    await editorFrame(page).getByRole('button', { name: 'Outline' }).click()
+    await editorFrame(page).getByRole('button', { name: `Actions of “${title}”` }).click()
+    await editorFrame(page).getByRole('menuitem', { name: 'Delete' }).click()
     await expect(heading).toHaveCount(0)
-    await page.getByRole('button', { name: 'Undo' }).click()
+    await editorFrame(page).getByRole('button', { name: 'Undo' }).click()
     await expect(heading).toHaveCount(1)
   })
 }
@@ -480,135 +481,135 @@ for (const [mode, query] of [['shared', ''], ['solo', '?solo']]) {
 test('a deck opens with the caret on its first slide, where a button pressed before any click writes', async ({ page }) => {
   const slug = await createDeck(page, 'ouverture', '---\ntitle: Ouverture\n---\n\n# Bilan\n')
   await gotoEditor(page, `/edit/${slug}`)
-  await page.getByRole('button', { name: 'Bold' }).click()
-  await expect(page.locator('.cm-line')).toHaveText(['---', 'title: Ouverture', '---', '', '# **text**Bilan', ''])
+  await editorFrame(page).getByRole('button', { name: 'Bold' }).click()
+  await expect(editorFrame(page).locator('.cm-line')).toHaveText(['---', 'title: Ouverture', '---', '', '# **text**Bilan', ''])
 })
 
 test('Tab goes from one text of a slide template to the next, and leaves its settings whole', async ({ page }) => {
   await openNewDeck(page)
-  await page.getByRole('button', { name: 'Slide', exact: true }).click()
-  await page.getByRole('button', { name: 'Media + text' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Slide', exact: true }).click()
+  await editorFrame(page).getByRole('button', { name: 'Media + text' }).click()
   for (const text of ['Bilan', 'Trois écrans.', 'Une vue']) {
     await page.keyboard.type(text)
     await page.keyboard.press('Tab')
   }
   await page.keyboard.type('!')
-  await expect(page.locator('.cm-content')).toContainText('### Bilan:layout{media="right" size="1/2" src="/images/placeholder.svg" alt="Une vue"}Trois écrans.')
+  await expect(editorFrame(page).locator('.cm-content')).toContainText('### Bilan:layout{media="right" size="1/2" src="/images/placeholder.svg" alt="Une vue"}Trois écrans.')
 })
 
 test('speaker notes inserted at the end of a list start after a blank line', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\n- One\n- Two\n')
-  await page.locator('.cm-line', { hasText: '- Two' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '- Two' }).click()
   await page.keyboard.press('End')
-  await page.getByRole('button', { name: 'Insert' }).click()
-  await page.getByRole('option', { name: /^Speaker notes/ }).click()
+  await editorFrame(page).getByRole('button', { name: 'Insert' }).click()
+  await editorFrame(page).getByRole('option', { name: /^Speaker notes/ }).click()
   await expect.poll(async () => {
-    const lines = await page.locator('.cm-line').allTextContents()
+    const lines = await editorFrame(page).locator('.cm-line').allTextContents()
     return lines.slice(lines.indexOf('- Two'), lines.indexOf('- Two') + 3)
   }).toEqual(['- Two', '', '::Notes'])
 })
 
 test('in the frontmatter, Enter opens the next item of a list and an apostrophe stays in its value', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Solo\nbrand:\n  operatorAlt: \'Logo: Solo\'\n  ministry:\n    - One\n---\n\n# Solo\n')
-  await page.locator('.cm-line', { hasText: '- One' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '- One' }).click()
   await page.keyboard.press('End')
   await page.keyboard.press('Enter')
   await page.keyboard.type('Two')
-  await page.locator('.cm-line', { hasText: 'operatorAlt:' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: 'operatorAlt:' }).click()
   await page.keyboard.press('End')
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.type(' l\'été')
-  await expect.poll(async () => (await page.locator('.cm-line').allTextContents()).slice(2, 8)).toEqual(['brand:', '  operatorAlt: \'Logo: Solo l\'\'été\'', '  ministry:', '    - One', '    - Two', '---'])
+  await expect.poll(async () => (await editorFrame(page).locator('.cm-line').allTextContents()).slice(2, 8)).toEqual(['brand:', '  operatorAlt: \'Logo: Solo l\'\'été\'', '  ministry:', '    - One', '    - Two', '---'])
 })
 
 // A row of the outline renders again only when what it shows changes: a click
 // and F2 still reach its slide once a text typed above it has moved the slide.
 test('a click and F2 on a row of the outline reach its slide after a text typed above it', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\nIntro.\n\n---\n\n## Deux\n\n---\n\n## Trois\n')
-  await page.getByRole('button', { name: 'Outline' }).click()
-  await page.locator('.cm-line', { hasText: 'Intro.' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Outline' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: 'Intro.' }).click()
   await page.keyboard.press('End')
   await page.keyboard.type('abcdef')
-  await page.getByLabel('Slide 3: Trois', { exact: true }).click()
-  await expect(page.getByLabel('Slide 3: Trois', { exact: true })).toHaveAttribute('aria-current', 'true')
+  await editorFrame(page).getByLabel('Slide 3: Trois', { exact: true }).click()
+  await expect(editorFrame(page).getByLabel('Slide 3: Trois', { exact: true })).toHaveAttribute('aria-current', 'true')
 
-  await page.locator('.cm-line', { hasText: 'Intro.' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: 'Intro.' }).click()
   await page.keyboard.press('End')
   await page.keyboard.type('gh')
-  await page.getByLabel('Slide 3: Trois', { exact: true }).focus()
+  await editorFrame(page).getByLabel('Slide 3: Trois', { exact: true }).focus()
   await page.keyboard.press('F2')
-  await expect(page.getByRole('textbox', { name: 'Title of the slide' })).toHaveValue('Trois')
+  await expect(editorFrame(page).getByRole('textbox', { name: 'Title of the slide' })).toHaveValue('Trois')
 })
 
 test('the outline shows its slides as thumbnails that follow the text, and keeps the choice after a reload', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\nIntro.\n\n---\n\n## Deux\n\n---\n\n## Trois\n')
-  await page.getByRole('button', { name: 'Outline' }).click()
-  await page.getByRole('button', { name: 'Show thumbnails' }).click()
-  const thumbnail = (title: string) => page.getByLabel(`Slide ${title}`, { exact: true }).locator('.outline-thumbnail')
+  await editorFrame(page).getByRole('button', { name: 'Outline' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Show thumbnails' }).click()
+  const thumbnail = (title: string) => editorFrame(page).getByLabel(`Slide ${title}`, { exact: true }).locator('.outline-thumbnail')
   await expect(thumbnail('2: Deux')).toContainText('Deux')
   await expect(thumbnail('3: Trois')).toContainText('Trois')
 
-  await page.locator('.cm-line', { hasText: '## Deux' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '## Deux' }).click()
   await page.keyboard.press('End')
   await page.keyboard.type(' et demi')
   await expect(thumbnail('2: Deux et demi')).toContainText('Deux et demi')
   // The copies of the slides leave the ids of the preview to the preview.
-  await expect(page.locator('.outline-thumbnail [id]')).toHaveCount(0)
+  await expect(editorFrame(page).locator('.outline-thumbnail [id]')).toHaveCount(0)
 
   await page.reload()
   await expect(thumbnail('3: Trois')).toContainText('Trois')
-  await page.getByRole('button', { name: 'Show titles' }).click()
-  await expect(page.locator('.outline-thumbnail')).toHaveCount(0)
-  await expect(page.getByLabel('Slide 3: Trois', { exact: true })).toBeVisible()
+  await editorFrame(page).getByRole('button', { name: 'Show titles' }).click()
+  await expect(editorFrame(page).locator('.outline-thumbnail')).toHaveCount(0)
+  await expect(editorFrame(page).getByLabel('Slide 3: Trois', { exact: true })).toBeVisible()
 })
 
 test('a component that fails is listed once when the outline draws its slide too', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Solo\n---\n\n# Solo\n\n:icon-inline{:name="3"}\n')
-  const problem = page.getByText('component “icon-inline” not shown')
+  const problem = editorFrame(page).getByText('component “icon-inline” not shown')
   await expect(problem).toHaveCount(1)
-  await page.getByRole('button', { name: 'Outline' }).click()
-  await page.getByRole('button', { name: 'Show thumbnails' }).click()
-  await expect(page.locator('.outline-thumbnail')).toContainText('Solo')
+  await editorFrame(page).getByRole('button', { name: 'Outline' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Show thumbnails' }).click()
+  await expect(editorFrame(page).locator('.outline-thumbnail')).toContainText('Solo')
   await expect(problem).toHaveCount(1)
 })
 
 test('a thumbnail of the outline spaces the punctuation of a French deck as its slide does', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Bilan\nlang: fr\n---\n\n# Bilan : « juin »\n')
   const spaced = /^Bilan\u202F: «\u202Fjuin\u202F»$/
-  await expect(page.locator('.reveal.ready .slides section.present h1')).toHaveText(spaced)
-  await page.getByRole('button', { name: 'Outline' }).click()
-  await page.getByRole('button', { name: 'Show thumbnails' }).click()
-  await expect(page.locator('[data-row="0.0"] .outline-thumbnail h1')).toHaveText(spaced)
+  await expect(editorFrame(page).locator('.reveal.ready .slides section.present h1')).toHaveText(spaced)
+  await editorFrame(page).getByRole('button', { name: 'Outline' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Show thumbnails' }).click()
+  await expect(editorFrame(page).locator('[data-row="0.0"] .outline-thumbnail h1')).toHaveText(spaced)
 })
 
 test('the thumbnails of the outline show the bloc marque on the slides that carry it', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Bilan\ntheme: dsfr\nbrand:\n  ministry: Culture\n---\n\n# Bilan\n\n---\n\n## Suite\n\n---\n\n## Fin\n')
-  await page.getByRole('button', { name: 'Outline' }).click()
-  await page.getByRole('button', { name: 'Show thumbnails' }).click()
-  const thumbnails = page.locator('.outline-thumbnail')
+  await editorFrame(page).getByRole('button', { name: 'Outline' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Show thumbnails' }).click()
+  const thumbnails = editorFrame(page).locator('.outline-thumbnail')
   await expect(thumbnails.nth(2)).toContainText('Fin')
   await expect(thumbnails.nth(0)).toContainText('Culture')
-  await expect(page.locator('.outline-thumbnail .slide-brand')).toHaveCount(1)
+  await expect(editorFrame(page).locator('.outline-thumbnail .slide-brand')).toHaveCount(1)
 
-  await page.locator('.cm-line', { hasText: 'ministry:' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: 'ministry:' }).click()
   await page.keyboard.press('End')
   await page.keyboard.type('\nslides: all')
-  await expect(page.getByRole('listbox', { name: 'Completions' })).toBeVisible()
+  await expect(editorFrame(page).getByRole('listbox', { name: 'Completions' })).toBeVisible()
   await page.keyboard.press('Enter')
-  await expect(page.locator('.outline-thumbnail .slide-brand')).toHaveCount(3)
+  await expect(editorFrame(page).locator('.outline-thumbnail .slide-brand')).toHaveCount(3)
 })
 
 test('the layout panel measures a slide with the bloc marque only where the deck shows it', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Bilan\ntheme: dsfr\nbrand:\n  ministry: Culture\n---\n\n# Bilan\n\n---\n\n## Suite\n\nTexte.\n')
-  const probe = page.locator('.layout-probe')
-  await page.locator('.cm-line', { hasText: 'Texte.' }).click()
-  await page.getByRole('button', { name: 'Layout' }).click()
+  const probe = editorFrame(page).locator('.layout-probe')
+  await editorFrame(page).locator('.cm-line', { hasText: 'Texte.' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Layout' }).click()
   await expect(probe.locator('section').first()).toContainText('Suite')
   await expect(probe.locator('.slide-brand')).toHaveCount(0)
 
   await page.keyboard.press('Escape')
-  await page.locator('.cm-line', { hasText: '# Bilan' }).click()
-  await page.getByRole('button', { name: 'Layout' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '# Bilan' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Layout' }).click()
   await expect(probe.locator('section').first()).toContainText('Bilan')
   await expect(probe.locator('section:not(:has(.slide-brand))')).toHaveCount(0)
 })
@@ -616,31 +617,31 @@ test('the layout panel measures a slide with the bloc marque only where the deck
 // A row whose place changes is a new row of the list: it draws its thumbnail too.
 test('a slide that moves under the one before it keeps a thumbnail in the outline', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Solo\nsyntax:\n  split: heading\n---\n\n# Solo\n\n## Deux\n\nTexte.\n\n## Trois\n\nFin.\n')
-  await page.getByRole('button', { name: 'Outline' }).click()
-  await page.getByRole('button', { name: 'Show thumbnails' }).click()
-  await expect(page.locator('[data-row="2.0"] .outline-thumbnail')).toContainText('Trois')
+  await editorFrame(page).getByRole('button', { name: 'Outline' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Show thumbnails' }).click()
+  await expect(editorFrame(page).locator('[data-row="2.0"] .outline-thumbnail')).toContainText('Trois')
 
-  await page.locator('.cm-line', { hasText: '## Trois' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '## Trois' }).click()
   await page.keyboard.press('Home')
   await page.keyboard.type('#')
-  await expect(page.locator('[data-row="1.1"] .outline-thumbnail')).toContainText('Trois')
+  await expect(editorFrame(page).locator('[data-row="1.1"] .outline-thumbnail')).toContainText('Trois')
 })
 
 test('the first slide written in an empty deck draws its thumbnail in the outline', async ({ page }) => {
   await openNewDeck(page, '---\ntitle: Vide\n---\n\n')
-  await page.getByRole('button', { name: 'Outline' }).click()
-  await page.getByRole('button', { name: 'Show thumbnails' }).click()
-  await page.locator('.cm-content').click()
+  await editorFrame(page).getByRole('button', { name: 'Outline' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Show thumbnails' }).click()
+  await editorFrame(page).locator('.cm-content').click()
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type('# Premier')
-  await expect(page.locator('[data-row="0.0"] .outline-thumbnail')).toContainText('Premier')
+  await expect(editorFrame(page).locator('[data-row="0.0"] .outline-thumbnail')).toContainText('Premier')
 })
 
 for (const [mode, query, text] of [['shared', '', 'Capture a snapshot of the draft'], ['solo', '?solo', 'Save the draft and capture a snapshot']]) {
   test(`in the ${mode} mode, the help gives what Mod-s does`, async ({ page }) => {
     await openEditor(page, `/edit/ecrans${query}`)
-    await page.getByRole('button', { name: 'Help', exact: true }).click()
-    const help = page.getByRole('dialog', { name: 'Help' })
+    await editorFrame(page).getByRole('button', { name: 'Help', exact: true }).click()
+    const help = editorFrame(page).getByRole('dialog', { name: 'Help' })
     await help.getByRole('tab', { name: 'Shortcuts' }).click()
     await expect(help.getByText(text!, { exact: true })).toBeVisible()
   })
@@ -650,7 +651,7 @@ test('a file dropped outside the text leaves the page in place, and an image dro
   test.skip(browserName !== 'chromium', 'The drag of a file goes through the DevTools of Chromium.')
   await openEditor(page, '/edit/composants?solo')
   const image = fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url))
-  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  await expect(editorFrame(page).locator('.reveal')).toHaveClass(/\bready\b/)
   await page.evaluate(() => Object.assign(globalThis, { stayed: true }))
   let uploads = 0
   await page.route('**/api/media?*', (route) => {
@@ -658,15 +659,15 @@ test('a file dropped outside the text leaves the page in place, and an image dro
     return route.fulfill({ json: { src: '/media/0123456789abcdef0123456789abcdef.svg' } })
   })
   const drags = await recordDrags(page)
-  for (const zone of [page.getByRole('navigation').first(), page.getByRole('button', { name: 'Layout' }), page.getByRole('button', { name: 'Outline' })])
+  for (const zone of [page.getByRole('navigation').first(), editorFrame(page).getByRole('button', { name: 'Layout' }), editorFrame(page).getByRole('button', { name: 'Outline' })])
     await (await dragFile(page, zone, image)).drop()
   await expect.poll(async () => (await drags()).length).toBeGreaterThanOrEqual(3)
   expect(await drags()).not.toContain(false)
   expect([await page.evaluate(() => 'stayed' in globalThis), page.context().pages().length, uploads]).toEqual([true, 1, 0])
 
-  await page.locator('.cm-line', { hasText: '### Citation' }).click()
-  await (await dragFile(page, page.getByRole('group', { name: 'Slide' }), image)).drop()
-  await expect(page.locator('.cm-content')).toContainText('::Image{src="/media/0123456789abcdef0123456789abcdef.svg"')
+  await editorFrame(page).locator('.cm-line', { hasText: '### Citation' }).click()
+  await (await dragFile(page, editorFrame(page).getByRole('group', { name: 'Slide' }), image)).drop()
+  await expect(editorFrame(page).locator('.cm-content')).toContainText('::Image{src="/media/0123456789abcdef0123456789abcdef.svg"')
   expect(uploads).toBe(1)
 })
 
@@ -680,15 +681,15 @@ test('an image dropped on the photo of a slide takes its place, though the text 
     await route.fulfill({ json: { src: '/media/0123456789abcdef0123456789abcdef.svg' } })
   })
   const asked = page.waitForRequest('**/api/media?*')
-  await (await dragFile(page, page.locator('.reveal .slide-media-pane'), fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url)))).drop()
+  await (await dragFile(page, editorFrame(page).locator('.reveal .slide-media-pane'), fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url)))).drop()
   await asked
-  await page.locator('.cm-line', { hasText: '# Bilan' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '# Bilan' }).click()
   await page.keyboard.press('End')
   await page.keyboard.type(' de juin')
-  await expect(page.locator('.reveal section.present h1')).toHaveText('Bilan de juin')
+  await expect(editorFrame(page).locator('.reveal section.present h1')).toHaveText('Bilan de juin')
   kept.resolve()
-  await expect(page.locator('.cm-line', { hasText: ':layout' })).toHaveText(':layout{media="right" src="/media/0123456789abcdef0123456789abcdef.svg" alt="Une vue"}')
-  await expect(page.locator('.cm-content')).not.toContainText('::Image')
+  await expect(editorFrame(page).locator('.cm-line', { hasText: ':layout' })).toHaveText(':layout{media="right" src="/media/0123456789abcdef0123456789abcdef.svg" alt="Une vue"}')
+  await expect(editorFrame(page).locator('.cm-content')).not.toContainText('::Image')
 })
 
 test('an image dropped around the text of a slide takes the place of the photo behind it, and one dropped on the text joins the slide', async ({ page, browserName }) => {
@@ -697,13 +698,13 @@ test('an image dropped around the text of a slide takes the place of the photo b
   await gotoEditor(page, `/edit/${slug}?solo`)
   await page.route('**/api/media?*', route => route.fulfill({ json: { src: '/media/0123456789abcdef0123456789abcdef.svg' } }))
   const image = fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url))
-  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
-  await (await dragFile(page, page.getByRole('group', { name: 'Slide' }), image)).drop()
-  await expect(page.locator('.cm-line', { hasText: ':layout' })).toHaveText(':layout{media="behind" src="/media/0123456789abcdef0123456789abcdef.svg" alt="Une vue"}')
-  await expect(page.locator('.cm-content')).not.toContainText('::Image')
-  await expect(page.locator('.reveal section.present')).toHaveAttribute('data-background-image', /\/media\//)
-  await (await dragFile(page, page.locator('.reveal section.present h3'), image)).drop()
-  await expect(page.locator('.cm-content')).toContainText('::Image{src="/media/0123456789abcdef0123456789abcdef.svg"')
+  await expect(editorFrame(page).locator('.reveal')).toHaveClass(/\bready\b/)
+  await (await dragFile(page, editorFrame(page).getByRole('group', { name: 'Slide' }), image)).drop()
+  await expect(editorFrame(page).locator('.cm-line', { hasText: ':layout' })).toHaveText(':layout{media="behind" src="/media/0123456789abcdef0123456789abcdef.svg" alt="Une vue"}')
+  await expect(editorFrame(page).locator('.cm-content')).not.toContainText('::Image')
+  await expect(editorFrame(page).locator('.reveal section.present')).toHaveAttribute('data-background-image', /\/media\//)
+  await (await dragFile(page, editorFrame(page).locator('.reveal section.present h3'), image)).drop()
+  await expect(editorFrame(page).locator('.cm-content')).toContainText('::Image{src="/media/0123456789abcdef0123456789abcdef.svg"')
 })
 
 test('in the shared mode, an image that comes right after some words is undone without them', async ({ page, browserName }) => {
@@ -711,25 +712,25 @@ test('in the shared mode, an image that comes right after some words is undone w
   const slug = await createDeck(page, 'annuler', '---\ntitle: Annuler\n---\n\n### Bilan\n\nTexte\n')
   await gotoEditor(page, `/edit/${slug}`)
   await page.route('**/api/media?*', route => route.fulfill({ json: { src: '/media/0123456789abcdef0123456789abcdef.svg' } }))
-  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
-  const image = await dragFile(page, page.getByRole('group', { name: 'Slide' }), fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url)))
-  const text = page.locator('.cm-line', { hasText: 'Texte' })
+  await expect(editorFrame(page).locator('.reveal')).toHaveClass(/\bready\b/)
+  const image = await dragFile(page, editorFrame(page).getByRole('group', { name: 'Slide' }), fileURLToPath(new URL('../../public/images/placeholder.svg', import.meta.url)))
+  const text = editorFrame(page).locator('.cm-line', { hasText: 'Texte' })
   await text.click()
   await page.keyboard.press('End')
   await page.keyboard.type(' de juin')
   await image.drop()
-  await expect(page.locator('.cm-content')).toContainText('::Image')
+  await expect(editorFrame(page).locator('.cm-content')).toContainText('::Image')
   await page.keyboard.press('ControlOrMeta+z')
-  await expect(page.locator('.cm-content')).not.toContainText('::Image')
+  await expect(editorFrame(page).locator('.cm-content')).not.toContainText('::Image')
   await expect(text).toHaveText('Texte de juin')
 })
 
 test('the preview takes the size that the header gives to the slides while the person writes it', async ({ page }) => {
   const slug = await createDeck(page, 'taille', '---\ntitle: Taille\ntheme: dsfr\nreveal:\n  width: 1000\n---\n\n# Titre\n')
   await gotoEditor(page, `/edit/${slug}?solo`)
-  const slides = page.locator('.reveal .slides')
+  const slides = editorFrame(page).locator('.reveal .slides')
   await expect(slides).toHaveCSS('width', '1000px')
-  await page.locator('.cm-line', { hasText: 'width: 1000' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: 'width: 1000' }).click()
   await page.keyboard.press('End')
   for (let digit = 0; digit < 4; digit++)
     await page.keyboard.press('Backspace')
@@ -741,7 +742,7 @@ test('the preview takes the size that the header gives to the slides while the p
   for (let character = 0; character < 3; character++)
     await page.keyboard.press('Backspace')
   await page.keyboard.type('0')
-  await expect(page.locator('.cm-line', { hasText: 'width: 0' })).toBeVisible()
+  await expect(editorFrame(page).locator('.cm-line', { hasText: 'width: 0' })).toBeVisible()
   await page.keyboard.press('Backspace')
   await page.keyboard.type('1280')
   await expect(slides).toHaveCSS('width', '1280px')

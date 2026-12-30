@@ -3,34 +3,33 @@ import type { PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
 import type { StudioPanel } from '#shared/telemetry/events'
 /**
- * The edit page of a deck: it loads the draft, opens it as a shared draft
- * unless `?solo`, saves and publishes it, and shows it in the editor (`DeckEditor`).
+ * The edit page of a deck: it loads the draft, saves and publishes it, and shows
+ * the editor in a frame of the deck origin (`/editor-frame`), which opens it as a
+ * shared draft unless `?solo`. The page holds the session of the person; the
+ * frame draws the text, which another person may have written.
  *
  * The pane loads DRAFT-first (`?draft`): the editor must show what "Enregistrer"
  * saved, not the published version. Saving persists the draft through
  * `PUT /api/presentations/:slug`; publishing stays a separate explicit act.
  * Markdown stays the source of truth.
  */
-import type { EditorView, KeyBinding } from '@codemirror/view'
-import type { ImageGesture, ImagePlace } from '@vignettes/editor/image-input'
 import type { Ref } from 'vue'
 import { FIRST_SPACE } from '#shared/spaces'
 import { useQuery, useQueryCache } from '@pinia/colada'
 import { deckApi } from '../../api'
-import { useCollabDraft } from '../../composables/useCollabDraft'
 import { useDeckLinks } from '../../composables/useDeckLinks'
 import { useDeckPublication } from '../../composables/useDeckPublication'
-import { useDocsAddress } from '../../composables/useDocsAddress'
-import { useEditorImageUpload } from '../../composables/useEditorImageUpload'
-import { useInstanceLinks } from '../../composables/useInstanceLinks'
+import { useDraftIndicator } from '../../composables/useDraftIndicator'
+import { useEditorFrame } from '../../composables/useEditorFrame'
+import { useFrameAnswers } from '../../composables/useFrameAnswers'
 import { useSnapshotCapture } from '../../composables/useSnapshotCapture'
+import { useSourceWidthPreference } from '../../composables/useSourceWidthPreference'
 import { useStudioEvent } from '../../composables/useStudioEvent'
+import { useUiTheme } from '../../composables/useUiTheme'
 import { presentationsQuery, projectsQuery } from '../../queries'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { loginAddress, pageAddress } = useSpaceAddress()
-const docsUrl = useDocsAddress()
-const links = useInstanceLinks()
 
 definePageMeta({ layout: false })
 
@@ -78,31 +77,111 @@ const { data, error } = await useAsyncData(`edit-${slug}`, () => deckApi.loadDra
 const writable = computed(() => data.value?.writable !== false)
 // A deck that failed to load names no space, and opens no shared draft.
 const collabEnabled = computed(() => Boolean(data.value) && writable.value && !soloRequested.value)
-const collab = useCollabDraft(slug, () => data.value?.space ?? FIRST_SPACE, raw, collabEnabled)
+
+// ── The frame of the editor ─────────────────────────────────────────────────
+
+// Folder paths feed the frontmatter completion. Shares the catalog's `projects`
+// query cache (same key) so navigating from the catalog needs no extra fetch.
+const { data: projectsData } = useQuery(projectsQuery(requestFetch))
+const projects = computed<Project[]>(() => projectsData.value ?? [])
+// A published theme compiled with other theme packages than this studio's
+// renders with another engine stylesheet; the frontmatter guide marks `theme:`.
+const { data: themeVersionGaps } = useFetch<string[]>('/api/themes/version-gaps', { default: () => [] })
+
+// The choices of the person, kept per browser: the lines wrap, the outline of
+// the slides beside the source, its slides as thumbnails or as titles, the
+// fragments of the preview step by step, and the width of the source pane.
+const wrapLines = useBrowserPreference('editor_wrap_lines', true)
+const outlineOpen = useBrowserPreference('editor_outline', false)
+const outlineThumbnails = useBrowserPreference('editor_outline_thumbnails', false)
+const fragmentSteps = useBrowserPreference('editor_fragment_steps', false)
+const sourceWidth = useSourceWidthPreference()
+
+const { user } = useAppSession()
+const { theme: uiTheme } = useUiTheme()
+const colorMode = useColorMode()
+const editOnSlide = useTrial('edit-on-slide')
+const { track } = useStudioEvent()
+
+const editorFrame = useTemplateRef<{ frame: HTMLIFrameElement | null }>('editorFrame')
+const editor = useEditorFrame({
+  target: () => editorFrame.value?.frame?.contentWindow,
+  raw,
+  shared: collabEnabled,
+  start: () => ({
+    slug,
+    space: data.value?.space ?? FIRST_SPACE,
+    writable: writable.value,
+    preferences: { wrap: wrapLines.value, outline: outlineOpen.value, thumbnails: outlineThumbnails.value, width: sourceWidth.value },
+    editOnSlide: editOnSlide.value,
+    slide: typeof route.query.slide === 'string' ? route.query.slide : undefined,
+    person: { name: user.value?.name || user.value?.login || '', login: user.value?.login },
+  }),
+  appearance: computed(() => ({ locale: locale.value, dark: colorMode.value === 'dark', uiTheme: uiTheme.value })),
+  names: computed(() => ({ folders: projects.value.map(p => p.slug), staleThemes: themeVersionGaps.value })),
+  steps: fragmentSteps,
+  answer: useFrameAnswers(slug),
+})
+const { connection, peers } = editor
+const syncIndicator = useDraftIndicator(connection)
+
+function reloadEditor() {
+  editor.waitAgain()
+  // Another origin gives no `reload`: the same address loads the page again.
+  editorFrame.value!.frame!.src = editor.address
+}
+
 const publication = useDeckPublication({
   slug,
   raw,
+  ahead: editor.ahead,
+  take: editor.take,
+  replace: editor.replace,
   source: error.value ? null : data.value,
   writable,
   collab: collabEnabled,
-  docSynced: collab.docSynced,
+  docSynced: computed(() => connection.value.arrived),
   requestFetch,
   onPublished: notifyPublished,
 })
-collab.onPublished(publication.refreshPublished)
-const { status: collabStatus, peers, indicator: syncIndicator, ended: collabEnded, localText: collabLocalText } = collab
 const { dirty, unpublished, neverPublished, publicationHint, saveState, publishState } = publication
+// The text that a page that closes, or an editor that does not answer, would lose.
+const unsavedText = computed(() => dirty.value || !connection.value.confirmed ? raw.value : '')
 
 // ⌘S captures a snapshot of the shared draft. Until the connection is up, the
 // server may hold an older text than the editor, so nothing is captured.
 const { capture: sendSnapshot } = useSnapshotCapture(slug, 'shortcut')
 function captureSnapshot() {
-  if (collabStatus.value !== 'connected') {
+  if (connection.value.status !== 'connected') {
     toast.add({ title: t('editor.collab.offline'), description: t('deck.history.snapshotOffline'), icon: 'i-lucide-cloud-off', color: 'error' })
     return
   }
   sendSnapshot()
 }
+
+const PREFERENCES = { wrap: wrapLines, outline: outlineOpen, thumbnails: outlineThumbnails }
+editor.onReport((message) => {
+  switch (message.type) {
+    case 'published':
+      publication.refreshPublished()
+      break
+    case 'preference':
+      PREFERENCES[message.name].value = message.on
+      break
+    case 'source-width':
+      sourceWidth.value = message.width
+      break
+    case 'event':
+      track(message.event.name, message.event.data as never)
+      break
+    case 'save':
+      if (collabEnabled.value)
+        captureSnapshot()
+      else
+        publication.save()
+      break
+  }
+})
 
 if (error.value) {
   // The status alone, never the message of the request: it names the route and
@@ -118,75 +197,6 @@ else if (data.value) {
 // The folder of the deck, for the path back in the header.
 const { data: viewer } = useDeckViewer(slug)
 
-// ── Editor ──────────────────────────────────────────────────────────────────
-
-const deckEditor = useTemplateRef<{ view?: EditorView, writable: boolean }>('deckEditor')
-const editorView = computed(() => deckEditor.value?.view)
-// The editor holds the text once the shared document has arrived, in collab mode.
-const documentReady = computed(() => !collabEnabled.value || collab.docSynced.value)
-// The person may write while the shared draft runs; `collabWriteGate` holds
-// every change until the shared text arrives.
-const documentWritable = computed(() => writable.value && !collabEnded.value)
-const editorWritable = computed(() => deckEditor.value?.writable ?? false)
-
-function reloadPage() {
-  window.location.reload()
-}
-
-async function copyCollabLocalText() {
-  try {
-    await navigator.clipboard.writeText(collabLocalText.value)
-    toast.add({ title: t('editor.collab.copied'), icon: 'i-lucide-check', color: 'success' })
-  }
-  catch {
-    toast.add({ title: t('editor.collab.copyFailed'), icon: 'i-lucide-triangle-alert', color: 'error' })
-  }
-}
-
-// The text of the tab can be copied when the draft stopped after it arrived. A
-// deck past the limit opens in solo, where a shorter text can be saved.
-const collabEndedActions = computed(() => [
-  collabEnded.value === 'tooLong'
-    ? { label: t('editor.collab.switchToSolo'), icon: 'i-lucide-pencil', color: 'neutral' as const, variant: 'outline' as const, to: pageAddress(`/edit/${slug}?solo`), external: true }
-    : { label: t('editor.collab.reload'), icon: 'i-lucide-refresh-cw', color: 'neutral' as const, variant: 'outline' as const, onClick: reloadPage },
-  ...(collabLocalText.value ? [{ label: t('editor.collab.copyLocal'), icon: 'i-lucide-copy', color: 'neutral' as const, variant: 'ghost' as const, onClick: copyCollabLocalText }] : []),
-])
-
-// A published theme compiled with other theme packages than this studio's
-// renders with another engine stylesheet; the frontmatter guide marks `theme:`.
-const { data: themeVersionGaps } = useFetch<string[]>('/api/themes/version-gaps', { default: () => [] })
-
-const editOnSlide = useTrial('edit-on-slide')
-
-// The list of the pictograms, read when the editor first offers them.
-const pictograms = () => $fetch<string[]>('/api/pictograms')
-
-const hostKeys: KeyBinding[] = [
-  {
-    key: 'Mod-s',
-    run: () => {
-      if (collabEnabled.value)
-        captureSnapshot()
-      else
-        publication.save()
-      return true
-    },
-  },
-]
-
-const { inputHandlers, insertImages } = useEditorImageUpload(editorWritable, slug, collab.isolateUndo)
-
-function uploadChosenImages(files: File[], gesture: ImageGesture, place?: ImagePlace) {
-  if (editorView.value && editorWritable.value)
-    insertImages(editorView.value, files, gesture, place)
-}
-
-// Folder paths feed the frontmatter completion. Shares the catalog's `projects`
-// query cache (same key) so navigating from the catalog needs no extra fetch.
-const { data: projectsData } = useQuery(projectsQuery(requestFetch))
-const projects = computed<Project[]>(() => projectsData.value ?? [])
-const folders = computed(() => projects.value.map(p => p.slug))
-
 const breadcrumb = computed(() => {
   const project = projects.value.find(p => p.slug === viewer.value.project)
   const parent = project?.parent ? projects.value.find(p => p.slug === project.parent) : undefined
@@ -197,18 +207,6 @@ const breadcrumb = computed(() => {
     { label: deckTitle.value || slug },
   ]
 })
-
-// On by default, so a paragraph stays in the pane; a wrapped line continues
-// under its own text. The choice is kept per browser.
-const wrapLines = useBrowserPreference('editor_wrap_lines', true)
-
-// The outline of the slides beside the source, kept open or closed per browser.
-const outlineOpen = useBrowserPreference('editor_outline', false)
-// The outline shows its slides as thumbnails or as titles, kept per browser.
-const outlineThumbnails = useBrowserPreference('editor_outline_thumbnails', false)
-
-// The fragments of the preview step by step, or the slide in its final state.
-const fragmentSteps = useBrowserPreference('editor_fragment_steps', false)
 
 // An unsaved solo draft deserves the browser's "leave the page?" guard.
 function beforeUnload(e: BeforeUnloadEvent) {
@@ -241,7 +239,6 @@ async function notifyPublished() {
 
 // ── Side panels ─────────────────────────────────────────────────────────────
 
-const { track } = useStudioEvent()
 const historyOpen = ref(false)
 
 // ── Metadata panel (shared with the catalog) ────────────────────────────────
@@ -314,7 +311,7 @@ async function onMetaSaved() {
       :slug="slug"
       :writable="writable"
       :collab="collabEnabled"
-      :collab-status="collabStatus"
+      :collab-status="connection.status"
       :peers="peers"
       :indicator="syncIndicator"
       :dirty="dirty"
@@ -326,47 +323,29 @@ async function onMetaSaved() {
       @versions="historyOpen = true"
     />
 
-    <DeckEditor
-      ref="deckEditor"
-      v-model="raw"
-      v-model:wrap="wrapLines"
-      v-model:outline="outlineOpen"
-      v-model:outline-thumbnails="outlineThumbnails"
+    <EditorNotices
+      :slug="slug"
+      :stopped="editor.stopped.value"
+      :failure="editor.failure.value"
+      :kept-texts="editor.keptTexts.value"
+      :unsaved-text="unsavedText"
+      @reload-editor="reloadEditor"
+      @dismiss-kept="index => editor.keptTexts.value.splice(index, 1)"
+    />
+
+    <EditorFrame
+      ref="editorFrame"
       v-model:fragment-steps="fragmentSteps"
-      :document-sync="collabEnabled ? 'extension' : 'model'"
-      :host-keys="hostKeys"
-      :input-handlers="inputHandlers"
-      :document-extensions="collab.extensions.value"
-      :undo="collabEnabled ? collab : undefined"
-      :ready="documentReady"
-      :writable="documentWritable"
-      :docs-url="docsUrl"
-      :links="links"
-      :stale-themes="themeVersionGaps"
-      :folders="folders"
-      :pictograms="pictograms"
-      :edit-on-slide="editOnSlide"
-      :initial-slide="typeof route.query.slide === 'string' ? route.query.slide : undefined"
-      :autosave="collabEnabled"
-      layout-storage="cookie"
-      :track="track"
-      @upload-images="uploadChosenImages"
+      :address="editor.address"
+      :bar="editor.bar.value"
+      :pending="!editor.bar.value && !editor.failure.value"
+      :source-share="sourceWidth"
+      @toggle-follow="editor.toggleFollow"
+      @bar-size="editor.setBarSize"
     >
-      <template #source-notice>
-        <UAlert
-          v-if="collabEnded"
-          role="alert"
-          color="warning"
-          variant="subtle"
-          icon="i-lucide-cloud-off"
-          :title="t(`editor.collab.ended.${collabEnded}`)"
-          :actions="collabEndedActions"
-          class="rounded-none border-b border-default"
-        />
-      </template>
       <!-- The deck opened in a new tab: the draft to preview it and the
            version the visitors see to present it. -->
-      <template #commands="{ slideHash }">
+      <template #commands="{ slideHash, settling }">
         <DeckControlButton
           v-if="writable"
           labelled
@@ -397,7 +376,7 @@ async function onMetaSaved() {
           :label="t('editor.publication.publish')"
           :tip="publishState === 'publishing' ? t('editor.publication.publishing') : publicationHint"
           :badge="unpublished === true && publishState !== 'publishing'"
-          :disabled="unpublished !== true || publishState === 'publishing'"
+          :disabled="settling || unpublished !== true || publishState === 'publishing'"
           @click="publication.publish"
         >
           <UIcon
@@ -406,7 +385,7 @@ async function onMetaSaved() {
           />
         </DeckControlButton>
       </template>
-    </DeckEditor>
+    </EditorFrame>
 
     <DeckMetaSlideover
       v-if="metaItem"
@@ -426,14 +405,3 @@ async function onMetaSaved() {
     />
   </div>
 </template>
-
-<style>
-/* A remote caret pulses gently so a peer's activity reads at a glance. */
-@keyframes y-caret-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-.cm-ySelectionCaret {
-  animation: y-caret-pulse 1.1s ease-in-out infinite;
-}
-</style>

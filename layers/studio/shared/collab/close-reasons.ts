@@ -6,6 +6,13 @@
  */
 export const CLOSE_REASONS = { lineage: 'Draft lineage', tooLong: 'Deck too long', suspended: 'Suspended', closed: 'Closed' } as const
 
+/**
+ * The reason of the close of a connection whose ticket has reached its end: the
+ * editor opens another connection with a new ticket, which the session of the
+ * person allows or not.
+ */
+export const TICKET_ENDED = 'Ticket ended'
+
 export const STOPPING_CLOSES: readonly string[] = Object.values(CLOSE_REASONS)
 
 /**

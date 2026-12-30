@@ -40,13 +40,14 @@ async function settle(page: Page): Promise<void> {
   if (await page.locator('.reveal').count())
     await expect(page.locator('.reveal').first()).toHaveClass(/\bready\b/)
   if (new URL(page.url()).pathname.startsWith('/edit/')) {
-    await page.locator('.cm-content').first().waitFor()
+    const editor = page.frameLocator('iframe[title="Editor of the presentation"], iframe[title="Éditeur de la présentation"]')
+    await editor.locator('.cm-content').first().waitFor()
     await page.waitForFunction(() => {
       const header = document.querySelector('[data-collab-status]')
       return !header || header.getAttribute('data-collab-status') === 'connected'
     })
     // The preview of the editor mounts after its text: wait for its deck too.
-    await expect(page.locator('.reveal').first()).toHaveClass(/\bready\b/)
+    await expect(editor.locator('.reveal').first()).toHaveClass(/\bready\b/)
   }
 }
 

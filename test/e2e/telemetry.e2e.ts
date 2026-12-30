@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import type { Sent } from './fixtures/umami.ts'
 import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
-import { DECKS, openEditor, STUDIO } from './fixtures/servers.ts'
+import { DECKS, editorFrame, openEditor, STUDIO } from './fixtures/servers.ts'
 import { interceptPageViews } from './fixtures/umami.ts'
 
 // The Umami host of the second server of `playwright.config.ts`.
@@ -130,22 +130,22 @@ async function expectEvent(sent: Sent[], name: string, data: Record<string, stri
 
 test('a component inserted by the menu “Insert” sends its name', async ({ page }) => {
   const sent = await collectEditorEvents(page)
-  await page.getByRole('button', { name: 'Insert' }).click()
-  await page.getByRole('option', { name: /^Quote/ }).click()
+  await editorFrame(page).getByRole('button', { name: 'Insert' }).click()
+  await editorFrame(page).getByRole('option', { name: /^Quote/ }).click()
   await expectEvent(sent, 'editor-inserted', { kind: 'component', name: 'Quote', via: 'toolbar' })
 })
 
 test('a slide inserted by the menu “Slide” sends its template', async ({ page }) => {
   const sent = await collectEditorEvents(page)
-  await page.getByRole('button', { name: 'Slide', exact: true }).click()
-  await page.getByRole('button', { name: 'Empty slide' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Slide', exact: true }).click()
+  await editorFrame(page).getByRole('button', { name: 'Empty slide' }).click()
   await expectEvent(sent, 'editor-inserted', { kind: 'slide', template: 'empty', via: 'toolbar' })
 })
 
 test('a component inserted from the help sends its name', async ({ page }) => {
   const sent = await collectEditorEvents(page)
-  await page.getByRole('button', { name: 'Help' }).click()
-  await page.getByRole('button', { name: 'Insert Quote' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Help' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Insert Quote' }).click()
   await expect.poll(() => sent.filter(event => event.payload.name).map(event => [event.payload.name, event.payload.data])).toEqual([
     ['panel-opened', { panel: 'help' }],
     ['editor-inserted', { kind: 'component', name: 'Quote', via: 'help' }],
@@ -154,8 +154,8 @@ test('a component inserted from the help sends its name', async ({ page }) => {
 
 test('an image from an address sends a placeholder image', async ({ page }) => {
   const sent = await collectEditorEvents(page)
-  await page.getByRole('button', { name: 'Insert' }).click()
-  await page.getByRole('option', { name: 'Image from an address' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Insert' }).click()
+  await editorFrame(page).getByRole('option', { name: 'Image from an address' }).click()
   await expectEvent(sent, 'editor-inserted', { kind: 'image', source: 'placeholder', via: 'toolbar' })
 })
 
@@ -163,7 +163,7 @@ test('an image file chosen in the toolbar is uploaded, and sends a file image', 
   const sent = await collectEditorEvents(page)
   const uploaded = page.waitForResponse(response => response.url().includes('/api/media') && response.request().method() === 'POST')
   const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Add an image' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Add an image' }).click()
   await (await chooser).setFiles({
     name: 'point.svg',
     mimeType: 'image/svg+xml',
@@ -175,16 +175,16 @@ test('an image file chosen in the toolbar is uploaded, and sends a file image', 
 
 test('a media placed by the panel “Layout” sends its placement', async ({ page }) => {
   const sent = await collectEditorEvents(page)
-  await page.locator('.cm-line', { hasText: '### Citation' }).click()
-  await page.getByRole('button', { name: 'Layout' }).click()
-  await page.getByRole('dialog', { name: 'Layout' }).getByRole('button', { name: 'Right' }).click()
+  await editorFrame(page).locator('.cm-line', { hasText: '### Citation' }).click()
+  await editorFrame(page).getByRole('button', { name: 'Layout' }).click()
+  await editorFrame(page).getByRole('dialog', { name: 'Layout' }).getByRole('button', { name: 'Right' }).click()
   await expectEvent(sent, 'layout-applied', { via: 'placement' })
 })
 
 for (const [panel, open] of [
-  ['help', (page: Page) => page.getByRole('button', { name: 'Help' }).click()],
-  ['symbols', (page: Page) => page.getByRole('button', { name: 'Icons' }).click()],
-  ['outline', (page: Page) => page.getByRole('button', { name: 'Outline' }).click()],
+  ['help', (page: Page) => editorFrame(page).getByRole('button', { name: 'Help' }).click()],
+  ['symbols', (page: Page) => editorFrame(page).getByRole('button', { name: 'Icons' }).click()],
+  ['outline', (page: Page) => editorFrame(page).getByRole('button', { name: 'Outline' }).click()],
   ['history', (page: Page) => page.getByRole('button', { name: 'Versions' }).click()],
   ['meta', (page: Page) => page.getByRole('button', { name: 'Settings' }).click()],
 ] as const) {

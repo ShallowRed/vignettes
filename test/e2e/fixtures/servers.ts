@@ -90,7 +90,19 @@ export async function openEditor(page: Page, path: string) {
 /** Opens the edit page at `path` of the studio of the second server in the session of the page, once its editor has loaded. */
 export async function gotoEditor(page: Page, path: string) {
   await page.goto(`${STUDIO}${path}`)
+  await expectEditorLoaded(page)
+}
+
+/** Waits until the edit page shows its editor, and the editor its text. */
+export async function expectEditorLoaded(page: Page) {
   await expect(page.getByText('Loading the editor…')).toHaveCount(0)
+  await expect(editorFrame(page).locator('.cm-content')).toBeVisible()
+  await expect(editorFrame(page).getByText('Loading the editor…')).toHaveCount(0)
+}
+
+/** The editor of the edit page, in its frame of the deck origin. */
+export function editorFrame(page: Page) {
+  return page.frameLocator('iframe[title="Editor of the presentation"]')
 }
 
 /**

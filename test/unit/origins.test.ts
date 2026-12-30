@@ -59,6 +59,7 @@ const SIDES: Record<string, RouteSide> = {
   'DELETE /api/presentations/:slug/comments/:id/replies/:messageId': 'both',
   'PATCH /api/presentations/:slug/comments/:id/replies/:messageId': 'both',
   'POST /api/presentations/:slug/duplicate': 'studio',
+  'POST /api/presentations/:slug/edit-ticket': 'studio',
   'POST /api/presentations/:slug/freeze': 'studio',
   'GET /api/presentations/:slug/history': 'studio',
   'GET /api/presentations/:slug/markdown': 'studio',
@@ -102,7 +103,7 @@ const SIDES: Record<string, RouteSide> = {
   'POST /auth/recette': 'studio',
   'GET /backgrounds/**:path': 'both',
   'POST /backgrounds/**:path': 'studio',
-  'GET /collab': 'studio',
+  'GET /collab': 'both',
   'POST /collab': 'studio',
   'GET /deck-pass': 'deck',
   'GET /frozen/**:path': 'deck',
@@ -139,6 +140,7 @@ const SIDES: Record<string, RouteSide> = {
   'POST /__nuxt_island/**': 'studio',
   'GET /': 'studio',
   'GET /edit/[slug]': 'studio',
+  'GET /editor-frame': 'deck',
   'GET /confidentialite': 'studio',
   'GET /login': 'studio',
   'GET /p/[alias]': 'deck',
@@ -204,6 +206,7 @@ const OWNERS: Record<string, string> = {
   'GET /api/presentations/:slug/comments': 'space',
   'POST /api/presentations/:slug/comments': 'space',
   'POST /api/presentations/:slug/duplicate': 'space',
+  'POST /api/presentations/:slug/edit-ticket': 'space',
   'POST /api/presentations/:slug/freeze': 'space',
   'GET /api/presentations/:slug/history': 'space',
   'GET /api/presentations/:slug/markdown': 'space',
@@ -284,6 +287,7 @@ const OWNERS: Record<string, string> = {
   'POST /__nuxt_island/**': 'space',
   'GET /confidentialite': 'instance page',
   'GET /edit/[slug]': 'space page',
+  'GET /editor-frame': 'space page',
   'GET /': 'space page',
   'GET /login': 'instance page',
   'GET /p/[alias]': 'space page',
@@ -341,7 +345,7 @@ describe('routeSide', () => {
 
   it('names the pages of a deck', () => {
     expect(['/slides/talk', '/p/talk-2026', '/unlock/talk', '/frozen/talk/index.html'].every(isDeckPage)).toBe(true)
-    expect(['/slides/', '/edit/talk', '/', '/login', '/deck-pass'].some(isDeckPage)).toBe(false)
+    expect(['/slides/', '/edit/talk', '/', '/login', '/deck-pass', '/editor-frame'].some(isDeckPage)).toBe(false)
     expect(deckPage('/frozen/talk-2026/slides/talk--standalone/?x#/2')).toEqual({ page: 'frozen', rest: 'talk-2026/slides/talk--standalone/' })
   })
 })

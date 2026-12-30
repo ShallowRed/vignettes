@@ -16,6 +16,11 @@ describe('awarenessPeers', () => {
     const states = new Map([[1, user('Anonyme')], [2, user('Anonyme')], [3, user('Anonyme')]])
     expect(awarenessPeers(states, 1).map(peer => [peer.key, peer.self])).toEqual([['client-2', false], ['client-3', false]])
   })
+
+  it('gives a color and a name of its own form to a person whose browser declares others', () => {
+    const states = new Map([[2, { user: { name: 7, color: 'url(https://elsewhere.test)', login: 'alice' } }]])
+    expect(awarenessPeers(states, 1)).toEqual([{ key: 'alice', name: '7', color: peerColor('alice'), self: false }])
+  })
 })
 
 describe('peerColor', () => {
