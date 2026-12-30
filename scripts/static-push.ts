@@ -23,13 +23,17 @@ import { contentTypeOf } from '../layers/studio/shared/storage/content-types.ts'
 import { isS3BucketConfigured, s3BucketConfigFromEnv } from '../layers/studio/shared/storage/s3-bucket.ts'
 import { APP_FILE_DIRS, BUILD_DIR, cacheControlOf, STATIC_S3_ENV_PREFIX, staticObjectKey, unservedReferences } from '../layers/studio/shared/storage/static-s3.ts'
 
-/** The object key of each app file of a public directory, with its path on disk. */
+/**
+ * The object key of each app file of a public directory, with its path on disk.
+ * The bucket sends a file as it is, whatever the browser accepts: the compressed
+ * copies that Nitro writes for its server stay out.
+ */
 export function appFiles(publicDir: string): { key: string, path: string }[] {
   return APP_FILE_DIRS.flatMap((dir) => {
     let entries: string[]
     try {
       entries = readdirSync(join(publicDir, dir), { recursive: true, withFileTypes: true })
-        .filter(entry => entry.isFile())
+        .filter(entry => entry.isFile() && !/\.(?:br|gz)$/.test(entry.name))
         .map(entry => join(entry.parentPath, entry.name))
     }
     catch {

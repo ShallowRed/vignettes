@@ -23,6 +23,22 @@ test('the server-rendered page links the Reveal styles and the theme', async ({ 
   expect(css.some(sheet => sheet.includes('.reveal .slides'))).toBe(true)
 })
 
+test('the server compresses its scripts and stylesheets for a browser that accepts it', async ({ request, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The response does not depend on the browser.')
+  const html = await (await request.get(DECK)).text()
+  const files = ['js', 'css'].map(type => html.match(new RegExp(`"(/_nuxt/[^"]+\\.${type})"`))![1]!)
+  for (const file of files) {
+    const plain = await request.get(file, { headers: { 'accept-encoding': 'identity' } })
+    expect(plain.headers()['content-encoding']).toBeUndefined()
+    for (const encoding of ['br', 'gzip']) {
+      const compressed = await request.get(file, { headers: { 'accept-encoding': encoding } })
+      expect(compressed.headers()).toMatchObject({ 'content-encoding': encoding, 'content-type': plain.headers()['content-type'], 'cache-control': plain.headers()['cache-control'] })
+      expect(compressed.headers().vary).toMatch(/accept-encoding/i)
+      expect(await compressed.text()).toBe(await plain.text())
+    }
+  }
+})
+
 test('the server colors the code of a deck and serves no route that colors code', async ({ request, browserName }) => {
   test.skip(browserName !== 'chromium', 'The answers of the server do not depend on the browser.')
   expect(await (await request.get('/slides/composants')).text()).toContain('class="code-key"')

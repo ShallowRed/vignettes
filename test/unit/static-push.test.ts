@@ -8,6 +8,8 @@ function publicDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'static-push-'))
   for (const [path, body] of Object.entries({
     '_nuxt/CAGkRBzC.js': 'export {}',
+    '_nuxt/CAGkRBzC.js.br': 'compressed',
+    '_nuxt/CAGkRBzC.js.gz': 'compressed',
     '_nuxt/entry.Dx1.css': 'body{}',
     '_nuxt/builds/latest.json': '{}',
     '_nuxt/builds/meta/5f1c2b.json': '{}',
@@ -36,7 +38,7 @@ function recordingClient(failOn?: string) {
 }
 
 describe('appFiles', () => {
-  it('lists the files of _nuxt, _fonts and the dsfr theme fonts only, under their path', () => {
+  it('lists the files of _nuxt, _fonts and the dsfr theme fonts only, under their path and without their compressed copies', () => {
     expect(appFiles(publicDir()).map(file => file.key).sort()).toEqual([
       '_fonts/Hc8sWnRk-Ue4lB3vZ.woff2',
       '_nuxt/CAGkRBzC.js',
