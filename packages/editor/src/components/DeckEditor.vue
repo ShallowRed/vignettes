@@ -525,36 +525,24 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
 
         <!-- The same bar as the deck page's commands: the settings of the
              preview, then the commands of the host. -->
-        <div
+        <PreviewControls
           class="editor-stage__controls"
-          role="toolbar"
-          :aria-label="t('editor.preview.controls')"
+          :steps="slideSteps > 0"
+          :fragment-steps="fragmentSteps"
+          :follow="followCursor"
+          @toggle-steps="toggleFragmentSteps"
+          @toggle-follow="toggleFollow"
         >
-          <DeckControlButton
-            v-if="slideSteps > 0"
-            :label="t('editor.preview.fragmentSteps')"
-            :tip="fragmentSteps ? t('editor.preview.fragmentStepsActive') : undefined"
-            :pressed="fragmentSteps"
-            @click="toggleFragmentSteps"
+          <template
+            v-if="$slots.commands"
+            #commands
           >
-            <UIcon name="i-lucide-step-forward" />
-          </DeckControlButton>
-          <DeckControlButton
-            :label="t('editor.preview.followCursor')"
-            :tip="followCursor ? t('editor.preview.followCursorActive') : undefined"
-            :pressed="followCursor"
-            @click="toggleFollow"
-          >
-            <UIcon name="i-lucide-crosshair" />
-          </DeckControlButton>
-          <template v-if="$slots.commands">
-            <span class="editor-stage__separator" />
             <slot
               name="commands"
               :slide-hash="cursorSlideHash"
             />
           </template>
-        </div>
+        </PreviewControls>
       </div>
 
       <div class="editor-stage__area">
@@ -712,65 +700,14 @@ defineExpose({ view: editorView, writable: editorWritable, goToLine, openSlide }
   gap: 4px;
 }
 
-/* The same bar as the deck page's commands, always open. */
 .editor-stage__controls {
-  flex: none;
   margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  background: rgba(22, 22, 26, 0.86);
-  border-radius: 10px;
-  /* The ring keeps the bar visible on the dark stage. */
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 6px 24px rgba(0, 0, 0, 0.25);
 }
 
-.editor-stage__separator {
-  width: 1px;
-  height: 20px;
-  margin: 0 2px;
-  background: rgba(255, 255, 255, 0.18);
-}
-
-.editor-stage__controls > :deep(.deck-control:nth-last-child(-n + 2) .deck-control__tip) {
-  right: 0;
-  left: auto;
-  transform: none;
-}
-
-/* The tooltips of the two toggles start at their left edge, so they stay inside the pane on a narrow screen. */
-.editor-stage__controls > :deep(.deck-control:nth-child(-n + 2) .deck-control__tip) {
-  right: auto;
-  left: 0;
-  transform: none;
-}
-
-/* On a stage that the bar would pass with its longest labels and the steps of a
-   slide, a labelled command that another one follows shows its icon, and its
-   tooltip names it: the last one says which version it presents. */
-@container (max-width: 620px) {
-  .editor-stage__controls :deep(.deck-control--labelled:has(~ .deck-control--labelled)) {
-    padding: 0 8px;
-  }
-
-  .editor-stage__controls :deep(.deck-control--labelled:has(~ .deck-control--labelled) .deck-control__label) {
-    display: none;
-  }
-}
-
-/* A narrow stage keeps the bar to itself, with icons alone, and puts the list below it. */
+/* A narrow stage keeps the bar to itself, and puts the list below it. */
 @container (max-width: 500px) {
   .editor-stage__issues {
     flex-basis: 100%;
-  }
-
-  .editor-stage__controls :deep(.deck-control--labelled) {
-    padding: 0 8px;
-  }
-
-  .editor-stage__controls :deep(.deck-control--labelled .deck-control__label) {
-    display: none;
   }
 }
 

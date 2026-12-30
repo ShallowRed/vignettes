@@ -13,7 +13,7 @@ function filesWith(...components: string[]): string[] {
 
 // The components of the editor that draw nothing of a deck: any other one, or one
 // to come, stays in the frame of the editor.
-const WITHOUT_DECK = ['BarButton', 'ChoiceRow', 'CodeText', 'DeckEditorPending', 'PanelNotice']
+const WITHOUT_DECK = ['BarButton', 'ChoiceRow', 'CodeText', 'DeckEditorPending', 'PanelNotice', 'PreviewControls']
 
 // A page of the studio runs with the session of the person, who may read a deck
 // that someone else wrote: the decks are drawn on the deck origin.
