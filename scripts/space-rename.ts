@@ -8,7 +8,6 @@
  *   node scripts/space-rename.ts <current or earlier name> <new name> [--title="Équipe design"]
  */
 import process from 'node:process'
-import { isSpaceName } from '../layers/studio/shared/origins/space-address.ts'
 import { readArgs } from './lib/args.ts'
 import { namedSpace, withDatabase } from './lib/database.ts'
 import { refusedSpaceName } from './lib/space-name.ts'
@@ -32,9 +31,4 @@ await withDatabase(async (database, place) => {
   await spaces.rename(space.id, to, title)
   const renamed = to !== space.slug
   console.log(`espace ${space.id} « ${title ?? space.name} » : ${renamed ? `${space.slug} devient ${to}` : `garde le nom ${to}`} dans ${place}`)
-  if (renamed)
-    console.log(`${to}.<domaine des decks> demande un enregistrement DNS et un certificat avant de servir.`)
-  // `default`, the name the migration gave, has never been in an address.
-  if (renamed && isSpaceName(space.slug))
-    console.log(`Garder ceux de ${space.slug} : ses anciennes adresses redirigent.`)
 })
