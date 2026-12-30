@@ -155,6 +155,10 @@ export default defineNuxtConfig({
       },
 
   nitro: {
+    // Nitro writes `.br` and `.gz` files next to the public files of 1 KB or more, and
+    // its server sends the one that the browser accepts. A frozen bundle has no server.
+    compressPublicAssets: !bundle.enabled,
+
     // The application's pictograms, which the editor lists beside those of the content directory.
     serverAssets: [{ baseName: 'pictograms', dir: fileURLToPath(new URL('./public/pictograms', import.meta.url)) }],
 
