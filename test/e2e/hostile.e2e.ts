@@ -48,3 +48,35 @@ test('every frame of a deck is sandboxed, and an uploaded file loses its origin'
   await expect(page.frameLocator('iframe[src="/slides/composants"]').locator('.reveal')).toHaveClass(/\bready\b/)
   expect(frames.find(frame => frame.src === '/media/hostile.svg')?.sandbox).not.toContain('allow-same-origin')
 })
+
+test('a deck draws no field, no button and nothing over the whole page', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The drawn elements do not depend on the browser.')
+  await page.goto(DECK)
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  const slides = page.locator('.reveal .slides')
+  await expect(slides.getByText('Reconnectez-vous')).toBeAttached()
+  await expect(slides.locator('input, button, dialog, select, textarea, [popover], [popovertarget]')).toHaveCount(0)
+})
+
+test('a page of the studio opens in no frame of a deck, by its address or from a framed deck', async ({ page }) => {
+  await page.goto(`${DECK}#/fausse-connexion`)
+  await expect(page.locator('.reveal')).toHaveClass(/\bready\b/)
+  const answered = page.waitForResponse(response => new URL(response.url()).pathname === '/login')
+  await page.evaluate(() => {
+    for (const [name, src] of [['studio', '/login'], ['deck', '/slides/composants']] as const) {
+      const frame = document.createElement('iframe')
+      frame.name = name
+      frame.src = src
+      document.body.append(frame)
+    }
+  })
+  await answered
+  const deck = page.frameLocator('iframe[name="deck"]')
+  await expect(deck.locator('.reveal')).toHaveClass(/\bready\b/)
+  const readable = (name: string) => page.evaluate(name => document.querySelector<HTMLIFrameElement>(`iframe[name="${name}"]`)!.contentDocument?.body?.textContent?.trim() ?? '', name)
+  expect(await readable('studio')).toBe('')
+  expect(await readable('deck')).not.toBe('')
+
+  await page.frame('deck')!.evaluate(() => void (window as any).useNuxtApp().$router.push('/login'))
+  await expect.poll(() => readable('deck')).toBe('')
+})

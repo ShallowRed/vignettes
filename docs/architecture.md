@@ -66,3 +66,8 @@ Two holes remain:
 
 - the editor shows its preview on the studio's domain, so the second domain does not protect it;
 - decks served from the same address share their cookies, so never treat a cookie there as private to one deck.
+
+Two rules keep a deck from passing for the studio:
+
+- no page of the studio opens in a frame, so a deck cannot place one under a click of its reader. A deck page opens in a frame of its own address, for a deck that embeds another;
+- a slide draws no field, button or dialog, and no element that opens over the whole page. `packages/core/src/deck/refused-markup.ts` lists the refused elements and attributes: the renderer drops them. The editor and the command line warn about those that they recognize on a line, without blocking the publication. A `style`, or an attribute that a component writes in its own, can still let a reader type over a text of the slide (`-webkit-user-modify`): the typed text goes nowhere, and the browser fills nothing in.

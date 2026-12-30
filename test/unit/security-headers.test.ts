@@ -3,6 +3,7 @@ import { DECK_MESSAGES, SPEAKER_VIEW_SCRIPT_HASHES, speakerViewPage } from '@vig
 import { createEvent, getRequestProtocol, getResponseHeader, setResponseHeader } from 'h3'
 import { describe, expect, it, vi } from 'vitest'
 import { installedSpeakerView } from './helpers/fixtures'
+import { pageRoutes, samplePath } from './helpers/nitro-routes'
 
 vi.stubGlobal('defineNitroPlugin', (plugin: unknown) => plugin)
 vi.stubGlobal('getRequestProtocol', getRequestProtocol)
@@ -17,10 +18,10 @@ type Hook = (...args: any[]) => void
 const hooks: Record<string, Hook> = {}
 ;(securityHeaders as (app: unknown) => void)({ hooks: { hook: (name: string, fn: Hook) => (hooks[name] = fn) } })
 
-function request(headers: Record<string, string> = {}) {
+function request(headers: Record<string, string> = {}, url = '/') {
   const headersSent: Record<string, unknown> = {}
   const res = { setHeader: (name: string, value: unknown) => (headersSent[name.toLowerCase()] = value), getHeader: (name: string) => headersSent[name.toLowerCase()] }
-  return createEvent({ method: 'GET', url: '/', headers } as any, res as any)
+  return createEvent({ method: 'GET', url, headers } as any, res as any)
 }
 
 describe('readTelemetryOrigins', () => {
@@ -78,6 +79,17 @@ describe('the security headers plugin', () => {
     expect(html.body[0]).toBe('<div id="__nuxt"><script>injected()</script></div>')
   })
 
+  it('lets a page show the page of a deck in a frame, and no page of the studio', () => {
+    const framed = pageRoutes().filter((route) => {
+      const event = request({}, samplePath(route.split(' ')[1]!))
+      hooks['render:html']!({ head: [], body: [], bodyAppend: [] }, { event })
+      const policy = getResponseHeader(event, 'content-security-policy') as string
+      expect(policy, route).toMatch(/(?:^|; )frame-ancestors '(?:self|none)'(?:;|$)/)
+      return policy.includes('frame-ancestors \'self\'')
+    })
+    expect(framed.sort()).toEqual(['GET /p/[alias]', 'GET /slides/[slug]', 'GET /unlock/[slug]'])
+  })
+
   it('draws a new nonce for each page', () => {
     const policies = [request(), request()].map((event) => {
       hooks['render:html']!({ head: [], body: [], bodyAppend: [] }, { event })
@@ -119,7 +131,7 @@ describe('the security headers plugin', () => {
     const { pagePolicy } = await import('../../layers/studio/server/utils/security-headers')
     const hashes = Object.values(SPEAKER_VIEW_SCRIPT_HASHES).map(hash => `'${hash}'`).join(' ')
     const local = 'http://localhost:* http://127.0.0.1:*'
-    expect(pagePolicy('n', [])).toBe([
+    expect(pagePolicy('n', [], 'none')).toBe([
       'default-src \'self\'',
       `script-src 'self' 'nonce-n' ${hashes} 'unsafe-eval'`,
       'style-src \'self\' \'unsafe-inline\'',
@@ -129,7 +141,7 @@ describe('the security headers plugin', () => {
       `frame-src 'self' https: ${local}`,
       'connect-src \'self\'',
       'worker-src \'self\' blob:',
-      'frame-ancestors \'self\'',
+      'frame-ancestors \'none\'',
       'base-uri \'self\'',
       'object-src \'none\'',
       'form-action \'self\'',

@@ -36,6 +36,8 @@ const ATTRIBUTE_MESSAGES: Record<AttributeMention['reason'], { short: string, me
   url: { short: 'editor.diagnostics.refusedUrlShort', message: 'editor.diagnostics.refusedUrl' },
   binding: { short: 'editor.diagnostics.refusedBindingShort', message: 'editor.diagnostics.refusedBinding' },
   http: { short: 'editor.diagnostics.refusedEmbedShort', message: 'editor.diagnostics.refusedEmbed' },
+  attribute: { short: 'editor.diagnostics.refusedBindingShort', message: 'editor.diagnostics.refusedAttribute' },
+  element: { short: 'editor.diagnostics.refusedElementShort', message: 'editor.diagnostics.refusedElement' },
 }
 
 const COMPONENT_ATTRIBUTE_MESSAGES: Record<ComponentAttributeIssue['kind'], string> = {
@@ -168,7 +170,7 @@ function deckIssue(problem: ListedDeckProblem, t: Translate, lang: string, docsU
       return {
         ...place,
         short: t(ATTRIBUTE_MESSAGES[problem.reason].short, { line: problem.line, name: problem.name }),
-        message: t(ATTRIBUTE_MESSAGES[problem.reason].message),
+        message: t(ATTRIBUTE_MESSAGES[problem.reason].message, { name: problem.name }),
         docs: docsUrl(DOCS_SECTIONS.refusedAttribute),
       }
     case 'layout':

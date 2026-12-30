@@ -210,6 +210,17 @@ test('the card of a deck in the catalog shows the background of its title slide,
   expect([(await read).url(), (await read).status()]).toEqual([`${SPACE}${src}`, 200])
 })
 
+test('no page of the studio of a space opens in a frame, and a deck of the space opens in one of its own origin', async ({ page }) => {
+  await signInAsOwner(page, SPACES.studio)
+  const slug = await createDeck(page, 'Encadrée', { publish: true })
+  const policyOf = async (address: string) => (await page.request.get(address)).headers()['content-security-policy']
+  for (const path of ['/', '/trash', '/users', `/edit/${slug}`])
+    expect(await policyOf(`${SPACE}${path}`), path).toContain('frame-ancestors \'none\'')
+  expect(await policyOf(`${SPACES.studio}/account`)).toContain('frame-ancestors \'none\'')
+  const deck = await page.goto(`${DECK_ORIGIN}/slides/${slug}`)
+  expect(deck!.headers()['content-security-policy']).toContain('frame-ancestors \'self\'')
+})
+
 test('a deck address under a subdomain that no space can take leads to the first space', async ({ request }) => {
   // The resolver of the system may not know `*.localhost`, so the header names the host.
   const answer = await request.get(`${SERVERS.spaces.loopback}/slides/composants`, { headers: { host: `www.${SERVERS.spaces.decksHost}` }, maxRedirects: 0 })

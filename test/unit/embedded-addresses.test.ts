@@ -16,7 +16,6 @@ describe('the addresses that a slide loads', () => {
     ['video', { src: 'a.mp4', poster: 'b.png' }, { src: 'blob:x/a.mp4', poster: 'blob:x/b.png' }],
     ['audio', { 'data-src': 'a.mp3' }, { 'data-src': 'blob:x/a.mp3' }],
     ['source', { srcset: 'a.png 1x, https://b.test/b.png 2x,c.png' }, { srcset: 'blob:x/a.png 1x, https://b.test/b.png 2x,blob:x/c.png' }],
-    ['input', { type: 'image', src: 'a.png' }, { type: 'image', src: 'blob:x/a.png' }],
     ['section', { 'data-background': '/a.png' }, { 'data-background': 'blob:x//a.png' }],
     ['section', { 'data-background': '#123456' }, { 'data-background': '#123456' }],
     ['table', { background: 'a.png' }, { background: 'blob:x/a.png' }],

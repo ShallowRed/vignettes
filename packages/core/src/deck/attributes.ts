@@ -2,6 +2,7 @@ import type { DeckUrlKind } from './urls.ts'
 import { parse } from 'yaml'
 import { attributeNamed, componentKey, DECK_ANNOTATIONS, deckComponentNamed } from './components.ts'
 import { parseMediaReference } from './extensions.ts'
+import { REFUSED_ATTRIBUTES } from './refused-markup.ts'
 import { isDeckUrl, isRefusedEmbedUrl } from './urls.ts'
 
 /**
@@ -43,6 +44,8 @@ const ANIMATION_TAGS = new Set(['animate', 'set'])
 const BOUND_RE = /^(?::|v-bind:)(.+)$/
 // Vue directives MDC applies: a whole object of attributes, a handler, a model.
 const DIRECTIVE_RE = /^(?:v-bind$|v-on:|@|v-model)/
+// Vue sets `.name` as a property of the element and `^name` as its attribute `name`.
+const FORCED_RE = /^[.^]/
 
 // Names that reach the prototype of the object they are set on.
 const OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
@@ -95,24 +98,26 @@ export function acceptsMediaReference(tag: string, name: string): boolean {
 
 export type AttributeReading
   = | { name: string, value: unknown }
-    | { refused: 'url' | 'binding' }
+    | { refused: 'url' | 'binding' | 'attribute' }
 
 /**
  * One attribute as the deck reads it. A bound attribute keeps its JSON value
  * under its plain name, and is refused when its text is not JSON: it never
  * reads the page's data, and its JSON loses the keys `__proto__`,
  * `constructor` and `prototype`. A directive (`v-bind`, `v-on`, `@`,
- * `v-model`), one of these names, an address outside `isDeckUrl`, an
- * address of Reveal's overlay holding markup characters, and an SVG animation
- * of an address are refused. The `src` of `:layout` and the attributes a
- * component lists in `mediaLinks` also take a media reference
- * (`parseMediaReference`), which `resolveSlideMedia` or the component resolves.
+ * `v-model`), a name that starts with `.` or `^`, one of these names, an
+ * address outside `isDeckUrl`, an address of Reveal's overlay holding markup
+ * characters, and an SVG animation of an address are refused, and so is one of
+ * `REFUSED_ATTRIBUTES` that the component does not declare as its own. The
+ * `src` of `:layout` and the attributes a component lists in `mediaLinks` also
+ * take a media reference (`parseMediaReference`), which `resolveSlideMedia` or
+ * the component resolves.
  */
 export function readAttribute(tag: string, name: string, value: unknown): AttributeReading {
   if (DIRECTIVE_RE.test(name))
     return { refused: 'binding' }
   const bound = BOUND_RE.exec(name)?.[1]
-  if (OBJECT_KEYS.has(bound ?? name))
+  if (OBJECT_KEYS.has(bound ?? name) || FORCED_RE.test(bound ?? name))
     return { refused: 'binding' }
   let reading = { name, value }
   if (bound) {
@@ -128,6 +133,11 @@ export function readAttribute(tag: string, name: string, value: unknown): Attrib
     reading = { name, value: JSON.parse(JSON.stringify(value), withoutObjectKeys) }
   }
   const key = attributeKey(reading.name)
+  if (REFUSED_ATTRIBUTES.has(key)) {
+    const component = deckComponentNamed(tag)
+    if (!component || !attributeNamed(component, reading.name))
+      return { refused: 'attribute' }
+  }
   const kind = urlKindOf(tag, reading.name)
   if (kind && !isDeckUrl(reading.value, kind) && !(acceptsMediaReference(tag, reading.name) && parseMediaReference(reading.value)))
     return { refused: 'url' }

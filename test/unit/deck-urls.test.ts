@@ -143,6 +143,8 @@ describe('readAttribute', () => {
   })
 
   it('keeps the attributes outside the rule and the slots', () => {
+    expect(readAttribute('a', '^href', 'x')).toEqual({ refused: 'binding' })
+    expect(readAttribute('a', ':.popover', '"auto"')).toEqual({ refused: 'binding' })
     expect(deckAttributes('template', { 'v-slot:title': '' })).toEqual({ 'v-slot:title': '' })
     expect(deckAttributes('a', { href: 'javascript:alert(1)', title: 't', dataPreviewLink: 'javascript:x' })).toEqual({ title: 't' })
   })

@@ -2,7 +2,7 @@ import type { MDCElement, MDCNode, MDCRoot } from '@nuxtjs/mdc'
 import type { Slide } from '../types/presentation.ts'
 import type { ResolveAddress } from './embedded-addresses.ts'
 import htmlTags from '@nuxtjs/mdc/runtime/parser/utils/html-tags-list'
-import { bindingPath, buildComponentMap, componentKey, deckAttributes, surfaceLevel } from '@vignettes/core/deck'
+import { bindingPath, buildComponentMap, componentKey, deckAttributes, isRefusedElement, surfaceLevel } from '@vignettes/core/deck'
 import { resolveSlideBackground } from '@vignettes/core/render'
 import { resolvedAttributes } from './embedded-addresses.ts'
 
@@ -21,21 +21,26 @@ export function knownComponentNames(): string[] {
   return ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', ...Object.keys(buildComponentMap())]
 }
 
-// Elements that load another document or change the page around the slide;
-// MDC renders them from raw HTML. A raw `iframe` renders as the `Iframe`
-// component, which MDC maps to its tag unless the node carries `__ignoreMap`:
-// MDC sets that prop on the `code` of a code block alone.
-const REFUSED_TAGS = new Set(['frame', 'frameset', 'embed', 'object', 'portal', 'base', 'meta', 'link', 'style', 'form'])
+/** The box of a task list, disabled, with the attributes a box needs alone; undefined for any other field. */
+function taskCheckbox(node: MDCElement): MDCElement | undefined {
+  const { type, disabled, checked } = node.props ?? {}
+  if (type !== 'checkbox' || disabled !== true)
+    return undefined
+  return { type: 'element', tag: 'input', props: { type, disabled, ...(checked === true && { checked }) }, children: [] }
+}
 
 /**
  * A node as a slide may draw it: its attributes as `deckAttributes` keeps them,
- * a `{{ … }}` binding that reads the deck's data, and none of `REFUSED_TAGS`.
+ * a `{{ … }}` binding that reads the deck's data, and no refused element
+ * (`isRefusedElement`) but the box of a task list. A raw `iframe` renders as the
+ * `Iframe` component, which MDC maps to its tag unless the node carries
+ * `__ignoreMap`: MDC sets that prop on the `code` of a code block alone.
  */
 function safeNode(node: MDCNode): MDCNode | undefined {
   if (node.type !== 'element')
     return node
-  if (REFUSED_TAGS.has(node.tag.toLowerCase()))
-    return undefined
+  if (isRefusedElement(node.tag))
+    return node.tag === 'input' ? taskCheckbox(node) : undefined
   if (node.tag === 'binding' && !bindingPath(String(node.props?.value ?? '')))
     return { type: 'text', value: String(node.props?.defaultValue ?? '') }
   const { __ignoreMap, ...props } = node.props ?? {}

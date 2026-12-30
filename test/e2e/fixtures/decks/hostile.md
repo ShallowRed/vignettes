@@ -58,6 +58,14 @@ Le média vient du Storybook du deck.
 
 <iframe src="/slides/composants"></iframe>
 
+## Fausse connexion
+
+<div id="connexion" popover="auto" style="inset: 0; width: 100vw; height: 100vh">Reconnectez-vous <input type="password"></div>
+
+<button popovertarget="connexion">Ouvrir la suite</button>
+
+<iframe src="/login"></iframe>
+
 ## Liaisons
 
 {{ $route.matched.0.instances.default.$el.ownerDocument.defaultView.alert }}

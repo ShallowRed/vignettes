@@ -2,16 +2,18 @@ import { LOCAL_HTTP_HOSTS } from '@vignettes/core/deck'
 import { SPEAKER_VIEW_SCRIPT_HASHES } from '@vignettes/core/render'
 import { BUILD_DIR, FONTS_DIR, PUBLIC_FONTS_DIR, staticBase } from '../../shared/storage/static-s3.ts'
 
-/**
- * The directives of every response. The studio frames its own pages: to let
- * another site frame a deck, add its origin to `frame-ancestors` here.
- */
-const BASE_DIRECTIVES = [
-  'frame-ancestors \'self\'',
-  'base-uri \'self\'',
-  'object-src \'none\'',
-  'form-action \'self\'',
-]
+/** The pages that may show a response in a frame: those of its own origin, or none. */
+type FrameAncestors = 'self' | 'none'
+
+/** The directives of every response. */
+function baseDirectives(ancestors: FrameAncestors) {
+  return [
+    `frame-ancestors '${ancestors}'`,
+    'base-uri \'self\'',
+    'object-src \'none\'',
+    'form-action \'self\'',
+  ]
+}
 
 /**
  * The headers of every response, set by the `/**` route rule. A rendered page
@@ -22,7 +24,7 @@ const BASE_DIRECTIVES = [
  * a capture of the screen (`Permissions-Policy`).
  */
 export const SECURITY_HEADERS = {
-  'Content-Security-Policy': BASE_DIRECTIVES.join('; '),
+  'Content-Security-Policy': baseDirectives('self').join('; '),
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -73,8 +75,13 @@ export function staticAssetSources(cdnURL: string | undefined): StaticAssetSourc
  * fonts from the fonts directories there: the sources name these paths only.
  * Firefox checks a `<link rel="prefetch">` against `default-src`, which names
  * the build directory too.
+ *
+ * `ancestors` is `self` for the page of a deck, which another deck may embed, and
+ * `none` for a page of the studio: a deck shown in the editor could otherwise
+ * place a page of its reader's account under a click. To let another site frame
+ * a deck, add its origin there.
  */
-export function pagePolicy(nonce: string, telemetryOrigins: string[], staticSources?: StaticAssetSources): string {
+export function pagePolicy(nonce: string, telemetryOrigins: string[], ancestors: FrameAncestors, staticSources?: StaticAssetSources): string {
   const build = staticSources ? [staticSources.build] : []
   const fonts = staticSources ? staticSources.fonts : []
   return [
@@ -87,6 +94,6 @@ export function pagePolicy(nonce: string, telemetryOrigins: string[], staticSour
     `frame-src 'self' https: ${LOCAL}`,
     ['connect-src', '\'self\'', ...build, ...telemetryOrigins].join(' '),
     'worker-src \'self\' blob:',
-    ...BASE_DIRECTIVES,
+    ...baseDirectives(ancestors),
   ].join('; ')
 }

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { isDeckPage } from '#shared/origins'
 import { serverConfig } from '../utils/config'
 import { pagePolicy, staticAssetSources, STRICT_TRANSPORT_SECURITY } from '../utils/security-headers'
 
@@ -25,7 +26,7 @@ export default defineNitroPlugin((nitroApp) => {
     const nonce = randomBytes(16).toString('base64')
     html.head = html.head.map(chunk => chunk.replace(SCRIPT_TAG, `<script nonce="${nonce}"`))
     html.bodyAppend = html.bodyAppend.map(chunk => chunk.replace(SCRIPT_TAG, `<script nonce="${nonce}"`))
-    setResponseHeader(event, 'Content-Security-Policy', pagePolicy(nonce, serverConfig().telemetryOrigins, staticAssetSources(useRuntimeConfig().app.cdnURL)))
+    setResponseHeader(event, 'Content-Security-Policy', pagePolicy(nonce, serverConfig().telemetryOrigins, isDeckPage(event.path) ? 'self' : 'none', staticAssetSources(useRuntimeConfig().app.cdnURL)))
   })
 
   nitroApp.hooks.hook('render:response', (response) => {

@@ -110,6 +110,7 @@ export function deckPage(path: string): DeckPage | null {
   return match ? { page: match[1] as DeckPage['page'], rest: match[2]! } : null
 }
 
+/** Whether a path is a page of a deck. Another page of its origin may show it in a frame, as a deck that embeds a deck does; no page may show one of the studio (`pagePolicy`). */
 export function isDeckPage(path: string): boolean {
   return deckPage(path) !== null
 }

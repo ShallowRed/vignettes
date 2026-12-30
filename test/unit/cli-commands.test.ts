@@ -534,6 +534,8 @@ const EDITOR_SENTENCES: [DeckProblem, string, Record<string, string>][] = [
   [{ ...place, check: 'too-many-brackets', severity: 'error' }, 'tooManyBrackets', { limit: '2,000' }],
   [{ ...place, check: 'too-many-table-cells', severity: 'error' }, 'tooManyTableCells', { limit: '1,000' }],
   ...([['url', 'refusedUrl'], ['binding', 'refusedBinding'], ['http', 'refusedEmbed']] as const).map(([reason, key]) => [{ ...place, check: 'refused', severity: 'error', name: 'src', reason }, key, {}] as [DeckProblem, string, Record<string, string>]),
+  [{ ...place, check: 'refused', severity: 'warning', name: 'popover', reason: 'attribute' }, 'refusedAttribute', { name: 'popover' }],
+  [{ ...place, check: 'refused', severity: 'warning', name: 'button', reason: 'element' }, 'refusedElement', { name: 'button' }],
   [{ ...place, check: 'layout', severity: 'warning', kind: 'invalid-value', attribute: 'size' }, 'layoutInvalidValue', { name: 'size', values: MEDIA_SIZES.join(', ') }],
   [{ ...place, check: 'layout', severity: 'warning', kind: 'invalid-value', attribute: 'screen' }, 'layoutInvalidValue', { name: 'screen', values: 'true, false' }],
   [{ ...place, check: 'layout', severity: 'warning', kind: 'invalid-value', attribute: 'veil' }, 'layoutInvalidText', { name: 'veil', example: '40%' }],
