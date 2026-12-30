@@ -26,7 +26,7 @@ async function checkDatabase(db: Database): Promise<number> {
   const { origins } = serverConfig()
   const unnamed = (await db.instance.spaces.list()).filter(space => spaceNameRefusal(space.slug, origins) === 'not-a-name')
   if (unnamed.length > 0)
-    throw new Error(`NUXT_SPACE_ADDRESSES=1 needs a name that an address can hold, and ${unnamed.map(space => `space ${space.id} is named ${space.slug}`).join(', ')}: rename it with scripts/space-rename.ts.`)
+    throw new Error(`NUXT_SPACE_ADDRESSES=1 needs a name that an address can hold, and ${unnamed.map(space => `space ${space.id} is named ${space.slug}`).join(', ')}: rename it with the command space-rename (docs/operations.md).`)
   // An earlier name counts too: a space keeps every name it has had.
   const taken = studioLabel(origins)
   if (taken && await db.instance.spaces.bySlug(taken))

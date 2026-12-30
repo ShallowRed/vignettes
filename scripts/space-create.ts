@@ -14,11 +14,10 @@
  *   node scripts/space-create.ts <name> --title="Équipe design" --owner=google:ann@example.org
  */
 import process from 'node:process'
-import { parseArgs } from 'node:util'
-import { describeDatabase } from '../layers/studio/server/db/config.ts'
-import { firstSpace, openDatabaseFile } from '../layers/studio/server/db/open.ts'
-import { ProviderHandleSchema } from '../layers/studio/shared/access/handles.ts'
-import { scriptDatabaseConfig } from './lib/database.ts'
+import { firstSpace } from '../layers/studio/server/db/open.ts'
+import { readArgs } from './lib/args.ts'
+import { Refusal, scriptDatabaseConfig, withDatabase } from './lib/database.ts'
+import { inviteOwner, readHandle } from './lib/owner.ts'
 import { refusedSpaceName } from './lib/space-name.ts'
 
 function refuse(reason: string): never {
@@ -26,12 +25,11 @@ function refuse(reason: string): never {
   process.exit(2)
 }
 
-const { positionals: [slug], values } = parseArgs({ allowPositionals: true, options: { title: { type: 'string' }, owner: { type: 'string' }, publishes: { type: 'boolean', default: false } } })
-const [provider, ...handle] = (values.owner ?? '').split(':')
+const { positionals: [slug], values } = readArgs({ title: { type: 'string' }, owner: { type: 'string' }, publishes: { type: 'boolean', default: false } })
 const title = values.title?.trim()
-const identity = ProviderHandleSchema.safeParse({ provider, handle: handle.join(':') })
-if (!slug || !title || !identity.success)
-  refuse('Usage : node scripts/space-create.ts <nom> --title="<titre>" --owner=<github:identifiant|google:adresse> [--publishes]')
+const identity = readHandle(values.owner)
+if (!slug || !title || !identity)
+  refuse('Usage : space-create <nom> --title="<titre>" --owner=<github:identifiant|google:adresse> [--publishes]')
 const refused = refusedSpaceName(slug)
 if (refused)
   refuse(refused)
@@ -42,22 +40,18 @@ const config = scriptDatabaseConfig([])
 if (config.driver === 'sqlite')
   refuse('Une base SQLite contient un seul espace.')
 
-const database = await openDatabaseFile(config, { readonly: false })
-try {
-  const { accounts, spaces } = database.instance
+await withDatabase(async (database, place) => {
+  const { spaces } = database.instance
   // A run stopped between the space and its owner left a space without an owner, which this run completes.
   const earlier = await spaces.bySlug(slug)
   if (earlier && (earlier.slug !== slug || (await spaces.state(earlier.id)).erased || (await database.inSpace(earlier.id).members.list()).some(member => member.role === 'owner')))
-    throw new Error(`Un espace porte ou a porté le nom ${slug}.`)
+    throw new Refusal(`Un espace porte ou a porté le nom ${slug}.`)
   if (!(await firstSpace(database).members.list()).some(member => member.role === 'owner'))
-    throw new Error('Le premier espace n\'a pas de propriétaire : se connecter une première fois au studio.')
-  const owner = await accounts.invite(identity.data)
+    throw new Refusal('Le premier espace n\'a pas de propriétaire : se connecter une première fois au studio.')
+  const owner = await inviteOwner(database, identity)
   const space = earlier ?? await spaces.create({ slug, name: title })
   if (values.publishes)
     await spaces.setPublishes(space.id, true)
   await database.inSpace(space.id).members.setRole(owner.id, 'owner')
-  console.log(`espace ${space.id} « ${space.name} » ${earlier ? 'complété' : 'créé'} sous le nom ${space.slug} dans ${describeDatabase(config)}, propriétaire ${owner.login}${owner.invited ? ' (invité, première connexion attendue)' : ''}, ${values.publishes || earlier?.publishes ? 'présentations publiques autorisées' : 'présentations privées'}`)
-}
-finally {
-  await database.close()
-}
+  console.log(`espace ${space.id} « ${space.name} » ${earlier ? 'complété' : 'créé'} sous le nom ${space.slug} dans ${place}, propriétaire ${owner.login}${owner.invited ? ' (invité, première connexion attendue)' : ''}, ${values.publishes || earlier?.publishes ? 'présentations publiques autorisées' : 'présentations privées'}`)
+})

@@ -52,6 +52,13 @@ export const MIGRATIONS_DIR = 'layers/studio/server/db/sqlite/migrations'
 /** The migrations: the repository folder in development, the copy shipped with the output in production. */
 const MIGRATION_FOLDERS = [MIGRATIONS_DIR, '.output/server/migrations/sqlite']
 
+function findMigrations(): string {
+  const folder = MIGRATION_FOLDERS.map(path => join(process.cwd(), path)).find(existsSync)
+  if (!folder)
+    throw new Error(`No migrations folder found (looked in ${MIGRATION_FOLDERS.join(' and ')})`)
+  return folder
+}
+
 /** The foreign keys that name no row: how many, and the first table that holds one. */
 function orphanRows(db: SqliteDb): string | undefined {
   const rows = db.$client.pragma('foreign_key_check') as { table: string, parent: string }[]
@@ -63,6 +70,11 @@ function lastMigration(db: SqliteDb): number | undefined {
   const recorded = db.$client.prepare(`select 1 from sqlite_master where type = 'table' and name = '__drizzle_migrations'`).get()
   const last = recorded ? db.$client.prepare('select max(created_at) as at from __drizzle_migrations').get() as { at: number | null } : undefined
   return last?.at ?? undefined
+}
+
+/** The tags of the migrations that the database lacks. */
+export function pendingSqliteMigrations(db: SqliteDb): string[] {
+  return pendingMigrations(findMigrations(), lastMigration(db))
 }
 
 /**
@@ -98,9 +110,7 @@ function applyMigrations(db: SqliteDb, migrationsFolder: string): void {
  * foreign key that names no row, leaves the database as it was.
  */
 export function migrateSqlite(db: SqliteDb): void {
-  const migrationsFolder = MIGRATION_FOLDERS.map(folder => join(process.cwd(), folder)).find(existsSync)
-  if (!migrationsFolder)
-    throw new Error(`No migrations folder found (looked in ${MIGRATION_FOLDERS.join(' and ')})`)
+  const migrationsFolder = findMigrations()
   const orphaned = orphanRows(db)
   if (orphaned)
     throw new Error(`The database holds ${orphaned}, before the migrations`)

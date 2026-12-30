@@ -12,7 +12,7 @@ import { PgDialect } from 'drizzle-orm/pg-core'
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
 import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator'
 import pg from 'pg'
-import { MIGRATION_STEPS, refuseJoinedSteps } from '../migration-steps.ts'
+import { MIGRATION_STEPS, pendingMigrations, refuseJoinedSteps } from '../migration-steps.ts'
 import { TABLE_OWNERS } from '../ownership.ts'
 import { createAccountStore } from './account-store.ts'
 import { createContentArchive } from './archive.ts'
@@ -42,6 +42,8 @@ export type PostgresDb = PgDatabase<PgQueryResultHKT, typeof schema>
 /** An open PostgreSQL database and what its driver does for it. */
 export interface PostgresConnection {
   db: PostgresDb
+  /** The tags of the migrations that the database lacks. */
+  pendingMigrations: () => Promise<string[]>
   /** The stores of a space, each call in its transaction (`postgresStoresInSpace`). */
   inSpace: (spaceId: number) => SpaceStores
   instance: InstanceStores
@@ -90,6 +92,13 @@ async function rowsOf<T>(db: PostgresDb, statement: SQL): Promise<T[]> {
   return ((await db.execute(statement)) as unknown as { rows: T[] }).rows
 }
 
+/** The creation date of the last migration the database has recorded, if any. */
+async function lastMigration(db: PostgresDb): Promise<number | undefined> {
+  const [table] = await rowsOf<{ recorded: boolean }>(db, sql`select to_regclass('drizzle.__drizzle_migrations') is not null as recorded`)
+  const [last] = table!.recorded ? await rowsOf<{ at: string | null }>(db, sql`select max(created_at)::text as at from drizzle.__drizzle_migrations`) : []
+  return last?.at == null ? undefined : Number(last.at)
+}
+
 /**
  * The migrations folder, once the pending migrations do not join a migration
  * of `MIGRATION_STEPS` and the one before it on a database that has recorded a
@@ -97,9 +106,7 @@ async function rowsOf<T>(db: PostgresDb, statement: SQL): Promise<T[]> {
  */
 async function folderToMigrate(db: PostgresDb): Promise<string> {
   const folder = migrationsFolder()
-  const [table] = await rowsOf<{ recorded: boolean }>(db, sql`select to_regclass('drizzle.__drizzle_migrations') is not null as recorded`)
-  const [last] = table!.recorded ? await rowsOf<{ at: string | null }>(db, sql`select max(created_at)::text as at from drizzle.__drizzle_migrations`) : []
-  refuseJoinedSteps(folder, last?.at == null ? undefined : Number(last.at), MIGRATION_STEPS.postgres)
+  refuseJoinedSteps(folder, await lastMigration(db), MIGRATION_STEPS.postgres)
   return folder
 }
 
@@ -126,11 +133,12 @@ export function postgresInstanceStores(db: PostgresDb): InstanceStores {
 export const SPACE_TABLES = TABLE_OWNERS.filter(entry => entry.owner === 'space').map(entry => getTableName(schema[entry.table]))
 
 /** What a connection reads through its database, whatever the driver. */
-function overDb(db: PostgresDb, transaction: SpaceTransaction): Pick<PostgresConnection, 'db' | 'inSpace' | 'instance' | 'unforcedTables'> {
+function overDb(db: PostgresDb, transaction: SpaceTransaction): Pick<PostgresConnection, 'db' | 'inSpace' | 'instance' | 'unforcedTables' | 'pendingMigrations'> {
   return {
     db,
     inSpace: spaceId => postgresStoresInSpace(db, transaction, spaceId),
     instance: postgresInstanceStores(db),
+    pendingMigrations: async () => pendingMigrations(migrationsFolder(), await lastMigration(db)),
     async unforcedTables() {
       const forced = await rowsOf<{ name: string }>(db, sql`select relname as name from pg_class where relnamespace = 'public'::regnamespace and relrowsecurity and relforcerowsecurity`)
       const names = new Set(forced.map(table => table.name))

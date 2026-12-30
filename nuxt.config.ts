@@ -226,6 +226,8 @@ export default defineNuxtConfig({
       if (!bundle.enabled) {
         const { buildReadingThread } = await import('./layers/studio/build/reading-thread.ts')
         await buildReadingThread(nitro.options.output.serverDir, nitro.options.alias)
+        const { buildCommands } = await import('./scripts/lib/commands.ts')
+        await buildCommands(nitro.options.output.serverDir)
       }
     },
   },

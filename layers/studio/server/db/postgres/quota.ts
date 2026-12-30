@@ -48,6 +48,12 @@ export async function reserveDecks(tx: PostgresDb, slugs: string[]): Promise<voi
     throw new SpaceLimitError('decks', deckLimit)
 }
 
+/** The weight of the images of the space, which its limit holds. */
+export async function mediaBytes(db: PostgresDb): Promise<number> {
+  const [total] = await db.select({ bytes: sum(spaceMedia.bytes).mapWith(Number) }).from(spaceMedia)
+  return total!.bytes ?? 0
+}
+
 /** Counts an image among those of the space, once; throws {@link SpaceLimitError} when it would take them past their limit. */
 export async function reserveMedia(tx: PostgresDb, mediaName: string, bytes: number): Promise<void> {
   const { mediaLimitBytes } = await lockSpace(tx)
@@ -55,8 +61,7 @@ export async function reserveMedia(tx: PostgresDb, mediaName: string, bytes: num
   if (held.length > 0)
     return
   if (mediaLimitBytes !== null) {
-    const [total] = await tx.select({ bytes: sum(spaceMedia.bytes).mapWith(Number) }).from(spaceMedia)
-    if ((total!.bytes ?? 0) + bytes > mediaLimitBytes)
+    if (await mediaBytes(tx) + bytes > mediaLimitBytes)
       throw new SpaceLimitError('media', mediaLimitBytes)
   }
   await tx.insert(spaceMedia).values({ mediaName, bytes, createdAt: new Date() })

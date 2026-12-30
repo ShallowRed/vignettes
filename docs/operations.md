@@ -44,6 +44,29 @@ insert into space_members (space_id, user_id, role)
 commit;
 ```
 
+## Run a command on a server
+
+The commands `space-*` and `account-*` come with the server, in `.output/server/commands/`. Start with `space-report`, which lists the spaces with their state and owners; with the name of a space, it also gives the account numbers of its members. Without arguments, the other commands print their usage. In the Docker image, `docker-entrypoint.sh` gives them the settings of the server:
+
+```sh
+docker exec <container> docker-entrypoint.sh node .output/server/commands/space-suspension.mjs <name> on "<reason>"
+```
+
+When the server is stopped or refuses to start, use a container of its own: `docker compose run --rm <service> node .output/server/commands/…`. With SQLite, always stop the server first, and add `-e NUXT_DATABASE_DRIVER=sqlite`.
+
+When you suspend an account, the command names the teams left without an open owner. Give each another one with `space-owner <name> --owner=github:<username>`, or suspend it.
+
+To give the owner of a suspended space their decks, run `space-export` in a container of its own, so that a large deck does not take the memory of the server. The folder of the host must be empty and belong to the user 1000 of the image:
+
+```sh
+install -d -m 700 -o 1000 -g 1000 <folder>
+docker compose run --rm --no-deps -v <folder>:/export <service> node .output/server/commands/space-export.mjs <name> /export
+```
+
+It writes what the person's own download would give. Delete the folder once you have sent it. The command ends with an error when images are missing, and lists them in `images-manquantes.txt`. With the exit code 137, the container ran out of memory and the export is incomplete: empty the folder and start again with a higher memory limit.
+
+From a checkout, the same commands are `mise run space:suspension` and so on. Take the version that the server runs: a command refuses a database that lacks one of its migrations. The server log does not record commands.
+
 ## Spaces that people create
 
 With `NUXT_SPACE_SIGNUP=1`, anyone with an account can create a space.

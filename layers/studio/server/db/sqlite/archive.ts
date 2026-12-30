@@ -1,11 +1,12 @@
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
+import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core'
 import type { ContentArchive } from '../ports.ts'
-import { asc, eq } from 'drizzle-orm'
+import { asc, count, eq, sql } from 'drizzle-orm'
 import { storedAuthor } from '../../../shared/presentations/authors.ts'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
-import { deckAliases, decks, deckVersions, projects } from './schema.ts'
+import { deckAliases, deckDrafts, deckDraftSnapshots, decks, deckVersions, projects, spaceMedia } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
 
@@ -56,6 +57,16 @@ export function createContentArchive(db: Db): ContentArchive {
 
     async aliases() {
       return db.select({ alias: deckAliases.alias, slug: deckAliases.deckSlug }).from(deckAliases).orderBy(asc(deckAliases.alias)).all()
+    },
+
+    async usage() {
+      // SQLite counts the characters of a text, and the bytes of a blob.
+      const weigh = (table: SQLiteTable, content: SQLiteColumn) => db.select({ bytes: sql`coalesce(sum(length(cast(${content} as blob))), 0)`.mapWith(Number) }).from(table).get()!.bytes
+      return {
+        decks: db.select({ decks: count() }).from(decks).get()!.decks,
+        textBytes: weigh(deckVersions, deckVersions.raw) + weigh(deckDraftSnapshots, deckDraftSnapshots.raw) + weigh(deckDrafts, deckDrafts.ydoc),
+        imageBytes: db.select({ bytes: sql`coalesce(sum(${spaceMedia.bytes}), 0)`.mapWith(Number) }).from(spaceMedia).get()!.bytes,
+      }
     },
 
     async apply(writes, { by, at }) {
