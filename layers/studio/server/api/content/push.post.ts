@@ -11,6 +11,7 @@ import { PublicationRefusedError } from '../../utils/publication'
 import { READING_LIMITS } from '../../utils/reading-queue'
 import { useContentArchive, useProjectStore } from '../../utils/sources'
 import { spacePublishes } from '../../utils/space'
+import { countText } from '../../utils/text-volume'
 
 const BodySchema = z.object({
   stubs: z.array(z.object({
@@ -32,6 +33,7 @@ const BodySchema = z.object({
  * @throws {400} `data.problems`: a deck holds an error of `checkDeck` or is too heavy to read
  * @throws {409} `name-taken`: an alias or a created slug belongs to another deck
  * @throws {409} `data.conflict`: a published version changed while the server read the decks
+ * @throws {429} `text-volume`: the account wrote too much text in a few minutes
  */
 export default defineEventHandler(async (event) => {
   const actor = await assertContentScript(event)
@@ -50,6 +52,8 @@ export default defineEventHandler(async (event) => {
       folder,
       publishes: await spacePublishes(),
       check: async (raw) => {
+        if (apply)
+          countText(actor, raw)
         const { problems, published } = await checkForPublication(event, raw, actor, Math.max(0, end - Date.now()))
         keepers.push(published)
         return problems

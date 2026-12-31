@@ -7,7 +7,7 @@ import { projectApi } from '../api'
 import { useCatalogCache } from '../composables/useCatalog'
 import { useDerivedSlug } from '../composables/useDerivedSlug'
 import { useFormModal } from '../composables/useFormModal'
-import { requestErrorMessage } from '../utils/request-error'
+import { creationRefusalMessage } from '../utils/deck-lifecycle-actions'
 
 // Create-project modal: a first-class catalog folder, or a subfolder of `parent`,
 // a top-level folder shown read-only. The slug is one segment and follows the
@@ -51,7 +51,7 @@ const { mutate: runCreate, isLoading: pending } = useMutation({
   onError(e: any, folder) {
     showRefusal(e?.statusCode === 409
       ? t('catalog.form.addressTaken', { slug: joinFolderPath(folder.parent, folder.slug ?? '…') })
-      : requestErrorMessage(e, t('catalog.form.createFailed')), folder.title)
+      : creationRefusalMessage(e, t('catalog.form.createFailed'), t), folder.title)
   },
 })
 

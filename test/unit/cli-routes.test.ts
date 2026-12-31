@@ -542,6 +542,18 @@ describe('folders, create-folder and default-folder against an instance (package
     expect(JSON.parse(top.stdout)).toMatchObject({ error: { code: 'instance-error' } })
   })
 
+  it('names the limit of folders of the space, for a folder and a subfolder', async () => {
+    const full = routes({
+      'GET /api/tokens/current': () => Response.json(currentTokenAnswer()),
+      'POST /api/admin/projects': () => Response.json({ statusCode: 400, statusMessage: 'The space reaches its limit of 2 folders', data: { reason: 'folder-limit', limit: 2 } }, { status: 400 }),
+    }).fetch
+    for (const path of ['vrac', 'vrac/drafts']) {
+      const refused = await run('create-folder', full, { operands: [path] })
+      expect(refused.code).toBe(EXIT_CODES.permission)
+      expect(JSON.parse(refused.stdout)).toMatchObject({ error: { code: 'folder-limit' } })
+    }
+  })
+
   it('refuses an invalid slug before any request, and a read token after the read of the token alone', async () => {
     const silent = routes({})
     for (const command of ['create-folder', 'default-folder'] as const) {

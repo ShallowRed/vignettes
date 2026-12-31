@@ -434,10 +434,12 @@ export type CliErrorCode
     | 'invalid-folder-slug'
     | 'folder-read-scope'
     | 'folder-taken'
+    | 'folder-limit'
     | 'folder-parent-refused'
     | 'replaced-copy-differs'
     | 'too-many-token-requests'
     | 'too-many-invalid-tokens'
+    | 'too-much-text'
     | 'digest-unchecked'
     | 'media-name-differs'
     | 'lifecycle-forbidden'
@@ -517,11 +519,13 @@ const CLI_ERRORS: Record<CliErrorCode, (...details: string[]) => string> = {
     : ''}`,
   'invalid-folder-slug': path => `“${path}” cannot name a folder: write folder or folder/subfolder, where each part holds letters, digits, dashes and underscores, and starts with a letter or a digit.`,
   'folder-read-scope': origin => `The token sent to “${origin}” has the scope read, which creates no folder: create a token of the scope write in the studio.`,
+  'folder-limit': address => `“${address}” has reached its limit of folders, trash included: an owner of the space can make room by deleting a folder permanently in the studio.`,
   'folder-parent-refused': address => `“${address}” refuses the parent of this folder: it has no top-level folder of that slug outside the trash, or the instance runs a version of Vignettes without subfolders. Run vignettes folders to read its folders, or update the instance.`,
   'folder-taken': address => `“${address}” refuses this path: a folder holds it, one in the trash included, or the instance reserves it. Choose another path.`,
   'replaced-copy-differs': file => `${file} exists and holds another text than the draft this command would replace: move it, then run the command again.`,
   'too-many-token-requests': () => 'This token sent more than 300 requests in 5 minutes: wait 5 minutes before you run a command again.',
   'too-many-invalid-tokens': () => 'This address sent 20 refused tokens in 10 minutes, and the instance refuses every token from it for 10 minutes: check VIGNETTES_TOKEN or run vignettes login, then wait 10 minutes.',
+  'too-much-text': origin => `The instance “${origin}” refuses more text from this account for a few minutes: wait 10 minutes, then run the command again.`,
   'digest-unchecked': (origin, slug) => `The instance ${origin} did not confirm the digest of the text this command sent, so it may run a version without this check: update the instance before pushing. The draft of ${slug} may hold the sent text, and its published version may differ from it; run vignettes pull ${slug} to read the published version, and vignettes pull ${slug} --draft to read the draft.`,
   'media-name-differs': () => 'The instance names images differently from this version of the command line; update it.',
   'lifecycle-forbidden': (address, slug) => `“${address}” refuses to change the state of ${slug}: the deck does not exist or is in the trash, or the token has the scope read, or its account has no global role.`,

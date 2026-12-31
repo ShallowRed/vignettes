@@ -5,7 +5,7 @@ import { authorOf } from '#shared/presentations'
 import { isDeckSlug } from '@vignettes/core/deck'
 import { canActorEditDeck } from '../utils/access'
 import { actorOfPass, getActorFromRequest } from '../utils/actor'
-import { MAX_MESSAGE_BYTES, MAX_PEER_BYTES, MAX_PEER_MESSAGES, PEER_WINDOW_MS, useCollabServer, useDraftStore } from '../utils/collab'
+import { MAX_ACCOUNT_PEERS, MAX_MESSAGE_BYTES, MAX_PEER_BYTES, MAX_PEER_MESSAGES, PEER_WINDOW_MS, useCollabServer, useDraftStore } from '../utils/collab'
 import { databaseReady, useInstanceStores } from '../utils/db'
 import { sideOfOrigin, upgradeOrigin } from '../utils/deck-origin'
 import { redeemEditTicket } from '../utils/edit-ticket'
@@ -30,6 +30,7 @@ interface OpenedPeer {
  */
 interface PeerState {
   deck: string
+  account: number | undefined
   opened: Promise<OpenedPeer | null>
   queue: Promise<void>
   check: ReturnType<typeof setInterval>
@@ -40,10 +41,10 @@ interface PeerState {
 const peers = new Map<string, PeerState>()
 const AUTHORIZATION_CHECK_MS = 30_000
 
-/** The upgrade request and its peer share `context`, where the upgrade leaves what its ticket opens. */
+/** The upgrade request and its peer share `context`, where the upgrade leaves what its ticket opens and the account it let in. */
 interface Socket {
   request: Parameters<typeof getActorFromRequest>[0]
-  context: { editPass?: EditPass }
+  context: { editPass?: EditPass, account?: number }
 }
 
 /** Who edits through a socket: the account of its ticket, or without one the account of the session. */
@@ -150,10 +151,17 @@ export default defineWebSocketHandler({
       // A session that cannot persist would silently lose every edit.
       if (!useDraftStore().isWritable())
         throw new Response('Draft storage is unavailable on this deployment', { status: 503 })
+      context.account = actor.id
     })
   },
 
   open(peer) {
+    const { account }: Socket['context'] = peer.context
+    // Counted here, where nothing runs between the count and `peers.set`: the upgrades of one account overlap.
+    if (account !== undefined && [...peers.values()].filter(state => state.account === account).length >= MAX_ACCOUNT_PEERS) {
+      peer.close(1013, 'Too many connections')
+      return
+    }
     // The deck the upgrade authorized, its space and who edits become the
     // connection context that every Hocuspocus hook sees (`CollabContext`).
     const deck = new URL(peer.request.url).searchParams.get('deck') ?? ''
@@ -168,7 +176,7 @@ export default defineWebSocketHandler({
       peer.close(1011, 'Unavailable')
       return null
     })
-    const state: PeerState = { deck, opened, queue: Promise.resolve(), check: setInterval(() => checkPeer(peer, state), AUTHORIZATION_CHECK_MS), refused: false, window: { start: Date.now(), messages: 0, bytes: 0 } }
+    const state: PeerState = { deck, account, opened, queue: Promise.resolve(), check: setInterval(() => checkPeer(peer, state), AUTHORIZATION_CHECK_MS), refused: false, window: { start: Date.now(), messages: 0, bytes: 0 } }
     peers.set(peer.id, state)
   },
 

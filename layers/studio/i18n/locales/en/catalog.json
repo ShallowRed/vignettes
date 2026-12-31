@@ -165,6 +165,7 @@
       "createFailed": "Creation failed",
       "addressTaken": "The address “{slug}” is already taken.",
       "deckLimit": "This space has reached its limit of {limit} presentations, trash included. An owner can make room by deleting a presentation permanently.",
+      "folderLimit": "This space has reached its limit of {limit} folders, trash included. An owner can make room by deleting a folder permanently.",
       "archiveAddressHelp": "Name of the .md file of the archive: /slides/{slug}",
       "missing": {
         "file": "Choose a .md or .zip file.",

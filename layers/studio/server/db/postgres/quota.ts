@@ -4,7 +4,7 @@ import type { PostgresDb } from './index.ts'
 import { asc, count, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { MEDIA_STORED_FACTOR } from '../../../shared/spaces/index.ts'
 import { ErasedSpaceError, SpaceLimitError } from '../ports.ts'
-import { deckMedia, decks, spaceMedia, spaces, TRANSACTION_SPACE } from './schema.ts'
+import { deckMedia, decks, projects, spaceMedia, spaces, TRANSACTION_SPACE } from './schema.ts'
 
 /**
  * Locks the row of the space until the transaction ends, and reads its limits:
@@ -49,6 +49,27 @@ export async function reserveDecks(tx: PostgresDb, slugs: string[]): Promise<voi
   const [total] = await tx.select({ decks: count() }).from(decks)
   if (total!.decks + wanted.size - held.length > deckLimit)
     throw new SpaceLimitError('decks', deckLimit)
+}
+
+/**
+ * Lets the transaction insert the folders of these paths in the space, which
+ * holds at most as many folders, trash included, as its limit of decks; throws
+ * {@link SpaceLimitError} past it. Every insertion into `projects` that adds one
+ * follows this call, in the same transaction.
+ */
+export async function reserveFolders(tx: PostgresDb, slugs: string[]): Promise<void> {
+  const wanted = new Set(slugs)
+  if (wanted.size === 0)
+    return
+  const { deckLimit } = await lockSpace(tx)
+  if (deckLimit === null)
+    return
+  const held = await tx.select({ slug: projects.slug }).from(projects).where(inArray(projects.slug, [...wanted]))
+  if (held.length === wanted.size)
+    return
+  const [total] = await tx.select({ folders: count() }).from(projects)
+  if (total!.folders + wanted.size - held.length > deckLimit)
+    throw new SpaceLimitError('folders', deckLimit)
 }
 
 /** Whether a deck of the space, trash included, cites the image of the row. */

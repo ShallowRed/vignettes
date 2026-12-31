@@ -6,6 +6,7 @@ import { isRefusedEmbedUrl } from '@vignettes/core/deck'
 import manifest from '../package.json' with { type: 'json' }
 import { ErrorBodySchema, ROUTE_REFUSED } from './api.ts'
 import { CliError } from './messages.ts'
+import { refusalReason } from './push-plan.ts'
 
 export interface RemoteCall {
   origin: string
@@ -30,6 +31,8 @@ export interface RouteRequest {
   timeout?: number
   /** For `callInstance`: the code of a status that its classes leave to `instance-error`, such as 409. */
   refusals?: Partial<Record<number, CliErrorCode>>
+  /** For `callInstance`: the code of a `data.reason`, read before the status. */
+  reasons?: Partial<Record<string, CliErrorCode>>
 }
 
 const TIMEOUT_MS = 30_000
@@ -111,11 +114,12 @@ export async function callInstance<Answer>(route: Route<Answer>, call: RemoteCal
   }
   if (response.status === 404)
     throw new CliError('route-unknown', call.origin, route.path)
-  const refusal = response.ok ? undefined : request.refusals?.[response.status]
-  if (refusal)
-    throw new CliError(refusal, call.address ?? call.origin, route.path)
-  if (!response.ok)
-    throw new CliError('instance-error', call.origin, String(response.status))
+  if (!response.ok) {
+    const { failure } = await failedAnswer(response, url, call)
+    const reason = request.reasons && refusalReason(failure, Object.keys(request.reasons))
+    const refusal = (reason && request.reasons?.[reason]) ?? request.refusals?.[response.status]
+    throw refusal ? new CliError(refusal, call.address ?? call.origin, route.path) : new CliError('instance-error', call.origin, String(response.status))
+  }
   const answer = route.answer.safeParse(await response.json().catch(() => undefined))
   // A field of the answer could repeat the token: it never reaches an output or a file.
   if (!answer.success || repeats(answer.data, call.token))

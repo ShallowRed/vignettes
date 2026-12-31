@@ -1,7 +1,7 @@
 import type { ArchiveOrigin } from '@vignettes/core/deck'
 import type { Base } from '@vignettes/core/digest'
 import type { ExitCode } from './output.ts'
-import { ACCESS_KEYS, creationDraft, DECK_LIMIT_REFUSAL, deckImageSources, splitFrontmatter } from '@vignettes/core/deck'
+import { ACCESS_KEYS, creationDraft, DECK_LIMIT_REFUSAL, deckImageSources, splitFrontmatter, TEXT_VOLUME_REFUSAL } from '@vignettes/core/deck'
 import { CliError } from './messages.ts'
 import { EXIT_CODES } from './output.ts'
 import { spaceKey } from './space-key.ts'
@@ -306,6 +306,7 @@ export type StopCode
   = | 'token-refused'
     | 'too-many-token-requests'
     | 'too-many-invalid-tokens'
+    | 'too-much-text'
     | 'instance-redirect'
     | 'instance-unreachable'
     | 'instance-error'
@@ -357,6 +358,8 @@ export function deckOutcome(route: DeckRoute, answer: FailedAnswer): DeckOutcome
     case 415:
       return route === 'image' ? { action: 'refused', problem: 'image-refused' } : { action: 'stopped', code: 'instance-error' }
     case 429:
+      if (refusalReason(answer, [TEXT_VOLUME_REFUSAL]))
+        return { action: 'stopped', code: 'too-much-text' }
       if (statusMessage === TOO_MANY_TOKEN_REQUESTS)
         return { action: 'stopped', code: 'too-many-token-requests' }
       return statusMessage === TOO_MANY_INVALID_TOKENS ? { action: 'stopped', code: 'too-many-invalid-tokens' } : { action: 'stopped', code: 'instance-error' }

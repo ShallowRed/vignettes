@@ -28,6 +28,7 @@ const { default: createDeck } = await import('../../layers/studio/server/api/pre
 const { default: duplicateDeck } = await import('../../layers/studio/server/api/presentations/[slug]/duplicate.post')
 const { default: saveDraft } = await import('../../layers/studio/server/api/presentations/[slug].put')
 const { default: grantDeck } = await import('../../layers/studio/server/api/admin/decks/[slug]/permissions/[userId].put')
+const { default: createFolder } = await import('../../layers/studio/server/api/admin/projects/index.post')
 const { default: pushContent } = await import('../../layers/studio/server/api/content/push.post')
 const { default: uploadMedia } = await import('../../layers/studio/server/api/media.post')
 
@@ -93,6 +94,35 @@ describe('the limit of decks', () => {
     expect(inserting.length).toBeGreaterThan(0)
     for (const [name, source] of inserting)
       expect(source.match(/await reserveDecks\(tx,/g)?.length, name).toBe(source.match(/insert\(decks\)/g)!.length)
+  })
+})
+
+describe('the limit of folders', () => {
+  const folder = (slug: string) => stores().projects.create({ title: slug, slug })
+
+  it.each<[string, (slug: string) => Promise<unknown>]>([
+    ['a creation', folder],
+    ['a grant on a path without a folder', slug => stores().projectGrants.set(slug, OWNER, 'viewer', 'unknown')],
+    ['content:push', slug => stores().archive.apply([{ kind: 'project', project: { slug, title: slug, order: 0, color: null } }], { by: 'content-push', at: new Date() })],
+  ])('is the one of decks, trash included, and refuses %s past it', async (_, add) => {
+    await folder('kept')
+    await folder('gone')
+    await stores().projects.softDelete('gone')
+    await limit({ deckLimit: 2 })
+    await expect(add('new')).rejects.toMatchObject({ name: 'SpaceLimitError', kind: 'folders', limit: 2 })
+    await expect(stores().projects.slugExists('new')).resolves.toBe(false)
+    await expect(stores().projects.rename('kept', 'renamed')).resolves.toMatchObject({ slug: 'renamed' })
+    await limit({ deckLimit: null })
+    await expect(add('new')).resolves.not.toThrow()
+  })
+
+  it('is asked for by every insertion of a folder, but the one of a rename', () => {
+    const directory = fileURLToPath(new URL('../../layers/studio/server/db/postgres/', import.meta.url))
+    const count = (name: string, pattern: RegExp) => readFileSync(join(directory, name), 'utf8').match(pattern)?.length ?? 0
+    const inserting = readdirSync(directory).filter(name => name.endsWith('.ts') && count(name, /insert\(projects\)/g) > 0)
+    expect(inserting).toContain('project-store.ts')
+    for (const name of inserting)
+      expect(count(name, /await reserveFolders\(tx,/g), name).toBe(count(name, /insert\(projects\)/g) - count(name, /insert\(projects\)\.values\(\{ \.\.\.current/g))
   })
 })
 
@@ -213,6 +243,11 @@ describe('a request past the limits of the space', () => {
     await limit({ deckLimit: 1 })
     await expect(request()).rejects.toMatchObject({ statusCode: 400, statusMessage: expect.stringContaining('its limit of 1 decks, trash included'), data: { reason: 'deck-limit', limit: 1 } })
     await expect(stores().deckMeta.existsIncludingTrashed('new')).resolves.toBe(false)
+  })
+
+  it('reads the limit of folders after a creation (400)', async () => {
+    await limit({ deckLimit: 0 })
+    await expect(send(createFolder, { body: { title: 'New' } })).rejects.toMatchObject({ statusCode: 400, statusMessage: expect.stringContaining('its limit of 0 folders, trash included'), data: { reason: 'folder-limit', limit: 0 } })
   })
 
   it('answers a save and a share at a free address with 404, and creates no deck there', async () => {

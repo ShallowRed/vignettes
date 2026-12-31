@@ -7,9 +7,9 @@ import { useDeckDownload } from '../composables/useDeckDownload'
 import { useSnapshotCapture } from '../composables/useSnapshotCapture'
 import { historyEntryQuery, historyQuery } from '../queries'
 import { changedLines } from '../utils/changed-lines'
+import { textRefusalMessage } from '../utils/deck-lifecycle-actions'
 import { diffStructure } from '../utils/diff-skeleton'
 import { historyRows } from '../utils/history-rows'
-import { requestErrorMessage } from '../utils/request-error'
 
 /**
  * The history of a deck: the draft, then the published versions and the
@@ -254,7 +254,7 @@ const { mutateAsync: restore, isLoading: restoring } = useMutation({
     open.value = false
   },
   onError(error: any) {
-    toast.add({ title: requestErrorMessage(error, t('deck.history.restoreFailed')), icon: 'i-lucide-triangle-alert', color: 'error' })
+    toast.add({ title: textRefusalMessage(error, t('deck.history.restoreFailed'), t), icon: 'i-lucide-triangle-alert', color: 'error' })
   },
 })
 
