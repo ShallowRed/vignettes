@@ -135,6 +135,8 @@ export const CATEGORY_COLORS = ['blue', 'green', 'yellow', 'orange', 'brown', 'p
 
 const FILLED = new Set<MarkName>(['barX', 'barY', 'areaY', 'cell', 'dot'])
 const STROKED = new Set<MarkName>(['line', 'lineX', 'lineY', 'ruleX', 'ruleY', 'tickX', 'tickY'])
+// A row or a column of bars takes two thirds of its step, and the blank before the next one the last third.
+const BAND_PADDING = { paddingInner: 1 / 3, paddingOuter: 0 }
 const SCALE_CHANNELS = { x: ['x', 'x1', 'x2'], y: ['y', 'y1', 'y2'] } as const
 // The channels a mark reads as categories, even when their field holds numbers, such as years.
 const CATEGORY_CHANNELS: Partial<Record<MarkName, readonly ('x' | 'y')[]>> = { barX: ['y'], barY: ['x'], cell: ['x', 'y'], tickX: ['y'], tickY: ['x'] }
@@ -202,10 +204,21 @@ export function chartPlan(spec: ChartSpec, data: ChartData): { panels: PlannedPa
       }
       if (FILLED.has(mark.mark) && options.fill === undefined)
         options.fill = 'var(--accent)'
-      if (STROKED.has(mark.mark) && options.stroke === undefined)
-        options.stroke = 'var(--accent)'
+      if (STROKED.has(mark.mark)) {
+        // A rule at a given value is the base line or a limit, which the text names; the others draw data.
+        const reference = typeof (mark.mark === 'ruleX' ? options.x : mark.mark === 'ruleY' ? options.y : undefined) === 'number'
+        options.stroke ??= reference ? 'currentColor' : 'var(--accent)'
+        if (!reference)
+          options.strokeWidth ??= 3
+      }
       const text = fieldOf(options.text)
       marks.push({ mark: mark.mark, options, ...(text && data.numeric.has(text) && { numericText: { field: text, names: categories.has(text) } }) })
+    }
+
+    // Bars stand on a line at zero; a description that draws its own rule there keeps it alone.
+    for (const [bar, rule, scale] of [['barX', 'ruleX', 'x'], ['barY', 'ruleY', 'y']] as const) {
+      if (spec[scale]?.type !== 'log' && marks.some(({ mark, options }) => mark === bar && options[scale] !== undefined) && !marks.some(({ mark, options }) => mark === rule && options[scale] === 0))
+        marks.push({ mark: rule, options: { [scale]: 0, stroke: 'currentColor' } })
     }
 
     const numericScales = (['x', 'y'] as const).filter(scale => marks.some(mark => SCALE_CHANNELS[scale].some((name) => {
@@ -227,6 +240,18 @@ export function chartPlan(spec: ChartSpec, data: ChartData): { panels: PlannedPa
     for (const scale of ['x', 'y', 'fx', 'fy'] as const) {
       if (spec[scale])
         options[scale] = { ...spec[scale] }
+    }
+    // The names of the categories speak for themselves: their axis has a title when the description gives one.
+    if (categoryScale)
+      options[categoryScale] = { label: null, ...options[categoryScale] as object }
+    // The bars of a group touch, and a blank stands between two groups.
+    const bars = marks.some(({ mark }) => mark === 'barX' || mark === 'barY') && !marks.some(({ mark }) => mark === 'cell')
+    if (bars && categoryScale) {
+      const group = `f${categoryScale}` as const
+      const grouped = marks.some(mark => mark.options[group] !== undefined)
+      options[categoryScale] = { ...(grouped ? { padding: 0 } : BAND_PADDING), ...options[categoryScale] as object }
+      if (grouped)
+        options[group] = { ...BAND_PADDING, label: null, ...options[group] as object }
     }
     if (index > 0 && categoryScale) {
       options[categoryScale] = { ...options[categoryScale] as object, axis: null }

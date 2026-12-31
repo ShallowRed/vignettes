@@ -20,15 +20,17 @@ function misplacedTexts(chart: Locator) {
     const scale = frame.width / figure.offsetWidth
     const texts = [...figure.querySelectorAll<SVGTextElement>('.chart-drawing text')].filter(text => text.textContent).map((text) => {
       const { left, right, top, bottom } = text.getBoundingClientRect()
-      // The box of a text adds to the height of its lines a blank that each font and each browser sets.
-      const lines = text.querySelectorAll('tspan').length || 1
-      const blank = (text.getBBox().height - lines * Number.parseFloat(getComputedStyle(text).fontSize)) / 2 * scale
+      // The box of a text adds to its lines a blank that each font and each browser sets.
+      const spans = [...text.querySelectorAll('tspan')]
+      const { width, height } = text.getBBox()
+      const blank = (height - (spans.length || 1) * Number.parseFloat(getComputedStyle(text).fontSize)) / 2 * scale
+      const side = (width - Math.max(...(spans.length ? spans : [text]).map(line => line.getComputedTextLength()))) / 2 * scale
       return {
         written: text.textContent,
         // Plot writes the title of an axis along the edge of the drawing.
         title: Boolean(text.closest('[aria-label$="-axis label"]')),
-        left,
-        right,
+        left: left + side,
+        right: right - side,
         top: top + blank,
         bottom: bottom - blank,
       }
@@ -42,7 +44,7 @@ function misplacedTexts(chart: Locator) {
   })
 }
 
-for (const slide of ['barres', 'colonnes', 'groupes', 'panneaux', 'panneaux-de-colonnes', 'années']) {
+for (const slide of ['barres', 'colonnes', 'groupes', 'panneaux', 'panneaux-de-colonnes', 'années', 'lignes-groupees']) {
   test(`a chart writes its names and its numbers whole and apart, and ends in its slide: ${slide}`, async ({ page }) => {
     const chart = await openChart(page, slide)
     expect(await misplacedTexts(chart)).toEqual({ cut: [], covered: [] })
@@ -67,17 +69,28 @@ for (const slide of ['panneaux', 'panneaux-de-colonnes']) {
   })
 }
 
-for (const { slide, names, scale } of [
-  { slide: 'colonnes', names: 'lack room', scale: '0.80' },
-  { slide: 'groupes', names: 'are hidden', scale: '1.00' },
-]) {
-  test(`the texts of a chart whose names ${names} are at ${scale} times the size of the slide`, async ({ page }) => {
+test('the texts of a chart have the size of the small text of the slide, whether their names lack room or not', async ({ page }) => {
+  for (const slide of ['colonnes', 'groupes']) {
     const chart = await openChart(page, slide)
-    const scales = await chart.evaluate((figure) => {
-      const sizeOf = (element: Element) => Number.parseFloat(getComputedStyle(element).fontSize)
-      return [...figure.querySelectorAll('.chart-drawing text')].map(text => (sizeOf(text) / sizeOf(figure)).toFixed(2))
+    const sizes = await chart.evaluate(figure => [...figure.querySelectorAll('.chart-drawing text, .chart-subtitle, .chart-caption')].map(text => getComputedStyle(text).fontSize))
+    expect([...new Set(sizes)], slide).toEqual(['18px'])
+  }
+})
+
+for (const slide of ['barres', 'commentaires', 'lignes-groupees']) {
+  test(`the names of the rows start on the left edge of the chart, at the middle of their bars: ${slide}`, async ({ page }) => {
+    const chart = await openChart(page, slide)
+    const rows = await chart.evaluate((figure) => {
+      const names = [...figure.querySelectorAll('[aria-label="y-axis tick label"] text')].map(name => name.getBoundingClientRect())
+      const bars = [...figure.querySelectorAll('[aria-label="bar"] rect')].map(bar => bar.getBoundingClientRect())
+      const middle = ({ top, bottom }: DOMRect) => (top + bottom) / 2
+      return {
+        edges: names.map(({ left }) => Math.abs(left - figure.getBoundingClientRect().left)),
+        offsets: names.map(name => Math.min(...bars.map(bar => Math.abs(middle(bar) - middle(name))))),
+      }
     })
-    expect([...new Set(scales)]).toEqual([scale])
+    expect(rows.edges.length).toBeGreaterThan(1)
+    expect(Math.max(...rows.edges, ...rows.offsets)).toBeLessThan(3)
   })
 }
 

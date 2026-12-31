@@ -50,10 +50,37 @@ describe('readChartSpec', () => {
 })
 
 describe('chartPlan', () => {
+  // The line at zero that the bars stand on.
+  const base = { mark: 'ruleX', options: { x: 0, stroke: 'currentColor' } }
+
   it('draws the marks on the fields, and gives a mark without a color the accent of the theme', () => {
     expect(plan({ alt: 'A', marks: [{ mark: 'barX', x: 'scripts', y: 'approche' }] })).toEqual({ panels: [{
-      options: {},
-      marks: [{ mark: 'barX', options: { x: 'scripts', y: 'approche', fill: 'var(--accent)' } }],
+      options: { y: { label: null, paddingInner: 1 / 3, paddingOuter: 0 } },
+      marks: [{ mark: 'barX', options: { x: 'scripts', y: 'approche', fill: 'var(--accent)' } }, base],
+    }] })
+  })
+
+  it('stands the bars on one line at zero, that of the description when it draws one', () => {
+    const rules = (props: Record<string, unknown>) => {
+      const result = plan({ alt: 'A', ...props })
+      return 'panels' in result ? result.panels[0]!.marks.filter(({ mark }) => mark.startsWith('rule')).map(({ options }) => options) : result
+    }
+    const bars = { mark: 'barY', x: 'approche', y: 'scripts' }
+    expect(rules({ marks: [bars] })).toEqual([{ y: 0, stroke: 'currentColor' }])
+    expect(rules({ marks: [bars, { mark: 'ruleY', y: 0, strokeWidth: 2 }] })).toEqual([{ y: 0, stroke: 'currentColor', strokeWidth: 2 }])
+    expect(rules({ marks: [bars], y: { type: 'log' } })).toEqual([])
+    expect(rules({ marks: [{ mark: 'barX', x1: 'scripts', x2: 'score', y: 'approche' }] })).toEqual([])
+  })
+
+  it('draws the lines in the accent, and a rule at a given value in the color of the text', () => {
+    expect(plan({ alt: 'A', marks: [{ mark: 'lineY', x: 'approche', y: 'scripts' }, { mark: 'ruleY', y: 0 }] })).toMatchObject({ panels: [{
+      marks: [{ options: { stroke: 'var(--accent)', strokeWidth: 3 } }, { options: { stroke: 'currentColor' } }],
+    }] })
+  })
+
+  it('sets the bars of a group side by side, and a blank between two groups', () => {
+    expect(plan({ alt: 'A', marks: [{ mark: 'barY', fx: 'approche', x: 'approche', y: 'scripts' }] })).toMatchObject({ panels: [{
+      options: { x: { padding: 0 }, fx: { paddingInner: 1 / 3, paddingOuter: 0, label: null } },
     }] })
   })
 
@@ -65,8 +92,8 @@ describe('chartPlan', () => {
       panels: [{ field: 'scripts', title: 'Scripts', subtitle: 'en ko' }, { field: 'lcp', title: 'LCP' }],
     })
     expect(result).toMatchObject({ panels: [
-      { title: 'Scripts', subtitle: 'en ko', options: { marginLeft: 120 }, marks: [{ options: { x: 'scripts' } }, { options: { text: 'scripts' }, numericText: { field: 'scripts', names: false } }] },
-      { title: 'LCP', options: { marginLeft: 0, y: { axis: null } }, marks: [{ options: { x: 'lcp' } }, { numericText: { field: 'lcp', names: false } }] },
+      { title: 'Scripts', subtitle: 'en ko', options: { marginLeft: 120 }, marks: [{ options: { x: 'scripts' } }, { options: { text: 'scripts' }, numericText: { field: 'scripts', names: false } }, base] },
+      { title: 'LCP', options: { marginLeft: 0, y: { axis: null } }, marks: [{ options: { x: 'lcp' } }, { numericText: { field: 'lcp', names: false } }, base] },
     ] })
   })
 
@@ -74,7 +101,7 @@ describe('chartPlan', () => {
     const years = data('annee,demandes,delai\n2023,2340,12\n2024,2480,9')
     const bars = { mark: 'barX', x: '$panel', y: 'annee' }
     expect(plan({ alt: 'A', marks: [bars, { mark: 'text', x: '$panel', y: 'annee', text: 'annee' }], panels: [{ field: 'demandes' }, { field: 'delai' }] }, years)).toMatchObject({ panels: [
-      { marks: [{}, { numericText: { field: 'annee', names: true } }] },
+      { marks: [{}, { numericText: { field: 'annee', names: true } }, base] },
       { options: { marginLeft: 0, y: { axis: null } } },
     ] })
   })
@@ -82,8 +109,8 @@ describe('chartPlan', () => {
   it('keeps the order of the rows on request, with panels too', () => {
     const bars = { mark: 'barX', x: '$panel', y: 'approche', sort: { y: null } }
     expect(plan({ alt: 'A', marks: [bars], panels: [{ field: 'scripts' }, { field: 'score' }] })).toMatchObject({ panels: [
-      { marks: [{ options: { sort: { y: null } } }] },
-      { marks: [{ options: { sort: { y: null } } }] },
+      { marks: [{ options: { sort: { y: null } } }, base] },
+      { marks: [{ options: { sort: { y: null } } }, base] },
     ] })
   })
 
@@ -97,8 +124,8 @@ describe('chartPlan', () => {
   })
 
   it('reads a written color as a constant, and a field named as a color as a field', () => {
-    expect(plan({ alt: 'A', marks: [{ mark: 'barX', x: 'scripts', fill: 'var(--palette-green-text)' }] })).toMatchObject({ panels: [{ marks: [{ options: { fill: 'var(--palette-green-text)' } }] }] })
-    expect(plan({ alt: 'A', marks: [{ mark: 'barX', x: 'scripts', fill: 'red' }] })).toMatchObject({ panels: [{ marks: [{ options: { fill: { value: 'red' } } }] }] })
+    expect(plan({ alt: 'A', marks: [{ mark: 'barX', x: 'scripts', fill: 'var(--palette-green-text)' }] })).toMatchObject({ panels: [{ marks: [{ options: { fill: 'var(--palette-green-text)' } }, base] }] })
+    expect(plan({ alt: 'A', marks: [{ mark: 'barX', x: 'scripts', fill: 'red' }] })).toMatchObject({ panels: [{ marks: [{ options: { fill: { value: 'red' } } }, base] }] })
   })
 
   it.each([

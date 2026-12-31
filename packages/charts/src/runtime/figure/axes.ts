@@ -16,7 +16,6 @@ export interface ChartNumbers {
 /** What a drawing says of its axes. */
 export interface DrawnAxes {
   scale: (name: ScaleName) => Scale | undefined
-  title: (name: ScaleName) => string
   /** Whether the axis is drawn: the description may hide it. */
   shown: (name: ScaleName) => boolean
 }
@@ -39,6 +38,7 @@ export interface PanelFrame {
 interface AxisOptions {
   tickFormat: (value: never) => string
   tickPadding: number
+  tickSize: 0
   tickSpacing?: number
   tickRotate?: number
   labelAnchor?: 'top'
@@ -46,8 +46,6 @@ interface AxisOptions {
 
 export interface PanelAxes {
   options: Partial<Record<ScaleName, AxisOptions>>
-  /** The names lack room: those of columns are turned, skipped or on more than two lines, those of rows are higher than their rows. */
-  crowded: boolean
   /** The height of the rows, which their names set, 0 without rows or when the description gives the height. */
   rowsHeight: number
 }
@@ -55,6 +53,9 @@ export interface PanelAxes {
 export function chartNumbers(lang: string): ChartNumbers {
   return { value: new Intl.NumberFormat(lang).format, name: new Intl.NumberFormat(lang, { useGrouping: false }).format }
 }
+
+/** The distance between two rows, in heights of their names. */
+const ROW_STEP = 2
 
 // Plot writes whole numbers between these bounds as years (https://observablehq.com/plot/features/scales).
 const isYear = (value: number) => Number.isInteger(value) && value >= 1500 && value <= 2500
@@ -68,9 +69,11 @@ function numberAxis({ type, ...scale }: Scale, across: boolean, { stretch, text:
   const room = across ? Math.max(2.5 * size, ...ends.map(value => widthOf(tickFormat(value)) + 0.75 * size)) : 2 * size
   if (type !== 'linear')
     return { tickFormat, tickSpacing: room }
-  // Plot writes the ticks 1, 2 or 5 times a power of ten apart: the first of these steps that leaves the numbers their room, and no part of a year.
+  // Plot writes the ticks 1, 2 or 5 times a power of ten apart: the first of these steps that leaves the numbers their room.
   const unit = Math.abs((range!.at(-1)! - range![0]!) / (ends[1]! - ends[0]! || 1)) * (across ? stretch.across : stretch.down)
-  const least = Math.max(room / unit, years ? 1 : 0)
+  // Between whole numbers a few units apart, such as months, the ticks are whole too.
+  const whole = years || (ends.every(Number.isInteger) && Math.abs(ends[1]! - ends[0]!) > 4)
+  const least = Math.max(room / unit, whole ? 1 : 0)
   const power = 10 ** Math.floor(Math.log10(least))
   const step = power * [1, 2, 5, 10].find(factor => factor * power >= least)!
   return { tickFormat, tickSpacing: step * unit }
@@ -79,21 +82,23 @@ function numberAxis({ type, ...scale }: Scale, across: boolean, { stretch, text:
 /** The axes of a panel, from those of a drawing. */
 export function panelAxes(drawn: DrawnAxes, frame: PanelFrame): PanelAxes {
   const { stretch, width, panels, margin, fixedHeight, text, numbers } = frame
-  const axes: PanelAxes = { options: {}, crowded: false, rowsHeight: 0 }
+  const axes: PanelAxes = { options: {}, rowsHeight: 0 }
   for (const key of SCALES) {
     const scale = drawn.scale(key)
     if (!scale)
       continue
     const across = key === 'x' || key === 'fx'
-    const tickPadding = text.size / 3
+    // The names and the numbers stand beside the marks, without a dash between them.
+    const tick = { tickPadding: text.size * 2 / 3, tickSize: 0 as const }
     if (scale.step === undefined) {
-      axes.options[key] = { ...numberAxis(scale, across, frame), tickPadding }
+      axes.options[key] = { ...numberAxis(scale, across, frame), ...tick }
       continue
     }
     const domain = [...scale.domain as Iterable<string | number | null>]
     const automatic = key === 'y' && !fixedHeight
-    const step = automatic ? 1.8 * text.size : scale.step * (across ? stretch.across : stretch.down)
-    const rowsCount = domain.length * [...drawn.scale('fy')?.domain ?? ['']].length
+    const step = automatic ? ROW_STEP * text.size : scale.step * (across ? stretch.across : stretch.down)
+    // The blank after a row is a part of its step, which the last row does without.
+    const rowsCount = (domain.length - (scale.paddingInner ?? 0)) * [...drawn.scale('fy')?.domain ?? ['']].length
     if (automatic)
       axes.rowsHeight = step * rowsCount
     // A hidden axis writes no name.
@@ -102,25 +107,19 @@ export function panelAxes(drawn: DrawnAxes, frame: PanelFrame): PanelAxes {
 
     const names = domain.map(value => typeof value === 'number' ? numbers.name(value) : value ?? '')
     let written: AxisNames
-    let labelAnchor: 'top' | undefined
     if (across) {
       written = columnNames(names, step, width / 4, text)
-      axes.crowded ||= written.angle !== undefined || written.lines.some(({ length }) => length !== 1 && length !== 2)
     }
     else {
       // The names take 1.5 times the width of the marks of a panel at most, unless the description gives them more.
       const rows = rowNames(names, Math.max(margin, 1.5 * width / (panels + 1.5)), text)
       const needed = rows.step + text.size / 4
       written = rows
-      axes.crowded ||= needed > step
       if (automatic)
         axes.rowsHeight = Math.max(step, needed) * rowsCount
-      // Plot writes the title along the rows; one that goes past the margins goes above them.
-      if (text.widthOf(drawn.title(key)) > (axes.rowsHeight || step * names.length) + 2 * text.size)
-        labelAnchor = 'top'
     }
     const lines = new Map(domain.map((value, index) => [value, written.lines[index]!.join('\n')]))
-    axes.options[key] = { tickFormat: (value: string | number | null) => lines.get(value) ?? '', tickPadding, tickRotate: written.angle, labelAnchor }
+    axes.options[key] = { tickFormat: (value: string | number | null) => lines.get(value) ?? '', ...tick, tickRotate: written.angle, ...(!across && { labelAnchor: 'top' as const }) }
   }
   return axes
 }

@@ -68,7 +68,7 @@ async function draw() {
     // `getBBox` throws on a slide without layout: the observer draws the chart once it has a width.
     if (!root.value?.offsetWidth)
       return
-    const style = getComputedStyle(root.value)
+    const style = getComputedStyle(drawings.value[0]!)
     const canvas = document.createElement('canvas').getContext('2d')!
     // The computed `font` is empty when the theme sets a variant of the digits.
     canvas.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
@@ -78,6 +78,7 @@ async function draw() {
       places: drawings.value,
       width: root.value.offsetWidth,
       gap: panelsElement.value ? Number.parseFloat(getComputedStyle(panelsElement.value).columnGap) || 0 : 0,
+      maxHeight: Number.parseFloat(style.getPropertyValue('--slide-height')) / 2 || Infinity,
       text: { size: Number.parseFloat(style.fontSize), widthOf: text => canvas.measureText(text).width },
       lang: lang.value,
     })
@@ -216,7 +217,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
 .chart-panels {
   display: grid;
   grid-template-rows: auto auto auto;
-  column-gap: 2rem;
+  column-gap: var(--gutter);
 }
 
 .chart-panel {
@@ -228,14 +229,20 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
 .chart-title {
   margin: 0;
   font-weight: 700;
+  line-height: var(--leading);
   color: var(--text-title);
 }
 
 .chart-subtitle,
 .chart-caption {
   margin: 0;
-  font-size: 0.8em;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
   color: var(--text-mention);
+}
+
+.chart-caption {
+  margin-top: 1.3333em;
 }
 
 .chart-panel > .chart-title {
@@ -248,6 +255,16 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
 
 .chart-drawing {
   grid-row: 3;
+  font-size: var(--text-small);
+}
+
+/* The same blank above and below the drawing. */
+.chart-title ~ .chart-panels {
+  margin-top: 1em;
+}
+
+.chart-panel > .chart-title ~ .chart-drawing {
+  margin-top: 1.3333em;
 }
 
 .chart-drawing :deep(svg) {
@@ -267,8 +284,10 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
 }
 
 .chart-drawing :deep(div[class*='-swatches']) {
+  margin-bottom: 1.3333em;
   font-family: inherit;
-  font-size: 0.8em;
+  font-size: inherit;
+  line-height: var(--leading-small);
 }
 
 .chart-error {
