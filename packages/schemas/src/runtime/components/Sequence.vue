@@ -143,14 +143,16 @@ onMounted(async () => {
      2px draws dashes of about 6px. */
   --schema-stroke: 2px;
   --schema-dash: 6 6;
+  --schema-text: 1em;
   position: relative;
   display: grid;
   width: 100%;
-  margin: 0.4em 0;
+  margin: 0;
+  line-height: var(--leading-small);
 }
 
-.sequence--sm { --scheme-picto: 2.4em; font-size: 0.72em; }
-.sequence--md { --scheme-picto: 2.4em; font-size: 0.85em; }
+.sequence--sm { --scheme-picto: 2.5em; font-size: max(0.6667em, 16px); }
+.sequence--md { --scheme-picto: 2.6667em; font-size: var(--text-small); }
 
 /* Placed out of the flow, so the rows find their cells free; the card that
    heads the column covers the top of the line. */
@@ -167,7 +169,8 @@ onMounted(async () => {
   top: 0;
   bottom: 0;
   left: 50%;
-  border-left: 1.5px solid var(--border);
+  border-left: 2px solid var(--border);
+  transform: translateX(-50%);
 }
 
 .sequence--dim:has(.current-fragment) :deep(.sequence__cell.fragment.visible:not(.current-fragment)) {

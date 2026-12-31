@@ -63,20 +63,20 @@ provide(SCHEME_TILES, props.tiles)
 </template>
 
 <style scoped>
+/* The steps share the columns of the slide, and their arrows stand in the gutters. */
 .scheme {
+  --schema-text: var(--text-small);
+  --scheme-line: 36px;
   display: flex;
+  gap: var(--gutter);
   align-items: stretch;
   width: 100%;
-  margin: 0.5em 0;
+  margin: 0;
 }
 
-.scheme--sm { --scheme-picto: 4.5em; font-size: 0.8em; }
-.scheme--md { --scheme-picto: 6em; font-size: 0.9em; }
-.scheme--lg { --scheme-picto: 8em; font-size: 1em; }
-
-.scheme--no-arrows {
-  gap: 1em;
-}
+.scheme--sm { --scheme-picto: 4em; --scheme-line: 24px; --schema-text: 1em; font-size: var(--text-small); }
+.scheme--md { --scheme-picto: 5em; }
+.scheme--lg { --scheme-picto: 8em; }
 
 .scheme--dim:has(.current-fragment) :deep(.scheme-step.fragment.visible:not(.current-fragment)) {
   opacity: 0.4;
@@ -88,6 +88,6 @@ provide(SCHEME_TILES, props.tiles)
   --text-title: var(--on-surface-title);
   --text-default: var(--on-surface-default);
   --text-mention: var(--on-surface-mention);
-  box-shadow: inset 0 0 0 2px var(--accent);
+  box-shadow: 0 0 0 12px var(--accent-bg), 0 0 0 14px var(--accent);
 }
 </style>

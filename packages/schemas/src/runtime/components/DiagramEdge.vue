@@ -47,7 +47,8 @@ interface Props {
   route?: 'curve' | 'orthogonal'
 }
 
-const props = defineProps<Props>()
+// Vue reads an absent boolean as `false`.
+const props = withDefaults(defineProps<Props>(), { arrow: true })
 const registry = inject(DIAGRAM, null)
 
 onMounted(() => {

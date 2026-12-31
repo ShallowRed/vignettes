@@ -29,13 +29,13 @@ const items = computed(() => parseLegend(props.entries, props.marks))
         v-if="'mark' in item && (item.mark === 'solid' || item.mark === 'dashed')"
         class="schema-legend__line"
         :class="{ 'schema-legend__line--dashed': item.mark === 'dashed' }"
-        viewBox="0 0 30 10"
+        viewBox="0 0 36 12"
         aria-hidden="true"
       >
-        <path d="M 0 5 H 23" />
+        <path d="M 0 6 H 24" />
         <path
           class="schema-legend__head"
-          d="M 22 1 L 30 5 L 22 9 z"
+          d="M 24 0 L 36 6 L 24 12 z"
         />
       </svg>
       <span
@@ -54,9 +54,10 @@ const items = computed(() => parseLegend(props.entries, props.marks))
 .schema-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3em 1.4em;
-  margin-top: 0.9em;
-  font-size: 0.8em;
+  gap: 0 1.3333em;
+  margin-top: 1.3333em;
+  font-size: var(--schema-text);
+  line-height: var(--leading-small);
   color: var(--text-mention);
 }
 
@@ -67,8 +68,8 @@ const items = computed(() => parseLegend(props.entries, props.marks))
 }
 
 .schema-legend__line {
-  width: 2.2em;
-  height: 0.75em;
+  width: 36px;
+  height: 12px;
   color: var(--accent);
 }
 

@@ -64,18 +64,17 @@ const cells = computed(() => stateCells(registry?.actors ?? [], props.values, { 
 <style scoped>
 .sequence-state {
   justify-self: center;
-  padding: 0.25em 0.8em;
+  padding: 0.1667em 0.6667em;
   border: 1px solid var(--accent);
   border-radius: 999px;
   background: var(--accent-bg);
   color: var(--accent-strong);
-  font-size: 0.85em;
   font-weight: 500;
   white-space: nowrap;
 }
 
 .sequence-state--marked {
-  border: 1.5px solid var(--tone-main);
+  border: 2px solid var(--tone-main);
   background: var(--surface);
   color: var(--tone-text);
 }

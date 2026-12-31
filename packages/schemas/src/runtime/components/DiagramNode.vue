@@ -136,7 +136,7 @@ onMounted(() => {
 /* The data in transit: a pill in the accent tint, one line in the regular
    weight, so it reads as a message between two machines and not as a third one. */
 .diagram-node--flow :deep(.picto-card) {
-  padding: 0.5em 1.1em;
+  padding: 0.3333em 1.3333em;
   border-radius: 999px;
   background: var(--accent-soft);
   border: none;
@@ -147,7 +147,6 @@ onMounted(() => {
 }
 
 .diagram-node--flow :deep(.picto-card__title) {
-  font-size: 0.9em;
   font-weight: 400;
   color: var(--accent-strong);
 }
@@ -155,7 +154,7 @@ onMounted(() => {
 /* A heading in the grid: no card, the title in the running text color. */
 .diagram-node.diagram-node--plain :deep(.picto-card),
 .diagram-node.diagram-node--plain.current-fragment :deep(.picto-card) {
-  padding: 0.2em 0;
+  padding: 0;
   background: none;
   border: none;
   text-align: left;
@@ -187,8 +186,8 @@ onMounted(() => {
 .diagram-node--entity :deep(.picto-card) {
   align-items: stretch;
   text-align: left;
-  padding: 0.7em 0.9em 0.6em;
-  gap: 0.4em;
+  padding: 0.6667em;
+  gap: 0.3333em;
 }
 
 .diagram-node--entity :deep(.picto-card__picto) {
@@ -197,7 +196,7 @@ onMounted(() => {
 }
 
 .diagram-node--entity :deep(.picto-card__title) {
-  padding-bottom: 0.35em;
+  padding-bottom: 0.3333em;
   border-bottom: 1px solid var(--accent-line);
 }
 
@@ -213,9 +212,9 @@ onMounted(() => {
 }
 
 .diagram-node--entity :deep(.picto-card__text li) {
-  padding: 0.2em 0;
+  padding: 0.1667em 0;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, var(--surface));
-  line-height: 1.3;
+  line-height: inherit;
 }
 
 .diagram-node--entity :deep(.picto-card__text li)::before {

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useDeckImageUrl } from '@vignettes/nuxt/deck-image-url'
 import { useThemeIcon } from '@vignettes/nuxt/theme-icon'
-import { computed } from 'vue'
+import { computed, inject, onMounted } from 'vue'
+import { DIAGRAM } from '../injection-keys.ts'
 import { paletteVars } from '../palette.ts'
 
 // A named region of a `:::Diagram` grid: the machine, or the party, that the
@@ -54,6 +55,15 @@ interface Props {
 
 const props = defineProps<Props>()
 
+const cells = computed(() => {
+  const [col = 0, row = 0] = (props.at ?? '').split(',').map(v => Number.parseInt(v.trim(), 10) || 0)
+  const [cols = 1, rows = 1] = (props.span ?? '').split(',').map(v => Number.parseInt(v.trim(), 10) || 1)
+  return { col, row, cols, rows }
+})
+
+const registry = inject(DIAGRAM, null)
+onMounted(() => registry?.registerArea({ ...cells.value, title: props.title ? (props.label === 'header' ? 'band' : 'border') : undefined }))
+
 const imageUrl = useDeckImageUrl()
 const pictoSrc = computed(() => (props.picto ? imageUrl(`/pictograms/${props.picto}.svg`) : undefined))
 const iconName = useThemeIcon(() => props.icon)
@@ -62,14 +72,11 @@ const tint = computed(() => paletteVars(props.color))
 
 const style = computed(() => {
   const s: Record<string, string> = { ...tint.value }
-  if (props.at) {
-    const [col, row] = props.at.split(',').map(v => Number.parseInt(v.trim(), 10))
-    const [sc, sr] = (props.span ?? '1,1').split(',').map(v => Number.parseInt(v.trim(), 10) || 1)
-    if (col)
-      s.gridColumn = `${col} / span ${sc}`
-    if (row)
-      s.gridRow = `${row} / span ${sr}`
-  }
+  const { col, row, cols, rows } = cells.value
+  if (col)
+    s.gridColumn = `${col} / span ${cols}`
+  if (row)
+    s.gridRow = `${row} / span ${rows}`
   return s
 })
 </script>
@@ -106,17 +113,19 @@ const style = computed(() => {
 </template>
 
 <style scoped>
-/* The region sits on the same cells as the cards it holds, pushed out a little
-   so they breathe inside it, and behind them so the arrows stay readable. The
-   grid centres its items, so the region has to claim its cells' full size. */
+/* The region sits on the same cells as the cards it holds, pushed out by half a
+   line, and behind them so the arrows stay readable; the diagram keeps this room
+   on its sides. The grid centres its items, so the region has to claim its
+   cells' full size. */
 .diagram-area {
   --tone-bg: rgb(255 255 255 / 45%);
   --tone-main: color-mix(in srgb, var(--text-mention) 40%, var(--surface));
   --tone-text: var(--on-surface-default);
+  --text-default: var(--on-surface-default);
   position: relative;
   align-self: stretch;
   justify-self: stretch;
-  margin: -0.6em -0.9em;
+  margin: calc(-1 * var(--diagram-area-inset));
   border: 1px dashed var(--tone-main);
   border-radius: var(--radius, 6px);
   pointer-events: none;
@@ -134,6 +143,11 @@ const style = computed(() => {
   --tone-main: var(--accent-line);
 }
 
+/* A title on the border has a line between it and the cards. */
+.diagram-area:has(> .diagram-area__label) {
+  margin-top: calc(-2 * var(--diagram-area-inset));
+}
+
 /* The label interrupts the top border, the way a fieldset legend does. The
    region itself stays under the cards; its label rides above them, since a
    card in the first row of the region would otherwise cover it. */
@@ -141,34 +155,39 @@ const style = computed(() => {
   position: absolute;
   z-index: 2;
   top: 0;
-  left: 1.1em;
-  transform: translateY(-52%);
+  left: calc(var(--diagram-area-inset) - 0.3333em);
+  transform: translateY(-50%);
   display: flex;
-  gap: 0.35em;
+  gap: 0.3333em;
   align-items: center;
   margin: 0;
-  padding: 0 0.5em;
+  padding: 0 0.3333em;
   background: var(--surface);
   color: var(--tone-text);
-  font-size: 0.8em;
+  font-size: var(--schema-text);
+  line-height: var(--leading-small);
   font-weight: 700;
-  letter-spacing: 0.01em;
   white-space: nowrap;
+  text-shadow: none;
 }
 
-/* A header band: the region reaches up to hold its title above the cards. */
-.diagram-area--header {
-  margin-top: -2.8em;
+/* On a tinted region, the title covers the border alone. */
+:is(.diagram-area--subject, .diagram-area--colored) > .diagram-area__label {
+  background: linear-gradient(var(--surface) calc(50% + 1px), transparent 0);
+}
+
+/* A header band: the region reaches up to hold its title above the cards, on
+   the left edge of the cards. */
+.diagram-area--header:has(> .diagram-area__label) {
+  margin-top: calc(-1 * var(--diagram-area-header));
 }
 
 .diagram-area--header .diagram-area__label {
-  top: 0.45em;
-  left: 0;
-  right: 0;
-  justify-content: center;
+  top: var(--diagram-area-inset);
+  left: var(--diagram-area-inset);
   transform: none;
+  padding: 0;
   background: none;
-  font-size: 1em;
 }
 
 .diagram-area__picto {

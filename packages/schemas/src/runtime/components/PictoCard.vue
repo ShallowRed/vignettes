@@ -77,7 +77,7 @@ const style = computed(() => paletteVars(props.color))
   flex-direction: column;
   align-items: center;
   gap: 0.5em;
-  padding: 1.1em 0.8em 1em;
+  padding: 0.6667em;
   border-radius: var(--radius, 6px);
   text-align: center;
   transition: background 0.3s ease, box-shadow 0.3s ease;
@@ -101,8 +101,8 @@ const style = computed(() => paletteVars(props.color))
   flex-direction: row;
   align-items: center;
   text-align: left;
-  gap: 0.8em;
-  padding: 0.7em 0.9em;
+  gap: 0.6667em;
+  padding: 0.6667em;
 }
 
 .picto-card--row .picto-card__picto,
@@ -111,7 +111,7 @@ const style = computed(() => paletteVars(props.color))
 }
 
 .picto-card--row .picto-card__body {
-  gap: 0.15em;
+  gap: 0;
 }
 
 .picto-card--row .picto-card__n {
@@ -121,17 +121,18 @@ const style = computed(() => paletteVars(props.color))
 
 .picto-card__n {
   position: absolute;
-  top: 0.5em;
-  left: 0.6em;
+  top: 0.6667em;
+  left: 0.6667em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.6em;
-  height: 1.6em;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--accent);
   color: var(--on-contrast);
-  font-size: 0.75em;
+  font-size: 16px;
+  line-height: 1;
   font-weight: 700;
 }
 
@@ -162,7 +163,7 @@ const style = computed(() => paletteVars(props.color))
 .picto-card__title {
   margin: 0;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: var(--leading-small);
   color: var(--text-title);
 }
 
@@ -171,8 +172,8 @@ const style = computed(() => paletteVars(props.color))
 }
 
 .picto-card__text {
-  font-size: 0.8em;
-  line-height: 1.35;
+  font-size: var(--schema-text, var(--text-small));
+  line-height: var(--leading-small);
   color: var(--text-mention);
 }
 
@@ -182,5 +183,6 @@ const style = computed(() => paletteVars(props.color))
 
 .picto-card__text :deep(p) {
   margin: 0;
+  line-height: inherit;
 }
 </style>

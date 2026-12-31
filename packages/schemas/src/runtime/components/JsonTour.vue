@@ -338,21 +338,28 @@ onBeforeUnmount(() => {
    stack at their own heights instead of being stretched by the panel's. */
 .json-tour {
   position: relative;
+  --schema-text: 1em;
+  --json-tour-head: 0rem;
   box-sizing: border-box;
   width: 100%;
-  min-height: calc(var(--json-tour-height) + 2.2em);
-  margin: 0.4em 0;
-  padding-right: calc(var(--json-tour-panel) + 1.8em);
+  min-height: calc(var(--json-tour-height) + var(--json-tour-head));
+  margin: 0;
+  padding-right: calc(var(--json-tour-panel) + var(--gutter));
 }
 
-/* The size scales the zones and the file name, and the code half as much, so a
-   dense tour keeps a readable file. */
-.json-tour--xs { --scheme-picto: 1.9em; --json-tour-scale: 0.66; }
-.json-tour--sm { --scheme-picto: 2.2em; --json-tour-scale: 0.78; }
-.json-tour--md { --scheme-picto: 2.8em; --json-tour-scale: 0.9; }
+/* The line of the file name, and a third of a line of text under it. */
+.json-tour:has(.json-tour__file) {
+  --json-tour-head: 2.25rem;
+}
+
+/* The size sets the zones and the file name; the code keeps the size of a code
+   block at every size. */
+.json-tour--xs { --scheme-picto: 2.5em; --json-tour-text: max(0.6667em, 16px); }
+.json-tour--sm { --scheme-picto: 2.6667em; --json-tour-text: var(--text-small); }
+.json-tour--md { --scheme-picto: 3em; --json-tour-text: 1em; --schema-text: var(--text-small); }
 
 .json-tour :deep(.json-tour-zone) {
-  font-size: calc(var(--json-tour-scale, 1) * 1em);
+  font-size: var(--json-tour-text);
 }
 
 .json-tour__file {
@@ -362,21 +369,22 @@ onBeforeUnmount(() => {
   width: var(--json-tour-panel);
   margin: 0;
   font-family: var(--r-code-font, monospace);
-  font-size: calc(var(--json-tour-scale, 1) * 0.72em);
+  font-size: min(var(--json-tour-text), var(--text-small));
+  line-height: var(--leading-small);
   color: var(--text-mention);
   font-weight: 600;
 }
 
 .json-tour :deep(pre) {
   position: absolute;
-  top: 2.2em;
+  top: var(--json-tour-head);
   right: 0;
   width: var(--json-tour-panel);
   max-height: var(--json-tour-height);
   margin: 0;
   overflow: hidden;
-  font-size: max(var(--code-size, 0px), calc(0.6em * (1 + var(--json-tour-scale, 1)) / 2));
-  line-height: 1.55;
+  font-size: max(var(--code-size, 0px), 0.6667em, 16px);
+  line-height: 1.5;
   scrollbar-width: none;
 }
 
@@ -404,7 +412,7 @@ onBeforeUnmount(() => {
 .json-tour--shot {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
-  gap: 0 1.6em;
+  gap: 0 var(--gutter);
   align-items: start;
   padding-right: 0;
 }
@@ -460,7 +468,7 @@ onBeforeUnmount(() => {
   width: 100%;
   height: auto;
   max-height: var(--json-tour-height);
-  margin-top: 1em;
+  margin-top: 0.75rem;
 }
 
 /* The panel scrolls itself and stacks one line per row, whatever a theme sets

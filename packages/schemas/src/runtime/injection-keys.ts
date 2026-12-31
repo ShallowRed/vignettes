@@ -27,14 +27,24 @@ export interface DiagramEdgeRegistration {
   anchors?: [DiagramSide | undefined, DiagramSide | undefined]
   route?: 'curve' | 'orthogonal'
 }
+/** The cells of a region, counted from 1. */
+export interface DiagramAreaRegistration {
+  col: number
+  row: number
+  cols: number
+  rows: number
+  /** The place of its title: in a band above its cards, or on its top border. */
+  title?: 'band' | 'border'
+}
 export interface DiagramRegistry {
   fragments: boolean
   /** Default card orientation for the `::Node` children. */
   tiles: 'column' | 'row'
   registerNode: (node: DiagramNodeRegistration) => void
   registerEdge: (edge: DiagramEdgeRegistration) => void
+  registerArea: (area: DiagramAreaRegistration) => void
 }
-// Lets `::Node` and `::Edge` children declare themselves to their `:::Diagram`.
+// Lets the `::Node`, `::Edge` and `::Area` children declare themselves to their `:::Diagram`.
 export const DIAGRAM: InjectionKey<DiagramRegistry> = Symbol('diagram')
 
 export interface SequenceRegistry {

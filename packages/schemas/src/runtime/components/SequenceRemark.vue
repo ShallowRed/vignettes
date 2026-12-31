@@ -61,9 +61,8 @@ const gridColumn = computed(() => actorsSpan(registry?.actors ?? [], props.over)
 
 <style scoped>
 .sequence-remark {
-  margin: 0 0.4em;
-  padding: 0.35em 0.9em;
-  border-left: 3px solid var(--tone-main, var(--accent));
+  margin: 0 0.3333em;
+  padding: 0.3333em 0.6667em;
   background: var(--tone-bg, var(--accent-bg));
   color: var(--tone-text, var(--accent-strong));
   font-weight: 500;
@@ -72,6 +71,7 @@ const gridColumn = computed(() => actorsSpan(registry?.actors ?? [], props.over)
 
 .sequence-remark :deep(p) {
   margin: 0;
+  line-height: inherit;
   text-align: inherit;
 }
 </style>
