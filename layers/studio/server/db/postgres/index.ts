@@ -30,6 +30,7 @@ import { lockPgliteDir } from './pglite-lock.ts'
 import { createProjectPermissionStore } from './project-permission-store.ts'
 import { createProjectStore } from './project-store.ts'
 import { createPurgeStore } from './purge-store.ts'
+import { withoutValues } from './query-errors.ts'
 import * as schema from './schema.ts'
 import { createSnapshotStore } from './snapshot-store.ts'
 import { createSpaceStore } from './space-store.ts'
@@ -126,7 +127,8 @@ const POOL_SIZE = 5
 
 /** The stores of the instance, whose tables have no row security policies. */
 export function postgresInstanceStores(db: PostgresDb): InstanceStores {
-  return { accounts: createAccountStore(db), tokens: createTokenStore(db), spaces: createSpaceStore(db), purge: createPurgeStore(db) }
+  const stores = { accounts: createAccountStore(db), tokens: createTokenStore(db), spaces: createSpaceStore(db), purge: createPurgeStore(db) }
+  return routeCalls(stores, [], (path, args) => callAt(stores, path, args)) as InstanceStores
 }
 
 /** The tables of a space, by their SQL name. */
@@ -342,11 +344,19 @@ const SYNCHRONOUS = new Set(['isWritable'])
 
 type Call = (path: string[], args: unknown[]) => Promise<unknown>
 
-/** `store` with each method, nested ones included, replaced by `call` of its path. */
+/** `store` with each method, nested ones included, replaced by `call` of its path, whose errors carry no value of a query (`withoutValues`). */
 function routeCalls(store: object, path: string[], call: Call): object {
   return Object.fromEntries(Object.entries(store).map(([name, member]) => {
-    if (typeof member === 'function' && !SYNCHRONOUS.has(name))
-      return [name, (...args: unknown[]) => call([...path, name], args)]
+    if (typeof member === 'function' && !SYNCHRONOUS.has(name)) {
+      return [name, async (...args: unknown[]) => {
+        try {
+          return await call([...path, name], args)
+        }
+        catch (error) {
+          throw withoutValues(error)
+        }
+      }]
+    }
     if (member !== null && typeof member === 'object')
       return [name, routeCalls(member, [...path, name], call)]
     return [name, member]

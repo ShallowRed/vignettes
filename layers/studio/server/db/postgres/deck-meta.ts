@@ -4,6 +4,7 @@ import type { PostgresDb } from './index.ts'
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { readStatus } from '../stored-values.ts'
 import { releaseMedia } from './media-release.ts'
+import { aliasRefusal } from './query-errors.ts'
 import { lockSpace, reserveDecks } from './quota.ts'
 import { commentMessages, commentThreads, deckAliases, deckDrafts, deckDraftSnapshots, deckMedia, deckPermissions, decks, deckVersions } from './schema.ts'
 
@@ -83,6 +84,8 @@ export function createDeckMeta(db: PostgresDb): DeckMetaStore {
           .onConflictDoUpdate({ target: [decks.spaceId, decks.slug], set })
           .returning()
         return toMeta(row!)
+      }).catch((error) => {
+        throw aliasRefusal(error)
       })
     },
 

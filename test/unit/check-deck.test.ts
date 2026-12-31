@@ -258,6 +258,7 @@ describe('checkDeck', () => {
       'image-unplaced',
       'deck-empty',
       'deck-too-long',
+      'deck-null-character',
     ])
     expect(checkDeck('---\ntitle: A\n---\n\n:layout{media="right"}\n').map(problemCode)).toEqual(['layout-missing-source'])
   })
@@ -353,6 +354,11 @@ describe('checkDeckWrite', () => {
     expect(checkDeckWrite('x'.repeat(MAX_DECK_LENGTH + 1), { slug: 'deck' }).map(coded)).toEqual([['deck-too-long', 'error', 1]])
     expect(() => prepareDeckWrite({ slug: 'deck', raw: '' })).toThrow(expect.objectContaining({ reason: 'empty' }))
     expect(() => prepareDeckWrite({ slug: 'a.b', raw: 'x' })).toThrow(DeckWriteError)
+  })
+
+  it('refuses a null character on its line, with the reason of prepareDeckWrite', () => {
+    expect(checkDeckWrite('# A\n\nb\0c\n', { slug: 'deck' })).toEqual([{ line: 3, column: 1, length: 1, check: 'deck-null-character', severity: 'error' }])
+    expect(() => prepareDeckWrite({ slug: 'deck', raw: '# A\0' })).toThrow(expect.objectContaining({ reason: 'null-character' }))
   })
 
   it('checks no slug: atelier.fr is the name of a file that check reads', () => {

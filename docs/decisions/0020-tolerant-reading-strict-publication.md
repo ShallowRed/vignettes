@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: 2026-12-15
+date: 2026-12-31
 decision-makers: Lucas Poulain
 ---
 
@@ -26,7 +26,7 @@ The render module, `packages/nuxt`, shows every deck that `parseSettled` of `pac
 
 The server draws every slide of a deck at each visit of a page, in a time that grows with the number of cells of its tables. A table large enough stops the process for lack of memory, and a text of the same size in paragraphs or lists costs three to five times less. The comment of `TABLE_CELL_LIMIT` gives the times measured on the processor and the memory of the production container. `checkDeck` reports as the error `too-many-table-cells` the tables of a deck that hold together more cells than `TABLE_CELL_LIMIT` of `packages/core/src/deck/reading-cost.ts`, 1 000 cells, headers included, on the header of the table at which their count passes the limit, found by `longTable` of the same file. The render reads such tables, and the studio refuses to publish them.
 
-A text holds at most `MAX_DECK_LENGTH` characters of `packages/core/src/deck/source.ts`, 100 000, which `prepareDeckWrite` of the same file checks at each save and the collaborative room at each change, and which `checkDeckWrite` reports as the error `deck-too-long`. A list, short paragraphs, a line of unclosed footnote calls or of e-mail addresses long enough stop the process for lack of memory, and the comment of `MAX_DECK_LENGTH` gives the sizes measured; under 100 000 characters, some texts still do.
+A text holds at most `MAX_DECK_LENGTH` characters of `packages/core/src/deck/source.ts`, 100 000, which `prepareDeckWrite` of the same file checks at each save and the collaborative room at each change, and which `checkDeckWrite` reports as the error `deck-too-long`. A null character, which PostgreSQL does not store, is refused at a save too, and `checkDeckWrite` reports it as the error `deck-null-character`. A list, short paragraphs, a line of unclosed footnote calls or of e-mail addresses long enough stop the process for lack of memory, and the comment of `MAX_DECK_LENGTH` gives the sizes measured; under 100 000 characters, some texts still do.
 
 The server reads the decks in a thread with a limit of time and of memory ([0036](0036-the-server-reads-the-decks-in-a-thread.md)). The studio refuses to publish a deck that this thread cannot read, or whose slides hold more elements than `READING_LIMITS` of `layers/studio/server/utils/reading-queue.ts`, as the error `deck-too-heavy`, which names no line: `checkDeck` in the editor and in `vignettes check` does not find it. The limits above keep their use, which is to name the line to fix.
 

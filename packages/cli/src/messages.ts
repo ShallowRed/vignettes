@@ -123,6 +123,8 @@ export function problemMessage(problem: DeckProblem): string {
       return 'The file is empty: an instance refuses an empty deck.'
     case 'deck-too-long':
       return `The deck holds more than ${MAX_DECK_LENGTH} characters, the longest deck an instance accepts.`
+    case 'deck-null-character':
+      return 'The deck holds a null character, which an instance refuses: delete it from this line.'
     case 'extension':
       return inLanguage(problem.message, 'en')
   }

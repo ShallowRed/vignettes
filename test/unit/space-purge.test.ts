@@ -598,11 +598,10 @@ describe('a run', () => {
   it('goes on after a failure, and sends no signal', async () => {
     await spaces().close(team, EDI)
     await accounts().close(EVE)
-    const failure = new Error('Failed query: update … params: eve-martin', { cause: new Error('connection lost') })
+    const failure = new Error('connection lost')
     vi.spyOn(purge(), 'eraseAccount').mockRejectedValueOnce(failure)
     await expect(runAt(31)).rejects.toThrow('1 erasures failed')
-    // The number of the account, and never its name.
-    expect(vi.mocked(console.error).mock.calls).toEqual([[`[purge] account ${EVE} stays:`, 'Error: connection lost']])
+    expect(vi.mocked(console.error).mock.calls).toEqual([[`[purge] account ${EVE} stays:`, failure]])
     await expect(Promise.all([erased(team), exists(EVE)])).resolves.toEqual([true, true])
     expect(signal).not.toHaveBeenCalled()
   })

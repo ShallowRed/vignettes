@@ -321,6 +321,13 @@ describe('the content routes', () => {
     expect(await testRows().select('decks', { slug: 'talk' })).toEqual([])
   })
 
+  it('push gives an alias to one of two pushes that ask for it at once, and refuses the other (409)', async () => {
+    const answers = await Promise.allSettled(['first', 'second'].map(slug => push(token({ body: { stubs: [stub(slug, V1, { registry: { alias: 'demo' } })], apply: true } }))))
+    expect(answers.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected'])
+    expect(answers.find(({ status }) => status === 'rejected')).toMatchObject({ reason: { statusCode: 409, data: { reason: 'name-taken' } } })
+    expect(await testRows().select('decks', { alias: 'demo' })).toHaveLength(1)
+  })
+
   it('push refuses (409) an alias that is the slug of a deck the same batch creates, in either order', async () => {
     const created = stub('first', V1)
     const aliased = stub('second', V1, { registry: { alias: 'first' } })

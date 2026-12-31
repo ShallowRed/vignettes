@@ -747,6 +747,25 @@ export class SpacesChangedError extends Error {
   }
 }
 
+/** A write gives a deck the alias of another deck of the space. */
+export class AliasTakenError extends Error {
+  constructor() {
+    super('Another deck of the space has this alias')
+    this.name = 'AliasTakenError'
+  }
+}
+
+/** A text holds a null character, which PostgreSQL does not store. */
+export class NullCharacterError extends Error {
+  /** The status h3 gives to the request that sent the text, whatever its route. */
+  readonly statusCode = 400
+
+  constructor() {
+    super('A text holds a null character')
+    this.name = 'NullCharacterError'
+  }
+}
+
 /** What a space holds at most; null where it has no limit. */
 export interface SpaceLimits {
   /** Its decks, trash included. */

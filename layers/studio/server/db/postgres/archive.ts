@@ -6,6 +6,7 @@ import { storedAuthor } from '../../../shared/presentations/authors.ts'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
+import { aliasRefusal } from './query-errors.ts'
 import { lockSpace, mediaUsage, reserveDecks } from './quota.ts'
 import { deckAliases, deckDrafts, deckDraftSnapshots, decks, deckVersions, projects } from './schema.ts'
 
@@ -80,6 +81,9 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
             await tx.insert(decks)
               .values({ slug: write.slug, title: write.axes.title ?? write.slug, createdAt: at, ...set })
               .onConflictDoUpdate({ target: [decks.spaceId, decks.slug], set })
+              .catch((error) => {
+                throw aliasRefusal(error)
+              })
           }
           else if (write.kind === 'version') {
             if (write.replaces !== undefined) {

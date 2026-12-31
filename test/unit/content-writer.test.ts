@@ -23,6 +23,10 @@ describe('prepareDeckWrite', () => {
     expect(() => prepareDeckWrite({ slug: 'd', raw: '' })).toThrow(/empty markdown/i)
   })
 
+  it('refuses a null character, which PostgreSQL does not store', () => {
+    expect(() => prepareDeckWrite({ slug: 'd', raw: '# x\0' })).toThrow(DeckWriteError)
+  })
+
   it('refuses a deck longer than the limit', () => {
     expect(() => prepareDeckWrite({ slug: 'd', raw: 'x'.repeat(MAX_DECK_LENGTH + 1) })).toThrow(DeckWriteError)
     expect(prepareDeckWrite({ slug: 'd', raw: 'x'.repeat(MAX_DECK_LENGTH) }).raw).toHaveLength(MAX_DECK_LENGTH)

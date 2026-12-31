@@ -78,6 +78,12 @@ describe('the alias and the lifecycle of PATCH /api/admin/decks/:slug', () => {
     expect(await useDeckMeta().get('talk')).toMatchObject({ lifecycle: 'live', frozenBundle: undefined })
   })
 
+  it('gives an alias to one of two decks that ask for it at once, and refuses the other', async () => {
+    const answers = await Promise.allSettled(['talk', 'other'].map(slug => patch(slug, { alias: 'demo' })))
+    expect(answers.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected'])
+    expect(answers.find(({ status }) => status === 'rejected')).toMatchObject({ reason: { statusCode: 409, data: { reason: 'name-taken' } } })
+  })
+
   it('accepts only a slug as alias', async () => {
     await expect(patch('talk', { alias: '../probe' })).rejects.toMatchObject({ statusCode: 400 })
     await expect(patch('talk', { alias: 'talk_v2' })).resolves.toMatchObject({ alias: 'talk_v2' })
