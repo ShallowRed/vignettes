@@ -80,6 +80,7 @@
     "unist-util-visit": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:",
+    "ws": "catalog:",
     "y-codemirror.next": "catalog:",
     "yjs": "catalog:",
     "zod": "catalog:"
@@ -95,6 +96,7 @@
     "@types/better-sqlite3": "catalog:",
     "@types/js-yaml": "catalog:",
     "@types/pg": "catalog:",
+    "@types/ws": "catalog:",
     "@vignettes/theme-dsfr": "workspace:*",
     "@vignettes/theme-kit": "workspace:*",
     "concurrently": "catalog:",
