@@ -2,11 +2,13 @@ import type { DeckDraftSource } from '#shared/presentations'
 import type { Ref } from 'vue'
 import type { Fetcher } from '../api'
 import { useQuery } from '@pinia/colada'
+import { TEXT_VOLUME_REFUSAL } from '@vignettes/core/deck'
 import { deckApi } from '../api'
 import { historyQuery } from '../queries'
+import { textRefusalMessage } from '../utils/deck-lifecycle-actions'
 import { draftUnpublished } from '../utils/draft-publication'
 import { publicationRefusal } from '../utils/publication-refusal'
-import { requestErrorMessage } from '../utils/request-error'
+import { refusalData } from '../utils/request-error'
 
 interface DeckPublicationOptions {
   slug: string
@@ -122,7 +124,7 @@ export function useDeckPublication(options: DeckPublicationOptions) {
     toast.add({
       title: e?.statusCode === 409 || e?.data?.data?.conflict || e?.data?.conflict
         ? t('editor.save.conflict')
-        : requestErrorMessage(e, e?.message || t('editor.save.failed')),
+        : textRefusalMessage(e, e?.message || t('editor.save.failed'), t, { unsaved: true }),
       icon: 'i-lucide-triangle-alert',
       color: 'error',
     })
@@ -185,8 +187,8 @@ export function useDeckPublication(options: DeckPublicationOptions) {
         toast.add({ title, icon: 'i-lucide-triangle-alert', color: 'error' })
         return
       }
-      const answered = { 409: 'conflict', 429: 'tooMany', 503: 'busy' }[e?.statusCode as number]
-      toast.add({ title: answered ? t(`editor.publication.${answered}`) : requestErrorMessage(e, e?.message || t('editor.publication.failed')), icon: 'i-lucide-triangle-alert', color: 'error' })
+      const answered = refusalData(e)?.reason === TEXT_VOLUME_REFUSAL ? undefined : { 409: 'conflict', 429: 'tooMany', 503: 'busy' }[e?.statusCode as number]
+      toast.add({ title: answered ? t(`editor.publication.${answered}`) : textRefusalMessage(e, e?.message || t('editor.publication.failed'), t), icon: 'i-lucide-triangle-alert', color: 'error' })
     }
   }
 

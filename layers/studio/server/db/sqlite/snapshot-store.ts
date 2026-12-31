@@ -1,22 +1,25 @@
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { DraftSnapshotSummary, SnapshotStore } from '../ports.ts'
-import { Buffer } from 'node:buffer'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
 import { readAuthor, storedAuthors } from '../../../shared/presentations/authors.ts'
 import { snapshotsToDrop } from '../snapshot-retention.ts'
 import { deckDraftSnapshots, users } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
 
+const { raw, ...described } = getTableColumns(deckDraftSnapshots)
+/** What a list reads of each snapshot: everything but its text, whose weight the database gives. */
+const LISTED = { ...described, bytes: sql<number>`length(cast(${raw} as blob))` }
+
+function summary(row: Omit<typeof deckDraftSnapshots.$inferSelect, 'raw'> & { bytes: number }): DraftSnapshotSummary {
+  return { id: row.id, createdAt: row.createdAt.getTime(), authors: row.authors.map(readAuthor), label: row.label, bytes: row.bytes }
+}
+
 /** SQLite adapter for the draft snapshots of a deck. */
 export function createSnapshotStore(db: Db): SnapshotStore {
-  function summary(row: typeof deckDraftSnapshots.$inferSelect): DraftSnapshotSummary {
-    return { id: row.id, createdAt: row.createdAt.getTime(), authors: row.authors.map(readAuthor), label: row.label, bytes: Buffer.byteLength(row.raw) }
-  }
-
   return {
     async latest(slug) {
-      const row = db.select().from(deckDraftSnapshots).where(eq(deckDraftSnapshots.deckSlug, slug)).orderBy(desc(deckDraftSnapshots.id)).get()
+      const row = db.select({ ...LISTED, raw }).from(deckDraftSnapshots).where(eq(deckDraftSnapshots.deckSlug, slug)).orderBy(desc(deckDraftSnapshots.id)).get()
       return row ? { ...summary(row), raw: row.raw } : null
     },
 
@@ -42,11 +45,11 @@ export function createSnapshotStore(db: Db): SnapshotStore {
     },
 
     async list(slug) {
-      return db.select().from(deckDraftSnapshots).where(eq(deckDraftSnapshots.deckSlug, slug)).orderBy(desc(deckDraftSnapshots.id)).all().map(summary)
+      return db.select(LISTED).from(deckDraftSnapshots).where(eq(deckDraftSnapshots.deckSlug, slug)).orderBy(desc(deckDraftSnapshots.id)).all().map(summary)
     },
 
     async load(slug, id) {
-      const row = db.select().from(deckDraftSnapshots).where(and(eq(deckDraftSnapshots.deckSlug, slug), eq(deckDraftSnapshots.id, id))).get()
+      const row = db.select({ ...LISTED, raw }).from(deckDraftSnapshots).where(and(eq(deckDraftSnapshots.deckSlug, slug), eq(deckDraftSnapshots.id, id))).get()
       return row ? { ...summary(row), raw: row.raw } : null
     },
   }

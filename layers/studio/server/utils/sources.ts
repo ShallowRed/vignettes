@@ -74,12 +74,14 @@ export function usePermissionStore(): DeckGrantStore {
 
 /** Project-scoped permission grants (master key over a project's decks). */
 export function useProjectPermissionStore() {
-  return useStores().projectGrants
+  const grants = useStores().projectGrants
+  return { ...grants, set: (...grant: Parameters<typeof grants.set>) => withinSpaceLimits(grants.set(...grant)) }
 }
 
 /** Project lifecycle writes (create / rename / trash / restore / purge). */
 export function useProjectStore() {
-  return useStores().projects
+  const folders = useStores().projects
+  return { ...folders, create: (folder: Parameters<typeof folders.create>[0]) => withinSpaceLimits(folders.create(folder)) }
 }
 
 /** The rows the content scripts exchange with an instance. */

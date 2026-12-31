@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeDeckArchive } from '@vignettes/archive'
-import { creationDraft, deckArchiveEntries, registerDeckExtension, resetDeckExtensions } from '@vignettes/core/deck'
+import { creationDraft, deckArchiveEntries, registerDeckExtension, resetDeckExtensions, TEXT_VOLUME_REFUSAL } from '@vignettes/core/deck'
 import { textDigest } from '@vignettes/core/digest'
 import { mediaName } from '@vignettes/core/media'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -49,6 +49,8 @@ function expected(route: DeckRoute, name: string): DeckOutcome {
       return route === 'image' ? { action: 'refused', problem: 'image-refused' } : stopped('instance-error')
     case '429 of the requests of a token':
       return stopped('too-many-token-requests')
+    case '429 of the volume of text':
+      return stopped('too-much-text')
     case '429 of the refused tokens':
       return stopped('too-many-invalid-tokens')
     case 'a network error':
@@ -76,6 +78,7 @@ const ANSWERS: [string, FailedAnswer][] = [
   ['418, outside the table', status(418)],
   ['429 of the requests of a token', status(429, { statusMessage: TOO_MANY_TOKEN_REQUESTS })],
   ['429 of the refused tokens', status(429, { statusMessage: TOO_MANY_INVALID_TOKENS })],
+  ['429 of the volume of text', status(429, { data: { reason: TEXT_VOLUME_REFUSAL } })],
   ['429 of another message', status(429)],
   ['500', status(500)],
   ['502', status(502)],

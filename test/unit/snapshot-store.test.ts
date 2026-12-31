@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MAX_LABELLED_SNAPSHOTS, MAX_RECENT_SNAPSHOTS, snapshotsToDrop } from '../../layers/studio/server/db/snapshot-retention'
-import { ADAPTERS, seedDeck, useAdapter } from './helpers/adapters'
+import { ADAPTERS, queriesOfTexts, seedDeck, useAdapter } from './helpers/adapters'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -64,11 +64,17 @@ describe.each(ADAPTERS)('snapshot store ($name)', (adapter) => {
     for (const account of [ANA, bob])
       await db.instance.accounts.upsertOnLogin(account)
     await store().add('deck', { raw: '# one', authors: [ANA] })
-    await store().add('deck', { raw: '# two', authors: [ANA, bob], label: 'Relu' })
+    await store().add('deck', { raw: '# été', authors: [ANA, bob], label: 'Relu' })
     const list = await store().list('deck')
-    expect(list.map(s => [s.authors, s.label, s.bytes])).toEqual([[['ana', 'bob'], 'Relu', 5], [['ana'], null, 5]])
-    expect(await store().latest('deck')).toMatchObject({ raw: '# two' })
+    expect(list.map(s => [s.authors, s.label, s.bytes])).toEqual([[['ana', 'bob'], 'Relu', 7], [['ana'], null, 5]])
+    expect(await store().latest('deck')).toMatchObject({ raw: '# été' })
     expect(await store().latest('other')).toBeNull()
+  })
+
+  it('reads no text to list the snapshots, and one to load a snapshot', async () => {
+    const id = await store().add('deck', { raw: '# one', authors: [] })
+    expect(queriesOfTexts(await db.queriesOf(() => store().list('deck')))).toEqual([])
+    expect(queriesOfTexts(await db.queriesOf(() => store().load('deck', id)))).toHaveLength(1)
   })
 
   it('loads a snapshot only under its own deck', async () => {

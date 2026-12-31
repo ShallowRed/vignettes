@@ -3,7 +3,7 @@ import { useMutation, useQueryCache } from '@pinia/colada'
 import { historyApi } from '../api'
 import { deckKeys } from '../queries'
 import { refetchAfterWrite } from '../queries/refetch'
-import { requestErrorMessage } from '../utils/request-error'
+import { textRefusalMessage } from '../utils/deck-lifecycle-actions'
 
 /**
  * The capture of a snapshot of a deck's draft, with or without a name, and its
@@ -28,7 +28,7 @@ export function useSnapshotCapture(slug: string, via: StudioEventData<'snapshot-
       onCaptured?.(kept)
     },
     onError(error: any) {
-      toast.add({ title: requestErrorMessage(error, t('deck.history.snapshotFailed')), icon: 'i-lucide-triangle-alert', color: 'error' })
+      toast.add({ title: textRefusalMessage(error, t('deck.history.snapshotFailed'), t), icon: 'i-lucide-triangle-alert', color: 'error' })
     },
     onSettled: () => refetchAfterWrite(queryCache, deckKeys.history(slug)),
   })

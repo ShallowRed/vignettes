@@ -49,6 +49,8 @@
     "save": {
       "saved": "Brouillon enregistré",
       "conflict": "Quelqu'un a enregistré ce brouillon entre-temps\u00a0: copiez vos modifications, puis rechargez la page.",
+      "tooMuchText": "Vous avez enregistré beaucoup de texte en peu de temps. Réessayez dans dix minutes.",
+      "tooMuchTextUnsaved": "Vous avez enregistré beaucoup de texte en peu de temps\u00a0: gardez cette page ouverte et réessayez dans dix minutes.",
       "failed": "Échec de l'enregistrement"
     },
     "publication": {

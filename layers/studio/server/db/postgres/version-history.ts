@@ -1,7 +1,7 @@
 import type { VersionHistory } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { Buffer } from 'node:buffer'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { readAuthor } from '../../../shared/presentations/authors.ts'
 import { decks, deckVersions } from './schema.ts'
 
@@ -22,7 +22,8 @@ export function createVersionHistory(db: PostgresDb): VersionHistory {
         id: deckVersions.id,
         publishedAt: deckVersions.publishedAt,
         publishedBy: deckVersions.publishedBy,
-        raw: deckVersions.raw,
+        // The list never loads a text: a deck may hold thousands of versions.
+        bytes: sql<number>`octet_length(${deckVersions.raw})`,
       })
         .from(deckVersions)
         .where(eq(deckVersions.deckSlug, slug))
@@ -32,7 +33,7 @@ export function createVersionHistory(db: PostgresDb): VersionHistory {
         id: row.id,
         at: row.publishedAt.getTime(),
         publishedBy: readAuthor(row.publishedBy),
-        bytes: Buffer.byteLength(row.raw),
+        bytes: row.bytes,
         current: row.id === current,
       }))
     },

@@ -172,9 +172,9 @@ describe('the scripts on a database', { timeout: PGLITE_TIMEOUT }, () => {
     await ownFirstSpace()
     expect(run('space-create', ['equipe', '--title=Équipe', OWNER])).toMatchObject({ status: 0 })
     const limits = () => onDatabase(async ({ instance }) => (await instance.spaces.bySlug('equipe'))!)
-    expect(run('space-limits', ['equipe', '--images=3000'])).toMatchObject({ status: 0, stdout: expect.stringMatching(/300 présentations au plus, corbeille comprise, 2,9\sGo d'images au plus/) })
+    expect(run('space-limits', ['equipe', '--images=3000'])).toMatchObject({ status: 0, stdout: expect.stringMatching(/300 présentations et autant de dossiers au plus, corbeille comprise, 2,9\sGo d'images au plus/) })
     await expect(limits()).resolves.toMatchObject({ deckLimit: 300, mediaLimitBytes: 3000 * 1024 ** 2 })
-    expect(run('space-limits', ['equipe', '--decks=none', '--images=200'])).toMatchObject({ status: 0, stdout: expect.stringMatching(/présentations sans limite, 200\sMo d'images au plus/) })
+    expect(run('space-limits', ['equipe', '--decks=none', '--images=200'])).toMatchObject({ status: 0, stdout: expect.stringMatching(/présentations et dossiers sans limite, 200\sMo d'images au plus/) })
     await expect(limits()).resolves.toMatchObject({ deckLimit: null, mediaLimitBytes: 200 * 1024 ** 2 })
 
     expect(run('space-limits', ['default', '--decks=5'])).toMatchObject({ status: 1, stderr: expect.stringContaining('le premier espace') })

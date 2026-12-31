@@ -43,6 +43,7 @@ vi.mock('../../layers/studio/server/utils/space', async importOriginal => ({
   spaceOfUpgrade: async () => 7,
 }))
 vi.mock('../../layers/studio/server/utils/collab', () => ({
+  MAX_ACCOUNT_PEERS: 2,
   MAX_MESSAGE_BYTES: 1024,
   MAX_PEER_MESSAGES: 3,
   MAX_PEER_BYTES: 2048,
@@ -161,6 +162,27 @@ describe('the collab socket', () => {
       expect(handled).toEqual(['ana:kept'])
       expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('could not check the right'))
     })
+  })
+
+  it('closes the socket that passes the number an account keeps open, until another one closes', () => {
+    nextActor = async () => ({ id: 1, login: 'ana' })
+    const closed: string[] = []
+    const opened = (id: string, account: number) => {
+      const peer = { id, request: { url: 'https://x/collab?deck=deck' }, context: { account }, send: () => {}, close: (code: number) => closed.push(`${id}:${code}`) } as any
+      collab.open!(peer)
+      return peer
+    }
+    const first = opened('a1', 1)
+    const second = opened('a2', 1)
+    const refused = opened('a3', 1)
+    const other = opened('b1', 2)
+    expect(closed).toEqual(['a3:1013'])
+    collab.close!(refused, {} as any)
+    collab.close!(first, {} as any)
+    const again = opened('a4', 1)
+    expect(closed).toEqual(['a3:1013'])
+    for (const peer of [second, other, again])
+      collab.close!(peer, {} as any)
   })
 
   it('closes a socket that sends more messages or bytes than a window allows, and counts again in the next window', async () => {

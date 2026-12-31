@@ -1,7 +1,7 @@
 import type { PresentationListItem } from '#shared/presentations'
 import type { Translate } from '@vignettes/editor/editor-reference'
 import { SPACE_PRIVATE_REFUSAL } from '#shared/presentations'
-import { DECK_LIMIT_REFUSAL } from '@vignettes/core/deck'
+import { DECK_LIMIT_REFUSAL, FOLDER_LIMIT_REFUSAL, TEXT_VOLUME_REFUSAL } from '@vignettes/core/deck'
 import { LIFECYCLE_REFUSALS } from '@vignettes/core/lifecycle-refusals'
 import { refusalData, requestErrorMessage } from './request-error'
 
@@ -51,10 +51,19 @@ export function settingsRefusalMessage(error: unknown, fallback: string, t: Tran
     : lifecycleRefusalMessage(error, fallback, t)
 }
 
-/** The message of a deck that the server refuses to add: the limit of the space, or its own message. */
+/** The message of a deck or a folder that the server refuses to add: the limit of the space, or its own message. */
 export function creationRefusalMessage(error: unknown, fallback: string, t: Translate): string {
   const refusal = refusalData(error)
-  return refusal?.reason === DECK_LIMIT_REFUSAL
-    ? t('catalog.form.deckLimit', { limit: refusal.limit })
+  if (refusal?.reason === DECK_LIMIT_REFUSAL)
+    return t('catalog.form.deckLimit', { limit: refusal.limit })
+  if (refusal?.reason === FOLDER_LIMIT_REFUSAL)
+    return t('catalog.form.folderLimit', { limit: refusal.limit })
+  return requestErrorMessage(error, fallback)
+}
+
+/** The message of a text that the server refuses to write: the volume the account wrote, or its own message. `unsaved` when this page alone holds the text. */
+export function textRefusalMessage(error: unknown, fallback: string, t: Translate, { unsaved = false } = {}): string {
+  return refusalData(error)?.reason === TEXT_VOLUME_REFUSAL
+    ? t(unsaved ? 'editor.save.tooMuchTextUnsaved' : 'editor.save.tooMuchText')
     : requestErrorMessage(error, fallback)
 }

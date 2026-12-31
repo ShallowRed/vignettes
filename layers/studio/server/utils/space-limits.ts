@@ -1,11 +1,11 @@
 import type { MediaRefusal } from '@vignettes/core/media'
 import { weightLabel } from '#shared/spaces'
-import { DECK_LIMIT_REFUSAL } from '@vignettes/core/deck'
+import { DECK_LIMIT_REFUSAL, FOLDER_LIMIT_REFUSAL } from '@vignettes/core/deck'
 import { SpaceLimitError } from '../db/ports'
 
 /**
  * Awaits an addition to the space, and answers a request that would take the
- * space past one of its limits: 400 for a deck, 413 for an image, with the limit
+ * space past one of its limits: 400 for a deck or a folder, 413 for an image, with the limit
  * in `data` for the studio to word. A 409 would tell a client that the address
  * of the deck is taken. The functions that give a store to the routes
  * (`sources.ts`, `useDraftStore`) call it, so no route handles the refusal.
@@ -18,6 +18,13 @@ export async function withinSpaceLimits<T>(addition: Promise<T>): Promise<T> {
     if (!(error instanceof SpaceLimitError))
       throw error
     const { kind, limit } = error
+    if (kind === 'folders') {
+      throw createError({
+        statusCode: 400,
+        statusMessage: `The space reaches its limit of ${limit} folders, trash included: an owner makes room by deleting a folder permanently`,
+        data: { reason: FOLDER_LIMIT_REFUSAL, limit },
+      })
+    }
     throw kind === 'decks'
       ? createError({
           statusCode: 400,

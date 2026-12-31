@@ -8,7 +8,7 @@ import { and, asc, eq, getTableName, is, isNull, sql, Table } from 'drizzle-orm'
 import { drizzle as drizzleNodePostgres } from 'drizzle-orm/node-postgres'
 import { getTableConfig } from 'drizzle-orm/pg-core'
 import { drizzle } from 'drizzle-orm/pglite'
-import { afterAll, beforeAll, beforeEach, inject } from 'vitest'
+import { afterAll, beforeAll, beforeEach, inject, vi } from 'vitest'
 import { runDataMigrations } from '../../../layers/studio/server/db/data-migrations'
 import { TABLE_OWNERS } from '../../../layers/studio/server/db/ownership'
 import { drizzleSpaceTransaction, enterSpace, nodePostgresSpaceTransaction, PGLITE_APP_ROLE, postgresInstanceStores, postgresStoresInSpace } from '../../../layers/studio/server/db/postgres/index'
@@ -57,6 +57,8 @@ export interface AdapterFixture {
   reset: () => Promise<void>
   /** Runs one SQL statement on the database, for a change of its structure that no store makes. */
   execute: (statement: string) => Promise<void>
+  /** The SQL of the queries that `work` sends. */
+  queriesOf: (work: () => Promise<unknown>) => Promise<string[]>
   close: () => Promise<void>
 }
 
@@ -129,6 +131,16 @@ async function setupSqlite(): Promise<AdapterFixture> {
     async execute(statement) {
       db.run(sql.raw(statement))
     },
+    async queriesOf(work) {
+      const prepare = vi.spyOn(db.$client, 'prepare')
+      try {
+        await work()
+        return prepare.mock.calls.map(([query]) => query)
+      }
+      finally {
+        prepare.mockRestore()
+      }
+    },
     async close() {
       db.$client.close()
     },
@@ -191,12 +203,13 @@ export async function makePgliteDir(dir: string): Promise<void> {
  * (`pglite-template.ts`), under the role of the application, which the load
  * does not keep.
  */
-export async function freshPglite(): Promise<{ db: PostgresDb, inSpace: (spaceId: number) => SpaceStores, close: () => Promise<void> }> {
+export async function freshPglite(): Promise<{ db: PostgresDb, queries: string[], inSpace: (spaceId: number) => SpaceStores, close: () => Promise<void> }> {
   const client = await PGlite.create({ loadDataDir: templateDump() })
   await client.exec(`set role ${PGLITE_APP_ROLE}`)
-  const db = drizzle({ client, schema: pgSchema })
+  const queries: string[] = []
+  const db = drizzle({ client, schema: pgSchema, logger: { logQuery: query => void queries.push(query) } })
   const transaction = drizzleSpaceTransaction(db)
-  return { db, inSpace: spaceId => postgresStoresInSpace(db, transaction, spaceId), close: () => client.close() }
+  return { db, queries, inSpace: spaceId => postgresStoresInSpace(db, transaction, spaceId), close: () => client.close() }
 }
 
 /**
@@ -228,7 +241,7 @@ export async function freshNodePostgres(): Promise<{ inSpace: (spaceId: 1 | 2) =
 }
 
 async function setupPglite(): Promise<AdapterFixture> {
-  const { db, inSpace, close } = await freshPglite()
+  const { db, queries, inSpace, close } = await freshPglite()
   const stores = inSpace(1)
   return {
     stores,
@@ -258,6 +271,11 @@ async function setupPglite(): Promise<AdapterFixture> {
     },
     async execute(statement) {
       await db.execute(sql.raw(statement))
+    },
+    async queriesOf(work) {
+      const first = queries.length
+      await work()
+      return queries.slice(first)
     },
     close,
   }
@@ -298,6 +316,7 @@ export function useAdapter(adapter: StoreAdapter): AdapterFixture {
     },
     rowsIn: spaceId => open().rowsIn(spaceId),
     migrateData: () => open().migrateData(),
+    queriesOf: work => open().queriesOf(work),
     reset: () => open().reset(),
     execute: statement => open().execute(statement),
     close: () => open().close(),
@@ -317,4 +336,9 @@ export async function seedDeck(rows: Rows, slug: string, over: Partial<NewRow<'d
 export async function seedUser(rows: Rows, id: number, login: string, { role = 'viewer', ...over }: Partial<NewRow<'users'>> & { role?: AccountRole } = {}): Promise<void> {
   await rows.insert('users', { id, login, providerId: String(id), createdAt: NOW, lastLoginAt: NOW, ...over })
   await rows.insert('spaceMembers', { userId: id, role })
+}
+
+/** The queries that read the text of a row, and not its weight alone, which the database computes. */
+export function queriesOfTexts(queries: string[]): string[] {
+  return queries.filter(query => /"raw"|\*/.test(query.replace(/octet_length\([^)]*\)|length\(cast\([^)]*\)\)/g, '')))
 }

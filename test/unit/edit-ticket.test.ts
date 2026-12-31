@@ -130,7 +130,7 @@ describe('an edit ticket', () => {
     const cookie = await sessionCookie(7, 'ana')
     await seedAccount(8, 'bob', 'viewer')
     await usePermissionStore().set('other', 7, 'editor', 'boss')
-    await expect(knock(null, { origin: studio, instance: studio, cookie })).resolves.toEqual({})
+    await expect(knock(null, { origin: studio, instance: studio, cookie })).resolves.toEqual({ account: 7 })
     const refused = ['', 'Fe26.2**forged', await ask(ana('other')), await mintEditTicket({ id: 8, login: 'bob', sessionVersion: 0 }, 'deck', Date.now() + HOUR)]
     for (const ticket of refused)
       await expect(knock(ticket, { origin: studio, instance: studio, cookie })).rejects.toMatchObject({ status: 401 })
