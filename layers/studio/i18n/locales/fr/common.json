@@ -63,7 +63,9 @@
       "switchSpace": "Changer d'espace, {space}",
       "suspendedSpace": "Suspendu",
       "closedSpace": "Supprimé",
-      "invitation": "Invitation"
+      "invitation": "Invitation",
+      "terms": "Conditions d'utilisation",
+      "legal": "Mentions légales"
     },
     "refreshError": {
       "title": "La liste n'a pas pu être actualisée"

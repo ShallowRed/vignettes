@@ -194,7 +194,8 @@ const SPACE_SLUG_READERS = [SPACE_HOME, 'layers/studio/server/plugins/space-path
 const SPACE_SLUG = { selector: 'Identifier[name="spaceSlug"]', message: 'The name of the space in the address of a request is read in server/utils/space.ts: use spaceOfRequest(), or the current space.' }
 // An address that leaves the router of the page names the space of the page: a
 // Nuxt UI link leaves it with `external` and with a `target`. The login page
-// opens the routes of the instance, and AccountMenu.vue the links of its settings.
+// opens the routes of the instance, and AccountMenu.vue and LegalLink.vue the
+// links of its settings.
 const SPACE_ADDRESS_HOME = 'layers/studio/src/composables/useSpaceAddress.ts'
 const SPACE_ADDRESS_MESSAGE = 'An address that leaves the router names the space: write it with useSpaceAddress() of layers/studio/src/composables/.'
 const SPACE_ADDRESS = [
@@ -473,7 +474,7 @@ export default antfu({
   },
 }, {
   files: ['layers/studio/src/**/*.vue'],
-  ignores: ['layers/studio/src/pages/login.vue'],
+  ignores: ['layers/studio/src/pages/login.vue', 'layers/studio/src/components/LegalLink.vue'],
   rules: {
     'vue/no-restricted-syntax': ['error', 'DebuggerStatement', 'LabeledStatement', 'WithStatement', ...EXTERNAL_LINKS],
   },

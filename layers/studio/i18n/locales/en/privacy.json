@@ -2,6 +2,25 @@
   "privacy": {
     "title": "Privacy",
     "nothingMeasured": "This service does not measure its traffic and sends its errors to no external tool.",
+    "controller": {
+      "title": "Controller",
+      "text": "The operator of this service is responsible for the data described here. Its contact details and those of its hosting providers are in the {notice}.",
+      "notice": "legal notice"
+    },
+    "account": {
+      "title": "Your account",
+      "identity": "When you sign in, GitHub or Google sends us your username, your name and your picture. The username of a Google account is its email address. A person who invites you gives us your username before you first sign in.",
+      "email": "Your verified email address is also recorded, since creating a space requires one.",
+      "kept": "We also keep the date of your last sign-in, your spaces and the names of your access tokens. Your account needs this data to work. We keep it as long as the account exists.",
+      "seen": "The owners of your spaces see your account in the list of members. Your name appears next to your comments and to the versions you publish.",
+      "content": "Your presentations, their versions and the comments are kept until they are deleted."
+    },
+    "deletion": {
+      "title": "Deletion",
+      "closed": "A deleted space or account can be restored for 30 days. Its data is then erased, and its images ten days later. The backups keep an encrypted copy of it for {n} day at most. Nothing is erased during a suspension. | A deleted space or account can be restored for 30 days. Its data is then erased, and its images ten days later. The backups keep an encrypted copy of it for {n} days at most. Nothing is erased during a suspension.",
+      "images": "The images of a permanently deleted presentation are erased ten days later, except in the space of the operator.",
+      "teams": "Your presentations and your comments stay in the team spaces, without your name."
+    },
     "audience": {
       "title": "Audience measurement",
       "purpose": "We measure the traffic of the service and the use of its features with Umami, an open source tool hosted by the operator of the service, in order to improve it. No data is shared with a third party.",
@@ -21,9 +40,19 @@
       "list": "This service sets only the cookies it needs to work: your sign-in session, the language of the interface, your display preferences, the page to reopen after signing in and the access to presentations protected by a password.",
       "lastSpace": "A cookie of the same kind keeps the last space you opened."
     },
+    "logs": {
+      "title": "Server logs",
+      "text": "To protect the service, the server records your username and your IP address at each sign-in and each sensitive action, such as a change of access or a deletion."
+    },
+    "basis": {
+      "title": "Purposes and recipients",
+      "account": "The data of your account is used to provide the service you asked for. The logs serve our interest in protecting it. The operator and its hosting providers have access to this data.",
+      "measures": "The measures described above serve our interest in improving the service."
+    },
     "rights": {
       "title": "Your rights",
-      "contact": "For any question about your data or to exercise your rights, write to {contact}."
+      "list": "You can ask to access your data, to correct it, to erase it, to limit its use and to receive a copy of it, or object to its use.",
+      "contact": "To exercise these rights or ask a question, write to {contact}. You can also lodge a complaint with the CNIL, the French data protection authority."
     }
   }
 }

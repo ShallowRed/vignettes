@@ -69,6 +69,17 @@ It writes what the person's own download would give. Delete the folder once you 
 
 From a checkout, the same commands are `mise run space:suspension` and so on. Take the version that the server runs: a command refuses a database that lacks one of its migrations. The server log does not record commands.
 
+## Answer the report of a deck
+
+With `NUXT_PUBLIC_LEGAL_URL`, readers can report a deck: its **Report** command opens the `report` page of your site, with the address of the deck. In the European Union, the [Digital Services Act](https://eur-lex.europa.eu/eli/reg/2022/2065/oj) sets what you do next (articles 16 to 18):
+
+1. Confirm to the person that you received the report.
+2. Read the deck and decide. If it is unlawful or against your terms, suspend its space or the account of its author.
+3. Write the reason of the suspension for the person who reads it in the studio: which deck, what is wrong with it, the law or the term it breaks, and how to contest the decision. Name the person who reported it only if you cannot do otherwise.
+4. Tell the person who reported it what you decided, and how to contest it.
+
+If you suspect a crime that threatens the life or the safety of a person, tell the police at once. Keep each report for as long as your `report` page says.
+
 ## Spaces that people create
 
 With `NUXT_SPACE_SIGNUP=1`, anyone with an account can create a space.
@@ -91,6 +102,7 @@ People can restore a space or an account for 30 days. After that, the server era
 - If more are due than this number, the run erases nothing and fails. Look for the cause before you raise the number.
 - Set `NUXT_PURGE_HEARTBEAT_URL` to a monitor that alerts when it hears nothing for a day. It receives a `POST` after each run without a failure.
 - Lines that start with `[purge]` in the log give the number of each erased space and account.
+- Set `NUXT_BACKUP_RETENTION_DAYS` to the longest time your backups keep what was erased, measured in your archive. The privacy page then describes the deletion: an instance whose accounts create spaces sets both variables, since people expect a deletion to erase.
 
 The same run deletes the images that permanently deleted decks left ten days before, in the spaces that are open. People get the room back as soon as they delete the deck, but a space stores at most twice its limit of images, deleted ones included. Without `NUXT_SPACE_PURGE`, the files stay, and a space that reaches this second limit takes no new image.
 

@@ -37,7 +37,9 @@
       },
       "tooMany": "Vous avez déjà créé {count} espaces, le maximum pour un compte.",
       "signedOut": "Votre session a expiré\u00a0: reconnectez-vous dans un autre onglet, puis réessayez.",
-      "failed": "L'espace n'a pas pu être créé."
+      "failed": "L'espace n'a pas pu être créé.",
+      "terms": "En créant un espace, vous acceptez les {terms}.",
+      "termsLink": "conditions d'utilisation"
     }
   }
 }

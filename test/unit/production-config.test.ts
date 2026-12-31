@@ -43,7 +43,7 @@ describe('productionConfigProblem', () => {
   it('refuses the space addresses without the two origins, except in the build of a frozen bundle', () => {
     expect(problemWith({ NUXT_SPACE_ADDRESSES: '1' })).toMatch(/NUXT_PUBLIC_DECKS_URL/)
     expect(problemWith({ NUXT_SPACE_ADDRESSES: '1', NUXT_PUBLIC_DECKS_URL: 'https://decks.example', NUXT_STUDIO_URL: 'https://app.example' })).toBeUndefined()
-    expect(readSpaceSettings({ NUXT_SPACE_ADDRESSES: '1', NUXT_SPACE_SIGNUP: '1' }, { enabled: true })).toEqual({ spaceAddresses: false, spaceSignup: false, spacePurge: undefined })
+    expect(readSpaceSettings({ NUXT_SPACE_ADDRESSES: '1', NUXT_SPACE_SIGNUP: '1' }, { enabled: true })).toEqual({ spaceAddresses: false, spaceSignup: false, spacePurge: undefined, backupRetentionDays: undefined })
   })
 
   it('refuses the creation of spaces on a PostgreSQL server without the bucket of their images', () => {
@@ -60,6 +60,14 @@ describe('productionConfigProblem', () => {
     for (const value of ['0', '-1', '2.5', 'true', '1e3'])
       expect(problemWith({ ...server, ...SPACES_BUCKET, NUXT_SPACE_PURGE: value }), value).toMatch(/whole number/)
     expect(readSpaceSettings({ NUXT_SPACE_PURGE: '20' }, { enabled: true }).spacePurge).toBeUndefined()
+  })
+
+  it('states how long the backups keep what was erased only while the server erases', () => {
+    const days = (env: Record<string, string>) => readSpaceSettings(env, { enabled: false }).backupRetentionDays
+    expect(days({ NUXT_SPACE_PURGE: '20', NUXT_BACKUP_RETENTION_DAYS: '38' })).toBe(38)
+    expect(days({ NUXT_BACKUP_RETENTION_DAYS: '38' })).toBeUndefined()
+    for (const value of ['', '0', '-5', '38.5', 'soon'])
+      expect(days({ NUXT_SPACE_PURGE: '20', NUXT_BACKUP_RETENTION_DAYS: value }), value).toBeUndefined()
   })
 
   it('refuses a bucket of the spaces without its keys, or that is the one of the instance', () => {

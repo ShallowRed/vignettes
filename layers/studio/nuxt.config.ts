@@ -69,6 +69,9 @@ export default defineNuxtConfig({
       // editor adds the paths of the pages of the documentation site.
       helpUrl: 'https://vignettes.io/{lang}/docs',
       feedbackUrl: '',
+      // The folder of the legal pages of the instance (`terms`, `legal-notice` and
+      // `report`), whose links are hidden while empty; `NUXT_PUBLIC_LEGAL_URL` sets it.
+      legalUrl: '',
       // The sentence of the home page for a visitor without an account;
       // `NUXT_PUBLIC_WELCOME` sets it, and the studio messages give one while empty.
       welcome: '',

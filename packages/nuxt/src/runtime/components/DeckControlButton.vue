@@ -9,6 +9,8 @@ const props = withDefaults(defineProps<{
   shortcut?: string
   /** A link instead of a button. */
   to?: string
+  /** Opens the link in a new tab, which learns nothing of the page of the deck. */
+  newTab?: boolean
   /** Shows the label beside the icon, on a light background. */
   primary?: boolean
   /** Shows the label beside the icon, as the other commands. */
@@ -51,6 +53,8 @@ watch(() => props.tip ?? props.label, placeTip, { flush: 'post' })
     :is="to && !disabled ? 'a' : 'button'"
     :href="disabled ? undefined : to"
     :type="to && !disabled ? undefined : 'button'"
+    :target="newTab ? '_blank' : undefined"
+    :rel="newTab ? 'noopener noreferrer' : undefined"
     :aria-disabled="disabled || undefined"
     class="deck-control"
     :class="{ 'deck-control--primary': primary, 'deck-control--labelled': labelled, 'deck-control--pressed': pressed }"

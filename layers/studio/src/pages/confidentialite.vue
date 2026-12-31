@@ -7,6 +7,7 @@ definePageMeta({ layout: false })
 
 const { t } = useI18n()
 const { session } = useAppSession()
+const legal = useLegalPages()
 const { umami, errorTracking, privacyContact } = useRuntimeConfig().public
 
 const measures = measuresAudience(umami)
@@ -29,9 +30,48 @@ useHead({ title: () => t('privacy.title') })
       <h1 class="text-xl font-semibold text-highlighted">
         {{ t('privacy.title') }}
       </h1>
-      <p v-if="!measures && !reportsErrors">
-        {{ t('privacy.nothingMeasured') }}
-      </p>
+      <section
+        v-if="legal"
+        class="flex flex-col gap-2"
+      >
+        <h2 class="font-semibold text-highlighted">
+          {{ t('privacy.controller.title') }}
+        </h2>
+        <i18n-t
+          keypath="privacy.controller.text"
+          tag="p"
+          scope="global"
+        >
+          <template #notice>
+            <LegalLink :to="legal.notice">
+              {{ t('privacy.controller.notice') }}
+            </LegalLink>
+          </template>
+        </i18n-t>
+      </section>
+      <section class="flex flex-col gap-2">
+        <h2 class="font-semibold text-highlighted">
+          {{ t('privacy.account.title') }}
+        </h2>
+        <p>{{ t('privacy.account.identity') }}</p>
+        <p v-if="session?.opensSpaces">
+          {{ t('privacy.account.email') }}
+        </p>
+        <p>{{ t('privacy.account.kept') }}</p>
+        <p>{{ t('privacy.account.seen') }}</p>
+        <p>{{ t('privacy.account.content') }}</p>
+      </section>
+      <section
+        v-if="session?.backupRetentionDays"
+        class="flex flex-col gap-2"
+      >
+        <h2 class="font-semibold text-highlighted">
+          {{ t('privacy.deletion.title') }}
+        </h2>
+        <p>{{ t('privacy.deletion.closed', session.backupRetentionDays) }}</p>
+        <p>{{ t('privacy.deletion.images') }}</p>
+        <p>{{ t('privacy.deletion.teams') }}</p>
+      </section>
       <section
         v-if="measures"
         class="flex flex-col gap-2"
@@ -71,6 +111,19 @@ useHead({ title: () => t('privacy.title') })
           {{ t('privacy.cookies.lastSpace') }}
         </p>
       </section>
+      <section class="flex flex-col gap-2">
+        <h2 class="font-semibold text-highlighted">
+          {{ t('privacy.logs.title') }}
+        </h2>
+        <p>{{ t('privacy.logs.text') }}</p>
+      </section>
+      <section class="flex flex-col gap-2">
+        <h2 class="font-semibold text-highlighted">
+          {{ t('privacy.basis.title') }}
+        </h2>
+        <p>{{ t('privacy.basis.account') }}</p>
+        <p>{{ t(measures || reportsErrors ? 'privacy.basis.measures' : 'privacy.nothingMeasured') }}</p>
+      </section>
       <section
         v-if="privacyContact"
         class="flex flex-col gap-2"
@@ -78,6 +131,7 @@ useHead({ title: () => t('privacy.title') })
         <h2 class="font-semibold text-highlighted">
           {{ t('privacy.rights.title') }}
         </h2>
+        <p>{{ t('privacy.rights.list') }}</p>
         <p>{{ t('privacy.rights.contact', { contact: privacyContact }) }}</p>
       </section>
     </div>

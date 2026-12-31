@@ -14,6 +14,10 @@ describe('bundleBuildEnv', () => {
     })
   })
 
+  it('builds the bundle without the legal pages of the instance', () => {
+    expect(bundleBuildEnv(descriptor, '/tmp/public', { NUXT_PUBLIC_LEGAL_URL: 'https://example.org/legal' }).NUXT_PUBLIC_LEGAL_URL).toBe('')
+  })
+
   it('keeps the static url out even when the caller passes one', () => {
     expect(bundleBuildEnv(descriptor, '/tmp/public', { NUXT_APP_CDN_URL: 'https://cdn.example.org/' }).NUXT_APP_CDN_URL).toBe('')
   })

@@ -37,7 +37,9 @@
       },
       "tooMany": "You have already created {count} spaces, the most an account can create.",
       "signedOut": "Your session has expired: sign in again in another tab, then try again.",
-      "failed": "The space could not be created."
+      "failed": "The space could not be created.",
+      "terms": "By creating a space, you accept the {terms}.",
+      "termsLink": "terms of use"
     }
   }
 }
