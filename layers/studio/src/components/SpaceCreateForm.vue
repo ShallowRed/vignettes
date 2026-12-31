@@ -24,6 +24,7 @@ const props = defineProps<{
 const emit = defineEmits<{ cancel: [], refused: [] }>()
 
 const { t, locale } = useI18n()
+const legal = useLegalPages()
 const { openSpace } = useSpaceAddress()
 const { host } = useRequestURL()
 
@@ -150,6 +151,19 @@ function submit() {
     <p class="text-sm text-muted text-pretty">
       {{ t(`space.new.privacy.${kind}`) }} {{ t('space.new.limits', limits) }}
     </p>
+    <i18n-t
+      v-if="legal"
+      keypath="space.new.terms"
+      tag="p"
+      class="text-sm text-muted text-pretty"
+      scope="global"
+    >
+      <template #terms>
+        <LegalLink :to="legal.terms">
+          {{ t('space.new.termsLink') }}
+        </LegalLink>
+      </template>
+    </i18n-t>
     <FormError :message="errorMessage" />
     <FormModalFooter
       type="submit"

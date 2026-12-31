@@ -9,13 +9,14 @@ import { uiThemeMenuItems } from '../utils/ui-themes'
 
 // The occasional destinations and the preferences of the reader: the links of
 // the instance, the language, the color mode, the interface theme on trial,
-// the privacy page, then the account pages. One menu
+// the privacy page and the legal notice, then the account pages. One menu
 // holds them, opened by the account once signed in and by a menu button for a
 // visitor, who signs in beside it.
 const { session, loggedIn, role, user, privileged, owner, spaces } = useAppSession()
 const { t, locale, locales, setLocale } = useI18n()
 const colorMode = useColorMode()
 const links = useInstanceLinks()
+const legal = useLegalPages()
 const { spaceLink, accountLink, signInAddress } = useSpaceAddress()
 const route = useRoute()
 const uiTheme = useUiTheme()
@@ -70,7 +71,10 @@ const items = computed<DropdownMenuItem[][]>(() => [
     : []),
   ...(linkItems.value.length ? [linkItems.value] : []),
   preferences.value,
-  [{ label: t('common.header.privacy'), icon: 'i-lucide-shield-check', to: '/confidentialite' }],
+  [
+    { label: t('common.header.privacy'), icon: 'i-lucide-shield-check', to: '/confidentialite' },
+    ...(legal.value ? [{ label: t('common.header.legal'), icon: 'i-lucide-scale', to: legal.value.notice, target: '_blank', slot: 'external' as const }] : []),
+  ],
   ...(loggedIn.value
     ? [
         [

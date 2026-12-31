@@ -63,7 +63,9 @@
       "switchSpace": "Switch space, {space}",
       "suspendedSpace": "Suspended",
       "closedSpace": "Deleted",
-      "invitation": "Invitation"
+      "invitation": "Invitation",
+      "terms": "Terms of use",
+      "legal": "Legal notice"
     },
     "refreshError": {
       "title": "The list could not be refreshed"

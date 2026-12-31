@@ -54,6 +54,7 @@ useHead({ title: () => closed.value ? t('auth.deckError.notFoundTitle') : t('aut
 // `NUXT_PUBLIC_HELP_URL`. The way back is the catalog of the space the visitor
 // comes from.
 const { helpUrl, privacyContact } = useRuntimeConfig().public
+const legal = useLegalPages()
 const suspension = computed(() => session.value?.suspension)
 const withoutSpace = computed(() => session.value?.spaces?.every(({ invited }) => invited) && !suspension.value)
 const siteUrl = computed(() => presentationAddress(helpUrl, locale.value))
@@ -282,13 +283,31 @@ const devRoles = computed(() => [
           variant="ghost"
           size="sm"
         />
-        <UButton
-          to="/confidentialite"
-          :label="t('common.header.privacy')"
-          color="neutral"
-          variant="link"
-          size="xs"
-        />
+        <div class="flex flex-wrap justify-center">
+          <UButton
+            to="/confidentialite"
+            :label="t('common.header.privacy')"
+            color="neutral"
+            variant="link"
+            size="xs"
+          />
+          <template v-if="legal">
+            <UButton
+              :to="legal.terms"
+              :label="t('common.header.terms')"
+              color="neutral"
+              variant="link"
+              size="xs"
+            />
+            <UButton
+              :to="legal.notice"
+              :label="t('common.header.legal')"
+              color="neutral"
+              variant="link"
+              size="xs"
+            />
+          </template>
+        </div>
       </div>
     </UCard>
   </div>

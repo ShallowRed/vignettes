@@ -54,6 +54,8 @@ export interface AppSession {
   space?: Pick<AccountSpace, 'id' | 'slug' | 'name'> & Partial<Pick<AccountSpace, 'kind'>>
   /** Whether an account may create a space on this instance (`NUXT_SPACE_SIGNUP`). */
   opensSpaces?: boolean
+  /** How many days the backups keep what the instance erased; absent on an instance that erases nothing. */
+  backupRetentionDays?: number
   /**
    * Whether the space of the address publishes (`Space.publishes`); absent on a
    * page of the instance, and for a role that does not set the access of a deck.

@@ -13,8 +13,9 @@ import { deckViewCounts, trackDeckView } from '../utils/page-view'
 
 // A deck as the studio shows it: the Reveal presentation with the other
 // variants of its family the visitor may open, the commands of whoever may edit
-// it (editing the current slide, the draft, the folder), the sign-in of a
-// visitor without a session, the draft banner, and the presentation comments.
+// it (editing the current slide, the draft, the folder), the report of the deck
+// for anyone else, the sign-in of a visitor without a session, the draft
+// banner, and the presentation comments.
 const props = defineProps<{
   slug?: string
   presentationData: PresentationData
@@ -111,6 +112,12 @@ function onReady(instance: RevealApi) {
 const slideHash = computed(() => `#/${indices.value.h}/${indices.value.v}`)
 const editHref = computed(() => `/edit/${props.slug}?slide=${indices.value.h}/${indices.value.v}`)
 const draftHref = computed(() => `/slides/${props.slug}${props.draft ? '' : '?draft'}${slideHash.value}`)
+// The page address without its query and its fragment, which may hold a draft or a token.
+const legal = useLegalPages()
+const { origin: pageOrigin } = useRequestURL()
+const reportHref = computed(() => legal.value && !viewer.value.canEdit && !props.draft
+  ? `${legal.value.report}#${encodeURIComponent(`${pageOrigin}${route.path}`)}`
+  : undefined)
 const folderHref = computed(() => viewer.value.project ? `/projects/${viewer.value.project}` : '/')
 // A visitor whose session ended sees the deck without the editing commands;
 // the sign-in link brings them back to this slide.
@@ -330,7 +337,7 @@ function commentCurrentSlide() {
           </DeckControlButton>
         </template>
         <template
-          v-if="viewer.canEdit || !(loggedIn || viewer.signedIn)"
+          v-if="viewer.canEdit || reportHref || !(loggedIn || viewer.signedIn)"
           #controls-after
         >
           <DeckControlButton
@@ -341,7 +348,15 @@ function commentCurrentSlide() {
             <UIcon name="i-lucide-folder-open" />
           </DeckControlButton>
           <DeckControlButton
-            v-else
+            v-if="reportHref"
+            :label="t('auth.viewer.report')"
+            :to="reportHref"
+            new-tab
+          >
+            <UIcon name="i-lucide-flag" />
+          </DeckControlButton>
+          <DeckControlButton
+            v-if="!viewer.canEdit && !(loggedIn || viewer.signedIn)"
             :label="t('common.actions.signIn')"
             :to="signInHref"
             labelled

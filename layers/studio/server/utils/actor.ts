@@ -265,9 +265,10 @@ export async function sessionEndsAt(event: H3Event): Promise<number | null> {
 export async function getAppSession(event: H3Event): Promise<AppSession> {
   const actor = await getActor(event)
   const session = actor.id ? await getUserSession(event).catch(() => null) : null
-  const identity = { user: session?.user || null, loggedIn: !!session?.user, ...(opensSpaces() && { opensSpaces: true }), ...(actor.suspension !== undefined && { suspension: actor.suspension }), ...(actor.closing && { closingUntil: closingEnd(actor.closing.since).toISOString() }) }
+  const { spaceAddresses, backupRetentionDays } = serverConfig()
+  const identity = { user: session?.user || null, loggedIn: !!session?.user, ...(opensSpaces() && { opensSpaces: true }), ...(backupRetentionDays && { backupRetentionDays }), ...(actor.suspension !== undefined && { suspension: actor.suspension }), ...(actor.closing && { closingUntil: closingEnd(actor.closing.since).toISOString() }) }
   const inSpace = async () => ({ ...identity, role: actor.role, ...(isPrivileged(actor.role) && { publishes: await spacePublishes() }) })
-  if (!serverConfig().spaceAddresses)
+  if (!spaceAddresses)
     return await inSpace()
   const spaces = identity.loggedIn ? await useAccountStore().spaces(actor.id!) : []
   const { id, slug, name, kind } = event.context.requestSpace as RequestSpace

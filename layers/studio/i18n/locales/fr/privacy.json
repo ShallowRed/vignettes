@@ -2,6 +2,25 @@
   "privacy": {
     "title": "Confidentialité",
     "nothingMeasured": "Ce service ne mesure pas sa fréquentation et n'envoie ses erreurs à aucun outil externe.",
+    "controller": {
+      "title": "Responsable",
+      "text": "L'exploitant de ce service est responsable des données décrites ici. Ses coordonnées et celles de ses hébergeurs sont dans les {notice}.",
+      "notice": "mentions légales"
+    },
+    "account": {
+      "title": "Votre compte",
+      "identity": "À la connexion, GitHub ou Google nous transmet votre identifiant, votre nom et votre photo. L'identifiant d'un compte Google est son adresse de courriel. Une personne qui vous invite nous donne votre identifiant avant votre première connexion.",
+      "email": "Votre adresse de courriel vérifiée est aussi enregistrée, car il en faut une pour créer un espace.",
+      "kept": "Nous gardons aussi la date de votre dernière connexion, vos espaces et le nom de vos jetons d'accès. Ces données sont nécessaires au fonctionnement de votre compte. Nous les gardons tant qu'il existe.",
+      "seen": "Les propriétaires de vos espaces voient votre compte dans la liste des membres. Votre nom s'affiche à côté de vos commentaires et des versions que vous publiez.",
+      "content": "Vos présentations, leurs versions et les commentaires restent enregistrés jusqu'à leur suppression."
+    },
+    "deletion": {
+      "title": "Suppression",
+      "closed": "Un espace ou un compte supprimé peut être restauré pendant 30 jours. Ses données sont ensuite effacées, et ses images dix jours plus tard. Les sauvegardes en gardent une copie chiffrée pendant {n} jour au plus. Rien n'est effacé pendant une suspension. | Un espace ou un compte supprimé peut être restauré pendant 30 jours. Ses données sont ensuite effacées, et ses images dix jours plus tard. Les sauvegardes en gardent une copie chiffrée pendant {n} jours au plus. Rien n'est effacé pendant une suspension.",
+      "images": "Les images d'une présentation supprimée définitivement sont effacées dix jours après, sauf dans l'espace de l'exploitant.",
+      "teams": "Vos présentations et vos commentaires restent dans les espaces d'équipe, sans votre nom."
+    },
     "audience": {
       "title": "Mesure d'audience",
       "purpose": "Nous mesurons la fréquentation du service et l'usage de ses fonctionnalités avec Umami, un outil libre hébergé par l'exploitant du service, afin de l'améliorer. Aucune donnée n'est transmise à un tiers.",
@@ -21,9 +40,19 @@
       "list": "Ce service dépose uniquement les cookies nécessaires à son fonctionnement\u00a0: votre session de connexion, la langue de l'interface, vos préférences d'affichage, la page à rouvrir après la connexion et l'accès aux présentations protégées par un mot de passe.",
       "lastSpace": "Un cookie de même nature retient le dernier espace que vous avez ouvert."
     },
+    "logs": {
+      "title": "Journaux du serveur",
+      "text": "Pour protéger le service, le serveur note votre identifiant et votre adresse IP à chaque connexion et à chaque action sensible, comme un changement de droits ou une suppression."
+    },
+    "basis": {
+      "title": "Raisons et destinataires",
+      "account": "Les données de votre compte servent à vous fournir le service que vous avez demandé. Les journaux servent notre intérêt à le protéger. Ces données sont accessibles à l'exploitant et à ses hébergeurs.",
+      "measures": "Les mesures décrites ci-dessus servent notre intérêt à améliorer le service."
+    },
     "rights": {
       "title": "Vos droits",
-      "contact": "Pour toute question sur vos données ou pour exercer vos droits, écrivez à {contact}."
+      "list": "Vous pouvez demander l'accès à vos données, leur correction, leur effacement, la limitation de leur usage et leur copie, ou vous opposer à leur usage.",
+      "contact": "Pour exercer ces droits ou poser une question, écrivez à {contact}. Vous pouvez aussi adresser une réclamation à la CNIL."
     }
   }
 }

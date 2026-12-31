@@ -52,6 +52,11 @@ export interface ServerConfig {
    * is no such number reads `null`.
    */
   spacePurge?: number | null
+  /**
+   * How many days the backups keep what the task erased (`NUXT_BACKUP_RETENTION_DAYS`),
+   * which the privacy page states; absent while the task erases nothing.
+   */
+  backupRetentionDays?: number
   /** The address that receives a signal after each run of the task without a failure. */
   purgeHeartbeatUrl?: string
   /** The origins of the telemetry services this instance sends to. */
@@ -59,10 +64,12 @@ export interface ServerConfig {
 }
 
 /** A frozen bundle holds one deck and has neither origin: it leaves the settings of the spaces out. */
-export function readSpaceSettings(env: Record<string, string | undefined>, bundle: Pick<BundleConfig, 'enabled'>): Pick<ServerConfig, 'spaceAddresses' | 'spaceSignup' | 'spacePurge'> {
-  const purge = env.NUXT_SPACE_PURGE?.trim()
+export function readSpaceSettings(env: Record<string, string | undefined>, bundle: Pick<BundleConfig, 'enabled'>): Pick<ServerConfig, 'spaceAddresses' | 'spaceSignup' | 'spacePurge' | 'backupRetentionDays'> {
+  const count = (value = '') => value.trim() && !bundle.enabled ? (/^[1-9]\d{0,5}$/.test(value.trim()) ? Number(value) : null) : undefined
+  const spacePurge = count(env.NUXT_SPACE_PURGE)
   return {
-    spacePurge: purge && !bundle.enabled ? (/^[1-9]\d{0,5}$/.test(purge) ? Number(purge) : null) : undefined,
+    spacePurge,
+    backupRetentionDays: (spacePurge && count(env.NUXT_BACKUP_RETENTION_DAYS)) || undefined,
     spaceAddresses: env.NUXT_SPACE_ADDRESSES === '1' && !bundle.enabled,
     spaceSignup: env.NUXT_SPACE_SIGNUP === '1' && !bundle.enabled,
   }

@@ -81,6 +81,10 @@ export default defineConfig({
       NUXT_STUDIO_URL: SPACES.studio,
       NUXT_PUBLIC_DECKS_URL: SPACES.decks,
       NUXT_PUBLIC_PRIVACY_CONTACT: 'contact@example.org',
+      NUXT_PUBLIC_LEGAL_URL: 'https://legal.test/{lang}/docs',
+      // The privacy page describes the deletion on a server that erases.
+      NUXT_SPACE_PURGE: '1',
+      NUXT_BACKUP_RETENTION_DAYS: '38',
     }, [
       // `default`, the name the migration gives, is reserved: the server refuses to start under it.
       `node scripts/space-rename.ts default ${SPACES.first} --title=Atelier`,

@@ -35,7 +35,8 @@ export interface FreezeRun {
  * The variables the bundle build adds to the environment. A bundle serves its
  * files from its own directory: `NUXT_APP_CDN_URL`, set on an instance that
  * serves its app files from a static bucket, is emptied so the build never
- * names that bucket.
+ * names that bucket. `NUXT_PUBLIC_LEGAL_URL` is emptied too: a bundle outlives
+ * the address of the legal pages of its instance, and offers nothing beside its deck.
  */
 export function bundleBuildEnv(descriptor: FreezeDescriptor, publicDir: string, env: Record<string, string> = {}): Record<string, string> {
   return {
@@ -46,6 +47,7 @@ export function bundleBuildEnv(descriptor: FreezeDescriptor, publicDir: string, 
     NUXT_APP_BASE_URL: descriptor.baseUrl,
     ...env,
     NUXT_APP_CDN_URL: '',
+    NUXT_PUBLIC_LEGAL_URL: '',
   }
 }
 
