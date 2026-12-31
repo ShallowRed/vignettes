@@ -36,14 +36,17 @@ export function closingEnd(closedAt: Date): Date {
   return new Date(closedAt.getTime() + CLOSING_DAYS * DAY_MS)
 }
 
-/** What the space of a team holds at most, until the operator changes it: 300 decks, and 1 GB of images. */
-export const TEAM_LIMITS = { deckLimit: 300, mediaLimitBytes: 1024 ** 3 }
+/** What the space of a team holds at most, until the operator changes it: 300 decks, 500 MB of text and 1 GB of images. */
+export const TEAM_LIMITS = { deckLimit: 300, textLimitBytes: 500 * 1024 ** 2, mediaLimitBytes: 1024 ** 3 }
 
-/** What a personal space holds at most, until the operator changes it: 100 decks, and 200 MB of images. */
-export const PERSONAL_LIMITS = { deckLimit: 100, mediaLimitBytes: 200 * 1024 ** 2 }
+/** What a personal space holds at most, until the operator changes it: 100 decks, 100 MB of text and 200 MB of images. */
+export const PERSONAL_LIMITS = { deckLimit: 100, textLimitBytes: 100 * 1024 ** 2, mediaLimitBytes: 200 * 1024 ** 2 }
 
 /** How many times its limit of images a space stores at most, the images of deleted decks included. */
 export const MEDIA_STORED_FACTOR = 2
+
+/** How many times its limit of texts a space holds at most with the snapshots of its drafts, which it takes after it refuses a publication. */
+export const SNAPSHOT_TEXT_FACTOR = 2
 
 /**
  * The kinds of a space: `personal`, where the account that created it is the

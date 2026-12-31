@@ -28,7 +28,7 @@ export function useSnapshotCapture(slug: string, via: StudioEventData<'snapshot-
       onCaptured?.(kept)
     },
     onError(error: any) {
-      toast.add({ title: textRefusalMessage(error, t('deck.history.snapshotFailed'), t), icon: 'i-lucide-triangle-alert', color: 'error' })
+      toast.add({ title: textRefusalMessage(error, t('deck.history.snapshotFailed'), t, locale.value), icon: 'i-lucide-triangle-alert', color: 'error' })
     },
     onSettled: () => refetchAfterWrite(queryCache, deckKeys.history(slug)),
   })

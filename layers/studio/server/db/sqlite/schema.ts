@@ -49,6 +49,8 @@ export const spaces = sqliteTable('spaces', {
   deckLimit: integer('deck_limit'),
   /** The most bytes its images weigh; null without a limit. */
   mediaLimitBytes: integer('media_limit_bytes'),
+  /** The weight of its texts. */
+  textLimitBytes: integer('text_limit_bytes'),
   /** Whether the space is of one person, its only writer, or of a team. */
   kind: text('kind', { enum: SPACE_KINDS }).notNull().default('team'),
   /** When a person created the space; null for a space of the migrations or of the operator. */

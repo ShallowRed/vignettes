@@ -15,7 +15,7 @@ import { creationRefusalMessage } from '../utils/deck-lifecycle-actions'
 const props = defineProps<{ parent?: Project }>()
 const emit = defineEmits<{ created: [Project] }>()
 const open = defineModel<boolean>('open', { required: true })
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toast = useToast()
 const { invalidateAll } = useCatalogCache()
 
@@ -51,7 +51,7 @@ const { mutate: runCreate, isLoading: pending } = useMutation({
   onError(e: any, folder) {
     showRefusal(e?.statusCode === 409
       ? t('catalog.form.addressTaken', { slug: joinFolderPath(folder.parent, folder.slug ?? '…') })
-      : creationRefusalMessage(e, t('catalog.form.createFailed'), t), folder.title)
+      : creationRefusalMessage(e, t('catalog.form.createFailed'), t, locale.value), folder.title)
   },
 })
 

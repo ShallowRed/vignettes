@@ -276,13 +276,15 @@ export interface SnapshotInput {
   authors: Author[]
   label?: string | null
   at?: Date
+  /** Whether the snapshot is the one copy of its text, which a full space takes too. */
+  onlyCopy?: boolean
 }
 
 /** The draft snapshots of a deck. */
 export interface SnapshotStore {
   /** The most recent snapshot, with its text, to tell whether the draft moved. */
   latest: (slug: string) => Promise<DraftSnapshot | null>
-  /** Inserts a snapshot, then prunes the deck's older ones (`snapshotsToDrop`). Returns the new id. */
+  /** Inserts a snapshot, then prunes the deck's older ones (`snapshotsToDrop`). Returns the new id; throws {@link SpaceLimitError} past `SNAPSHOT_TEXT_FACTOR` times the limit of texts. */
   add: (slug: string, input: SnapshotInput) => Promise<number>
   /** Newest first. */
   list: (slug: string) => Promise<DraftSnapshotSummary[]>
@@ -770,17 +772,19 @@ export class NullCharacterError extends Error {
 export interface SpaceLimits {
   /** Its decks, and as many folders, trash included. */
   deckLimit: number | null
+  /** The weight of its versions, snapshots and drafts, in bytes. */
+  textLimitBytes: number | null
   /** The weight of its images. */
   mediaLimitBytes: number | null
 }
 
-/** An addition would take the decks, the folders, the images, or the images with the released ones (`stored-media`) of the space past their limit, a number of rows or of bytes. */
+/** An addition would take the decks, the folders, the texts, the images, or the images with the released ones (`stored-media`) of the space past their limit, a number of rows or of bytes. */
 export class SpaceLimitError extends Error {
-  readonly kind: 'decks' | 'folders' | 'media' | 'stored-media'
+  readonly kind: 'decks' | 'folders' | 'texts' | 'media' | 'stored-media'
   readonly limit: number
 
   constructor(kind: SpaceLimitError['kind'], limit: number) {
-    super(`The space reaches its limit of ${kind === 'decks' || kind === 'folders' ? `${limit} ${kind}` : `${limit} bytes of images`}`)
+    super(`The space reaches its limit of ${kind === 'decks' || kind === 'folders' ? `${limit} ${kind}` : `${limit} bytes of ${kind === 'texts' ? 'texts' : 'images'}`}`)
     this.name = 'SpaceLimitError'
     this.kind = kind
     this.limit = limit

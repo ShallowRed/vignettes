@@ -205,7 +205,7 @@ const { mutate: runCreate, isLoading: pending } = useMutation({
     const issues = e?.data?.data?.issues as DeckFileIssue[] | undefined
     showRefusal(issues?.length
       ? issuesMessage(issues)
-      : creationRefusalMessage(e, t('catalog.form.createFailed'), t), sent.title)
+      : creationRefusalMessage(e, t('catalog.form.createFailed'), t, locale.value), sent.title)
   },
 })
 

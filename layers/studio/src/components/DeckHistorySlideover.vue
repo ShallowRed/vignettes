@@ -254,7 +254,7 @@ const { mutateAsync: restore, isLoading: restoring } = useMutation({
     open.value = false
   },
   onError(error: any) {
-    toast.add({ title: textRefusalMessage(error, t('deck.history.restoreFailed'), t), icon: 'i-lucide-triangle-alert', color: 'error' })
+    toast.add({ title: textRefusalMessage(error, t('deck.history.restoreFailed'), t, locale.value), icon: 'i-lucide-triangle-alert', color: 'error' })
   },
 })
 

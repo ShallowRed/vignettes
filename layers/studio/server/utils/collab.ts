@@ -9,6 +9,7 @@ import { storedAuthor } from '#shared/presentations'
 import { Hocuspocus } from '@hocuspocus/server'
 import { isDeckSlug, MAX_DECK_LENGTH } from '@vignettes/core/deck'
 import * as Y from 'yjs'
+import { SpaceLimitError } from '../db/ports'
 import { useStores } from './db'
 import { publishedSource, useMediaIndex } from './sources'
 import { currentSpace, withSpace } from './space'
@@ -227,10 +228,12 @@ function authorsOf(room: string): Author[] {
  * Keep the draft as a snapshot when its text moved since the last one, with
  * the logins that edited in between. An automatic snapshot waits
  * SNAPSHOT_INTERVAL_MS after the previous one; a forced one (last editor
- * leaving, solo save, restore, request) does not. Returns the id, or null when
- * nothing was kept.
+ * leaving, solo save, restore, request) does not. In a space whose texts leave
+ * no room for it, `whenFull` skips the snapshot, since the draft holds its text,
+ * answers the request with the limit, or keeps the only copy of a text. Returns
+ * the id, or null when nothing was kept.
  */
-export async function recordDraftSnapshot(slug: string, raw: string, options: { by?: Author | null, force?: boolean, label?: string | null } = {}): Promise<number | null> {
+export async function recordDraftSnapshot(slug: string, raw: string, options: { by?: Author | null, force?: boolean, label?: string | null, whenFull?: 'skip' | 'refuse' | 'keep' } = {}): Promise<number | null> {
   const store = useSnapshotStore()
   const latest = await store.latest(slug)
   if (latest && latest.raw === raw && !options.label)
@@ -239,8 +242,15 @@ export async function recordDraftSnapshot(slug: string, raw: string, options: { 
     return null
   const room = roomOf(slug)
   noteContributor(room, options.by)
-  const id = await store.add(slug, { raw, authors: authorsOf(room), label: options.label })
-  contributors.delete(room)
+  const { whenFull = 'skip' } = options
+  const adding = store.add(slug, { raw, authors: authorsOf(room), label: options.label, onlyCopy: whenFull === 'keep' })
+  const id = await (whenFull === 'refuse' ? withinSpaceLimits(adding) : adding).catch((error) => {
+    if (whenFull === 'skip' && error instanceof SpaceLimitError)
+      return null
+    throw error
+  })
+  if (id !== null)
+    contributors.delete(room)
   return id
 }
 
@@ -404,7 +414,7 @@ export function useCollabServer(): Hocuspocus {
           // last client leaves: the text of the room goes to the history, and its
           // editors reload the stored draft.
           console.warn(`[collab] "${documentName}": ${error.message}; the text of the room is kept as a snapshot`)
-          await recordDraftSnapshot(context.deck, document.getText(DECK_TEXT_FIELD).toString(), { force: true })
+          await recordDraftSnapshot(context.deck, document.getText(DECK_TEXT_FIELD).toString(), { force: true, whenFull: 'keep' })
           closeRoom(document, CLOSE_REASONS.lineage)
           return
         }
@@ -532,11 +542,11 @@ export function announcePublication(slug: string): void {
 /**
  * Replace the whole draft text of a deck (restoring a version or a snapshot).
  * The text being replaced is kept as a snapshot first, so the restore can be
- * undone from the history.
+ * undone from the history: a space without room for it refuses the restore.
  */
 export async function replaceDraft(slug: string, raw: string, by?: Author | null): Promise<void> {
   const current = await currentDraftText(slug)
   if (current !== null && current !== raw)
-    await recordDraftSnapshot(slug, current, { by, force: true })
+    await recordDraftSnapshot(slug, current, { by, force: true, whenFull: 'refuse' })
   await writeDraftText(slug, raw, by)
 }

@@ -1,10 +1,11 @@
 import type { SQL } from 'drizzle-orm'
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type { SpaceUsage } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { asc, count, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { MEDIA_STORED_FACTOR } from '../../../shared/spaces/index.ts'
 import { ErasedSpaceError, SpaceLimitError } from '../ports.ts'
-import { deckMedia, decks, projects, spaceMedia, spaces, TRANSACTION_SPACE } from './schema.ts'
+import { deckDrafts, deckDraftSnapshots, deckMedia, decks, deckVersions, projects, spaceMedia, spaces, TRANSACTION_SPACE } from './schema.ts'
 
 /**
  * Locks the row of the space until the transaction ends, and reads its limits:
@@ -16,7 +17,7 @@ import { deckMedia, decks, projects, spaceMedia, spaces, TRANSACTION_SPACE } fro
  * one that names a deck, which the erasure deletes.
  */
 export async function lockSpace(tx: PostgresDb) {
-  const [space] = await tx.select({ id: spaces.id, purgingAt: spaces.purgingAt, deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes })
+  const [space] = await tx.select({ id: spaces.id, purgingAt: spaces.purgingAt, deckLimit: spaces.deckLimit, textLimitBytes: spaces.textLimitBytes, mediaLimitBytes: spaces.mediaLimitBytes })
     .from(spaces)
     .where(eq(spaces.id, TRANSACTION_SPACE))
     .for('no key update')
@@ -33,22 +34,46 @@ export async function lockSpaces(tx: PostgresDb, ids: number[]): Promise<void> {
 
 /**
  * Lets the transaction insert the decks of these slugs in the space; throws
- * {@link SpaceLimitError} when the ones it lacks would take it past its limit.
- * Every insertion into `decks` follows this call, in the same transaction.
+ * {@link SpaceLimitError} when the ones it lacks would take it past its limit,
+ * or when its texts have reached theirs. Every insertion into `decks` follows
+ * this call, in the same transaction.
  */
 export async function reserveDecks(tx: PostgresDb, slugs: string[]): Promise<void> {
   const wanted = new Set(slugs)
   if (wanted.size === 0)
     return
-  const { deckLimit } = await lockSpace(tx)
-  if (deckLimit === null)
+  const { deckLimit, textLimitBytes } = await lockSpace(tx)
+  if (deckLimit === null && textLimitBytes === null)
     return
   const held = await tx.select({ slug: decks.slug }).from(decks).where(inArray(decks.slug, [...wanted]))
   if (held.length === wanted.size)
     return
   const [total] = await tx.select({ decks: count() }).from(decks)
-  if (total!.decks + wanted.size - held.length > deckLimit)
+  if (deckLimit !== null && total!.decks + wanted.size - held.length > deckLimit)
     throw new SpaceLimitError('decks', deckLimit)
+  if (textLimitBytes !== null && await textUsage(tx) >= textLimitBytes)
+    throw new SpaceLimitError('texts', textLimitBytes)
+}
+
+/** The weight of the versions, the snapshots and the drafts of the space, which PostgreSQL gives without reading them. */
+export async function textUsage(db: PostgresDb): Promise<number> {
+  const weigh = async (table: PgTable, content: PgColumn) => {
+    const [total] = await db.select({ bytes: sql`coalesce(sum(octet_length(${content})), 0)`.mapWith(Number) }).from(table)
+    return total!.bytes
+  }
+  return await weigh(deckVersions, deckVersions.raw) + await weigh(deckDraftSnapshots, deckDraftSnapshots.raw) + await weigh(deckDrafts, deckDrafts.ydoc)
+}
+
+/**
+ * Throws {@link SpaceLimitError}, which cancels the transaction, when the texts
+ * it has just added take the space past `factor` times its limit. The
+ * transaction holds the lock of the space since before these additions. The
+ * update of a draft does not call it: a full space keeps what a person writes.
+ */
+export async function limitTexts(tx: PostgresDb, factor = 1): Promise<void> {
+  const { textLimitBytes } = await lockSpace(tx)
+  if (textLimitBytes !== null && await textUsage(tx) > factor * textLimitBytes)
+    throw new SpaceLimitError('texts', textLimitBytes)
 }
 
 /**

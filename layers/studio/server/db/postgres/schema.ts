@@ -43,6 +43,7 @@ export const spaces = pgTable('spaces', {
   publishes: boolean('publishes').notNull().default(false),
   suspensionReason: text('suspension_reason'),
   deckLimit: integer('deck_limit'),
+  textLimitBytes: bigint('text_limit_bytes', { mode: 'number' }),
   mediaLimitBytes: bigint('media_limit_bytes', { mode: 'number' }),
   kind: text('kind', { enum: SPACE_KINDS }).notNull().default('team'),
   createdAt: date('created_at'),
