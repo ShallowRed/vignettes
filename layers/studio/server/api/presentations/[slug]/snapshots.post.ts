@@ -28,6 +28,6 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'No draft to keep' })
   }
   countText(editor, raw)
-  const id = await recordDraftSnapshot(slug, raw, { by: authorOf(editor), force: true, label: body.data.label ?? null })
+  const id = await recordDraftSnapshot(slug, raw, { by: authorOf(editor), force: true, label: body.data.label ?? null, whenFull: 'refuse' })
   return { ok: true, id }
 })

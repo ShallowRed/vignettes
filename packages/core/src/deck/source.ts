@@ -125,6 +125,9 @@ export const DECK_LIMIT_REFUSAL = 'deck-limit'
 /** The `data.reason` of the 400 that refuses to add a folder to a space at its limit; `data.limit` gives the number of folders. */
 export const FOLDER_LIMIT_REFUSAL = 'folder-limit'
 
+/** The `data.reason` of the 400 that refuses to publish, to add a deck or to keep a snapshot in a space whose texts reach their limit; `data.limit` gives it in bytes. */
+export const TEXT_LIMIT_REFUSAL = 'text-limit'
+
 /** The `data.reason` of the 429 that refuses a text to an account that wrote too much of it in a few minutes. */
 export const TEXT_VOLUME_REFUSAL = 'text-volume'
 

@@ -1,14 +1,13 @@
-import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type { ContentArchive } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
-import { asc, count, eq, sql } from 'drizzle-orm'
+import { asc, count, eq } from 'drizzle-orm'
 import { storedAuthor } from '../../../shared/presentations/authors.ts'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
 import { PublishedVersionChangedError } from '../ports.ts'
 import { recordDeckMedia } from './media-index.ts'
 import { aliasRefusal } from './query-errors.ts'
-import { lockSpace, mediaUsage, reserveDecks, reserveFolders } from './quota.ts'
-import { deckAliases, deckDrafts, deckDraftSnapshots, decks, deckVersions, projects } from './schema.ts'
+import { limitTexts, lockSpace, mediaUsage, reserveDecks, reserveFolders, textUsage } from './quota.ts'
+import { deckAliases, decks, deckVersions, projects } from './schema.ts'
 
 /** PostgreSQL adapter for the rows the archive of a space lists and the content scripts exchange. */
 export function createContentArchive(db: PostgresDb): ContentArchive {
@@ -56,12 +55,7 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
 
     async usage() {
       const [held] = await db.select({ decks: count() }).from(decks)
-      const weigh = async (table: PgTable, content: PgColumn) => {
-        const [total] = await db.select({ bytes: sql`coalesce(sum(octet_length(${content})), 0)`.mapWith(Number) }).from(table)
-        return total!.bytes
-      }
-      const textBytes = await weigh(deckVersions, deckVersions.raw) + await weigh(deckDraftSnapshots, deckDraftSnapshots.raw) + await weigh(deckDrafts, deckDrafts.ydoc)
-      return { decks: held!.decks, textBytes, ...await mediaUsage(db) }
+      return { decks: held!.decks, textBytes: await textUsage(db), ...await mediaUsage(db) }
     },
 
     async apply(writes, { by, at }) {
@@ -102,6 +96,8 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
             await tx.insert(deckAliases).values({ alias: write.alias, deckSlug: write.slug }).onConflictDoNothing({ target: [deckAliases.spaceId, deckAliases.alias] })
           }
         }
+        if (writes.some(write => write.kind === 'version'))
+          await limitTexts(tx)
       })
     },
   }

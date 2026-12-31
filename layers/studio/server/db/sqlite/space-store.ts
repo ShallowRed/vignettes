@@ -5,7 +5,7 @@ import { isSpaceName } from '../../../shared/origins/space-address.ts'
 import { FirstSpaceError, InvalidSpaceNameError, SpaceNameTakenError } from '../ports.ts'
 import { decks, spaceNames, spaces } from './schema.ts'
 
-const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, publishes: spaces.publishes, suspension: spaces.suspensionReason, closing: spaces.closingAt, deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes }
+const COLUMNS = { id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, publishes: spaces.publishes, suspension: spaces.suspensionReason, closing: spaces.closingAt, deckLimit: spaces.deckLimit, textLimitBytes: spaces.textLimitBytes, mediaLimitBytes: spaces.mediaLimitBytes }
 
 /** SQLite adapter for the spaces of the instance. */
 export function createSpaceStore(db: SqliteDb): SpaceStore {

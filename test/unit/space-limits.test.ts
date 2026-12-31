@@ -6,10 +6,13 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as Y from 'yjs'
+import { noteContributor, recordDraftSnapshot, useCollabServer } from '../../layers/studio/server/utils/collab'
 import { readInProcess } from '../../layers/studio/server/utils/deck-reading'
 import { useDbContent, useDeckMeta } from '../../layers/studio/server/utils/sources'
 import { currentSpace, withSpace } from '../../layers/studio/server/utils/space'
-import { markdownToYDocUpdate } from '../../layers/studio/shared/collab/ydoc'
+import { roomName } from '../../layers/studio/shared/collab/room'
+import { markdownToYDocUpdate, yDocUpdateToMarkdown } from '../../layers/studio/shared/collab/ydoc'
 import { TEAM_LIMITS } from '../../layers/studio/shared/spaces/index'
 import { ADAPTERS, useAdapter } from './helpers/adapters'
 import { asUser, stubH3Globals } from './helpers/server-db'
@@ -27,6 +30,8 @@ vi.mock('../../layers/studio/server/utils/db', () => ({
 const { default: createDeck } = await import('../../layers/studio/server/api/presentations.post')
 const { default: duplicateDeck } = await import('../../layers/studio/server/api/presentations/[slug]/duplicate.post')
 const { default: saveDraft } = await import('../../layers/studio/server/api/presentations/[slug].put')
+const { default: keepSnapshot } = await import('../../layers/studio/server/api/presentations/[slug]/snapshots.post')
+const { default: restoreSnapshot } = await import('../../layers/studio/server/api/presentations/[slug]/snapshots/[id]/restore.post')
 const { default: grantDeck } = await import('../../layers/studio/server/api/admin/decks/[slug]/permissions/[userId].put')
 const { default: createFolder } = await import('../../layers/studio/server/api/admin/projects/index.post')
 const { default: pushContent } = await import('../../layers/studio/server/api/content/push.post')
@@ -94,6 +99,70 @@ describe('the limit of decks', () => {
     expect(inserting.length).toBeGreaterThan(0)
     for (const [name, source] of inserting)
       expect(source.match(/await reserveDecks\(tx,/g)?.length, name).toBe(source.match(/insert\(decks\)/g)!.length)
+  })
+})
+
+describe('the limit of texts', () => {
+  const long = `${RAW}\n${'é'.repeat(500)}`
+  const weight = Buffer.byteLength(long)
+  const usage = async () => (await stores().archive.usage()).textBytes
+  const push = (slug: string) => stores().archive.apply([{ kind: 'deck', slug, axes: { title: slug, status: 'private', project: null, theme: null, alias: null, lifecycle: 'live', family: null, variantLabel: null, supersededBy: null } as never }, { kind: 'version', slug, raw: long }], { by: 'content-push', at: new Date() })
+  const write = (slug: string) => stores().content.writer.save({ slug, raw: long, actor: 'unknown', accessFromText: true })
+  const keep = (raw: string, onlyCopy = false) => stores().snapshots.add('known', { raw, authors: [], onlyCopy })
+
+  it.each([['a publication', write], ['content:push', push]])('refuses %s past it, and writes nothing', async (_, add) => {
+    await write('known')
+    await limit({ textLimitBytes: 2 * weight })
+    await expect(add('known')).resolves.not.toThrow()
+    const served = await stores().content.publishedVersion('known')
+    await expect(add('known')).rejects.toMatchObject({ name: 'SpaceLimitError', kind: 'texts', limit: 2 * weight })
+    await expect(usage()).resolves.toBe(2 * weight)
+    await expect(stores().content.publishedVersion('known')).resolves.toBe(served)
+    await limit({ textLimitBytes: null })
+    await expect(add('known')).resolves.not.toThrow()
+  })
+
+  it.each(ADDITIONS)('refuses %s that adds a deck to a full space', async (_, add) => {
+    await write('known')
+    await limit({ textLimitBytes: weight })
+    await expect(add('new')).rejects.toMatchObject({ kind: 'texts' })
+    await expect(stores().deckMeta.existsIncludingTrashed('new')).resolves.toBe(false)
+  })
+
+  it('is asked for by every insertion of a version or a snapshot', () => {
+    const directory = fileURLToPath(new URL('../../layers/studio/server/db/postgres/', import.meta.url))
+    const inserting = readdirSync(directory).filter(name => name.endsWith('.ts')).map(name => [name, readFileSync(join(directory, name), 'utf8')] as const).filter(([, source]) => /insert\((?:deckVersions|deckDraftSnapshots)\)/.test(source))
+    expect(inserting.map(([name]) => name).sort()).toEqual(['archive.ts', 'content-store.ts', 'snapshot-store.ts'])
+    for (const [name, source] of inserting)
+      expect(source, name).toContain('await limitTexts(tx')
+  })
+
+  it('opens the first draft of a published deck in a full space, and saves it', async () => {
+    await write('known')
+    await limit({ textLimitBytes: 1 })
+    await expect(stores().drafts.create('known', markdownToYDocUpdate(long))).resolves.toBe(true)
+    await stores().drafts.update('known', () => markdownToYDocUpdate(RAW))
+    expect(yDocUpdateToMarkdown((await stores().drafts.load('known'))!)).toBe(RAW)
+  })
+
+  it('takes snapshots up to twice the limit, then the only copy of a text alone', async () => {
+    await write('known')
+    await limit({ textLimitBytes: weight })
+    await keep(long)
+    await expect(keep('one more')).rejects.toMatchObject({ kind: 'texts', limit: weight })
+    await expect(stores().snapshots.list('known')).resolves.toHaveLength(1)
+    await expect(keep('one more', true)).resolves.toEqual(expect.any(Number))
+  })
+
+  it('gives back the room of a permanently deleted deck, and counts one space at a time', async () => {
+    await write('first')
+    await write('second')
+    await limit({ textLimitBytes: 2 * weight })
+    await stores().deckMeta.softDelete('first')
+    await expect(write('second')).rejects.toMatchObject({ kind: 'texts' })
+    await expect(db.inSpace(1).content.writer.save({ slug: 'second', raw: long, actor: 'unknown', accessFromText: true })).resolves.toMatchObject({ key: 'db:second' })
+    await stores().deckMeta.purge('first')
+    await expect(write('second')).resolves.toMatchObject({ key: 'db:second' })
   })
 })
 
@@ -243,6 +312,58 @@ describe('a request past the limits of the space', () => {
     await limit({ deckLimit: 1 })
     await expect(request()).rejects.toMatchObject({ statusCode: 400, statusMessage: expect.stringContaining('its limit of 1 decks, trash included'), data: { reason: 'deck-limit', limit: 1 } })
     await expect(stores().deckMeta.existsIncludingTrashed('new')).resolves.toBe(false)
+  })
+
+  it.each(REQUESTS)('reads the limit of texts after %s (400)', async (_, request) => {
+    await publish('known')
+    await limit({ textLimitBytes: 1 })
+    await expect(request()).rejects.toMatchObject({ statusCode: 400, statusMessage: expect.stringContaining('of text, history and trash included'), data: { reason: 'text-limit', limit: 1 } })
+    await expect(stores().deckMeta.existsIncludingTrashed('new')).resolves.toBe(false)
+  })
+
+  it('saves a draft in a space without room for its snapshot, and refuses there a snapshot asked for and a restore', async () => {
+    await publish('known')
+    await send(saveDraft, { params: { slug: 'known' }, body: { raw: `${RAW}\nTwo` } })
+    const [first] = await stores().snapshots.list('known')
+    await limit({ textLimitBytes: 1 })
+    await expect(send(saveDraft, { params: { slug: 'known' }, body: { raw: `${RAW}\nThree` } })).resolves.toMatchObject({ ok: true })
+    await expect(stores().snapshots.list('known')).resolves.toHaveLength(1)
+    const full = { statusCode: 400, data: { reason: 'text-limit', limit: 1 } }
+    await expect(send(keepSnapshot, { params: { slug: 'known' }, body: { label: 'Kept' } })).rejects.toMatchObject(full)
+    await expect(send(restoreSnapshot, { params: { slug: 'known', id: String(first!.id) } })).rejects.toMatchObject(full)
+    expect(yDocUpdateToMarkdown((await stores().drafts.load('known'))!)).toBe(`${RAW}\nThree`)
+  })
+
+  it('stores the room of a full space without a snapshot, and keeps there the text of a room of another lineage', async () => {
+    const draft = new Y.Doc()
+    draft.getText('codemirror').insert(0, '# Stored')
+    await stores().drafts.create('known', Y.encodeStateAsUpdate(draft))
+    await limit({ textLimitBytes: 1 })
+    const store = (document: Y.Doc) => useCollabServer().configuration.onStoreDocument!({ documentName: roomName(EQUIPE, 'known'), document: Object.assign(document, { getConnections: () => [] }), lastContext: { deck: 'known', space: EQUIPE }, clientsCount: 0, lastTransactionOrigin: null, instance: useCollabServer() } as any)
+
+    draft.getText('codemirror').insert(8, ' twice')
+    await store(draft)
+    await expect(stores().snapshots.latest('known')).resolves.toBeNull()
+    expect(yDocUpdateToMarkdown((await stores().drafts.load('known'))!)).toBe('# Stored twice')
+
+    const foreign = new Y.Doc()
+    foreign.getText('codemirror').insert(0, '# Foreign')
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await store(foreign)
+    vi.restoreAllMocks()
+    await expect(stores().snapshots.latest('known')).resolves.toMatchObject({ raw: '# Foreign' })
+    expect(yDocUpdateToMarkdown((await stores().drafts.load('known'))!)).toBe('# Stored twice')
+  })
+
+  it('names in the next snapshot the authors of the one a full space did not take', async () => {
+    await publish('known')
+    await limit({ textLimitBytes: 1 })
+    const record = (raw: string) => withSpace(EQUIPE, () => recordDraftSnapshot('known', raw, { force: true }))
+    noteContributor(roomName(EQUIPE, 'known'), { id: OWNER, login: 'eve' })
+    await expect(record('One')).resolves.toBeNull()
+    await limit({ textLimitBytes: null })
+    await record('Two')
+    await expect(stores().snapshots.list('known')).resolves.toMatchObject([{ authors: ['eve'] }])
   })
 
   it('reads the limit of folders after a creation (400)', async () => {

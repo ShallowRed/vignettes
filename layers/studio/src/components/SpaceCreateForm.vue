@@ -51,8 +51,8 @@ const kinds = computed(() => SPACE_KINDS.map((value) => {
 }))
 
 const limits = computed(() => {
-  const { deckLimit, mediaLimitBytes } = limitsOf(kind.value)
-  return { decks: deckLimit, images: weightLabel(mediaLimitBytes, locale.value) }
+  const { deckLimit, textLimitBytes, mediaLimitBytes } = limitsOf(kind.value)
+  return { decks: deckLimit, texts: weightLabel(textLimitBytes, locale.value), images: weightLabel(mediaLimitBytes, locale.value) }
 })
 
 /** The names the server refused, with its reason. */

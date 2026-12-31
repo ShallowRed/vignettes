@@ -30,7 +30,7 @@ describe('copy of a SQLite database into PostgreSQL', () => {
     await fromInstance.accounts.remove(202)
     await fromInstance.spaces.rename(1, 'atelier-lilas')
     await fromInstance.spaces.setPublishes(1, false)
-    source.update(sqliteSchema.spaces).set({ deckLimit: 5, mediaLimitBytes: 3 * 1024 ** 3 }).run()
+    source.update(sqliteSchema.spaces).set({ deckLimit: 5, textLimitBytes: 4 * 1024 ** 3, mediaLimitBytes: 3 * 1024 ** 3 }).run()
     await from.mediaIndex.reserve('a.png', 60)
     await from.projects.create({ title: 'Atelier' })
     await from.content.writer.save({ slug: 'deck', raw: '---\ntitle: Deck\nproject: atelier\n---\n\n# One', actor: ALICE, accessFromText: true })

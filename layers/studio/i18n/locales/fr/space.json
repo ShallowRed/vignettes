@@ -27,7 +27,7 @@
         "personal": "Vos présentations seront privées\u00a0: une personne aura besoin d'un partage pour les lire.",
         "team": "Les présentations seront privées\u00a0: une personne extérieure à l'équipe aura besoin d'un partage pour les lire."
       },
-      "limits": "L'espace peut contenir {decks} présentations et {images} d'images.",
+      "limits": "L'espace peut contenir {decks} présentations, {texts} de textes et {images} d'images.",
       "unverified": {
         "title": "Adresse de courriel à vérifier",
         "github": "Vignettes n'a aucune adresse vérifiée pour votre compte GitHub, et il en faut une pour créer un espace. Une fois l'adresse vérifiée dans les réglages de GitHub, reconnectez-vous.",

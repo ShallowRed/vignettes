@@ -42,7 +42,7 @@ export async function renewClosing(tx: PostgresDb, { spaces: ids, account }: { s
     await tx.update(users).set({ closingAt }).where(and(eq(users.id, account), isNotNull(users.closingAt)))
 }
 
-const STORED = { id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, publishes: spaces.publishes, deckLimit: spaces.deckLimit, mediaLimitBytes: spaces.mediaLimitBytes }
+const STORED = { id: spaces.id, slug: spaces.slug, name: spaces.name, kind: spaces.kind, publishes: spaces.publishes, deckLimit: spaces.deckLimit, textLimitBytes: spaces.textLimitBytes, mediaLimitBytes: spaces.mediaLimitBytes }
 const COLUMNS = { ...STORED, suspension: SUSPENSION, closing: CLOSING }
 
 /** Records a name of a space, unless it has it already; throws when another space does. */

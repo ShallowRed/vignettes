@@ -21,7 +21,7 @@ const props = defineProps<{
 
 const open = defineModel<boolean>('open', { required: true })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const toast = useToast()
 const { invalidatePresentations } = useCatalogCache()
 
@@ -89,7 +89,7 @@ const { mutate: runCopy, isLoading: pending } = useMutation({
         showRefusal(t('catalog.form.addressTaken', { slug }), title)
       return
     }
-    showRefusal(creationRefusalMessage(e, t('deck.duplicate.failed'), t), title)
+    showRefusal(creationRefusalMessage(e, t('deck.duplicate.failed'), t, locale.value), title)
   },
 })
 

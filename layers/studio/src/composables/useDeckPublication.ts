@@ -124,7 +124,7 @@ export function useDeckPublication(options: DeckPublicationOptions) {
     toast.add({
       title: e?.statusCode === 409 || e?.data?.data?.conflict || e?.data?.conflict
         ? t('editor.save.conflict')
-        : textRefusalMessage(e, e?.message || t('editor.save.failed'), t, { unsaved: true }),
+        : textRefusalMessage(e, e?.message || t('editor.save.failed'), t, locale.value, { unsaved: true }),
       icon: 'i-lucide-triangle-alert',
       color: 'error',
     })
@@ -188,7 +188,7 @@ export function useDeckPublication(options: DeckPublicationOptions) {
         return
       }
       const answered = refusalData(e)?.reason === TEXT_VOLUME_REFUSAL ? undefined : { 409: 'conflict', 429: 'tooMany', 503: 'busy' }[e?.statusCode as number]
-      toast.add({ title: answered ? t(`editor.publication.${answered}`) : textRefusalMessage(e, e?.message || t('editor.publication.failed'), t), icon: 'i-lucide-triangle-alert', color: 'error' })
+      toast.add({ title: answered ? t(`editor.publication.${answered}`) : textRefusalMessage(e, e?.message || t('editor.publication.failed'), t, locale.value), icon: 'i-lucide-triangle-alert', color: 'error' })
     }
   }
 

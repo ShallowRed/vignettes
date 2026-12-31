@@ -27,7 +27,7 @@
         "personal": "Your presentations will be private: a person will need a share to read them.",
         "team": "The presentations will be private: a person outside the team will need a share to read them."
       },
-      "limits": "The space can hold {decks} presentations and {images} of images.",
+      "limits": "The space can hold {decks} presentations, {texts} of text and {images} of images.",
       "unverified": {
         "title": "Email address to verify",
         "github": "Vignettes has no verified address for your GitHub account, and creating a space requires one. Once the address is verified in the GitHub settings, sign in again.",

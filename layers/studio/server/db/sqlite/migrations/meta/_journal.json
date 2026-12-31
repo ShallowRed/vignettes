@@ -253,6 +253,13 @@
       "when": 1798584954174,
       "tag": "0035_media_release",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1798716915128,
+      "tag": "0036_space_text_limit",
+      "breakpoints": true
     }
   ]
 }
