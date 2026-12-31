@@ -427,7 +427,7 @@ async function render(code: string, id: string, ground: 'slide' | 'surface'): Pr
           primaryTextColor: token('--text-title', '#111111'),
           secondaryColor: token('--surface', '#ffffff'),
           tertiaryColor: token('--surface', '#ffffff'),
-          lineColor: slideToken('--text-mention', '#6b6b6b'),
+          lineColor: slideToken('--accent', '#1c4fd8'),
           textColor: slideToken('--text-default', '#1a1a1a'),
           edgeLabelBackground: token('--surface', '#ffffff'),
         },
@@ -437,9 +437,13 @@ async function render(code: string, id: string, ground: 'slide' | 'surface'): Pr
     themeCSS: `
       text.actor-man > tspan, [data-type="database"] text > tspan { fill: ${slideToken('--text-title', '#111111')}; }
       defs ~ text:not([class]), rect.rect[fill="transparent"] ~ text.text { fill: ${slideToken('--text-default', '#1a1a1a')}; }
+      .edge-thickness-normal { stroke-width: 2px; }
+      .edgeLabel p { padding: 0 6px; }
       ${hasOwnTextColor ? `g rect.rect { stroke: ${slideToken('--text-mention', '#6b6b6b')}; }` : ''}
     `,
     fontFamily: style.fontFamily,
+    // The first box of a flowchart stands on the left edge of its column.
+    flowchart: { diagramPadding: 1 },
     sequence: SLIDE_SEQUENCE,
     // Deck source is author-editable and rendered for every viewer, so keep
     // Mermaid's DOMPurify pass on: strict encodes HTML in labels and disables
@@ -705,10 +709,17 @@ function inTurn<T>(task: () => Promise<T>): Promise<T> {
   --text-mention: var(--on-surface-mention);
 
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
   width: 100%;
   overflow: auto;
+  font-size: var(--text-small);
+  text-shadow: none;
+}
+
+/* The theme aligns every paragraph of a slide to the left; Mermaid centers a label in its shape. */
+.mermaid-container :deep(foreignObject p) {
+  text-align: center;
 }
 
 .mermaid-container :deep(svg) {

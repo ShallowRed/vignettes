@@ -40,7 +40,7 @@ const gridStyle = computed(() => ({
   gridTemplateColumns: columns.value
     ? `repeat(${columns.value}, minmax(0, 1fr))`
     : 'repeat(auto-fit, minmax(0, 1fr))',
-  gap: props.gap || '1.5rem',
+  gap: props.gap || 'var(--gutter)',
   alignItems: props.align,
 }))
 </script>

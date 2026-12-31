@@ -146,7 +146,7 @@ const frameStandIn = inject(FRAME_STAND_IN, undefined)
   color: white;
   padding: 1rem;
   text-align: center;
-  font-size: 0.9em;
+  font-size: var(--text-small);
   opacity: 0;
   transition: opacity 0.2s;
   pointer-events: none;

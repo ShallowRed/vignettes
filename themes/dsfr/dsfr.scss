@@ -4,7 +4,7 @@
 @use 'pkg:@vignettes/theme-dsfr';
 
 :root {
-  --code-min-size: 15px;
+  --code-min-size: 16px;
 }
 
 // Reveal draws each slide's surface on a background layer that fills the screen
@@ -39,12 +39,6 @@
   a:hover,
   :is(h2, h3) em {
     color: var(--dsfr-blue-france-850);
-  }
-
-  // The striped and hovered rows of a table keep the surface of the divider,
-  // which their light text needs.
-  tbody tr:is(:nth-child(even), :hover) {
-    background: none;
   }
 }
 

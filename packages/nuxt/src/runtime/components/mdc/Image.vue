@@ -105,17 +105,16 @@ const previewSrc = computed(() => {
 .image-figure {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   min-height: 0;
   margin: 1.5rem 0;
-  text-align: center;
 }
 
 .image-figure img {
   display: block;
   min-height: 0;
   max-width: 100%;
-  margin: 0 auto;
+  margin: 0;
 }
 
 .image-figure img.rounded {
@@ -126,17 +125,15 @@ const previewSrc = computed(() => {
   box-shadow: var(--shadow, 0 2px 8px rgba(0, 0, 0, 0.12));
 }
 
-/* The theme aligns every paragraph of a slide to the left. */
-.image-figure figcaption :deep(p) {
-  margin: 0;
-  text-align: inherit;
-}
-
 .image-figure figcaption {
   flex: none;
   margin-top: 0.75rem;
-  font-size: 0.9em;
-  color: #666;
-  font-style: italic;
+  font-size: var(--text-small);
+  color: var(--text-mention);
+}
+
+.image-figure figcaption :deep(p) {
+  margin: 0;
+  line-height: var(--leading-small);
 }
 </style>

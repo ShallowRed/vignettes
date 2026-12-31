@@ -29,7 +29,7 @@ This package is not on npm. You use it from inside a Vignettes application, whic
 
 - The first line brings variables and the structure of slides. It is always needed.
 - `base` applies colors to the background, titles, text and links. Without it, setting `--surface` or `--text-title` changes nothing on plain text. Leave it out only if you style these elements yourself.
-- `presets/layout` sets text sizes and margins.
+- `presets/layout` sets text sizes and margins, and draws lists, tables and quotes. A rule your theme writes for them after it wins.
 
 ## Variables
 
@@ -43,11 +43,15 @@ Most default values are in [`_semantic-tokens.scss`](https://github.com/ShallowR
 - `--border`, `--radius`, `--shadow`: boxes
 - `--code-min-size`: smallest size of code
 - `--code-surface`, `--code-surface-dark`: backgrounds of code
+- `--text-small`: size of captions, tables, and texts of charts and diagrams
 - `--text-step-1` to `--text-step-4`: text sizes above body text
+- `--cover-size`, `--title-size`: sizes of the title of a cover or a section, and of a content slide, read by `presets/layout`
+- `--leading`, `--leading-small`: line heights of body text and of small text
 - `--text-size-ratio`, `--text-min-size`: used when an author asks for larger or smaller text on a slide
 - `--measure`: longest line of text
 - `--flow-space`, `--heading-space-before`: space between paragraphs, and before headings
 - `--block-space`: space around images, columns and other blocks
+- `--gutter`: space between two columns, and between text and its image
 - `--slide-padding-x`, `--slide-padding-y`: margins of a slide
 - `--slide-heading-min-height`, `--slide-body-padding-y`: height kept for a title, and space around the text below it
 
@@ -59,4 +63,5 @@ Diagrams and charts use named colors: `blue`, `green`, `yellow`, `orange`, `brow
 - Variables that start with `--slide-` are read on `.reveal`. Set them there: on `:root`, they do nothing.
 - Margins of blocks come from `--flow-space`, `--block-space` and `--heading-space-before`, which usually win over margins your theme writes. Set these variables instead.
 - An author asks for larger text on a slide with `:layout{text="lg"}`. This stops working if your theme sets a font size on `.slide-content-pane > article`.
+- `--cover-size` and `--title-size` are read on `.reveal`, as the variables that start with `--slide-`.
 - Text is aligned left, unlike in reveal.js.

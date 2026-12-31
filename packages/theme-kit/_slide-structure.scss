@@ -73,8 +73,7 @@
     min-height: var(--slide-heading-min-height, 0);
   }
 
-  header h3,
-  hgroup h3 {
+  :is(header, hgroup) :is(h2, h3) {
     margin: 0;
   }
 
@@ -157,7 +156,7 @@
  *
  * For comparison slides whose body is a tall gallery (e.g. a 2×2 `Screens` grid
  * of full-height page screenshots): the default slide title eats ~⅓ of the
- * height. Here we shrink the heading row to a single compact line and hand the
+ * height. Here we set the title in the size of a lead text and hand the
  * remaining vertical space to the article, so each screenshot can show its whole
  * hero without being clipped.
  */
@@ -170,20 +169,20 @@
   header,
   hgroup {
     flex: 0 0 auto;
-    margin-bottom: 0.9em; // light breathing room under the compact title
-  }
-
-  header h3,
-  hgroup h3 {
-    font-size: 1.4em; // ~half the default section-title scale
-    line-height: 1.1;
-    margin: 0;
+    margin-bottom: 1em; // light breathing room under the compact title
   }
 
   article {
     flex: 1 1 auto;
     min-height: 0;
   }
+}
+
+// Whatever size a theme sets for the title of a content slide.
+.reveal .slides section.heading-compact :is(header, hgroup) :is(h2, h3) {
+  margin: 0;
+  font-size: var(--text-step-1);
+  line-height: 1.125;
 }
 
 // `:layout{screen}`: the body hands the height the heading leaves to its

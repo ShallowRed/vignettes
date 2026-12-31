@@ -1,0 +1,111 @@
+/**
+ * Layout preset: lists, tables, quotes and markdown images.
+ *
+ * Their marks and their cells stand on the left edge of the column, as the
+ * title does, and their heights are multiples of a third of the body line. The
+ * colors come from the semantic tokens.
+ */
+
+.reveal {
+  ul,
+  ol {
+    display: flex;
+    flex-direction: column;
+    gap: var(--flow-space);
+    margin: 0 0 var(--flow-space);
+    padding: 0;
+    list-style: none;
+    text-align: left;
+  }
+
+  li {
+    position: relative;
+    padding-left: 1em;
+  }
+
+  // The dot is centered on the lowercase letters of the first line.
+  ul > li::before {
+    content: '';
+    position: absolute;
+    top: calc(0.5lh - 0.125em);
+    left: 0;
+    width: 0.333em;
+    height: 0.333em;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  :where(ol) > li {
+    padding-left: 1.5em;
+  }
+
+  // The number hangs from the text, wherever a theme starts it.
+  ol > li::before {
+    content: counter(list-item) '.';
+    position: absolute;
+    margin-left: -1.5em;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Rules between the rows, one stronger rule under the headings, and no fill:
+  // the first column stands on the left edge, and a row takes four thirds of a
+  // body line.
+  table {
+    width: 100%;
+    margin: 0;
+    border-collapse: collapse;
+    font-size: var(--text-small);
+    line-height: var(--leading-small);
+    font-variant-numeric: tabular-nums;
+  }
+
+  table :is(th, td) {
+    padding: 0.6667em 2em calc(0.6667em - 1px) 0;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+
+    &:last-child {
+      padding-right: 0;
+    }
+
+    &[align='right'] {
+      text-align: right;
+    }
+
+    &[align='center'] {
+      text-align: center;
+    }
+
+    // Two columns whose texts face each other need more room between them.
+    &[align='right'] + :not([align='right']) {
+      padding-left: 1.3333em;
+    }
+  }
+
+  table th {
+    border-bottom: 2px solid var(--text-title);
+    color: var(--text-title);
+    font-weight: 700;
+  }
+
+  blockquote {
+    width: auto;
+    margin: 0 0 var(--flow-space);
+    padding: 0 0 0 1em;
+    border-left: 3px solid var(--accent);
+    background: none;
+    box-shadow: none;
+    font-style: normal;
+  }
+
+  // Markdown images, which sit in a paragraph; the images of components keep
+  // their own frame.
+  section p > img:not(.has-lightbox img) {
+    max-width: 100%;
+    max-height: 500px;
+    margin: 0;
+    object-fit: contain;
+  }
+}

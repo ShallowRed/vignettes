@@ -243,12 +243,8 @@ const scaledFrameStyle = computed(() =>
 
 <style scoped>
 .story-frame {
-  --frame-gap: 0.5rem;
-  --caption-size: 0.6em;
-  --caption-leading: 1.3;
-  --hint-offset: 0.3rem;
-  --hint-size: 0.55em;
-  --hint-leading: 1.35;
+  --frame-gap: 0.75rem;
+  --caption-line: calc(var(--text-small) * var(--leading-small));
   display: flex;
   flex-direction: column;
   gap: var(--frame-gap);
@@ -293,15 +289,15 @@ const scaledFrameStyle = computed(() =>
 
 .reveal section.layout-screen .story-frame.has-ratio {
   container-type: size;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .reveal section.layout-screen .story-frame.has-caption {
-  --caption-space: calc(var(--frame-gap) + var(--caption-size) * var(--caption-leading));
+  --caption-space: calc(var(--frame-gap) + var(--caption-line));
 }
 
 .reveal section.layout-screen .story-frame.has-hint {
-  --hint-space: calc(var(--frame-gap) + var(--hint-offset) + var(--hint-size) * var(--hint-leading));
+  --hint-space: calc(var(--frame-gap) + var(--caption-line));
 }
 
 .reveal section.layout-screen .story-frame.has-ratio .story-frame__media {
@@ -372,7 +368,7 @@ const scaledFrameStyle = computed(() =>
   right: 0;
   padding: 0.6rem;
   text-align: center;
-  font-size: 0.6em;
+  font-size: var(--text-small);
   color: #fff;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.65));
   opacity: 0;
@@ -388,17 +384,15 @@ const scaledFrameStyle = computed(() =>
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: center;
-  gap: 0.45em;
-  font-size: var(--caption-size);
-  line-height: var(--caption-leading);
+  gap: 0.5em;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
   color: var(--text-mention);
-  text-align: center;
 }
 
 .story-frame__caption :deep(p) {
   margin: 0;
-  text-align: inherit;
+  line-height: inherit;
 }
 
 .story-frame__link {
@@ -408,11 +402,10 @@ const scaledFrameStyle = computed(() =>
 }
 
 .story-frame__hint-beside {
-  margin: var(--hint-offset) 0 0;
-  font-size: var(--hint-size);
-  line-height: var(--hint-leading);
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
   color: var(--text-mention);
-  text-align: center;
   pointer-events: none;
 }
 
@@ -429,7 +422,7 @@ const scaledFrameStyle = computed(() =>
   justify-content: center;
   text-align: center;
   padding: 1rem;
-  font-size: 0.55em;
+  font-size: var(--text-small);
   color: var(--text-mention);
 }
 </style>

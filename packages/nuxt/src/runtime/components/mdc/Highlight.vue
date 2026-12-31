@@ -32,11 +32,11 @@ defineSlots<{
 .highlight {
   display: flex;
   flex-direction: column;
-  gap: 0.4em;
+  gap: var(--flow-space);
   max-width: var(--measure);
-  padding-left: 0.8em;
+  padding-left: 1em;
   border-left: 3px solid var(--accent);
-  line-height: 1.4;
+  line-height: var(--leading);
   font-weight: 700;
   color: var(--accent);
 }
@@ -57,7 +57,7 @@ defineSlots<{
 }
 
 .highlight--md {
-  line-height: 1.35;
+  line-height: 1.2;
 
   > :deep(*) {
     font-size: var(--text-step-2);
@@ -73,7 +73,7 @@ defineSlots<{
 }
 
 .highlight--xl {
-  line-height: 1.2;
+  line-height: 1.125;
 
   > :deep(*) {
     font-size: var(--text-step-4);

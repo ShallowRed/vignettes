@@ -37,3 +37,16 @@
 .reveal .slides section > .slide-content-pane > article {
   font-size: max(var(--text-min-size), calc(var(--text-size-factor) * 1em));
 }
+
+// A text set small, by its step, by its columns or beside a wide media, takes
+// the line and the spaces of the small text, which count in thirds of the body
+// line too.
+.reveal .slides :is(
+  section.text-size-xs > .slide-content-pane > article,
+  section.layout-media:is(.media-size-2-3, .media-size-3-4):is(.layout-media-right, .layout-media-left) > .slide-content-pane,
+  .columns.size-xs
+) {
+  --leading: var(--leading-small);
+  --flow-space: 0.6667em;
+  --heading-space-before: 1.3333em;
+}
