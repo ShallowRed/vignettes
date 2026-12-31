@@ -9,6 +9,7 @@ import { announcePublication, currentDraftText } from '../../../utils/collab'
 import { assertPublishable } from '../../../utils/publication'
 import { useDbContent } from '../../../utils/sources'
 import { spacePublishes } from '../../../utils/space'
+import { countText } from '../../../utils/text-volume'
 
 function publishedConflict() {
   return createError({
@@ -27,6 +28,7 @@ function publishedConflict() {
  *
  * @throws {400} `data.problems`: the draft holds an error of `checkDeck`, or is too heavy to read
  * @throws {409} `data.conflict`: the draft or the published version is another one than the client read
+ * @throws {429} `text-volume`: the account wrote too much text in a few minutes
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
@@ -72,6 +74,8 @@ export default defineEventHandler(async (event) => {
       throw publishedConflict()
     }
   }
+
+  countText(asker, draft)
 
   // A text that holds an error stays a draft (docs/decisions/0020).
   const published = await assertPublishable(event, draft, asker)

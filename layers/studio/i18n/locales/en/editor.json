@@ -49,6 +49,8 @@
     "save": {
       "saved": "Draft saved",
       "conflict": "Someone saved this draft in the meantime: copy your changes, then reload the page.",
+      "tooMuchText": "You have saved a lot of text in a short time. Try again in ten minutes.",
+      "tooMuchTextUnsaved": "You have saved a lot of text in a short time: keep this page open and try again in ten minutes.",
       "failed": "Saving failed"
     },
     "publication": {

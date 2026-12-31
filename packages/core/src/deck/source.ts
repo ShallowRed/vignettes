@@ -122,6 +122,12 @@ export const MAX_JSON_BODY_BYTES = 2 * 1024 * 1024
 /** The `data.reason` of the 400 that refuses to add a deck to a space at its limit; `data.limit` gives the number of decks. */
 export const DECK_LIMIT_REFUSAL = 'deck-limit'
 
+/** The `data.reason` of the 400 that refuses to add a folder to a space at its limit; `data.limit` gives the number of folders. */
+export const FOLDER_LIMIT_REFUSAL = 'folder-limit'
+
+/** The `data.reason` of the 429 that refuses a text to an account that wrote too much of it in a few minutes. */
+export const TEXT_VOLUME_REFUSAL = 'text-volume'
+
 /** Why `prepareDeckWrite` refuses a write: a slug outside `isDeckSlug`, an empty text, a text longer than `MAX_DECK_LENGTH`, or one with a null character, which PostgreSQL does not store. */
 export type DeckWriteRefusal = 'slug' | 'empty' | 'too-long' | 'null-character'
 

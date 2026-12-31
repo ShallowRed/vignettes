@@ -1,8 +1,8 @@
 /**
- * Set what a space holds at most: its decks, trash included, and the weight of
- * its images in megabytes; `none` lifts a limit. A limit left out stays as it
- * is. A space past a lower limit keeps what it holds, and takes no new deck or
- * image. The first space has no limit.
+ * Set what a space holds at most: its decks and as many folders, trash
+ * included, and the weight of its images in megabytes; `none` lifts a limit. A
+ * limit left out stays as it is. A space past a lower limit keeps what it
+ * holds, and takes no new deck, folder or image. The first space has no limit.
  *
  *   node scripts/space-limits.ts <current or earlier name> [--decks=<number|none>] [--images=<megabytes|none>]
  */
@@ -29,7 +29,7 @@ await withDatabase(async (database, place) => {
     ...(values.images !== undefined && { mediaLimitBytes: limit(values.images, 1024 ** 2) }),
   })
   const { deckLimit, mediaLimitBytes } = (await spaces.bySlug(name))!
-  const decks = deckLimit === null ? 'présentations sans limite' : `${deckLimit} présentations au plus, corbeille comprise`
+  const decks = deckLimit === null ? 'présentations et dossiers sans limite' : `${deckLimit} présentations et autant de dossiers au plus, corbeille comprise`
   const images = mediaLimitBytes === null ? 'images sans limite' : `${weightLabel(mediaLimitBytes, 'fr')} d'images au plus`
   console.log(`espace ${space.id} « ${space.name} » : ${decks}, ${images}, dans ${place}`)
 })

@@ -32,6 +32,8 @@ export const MAX_DRAFT_BYTES = 2 * MAX_MESSAGE_BYTES
 export const PEER_WINDOW_MS = 10_000
 export const MAX_PEER_MESSAGES = 2000
 export const MAX_PEER_BYTES = 2 * MAX_MESSAGE_BYTES
+/** The sockets an account keeps open at once, one for each tab of an editor. */
+export const MAX_ACCOUNT_PEERS = 50
 
 /**
  * The socket is authorized for ONE deck at upgrade time (`/collab?deck=<slug>`);

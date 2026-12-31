@@ -6,7 +6,7 @@ import { and, eq, gt, isNull, or } from 'drizzle-orm'
 import { readAuthor, storedAuthor } from '../../../shared/presentations/authors.ts'
 import { shownMember } from '../identities.ts'
 import { readGrant } from '../stored-values.ts'
-import { lockSpace } from './quota.ts'
+import { reserveFolders } from './quota.ts'
 import { projectPermissions, projects, spaceMembers, users } from './schema.ts'
 import { shownLogin } from './shown-login.ts'
 
@@ -52,7 +52,7 @@ export function createProjectPermissionStore(db: PostgresDb): ProjectGrantStore 
       const { login, id } = storedAuthor(grantedBy)
       const granted = { grantedBy: login, grantedById: id }
       await db.transaction(async (tx) => {
-        await lockSpace(tx)
+        await reserveFolders(tx, [slug])
         // FK anchor: a grant may name a project row that only existed in the registry.
         await tx.insert(projects)
           .values({ slug, title: slug, createdAt: now, updatedAt: now })

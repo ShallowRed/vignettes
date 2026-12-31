@@ -2,6 +2,7 @@ import type { H3Event } from 'h3'
 import { authorOf } from '#shared/presentations'
 import { assertCanEditDeck } from './access'
 import { replaceDraft, useDraftStore } from './collab'
+import { countText } from './text-volume'
 import { readVersionId } from './version-id'
 
 /**
@@ -23,6 +24,7 @@ export async function restoreIntoDraft(event: H3Event, entries: { name: string, 
   if (!entry) {
     throw createError({ statusCode: 404, statusMessage: `${entries.name} not found` })
   }
+  countText(editor, entry.raw)
   await replaceDraft(slug, entry.raw, authorOf(editor))
   return { ok: true, stamp: await useDraftStore().stamp(slug) }
 }

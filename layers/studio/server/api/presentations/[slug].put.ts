@@ -4,6 +4,7 @@ import { isDigest, textDigest } from '@vignettes/core/digest'
 import { assertCanEditDeck, assertDeckExists } from '../../utils/access'
 import { currentDraftText, hasRoom, recordDraftSnapshot, useDraftStore, writeDraftText } from '../../utils/collab'
 import { useDbContent } from '../../utils/sources'
+import { countText } from '../../utils/text-volume'
 
 /**
  * PUT /api/presentations/:slug, body `{ raw, stamp?, publishedVersion?,
@@ -16,6 +17,7 @@ import { useDbContent } from '../../utils/sources'
  * the save overwrites the draft.
  *
  * @throws {409} `data.conflict`: the draft is another one than the save loaded
+ * @throws {429} `text-volume`: the account wrote too much text in a few minutes
  */
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
@@ -75,6 +77,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     const prepared = prepareDeckWrite({ slug, raw })
+    countText(editor, prepared.raw)
     await writeDraftText(prepared.slug, prepared.raw, authorOf(editor))
     // An explicit save is a moment worth keeping.
     await recordDraftSnapshot(prepared.slug, prepared.raw, { by: authorOf(editor), force: true })

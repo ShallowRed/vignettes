@@ -6,7 +6,7 @@ import { folderFromRow, isInSubtree, renamedSubfolderPath } from '../../../share
 import { ParentFolderNotLiveError } from '../ports.ts'
 import { freeProjectSlug } from '../slugs.ts'
 import { purgeDeckRows } from './deck-meta.ts'
-import { lockSpace } from './quota.ts'
+import { lockSpace, reserveFolders } from './quota.ts'
 import { decks, projectPermissions, projects } from './schema.ts'
 
 type ProjectRow = typeof projects.$inferSelect
@@ -55,6 +55,7 @@ export function createProjectStore(db: PostgresDb): ProjectStore {
         // Every row counts, trashed ones included: the path is the primary key.
         const segment = wanted ?? freeProjectSlug(title, parent, new Set((await tx.select({ slug: projects.slug }).from(projects)).map(r => r.slug)))
         const slug = joinFolderPath(parent, segment)
+        await reserveFolders(tx, [slug])
         const [max] = await tx.select({ m: sql<number>`coalesce(max(${projects.order}), -1)` }).from(projects)
         const [inserted] = await tx.insert(projects)
           .values({ slug, title: title.trim(), order: Number(max?.m ?? -1) + 1, color: color ?? null, icon: icon ?? null, createdAt: now, updatedAt: now })

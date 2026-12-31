@@ -768,19 +768,19 @@ export class NullCharacterError extends Error {
 
 /** What a space holds at most; null where it has no limit. */
 export interface SpaceLimits {
-  /** Its decks, trash included. */
+  /** Its decks, and as many folders, trash included. */
   deckLimit: number | null
   /** The weight of its images. */
   mediaLimitBytes: number | null
 }
 
-/** An addition would take the decks, the images, or the images with the released ones (`stored-media`) of the space past their limit, a number of decks or of bytes. */
+/** An addition would take the decks, the folders, the images, or the images with the released ones (`stored-media`) of the space past their limit, a number of rows or of bytes. */
 export class SpaceLimitError extends Error {
-  readonly kind: 'decks' | 'media' | 'stored-media'
+  readonly kind: 'decks' | 'folders' | 'media' | 'stored-media'
   readonly limit: number
 
   constructor(kind: SpaceLimitError['kind'], limit: number) {
-    super(`The space reaches its limit of ${kind === 'decks' ? `${limit} decks` : `${limit} bytes of images`}`)
+    super(`The space reaches its limit of ${kind === 'decks' || kind === 'folders' ? `${limit} ${kind}` : `${limit} bytes of images`}`)
     this.name = 'SpaceLimitError'
     this.kind = kind
     this.limit = limit

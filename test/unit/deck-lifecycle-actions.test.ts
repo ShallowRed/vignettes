@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { creationRefusalMessage, lifecycleActions, lifecycleRefusalMessage, settingsRefusalMessage } from '../../layers/studio/src/utils/deck-lifecycle-actions'
+import { creationRefusalMessage, lifecycleActions, lifecycleRefusalMessage, settingsRefusalMessage, textRefusalMessage } from '../../layers/studio/src/utils/deck-lifecycle-actions'
 
 describe('lifecycleActions', () => {
   it('offers the freeze and the archiving of a live deck that has an alias', () => {
@@ -56,9 +56,19 @@ describe('settingsRefusalMessage', () => {
 })
 
 describe('creationRefusalMessage', () => {
-  it('gives the limit of the space, or the message of the server', () => {
+  it('gives the limit of decks or of folders of the space, or the message of the server', () => {
     const refused = (data?: unknown) => creationRefusalMessage({ data: { statusMessage: 'Refused', data } }, 'Creation failed', (key, named) => `sentence of ${key} ${JSON.stringify(named ?? {})}`)
     expect(refused({ reason: 'deck-limit', limit: 100 })).toBe('sentence of catalog.form.deckLimit {"limit":100}')
+    expect(refused({ reason: 'folder-limit', limit: 100 })).toBe('sentence of catalog.form.folderLimit {"limit":100}')
+    expect(refused()).toBe('Refused')
+  })
+})
+
+describe('textRefusalMessage', () => {
+  it('tells an account that wrote too much text to wait, or gives the message of the server', () => {
+    const refused = (data?: unknown, unsaved?: boolean) => textRefusalMessage({ data: { statusMessage: 'Refused', data } }, 'Save failed', key => `sentence of ${key}`, { unsaved })
+    expect(refused({ reason: 'text-volume' })).toBe('sentence of editor.save.tooMuchText')
+    expect(refused({ reason: 'text-volume' }, true)).toBe('sentence of editor.save.tooMuchTextUnsaved')
     expect(refused()).toBe('Refused')
   })
 })
