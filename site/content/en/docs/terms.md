@@ -1,6 +1,6 @@
 ---
 title: Terms of use
-description: In force on 15 January 2027.
+description: In force on 1 January 2027.
 navigation: false
 ---
 

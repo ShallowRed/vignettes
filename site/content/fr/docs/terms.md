@@ -1,6 +1,6 @@
 ---
 title: Conditions d'utilisation
-description: En vigueur au 15 janvier 2027.
+description: En vigueur au 1er janvier 2027.
 navigation: false
 ---
 
