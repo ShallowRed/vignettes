@@ -117,6 +117,14 @@
       "stepBack": "Reculer d'un pas",
       "stepForward": "Avancer d'un pas",
       "slideOf": "Diapositive {slide} sur {slides}"
+    },
+    "terms": "Conditions d'utilisation",
+    "legal": "Mentions légales",
+    "report": {
+      "write": "Écrire un signalement",
+      "deck": "Présentation\u00a0:",
+      "subject": "Signalement d'une présentation",
+      "body": "Adresse de la présentation\u00a0: {deck}\n\nCe qui est illicite, et pourquoi\u00a0:\n\n\nMon nom\u00a0:\nMon adresse de courriel\u00a0:\n\nJe pense de bonne foi que ces informations sont exactes et complètes.\n"
     }
   }
 }

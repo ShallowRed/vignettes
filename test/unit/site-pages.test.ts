@@ -20,6 +20,13 @@ describe('the pages of the documentation site', () => {
       expect(all.filter(file => !existsSync(join(CONTENT, code, file))), code).toEqual([])
   })
 
+  it.each(['terms', 'legal-notice', 'report'])('give %s the same sections in each language', (name) => {
+    const [first, ...others] = locales.map(({ code }) => readFileSync(join(CONTENT, code, `docs/${name}.md`), 'utf8').match(/^(?:#+|-|::\S*)(?=\s|$)/gm))
+    expect(first!.length).toBeGreaterThan(1)
+    for (const other of others)
+      expect(other).toEqual(first)
+  })
+
   it('redirect each earlier French address to a French page', () => {
     // `site-routes.test.ts` reads the short address of the sandbox, which is no page of the documentation.
     for (const [from, to] of Object.entries(redirects).filter(([from]) => from !== '/bac-a-sable')) {
