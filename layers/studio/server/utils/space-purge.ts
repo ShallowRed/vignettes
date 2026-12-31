@@ -40,9 +40,7 @@ export async function purgeSpaces(): Promise<void> {
       }
       catch (error) {
         failures++
-        // The error of a query prints its parameters, which can hold the login of the person: its cause gives the message of PostgreSQL alone.
-        const { cause } = error as { cause?: unknown }
-        console.error(`[purge] ${what} ${id} stays:`, cause ? String(cause) : error)
+        console.error(`[purge] ${what} ${id} stays:`, error)
       }
     }
   }

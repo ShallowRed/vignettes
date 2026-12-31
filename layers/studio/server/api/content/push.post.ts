@@ -1,11 +1,12 @@
 import { DeckSlugSchema } from '#shared/presentations'
 import { DECK_LIMIT_REFUSAL } from '@vignettes/core/deck'
 import { z } from 'zod'
-import { PublishedVersionChangedError } from '../../db/ports'
+import { AliasTakenError, PublishedVersionChangedError } from '../../db/ports'
 import { assertContentScript } from '../../utils/access'
 import { actorLabel } from '../../utils/actor'
 import { announcePublication, followPublication } from '../../utils/collab'
 import { pushStubs } from '../../utils/content-push'
+import { lifecycleConflict } from '../../utils/deck-lifecycle'
 import { checkForPublication } from '../../utils/deck-reading'
 import { PublicationRefusedError } from '../../utils/publication'
 import { READING_LIMITS } from '../../utils/reading-queue'
@@ -81,6 +82,9 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, statusMessage: error.message, data: { problems: error.problems } })
     if (error instanceof PublishedVersionChangedError)
       throw createError({ statusCode: 409, statusMessage: `${error.message}: push again`, data: { conflict: true } })
+    // Another deck may take the alias after the checks of `pushStubs`.
+    if (error instanceof AliasTakenError)
+      throw lifecycleConflict('name-taken')
     const { statusCode } = error as { statusCode?: number }
     if (statusCode === 503)
       throw createError({ statusCode, statusMessage: stubs.length > 1 ? 'The server did not read every deck in time: send them in several pushes' : 'The server has other decks to read first: push again in a moment' })

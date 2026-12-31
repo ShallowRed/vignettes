@@ -6,6 +6,7 @@ import type { LegacyMention } from './legacy-forms.ts'
 import type { AttributeMention, ComponentAttributeIssue, ComponentMention, MalformedAttributes } from './mentions.ts'
 import type { OpenBlock } from './scan.ts'
 import type { DeckFileIssue } from './schema.ts'
+import type { DeckWriteRefusal } from './source.ts'
 import { MAX_MEDIA_BYTES } from '../media.ts'
 import { iconCollection, themeIconName } from '../theme/icons.ts'
 import { deckThemeName, isKnownTheme } from '../theme/tokens.ts'
@@ -82,13 +83,14 @@ export type DeckProblem
     | (ImagePath & { check: 'image-unplaced', severity: DeckProblemSeverity })
     | (Place & { check: 'deck-empty', severity: DeckProblemSeverity })
     | (Place & { check: 'deck-too-long', severity: DeckProblemSeverity })
+    | (Place & { check: 'deck-null-character', severity: DeckProblemSeverity })
     | (CheckFinding & { check: 'extension', severity: DeckProblemSeverity })
 
 /**
  * The checks of `checkDeckFiles` and `checkDeckWrite`, on the files of a deck
  * and on the text the command line sends to an instance; the editor finds none.
  */
-export const DECK_FILE_CHECKS = ['image-missing', 'image-outside-deck', 'image-unreadable', 'image-type', 'image-too-large', 'image-source-other', 'image-unread', 'image-not-replaced', 'image-unplaced', 'deck-empty', 'deck-too-long'] as const satisfies readonly DeckProblem['check'][]
+export const DECK_FILE_CHECKS = ['image-missing', 'image-outside-deck', 'image-unreadable', 'image-type', 'image-too-large', 'image-source-other', 'image-unread', 'image-not-replaced', 'image-unplaced', 'deck-empty', 'deck-too-long', 'deck-null-character'] as const satisfies readonly DeckProblem['check'][]
 
 const LAYOUT_SEVERITIES: Record<LayoutMention['kind'], DeckProblemSeverity> = {
   'unknown-attribute': 'warning',
@@ -151,6 +153,7 @@ export const PROBLEM_CODES: Record<Exclude<DeckProblem['check'], 'layout' | 'ext
   'image-unplaced': 'image-unplaced',
   'deck-empty': 'deck-empty',
   'deck-too-long': 'deck-too-long',
+  'deck-null-character': 'deck-null-character',
 }
 
 export function problemCode(problem: DeckProblem): string {
@@ -357,6 +360,18 @@ export function checkDeckFiles(raw: string, facts: ReadonlyMap<string, LocalImag
   return problems.sort(byPlace)
 }
 
+/** The check that reports each refusal of `prepareDeckWrite` about a text. */
+const WRITE_REFUSAL_CHECKS = {
+  'empty': 'deck-empty',
+  'too-long': 'deck-too-long',
+  'null-character': 'deck-null-character',
+} as const satisfies Record<Exclude<DeckWriteRefusal, 'slug'>, DeckProblem['check']>
+
+function firstNullCharacter(text: string): Place {
+  const before = text.slice(0, text.indexOf('\0')).split('\n')
+  return { line: before.length, column: before.at(-1)!.length, length: 1 }
+}
+
 /**
  * The problems of the text the command line sends to an instance: the
  * relative paths of images it keeps, outside those `image-unread` reports on
@@ -378,10 +393,8 @@ export function checkDeckWrite(sent: string, { slug, left = [] }: { slug: string
   catch (error) {
     if (!(error instanceof DeckWriteError))
       throw error
-    if (error.reason === 'empty')
-      problems.push({ ...firstLine, check: 'deck-empty', severity: 'error' })
-    if (error.reason === 'too-long')
-      problems.push({ ...firstLine, check: 'deck-too-long', severity: 'error' })
+    if (error.reason !== 'slug')
+      problems.push({ ...(error.reason === 'null-character' ? firstNullCharacter(sent) : firstLine), check: WRITE_REFUSAL_CHECKS[error.reason], severity: 'error' })
   }
   return problems.sort(byPlace)
 }

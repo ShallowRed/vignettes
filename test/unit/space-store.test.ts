@@ -202,11 +202,11 @@ describe.each(ADAPTERS)('the spaces of an account ($name)', (adapter) => {
 })
 
 describe('the name of a space', () => {
-  it.each(['a', '7', 'lucaspoulain', 'studio-lilas', 'a'.repeat(63)])('is a DNS label: %s', (name) => {
+  it.each(['a', '7', 'lucaspoulain', 'studio-lilas', 'vignette', 'a'.repeat(63)])('is a DNS label: %s', (name) => {
     expect(isSpaceName(name)).toBe(true)
   })
 
-  it.each(['', '-a', 'a-', 'A', 'a.b', 'a_b', 'é', 'a b', 'xn--caf-dma', 'a'.repeat(64), 'atelier\n', 'slides', 'www', 'docs', 'csplab', 'default'])('is not %j', (name) => {
+  it.each(['', '-a', 'a-', 'A', 'a.b', 'a_b', 'é', 'a b', 'xn--caf-dma', 'a'.repeat(64), 'atelier\n', 'slides', 'www', 'docs', 'csplab', 'support', 'mta-sts', 'vignettes', 'vignettes-support', 'mes-vignettes', 'default'])('is not %j', (name) => {
     expect(isSpaceName(name)).toBe(false)
   })
 })

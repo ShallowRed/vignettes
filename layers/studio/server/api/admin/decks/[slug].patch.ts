@@ -2,6 +2,7 @@ import type { DeckMetaPatch } from '#shared/presentations'
 import type { DeckMetaRecord } from '../../../db/ports'
 import { aliasClash, bundleNameClash, DeckMetaPatchSchema, familyFolder, isFrozen, replacementLoops, SESSION_META_FIELDS, SPACE_PRIVATE_REFUSAL, TOKEN_FIELD_REFUSED_PREFIX, tokenDeckMeta, TokenDeckMetaPatchSchema } from '#shared/presentations'
 import { isDeckSlug } from '@vignettes/core/deck'
+import { AliasTakenError } from '../../../db/ports'
 import { assertPrivileged } from '../../../utils/access'
 import { actorLabel } from '../../../utils/actor'
 import { lifecycleConflict, otherDirectoryNames } from '../../../utils/deck-lifecycle'
@@ -114,7 +115,10 @@ export default defineEventHandler(async (event) => {
   if (accessPassword !== undefined)
     patch.accessPasswordHash = accessPassword === null ? null : await hashAccessPassword(accessPassword)
 
-  const updated = await useDeckMeta().update(slug, patch)
+  // Another deck may take the alias after the check above.
+  const updated = await useDeckMeta().update(slug, patch).catch((error) => {
+    throw error instanceof AliasTakenError ? lifecycleConflict('name-taken') : error
+  })
   // The status decides who opens the deck.
   if (data.status !== undefined && data.status !== deck.status)
     securityLog(event, 'deck-status-change', { deck: slug, from: deck.status, to: data.status }, actorLabel(actor))

@@ -128,8 +128,8 @@ export const FOLDER_LIMIT_REFUSAL = 'folder-limit'
 /** The `data.reason` of the 429 that refuses a text to an account that wrote too much of it in a few minutes. */
 export const TEXT_VOLUME_REFUSAL = 'text-volume'
 
-/** Why `prepareDeckWrite` refuses a write: a slug outside `isDeckSlug`, an empty text, or a text longer than `MAX_DECK_LENGTH`. */
-export type DeckWriteRefusal = 'slug' | 'empty' | 'too-long'
+/** Why `prepareDeckWrite` refuses a write: a slug outside `isDeckSlug`, an empty text, a text longer than `MAX_DECK_LENGTH`, or one with a null character, which PostgreSQL does not store. */
+export type DeckWriteRefusal = 'slug' | 'empty' | 'too-long' | 'null-character'
 
 /** A write that `prepareDeckWrite` refuses; the message names the reason. */
 export class DeckWriteError extends Error {
@@ -144,7 +144,7 @@ export class DeckWriteError extends Error {
 /**
  * Validate a write request and derive its storage key. Throws a
  * `DeckWriteError` when the slug could escape the content directory, or when
- * the markdown is empty or longer than `MAX_DECK_LENGTH`.
+ * the markdown is empty, longer than `MAX_DECK_LENGTH`, or holds a null character.
  */
 export function prepareDeckWrite(input: DeckWriteInput): PreparedDeckWrite {
   const { slug, raw } = input
@@ -157,6 +157,9 @@ export function prepareDeckWrite(input: DeckWriteInput): PreparedDeckWrite {
 
   if (raw.length > MAX_DECK_LENGTH)
     throw new DeckWriteError('too-long', `The deck holds more than ${MAX_DECK_LENGTH} characters`)
+
+  if (raw.includes('\0'))
+    throw new DeckWriteError('null-character', 'The deck holds a null character')
 
   return { slug, key: `${slug}.md`, raw }
 }

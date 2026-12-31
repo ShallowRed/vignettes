@@ -3,6 +3,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import type { DeckMetaPatch, DeckMetaRecord, DeckMetaStore } from '../ports.ts'
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { readStatus } from '../stored-values.ts'
+import { aliasRefusal } from './alias-refusal.ts'
 import { commentMessages, commentThreads, deckAliases, deckDrafts, deckDraftSnapshots, deckMedia, deckPermissions, decks, deckVersions } from './schema.ts'
 
 type Db = BetterSQLite3Database<Record<string, unknown>>
@@ -74,12 +75,16 @@ export function createDeckMeta(db: Db): DeckMetaStore {
     async update(slug: string, patch: DeckMetaPatch) {
       const now = new Date()
       const set = { ...patch, managed: true, updatedAt: now }
-      const row = db.insert(decks)
-        .values({ slug, title: patch.title ?? slug, createdAt: now, ...set })
-        .onConflictDoUpdate({ target: [decks.spaceId, decks.slug], set })
-        .returning()
-        .get()!
-      return toMeta(row)
+      try {
+        return toMeta(db.insert(decks)
+          .values({ slug, title: patch.title ?? slug, createdAt: now, ...set })
+          .onConflictDoUpdate({ target: [decks.spaceId, decks.slug], set })
+          .returning()
+          .get()!)
+      }
+      catch (error) {
+        throw aliasRefusal(error)
+      }
     },
 
     async replacePasswordHash(slug, from, to) {

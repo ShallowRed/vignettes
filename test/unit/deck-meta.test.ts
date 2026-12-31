@@ -18,6 +18,14 @@ describe.each(ADAPTERS)('deck meta ($name)', (adapter) => {
     expect((await meta().get('d'))!.status).toBe('private')
   })
 
+  it('refuses an alias that another deck has, trashed or not, and leaves both decks as they are', async () => {
+    await seedDeck(db.rows, 'first', { alias: 'demo', managed: true, deletedAt: NOW })
+    await seedDeck(db.rows, 'second', { alias: 'other', managed: true })
+    await expect(meta().update('second', { title: 'Two', alias: 'demo' })).rejects.toMatchObject({ name: 'AliasTakenError' })
+    await expect(db.stores.archive.apply([{ kind: 'deck', slug: 'second', axes: { title: 'Two', alias: 'demo' } }], { by: 'content-token', at: NOW })).rejects.toMatchObject({ name: 'AliasTakenError' })
+    expect((await db.rows.select('decks')).map(deck => deck.alias).sort()).toEqual(['demo', 'other'])
+  })
+
   it('replaces a password hash still in place, and leaves updatedAt as it is', async () => {
     await seedDeck(db.rows, 'd', { managed: true, accessPasswordHash: 'old', updatedAt: NOW })
     await expect(meta().replacePasswordHash('d', 'other', 'new')).resolves.toBe(false)

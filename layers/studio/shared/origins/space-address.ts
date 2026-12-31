@@ -8,8 +8,8 @@
  * The names that no space takes: the first segment of each route and page and
  * of each file of `public/` that has the form of a name, which
  * `test/unit/origins.test.ts` checks, the hosts an instance may give to its
- * other services, and `default`, the name the migration gave to the first
- * space.
+ * other services, the names that people would read as those of the operator,
+ * and `default`, the name the migration gave to the first space.
  */
 export const RESERVED_SPACE_NAMES: ReadonlySet<string> = new Set([
   'account',
@@ -46,8 +46,51 @@ export const RESERVED_SPACE_NAMES: ReadonlySet<string> = new Set([
   'staging',
   'stats',
   'www',
+  // Hosts that mail programs, browsers and certificate authorities look for.
+  'autoconfig',
+  'autodiscover',
+  'ftp',
+  'imap',
+  'mta-sts',
+  'ns1',
+  'ns2',
+  'pop',
+  'smtp',
+  'webmail',
+  'wpad',
+  // The operator, for the person who reads the address.
+  'abuse',
+  'aide',
+  'assistance',
+  'billing',
+  'compte',
+  'connexion',
+  'contact',
+  'facturation',
+  'help',
+  'hostmaster',
+  'legal',
+  'mentions-legales',
+  'noreply',
+  'official',
+  'officiel',
+  'paiement',
+  'payment',
+  'postmaster',
+  'privacy',
+  'root',
+  'securite',
+  'security',
+  'signin',
+  'signup',
+  'status',
+  'support',
+  'webmaster',
   'default',
 ])
+
+/** The name of the product: a space that carries it would pass for one of the operator. */
+const PRODUCT_NAME = 'vignettes'
 
 /**
  * A DNS label in lower case. A label with two hyphens in third and fourth
@@ -62,7 +105,7 @@ export function hasSpaceNameForm(name: string): boolean {
 
 /** Whether a space may take this name. */
 export function isSpaceName(name: string): boolean {
-  return hasSpaceNameForm(name) && !RESERVED_SPACE_NAMES.has(name)
+  return hasSpaceNameForm(name) && !RESERVED_SPACE_NAMES.has(name) && !name.includes(PRODUCT_NAME)
 }
 
 /** The address of a page or a route of a space on the studio. */
