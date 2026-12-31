@@ -14,8 +14,8 @@ Le tutoriel de votre première présentation, puis le Markdown dont vous avez be
 La syntaxe, les composants, les stories Storybook, l'image à côté du texte, la présentation en direct et l'écriture avec un agent.
 :::
 
-:::card{title="Studio" icon="i-lucide-layout-grid" to="/fr/docs/studio/roles-and-sharing"}
-Les rôles et le partage, les versions et le brouillon, le catalogue, les jetons d'accès, les commentaires et les problèmes fréquents.
+:::card{title="Studio" icon="i-lucide-layout-grid" to="/fr/docs/studio/spaces"}
+Les espaces, les rôles et le partage, les versions et le brouillon, le catalogue, les jetons d'accès, les commentaires et les problèmes fréquents.
 :::
 
 :::card{title="Thèmes" icon="i-lucide-palette" to="/fr/docs/themes/dsfr-theme"}

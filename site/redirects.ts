@@ -32,7 +32,7 @@ const frenchPaths: Record<string, string> = {
 export const redirects: Record<string, string> = Object.fromEntries([
   ['/docs', '/fr/docs'],
   ['/bac-a-sable', '/fr/bac-a-sable'],
-  ...['/docs/studio/comments', '/docs/terms', '/docs/legal-notice', '/docs/report'].map(path => [path, `/fr${path}`]),
+  ...['/docs/studio/comments', '/docs/studio/spaces', '/docs/terms', '/docs/legal-notice', '/docs/report'].map(path => [path, `/fr${path}`]),
   ['/docs/reference/components', '/fr/docs/reference/components'],
   ...Object.entries(frenchPaths).flatMap(([from, to]) => [[`/docs${from}`, `/fr/docs${to}`], [from, `/fr/docs${to}`], [`/docs${to}`, `/fr/docs${to}`]]),
   ...references.flatMap(({ path, previous }) => [
