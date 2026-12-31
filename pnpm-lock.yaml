@@ -147,6 +147,9 @@ catalogs:
     '@types/pg':
       specifier: ^8.23.1
       version: 8.23.1
+    '@types/ws':
+      specifier: ^8.18.1
+      version: 8.18.2
     better-sqlite3:
       specifier: ^12.11.1
       version: 12.11.1
@@ -252,6 +255,9 @@ catalogs:
     vue-tsc:
       specifier: ^3.3.11
       version: 3.3.11
+    ws:
+      specifier: ^8.23.4
+      version: 8.23.4
     y-codemirror.next:
       specifier: ^0.3.5
       version: 0.3.5
@@ -497,6 +503,9 @@ importers:
       vue-router:
         specifier: 'catalog:'
         version: 4.6.3(vue@3.5.46(typescript@5.9.3))
+      ws:
+        specifier: 'catalog:'
+        version: 8.23.4
       y-codemirror.next:
         specifier: 'catalog:'
         version: 0.3.5(@codemirror/state@6.7.1)(@codemirror/view@6.43.15)(yjs@13.6.31)
@@ -537,6 +546,9 @@ importers:
       '@types/pg':
         specifier: 'catalog:'
         version: 8.23.1
+      '@types/ws':
+        specifier: 'catalog:'
+        version: 8.18.2
       '@vignettes/theme-dsfr':
         specifier: workspace:*
         version: link:packages/theme-dsfr
@@ -4813,6 +4825,9 @@ packages:
 
   '@types/web-bluetooth@0.0.21':
     resolution: {integrity: sha512-oIQLCGWtcFZy2JW77j9k8nHzAOpqMHLQejDA48XXMWH6tjCQHz5RCFz1bzsmROyL6PUm+LLnUiI4BCn221inxA==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@typescript-eslint/eslint-plugin@8.48.1':
     resolution: {integrity: sha512-X63hI1bxl5ohelzr0LY5coufyl0LJNthld+abwxpCoo6Gq+hSqhKwci7MUWkXo67mzgUK6YFByhmaHmUcuBJmA==}
@@ -16199,6 +16214,10 @@ snapshots:
   '@types/web-bluetooth@0.0.20': {}
 
   '@types/web-bluetooth@0.0.21': {}
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 24.10.1
 
   '@typescript-eslint/eslint-plugin@8.48.1(@typescript-eslint/parser@8.48.1(eslint@9.39.1(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.1(jiti@2.7.0))(typescript@5.9.3)':
     dependencies:
