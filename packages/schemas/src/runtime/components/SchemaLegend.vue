@@ -93,12 +93,13 @@ const items = computed(() => parseLegend(props.entries, props.marks))
   width: 1.1em;
   height: 0.8em;
   border-radius: 2px;
+  --accent: var(--on-surface-accent);
   border: 1px solid var(--accent-line);
   background: var(--surface);
 }
 
 .schema-legend__swatch--planned {
-  border: var(--schema-planned);
+  border: var(--schema-planned) var(--accent);
 }
 
 .schema-legend__swatch--flow {

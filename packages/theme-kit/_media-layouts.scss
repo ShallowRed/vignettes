@@ -393,6 +393,11 @@
     :is(h1, h2, h3, h4, h5, h6, p, li, blockquote, strong, em, figcaption, a) {
       color: var(--text-default);
     }
+
+    // The code has its own background.
+    :is(pre, code) {
+      text-shadow: none;
+    }
   }
 }
 

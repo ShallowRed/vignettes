@@ -76,7 +76,9 @@ const column = computed(() => actorColumn(registry?.actors ?? [], props.id))
   --text-title: var(--on-surface-title);
   --text-default: var(--on-surface-default);
   --text-mention: var(--on-surface-mention);
+  --accent: var(--on-surface-accent);
   border: 1px solid var(--border);
+  text-shadow: none;
 }
 
 .sequence-actor :deep(.picto-card__title) {

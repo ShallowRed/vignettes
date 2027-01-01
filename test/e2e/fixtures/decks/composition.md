@@ -347,3 +347,43 @@ Le texte occupe le tiers de gauche.
 :layout{heading="compact"}
 
 Le titre laisse sa place au contenu.
+
+## Cartes sur une photo
+
+:layout{media="behind" src="/images/placeholder-dark.svg" alt="Image de démonstration" veil="60%"}
+
+Une réponse porte le `motif`.
+
+:::Diagram{cols="3" rows="1" legend="solid=Transmission|planned=Prévu en 2027"}
+::Node{id="guichet" title="Au guichet" at="1,1" variant="plain"}
+::
+::Node{id="depot" title="Dépôt" at="2,1" n="1" emphasis}
+Douze questions
+::
+::Node{id="decision" title="Décision" at="3,1" planned}
+Motivée et signée
+::
+::Edge{from="depot" to="decision"}
+::
+:::
+
+## Séquence sur une photo
+
+:layout{media="behind" src="/images/placeholder-dark.svg" alt="Image de démonstration" veil="60%"}
+
+:::Sequence{:fragments="false"}
+::Actor{id="a" icon="ri:user-line" title="Usager"}
+::
+::Actor{id="b" icon="ri:server-line" title="Service"}
+::
+::Message{from="a" to="b" label="Dépose"}
+::
+::State{label="État" values="a=Brouillon|b=Reçue"}
+::
+::Remark{over="a,b"}
+La réponse arrive dans la journée.
+::
+::Remark{over="a,b" color="#2e7d32"}
+La demande est acceptée.
+::
+:::

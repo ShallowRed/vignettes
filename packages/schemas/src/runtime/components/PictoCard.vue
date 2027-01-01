@@ -129,7 +129,7 @@ const style = computed(() => paletteVars(props.color))
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--on-surface-accent);
   color: var(--on-contrast);
   font-size: 16px;
   line-height: 1;

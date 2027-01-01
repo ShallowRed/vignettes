@@ -707,6 +707,7 @@ function inTurn<T>(task: () => Promise<T>): Promise<T> {
   --text-title: var(--on-surface-title);
   --text-default: var(--on-surface-default);
   --text-mention: var(--on-surface-mention);
+  --accent: var(--on-surface-accent);
 
   display: flex;
   justify-content: flex-start;

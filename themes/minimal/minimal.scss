@@ -136,12 +136,14 @@ body {
   line-height: 1.5;
   word-wrap: break-word;
   box-shadow: none;
+  color: var(--on-surface-default);
   background: $light-grey;
 }
 
 .reveal code {
   font-family: "SF Mono", "Fira Code", "Consolas", monospace;
   text-transform: none;
+  color: var(--on-surface-default);
   background: $light-grey;
   padding: 0 0.4em;
   font-size: 0.9em;
@@ -154,6 +156,7 @@ body {
   max-height: 500px;
   word-wrap: normal;
   background: transparent;
+  color: inherit;
   font-size: 1em;
 }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { SEQUENCE } from '../injection-keys.ts'
+import { paletteVars } from '../palette.ts'
 import { actorsCovered, actorsSpan } from '../sequence-grid.ts'
 
 // A row of a `:::Sequence` with a short text laid over the lifelines it concerns.
@@ -52,7 +53,7 @@ const gridColumn = computed(() => actorsSpan(registry?.actors ?? [], props.over)
   >
     <div
       class="sequence__cell sequence-remark"
-      :style="{ gridColumn }"
+      :style="[{ gridColumn }, paletteVars(color)]"
     >
       <slot />
     </div>
@@ -64,7 +65,10 @@ const gridColumn = computed(() => actorsSpan(registry?.actors ?? [], props.over)
   margin: 0 0.3333em;
   padding: 0.3333em 0.6667em;
   background: var(--tone-bg, var(--accent-bg));
-  color: var(--tone-text, var(--accent-strong));
+  --text-title: var(--on-surface-title);
+  --text-default: var(--tone-text, var(--accent-strong));
+  color: var(--text-default);
+  text-shadow: none;
   font-weight: 500;
   text-align: center;
 }

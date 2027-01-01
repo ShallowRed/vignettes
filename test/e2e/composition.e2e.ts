@@ -82,6 +82,48 @@ test.describe('the composition of a slide', () => {
     }
   })
 
+  test('gives the cards on a photo the accent of the page, and the arrow between them a lighter one', async ({ page }) => {
+    await openSlide(page, 'cartes-sur-une-photo')
+    const present = page.locator('.reveal .slides section.present')
+    const accent = 'rgb(0, 0, 145)'
+    await expect(present.locator('.picto-card__n')).toHaveCSS('background-color', accent)
+    await expect(present.locator('.diagram-node--emphasis .picto-card')).toHaveCSS('border-top-color', accent)
+    await expect(present.locator('.picto-card--planned')).toHaveCSS('border-top-color', accent)
+    await expect(present.locator('.schema-legend__swatch--planned')).toHaveCSS('border-top-color', accent)
+    await expect(present.locator('p code')).toHaveCSS('color', accent)
+    for (const line of ['.diagram__edges:not(.diagram__edges--labels)', '.schema-legend__line'])
+      await expect(present.locator(line)).toHaveCSS('color', 'rgb(133, 133, 246)')
+  })
+
+  test('writes the heading without a card of a diagram on a photo in the text color of the slide', async ({ page }) => {
+    await openSlide(page, 'cartes-sur-une-photo')
+    const present = page.locator('.reveal .slides section.present')
+    const shadow = await present.locator('p', { hasText: 'Une réponse porte' }).evaluate(text => getComputedStyle(text).textShadow)
+    expect(shadow).not.toBe('none')
+    const heading = present.locator('.diagram-node--plain .picto-card__title')
+    await expect(heading).toHaveCSS('color', 'rgb(255, 255, 255)')
+    await expect(heading).toHaveCSS('text-shadow', shadow)
+  })
+
+  test('writes the texts of a sequence on a photo in the accent or a dark tint, without the shadow of the photo', async ({ page }) => {
+    await openSlide(page, 'sequence-sur-une-photo')
+    const texts = page.locator('.reveal .slides section.present :is(.sequence-remark p, .sequence-state)')
+    await expect(texts).toHaveCount(4)
+    for (const text of await texts.all())
+      await expect(text).toHaveCSS('text-shadow', 'none')
+    for (const text of (await texts.all()).slice(0, 3))
+      await expect(text).toHaveCSS('color', 'rgb(0, 0, 145)')
+    const tint = await texts.last().evaluate(text => getComputedStyle(text).color)
+    expect(Number(tint.match(/^oklab\(([\d.]+)/)?.[1])).toBeLessThan(0.5)
+  })
+
+  test('writes a block of code without highlighting in the color of its code theme, under the theme minimal', async ({ page }) => {
+    await page.goto('/slides/mise-en-page-minimal#/code-sans-coloration')
+    const block = page.locator('.reveal .slides section.present pre')
+    await expect(block).toHaveCSS('background-color', 'rgb(36, 41, 46)')
+    await expect(block.locator('code')).toHaveCSS('color', 'rgb(225, 228, 232)')
+  })
+
   // The width of the window sets the scale of the slide, and moves the measure of a text by a fraction of a pixel.
   for (const [width, height] of [[1200, 800], [1280, 720], [1440, 900], [1920, 1080]] as const) {
     test(`keeps the labels of a diagram clear of its cards, its other arrows, one another and its title at ${width} × ${height}`, async ({ page }) => {

@@ -37,8 +37,9 @@
  *   --code-surface / --code-surface-dark
  *       the backgrounds of the light code theme `clair` and of the dark code
  *       theme `nuit`, by default the backgrounds of GitHub's light and dark code.
- *   --on-surface-title / --on-surface-default / --on-surface-mention
- *       the text intensities as the page root sets them, for the text of a
+ *   --on-surface-title / --on-surface-default / --on-surface-mention /
+ *   --on-surface-accent
+ *       the text intensities and the accent as the page root sets them, for a
  *       surface a component paints. Derived here: a theme does not set them.
  *   --text-small / --text-step-1 … --text-step-4
  *       the type scale, in `em` of the text around, so it follows a column that
@@ -117,9 +118,11 @@
   --heading-space-before: 1.5em;
   --measure: 60ch;
 
-  // Resolved at the root, so a slide that sets its own text colors, such as a
-  // dark section divider, leaves the light surfaces of the components dark text.
+  // Resolved at the root, so a slide that sets its own colors, such as a dark
+  // section divider or a veiled photo, leaves the light surfaces of the
+  // components their dark text and their accent.
   --on-surface-title: var(--text-title);
   --on-surface-default: var(--text-default);
   --on-surface-mention: var(--text-mention);
+  --on-surface-accent: var(--accent);
 }

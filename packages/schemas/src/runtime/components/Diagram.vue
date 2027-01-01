@@ -235,7 +235,7 @@ let labelPlaces: (Point | undefined)[] = []
 function layoutAuto() {
   const cards = nodes.map(n => ({ id: n.id, width: n.el.offsetWidth, height: n.el.offsetHeight }))
   // The label of a line with elbows stands above it: its place counts that height on both sides of the line.
-  const labelled = edges.map(({ from, to, label, route = props.route }) => ({ from, to, label: label ? { width: textWidth(label) + 2 * LINE, height: route === 'orthogonal' && props.direction === 'LR' ? 2 * (LINE + 2) : LINE } : undefined }))
+  const labelled = edges.map(({ from, to, label, route = props.route }) => ({ from, to, label: label ? { width: textWidth(label) + 2 * LINE, height: route === 'orthogonal' && props.direction === 'LR' ? 2 * labelHeight([label]) : LINE } : undefined }))
   const { corners, places, width, height } = rankedLayout(cards, labelled, props.direction)
   nodes.forEach((n, index) => {
     n.el.style.left = `${corners[index]!.left}px`
@@ -730,7 +730,7 @@ onBeforeUnmount(() => observer?.disconnect())
   /* The lines and the planned card, which the legend draws too. */
   --schema-stroke: 2px;
   --schema-dash: 6 6;
-  --schema-planned: 2px dashed var(--accent);
+  --schema-planned: 2px dashed;
   /* The regions reach half a line past their cards, and a title band takes two. */
   --diagram-area-inset: 12px;
   --diagram-area-header: 48px;
@@ -821,18 +821,19 @@ onBeforeUnmount(() => observer?.disconnect())
   justify-content: center;
 }
 
-/* A card that paints its own surface sets its text from the surface tokens. */
+/* A card that paints its own surface sets its text and its accent from the surface tokens. */
 .diagram--cards-outlined :deep(.picto-card) {
   background: var(--surface);
   --text-title: var(--on-surface-title);
   --text-default: var(--on-surface-default);
   --text-mention: var(--on-surface-mention);
+  --accent: var(--on-surface-accent);
   border: 1px solid var(--accent-line);
   text-shadow: none;
 }
 
 .diagram--cards-outlined :deep(.picto-card--planned) {
-  border: var(--schema-planned);
+  border: var(--schema-planned) var(--accent);
 }
 
 .diagram--dim:has(.current-fragment) :deep(.fragment.visible:not(.current-fragment)) {
@@ -847,6 +848,8 @@ onBeforeUnmount(() => observer?.disconnect())
   --text-title: var(--on-surface-title);
   --text-default: var(--on-surface-default);
   --text-mention: var(--on-surface-mention);
+  --accent: var(--on-surface-accent);
+  text-shadow: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }

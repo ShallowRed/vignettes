@@ -437,7 +437,7 @@ onBeforeUnmount(() => {
   left: 0;
   width: 0;
   height: 0;
-  border: 3px solid var(--accent);
+  border: 3px solid var(--on-surface-accent);
   border-radius: 6px;
   box-shadow: 0 0 0 9999px rgb(255 255 255 / 55%);
   opacity: 0;

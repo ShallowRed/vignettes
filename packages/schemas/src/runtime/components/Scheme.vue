@@ -88,6 +88,8 @@ provide(SCHEME_TILES, props.tiles)
   --text-title: var(--on-surface-title);
   --text-default: var(--on-surface-default);
   --text-mention: var(--on-surface-mention);
+  --accent: var(--on-surface-accent);
+  text-shadow: none;
   box-shadow: 0 0 0 12px var(--accent-bg), 0 0 0 14px var(--accent);
 }
 </style>

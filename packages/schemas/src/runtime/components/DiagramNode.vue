@@ -144,6 +144,8 @@ onMounted(() => {
   --text-title: var(--on-surface-title);
   --text-default: var(--on-surface-default);
   --text-mention: var(--on-surface-mention);
+  --accent: var(--on-surface-accent);
+  text-shadow: none;
 }
 
 .diagram-node--flow :deep(.picto-card__title) {
@@ -151,11 +153,16 @@ onMounted(() => {
   color: var(--accent-strong);
 }
 
-/* A heading in the grid: no card, the title in the running text color. */
+/* A heading in the grid: no card, the title in the text color of the slide. */
 .diagram-node.diagram-node--plain :deep(.picto-card),
 .diagram-node.diagram-node--plain.current-fragment :deep(.picto-card) {
   padding: 0;
   background: none;
+  --text-title: inherit;
+  --text-default: inherit;
+  --text-mention: inherit;
+  --accent: inherit;
+  text-shadow: inherit;
   border: none;
   text-align: left;
   align-items: flex-start;
@@ -175,6 +182,8 @@ onMounted(() => {
   --text-title: var(--on-surface-title);
   --text-default: var(--on-surface-default);
   --text-mention: var(--on-surface-mention);
+  --accent: var(--on-surface-accent);
+  text-shadow: none;
   border-color: var(--accent);
 }
 

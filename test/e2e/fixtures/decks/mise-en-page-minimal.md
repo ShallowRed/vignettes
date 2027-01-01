@@ -2,6 +2,7 @@
 title: "Mise en page minimale"
 status: public
 theme: minimal
+code: nuit
 lang: fr
 syntax:
   split: heading
@@ -126,3 +127,9 @@ Un paragraphe court.
 - Un point court, numéro 1
 - Un point court, numéro 2
 - Un point court, numéro 3
+
+## Code sans coloration
+
+```python
+print("Bonjour")
+```
