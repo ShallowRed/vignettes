@@ -17,7 +17,9 @@ for (const [locale, write, notice] of [['fr', 'Écrire un signalement', 'Mention
     await gotoHydrated(page, `/${locale}/docs/privacy`)
     await page.getByRole('contentinfo').getByRole('link', { name: notice }).click()
     await expect(page.getByRole('heading', { level: 1, name: notice })).toBeVisible()
-    await expect(page.getByRole('main')).toContainText(/Entreprise Exemple|Example Company/)
+    // The build of `main` names the real company, and a pull request an example.
+    const operator = page.locator('main h2').first().locator('xpath=following-sibling::*[1]')
+    await expect(operator).toHaveText(/^(?!Directeur|Publication director).+/)
     await expect(page.getByRole('main')).not.toContainText('%')
   })
 }
