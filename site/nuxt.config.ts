@@ -6,12 +6,18 @@ import { UI_FONT_FAMILIES } from '../layers/studio/src/utils/ui-themes'
 import { contactEmail } from './contact'
 import headingId from './heading-id'
 import { defaultLocale, locales } from './locales'
+import { readOperator } from './operator'
 import { redirects } from './redirects'
 import { referenceFolder, references } from './references'
 
 // The Umami service of the build, which `checks.yml` sets: a page of the sandbox
 // reaches its origin, which its policy names.
 const umamiHost = process.env.NUXT_PUBLIC_UMAMI_HOST ?? ''
+
+const operator = readOperator(process.env.SITE_OPERATOR)
+
+/** The language of a collection of `content.config.ts`. */
+const localeOf = (collection: { name: string }) => locales.find(({ code }) => collection.name === `docs_${code}`)?.code
 
 /**
  * The policy of the pages of the sandbox, which show a deck anyone may have
@@ -175,8 +181,10 @@ export default defineNuxtConfig({
   hooks: {
     // `%contact%` in a page stands for the address of the site, written as a link
     // before the parse: the Markdown that the site serves to agents gives it too.
-    'content:file:beforeParse': ({ file }) => {
-      file.body = file.body.replaceAll('%contact%', `[${contactEmail}](mailto:${contactEmail})`)
+    // `%operator%` stands for the company of `operator.ts`, in the language of the page.
+    'content:file:beforeParse': ({ file, collection }) => {
+      const locale = localeOf(collection) ?? defaultLocale
+      file.body = file.body.replaceAll('%contact%', `[${contactEmail}](mailto:${contactEmail})`).replaceAll('%operator%', () => operator[locale])
     },
     // A reference is published at its path, without the file name segment
     // its source adds, and sorted by its rank in `references.ts`. It has no
@@ -185,7 +193,7 @@ export default defineNuxtConfig({
     // removes them from the body and gives the page its title in the language
     // of its collection.
     'content:file:afterParse': ({ content, collection }) => {
-      const locale = locales.find(({ code }) => collection.name === `docs_${code}`)?.code
+      const locale = localeOf(collection)
       const reference = locale && references.find(({ path }) => String(content.path).startsWith(`/${locale}${path}/`))
       if (!locale || !reference)
         return

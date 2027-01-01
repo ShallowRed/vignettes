@@ -117,6 +117,14 @@
       "stepBack": "Step back",
       "stepForward": "Step forward",
       "slideOf": "Slide {slide} of {slides}"
+    },
+    "terms": "Terms of use",
+    "legal": "Legal notice",
+    "report": {
+      "write": "Write a report",
+      "deck": "Presentation:",
+      "subject": "Report of a presentation",
+      "body": "Address of the presentation: {deck}\n\nWhat is illegal, and why:\n\n\nMy name:\nMy email address:\n\nI believe in good faith that this information is accurate and complete.\n"
     }
   }
 }

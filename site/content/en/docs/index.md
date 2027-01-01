@@ -14,8 +14,8 @@ The tutorial of your first presentation, then the Markdown you need.
 The syntax, the components, the Storybook stories, the image beside the text, presenting live and writing with an agent.
 :::
 
-:::card{title="Studio" icon="i-lucide-layout-grid" to="/en/docs/studio/roles-and-sharing"}
-Roles and sharing, versions and the draft, the catalog, access tokens, comments and common problems.
+:::card{title="Studio" icon="i-lucide-layout-grid" to="/en/docs/studio/spaces"}
+Spaces, roles and sharing, versions and the draft, the catalog, access tokens, comments and common problems.
 :::
 
 :::card{title="Themes" icon="i-lucide-palette" to="/en/docs/themes/dsfr-theme"}
