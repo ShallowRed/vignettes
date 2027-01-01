@@ -55,11 +55,12 @@ describe('the security log', () => {
   })
 
   it('writes a line for a grant given and taken back, on a deck and on a folder', async () => {
-    await setGrant(boss({ params: { slug: 'deck', userId: '2' }, body: { role: 'editor', expiresAt: '2027-01-01T00:00:00.000Z' } }))
+    const until = new Date(Date.now() + 86_400_000).toISOString()
+    await setGrant(boss({ params: { slug: 'deck', userId: '2' }, body: { role: 'editor', expiresAt: until } }))
     await removeGrant(boss({ params: { slug: 'deck', userId: '2' } }))
     await setFolderGrant(boss({ params: { slug: 'atelier', userId: '2' }, body: { role: 'viewer' } }))
     expect(lines).toEqual([
-      '[security] grant-change deck=deck account=2 role=editor until=2027-01-01T00:00:00.000Z by boss from 203.0.113.7',
+      `[security] grant-change deck=deck account=2 role=editor until=${until} by boss from 203.0.113.7`,
       '[security] grant-change deck=deck account=2 role=none by boss from 203.0.113.7',
       '[security] grant-change folder=atelier account=2 role=viewer by boss from 203.0.113.7',
     ])
