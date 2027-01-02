@@ -75,7 +75,8 @@ export function staticAssetSources(cdnURL: string | undefined): StaticAssetSourc
  * which it calls by `fetch` and whose scripts it never loads. When the build
  * serves its files from a static origin, the page loads its scripts, its
  * stylesheets and the build manifests from the build directory there, and its
- * fonts from the fonts directories there: the sources name these paths only.
+ * fonts from the fonts directories and the build directory there: the sources
+ * name these paths only.
  * Firefox checks a `<link rel="prefetch">` against `default-src`, which names
  * the build directory too.
  *
@@ -95,7 +96,7 @@ export function pagePolicy(nonce: string, telemetryOrigins: string[], { ancestor
     ['script-src', '\'self\'', ...build, `'nonce-${nonce}'`, ...Object.values(SPEAKER_VIEW_SCRIPT_HASHES).map(hash => `'${hash}'`), '\'unsafe-eval\''].join(' '),
     ['style-src', '\'self\'', ...build, '\'unsafe-inline\''].join(' '),
     `img-src 'self' data: blob: https: ${LOCAL}`,
-    ['font-src', '\'self\'', ...fonts, 'data:'].join(' '),
+    ['font-src', '\'self\'', ...build, ...fonts, 'data:'].join(' '),
     `media-src 'self' blob: https: ${LOCAL}`,
     `frame-src ${frames}`,
     ['connect-src', '\'self\'', ...build, ...telemetryOrigins].join(' '),

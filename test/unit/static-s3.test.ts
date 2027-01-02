@@ -105,7 +105,7 @@ const BUNDLE_LAYOUT = {
 
 describe('isLoadedBundleFile', () => {
   it('takes the files of each folder a bundle page loads from', () => {
-    for (const path of [...BUNDLE_LAYOUT.loaded, 'backgrounds/b.svg'])
+    for (const path of [...BUNDLE_LAYOUT.loaded, 'backgrounds/b.svg', '_nuxt/a.woff2'])
       expect(isLoadedBundleFile(path), path).toBe(true)
   })
 

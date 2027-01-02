@@ -11,7 +11,8 @@ export type UiTheme = typeof UI_THEMES[number]
  * The typefaces of the interface themes that @nuxt/fonts serves, in the studio
  * and on the documentation site; the link preview images read them from it.
  * The local provider finds Marianne in the files of the dsfr deck theme, under
- * public/themes/dsfr/fonts/.
+ * public/themes/dsfr/fonts/. assets/css/themes/vignettes.css declares the italic
+ * of Lexend Deca, which Google Fonts does not have.
  */
 export const UI_FONT_FAMILIES = [
   { name: 'Lexend Deca', provider: 'google', global: true, weights: [400, 500, 600, 700] },

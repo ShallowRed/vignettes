@@ -33,6 +33,7 @@ on:
       - 'public/pictograms/**'
       - 'public/images/**'
       - 'layers/studio/src/assets/css/themes/**'
+      - 'layers/studio/src/assets/fonts/**'
       - layers/studio/src/components/VignettesIcon.vue
       - layers/studio/src/utils/page-view.ts
       - layers/studio/src/utils/ui-themes.ts

@@ -23,7 +23,7 @@ This decision amends the consequence of 0004 on the router. An instance whose ro
 ## Consequences
 
 - A first visit sends its page and its API requests to the container, and its app files to the bucket, which has no request queue.
-- The policy of a page names the build directory of the static bucket in `default-src`, `script-src`, `style-src` and `connect-src`, and its fonts directories in `font-src`.
+- The policy of a page names the build directory of the static bucket in `default-src`, `script-src`, `style-src`, `font-src` and `connect-src`, and its fonts directories in `font-src`.
 - The static bucket holds the files of the interface, the fonts of `themes/dsfr/fonts` included, and the loaded files of the published frozen bundles under their secret paths ([0025](0025-published-bundle-files-under-a-secret-path.md)). Uploaded media, the pages and sources of the bundles and the published themes stay in the private bucket that the application serves ([0015](0015-private-bucket-served-by-the-application.md)).
 - The instance depends on the static bucket to show a page. The bucket keeps every build, so a page opened on an earlier build still finds its files, and grows with each deployment.
 - Scalingo gives the build key of the bucket to the container as well: a code run in the container could rewrite an app file, which browsers keep a year. The policy of the bucket gives that key no right to delete.
