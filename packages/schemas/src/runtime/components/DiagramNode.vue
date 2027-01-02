@@ -42,8 +42,8 @@ interface Props {
    */
   title?: string
   /**
-   * Number in a badge.
-   * @fr Numéro affiché dans une pastille.
+   * Number before the title.
+   * @fr Numéro devant le titre.
    */
   n?: string | number
   /**
@@ -187,6 +187,7 @@ onMounted(() => {
   border-color: var(--accent);
 }
 
+:is(.diagram-node--emphasis, .diagram-node--flow) :deep(.picto-card__n),
 .diagram-node--emphasis :deep(.picto-card__title),
 .diagram-node--emphasis :deep(.picto-card__icon) {
   color: var(--accent-strong);

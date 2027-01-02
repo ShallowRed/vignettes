@@ -24,8 +24,7 @@ function textsOf(page: Page) {
       const { left, width, height } = range.getBoundingClientRect()
       const element = walker.currentNode.parentElement!
       const { fontSize, lineHeight, visibility } = getComputedStyle(element)
-      // The number of a step is a mark, in a circle of a line.
-      if (walker.currentNode.textContent!.trim() && width > 1 && height > 1 && visibility !== 'hidden' && !element.closest('.picto-card__n'))
+      if (walker.currentNode.textContent!.trim() && width > 1 && height > 1 && visibility !== 'hidden')
         texts.push({ written: walker.currentNode.textContent!.trim(), code: Boolean(element.closest('pre')), size: Number.parseFloat(fontSize), line: element.closest('svg') ? 0 : Number.parseFloat(lineHeight), left: (left - box.left) / scale })
     }
     return { texts, margin: Number.parseFloat(getComputedStyle(slide).paddingLeft) }
@@ -53,9 +52,9 @@ test.describe('the composition of a slide', () => {
       ['image', 'Image', 'Écran de confirmation'],
       ['colonnes', 'Colonnes', 'Au guichet'],
       ['citation', 'Citation', 'Je passe plus de temps à expliquer la décision.', 'Nadia Benali'],
-      ['etapes-a-pictogramme', 'Étapes à pictogramme', 'Douze questions'],
-      ['etapes-a-icone', 'Étapes à icône', 'Douze questions'],
-      ['etapes-sans-signe', 'Étapes sans signe', 'Douze questions'],
+      ['etapes-a-pictogramme', 'Étapes à pictogramme', '1', 'Douze questions'],
+      ['etapes-a-icone', 'Étapes à icône', '1', 'Douze questions'],
+      ['etapes-sans-signe', 'Étapes sans signe', '1', 'Douze questions'],
       ['sequence', 'Séquence', '10 h 00', 'État'],
       ['titre-compact', 'Titre compact', 'Le titre laisse sa place au contenu.'],
     ] as const) {
@@ -67,18 +66,17 @@ test.describe('the composition of a slide', () => {
     }
   })
 
-  test('sets the arrow of a step at the middle of its sign, or of its title without one, and its number beside its title', async ({ page }) => {
+  test('sets the arrow of a step at the middle of its sign, or of its title without one', async ({ page }) => {
     for (const [slide, sign] of [['etapes-a-pictogramme', '.picto-card__picto'], ['etapes-a-icone', '.picto-card__icon'], ['etapes-sans-signe', '.picto-card__title']] as const) {
       await openSlide(page, slide)
-      const middles = await page.locator('.reveal .slides section.present .scheme-step').last().evaluate((step, sign) => {
+      const offset = await page.locator('.reveal .slides section.present .scheme-step').last().evaluate((step, sign) => {
         const middle = (selector: string) => {
           const { top, bottom } = step.querySelector(selector)!.getBoundingClientRect()
           return (top + bottom) / 2
         }
-        return { arrow: middle('.scheme-step__arrow') - middle(sign), number: middle('.picto-card__n') - middle('.picto-card__title') }
+        return middle('.scheme-step__arrow') - middle(sign)
       }, sign)
-      expect(Math.abs(middles.arrow), slide).toBeLessThan(1)
-      expect(Math.abs(middles.number), slide).toBeLessThan(1)
+      expect(Math.abs(offset), slide).toBeLessThan(1)
     }
   })
 
@@ -86,7 +84,7 @@ test.describe('the composition of a slide', () => {
     await openSlide(page, 'cartes-sur-une-photo')
     const present = page.locator('.reveal .slides section.present')
     const accent = 'rgb(0, 0, 145)'
-    await expect(present.locator('.picto-card__n')).toHaveCSS('background-color', accent)
+    await expect(present.locator('.picto-card__n')).toHaveCSS('color', accent)
     await expect(present.locator('.diagram-node--emphasis .picto-card')).toHaveCSS('border-top-color', accent)
     await expect(present.locator('.picto-card--planned')).toHaveCSS('border-top-color', accent)
     await expect(present.locator('.schema-legend__swatch--planned')).toHaveCSS('border-top-color', accent)

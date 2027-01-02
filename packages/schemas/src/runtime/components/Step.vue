@@ -22,8 +22,8 @@ interface Props {
    */
   title?: string
   /**
-   * Step number shown in a badge.
-   * @fr Numéro de l'étape, affiché dans une pastille.
+   * Number of the step, before its title.
+   * @fr Numéro de l'étape, devant son titre.
    */
   n?: string | number
 }
@@ -105,16 +105,16 @@ const orientation = inject(SCHEME_TILES, 'column')
 }
 
 .scheme-step--picto {
-  --step-sign: var(--scheme-picto);
+  --step-sign: calc(var(--scheme-picto) * 0.75);
 }
 
 .scheme-step--icon {
-  --step-sign: calc(var(--scheme-picto) / 2);
+  --step-sign: calc(var(--scheme-picto) * 5 / 12);
 }
 
 /* Between two signs of one height, it starts from the first. */
 :is(.scheme-step--picto + .scheme-step--picto, .scheme-step--icon + .scheme-step--icon) .scheme-step__arrow {
-  left: calc(var(--step-sign) + 12px - 100% - var(--gutter));
+  left: calc(var(--step-sign) + 18px - 100% - var(--gutter));
 }
 
 .scheme-step__arrow::before {
@@ -131,48 +131,31 @@ const orientation = inject(SCHEME_TILES, 'column')
 .scheme-step__card {
   flex: 1 1 0;
   min-width: 0;
+  gap: var(--scheme-gap);
   padding: 0;
 }
 
-/* The pictogram, the number and the caption stand on the left edge of the
-   column, and the title beside the number. */
+/* The sign, the title and the caption stand on the left edge of the column. The
+   file of a pictogram holds an empty margin of about an eighth around its drawing,
+   and that of an icon a twelfth: the drawing takes its place without them. */
+.scheme-step__card :deep(.picto-card__picto) {
+  margin: calc(var(--scheme-picto) / -8);
+}
+
+.scheme-step__card :deep(.picto-card__icon) {
+  margin: calc(var(--scheme-picto) / -24);
+}
+
 .scheme-step__card:not(.picto-card--row) {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0 0.5em;
-  align-content: start;
-  align-items: start;
-  justify-items: start;
+  align-items: flex-start;
   text-align: left;
 }
 
-.scheme-step__card:not(.picto-card--row) :deep(.picto-card__body) {
-  display: contents;
-}
-
-.scheme-step__card:not(.picto-card--row) :deep(:is(.picto-card__picto, .picto-card__icon, .picto-card__text)) {
-  grid-column: 1 / -1;
-}
-
-.scheme-step__card:not(.picto-card--row) :deep(:is(.picto-card__picto, .picto-card__icon)) {
-  order: -1;
-  margin-bottom: 0.5em;
+.scheme-step__card :deep(.picto-card__body) {
+  gap: calc(var(--scheme-gap) / 2);
 }
 
 .scheme-step__card :deep(.picto-card__title) {
-  grid-column: 1 / -1;
   line-height: var(--scheme-line);
-}
-
-.scheme-step__card :deep(.picto-card__n) {
-  position: static;
-}
-
-.scheme-step__card:not(.picto-card--row) :deep(.picto-card__n) {
-  margin-top: calc((var(--scheme-line) - 24px) / 2);
-}
-
-.scheme-step__card :deep(.picto-card__n ~ .picto-card__body > .picto-card__title) {
-  grid-column: 2;
 }
 </style>

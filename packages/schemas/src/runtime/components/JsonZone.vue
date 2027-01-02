@@ -33,8 +33,8 @@ interface Props {
    */
   title?: string
   /**
-   * Number in a badge.
-   * @fr Numéro affiché dans une pastille.
+   * Number before the title.
+   * @fr Numéro devant le titre.
    */
   n?: string | number
   /**

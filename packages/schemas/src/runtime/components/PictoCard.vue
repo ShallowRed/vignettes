@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import { paletteVars } from '../palette.ts'
 
 // The card shared by `::Step` (schemes) and `::Node` (diagrams): a pictogram
-// or an icon, a number badge, a title and a caption.
+// or an icon, a number, a title and a caption.
 interface Props {
   /** Pictogram path relative to /pictograms, e.g. `digital/coding`. */
   picto?: string
@@ -27,6 +27,7 @@ const imageUrl = useDeckImageUrl()
 const pictoSrc = computed(() => (props.picto ? imageUrl(`/pictograms/${props.picto}.svg`) : undefined))
 const iconName = useThemeIcon(() => props.icon)
 const style = computed(() => paletteVars(props.color))
+const numbered = computed(() => props.n !== undefined && props.n !== '')
 </script>
 
 <template>
@@ -40,10 +41,6 @@ const style = computed(() => paletteVars(props.color))
     }"
     :style="style"
   >
-    <span
-      v-if="n !== undefined && n !== ''"
-      class="picto-card__n"
-    >{{ n }}</span>
     <img
       v-if="pictoSrc"
       class="picto-card__picto"
@@ -58,9 +55,13 @@ const style = computed(() => paletteVars(props.color))
     />
     <div class="picto-card__body">
       <p
-        v-if="title"
+        v-if="title || numbered"
         class="picto-card__title"
       >
+        <span
+          v-if="numbered"
+          class="picto-card__n"
+        >{{ n }}</span>
         {{ title }}
       </p>
       <div class="picto-card__text">
@@ -114,26 +115,10 @@ const style = computed(() => paletteVars(props.color))
   gap: 0;
 }
 
-.picto-card--row .picto-card__n {
-  position: static;
-  flex: 0 0 auto;
-}
-
 .picto-card__n {
-  position: absolute;
-  top: 0.6667em;
-  left: 0.6667em;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--on-surface-accent);
-  color: var(--on-contrast);
-  font-size: 16px;
-  line-height: 1;
-  font-weight: 700;
+  margin-right: 0.25em;
+  color: var(--tone-text, var(--accent));
+  font-variant-numeric: tabular-nums;
 }
 
 .picto-card__picto {

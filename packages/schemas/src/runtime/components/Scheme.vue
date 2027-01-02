@@ -67,6 +67,7 @@ provide(SCHEME_TILES, props.tiles)
 .scheme {
   --schema-text: var(--text-small);
   --scheme-line: 36px;
+  --scheme-gap: 24px;
   display: flex;
   gap: var(--gutter);
   align-items: stretch;
@@ -74,22 +75,12 @@ provide(SCHEME_TILES, props.tiles)
   margin: 0;
 }
 
-.scheme--sm { --scheme-picto: 4em; --scheme-line: 24px; --schema-text: 1em; font-size: var(--text-small); }
+.scheme--sm { --scheme-picto: 4em; --scheme-line: 24px; --scheme-gap: 12px; --schema-text: 1em; font-size: var(--text-small); }
 .scheme--md { --scheme-picto: 5em; }
 .scheme--lg { --scheme-picto: 8em; }
 
 .scheme--dim:has(.current-fragment) :deep(.scheme-step.fragment.visible:not(.current-fragment)) {
   opacity: 0.4;
   transition: opacity 0.3s ease;
-}
-
-.scheme :deep(.scheme-step.current-fragment .scheme-step__card) {
-  background: var(--accent-bg);
-  --text-title: var(--on-surface-title);
-  --text-default: var(--on-surface-default);
-  --text-mention: var(--on-surface-mention);
-  --accent: var(--on-surface-accent);
-  text-shadow: none;
-  box-shadow: 0 0 0 12px var(--accent-bg), 0 0 0 14px var(--accent);
 }
 </style>
