@@ -17,6 +17,14 @@ pnpm exec playwright install chromium firefox
 
 GitHub runs these checks on a pull request only if it targets `main` and is marked ready for review.
 
+GitHub spreads the tests of the studio over several machines, a whole file on one machine, so the longest file sets how long the checks take. Three rules keep them short:
+
+- Test in the browser what needs a browser, and the rest in `test/unit/`.
+- Add a browser test to the file of its subject.
+- Split by subject a file that takes much longer than the others.
+
+Every Monday, `.github/workflows/scheduled-checks.yml` lists the browser tests of `main` that passed only on a second try. Repair them: the cause may be in the product.
+
 Pushing to the branch `staging` deploys a test server without any check: run the three `mise` commands above first. Merging into `main` deploys production, unless only documentation or its website changed.
 
 If you add a test that reads documentation, add it to the job `documentation` of `.github/workflows/checks.yml`. Otherwise it does not run when a pull request changes only documentation.

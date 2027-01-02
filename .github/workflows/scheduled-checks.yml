@@ -1,0 +1,65 @@
+name: Scheduled checks
+
+# What no pull request shows: an advisory published on a dependency already in
+# `main`, and a browser test that passes only when it is tried again. A job that
+# fails here writes to the person who last edited the schedule
+# (https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs).
+on:
+  schedule:
+    - cron: '20 5 * * *'
+    - cron: '40 5 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  audit:
+    if: github.event.schedule != '40 5 * * 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - name: Audit
+        run: pnpm audit --prod --audit-level=high
+
+  retried-tests:
+    if: github.event.schedule != '20 5 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      checks: read
+    steps:
+      # Playwright writes the tests it tried twice in an annotation of their job.
+      # The runs of `main` are enough to show them, and keep the count of requests
+      # under the 1,000 an hour of the token.
+      - name: List the browser tests retried on `main` in the last seven days
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: repos/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          since=$(date -u -d '7 days ago' +%Y-%m-%d)
+          for workflow in docker-publish.yml docs-site.yml; do
+            gh api --paginate "$REPO/actions/workflows/$workflow/runs?branch=main&per_page=100&created=%3E$since" --jq '.workflow_runs[].id'
+          done > runs.txt
+          while read -r run; do
+            gh api --paginate "$REPO/actions/runs/$run/jobs?filter=all&per_page=100" \
+              --jq '.jobs[] | select(.name | test("/ (e2e \\(.+\\)|site)$")) | select(.conclusion == "success") | .id'
+          done < runs.txt > jobs.txt
+          while read -r job; do
+            gh api "$REPO/check-runs/$job/annotations" \
+              --jq '.[] | select(.title | endswith("Playwright Run Summary")) | .message | split("\n") | .[] | select(startswith("    ["))'
+          done < jobs.txt > retried.txt
+          if [ -s retried.txt ]; then
+            sort retried.txt | uniq -c | sort -rn | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error::These browser tests passed on their second try"
+            exit 1
+          fi
+          echo "No browser test needed a second try"
