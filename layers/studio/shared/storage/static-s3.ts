@@ -86,7 +86,7 @@ export function unservedReferences(css: string): string[] {
   return [...outside]
 }
 
-/** The directories of a frozen bundle whose files its page loads, beside its `_nuxt/*.css`. */
+/** The directories of a frozen bundle whose files its page loads, beside the stylesheets and the fonts of `_nuxt/`. */
 const LOADED_BUNDLE_DIRS = [FONTS_DIR, 'reveal', 'themes', BUNDLE_STORYBOOK_DIR, ...DECK_ASSET_PREFIXES]
 
 /**
@@ -97,7 +97,7 @@ const LOADED_BUNDLE_DIRS = [FONTS_DIR, 'reveal', 'themes', BUNDLE_STORYBOOK_DIR,
 export function isLoadedBundleFile(path: string): boolean {
   const key = staticObjectKey(path)
   if (key.startsWith(`${BUILD_DIR}/`))
-    return !key.slice(BUILD_DIR.length + 1).includes('/') && key.endsWith('.css')
+    return !key.slice(BUILD_DIR.length + 1).includes('/') && /\.(?:css|woff2)$/.test(key)
   return LOADED_BUNDLE_DIRS.some(dir => key.startsWith(`${dir}/`))
 }
 

@@ -180,10 +180,10 @@ describe('the security headers plugin', () => {
     const build = 'https://instance-static.s3.fr-par.scw.cloud/_nuxt/'
     const fonts = 'https://instance-static.s3.fr-par.scw.cloud/_fonts/'
     const publicFonts = 'https://instance-static.s3.fr-par.scw.cloud/themes/dsfr/fonts/'
-    for (const name of ['default-src', 'script-src', 'style-src', 'connect-src'])
+    for (const name of ['default-src', 'script-src', 'style-src', 'font-src', 'connect-src'])
       expect(directives[name]!.split(' ')).toContain(build)
     expect(directives['font-src']!.split(' ')).toEqual(expect.arrayContaining([fonts, publicFonts]))
-    expect(Object.values(directives).join(' ').match(/https:\/\/instance-static\S*/g)).toEqual([build, build, build, fonts, publicFonts, build])
+    expect(Object.values(directives).join(' ').match(/https:\/\/instance-static\S*/g)).toEqual([build, build, build, build, fonts, publicFonts, build])
   })
 
   it('lets the inline script of the installed reveal.js speaker view run, in each deck language', () => {
