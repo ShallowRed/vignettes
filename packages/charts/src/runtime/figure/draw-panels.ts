@@ -31,6 +31,8 @@ export interface ChartFrame {
   gap: number
   /** The height a drawing takes at most, unless its description gives one or its rows need more. */
   maxHeight: number
+  /** The blank between the drawings and the texts around them, a part of the height the description gives. */
+  blank: number
   /** The texts of the drawings. */
   text: TextSize
   lang: string
@@ -88,7 +90,7 @@ function alignRowNames(drawing: Drawing) {
 }
 
 /** Draws each panel in its place, and returns their widths. */
-export function drawPanels(plot: typeof Plot, { panels, rows, places, width, gap, maxHeight, text, lang }: ChartFrame): number[] {
+export function drawPanels(plot: typeof Plot, { panels, rows, places, width, gap, maxHeight, blank, text, lang }: ChartFrame): number[] {
   const numbers = chartNumbers(lang)
   const marks = panels.map(panel => panel.marks.map(({ mark, options, numericText }) => {
     const written = numericText && ((row: ChartData['rows'][number]) => {
@@ -130,12 +132,17 @@ export function drawPanels(plot: typeof Plot, { panels, rows, places, width, gap
     return drawing
   }
 
-  // The first drawing gives the scales, and the height of the panels: the one of the description, or the one Plot chooses.
-  const first = panels.map(({ options }, index) => draw(index, options, firstRooms))
-  const fixedHeight = panels[0]!.options.height !== undefined
-  const plotHeight = Math.min(Math.max(...first.map(heightOf)), fixedHeight ? Infinity : Math.min(maxHeight, width / RATIO))
-  /** The height of the marks, the same in each panel. Texts that take more than half of the chart make it higher, and the marks keep the other half. */
-  const marksHeight = ([room]: Room[]) => Math.max(plotHeight / 2, plotHeight - room!.marginTop - room!.marginBottom)
+  // The first drawing gives the scales, and the height of the panels when the description gives none: the one Plot chooses.
+  const given = panels[0]!.options.height as number | undefined
+  const fixedHeight = given !== undefined
+  /** The height of the marks in a drawing. Texts that take more than half of the chart make it higher, and the marks keep the other half. */
+  const marksWithin = (height: number, { marginTop, marginBottom }: Room) => Math.max((given ?? height) / 2, height - marginTop - marginBottom)
+  const [firstRoom] = firstRooms as [Room]
+  const firstHeight = fixedHeight && { height: marksWithin(given - blank, firstRoom) + firstRoom.marginTop + firstRoom.marginBottom }
+  const first = panels.map(({ options }, index) => draw(index, { ...options, ...firstHeight }, firstRooms))
+  const plotHeight = fixedHeight ? given - blank : Math.min(Math.max(...first.map(heightOf)), maxHeight, width / RATIO)
+  /** The height of the marks, the same in each panel. */
+  const marksHeight = ([room]: Room[]) => marksWithin(plotHeight, room!)
 
   let drawings = first
   let drawnRooms = firstRooms

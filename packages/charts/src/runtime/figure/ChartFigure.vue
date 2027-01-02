@@ -54,6 +54,12 @@ const rendering = ref(true)
 let resizeObserver: ResizeObserver | undefined
 let width = 0
 
+/** The blank above the drawings, under the titles, and the one below them, over the caption. */
+function blankAround(figure: HTMLElement): number {
+  const edges = ['.chart-panels', '.chart-drawing', '.chart-caption'].map(edge => figure.querySelector(edge))
+  return edges.reduce((sum, edge) => sum + (edge ? Number.parseFloat(getComputedStyle(edge).marginTop) : 0), 0)
+}
+
 async function draw() {
   try {
     drawFailed.value = false
@@ -79,6 +85,7 @@ async function draw() {
       width: root.value.offsetWidth,
       gap: panelsElement.value ? Number.parseFloat(getComputedStyle(panelsElement.value).columnGap) || 0 : 0,
       maxHeight: Number.parseFloat(style.getPropertyValue('--slide-height')) / 2 || Infinity,
+      blank: blankAround(root.value),
       text: { size: Number.parseFloat(style.fontSize), widthOf: text => canvas.measureText(text).width },
       lang: lang.value,
     })
@@ -263,7 +270,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
   margin-top: 1em;
 }
 
-.chart-panel > .chart-title ~ .chart-drawing {
+.chart-panels:has(.chart-title) .chart-drawing {
   margin-top: 1.3333em;
 }
 
