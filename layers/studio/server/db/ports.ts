@@ -304,6 +304,8 @@ export interface MediaIndex {
    * storage; throws {@link SpaceLimitError} when the space lacks room for it.
    */
   reserve: (mediaName: string, bytes: number) => Promise<void>
+  /** Gives back the room of these images that no deck of the space cites. The first space, which has no limit, keeps them. */
+  release: (names: string[]) => Promise<void>
   /** Records the upload of these images to this deck, which then governs them. */
   record: (deckSlug: string, names: string[]) => Promise<void>
   recordFromMarkdown: (deckSlug: string, raw: string) => Promise<void>
@@ -385,6 +387,24 @@ export type ArchiveWrite
     }
     | { kind: 'alias', alias: string, slug: string }
 
+/** A deck that arrives from another space, by its slug there. */
+export interface ArrivingDeck extends Pick<ArchivedDeck, 'slug' | 'title' | 'theme' | 'family' | 'variantLabel' | 'supersededBy'> {
+  /** One of the folders that arrive with it, by its path there, or a folder of the space it arrives in. */
+  project: string | null
+  /** The text of its published version; null when it has none. */
+  published: string | null
+  /** Its draft, when it holds another text than the published version. */
+  draft: Uint8Array | null
+  /** The images stored for it in the space it arrives in. It governs them, except those that decks cite there and that none governs. */
+  images: string[]
+}
+
+/** What arrives from another space: decks and, before them, a folder followed by its subfolders. */
+export interface Arrival {
+  folders: { slug: string, title: string, color: string | null, icon: string | null }[]
+  decks: ArrivingDeck[]
+}
+
 /** What a space holds. */
 export interface SpaceUsage {
   /** Its decks, trash included. */
@@ -414,6 +434,15 @@ export interface ContentArchive {
   usage: () => Promise<SpaceUsage>
   /** Applies the writes in their order, in one transaction; `by` signs the versions, `at` dates every write. */
   apply: (writes: ArchiveWrite[], stamp: { by: Author, at: Date }) => Promise<void>
+  /**
+   * Adds private decks that come from another space, in one transaction. A name
+   * the space knows already gets a number, a family it knows stays out of the
+   * copy, and no deck nor folder of the space changes.
+   * Throws {@link SpaceLimitError}, and {@link ParentFolderNotLiveError} when a
+   * deck names a folder that is gone. A SQLite database refuses it: it holds a
+   * single space.
+   */
+  add: (arrival: Arrival, stamp: { by: Author, at: Date }) => Promise<void>
 }
 
 /** A text stored with a deck: a published version or a draft snapshot. */
@@ -818,6 +847,8 @@ export interface SpaceStore {
   kind: (id: number) => Promise<SpaceKind>
   /** Gives a space a current name, one it has had included, and a title when there is one; the earlier names stay its own. */
   rename: (id: number, slug: string, title?: string) => Promise<void>
+  /** Gives a space another title; its name stays. */
+  setTitle: (id: number, title: string) => Promise<void>
   /**
    * Lets a space publish, or stops it. A space that starts to publish first
    * turns each of its decks private, trash included, so that an access written

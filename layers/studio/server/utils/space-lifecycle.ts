@@ -12,7 +12,7 @@ import { leaveSpace, useAccountStore } from './users'
 
 /**
  * What a person does to a space they own or have joined, and to their account:
- * leave, close, reopen. The stores hold the rules; this module checks the role
+ * leave, rename, close, reopen. The stores hold the rules; this module checks the role
  * in the space of the route, and gives each refusal its status and its reason.
  */
 
@@ -82,6 +82,20 @@ export async function changeSpace(event: H3Event, change: 'close' | 'reopen'): P
   if (!changed)
     throw createError({ statusCode: 403, statusMessage: 'Owner role required' })
   securityLog(event, change === 'close' ? 'space-closing' : 'space-reopening', { target: id }, login)
+}
+
+/** Gives the space of the route another title, for one of its owners; 409 while the space is closed. */
+export async function renameSpace(event: H3Event, title: string): Promise<void> {
+  const { id: account, login } = await assertSignedIn(event)
+  const space = await joinedSpace(event, account)
+  if (space.role !== 'owner')
+    throw createError({ statusCode: 403, statusMessage: 'Owner role required' })
+  if (space.suspended)
+    throw suspended([space])
+  if (space.closingUntil !== null)
+    throw createError({ statusCode: 409, statusMessage: 'This space is closed' })
+  await useInstanceStores().spaces.setTitle(space.id, title)
+  securityLog(event, 'space-rename', { target: space.id }, login)
 }
 
 /** Takes the signed-in account out of the space of the route, with its grants there. */

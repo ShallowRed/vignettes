@@ -34,6 +34,8 @@ export function createMediaIndex(db: Db): MediaIndex {
       db.insert(spaceMedia).values({ mediaName, bytes, createdAt: new Date() }).onConflictDoNothing().run()
     },
 
+    async release() {},
+
     async record(deckSlug, names) {
       recordDeckMedia(db, deckSlug, names, { origin: true })
     },

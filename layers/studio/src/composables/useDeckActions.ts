@@ -6,6 +6,7 @@ import DeckLifecycleModal from '../components/DeckLifecycleModal.vue'
 import { LIFECYCLE_ICONS, lifecycleActions } from '../utils/deck-lifecycle-actions'
 import { useAppSession } from './useAppSession'
 import { useDeckDownload } from './useDeckDownload'
+import { useSpaceCopy } from './useSpaceCopy'
 
 /** The events of a deck's menu, which the catalog page handles. */
 export interface DeckActionEvents {
@@ -30,6 +31,7 @@ export function useDeckActions(emit: DeckActionEvents) {
   const { space } = useAppSession()
   const freezes = computed(() => !space.value || space.value.id === FIRST_SPACE)
 
+  const { targets: copyTargets, copyDeck } = useSpaceCopy()
   const { downloadPublished, downloadDraft } = useDeckDownload()
 
   function deckActions(item: PresentationListItem, admin: boolean) {
@@ -54,12 +56,17 @@ export function useDeckActions(emit: DeckActionEvents) {
           ? [{ label: t('catalog.deck.downloadDraft'), icon: 'i-lucide-file-pen-line', onSelect: () => downloadDraft(item.slug) }]
           : []),
       ] satisfies DropdownMenuItem[],
-      family: manages
-        ? [
-            { label: t('catalog.deck.createVariant'), icon: 'i-lucide-languages', onSelect: () => emit('duplicate', item, 'variant') },
-            { label: t('catalog.deck.newEdition'), icon: 'i-lucide-copy-plus', onSelect: () => emit('duplicate', item, 'edition') },
-          ]
-        : [],
+      family: [
+        ...(manages
+          ? [
+              { label: t('catalog.deck.createVariant'), icon: 'i-lucide-languages', onSelect: () => emit('duplicate', item, 'variant') },
+              { label: t('catalog.deck.newEdition'), icon: 'i-lucide-copy-plus', onSelect: () => emit('duplicate', item, 'edition') },
+            ]
+          : []),
+        ...(admin && copyTargets.value.length > 0
+          ? [{ label: t('space.copy.menu'), icon: 'i-lucide-copy', onSelect: () => copyDeck(item) }]
+          : []),
+      ] satisfies DropdownMenuItem[],
       lifecycle: lifecycleActions(item, admin && freezes.value).map(action => ({
         label: t(`catalog.lifecycle.${action}.menu`),
         icon: LIFECYCLE_ICONS[action],

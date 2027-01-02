@@ -19,6 +19,8 @@ export type SecurityEvent
     | 'token-creation'
     | 'token-revocation'
     | 'space-creation'
+    | 'space-rename'
+    | 'space-copy'
     | 'space-closing'
     | 'space-reopening'
     | 'space-download'

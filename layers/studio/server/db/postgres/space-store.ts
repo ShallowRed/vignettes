@@ -156,6 +156,14 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
       })
     },
 
+    async setTitle(id, title) {
+      await db.transaction(async (tx) => {
+        await tx.execute(enterSpace(id))
+        await lockSpace(tx)
+        await tx.update(spaces).set({ name: title }).where(eq(spaces.id, id))
+      })
+    },
+
     async setPublishes(id, publishes) {
       return db.transaction(async (tx) => {
         await tx.execute(enterSpace(id))

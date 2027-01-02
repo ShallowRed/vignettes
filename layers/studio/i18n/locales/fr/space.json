@@ -40,6 +40,27 @@
       "failed": "L'espace n'a pas pu être créé.",
       "terms": "En créant un espace, vous acceptez les {terms}.",
       "termsLink": "conditions d'utilisation"
+    },
+    "copy": {
+      "menu": "Copier vers un espace…",
+      "title": "Copier vers un autre espace",
+      "space": "Espace",
+      "folder": "{title}, {decks}",
+      "deckNote": "La copie sera privée. L'historique, les commentaires et les partages resteront avec l'original.",
+      "folderNote": "Les copies seront privées. L'historique, les commentaires et les partages resteront avec les originaux.",
+      "submit": "Copier",
+      "deckDone": "Présentation copiée",
+      "folderDone": "Dossier copié",
+      "into": "{title}, dans {space}",
+      "open": "Ouvrir l'espace",
+      "failed": "La copie n'a pas abouti.",
+      "full": "Pas assez de place dans cet espace, limité à {limit}.",
+      "limits": {
+        "deck-limit": "{limit} présentations",
+        "folder-limit": "{limit} dossiers",
+        "text-limit": "{limit} de textes",
+        "space-full": "{limit} d'images"
+      }
     }
   }
 }

@@ -8,6 +8,7 @@ export const spacesApi = {
   opening: (fetch: Fetcher) => fetch<SpaceOpening>('/api/spaces'),
   create: (fetch: Fetcher, space: CreateSpace) =>
     fetch<{ slug: string }>('/api/spaces', { method: 'POST', body: space }),
+  rename: (fetch: Fetcher, id: number, title: string) => fetch(`/api/spaces/${id}`, { method: 'PATCH', body: { title } }),
   leave: (fetch: Fetcher, id: number) => fetch(`/api/spaces/${id}/leave`, { method: 'POST' }),
   close: (fetch: Fetcher, id: number) => fetch(`/api/spaces/${id}/close`, { method: 'POST' }),
   reopen: (fetch: Fetcher, id: number) => fetch(`/api/spaces/${id}/reopen`, { method: 'POST' }),

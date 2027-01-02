@@ -153,6 +153,13 @@
       "reopen": "Restaurer le compte",
       "reopened": "Compte restauré",
       "reopenFailed": "Le compte n'a pas pu être restauré"
+    },
+    "rename": {
+      "menu": "Renommer…",
+      "title": "Renommer l'espace",
+      "help": "Son adresse et ses liens resteront les mêmes.",
+      "done": "Espace renommé",
+      "failed": "L'espace n'a pas pu être renommé"
     }
   }
 }

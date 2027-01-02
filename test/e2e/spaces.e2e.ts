@@ -259,6 +259,30 @@ test('an account of two spaces changes space from the header, and the studio lea
   await expect(page.getByRole('button', { name: /^Revoke / })).toHaveCount(0)
 })
 
+test('an owner of two spaces copies a deck to a folder of the other one, and opens it there', async ({ page }) => {
+  opened.push(SPACES.first)
+  await signInAsOwner(page, SPACES.studio)
+  const title = `Copiée ${randomBytes(3).toString('hex')}`
+  const slug = await createDeck(page, title, { publish: true })
+  const folder = `Reçues ${randomBytes(3).toString('hex')}`
+  expect((await page.request.post(`${SPACES.studio}/${SPACES.first}/api/admin/projects`, { headers: { origin: SPACES.studio }, data: { title: folder } })).ok()).toBe(true)
+
+  await gotoHydrated(page, `${SPACE}/projects/divers`)
+  await page.getByRole('button', { name: `Actions for “${title}”` }).click()
+  await page.getByRole('menuitem', { name: 'Copy to a space…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Copy to another space' })
+  await dialog.getByRole('combobox', { name: 'Space' }).click()
+  await page.getByRole('option', { name: 'Atelier' }).click()
+  await dialog.getByRole('combobox', { name: 'Folder' }).click()
+  await page.getByRole('option', { name: folder }).click()
+  await dialog.getByRole('button', { name: 'Copy', exact: true }).click()
+  await page.getByRole('button', { name: 'Open the space' }).click()
+  await expect(page).toHaveURL(`${SPACES.studio}/${SPACES.first}/`)
+  const address = await page.getByRole('link', { name: folder }).getAttribute('href')
+  await gotoHydrated(page, `${SPACES.studio}${address}`)
+  await expect(page.locator(`a[href="/${SPACES.first}/edit/${slug}"]`).first()).toBeVisible()
+})
+
 test('the header shows a long name of a space whole when it has the room, and its menu fits a phone', async ({ page }) => {
   const name = 'Direction interministérielle de la transformation publique et de l’innovation'
   await signInAsOwner(page, SPACES.studio)

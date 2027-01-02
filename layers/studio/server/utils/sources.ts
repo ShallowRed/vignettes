@@ -87,7 +87,7 @@ export function useProjectStore() {
 /** The rows the content scripts exchange with an instance. */
 export function useContentArchive(): ContentArchive {
   const archive = useStores().archive
-  return { ...archive, apply: (...writes) => withinSpaceLimits(archive.apply(...writes)) }
+  return { ...archive, apply: (...writes) => withinSpaceLimits(archive.apply(...writes)), add: (...arrival) => withinSpaceLimits(archive.add(...arrival)) }
 }
 
 /** Rewrites of the stored content, such as a theme rename. */

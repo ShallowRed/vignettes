@@ -77,9 +77,11 @@ const currentProject = computed(() => projects.value.find(p => p.slug === projec
 // Divers and a folder slug left on decks without its project row have nothing to manage.
 const canManageProject = computed(() => isOwner.value && Boolean(currentProject.value))
 const projectActions = useProjectActions()
+const { targets: copyTargets, copyFolder } = useSpaceCopy()
 const folderActions = computed(() => projectActions({
   edit: () => openProjectEdit(currentProject.value!),
   ...(!routeSub.value && { manageAccess: () => openProjectAccess(currentProject.value!) }),
+  ...(copyTargets.value.length > 0 && { copy: () => copyFolder(currentProject.value!, subtreeDeckCount(presentations.value, currentProject.value!.slug)) }),
   remove: () => openProjectDelete(currentProject.value!),
 }))
 
