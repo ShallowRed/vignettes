@@ -117,11 +117,34 @@ S6,12700,126
 ```
 ::
 
+## Hauteur
+
+::Chart
+---
+alt: Demandes et réponses par canal
+caption: Demandes reçues en 2025
+height: 200
+x: { axis: null }
+marks:
+  - { mark: barX, x: $panel, y: canal }
+panels:
+  - { field: demandes }
+  - { field: réponses, title: Réponses }
+---
+```csv
+canal,demandes,réponses
+En ligne,2480,2310
+Guichet,1850,1850
+Téléphone,920,870
+```
+::
+
 ## Commentaires
 
 ::Chart
 ---
 alt: Demandes par canal, avec un commentaire
+caption: Demandes reçues en 2025
 height: 120
 marks:
   - { mark: barX, x: demandes, y: canal }

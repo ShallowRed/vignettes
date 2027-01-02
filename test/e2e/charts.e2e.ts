@@ -94,6 +94,15 @@ for (const slide of ['barres', 'commentaires', 'lignes-groupees']) {
   })
 }
 
+test('the height of a chart holds its drawing and the blank that parts it from its titles and its caption', async ({ page }) => {
+  const chart = await openChart(page, 'hauteur')
+  const height = await chart.evaluate((figure: HTMLElement) => {
+    const edge = (selector: string) => figure.querySelector(selector)!.getBoundingClientRect()
+    return (edge('.chart-caption').top - edge('.chart-panel .chart-title').bottom) / (figure.getBoundingClientRect().width / figure.offsetWidth)
+  })
+  expect(height).toBeCloseTo(200, 0)
+})
+
 test('the texts of a chart leave its marks half of its height and a sixteenth of its width', async ({ page }) => {
   const chart = await openChart(page, 'commentaires')
   const marks = await chart.evaluate((figure: HTMLElement) => ({

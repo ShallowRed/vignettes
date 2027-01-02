@@ -62,8 +62,8 @@ const props = defineProps<{
    */
   color?: Record<string, unknown>
   /**
-   * Height of each panel, in pixels of the slide; it grows when the texts leave the marks less than half of it.
-   * @fr Hauteur de chaque panneau, en pixels de diapositive ; elle augmente quand les textes en laissent moins de la moitié aux marques.
+   * Height of each panel, in pixels of the slide, with the blank between its drawing, its titles and `caption`. It grows when the texts leave the marks less than half of it, and the legend of the colors adds its own height.
+   * @fr Hauteur de chaque panneau, en pixels de diapositive, avec le blanc entre son dessin, ses titres et `caption`. Elle augmente quand les textes en laissent moins de la moitié aux marques, et la légende des couleurs s'y ajoute.
    */
   height?: number
   /**
