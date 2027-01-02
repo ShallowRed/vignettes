@@ -11,10 +11,12 @@ import { useAccountRefresh } from '../composables/useAccountRefresh'
 import { useAppSession } from '../composables/useAppSession'
 import { accountQuery } from '../queries'
 import { longDate } from '../utils/short-date'
+import { isAlmostFull } from '../utils/space-room'
 
 /**
- * The account of the person and its spaces: rename one, leave it, close it, reopen it,
- * close the account. A closed account reads here until when it reopens. An
+ * The account of the person and its spaces: change the name or the address of
+ * one, see its room, download it, leave it, close it, reopen it, close the
+ * account. A closed account reads here until when it reopens. An
  * instance whose accounts create no space only reopens what is closed.
  */
 definePageMeta({
@@ -63,6 +65,7 @@ function stateOf(space: Space): string {
 const target = ref<Space>()
 const current = computed(() => account.value?.spaces.find(space => space.id === target.value?.id) ?? target.value)
 const renameOpen = ref(false)
+const roomOpen = ref(false)
 const leaveOpen = ref(false)
 const closeOpen = ref(false)
 const accountOpen = ref(false)
@@ -81,13 +84,16 @@ function actionsOn(space: Space): DropdownMenuItem[] {
     return []
   const leaves = space !== personal.value && !(space.suspended && space.soleOwner)
   const closes = space.role === 'owner' && !space.suspended && space.id !== FIRST_SPACE
+  const owns = space.role === 'owner' && !space.suspended
   return [
-    ...(space.role === 'owner' && !space.suspended ? [{ label: t('account.rename.menu'), icon: 'i-lucide-pencil', onSelect: () => openOn(space, renameOpen) }] : []),
+    ...(owns ? [{ label: t('account.rename.menu'), icon: 'i-lucide-pencil', onSelect: () => openOn(space, renameOpen) }] : []),
+    ...(space.room.length > 0 ? [{ label: t('account.room.menu'), icon: 'i-lucide-gauge', onSelect: () => openOn(space, roomOpen) }] : []),
+    ...(owns ? [{ label: t('account.space.download'), icon: 'i-lucide-download', ...archiveLink(space.id) }] : []),
     ...(leaves ? [{ label: t('account.space.leave'), icon: 'i-lucide-log-out', onSelect: () => openOn(space, leaveOpen) }] : []),
     ...(closes ? [{ label: t('account.space.close'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => openOn(space, closeOpen) }] : []),
   ]
 }
-const rows = computed(() => account.value?.spaces.map(space => ({ space, state: stateOf(space), actions: actionsOn(space) })) ?? [])
+const rows = computed(() => account.value?.spaces.map(space => ({ space, state: stateOf(space), full: space.room.some(isAlmostFull), actions: actionsOn(space) })) ?? [])
 
 const { mutate: reopenSpace, isLoading: reopening, variables: reopened } = useMutation({
   mutation: (space: Space) => spacesApi.reopen($fetch, space.id),
@@ -213,7 +219,7 @@ const closedActions = computed<ButtonProps[]>(() => [
               class="flex flex-col gap-2"
             >
               <li
-                v-for="{ space, state, actions } in rows"
+                v-for="{ space, state, full, actions } in rows"
                 :key="space.id"
                 class="flex flex-wrap items-center gap-3 list-row"
               >
@@ -234,7 +240,12 @@ const closedActions = computed<ButtonProps[]>(() => [
                     </NuxtLink>
                   </p>
                   <p class="text-xs text-muted wrap-anywhere">
-                    {{ state }}
+                    {{ state }}<template v-if="full">
+                      · <UIcon
+                        name="i-lucide-triangle-alert"
+                        class="size-3.5 align-text-bottom text-warning"
+                      /> {{ t('account.room.almostFull') }}
+                    </template>
                   </p>
                 </div>
                 <UButton
@@ -287,6 +298,11 @@ const closedActions = computed<ButtonProps[]>(() => [
           <SpaceRenameModal
             v-if="current"
             v-model:open="renameOpen"
+            :space="current"
+          />
+          <SpaceRoomModal
+            v-if="current"
+            v-model:open="roomOpen"
             :space="current"
           />
           <SpaceLeaveModal

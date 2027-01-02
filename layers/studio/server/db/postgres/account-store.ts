@@ -1,6 +1,7 @@
-import type { AccountSpace, AccountStore } from '#shared/access'
+import type { AccountProfile, AccountSpace, AccountStore } from '#shared/access'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import type { AccountAuthor } from '../../../shared/presentations/authors.ts'
+import type { SpaceRoom } from '../../../shared/spaces/index.ts'
 import type { PostgresDb } from './index.ts'
 import { randomInt } from 'node:crypto'
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
@@ -11,10 +12,10 @@ import { SoleOwnerError, SpacesChangedError, SuspendedSpaceError } from '../port
 import { readRole } from '../stored-values.ts'
 import { asAccount, enterSpace } from './index.ts'
 import { hasOtherOpenOwner, readOtherOpenOwner } from './owners.ts'
-import { lockSpaces } from './quota.ts'
+import { lockSpaces, spaceUsage } from './quota.ts'
 import { retryOnce } from './retry.ts'
 import { commentMessages, commentThreads, deckDraftSnapshots, deckPermissions, deckVersions, personalTokens, projectPermissions, spaceMembers, spaces, users } from './schema.ts'
-import { CLOSING, PERSONAL_ACCOUNT, renewClosing, SUSPENSION } from './space-store.ts'
+import { CLOSING, PERSONAL_ACCOUNT, renewClosing, spacesOutOfNames, SUSPENSION } from './space-store.ts'
 
 type NewUser = Omit<typeof users.$inferInsert, 'id'>
 
@@ -124,6 +125,17 @@ export async function removeAccount(tx: PostgresDb, account: AccountAuthor): Pro
   await tx.update(spaces).set({ createdBy: null }).where(eq(spaces.createdBy, id))
   await tx.delete(personalTokens).where(eq(personalTokens.userId, id))
   await tx.delete(users).where(eq(users.id, id))
+}
+
+/** What the space of the transaction holds of each limit it has. */
+async function readRoom(tx: PostgresDb, limits: Partial<Record<SpaceRoom['of'], number | null>>): Promise<SpaceRoom[]> {
+  if (Object.values(limits).every(limit => limit === null))
+    return []
+  const { decks, textBytes, imageBytes } = await spaceUsage(tx)
+  return Object.entries({ decks, texts: textBytes, images: imageBytes }).flatMap(([of, used]) => {
+    const limit = limits[of as SpaceRoom['of']] ?? null
+    return limit === null ? [] : [{ of: of as SpaceRoom['of'], used, limit }]
+  })
 }
 
 /** PostgreSQL adapter for the `AccountStore` port. */
@@ -274,17 +286,24 @@ export function createAccountStore(db: PostgresDb): AccountStore {
       if (!row)
         return null
       const joined = await spacesOf(id)
-      const owned = joined.filter(space => space.role === 'owner' && !space.invited)
-      const closed = new Set((await db.select({ id: spaces.id }).from(spaces).where(and(inArray(spaces.id, joined.map(space => space.id)), isNotNull(spaces.closingAt)))).map(space => space.id))
-      const alone = new Set<number>()
-      await db.transaction(async (tx) => {
-        for (const space of owned) {
+      const ids = joined.map(space => space.id)
+      const stored = new Map((await db.select({ id: spaces.id, closing: spaces.closingAt, decks: spaces.deckLimit, texts: spaces.textLimitBytes, images: spaces.mediaLimitBytes }).from(spaces).where(inArray(spaces.id, ids))).map(({ id: space, ...rest }) => [space, rest]))
+      const fixed = await spacesOutOfNames(db, ids)
+      return db.transaction(async (tx) => {
+        const described: AccountProfile['spaces'] = []
+        for (const space of joined) {
+          const { closing = null, ...limits } = stored.get(space.id) ?? {}
           await tx.execute(enterSpace(space.id))
-          if (!await readOtherOpenOwner(tx, id))
-            alone.add(space.id)
+          described.push({
+            ...space,
+            soleOwner: space.role === 'owner' && !space.invited && !await readOtherOpenOwner(tx, id),
+            closedItself: closing !== null,
+            addressFixed: fixed.has(space.id),
+            room: space.role === 'viewer' || space.invited || space.suspended || space.closingUntil ? [] : await readRoom(tx, limits),
+          })
         }
+        return { ...row, spaces: described }
       })
-      return { ...row, spaces: joined.map(space => ({ ...space, soleOwner: alone.has(space.id), closedItself: closed.has(space.id) })) }
     },
 
     async close(id) {

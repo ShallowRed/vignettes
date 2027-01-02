@@ -92,10 +92,22 @@ export function openingRefusal(kind: SpaceKind, { emailVerified, hasPersonal, cr
   return kind === 'personal' && hasPersonal ? 'personal-space-exists' : null
 }
 
+/** The most names a space has had once one of its owners changes its address: the first one and three changes. Each of them stays its own. */
+export const MAX_SPACE_NAMES = 4
+
+/** What a space holds of one of its limits: a number of decks, or a weight in bytes. */
+export interface SpaceRoom {
+  of: 'decks' | 'texts' | 'images'
+  used: number
+  limit: number
+}
+
 /** The `data.reason` of the refusal of a name that another space has, or has had. */
 export const SPACE_NAME_TAKEN = 'space-name-taken'
 /** The `data.reason` of the refusal of a name that no space takes. */
 export const SPACE_NAME_INVALID = 'space-name-invalid'
+/** The `data.reason` of the refusal of another name for a space that has had `MAX_SPACE_NAMES`. */
+export const SPACE_NAME_LIMIT = 'space-name-limit'
 /** The `data.reason` of the refusal of a role that a personal space gives to nobody. */
 export const ROLE_NOT_IN_PERSONAL_SPACE = 'role-not-in-personal-space'
 

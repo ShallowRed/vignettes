@@ -28,7 +28,7 @@ export function takeArchivePlace(account: number): (() => void) | undefined {
 }
 
 /** Stops the archive of a space that the operator suspended, or that the instance erased, whose decks would be missing. */
-async function assertStillClosed(): Promise<void> {
+async function assertReadable(): Promise<void> {
   const { suspension, erased } = await useInstanceStores().spaces.state(currentSpace())
   if (erased)
     throw new Error('The space is erased during its download')
@@ -52,7 +52,7 @@ async function* spaceBytes(names: ArchiveNames): AsyncGenerator<Uint8Array> {
     stores: useStores(),
     readImage: async (name: string) => (await readMedia(name))?.body,
     readDraft: currentDraftText,
-    assertReadable: assertStillClosed,
+    assertReadable,
   }
   for await (const entry of spaceEntries(source, names))
     yield* pieces(zip.add(entry))

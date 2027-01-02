@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { SpaceKind } from '#shared/spaces'
-import { hasSpaceNameForm, isSpaceName } from '#shared/origins/space-address'
-import { limitsOf, SPACE_KINDS, SPACE_NAME_INVALID, SPACE_NAME_TAKEN, weightLabel } from '#shared/spaces'
+import { limitsOf, SPACE_KINDS, weightLabel } from '#shared/spaces'
 import { proposedSpaceName, SPACE_TITLE_LENGTH } from '#shared/spaces/creation'
 import { useMutation } from '@pinia/colada'
 import { spacesApi } from '../api'
 import { useDerivedSlug } from '../composables/useDerivedSlug'
+import { useSpaceName } from '../composables/useSpaceName'
 import { refusalData, requestErrorMessage } from '../utils/request-error'
 import { longDate } from '../utils/short-date'
 
@@ -26,7 +26,6 @@ const emit = defineEmits<{ cancel: [], refused: [] }>()
 const { t, locale } = useI18n()
 const legal = useLegalPages()
 const { openSpace } = useSpaceAddress()
-const { host } = useRequestURL()
 
 const kind = ref<SpaceKind>(props.hasPersonal ? 'team' : 'personal')
 function draft(title: string) {
@@ -41,7 +40,7 @@ const title = computed({
 })
 const slug = computed({
   get: () => drafts[kind.value].slug.value,
-  set: (value) => { drafts[kind.value].slug.value = value.trim().toLowerCase() },
+  set: (value) => { drafts[kind.value].slug.value = value },
 })
 
 const hadPersonal = computed(() => props.personalClosingUntil === null ? t('space.new.hasPersonal') : t('space.new.closedPersonal', { date: longDate(props.personalClosingUntil, locale.value) }))
@@ -55,20 +54,13 @@ const limits = computed(() => {
   return { decks: deckLimit, texts: weightLabel(textLimitBytes, locale.value), images: weightLabel(mediaLimitBytes, locale.value) }
 })
 
-/** The names the server refused, with its reason. */
-const refused = reactive(new Map<string, 'taken' | 'reserved'>())
-const slugError = computed(() => {
-  const known = refused.get(slug.value) ?? (slug.value && !isSpaceName(slug.value) ? hasSpaceNameForm(slug.value) ? 'reserved' : 'invalid' : undefined)
-  return known && t(`space.new.address.${known}`)
-})
+const { slugError, blockedReason: slugBlocked, refuse } = useSpaceName(slug)
 const blockedReason = computed(() => {
   if (kind.value === 'personal' && props.hasPersonal)
     return hadPersonal.value
   if (!title.value.trim())
     return t('catalog.form.missing.name')
-  if (!slug.value)
-    return t('catalog.form.missing.address')
-  return slugError.value && t('space.new.address.change')
+  return slugBlocked.value
 })
 
 const errorMessage = ref('')
@@ -76,11 +68,10 @@ const { mutate: create, isLoading: pending, status } = useMutation({
   mutation: () => spacesApi.create($fetch, { kind: kind.value, slug: slug.value, title: title.value.trim() }),
   onSuccess: space => openSpace(space.slug),
   onError(error: any) {
-    const reason = refusalData(error)?.reason
-    if (reason === SPACE_NAME_TAKEN || reason === SPACE_NAME_INVALID)
-      refused.set(slug.value, reason === SPACE_NAME_TAKEN ? 'taken' : 'reserved')
+    if (refuse(slug.value, error))
+      return
     // The account changed since the page opened, for instance in another tab: the page reads why again.
-    else if (reason)
+    if (refusalData(error)?.reason)
       emit('refused')
     else if (error?.statusCode === 401)
       errorMessage.value = t('space.new.signedOut')
@@ -124,30 +115,12 @@ function submit() {
         class="w-full"
       />
     </UFormField>
-    <UFormField
-      :label="t('common.fields.address')"
-      required
+    <SpaceAddressField
+      v-model="slug"
       :error="slugError"
       :help="t('space.new.address.help')"
-    >
-      <UFieldGroup class="w-full">
-        <UBadge
-          color="neutral"
-          variant="outline"
-          class="font-mono text-muted max-w-1/2"
-          :label="`${host}/`"
-          :ui="{ label: 'truncate' }"
-        />
-        <UInput
-          v-model="slug"
-          :maxlength="63"
-          :disabled="sending"
-          autocapitalize="none"
-          spellcheck="false"
-          class="flex-1 min-w-0 font-mono"
-        />
-      </UFieldGroup>
-    </UFormField>
+      :disabled="sending"
+    />
     <p class="text-sm text-muted text-pretty">
       {{ t(`space.new.privacy.${kind}`) }} {{ t('space.new.limits', limits) }}
     </p>

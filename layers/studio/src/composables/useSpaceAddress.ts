@@ -98,7 +98,7 @@ export function useSpaceAddress() {
     return { to: '/account', external: true }
   }
 
-  /** The link that downloads the decks of a closed space, for one of its owners. */
+  /** The link that downloads the decks of a space, for one of its owners. */
   function archiveLink(id: number): { to: string, external: true } {
     return { to: `/api/spaces/${id}/archive`, external: true }
   }

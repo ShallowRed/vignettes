@@ -9,7 +9,7 @@ import { markdownToYDocUpdate } from '../../layers/studio/shared/collab/ydoc'
 import { ADAPTERS, useAdapter } from './helpers/adapters'
 import { anon, asUser, captureError, stubH3Globals } from './helpers/server-db'
 
-// The archive of a closed space, written while the browser reads it.
+// The archive of a space, written while the browser reads it.
 stubH3Globals()
 const fixture = vi.hoisted(() => ({
   inSpace: undefined as unknown as (space: number) => SpaceStores,
@@ -271,8 +271,9 @@ describe('the route of the archive', () => {
   const FILES = ['bilan.zip', 'guide.md']
   const LATER = '/account?download=later'
 
-  it('answers an owner of a closed space alone', async () => {
-    await expect(ask(eve)).resolves.toBe(409)
+  it('answers an owner alone, for an open space and a closed one', async () => {
+    await expect(ask(eve)).resolves.toEqual(FILES)
+    await expect(ask(edi)).resolves.toBe(403)
     await db.instance.spaces.close(space, EVE)
     await expect(ask(eve)).resolves.toEqual(FILES)
     expect(console.info).toHaveBeenCalledWith(expect.stringMatching(/^\[security\] space-download .*by eve/))

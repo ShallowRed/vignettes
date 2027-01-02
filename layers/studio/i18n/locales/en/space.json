@@ -20,7 +20,7 @@
         "help": "It will be in your links, and anyone will be able to tell that it is taken.",
         "taken": "This address is already taken.",
         "reserved": "This address is reserved.",
-        "invalid": "An address is written with lowercase letters without accents, digits and hyphens.",
+        "invalid": "Use only lowercase letters without accents, digits and hyphens.",
         "change": "Change the address."
       },
       "privacy": {

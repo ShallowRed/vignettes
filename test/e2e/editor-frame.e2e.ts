@@ -1,7 +1,8 @@
-import type { Browser, Page, WebSocketRoute } from '@playwright/test'
+import type { Browser, Page } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { holdConnections } from './fixtures/connections.ts'
 import { dragFile, recordDrags } from './fixtures/file-drag.ts'
 import { PIXEL } from './fixtures/pixel.ts'
 import { createDeck, DECKS, editorFrame, expectEditorLoaded, gotoEditor, signInAsOwner, STUDIO } from './fixtures/servers.ts'
@@ -34,28 +35,6 @@ async function openForOwner(browser: Browser, slug: string): Promise<Page> {
   await signInAsOwner(page, STUDIO)
   await gotoEditor(page, `/edit/${slug}`)
   return page
-}
-
-/** Holds the connections of the shared draft, which the test cuts then lets through again. */
-async function holdConnections(page: Page) {
-  let cut = false
-  const open = new Set<{ page: WebSocketRoute, server: WebSocketRoute }>()
-  await page.routeWebSocket(/\/collab/, (route) => {
-    if (cut)
-      return route.close()
-    open.add({ page: route, server: route.connectToServer() })
-  })
-  return {
-    async cut() {
-      cut = true
-      for (const { page, server } of open)
-        await Promise.all([page.close(), server.close()])
-      open.clear()
-    },
-    restore: () => {
-      cut = false
-    },
-  }
 }
 
 /** Loads the frame again, and waits until its earlier page has left. */

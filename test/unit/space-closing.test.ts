@@ -219,6 +219,65 @@ describe('renaming a space', () => {
   })
 })
 
+describe('changing the address of a space', () => {
+  const move = (visitor: Visitor, slug: unknown, id = team) => ask(visitor, 'rename', id, { title: 'Équipe', slug })
+  const current = async () => (await spaces().list()).find(space => space.id === team)!.slug
+
+  it('leads a page under the earlier address to the current one, and answers a route there', async () => {
+    await expect(move(eve, 'lilas')).resolves.toEqual({ renamed: true })
+    await visit(eve, '/')
+    await origins(event)
+    expect(event.redirectedTo).toBe('/lilas/')
+    await expect(visit(edi, '/api/presentations')).resolves.toBe('answered')
+    expect(event.context.requestSpace).toMatchObject({ id: team, slug: 'lilas', written: 'equipe' })
+  })
+
+  it('tells why it refuses a name, and keeps the address', async () => {
+    await expect(move(edi, 'lilas')).resolves.toEqual([403, undefined])
+    await expect(move(eve, 'login')).resolves.toEqual([400, 'space-name-invalid'])
+    // The name of the studio, `app.example`, whose deck origin would be the studio.
+    await expect(move(eve, 'app')).resolves.toEqual([400, 'space-name-invalid'])
+    await expect(move(eve, 'atelier')).resolves.toEqual([409, 'space-name-taken'])
+    await expect(move(eve, 12)).resolves.toEqual([400, undefined])
+    await expect(current()).resolves.toBe('equipe')
+    for (const slug of ['lilas', 'roses', 'iris'])
+      await expect(move(eve, slug)).resolves.toEqual({ renamed: true })
+    await expect(move(eve, 'pivoines')).resolves.toEqual([403, 'space-name-limit'])
+    await expect(move(eve, 'iris')).resolves.toEqual({ renamed: true })
+    const fixed = (await ask(eve, '/api/account')).spaces.map((joined: any) => [joined.id, joined.addressFixed])
+    expect(fixed).toEqual([[personal, false], [team, true]])
+  })
+
+  it('counts each name tried, and not a change of the title', async () => {
+    for (let attempt = 0; attempt < 20; attempt++)
+      await move(eve, 'atelier')
+    await expect(move(eve, 'lilas')).resolves.toEqual([429, undefined])
+    await expect(move(eve, 'equipe')).resolves.toEqual({ renamed: true })
+  })
+})
+
+describe('the room of a space, on the page of an account', () => {
+  const roomsOf = async (visitor: Visitor) => (await ask(visitor, '/api/account')).spaces.map(({ id, room }: any) => [id, room.map(({ of, used, limit }: any) => [of, used, limit])])
+
+  it('is for its owners and its editors, while it is open, and lists the limits it has', async () => {
+    await db.inSpace(team).content.writer.save({ slug: 'bilan', raw: '# Été', actor: 'unknown', accessFromText: true })
+    await db.inSpace(team).members.setRole(ZOE, 'viewer')
+    const held = [['decks', 1, 300], ['texts', 7, 500 * 1024 ** 2], ['images', 0, 1024 ** 3]]
+    await expect(roomsOf(edi)).resolves.toEqual([[team, held]])
+    await expect(roomsOf(eve)).resolves.toEqual([[personal, [['decks', 0, 100], ['texts', 0, 100 * 1024 ** 2], ['images', 0, 200 * 1024 ** 2]]], [team, held]])
+    await expect(roomsOf(zoe)).resolves.toEqual([[team, []]])
+    await db.inSpace(team).members.invite({ userId: NOB, role: 'editor', invitedAs: 'nob', grantedBy: 'eve' })
+    await expect(roomsOf(nob)).resolves.toEqual([[team, []]])
+    await spaces().setSuspension(team, 'Hameçonnage')
+    await expect(roomsOf(edi)).resolves.toEqual([[team, []]])
+    await spaces().setSuspension(team, null)
+    await spaces().setLimits(team, { deckLimit: null, mediaLimitBytes: null })
+    await expect(roomsOf(edi)).resolves.toEqual([[team, [held[1]]]])
+    await spaces().close(team, EVE)
+    await expect(roomsOf(edi)).resolves.toEqual([[team, []]])
+  })
+})
+
 describe('leaving a space', () => {
   it('takes out the member with its grants, from an open, a closed or a suspended space', async () => {
     for (const before of [() => {}, () => spaces().close(team, EVE), () => spaces().setSuspension(team, 'Hameçonnage')]) {
@@ -413,8 +472,8 @@ describe('the page of an account', () => {
       avatarUrl: null,
       email: 'eve@example.org',
       spaces: [
-        { id: personal, slug: 'eve', name: 'Eve', kind: 'personal', role: 'owner', suspended: false, closingUntil: null, invited: false, soleOwner: true, closedItself: false },
-        { id: team, slug: 'equipe', name: 'Équipe', kind: 'team', role: 'owner', suspended: false, closingUntil: null, invited: false, soleOwner: true, closedItself: false },
+        { id: personal, slug: 'eve', name: 'Eve', kind: 'personal', role: 'owner', suspended: false, closingUntil: null, invited: false, soleOwner: true, closedItself: false, addressFixed: false, room: expect.any(Array) },
+        { id: team, slug: 'equipe', name: 'Équipe', kind: 'team', role: 'owner', suspended: false, closingUntil: null, invited: false, soleOwner: true, closedItself: false, addressFixed: false, room: expect.any(Array) },
       ],
     })
     await db.inSpace(team).members.setRole(ZOE, 'owner')

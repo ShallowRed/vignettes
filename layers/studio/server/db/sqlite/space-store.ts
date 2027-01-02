@@ -53,8 +53,8 @@ export function createSpaceStore(db: SqliteDb): SpaceStore {
       })
     },
 
-    async setTitle(id, title) {
-      db.update(spaces).set({ name: title }).where(eq(spaces.id, id)).run()
+    async edit() {
+      throw new Error('The command space-rename names the space of a SQLite database')
     },
 
     async setPublishes(id, publishes) {

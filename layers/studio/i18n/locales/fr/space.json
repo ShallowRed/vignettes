@@ -20,7 +20,7 @@
         "help": "Elle sera dans vos liens, et toute personne pourra savoir qu'elle est prise.",
         "taken": "Cette adresse est déjà prise.",
         "reserved": "Cette adresse est réservée.",
-        "invalid": "Une adresse s'écrit avec des lettres minuscules sans accent, des chiffres et des tirets.",
+        "invalid": "Utilisez seulement des lettres minuscules sans accent, des chiffres et des tirets.",
         "change": "Changez l'adresse."
       },
       "privacy": {

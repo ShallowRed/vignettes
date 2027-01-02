@@ -710,6 +710,14 @@ export class SpaceNameTakenError extends Error {
   }
 }
 
+/** The space has had `MAX_SPACE_NAMES` names, and its owners give it no other one. */
+export class SpaceNameLimitError extends Error {
+  constructor(space: number) {
+    super(`The space ${space} has had as many names as its owners may give it`)
+    this.name = 'SpaceNameLimitError'
+  }
+}
+
 /** No space takes this name (`isSpaceName` of `shared/origins/space-address.ts`). */
 export class InvalidSpaceNameError extends Error {
   constructor(name: string) {
@@ -847,8 +855,13 @@ export interface SpaceStore {
   kind: (id: number) => Promise<SpaceKind>
   /** Gives a space a current name, one it has had included, and a title when there is one; the earlier names stay its own. */
   rename: (id: number, slug: string, title?: string) => Promise<void>
-  /** Gives a space another title; its name stays. */
-  setTitle: (id: number, title: string) => Promise<void>
+  /**
+   * Gives a space another title, and another current name when there is a
+   * `slug`, for an account; returns false when the account is not an open owner
+   * of it. Throws {@link SpaceNameLimitError} for a name the space has not had,
+   * once it has had `MAX_SPACE_NAMES`. A SQLite database refuses it.
+   */
+  edit: (id: number, account: number, change: { title: string, slug?: string }) => Promise<boolean>
   /**
    * Lets a space publish, or stops it. A space that starts to publish first
    * turns each of its decks private, trash included, so that an access written

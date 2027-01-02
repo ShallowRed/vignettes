@@ -56,7 +56,7 @@ export async function reserveDecks(tx: PostgresDb, slugs: string[]): Promise<voi
 }
 
 /** The weight of the versions, the snapshots and the drafts of the space, which PostgreSQL gives without reading them. */
-export async function textUsage(db: PostgresDb): Promise<number> {
+async function textUsage(db: PostgresDb): Promise<number> {
   const weigh = async (table: PgTable, content: PgColumn) => {
     const [total] = await db.select({ bytes: sql`coalesce(sum(octet_length(${content})), 0)`.mapWith(Number) }).from(table)
     return total!.bytes
@@ -112,10 +112,16 @@ export function removalStale() {
 }
 
 /** The weight of the images that the limit of the space counts, and of the released ones, whose files stay a few days. */
-export async function mediaUsage(db: PostgresDb): Promise<Pick<SpaceUsage, 'imageBytes' | 'releasedBytes'>> {
+async function mediaUsage(db: PostgresDb): Promise<Pick<SpaceUsage, 'imageBytes' | 'releasedBytes'>> {
   const weigh = (condition: SQL) => sql`coalesce(sum(${spaceMedia.bytes}) filter (where ${condition}), 0)`.mapWith(Number)
   const [total] = await db.select({ imageBytes: weigh(COUNTED), releasedBytes: weigh(sql`not ${COUNTED}`) }).from(spaceMedia)
   return total!
+}
+
+/** What the space holds, as its limits count it. */
+export async function spaceUsage(db: PostgresDb): Promise<SpaceUsage> {
+  const [held] = await db.select({ decks: count() }).from(decks)
+  return { decks: held!.decks, textBytes: await textUsage(db), ...await mediaUsage(db) }
 }
 
 /**

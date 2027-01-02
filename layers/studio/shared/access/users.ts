@@ -1,5 +1,5 @@
 import type { Author } from '../presentations/authors'
-import type { SpaceKind } from '../spaces/index'
+import type { SpaceKind, SpaceRoom } from '../spaces/index'
 import type { AccountRole, Role } from './roles'
 
 /**
@@ -74,10 +74,12 @@ export interface AccountProfile {
   /** The address its provider verified. */
   email: string | null
   /**
-   * Its spaces, by id: whether it is the only open owner of each, and whether
-   * a person closed the space itself, which stays closed when the account reopens.
+   * Its spaces, by id: whether it is the only open owner of each, whether
+   * a person closed the space itself, which stays closed when the account
+   * reopens, whether its owners have changed its address as often as they may,
+   * and, for an account that writes in it, what it holds of each of its limits.
    */
-  spaces: (AccountSpace & { soleOwner: boolean, closedItself: boolean })[]
+  spaces: (AccountSpace & { soleOwner: boolean, closedItself: boolean, addressFixed: boolean, room: SpaceRoom[] })[]
 }
 
 /**
