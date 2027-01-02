@@ -13,6 +13,15 @@ import { serverConfig } from './config'
 import { fileUnder, requestPathSegments } from './request-path'
 import { makeS3Client, readObject } from './s3-client'
 
+/** A file of the content directory under `prefix`, by the segments of its path, with the type the bucket gives it; undefined when it is missing. */
+export async function readDeckAsset(prefix: string, parts: string[]): Promise<{ body: Buffer, contentType?: string } | undefined> {
+  const cfg = serverConfig().frozenS3
+  if (isS3BucketConfigured(cfg))
+    return await readObject(cfg, deckAssetKey(prefix, ...parts))
+  const folder = resolve(process.cwd(), deckAssetLocalPath(serverConfig().contentDir, prefix))
+  return await readFile(fileUnder(folder, parts)).then(body => ({ body }), () => undefined)
+}
+
 /**
  * Serve a deck asset of the content directory (`presentations/assets/<prefix>/...`,
  * referenced by decks as `/<prefix>/...`): from the bucket on a deployment,
@@ -31,11 +40,7 @@ export async function serveDeckAsset(event: H3Event, prefix: string, { gated = f
   if (access && !access.allowed)
     throw createError({ statusCode: 404, statusMessage: 'Not found' })
 
-  const cfg = serverConfig().frozenS3
-  const folder = resolve(process.cwd(), deckAssetLocalPath(serverConfig().contentDir, prefix))
-  const file = isS3BucketConfigured(cfg)
-    ? await readObject(cfg, deckAssetKey(prefix, ...parts))
-    : await readFile(fileUnder(folder, parts)).then(body => ({ body, contentType: undefined }), () => undefined)
+  const file = await readDeckAsset(prefix, parts)
   if (!file)
     throw createError({ statusCode: 404, statusMessage: 'Asset not found' })
   const { body, contentType } = file

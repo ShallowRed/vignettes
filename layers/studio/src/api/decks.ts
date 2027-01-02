@@ -1,10 +1,13 @@
 import type { CreateDeckInput, DeckDraftSource, DeckMetaPatch, DuplicateDeckInput, FreezeRequest } from '#shared/presentations'
+import type { CopyDeck } from '#shared/spaces/copy'
 import type { Fetcher } from './http'
 
 /** Deck reads and writes. `trash` is a soft-delete (reversible from the corbeille). */
 export const deckApi = {
   duplicate: (fetch: Fetcher, slug: string, body: DuplicateDeckInput) =>
     fetch(`/api/presentations/${slug}/duplicate`, { method: 'POST', body }),
+  copy: (fetch: Fetcher, slug: string, body: CopyDeck) =>
+    fetch(`/api/presentations/${slug}/copy`, { method: 'POST', body }),
   create: (fetch: Fetcher, body: CreateDeckInput) =>
     fetch('/api/presentations', { method: 'POST', body }),
   updateMeta: (fetch: Fetcher, slug: string, body: DeckMetaPatch) =>

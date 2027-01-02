@@ -14,6 +14,9 @@ export const CreateSpaceSchema = z.object({
 }).strict()
 export type CreateSpace = z.infer<typeof CreateSpaceSchema>
 
+/** The body of `PATCH /api/spaces/:id`. */
+export const RenameSpaceSchema = CreateSpaceSchema.pick({ title: true })
+
 /** The name a title proposes for the address of a space, empty when no space takes it. */
 export function proposedSpaceName(title: string): string {
   const name = slugifyProject(title).slice(0, 63).replace(/-+$/, '')

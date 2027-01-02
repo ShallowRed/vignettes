@@ -36,3 +36,11 @@ export function referencedImages(markdown: string): string[] {
   const assets = [...markdown.matchAll(ASSET_REFERENCE)].map(match => assetKey(match[1]!, servedPath(match[2]!)))
   return [...new Set([...uploads, ...assets])]
 }
+
+/** The markdown with the upload of each file of the content directory in its place, for the files that `uploads` gives by {@link assetKey}. */
+export function withUploadedAssets(markdown: string, uploads: ReadonlyMap<string, string>): string {
+  return markdown.replace(ASSET_REFERENCE, (reference: string, prefix: string, path: string) => {
+    const upload = uploads.get(assetKey(prefix, servedPath(path)))
+    return upload ? `/media/${upload}${path.slice(path.split(/[?#]/)[0]!.length)}` : reference
+  })
+}

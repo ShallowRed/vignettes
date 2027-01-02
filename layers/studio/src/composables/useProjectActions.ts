@@ -8,11 +8,12 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 export function useProjectActions() {
   const { t } = useI18n()
 
-  return (on: { edit: () => void, manageAccess?: () => void, remove: () => void }): DropdownMenuItem[][] => [
+  return (on: { edit: () => void, manageAccess?: () => void, copy?: () => void, remove: () => void }): DropdownMenuItem[][] => [
     [
       { label: t('catalog.folders.edit'), icon: 'i-lucide-pencil', onSelect: on.edit },
       ...(on.manageAccess ? [{ label: t('catalog.folders.manageAccess'), icon: 'i-lucide-users', onSelect: on.manageAccess }] : []),
     ],
+    ...(on.copy ? [[{ label: t('space.copy.menu'), icon: 'i-lucide-copy', onSelect: on.copy }]] : []),
     [
       { label: t('catalog.folders.delete'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: on.remove },
     ],

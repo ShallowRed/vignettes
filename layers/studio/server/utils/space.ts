@@ -16,12 +16,13 @@ import { deckSpaceName } from './deck-origin'
  * the event of the request to `useEvent()` (`nitro.experimental.asyncContext`).
  * Outside a request, the work runs in `withSpace(spaceId, work)`: the boot
  * plugins, each hook of the collab server, with the space of its connection
- * context, and the archive of a space, read while it is sent.
+ * context, and the archive of a space, read while it is sent. A copy to another
+ * space writes there in the same way.
  */
 
 const opened = new AsyncLocalStorage<number>()
 
-/** Runs `work` in a space, outside a request. */
+/** Runs `work` in a space, outside a request or in the place of the space of the request. */
 export function withSpace<T>(spaceId: number, work: () => T): T {
   return opened.run(spaceId, work)
 }

@@ -53,6 +53,10 @@ export function createSpaceStore(db: SqliteDb): SpaceStore {
       })
     },
 
+    async setTitle(id, title) {
+      db.update(spaces).set({ name: title }).where(eq(spaces.id, id)).run()
+    },
+
     async setPublishes(id, publishes) {
       return db.transaction((tx) => {
         const { changes } = tx.update(spaces).set({ publishes }).where(and(eq(spaces.id, id), ne(spaces.publishes, publishes))).run()

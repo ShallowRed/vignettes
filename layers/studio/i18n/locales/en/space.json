@@ -40,6 +40,27 @@
       "failed": "The space could not be created.",
       "terms": "By creating a space, you accept the {terms}.",
       "termsLink": "terms of use"
+    },
+    "copy": {
+      "menu": "Copy to a space…",
+      "title": "Copy to another space",
+      "space": "Space",
+      "folder": "{title}, {decks}",
+      "deckNote": "The copy will be private. The history, the comments and the shares will stay with the original.",
+      "folderNote": "The copies will be private. The history, the comments and the shares will stay with the originals.",
+      "submit": "Copy",
+      "deckDone": "Presentation copied",
+      "folderDone": "Folder copied",
+      "into": "{title}, in {space}",
+      "open": "Open the space",
+      "failed": "The copy failed.",
+      "full": "Not enough room in this space, limited to {limit}.",
+      "limits": {
+        "deck-limit": "{limit} presentations",
+        "folder-limit": "{limit} folders",
+        "text-limit": "{limit} of text",
+        "space-full": "{limit} of images"
+      }
     }
   }
 }

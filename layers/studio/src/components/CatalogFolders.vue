@@ -2,7 +2,7 @@
 import type { PresentationListItem } from '#shared/presentations'
 import type { Project } from '#shared/projects'
 import type { Fact } from './FactList.vue'
-import { buildCatalogFolders, buildSubfolders } from '#shared/presentations'
+import { buildCatalogFolders, buildSubfolders, subtreeDeckCount } from '#shared/presentations'
 import { useProjectActions } from '../composables/useProjectActions'
 import { projectColorStyle } from '../utils/project-colors'
 
@@ -53,10 +53,12 @@ const projectBySlug = computed(() =>
   new Map((props.projects ?? []).map(p => [p.slug, p])))
 
 const projectActions = useProjectActions()
+const { targets: copyTargets, copyFolder } = useSpaceCopy()
 function folderActions(project: Project) {
   return projectActions({
     edit: () => emit('editProject', project),
     ...(!project.parent && { manageAccess: () => emit('manageAccess', project) }),
+    ...(copyTargets.value.length > 0 && { copy: () => copyFolder(project, subtreeDeckCount(props.items, project.slug)) }),
     remove: () => emit('removeProject', project),
   })
 }

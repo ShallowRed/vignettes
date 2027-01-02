@@ -7,12 +7,19 @@ export function isReservedProjectSlug(path: string): boolean {
   return path === UNGROUPED_FOLDER_SLUG
 }
 
-/** First free segment under `parent` from the title: the slug, then `-2`, `-3`… while `taken` holds the path or it is reserved. */
-export function freeProjectSlug(title: string, parent: string | null | undefined, taken: ReadonlySet<string>): string {
-  const base = slugifyProject(title) || 'projet'
-  let slug = base
+/** The name itself, then `-2`, `-3`… while it is taken. */
+export function freeName(base: string, isTaken: (name: string) => boolean): string {
+  let name = base
   let n = 2
-  while (taken.has(joinFolderPath(parent, slug)) || isReservedProjectSlug(joinFolderPath(parent, slug)))
-    slug = `${base}-${n++}`
-  return slug
+  while (isTaken(name))
+    name = `${base}-${n++}`
+  return name
+}
+
+/** First free segment under `parent` from the title, while `taken` holds the path or it is reserved. */
+export function freeProjectSlug(title: string, parent: string | null | undefined, taken: ReadonlySet<string>): string {
+  return freeName(slugifyProject(title) || 'projet', (slug) => {
+    const path = joinFolderPath(parent, slug)
+    return taken.has(path) || isReservedProjectSlug(path)
+  })
 }

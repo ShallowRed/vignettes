@@ -13,7 +13,7 @@ import { accountQuery } from '../queries'
 import { longDate } from '../utils/short-date'
 
 /**
- * The account of the person and its spaces: leave one, close it, reopen it,
+ * The account of the person and its spaces: rename one, leave it, close it, reopen it,
  * close the account. A closed account reads here until when it reopens. An
  * instance whose accounts create no space only reopens what is closed.
  */
@@ -62,6 +62,7 @@ function stateOf(space: Space): string {
 // The space of a window stays named while the window closes.
 const target = ref<Space>()
 const current = computed(() => account.value?.spaces.find(space => space.id === target.value?.id) ?? target.value)
+const renameOpen = ref(false)
 const leaveOpen = ref(false)
 const closeOpen = ref(false)
 const accountOpen = ref(false)
@@ -81,6 +82,7 @@ function actionsOn(space: Space): DropdownMenuItem[] {
   const leaves = space !== personal.value && !(space.suspended && space.soleOwner)
   const closes = space.role === 'owner' && !space.suspended && space.id !== FIRST_SPACE
   return [
+    ...(space.role === 'owner' && !space.suspended ? [{ label: t('account.rename.menu'), icon: 'i-lucide-pencil', onSelect: () => openOn(space, renameOpen) }] : []),
     ...(leaves ? [{ label: t('account.space.leave'), icon: 'i-lucide-log-out', onSelect: () => openOn(space, leaveOpen) }] : []),
     ...(closes ? [{ label: t('account.space.close'), icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: () => openOn(space, closeOpen) }] : []),
   ]
@@ -282,6 +284,11 @@ const closedActions = computed<ButtonProps[]>(() => [
             />
           </section>
 
+          <SpaceRenameModal
+            v-if="current"
+            v-model:open="renameOpen"
+            :space="current"
+          />
           <SpaceLeaveModal
             v-if="current"
             v-model:open="leaveOpen"

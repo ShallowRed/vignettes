@@ -34,6 +34,7 @@ const handlers = {
   '/api/account': (await import('../../layers/studio/server/api/account/index.get')).default,
   '/api/account/close': (await import('../../layers/studio/server/api/account/close.post')).default,
   '/api/account/reopen': (await import('../../layers/studio/server/api/account/reopen.post')).default,
+  'rename': (await import('../../layers/studio/server/api/spaces/[id].patch')).default,
   'close': (await import('../../layers/studio/server/api/spaces/[id]/close.post')).default,
   'reopen': (await import('../../layers/studio/server/api/spaces/[id]/reopen.post')).default,
   'leave': (await import('../../layers/studio/server/api/spaces/[id]/leave.post')).default,
@@ -80,9 +81,9 @@ const as = (id: number): Visitor => over => asUser(id, LOGINS[id]!, over)
 const [eve, edi, zoe, nob] = [as(EVE), as(EDI), as(ZOE), as(NOB)]
 
 /** Calls a route of the instance as the studio does, from an address without a space. */
-async function ask(visitor: Visitor, action: string, id?: number | string): Promise<any> {
-  const path = id === undefined ? action : `/api/spaces/${id}/${action}`
-  event = visitor({ method: path === '/api/account' ? 'GET' : 'POST', path, params: { id: String(id) }, headers: { host: 'app.example' }, context: {} })
+async function ask(visitor: Visitor, action: string, id?: number | string, body?: unknown): Promise<any> {
+  const path = id === undefined ? action : action === 'rename' ? `/api/spaces/${id}` : `/api/spaces/${id}/${action}`
+  event = visitor({ method: path === '/api/account' ? 'GET' : action === 'rename' ? 'PATCH' : 'POST', path, params: { id: String(id) }, body, headers: { host: 'app.example' }, context: {} })
   try {
     await space(event)
     return await handlers[action](event)
@@ -187,6 +188,34 @@ describe('a closed space', () => {
     await expect(byToken('/api/tokens/current')).resolves.toMatchObject({ spaces: [{ slug: 'eve' }] })
     await ask(eve, '/api/account/close')
     await expect(byToken('/api/tokens/current')).rejects.toMatchObject({ statusCode: 403, statusMessage: 'The account of this token is closed' })
+  })
+})
+
+describe('renaming a space', () => {
+  const rename = (visitor: Visitor, id: number, title: unknown = ' Équipe des lilas ') => ask(visitor, 'rename', id, { title })
+  const named = async (id: number) => (await spaces().list()).find(space => space.id === id)
+
+  it('changes the title alone, for an owner, in the first space and in a personal one too', async () => {
+    await db.inSpace(1).members.setRole(EVE, 'owner')
+    for (const id of [1, personal, team]) {
+      const { slug } = (await named(id))!
+      await expect(rename(eve, id)).resolves.toEqual({ renamed: true })
+      await expect(named(id)).resolves.toMatchObject({ slug, name: 'Équipe des lilas' })
+    }
+  })
+
+  it('is refused to anyone else, and for a closed or a suspended space', async () => {
+    await expect(rename(anon, team)).resolves.toEqual([401, undefined])
+    await expect(rename(nob, team)).resolves.toEqual([404, undefined])
+    await expect(rename(edi, team)).resolves.toEqual([403, undefined])
+    for (const title of ['', ' ', 'a'.repeat(81), 12])
+      await expect(rename(eve, team, title)).resolves.toEqual([400, undefined])
+    await spaces().close(team, EVE)
+    await expect(rename(eve, team)).resolves.toEqual([409, undefined])
+    await spaces().reopen(team, EVE)
+    await spaces().setSuspension(team, 'Hameçonnage')
+    await expect(rename(eve, team)).resolves.toEqual([403, 'space-suspended', ['equipe']])
+    await expect(named(team)).resolves.toMatchObject({ name: 'Équipe' })
   })
 })
 

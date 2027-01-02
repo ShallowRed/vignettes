@@ -114,5 +114,9 @@ export function createContentArchive(db: Db): ContentArchive {
         }
       })
     },
+
+    async add() {
+      throw new Error('A SQLite database holds a single space')
+    },
   }
 }
