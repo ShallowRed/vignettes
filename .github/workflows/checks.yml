@@ -144,7 +144,7 @@ jobs:
           NUXT_TELEMETRY_DISABLED: 1
         run: pnpm --filter vignettes-site generate
 
-      # The test job runs the lint and the unit tests of a change that starts it.
+      # The jobs `static` and `unit` run the lint and the unit tests of a change that starts them.
       - name: Lint
         if: needs.changes.outputs.code != 'true'
         run: pnpm lint
@@ -179,12 +179,157 @@ jobs:
           path: site/.output/public
           retention-days: 1
 
-  test:
+  # A new advisory fails this job alone: the tests of the change still run.
+  audit:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && inputs.scope != 'build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Audit
+        run: pnpm audit --prod --audit-level=high
+
+  # Staging receives branches checked locally: it runs the job `bundle` alone.
+  static:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && inputs.scope != 'build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Types
+        run: pnpm exec nuxi typecheck
+
+      - name: Types of the command line
+        run: pnpm exec tsc --noEmit -p packages/cli
+
+      # The packed command line runs outside the workspace, without its optional
+      # dependencies, and its built file loads @napi-rs/keyring by import() alone.
+      - name: Command line package
+        if: needs.changes.outputs.cli == 'true'
+        run: |
+          pnpm --filter @vignettes/cli build
+          if grep -qE "(from|import) ['\"]@napi-rs/keyring['\"]" packages/cli/dist/cli.mjs; then
+            echo "packages/cli/dist/cli.mjs imports @napi-rs/keyring statically" >&2
+            exit 1
+          fi
+          pnpm --filter @vignettes/cli pack --pack-destination "$RUNNER_TEMP"
+          cp test/e2e/fixtures/decks/composants.md "$RUNNER_TEMP/deck.md"
+          cd "$RUNNER_TEMP"
+          npm_config_omit=optional npx --yes ./vignettes-cli-*.tgz --version
+          npm_config_omit=optional npx --yes ./vignettes-cli-*.tgz check deck.md
+
+  unit:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && inputs.scope != 'build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Unit tests
+        run: pnpm test --shard=${{ matrix.shard }}/2
+
+  # One build, which the end-to-end tests run on and which the publishing workflow
+  # puts in its image. The tar keeps the links Nitro makes between its packages,
+  # which an artifact would turn into copies, loading a package twice.
+  bundle:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # The slowest complete runs of December 2026 took 19 minutes.
-    timeout-minutes: 30
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        env:
+          NUXT_TELEMETRY_DISABLED: 1
+        run: pnpm build:server
+
+      - name: Pack the build
+        run: tar -cf output.tar .output
+
+      - name: Upload the build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nuxt-output
+          path: output.tar
+          retention-days: 1
+
+  # A pull request runs Chromium; `main` runs Firefox too. Playwright gives whole
+  # files to each machine, in alphabetical order, and aims at an equal number of
+  # tests: a file much longer than the others is split by subject.
+  # https://playwright.dev/docs/test-sharding
+  e2e:
+    needs: [changes, bundle]
+    if: needs.changes.outputs.code == 'true' && inputs.scope != 'build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium]
+        shard: [1/4, 2/4, 3/4, 4/4]
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[]' || '[{"project":"firefox","shard":"1/2"},{"project":"firefox","shard":"2/2"}]') }}
     # The Playwright image holds the browsers and the system packages they need.
     # Its tag follows `@playwright/test` in the catalog of pnpm-workspace.yaml.
     # https://playwright.dev/docs/ci#via-containers
@@ -215,74 +360,21 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # Staging receives branches checked locally: it builds them only.
-      - name: Audit
-        if: inputs.scope != 'build'
-        run: pnpm audit --prod --audit-level=high
-
-      - name: Lint
-        if: inputs.scope != 'build'
-        run: pnpm lint
-
-      - name: Types
-        if: inputs.scope != 'build'
-        run: pnpm exec nuxi typecheck
-
-      - name: Types of the command line
-        if: inputs.scope != 'build'
-        run: pnpm exec tsc --noEmit -p packages/cli
-
-      - name: Unit tests
-        if: inputs.scope != 'build'
-        run: pnpm test
-
-      # The packed command line runs outside the workspace, without its optional
-      # dependencies, and its built file loads @napi-rs/keyring by import() alone.
-      - name: Command line package
-        if: inputs.scope != 'build' && needs.changes.outputs.cli == 'true'
-        run: |
-          pnpm --filter @vignettes/cli build
-          if grep -qE "(from|import) ['\"]@napi-rs/keyring['\"]" packages/cli/dist/cli.mjs; then
-            echo "packages/cli/dist/cli.mjs imports @napi-rs/keyring statically" >&2
-            exit 1
-          fi
-          pnpm --filter @vignettes/cli pack --pack-destination "$RUNNER_TEMP"
-          cp test/e2e/fixtures/decks/composants.md "$RUNNER_TEMP/deck.md"
-          cd "$RUNNER_TEMP"
-          npm_config_omit=optional npx --yes ./vignettes-cli-*.tgz --version
-          npm_config_omit=optional npx --yes ./vignettes-cli-*.tgz check deck.md
-
-      - name: Build
-        env:
-          NUXT_TELEMETRY_DISABLED: 1
-        run: pnpm build:server
-
-      # A pull request runs Chromium; `main` runs Firefox too.
-      - name: End-to-end tests
-        if: inputs.scope != 'build'
-        env:
-          PROJECTS: ${{ github.event_name == 'pull_request' && '--project=chromium' || '' }}
-        run: pnpm test:e2e ${PROJECTS:+"$PROJECTS"}
-
-      # The publishing workflow builds its image from this tested build. The tar
-      # keeps the links Nitro makes between its packages, which an artifact
-      # would turn into copies, loading a package twice.
-      - name: Pack the build
-        if: github.event_name != 'pull_request'
-        run: tar -cf output.tar .output
-
-      - name: Upload the build
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Download the build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: nuxt-output
-          path: output.tar
-          retention-days: 1
+
+      - name: Unpack the build
+        run: tar -xf output.tar
+
+      - name: End-to-end tests
+        run: pnpm test:e2e --project=${{ matrix.project }} --shard=${{ matrix.shard }}
 
       - name: Upload Playwright results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.project }}-${{ strategy.job-index }}
           path: test-results/
           retention-days: 7

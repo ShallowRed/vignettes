@@ -11,6 +11,8 @@ const SITE = `http://localhost:${PORT}`
 export default defineConfig({
   testDir: 'test/e2e',
   testMatch: 'site/*.e2e.ts',
+  // The pages are static files: no test writes what another one reads.
+  fullyParallel: true,
   // The snapshots that the tests of the studio and of the site compare.
   snapshotPathTemplate: '{testDir}/__snapshots__/{arg}{ext}',
   forbidOnly: !!process.env.CI,
