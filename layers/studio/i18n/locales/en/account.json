@@ -155,11 +155,24 @@
       "reopenFailed": "The account could not be restored"
     },
     "rename": {
-      "menu": "Rename…",
-      "title": "Rename the space",
-      "help": "Its address and its links will stay the same.",
-      "done": "Space renamed",
-      "failed": "The space could not be renamed"
+      "menu": "Name and address…",
+      "title": "Name and address",
+      "address": "It is in the links to the presentations.",
+      "moved": "The links you already sent will lead to the new address. The old one will stay reserved for this space.",
+      "fixed": "This address has already been changed three times. It can no longer change.",
+      "done": "Changes saved",
+      "failed": "The changes could not be saved"
+    },
+    "room": {
+      "menu": "Space used…",
+      "title": "Space used",
+      "almostFull": "almost full",
+      "decks": "Presentations",
+      "texts": "Texts",
+      "images": "Images",
+      "used": "{used} of {limit}",
+      "help": "The trash and the history count too. To make room, permanently delete presentations from the trash.",
+      "helpMember": "The trash and the history count too. To make room, an owner can permanently delete presentations."
     }
   }
 }

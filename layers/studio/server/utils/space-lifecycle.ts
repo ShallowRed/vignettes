@@ -1,13 +1,15 @@
 import type { AccountSpace } from '#shared/access'
+import type { RenameSpace } from '#shared/spaces/creation'
 import type { H3Event } from 'h3'
 import type { NamedSpace } from '../db/ports'
-import { FIRST_SPACE_STAYS, LAST_OWNER, SOLE_OWNER, SPACE_SUSPENDED } from '#shared/spaces'
-import { FirstSpaceError, LastOwnerError, SoleOwnerError, SpacesChangedError, SuspendedSpaceError } from '../db/ports'
+import { FIRST_SPACE_STAYS, LAST_OWNER, SOLE_OWNER, SPACE_NAME_LIMIT, SPACE_SUSPENDED } from '#shared/spaces'
+import { FirstSpaceError, LastOwnerError, SoleOwnerError, SpaceNameLimitError, SpacesChangedError, SuspendedSpaceError } from '../db/ports'
 import { assertSignedIn } from './access'
 import { accountOf } from './actor'
 import { serverConfig } from './config'
 import { useInstanceStores } from './db'
 import { securityLog } from './security-log'
+import { namingSpace } from './space-creation'
 import { leaveSpace, useAccountStore } from './users'
 
 /**
@@ -50,11 +52,10 @@ async function joinedSpace(event: H3Event, account: number): Promise<AccountSpac
 }
 
 /**
- * The closed space of the route, for one of its owners to download it: their
- * account may be closed with it, when it is their personal space. 409 while the
- * space is open.
+ * The space of the route, open or closed, for one of its owners to download it:
+ * a closed account downloads its personal space alone.
  */
-export async function closedSpaceOf(event: H3Event): Promise<{ space: AccountSpace, account: number, login: string }> {
+export async function downloadedSpaceOf(event: H3Event): Promise<{ space: AccountSpace, account: number, login: string }> {
   const { id: account, login, closing } = await accountOf(event)
   const space = await joinedSpace(event, account)
   if (closing && space.kind !== 'personal')
@@ -63,8 +64,6 @@ export async function closedSpaceOf(event: H3Event): Promise<{ space: AccountSpa
     throw createError({ statusCode: 403, statusMessage: 'Owner role required' })
   if (space.suspended)
     throw suspended([space])
-  if (space.closingUntil === null)
-    throw createError({ statusCode: 409, statusMessage: 'This space is open' })
   return { space, account, login }
 }
 
@@ -84,8 +83,8 @@ export async function changeSpace(event: H3Event, change: 'close' | 'reopen'): P
   securityLog(event, change === 'close' ? 'space-closing' : 'space-reopening', { target: id }, login)
 }
 
-/** Gives the space of the route another title, for one of its owners; 409 while the space is closed. */
-export async function renameSpace(event: H3Event, title: string): Promise<void> {
+/** Gives the space of the route another title, and another address when `slug` is not its current one, for one of its owners; 409 while the space is closed. */
+export async function renameSpace(event: H3Event, { title, slug }: RenameSpace): Promise<void> {
   const { id: account, login } = await assertSignedIn(event)
   const space = await joinedSpace(event, account)
   if (space.role !== 'owner')
@@ -94,8 +93,15 @@ export async function renameSpace(event: H3Event, title: string): Promise<void> 
     throw suspended([space])
   if (space.closingUntil !== null)
     throw createError({ statusCode: 409, statusMessage: 'This space is closed' })
-  await useInstanceStores().spaces.setTitle(space.id, title)
-  securityLog(event, 'space-rename', { target: space.id }, login)
+  const moved = slug === space.slug ? undefined : slug
+  const edit = () => useInstanceStores().spaces.edit(space.id, account, { title, slug: moved }).catch((error: unknown) => {
+    throw error instanceof SpaceNameLimitError
+      ? createError({ statusCode: 403, statusMessage: 'This space takes no other name', data: { reason: SPACE_NAME_LIMIT } })
+      : error
+  })
+  if (!await (moved === undefined ? edit() : namingSpace(account, moved, edit)))
+    throw createError({ statusCode: 403, statusMessage: 'Owner role required' })
+  securityLog(event, 'space-rename', { target: space.id, ...(moved && { name: moved }) }, login)
 }
 
 /** Takes the signed-in account out of the space of the route, with its grants there. */

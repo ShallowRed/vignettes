@@ -1,14 +1,15 @@
 import type { SpaceOpening } from '../../../shared/spaces/index.ts'
 import type { Space, SpaceStore } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
-import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gte, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { isSpaceName } from '../../../shared/origins/space-address.ts'
-import { closingEnd, FIRST_SPACE, limitsOf, openingRefusal, TEAM_LIMITS } from '../../../shared/spaces/index.ts'
+import { closingEnd, FIRST_SPACE, limitsOf, MAX_SPACE_NAMES, openingRefusal, TEAM_LIMITS } from '../../../shared/spaces/index.ts'
 import { DATA_MIGRATION_NAMES } from '../data-migrations.ts'
-import { FirstSpaceError, InvalidSpaceNameError, SpaceNameTakenError, SpaceOpeningError, SuspendedSpaceError } from '../ports.ts'
+import { FirstSpaceError, InvalidSpaceNameError, SpaceNameLimitError, SpaceNameTakenError, SpaceOpeningError, SuspendedSpaceError } from '../ports.ts'
 import { enterSpace } from './index.ts'
 import { isOpenOwner } from './owners.ts'
 import { lockSpace } from './quota.ts'
+import { retryOnce } from './retry.ts'
 import { dataMigrations, decks, spaceMembers, spaceNames, spaces, users } from './schema.ts'
 
 /** Joins the account of a personal space, whose suspension closes the space too. */
@@ -51,6 +52,19 @@ async function keepName(tx: PostgresDb, spaceId: number, name: string): Promise<
   const [holder] = await tx.select({ id: spaceNames.spaceId }).from(spaceNames).where(eq(spaceNames.name, name))
   if (holder!.id !== spaceId)
     throw new SpaceNameTakenError(name)
+}
+
+/**
+ * The ones of these spaces that have had `MAX_SPACE_NAMES` names. The migration
+ * gave the first space `default`, which no address takes and which does not count.
+ */
+export async function spacesOutOfNames(db: PostgresDb, ids: number[]): Promise<Set<number>> {
+  const rows = await db.select({ id: spaceNames.spaceId })
+    .from(spaceNames)
+    .where(and(inArray(spaceNames.spaceId, ids), ne(spaceNames.name, 'default')))
+    .groupBy(spaceNames.spaceId)
+    .having(gte(count(), MAX_SPACE_NAMES))
+  return new Set(rows.map(space => space.id))
 }
 
 /**
@@ -128,7 +142,7 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
     async open({ slug, name, kind, account }) {
       if (!isSpaceName(slug))
         throw new InvalidSpaceNameError(slug)
-      return db.transaction(async (tx) => {
+      return retryOnce(() => db.transaction(async (tx) => {
         const opening = await openingOf(tx, account, { lock: true })
         const refusal = openingRefusal(kind, opening)
         if (refusal)
@@ -137,7 +151,7 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
         await tx.insert(spaceMembers).values({ spaceId: space.id, userId: account, role: 'owner' })
         await tx.update(users).set({ spacesCreated: opening.created + 1 }).where(eq(users.id, account))
         return space
-      })
+      }))
     },
 
     async kind(id) {
@@ -148,20 +162,31 @@ export function createSpaceStore(db: PostgresDb): SpaceStore {
     async rename(id, slug, title) {
       if (!isSpaceName(slug))
         throw new InvalidSpaceNameError(slug)
-      await db.transaction(async (tx) => {
+      await retryOnce(() => db.transaction(async (tx) => {
         await tx.execute(enterSpace(id))
         await lockSpace(tx)
         await keepName(tx, id, slug)
         await tx.update(spaces).set({ slug, name: title }).where(eq(spaces.id, id))
-      })
+      }))
     },
 
-    async setTitle(id, title) {
-      await db.transaction(async (tx) => {
+    async edit(id, account, { title, slug }) {
+      if (slug !== undefined && !isSpaceName(slug))
+        throw new InvalidSpaceNameError(slug)
+      return retryOnce(() => db.transaction(async (tx) => {
         await tx.execute(enterSpace(id))
         await lockSpace(tx)
-        await tx.update(spaces).set({ name: title }).where(eq(spaces.id, id))
-      })
+        if (!await isOpenOwner(tx, account))
+          return false
+        if (slug !== undefined) {
+          const [held] = await tx.select({ id: spaceNames.spaceId }).from(spaceNames).where(eq(spaceNames.name, slug))
+          if (!held && (await spacesOutOfNames(tx, [id])).has(id))
+            throw new SpaceNameLimitError(id)
+          await keepName(tx, id, slug)
+        }
+        await tx.update(spaces).set({ slug, name: title }).where(eq(spaces.id, id))
+        return true
+      }))
     },
 
     async setPublishes(id, publishes) {

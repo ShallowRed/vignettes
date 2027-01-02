@@ -1,22 +1,22 @@
 import { hitRateLimit } from '../../../utils/rate-limit'
 import { securityLog } from '../../../utils/security-log'
 import { sendSpaceArchive, takeArchivePlace } from '../../../utils/space-export'
-import { assertSpaceAddresses, closedSpaceOf } from '../../../utils/space-lifecycle'
+import { assertSpaceAddresses, downloadedSpaceOf } from '../../../utils/space-lifecycle'
 
 const ARCHIVES_PER_ACCOUNT = 5
 const WINDOW_MS = 10 * 60_000
 const LATER = '/account?download=later'
 
 /**
- * GET /api/spaces/:id/archive: a zip file of the decks of a closed space, trash
- * included, for one of its owners. A link of a page opens it: past its limits,
+ * GET /api/spaces/:id/archive: a zip file of the decks of a space, trash included,
+ * for one of its owners. A link of a page opens it: past its limits,
  * the browser goes to the page of the account, which says to try again.
  *
  * @throws {403} `space-suspended`: the operator suspended the space
  */
 export default defineEventHandler(async (event) => {
   assertSpaceAddresses()
-  const { space, account, login } = await closedSpaceOf(event)
+  const { space, account, login } = await downloadedSpaceOf(event)
   const release = takeArchivePlace(account)
   if (!release)
     return sendRedirect(event, LATER, 303)

@@ -11,6 +11,7 @@ import { isArchiveProblem } from '@vignettes/core/deck'
 import { routeOwner } from '../../layers/studio/shared/origins/routes.ts'
 import { deckOriginOf, splitSpacePath } from '../../layers/studio/shared/origins/space-address.ts'
 import { CLI_ACCOUNTS, CREATORS, GUESTS, LEAVERS, SUSPENSIONS, TEAMMATE } from './fixtures/cli-cases.ts'
+import { holdConnections } from './fixtures/connections.ts'
 import { dragFile } from './fixtures/file-drag.ts'
 import { gotoHydrated, waitForHydration } from './fixtures/hydration.ts'
 import { PIXEL } from './fixtures/pixel.ts'
@@ -70,6 +71,12 @@ async function createOutsider(page: Page, provider: 'github' | 'google', handle:
   const { id } = await (await page.request.post(`${SPACE}/api/admin/users/invite`, { ...write, data: { provider, handle } })).json()
   expect((await page.request.delete(`${SPACE}/api/admin/users/${id}`, write)).ok()).toBe(true)
   return { id, login: handle }
+}
+
+/** The id of the space of this title, among those of the signed-in account. */
+async function spaceId(page: Page, title: string): Promise<number> {
+  const { spaces } = await (await page.request.get(`${SPACES.studio}/api/account`)).json()
+  return spaces.find((space: { name: string }) => space.name === title).id
 }
 
 test('a person who signs in from a private deck of the second space comes back to it there', async ({ page }) => {
@@ -459,7 +466,7 @@ test('an account without a space creates its personal space, then a team space f
   await expect(main.getByText('This address is already taken.')).toBeVisible()
   await expect(main.getByRole('button', { name: 'Create the space' })).toBeDisabled()
   await address.fill('Mon espace')
-  await expect(main.getByText('An address is written with lowercase letters', { exact: false })).toBeVisible()
+  await expect(main.getByText('Use only lowercase letters', { exact: false })).toBeVisible()
   await address.fill('')
   await expect(address).toHaveValue('')
   await expect(main.getByText('Type an address.')).toBeVisible()
@@ -561,6 +568,72 @@ test('a team invites a person, who opens the space from their home page and find
   await gotoHydrated(page, `${space}/users`)
   await expect(entry).toBeVisible()
   await expect(entry).not.toContainText('Invitation pending')
+})
+
+test('an owner changes the address of a space while a deck is being written there, and its earlier links keep leading to it', async ({ page }, { retry }) => {
+  const suffix = randomBytes(3).toString('hex')
+  const [before, after, first, title] = [`accueil-${suffix}`, `guichet-${suffix}`, `Accueil ${suffix}`, `Guichet ${suffix}`]
+  opened.push(before, after)
+  await signInAs(page, CREATORS[retry]!, SPACES.studio)
+  const write = { headers: { origin: SPACES.studio } }
+  expect((await page.request.post(`${SPACES.studio}/api/spaces`, { ...write, data: { kind: 'team', slug: before, title: first } })).ok()).toBe(true)
+  const raw = '---\ntitle: Bilan\n---\n\n# Bilan\n\n---\n\n## Suite\n'
+  expect((await page.request.post(`${SPACES.studio}/${before}/api/presentations`, { ...write, data: { slug: 'bilan', raw } })).ok()).toBe(true)
+  const connections = await holdConnections(page)
+  await page.goto(`${SPACES.studio}/${before}/edit/bilan`)
+  await expectEditorLoaded(page)
+
+  const account = await page.context().newPage()
+  await gotoHydrated(account, `${SPACES.studio}/account`)
+  const main = account.getByRole('main')
+  const dialog = account.getByRole('dialog')
+  const act = async (name: string, item: string) => {
+    await main.getByRole('listitem').filter({ hasText: name }).getByRole('button').click()
+    await account.getByRole('menuitem', { name: item }).click()
+  }
+  await act(first, 'Name and address…')
+  const address = dialog.getByLabel('Address')
+  await address.fill(SPACES.second)
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog.getByText('This address is already taken.')).toBeVisible()
+  await address.fill(after)
+  await expect(dialog.getByText('The links you already sent will lead to the new address.', { exact: false })).toBeVisible()
+  await dialog.getByLabel('Name').fill(title)
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(main.getByRole('link', { name: title })).toHaveAttribute('href', `/${after}/`)
+
+  // The editor opened before connects again under the earlier address.
+  await connections.cut()
+  await editorFrame(page).locator('.cm-line', { hasText: '## Suite' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(` ${suffix}`)
+  connections.restore()
+  await expect.poll(async () => (await (await page.request.get(`${SPACES.studio}/${after}/api/presentations/bilan?draft`)).json()).content, { timeout: 30_000 }).toContain(`## Suite ${suffix}`)
+  await page.goto(`${SPACES.studio}/${before}/projects/none`)
+  await expect(page).toHaveURL(`${SPACES.studio}/${after}/projects/none`)
+  await page.goto(`${deckOriginOf(before, SPACES.decks)}/slides/bilan?draft`)
+  expect(new URL(page.url()).host).toBe(new URL(deckOriginOf(after, SPACES.decks)).host)
+
+  await act(title, 'Space used…')
+  await expect(dialog.getByRole('progressbar', { name: 'Presentations' })).toBeVisible()
+  await expect(dialog).toContainText('1 of 300')
+  await account.keyboard.press('Escape')
+  const download = account.waitForEvent('download')
+  await act(title, 'Download the presentations')
+  const archive = await download
+  expect(archive.suggestedFilename()).toBe(`${after}.zip`)
+  expect((await readFile(await archive.path())).includes('bilan.md')).toBe(true)
+
+  for (const name of ['un', 'deux'])
+    expect((await page.request.patch(`${SPACES.studio}/api/spaces/${await spaceId(account, title)}`, { ...write, data: { title, slug: `${name}-${suffix}` } })).ok()).toBe(true)
+  await gotoHydrated(account, `${SPACES.studio}/account`)
+  await act(title, 'Name and address…')
+  await expect(address).toBeDisabled()
+  await expect(dialog.getByText('This address has already been changed three times.', { exact: false })).toBeVisible()
+  await dialog.getByLabel('Name').fill(`${title} bis`)
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(main.getByRole('link', { name: `${title} bis` })).toHaveAttribute('href', `/deux-${suffix}/`)
 })
 
 test('the page that creates a space asks a visitor to sign in, and an account to verify its address', async ({ page }) => {

@@ -33,12 +33,6 @@ describe.each(ADAPTERS)('space store ($name)', (adapter) => {
     await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'studio-lilas', name: 'Studio des lilas', kind: 'team', publishes: true, suspension: null, closing: null, deckLimit: null, textLimitBytes: null, mediaLimitBytes: null }])
   })
 
-  it('changes the title alone', async () => {
-    await store().rename(1, 'atelier')
-    await store().setTitle(1, 'Studio des lilas')
-    await expect(store().list()).resolves.toMatchObject([{ slug: 'atelier', name: 'Studio des lilas' }])
-  })
-
   it('gives back to a space a name it has had', async () => {
     await store().rename(1, 'atelier')
     await store().rename(1, 'studio-lilas')
@@ -76,6 +70,49 @@ describe('the names of several spaces (pglite)', () => {
       await expect(store().create({ slug: name, name: 'Other' })).rejects.toThrow(/belongs to another space/)
     }
     await expect(store().list()).resolves.toEqual([{ id: 1, slug: 'default', name: 'Default', kind: 'team', publishes: true, suspension: null, closing: null, deckLimit: null, textLimitBytes: null, mediaLimitBytes: null }, { ...atelier, slug: 'studio' }])
+  })
+})
+
+describe('the name and the address an owner gives (pglite)', () => {
+  const db = useAdapter(ADAPTERS.find(adapter => adapter.name === 'pglite')!)
+  const store = () => db.instance.spaces
+  const OWNER = 7
+  const current = async (id: number) => (await store().list()).filter(space => space.id === id).map(({ slug, name }) => [slug, name])[0]
+
+  beforeEach(async () => {
+    await seedUser(db.rows, OWNER, 'eve', { role: 'owner' })
+  })
+
+  it('changes the title alone, or both, and keeps the earlier address', async () => {
+    await expect(store().edit(1, OWNER, { title: 'Lilas' })).resolves.toBe(true)
+    await expect(current(1)).resolves.toEqual(['default', 'Lilas'])
+    await expect(store().edit(1, OWNER, { title: 'Studio', slug: 'studio' })).resolves.toBe(true)
+    await store().edit(1, OWNER, { title: 'Studio', slug: 'atelier' })
+    await expect(store().bySlug('studio')).resolves.toMatchObject({ id: 1, slug: 'atelier', name: 'Studio' })
+  })
+
+  it('takes four names, the one of the migration apart, then the earlier ones alone', async () => {
+    for (const slug of ['un', 'deux', 'trois', 'quatre'])
+      await store().edit(1, OWNER, { title: 'Lilas', slug })
+    await expect(store().edit(1, OWNER, { title: 'Autre', slug: 'cinq' })).rejects.toThrow(/as many names/)
+    await expect(current(1)).resolves.toEqual(['quatre', 'Lilas'])
+    await expect(store().bySlug('cinq')).resolves.toBeNull()
+    await expect(store().edit(1, OWNER, { title: 'Lilas', slug: 'deux' })).resolves.toBe(true)
+    await expect(current(1)).resolves.toEqual(['deux', 'Lilas'])
+    // The command of the operator has no such limit.
+    await store().rename(1, 'cinq')
+    await expect(current(1)).resolves.toEqual(['cinq', 'Lilas'])
+  })
+
+  it('writes nothing for a name of another space, a name no space takes, or an account that owns the space no longer', async () => {
+    const other = await store().create({ slug: 'atelier', name: 'Atelier' })
+    await store().rename(other.id, 'galerie')
+    for (const slug of ['atelier', 'galerie'])
+      await expect(store().edit(1, OWNER, { title: 'Autre', slug })).rejects.toThrow(/belongs to another space/)
+    await expect(store().edit(1, OWNER, { title: 'Autre', slug: 'login' })).rejects.toThrow(/not a name a space takes/)
+    await expect(store().edit(other.id, OWNER, { title: 'Autre', slug: 'pris' })).resolves.toBe(false)
+    await expect(store().bySlug('pris')).resolves.toBeNull()
+    await expect(current(1)).resolves.toEqual(['default', 'Default'])
   })
 })
 

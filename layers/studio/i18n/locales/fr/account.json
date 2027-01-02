@@ -155,11 +155,24 @@
       "reopenFailed": "Le compte n'a pas pu être restauré"
     },
     "rename": {
-      "menu": "Renommer…",
-      "title": "Renommer l'espace",
-      "help": "Son adresse et ses liens resteront les mêmes.",
-      "done": "Espace renommé",
-      "failed": "L'espace n'a pas pu être renommé"
+      "menu": "Nom et adresse…",
+      "title": "Nom et adresse",
+      "address": "Elle est dans les liens des présentations.",
+      "moved": "Les liens déjà envoyés mèneront à la nouvelle adresse. L'ancienne restera réservée à cet espace.",
+      "fixed": "Cette adresse a déjà été changée trois fois. Elle ne peut plus l'être.",
+      "done": "Modifications enregistrées",
+      "failed": "Les modifications n'ont pas pu être enregistrées"
+    },
+    "room": {
+      "menu": "Place utilisée…",
+      "title": "Place utilisée",
+      "almostFull": "presque plein",
+      "decks": "Présentations",
+      "texts": "Textes",
+      "images": "Images",
+      "used": "{used} sur {limit}",
+      "help": "La corbeille et l'historique comptent aussi. Pour libérer de la place, supprimez définitivement des présentations depuis la corbeille.",
+      "helpMember": "La corbeille et l'historique comptent aussi. Pour libérer de la place, un propriétaire peut supprimer définitivement des présentations."
     }
   }
 }

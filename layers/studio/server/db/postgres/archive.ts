@@ -1,7 +1,7 @@
 import type { Arrival, ContentArchive } from '../ports.ts'
 import type { PostgresDb } from './index.ts'
 import { joinFolderPath, parentOf } from '@vignettes/core/deck'
-import { and, asc, count, eq, inArray, isNull, max } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, max } from 'drizzle-orm'
 import { storedAuthor } from '../../../shared/presentations/authors.ts'
 import { lastFolderSegment } from '../../../shared/projects/folders.ts'
 import { referencedImages } from '../../../shared/storage/media-refs.ts'
@@ -9,7 +9,7 @@ import { ParentFolderNotLiveError, PublishedVersionChangedError } from '../ports
 import { freeName, isReservedProjectSlug } from '../slugs.ts'
 import { recordDeckMedia } from './media-index.ts'
 import { aliasRefusal } from './query-errors.ts'
-import { limitTexts, lockSpace, mediaUsage, reserveDecks, reserveFolders, textUsage } from './quota.ts'
+import { limitTexts, lockSpace, reserveDecks, reserveFolders, spaceUsage } from './quota.ts'
 import { deckAliases, deckDrafts, deckMedia, decks, deckVersions, projects } from './schema.ts'
 
 /** Adds the folders under a free name, after those of the space, and gives the new path of each. */
@@ -90,10 +90,7 @@ export function createContentArchive(db: PostgresDb): ContentArchive {
       return db.select({ alias: deckAliases.alias, slug: deckAliases.deckSlug }).from(deckAliases).orderBy(asc(deckAliases.alias))
     },
 
-    async usage() {
-      const [held] = await db.select({ decks: count() }).from(decks)
-      return { decks: held!.decks, textBytes: await textUsage(db), ...await mediaUsage(db) }
-    },
+    usage: () => spaceUsage(db),
 
     async apply(writes, { by, at }) {
       const author = storedAuthor(by)
