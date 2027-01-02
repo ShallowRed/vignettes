@@ -61,13 +61,14 @@ onMounted(() => {
 <style scoped>
 .columns {
   display: flex;
-  gap: 4rem;
+  gap: var(--gutter);
   width: 100%;
   align-items: flex-start;
 }
 
 .columns :deep(.column) {
-  flex: var(--column-grow, 1) 1 0;
+  /* A column of weight 2 spans two columns and the gutter between them. */
+  flex: var(--column-grow, 1) 1 max(0px, calc((var(--column-grow, 1) - 1) * var(--gutter)));
   min-width: 0;
 }
 
@@ -76,9 +77,9 @@ onMounted(() => {
   margin-top: 0;
 }
 
-.size-xs { font-size: 0.7em; }
-.size-sm { font-size: 0.85em; }
+.size-xs { font-size: var(--text-small); }
+.size-sm { font-size: calc(1em / var(--text-size-ratio)); }
 .size-md { font-size: 1em; }
-.size-lg { font-size: 1.15em; }
-.size-xl { font-size: 1.3em; }
+.size-lg { font-size: calc(1em * var(--text-size-ratio)); }
+.size-xl { font-size: var(--text-step-1); }
 </style>

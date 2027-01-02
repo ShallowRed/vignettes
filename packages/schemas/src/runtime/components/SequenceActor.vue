@@ -64,25 +64,25 @@ const column = computed(() => actorColumn(registry?.actors ?? [], props.id))
   z-index: 1;
   display: flex;
   align-self: stretch;
-  padding: 0 0.3em 0.8em;
+  padding: 0 0.3333em 0.6667em;
 }
 
 .sequence-actor :deep(.picto-card) {
   flex: 1 1 auto;
   justify-content: center;
-  gap: 0.55em;
-  padding: 0.55em 0.7em;
+  gap: 0.6667em;
+  padding: 0.6667em;
   background: var(--surface);
   --text-title: var(--on-surface-title);
   --text-default: var(--on-surface-default);
   --text-mention: var(--on-surface-mention);
+  --accent: var(--on-surface-accent);
   border: 1px solid var(--border);
+  text-shadow: none;
 }
 
 .sequence-actor :deep(.picto-card__title) {
   margin: 0;
-  font-size: 0.85em;
-  line-height: 1.2;
 }
 
 .sequence-actor :deep(.picto-card__body) {

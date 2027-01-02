@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { SEQUENCE } from '../injection-keys.ts'
+import { paletteVars } from '../palette.ts'
 import { stateCells } from '../sequence-grid.ts'
 
 // A row of a `:::Sequence` that lays side by side the value each participant
@@ -54,7 +55,7 @@ const cells = computed(() => stateCells(registry?.actors ?? [], props.values, { 
       :key="cell.id"
       class="sequence__cell sequence-state"
       :class="{ 'sequence-state--marked': cell.marked }"
-      :style="{ gridColumn: cell.column }"
+      :style="[{ gridColumn: cell.column }, paletteVars(color)]"
     >
       {{ cell.value }}
     </div>
@@ -64,18 +65,19 @@ const cells = computed(() => stateCells(registry?.actors ?? [], props.values, { 
 <style scoped>
 .sequence-state {
   justify-self: center;
-  padding: 0.25em 0.8em;
-  border: 1px solid var(--accent);
+  padding: 0.1667em 0.6667em;
+  border: 1px solid var(--on-surface-accent);
   border-radius: 999px;
   background: var(--accent-bg);
+  --text-title: var(--on-surface-title);
   color: var(--accent-strong);
-  font-size: 0.85em;
+  text-shadow: none;
   font-weight: 500;
   white-space: nowrap;
 }
 
 .sequence-state--marked {
-  border: 1.5px solid var(--tone-main);
+  border: 2px solid var(--tone-main);
   background: var(--surface);
   color: var(--tone-text);
 }

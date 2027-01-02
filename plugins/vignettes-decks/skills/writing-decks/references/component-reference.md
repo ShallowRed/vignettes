@@ -232,7 +232,7 @@ Attributes:
 - `picto` (`string`): Pictogram, as its path under `/pictograms` without the extension: `digital/coding`.
 - `icon` (`string`): Icon of a collection of the theme, such as `ri:server-line`, lighter than a pictogram.
 - `title` (`string`): Title of the step.
-- `n` (`string | number`): Step number shown in a badge.
+- `n` (`string | number`): Number of the step, before its title.
 
 Content: The caption, in markdown.
 
@@ -265,7 +265,7 @@ Attributes:
 - `dim` (`boolean`, default `true`): Dims the nodes already shown once a later one is current.
 - `nodeWidth` (`string | number`, default `200`): Card width in px for the automatic layout (grid cells size their own).
 - `height` (`string | number`, default `460`): Height budget in px for the automatic layout; a taller graph is scaled down. The legend adds its own height below this budget.
-- `gap` (`string`, default `'1.2em 3em'`): Grid gaps as `row column` CSS lengths.
+- `gap` (`string`): Grid gaps as `row column` CSS lengths; they widen for the labels of the arrows, and narrow for the long words of the cards.
 - `route` (`'curve' | 'orthogonal'`, default `'curve'`): Default edge route: curved, or orthogonal elbows.
 - `cards` (`'outlined' | 'plain'`, default `'outlined'`): Card surface: `outlined`, a white card with a border, or `plain`.
 - `tiles` (`'column' | 'row'`, default `'column'`): Card shape for every `::Node`: pictogram above the text, or beside it.
@@ -293,7 +293,7 @@ Attributes:
 - `icon` (`string`): Icon of a collection of the theme, such as `ri:server-line`, lighter than a pictogram.
 - `color` (`string`): Color of the icon and the title: a palette name of the theme, such as `green`, or a hexadecimal color or a color function, such as `#2a7f62`.
 - `title` (`string`): Title of the card.
-- `n` (`string | number`): Number in a badge.
+- `n` (`string | number`): Number before the title.
 - `planned` (`boolean`): Draws a dashed card, for a target state.
 - `step` (`string | number`): Fragment step; defaults to the writing order.
 - `variant` (`'card' | 'entity' | 'flow' | 'plain'`): `entity`: left-aligned box whose caption lists attributes, one per list item. `flow`: a pill for the data that travels between two machines. `plain`: title and caption without a card, for a row or column heading.
@@ -319,7 +319,7 @@ Attributes:
 - `to` (`string`, required): `id` of the node the arrow reaches.
 - `label` (`string`): Text on the arrow.
 - `dashed` (`boolean`): Draws a dashed arrow, for an asynchronous message: the sender goes on without waiting for an answer.
-- `arrow` (`boolean`): `false` leaves the arrowhead off, for the leg that reaches a flow box.
+- `arrow` (`boolean`, default `true`): `false` leaves the arrowhead off, for the leg that reaches a flow box.
 - `step` (`string | number`): Fragment step; defaults to the later of the two nodes.
 - `anchors` (`string`): Sides to leave and enter by, `from,to` (`top` | `right` | `bottom` | `left`); without it, the sides follow the position of the cards.
 - `route` (`'curve' | 'orthogonal'`): Route of this arrow, over the `route` of the diagram.
@@ -517,7 +517,7 @@ Attributes:
 - `picto` (`string`): Pictogram, as its path under `/pictograms` without the extension: `digital/coding`.
 - `icon` (`string`): Icon of a collection of the theme, such as `ri:shield-check-line`, sharper than a pictogram at the xs and sm sizes.
 - `title` (`string`): Title of the zone card.
-- `n` (`string | number`): Number in a badge.
+- `n` (`string | number`): Number before the title.
 - `step` (`string | number`): Fragment step; defaults to the writing order.
 - `current` (`boolean`): The step this slide is on, for a tour whose steps a deck spreads over several slides.
 - `mark` (`string`): Words of its lines to paint while the zone is current, separated by `|`.

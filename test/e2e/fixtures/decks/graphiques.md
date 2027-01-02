@@ -130,7 +130,7 @@ marks:
 ---
 ```csv
 canal,demandes,commentaire
-En ligne,2480,Une demande sur deux arrive en dehors des heures d’ouverture de la mairie et de ses annexes
+En ligne,2480,Une demande sur deux arrive en dehors des heures d’ouverture de la mairie et de ses annexes et surtout le soir et le dimanche
 Guichet,1850,Le guichet reçoit surtout les demandes qui réunissent plusieurs pièces à photocopier
 Téléphone,920,Les appels servent à prendre rendez-vous
 ```
@@ -150,5 +150,22 @@ année,demandes
 2024,2480
 2023,2340
 2022,2100
+```
+::
+
+## Lignes groupées
+
+::Chart
+---
+alt: Demandes par direction et par année
+marks:
+  - { mark: barX, x: demandes, y: année, fy: direction }
+---
+```csv
+direction,année,demandes
+Accueil des usagers,2025,540
+Accueil des usagers,2026,1210
+Commission,2025,380
+Commission,2026,1120
 ```
 ::

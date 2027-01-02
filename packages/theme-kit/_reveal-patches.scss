@@ -52,11 +52,17 @@ html.reveal-print * {
   color: var(--text-default);
 }
 
-// Reveal draws the slide number in Helvetica on a grey box.
+// Reveal draws the slide number in Helvetica on a grey box, as a link, which a
+// theme underlines.
 :root .reveal .slide-number {
   font-family: inherit;
   background-color: transparent;
   color: var(--text-mention);
+
+  a:not(:hover) {
+    text-decoration: none;
+    border-bottom: 0;
+  }
 }
 
 // Inline code moves to the next line as a whole box, with its padding on both

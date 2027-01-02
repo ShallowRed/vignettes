@@ -37,6 +37,10 @@ Alpine.js,78,81
 ::
 ````
 
+## Bars
+
+Bars stand on a line at zero, and the names of their rows or columns have no title. Give a title with `label` on the scale: `y: { label: Approach }`.
+
 ## Colors
 
 Without a color, a chart takes the main color of the theme. In a mark (one layer of a chart, such as bars or text), `fill` and `stroke` take either:

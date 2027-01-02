@@ -1,6 +1,6 @@
 /**
- * Layout preset: the positioning and the scale of a slide, without any color
- * or font. A skin composes it with its own:
+ * Layout preset: the scale of a slide, its rhythm and its text blocks, without
+ * any color or font of its own. A skin composes it with its own:
  *
  *   @use 'pkg:@vignettes/theme-kit';
  *   @use 'pkg:@vignettes/theme-kit/presets/layout';
@@ -8,3 +8,4 @@
 
 @forward 'scale';
 @forward 'slide-rhythm';
+@forward 'blocks';

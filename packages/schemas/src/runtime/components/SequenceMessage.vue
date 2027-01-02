@@ -111,8 +111,8 @@ const named = computed(() => [props.from, ...ids(props.via), props.to])
 .sequence-message__dot {
   position: absolute;
   top: var(--line-y);
-  width: 0.5em;
-  height: 0.5em;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--accent);
   transform: translate(-50%, calc(-50% + 1px));
@@ -121,8 +121,8 @@ const named = computed(() => [props.from, ...ids(props.via), props.to])
 .sequence-message__head {
   position: absolute;
   top: var(--line-y);
-  width: 0.75em;
-  height: 0.75em;
+  width: 12px;
+  height: 12px;
   fill: var(--accent);
   transform: translate(-100%, calc(-50% + 1px));
 }
@@ -133,7 +133,7 @@ const named = computed(() => [props.from, ...ids(props.via), props.to])
 
 .sequence-message__label {
   position: absolute;
-  bottom: calc(100% - var(--line-y) + 0.3em);
+  bottom: calc(100% - var(--line-y) + 0.25em);
   transform: translateX(-50%);
   color: var(--text-title);
   font-weight: 500;

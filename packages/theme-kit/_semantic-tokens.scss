@@ -37,13 +37,22 @@
  *   --code-surface / --code-surface-dark
  *       the backgrounds of the light code theme `clair` and of the dark code
  *       theme `nuit`, by default the backgrounds of GitHub's light and dark code.
- *   --on-surface-title / --on-surface-default / --on-surface-mention
- *       the text intensities as the page root sets them, for the text of a
+ *   --on-surface-title / --on-surface-default / --on-surface-mention /
+ *   --on-surface-accent
+ *       the text intensities and the accent as the page root sets them, for a
  *       surface a component paints. Derived here: a theme does not set them.
- *   --text-step-1 … --text-step-4
- *       the type scale above the body text, in `em` of the text around: a
- *       heading inside the body and the sizes of a highlighted message. They
- *       follow a column that shrinks its text.
+ *   --text-small / --text-step-1 … --text-step-4
+ *       the type scale, in `em` of the text around, so it follows a column that
+ *       shrinks its text: the small text (captions, tables, labels), no smaller
+ *       than `--text-min-size`, then the lead text of a title slide or a quote
+ *       and the sizes of a highlighted message.
+ *   --leading / --leading-small
+ *       the line heights of the body text and of the small text: three lines of
+ *       small text take the height of two lines of body text.
+ *   --gutter
+ *       the space between two columns: columns of text, the text and its media,
+ *       the panels of a chart. Equal to the horizontal inset of the slide, it
+ *       divides the text area into 2, 3, 4, 6 or 12 columns of whole pixels.
  *   --flow-space / --block-space / --heading-space-before
  *       the vertical rhythm of the body of a content slide, in `em` of the element that
  *       carries the margin: the space inside a group of text (between a heading
@@ -80,7 +89,7 @@
   --shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 
   // Body text of a slide
-  --text-size-ratio: 1.125;
+  --text-size-ratio: 1.1547;
   --text-min-size: 16px;
 
   // Code
@@ -88,21 +97,32 @@
   --code-surface: #f6f8fa;
   --code-surface-dark: #24292e;
 
-  // Type scale: a ratio of 1.2 between two steps.
-  --text-step-1: 1.2em;
-  --text-step-2: 1.44em;
-  --text-step-3: 1.728em;
-  --text-step-4: 2.074em;
+  // Type scale, on a body text of 24 pixels: 18, 32, 40, 48 and 64 pixels.
+  --text-small: max(0.75em, var(--text-min-size));
+  --text-step-1: 1.3333em;
+  --text-step-2: 1.6667em;
+  --text-step-3: 2em;
+  --text-step-4: 2.6667em;
 
-  // Vertical rhythm of the body
-  --flow-space: 0.6em;
+  // Line heights, both a multiple of a third of the body line.
+  --leading: 1.5;
+  --leading-small: 1.3333;
+
+  // Columns
+  --gutter: 3rem;
+
+  // Vertical rhythm of the body, in thirds of its line: one inside a group of
+  // text, three above a heading, four around a block.
+  --flow-space: 0.5em;
   --block-space: 2em;
-  --heading-space-before: 1.6em;
+  --heading-space-before: 1.5em;
   --measure: 60ch;
 
-  // Resolved at the root, so a slide that sets its own text colors, such as a
-  // dark section divider, leaves the light surfaces of the components dark text.
+  // Resolved at the root, so a slide that sets its own colors, such as a dark
+  // section divider or a veiled photo, leaves the light surfaces of the
+  // components their dark text and their accent.
   --on-surface-title: var(--text-title);
   --on-surface-default: var(--text-default);
   --on-surface-mention: var(--text-mention);
+  --on-surface-accent: var(--accent);
 }

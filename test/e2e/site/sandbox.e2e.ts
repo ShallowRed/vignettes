@@ -475,12 +475,16 @@ test('the enlarged view of a diagram reads on its white background, from a veile
     await expect(enlarged.locator('svg')).toHaveCount(1)
     await expect(enlarged).toContainText('Demande…')
     await expect(enlarged).toHaveCSS('background-color', 'rgb(255, 255, 255)')
-    const lightest = await enlarged.locator('.messageText, .messageLine0, .flowchart-link').evaluateAll(parts => Math.max(...parts.map((part) => {
+    const contrast = await enlarged.locator('.messageText, .messageLine0, .flowchart-link').evaluateAll(parts => Math.min(...parts.map((part) => {
       const { fill, stroke } = getComputedStyle(part)
-      const channels = (part.matches('text') ? fill : stroke).match(/[\d.]+/g)!
-      return Math.max(...channels.slice(0, 3).map(Number))
+      const [r, g, b] = (part.matches('text') ? fill : stroke).match(/[\d.]+/g)!.map((value) => {
+        const channel = Number(value) / 255
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+      }) as [number, number, number]
+      return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05)
     })))
-    expect(lightest).toBeLessThan(120)
+    // The lighter accent of a slide on a photo reaches 3.1 on white.
+    expect(contrast).toBeGreaterThan(4.5)
     await page.keyboard.press('Escape')
     await expect(enlarged).toHaveCount(0)
   }

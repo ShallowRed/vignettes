@@ -10,10 +10,13 @@
  */
 
 .reveal .slides {
-  // The shares of the text and of the media in the grid. A narrow text column
-  // shrinks its text by `--media-text-scale`. `:where` keeps the specificity of
-  // this rule low, so the size classes override it.
+  // The shares of the text and of the media in the grid, whole columns of the
+  // slide: the smaller of the two takes a third or a quarter of the width left
+  // by the gutters, the other the rest. A narrow text column shrinks its text by
+  // `--media-text-scale`. `:where` keeps the specificity of this rule low, so
+  // the size classes override it.
   section:where(.layout-media) {
+    --media-gap: var(--gutter);
     --media-text-share: 1fr;
     --media-share: 1fr;
     --media-text-scale: 1;
@@ -21,30 +24,22 @@
 
   section.layout-media:not(.layout-media-behind) {
     display: grid !important;
-    gap: 2.5rem;
+    gap: var(--media-gap);
     align-items: stretch;
   }
 
   section.media-size-1-3 {
-    --media-text-share: 2fr;
-    --media-share: 1fr;
-  }
-
-  section.media-size-1-2 {
-    --media-text-share: 1fr;
-    --media-share: 1fr;
+    --media-share: calc((100% - 2 * var(--media-gap)) / 3);
   }
 
   section.media-size-2-3 {
-    --media-text-share: 1fr;
-    --media-share: 2fr;
-    --media-text-scale: 0.8;
+    --media-text-share: calc((100% - 2 * var(--media-gap)) / 3);
+    --media-text-scale: 0.75;
   }
 
   section.media-size-3-4 {
-    --media-text-share: 1fr;
-    --media-share: 3fr;
-    --media-text-scale: 0.68;
+    --media-text-share: calc((100% - 3 * var(--media-gap)) / 4);
+    --media-text-scale: 0.75;
   }
 
   // A row of bounded height lets `max-height: 100%` limit a tall image to the
@@ -63,10 +58,10 @@
   // unless the media has a share of the height.
   section.layout-media-top,
   section.layout-media-bottom {
+    --media-gap: 1.5rem;
     --media-text-scale: 1;
 
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.25rem;
   }
 
   section.layout-media-top {
@@ -93,36 +88,25 @@
     order: 2;
   }
 
-  // Media bleed: the slide keeps its text inset (`--slide-inset-x`), but the
-  // media pane pulls back out to the slide edge so wide screens stay wide.
-  section.layout-media-right > .slide-media-pane {
-    margin-right: calc(-1 * (var(--slide-inset-x, 4rem) + var(--media-edge-x, 0px)));
-  }
-
-  section.layout-media-left > .slide-media-pane {
-    margin-left: calc(-1 * (var(--slide-inset-x, 4rem) + var(--media-edge-x, 0px)));
-  }
-
-  section:is(.layout-media-top, .layout-media-bottom) > .slide-media-pane {
-    margin-left: calc(-1 * (var(--slide-inset-x, 4rem) + var(--media-edge-x, 0px)));
-    margin-right: calc(-1 * (var(--slide-inset-x, 4rem) + var(--media-edge-x, 0px)));
-  }
-
   // A photo, an image in `cover`, fills its side of the screen up to three
   // edges, as an image behind the text fills it whole, over the space the slide
-  // keeps above its content for a bloc marque. A page and a whole image keep the
-  // vertical inset and their frame. `:where` lets the scroll view of a phone,
-  // below, take the margins back.
-  .slide-media-pane.fit-cover:where(:not(.is-scaled)) {
-    --media-edge-x: var(--slide-edge-x, 0px);
+  // keeps above its content for a bloc marque. A page and a whole image, which
+  // have a frame, stop at the margins of the text. `:where` lets the scroll view
+  // of a phone, below, take the margins back.
+  section:where(:not(.layout-media-left)) > .slide-media-pane.fit-cover:where(:not(.is-scaled)) {
+    margin-right: calc(-1 * (var(--slide-inset-x) + var(--slide-edge-x, 0px)));
+  }
+
+  section:where(:not(.layout-media-right)) > .slide-media-pane.fit-cover:where(:not(.is-scaled)) {
+    margin-left: calc(-1 * (var(--slide-inset-x) + var(--slide-edge-x, 0px)));
   }
 
   section:where(:not(.layout-media-bottom)) > .slide-media-pane.fit-cover:where(:not(.is-scaled)) {
-    margin-top: calc(-1 * (var(--slide-inset-y, 1.75rem) + var(--slide-brand-height, 0px) + var(--slide-edge-y, 0px)));
+    margin-top: calc(-1 * (var(--slide-inset-y) + var(--slide-brand-height, 0px) + var(--slide-edge-y, 0px)));
   }
 
   section:where(:not(.layout-media-top)) > .slide-media-pane.fit-cover:where(:not(.is-scaled)) {
-    margin-bottom: calc(-1 * (var(--slide-inset-y, 1.75rem) + var(--slide-edge-y, 0px)));
+    margin-bottom: calc(-1 * (var(--slide-inset-y) + var(--slide-edge-y, 0px)));
   }
 
   // Content pane: a column aligned vertically by `--slide-align`
@@ -158,36 +142,45 @@
     justify-content: center;
   }
 
-  // A shrunk text column keeps a heading that stands above its text.
-  section.layout-media.media-size-2-3:is(.layout-media-right, .layout-media-left) > .slide-content-pane > :is(header, hgroup) :is(h1, h2, h3, h4, h5, h6) {
-    font-size: 1.6em;
+  // Beside a media, the heading and the text make one group, which the slide
+  // places as a whole.
+  section:is(.layout-media-right, .layout-media-left) {
+    --slide-heading-min-height: 0;
+
+    > .slide-content-pane > article {
+      padding-bottom: 0;
+    }
+  }
+
+  // A column of a third or a quarter of the slide sets its text as small text
+  // (`_text-steps.scss`), under a heading of the lead size.
+  section.layout-media:is(.media-size-2-3, .media-size-3-4):is(.layout-media-right, .layout-media-left) > .slide-content-pane {
+    > :is(header, hgroup) :is(h1, h2, h3, h4, h5, h6) {
+      font-size: calc(var(--text-step-1) / var(--media-text-scale));
+      line-height: 1.125;
+    }
   }
 
   // At three quarters, the text column is a caption rail, which starts at the
-  // top (`_slide-structure.scss`): a tight heading, and a lead paragraph a touch
-  // larger than the list under it.
-  section.layout-media.media-size-3-4:is(.layout-media-right, .layout-media-left) > .slide-content-pane {
-    padding-top: 0.5rem;
+  // top (`_slide-structure.scss`) with its media: the capitals of the heading
+  // stand on the top edge of the image.
+  section.layout-media.media-size-3-4:is(.layout-media-right, .layout-media-left) {
+    > .slide-content-pane > :is(header, hgroup) > :first-child {
+      text-box: trim-start cap alphabetic;
+    }
+
+    > .slide-media-pane {
+      align-items: flex-start;
+    }
   }
 
-  section.layout-media.media-size-3-4:is(.layout-media-right, .layout-media-left) > .slide-content-pane > :is(header, hgroup) :is(h1, h2, h3, h4, h5, h6) {
-    font-size: 1.9em;
-    line-height: 1.08;
-    margin-bottom: 0.7em;
-  }
-
-  section.layout-media.media-size-3-4:is(.layout-media-right, .layout-media-left) > .slide-content-pane > article > p:first-child {
-    font-size: 1.08em;
-    line-height: 1.45;
-    margin-top: 0;
-  }
-
-  // Media pane: centered, no decoration by default
+  // Media pane: the media stands on the left edge of its columns, no decoration
+  // by default
   section.layout-media > .slide-media-pane {
     position: relative;
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     overflow: hidden;
     min-width: 0;
     min-height: 0;
@@ -199,7 +192,6 @@
   // A scaled page gets a frame
   section.layout-media > .slide-media-pane.is-scaled {
     border: 1px solid var(--border);
-    box-shadow: var(--shadow);
   }
 
   section.layout-media > .slide-media-pane.fit-contain {
@@ -268,7 +260,6 @@
     max-width: 100%;
     max-height: 100%;
     border: 1px solid var(--border);
-    box-shadow: var(--shadow);
   }
 
   section.layout-media > .slide-media-pane.position-top img {
@@ -349,6 +340,8 @@
   // a veil, directly on the darkened image in light colors.
   // -------------------------------------------------------------------------
   section.layout-media-behind.media-card {
+    --slide-heading-min-height: 0;
+
     display: flex !important;
     flex-direction: column;
     justify-content: var(--slide-align);
@@ -357,12 +350,12 @@
 
   section.layout-media-behind.media-card > .slide-content-pane {
     max-width: min(50%, 38rem);
-    padding: 1.25rem 1.5rem;
+    padding: 1.5rem;
     border-radius: var(--radius);
     background: color-mix(in srgb, var(--surface, #fff) 88%, transparent);
     backdrop-filter: blur(6px);
     box-shadow: 0 1rem 2.5rem rgb(0 0 18 / 18%);
-    font-size: 0.85em;
+    font-size: calc(1em / var(--text-size-ratio));
   }
 
   // The link pinned at the bottom stands under the card, on the image: it takes
@@ -387,17 +380,23 @@
 
   // The veil is dark under every theme, and its text white. A theme may color
   // its headings and its text without the tokens: the veil sets the color of the
-  // text elements too.
+  // text elements too, from the token, which a card on its own surface sets dark.
   section.layout-media-behind.media-veil {
     --text-title: #ffffff;
     --text-default: #ffffff;
     --text-mention: #ffffff;
+    --accent: var(--accent-on-contrast);
 
     color: #ffffff;
     text-shadow: 0 2px 8px rgb(0 0 0 / 50%);
 
     :is(h1, h2, h3, h4, h5, h6, p, li, blockquote, strong, em, figcaption, a) {
-      color: #ffffff;
+      color: var(--text-default);
+    }
+
+    // The code has its own background.
+    :is(pre, code) {
+      text-shadow: none;
     }
   }
 }
@@ -468,10 +467,12 @@ html.reveal-print .reveal .slides section.layout-media-behind {
 
 // The scroll view of a phone, under 435 pixels wide, stacks the panes of a
 // slide in reading order: the text, then the media; above the text when the
-// media is at the top. The media stays inside the screen, the text keeps its
-// reading size, and `contain` shows the whole image.
+// media is at the top. The media stays inside the screen, the heading takes the
+// place it has on the other slides, the text keeps its reading size, and
+// `contain` shows the whole image.
 .reveal-scroll .scroll-page section.layout-media:not(.layout-media-behind) {
   --media-text-scale: 1;
+  --slide-heading-min-height: inherit;
 
   display: flex !important;
   flex-direction: column;

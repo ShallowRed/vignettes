@@ -22,8 +22,8 @@ interface Props {
    */
   title?: string
   /**
-   * Step number shown in a badge.
-   * @fr Numéro de l'étape, affiché dans une pastille.
+   * Number of the step, before its title.
+   * @fr Numéro de l'étape, devant son titre.
    */
   n?: string | number
 }
@@ -46,21 +46,17 @@ const orientation = inject(SCHEME_TILES, 'column')
 <template>
   <div
     class="scheme-step"
-    :class="{ fragment: asFragment }"
+    :class="[orientation === 'row' ? 'scheme-step--row' : picto ? 'scheme-step--picto' : icon ? 'scheme-step--icon' : undefined, { fragment: asFragment }]"
   >
     <span
       v-if="withArrow"
       class="scheme-step__arrow"
       aria-hidden="true"
     >
-      <svg
-        viewBox="0 0 24 24"
-        width="1em"
-        height="1em"
-      >
+      <svg viewBox="0 0 10 10">
         <path
           fill="currentColor"
-          d="M13.2 5.3 19.9 12l-6.7 6.7-1.4-1.4 4.3-4.3H4v-2h12.1l-4.3-4.3z"
+          d="M0 0 L10 5 L0 10 Z"
         />
       </svg>
     </span>
@@ -80,6 +76,7 @@ const orientation = inject(SCHEME_TILES, 'column')
 <style scoped>
 /* The cards stretch to the tallest one, so their tops and pictograms align. */
 .scheme-step {
+  position: relative;
   display: flex;
   align-items: stretch;
   flex: 1 1 0;
@@ -90,19 +87,75 @@ const orientation = inject(SCHEME_TILES, 'column')
   display: none;
 }
 
+/* In the gutter, at the middle of the pictogram, of the icon or of the title that
+   opens the step, with the line and the head of the arrows of a diagram. */
 .scheme-step__arrow {
-  flex: 0 0 auto;
+  position: absolute;
+  top: calc(var(--step-sign, var(--scheme-line)) / 2);
+  right: calc(100% + 12px);
+  left: calc(12px - var(--gutter));
   display: flex;
   align-items: center;
-  justify-content: center;
-  align-self: center;
-  width: 2.2em;
-  font-size: 1.6em;
+  transform: translateY(-50%);
   color: var(--accent);
+}
+
+.scheme-step--row .scheme-step__arrow {
+  top: 50%;
+}
+
+.scheme-step--picto {
+  --step-sign: calc(var(--scheme-picto) * 0.75);
+}
+
+.scheme-step--icon {
+  --step-sign: calc(var(--scheme-picto) * 5 / 12);
+}
+
+/* Between two signs of one height, it starts from the first. */
+:is(.scheme-step--picto + .scheme-step--picto, .scheme-step--icon + .scheme-step--icon) .scheme-step__arrow {
+  left: calc(var(--step-sign) + 18px - 100% - var(--gutter));
+}
+
+.scheme-step__arrow::before {
+  content: '';
+  flex: 1;
+  border-top: 2px solid;
+}
+
+.scheme-step__arrow svg {
+  width: 12px;
+  height: 12px;
 }
 
 .scheme-step__card {
   flex: 1 1 0;
   min-width: 0;
+  gap: var(--scheme-gap);
+  padding: 0;
+}
+
+/* The sign, the title and the caption stand on the left edge of the column. The
+   file of a pictogram holds an empty margin of about an eighth around its drawing,
+   and that of an icon a twelfth: the drawing takes its place without them. */
+.scheme-step__card :deep(.picto-card__picto) {
+  margin: calc(var(--scheme-picto) / -8);
+}
+
+.scheme-step__card :deep(.picto-card__icon) {
+  margin: calc(var(--scheme-picto) / -24);
+}
+
+.scheme-step__card:not(.picto-card--row) {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.scheme-step__card :deep(.picto-card__body) {
+  gap: calc(var(--scheme-gap) / 2);
+}
+
+.scheme-step__card :deep(.picto-card__title) {
+  line-height: var(--scheme-line);
 }
 </style>

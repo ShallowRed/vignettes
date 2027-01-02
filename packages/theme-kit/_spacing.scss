@@ -20,8 +20,8 @@
  */
 
 .reveal {
-  --slide-padding-x: 4rem;
-  --slide-padding-y: 1.75rem;
+  --slide-padding-x: var(--gutter);
+  --slide-padding-y: 1.5rem;
   --slide-inset-scale: 1;
 }
 

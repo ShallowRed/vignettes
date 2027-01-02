@@ -42,14 +42,16 @@ for (const deck of LAYOUT_DECKS) {
     // Without a step, the body keeps the size of the theme.
     expect(atMd!.body).toBe(24)
     for (const [smaller, larger] of [[atXs, atSm], [atSm, atMd], [atMd, atLg], [atLg, atXl]])
-      expect(larger!.body! / smaller!.body!).toBeCloseTo(1.125, 3)
+      expect(larger!.body! / smaller!.body!).toBeCloseTo(1.1547, 3)
+    // Two steps meet the type scale: its small text and its lead text.
+    expect([atXs!.body, atXl!.body].map(size => Math.round(size!))).toEqual([18, 32])
     // The heading and the subtitle keep their size at every step.
     expect(atXs!.heading).toBe(atXl!.heading)
     expect(atXs!.subtitle).toBe(atXl!.subtitle)
 
     // Beside a media, the shrink of the column and the step multiply over the floor.
-    expect((await sizesAt(page, deck, 11)).body).toBeCloseTo(19.2, 1)
-    expect((await sizesAt(page, deck, 3)).body).toBeCloseTo(16.32, 1)
+    expect((await sizesAt(page, deck, 11)).body).toBeCloseTo(18, 1)
+    expect((await sizesAt(page, deck, 3)).body).toBeCloseTo(18, 1)
     expect((await sizesAt(page, deck, 12)).body).toBe(16)
     expect((await sizesAt(page, deck, 14)).body).toBe(16)
 
@@ -60,12 +62,12 @@ for (const deck of LAYOUT_DECKS) {
   test(`the layout panel reads the size, the share and the fill of the body, in ${deck}`, async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'The measure reads the geometry of the theme stylesheet; Chromium is enough to keep its rule.')
     const short = await readingAt(page, deck, 8)
-    expect(short).toMatchObject({ bodySize: 24, textScale: 1, ratio: 1.125 })
+    expect(short).toMatchObject({ bodySize: 24, textScale: 1, ratio: 1.1547 })
     expect(short.fill).toBeLessThan(0.5)
     expect((await readingAt(page, deck, 3)).fill).toBeGreaterThan(1)
-    expect((await readingAt(page, deck, 11)).textScale).toBeCloseTo(0.8, 2)
+    expect((await readingAt(page, deck, 11)).textScale).toBeCloseTo(0.75, 2)
     // At `xs`, the share is against the body at `xs`, which the theme computes.
-    expect((await readingAt(page, deck, 14)).textScale).toBeCloseTo(16 / (24 / 1.125 ** 2), 2)
+    expect((await readingAt(page, deck, 14)).textScale).toBeCloseTo(16 / (24 / 1.1547 ** 2), 2)
   })
 }
 

@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import { paletteVars } from '../palette.ts'
 
 // The card shared by `::Step` (schemes) and `::Node` (diagrams): a pictogram
-// or an icon, a number badge, a title and a caption.
+// or an icon, a number, a title and a caption.
 interface Props {
   /** Pictogram path relative to /pictograms, e.g. `digital/coding`. */
   picto?: string
@@ -27,6 +27,7 @@ const imageUrl = useDeckImageUrl()
 const pictoSrc = computed(() => (props.picto ? imageUrl(`/pictograms/${props.picto}.svg`) : undefined))
 const iconName = useThemeIcon(() => props.icon)
 const style = computed(() => paletteVars(props.color))
+const numbered = computed(() => props.n !== undefined && props.n !== '')
 </script>
 
 <template>
@@ -40,10 +41,6 @@ const style = computed(() => paletteVars(props.color))
     }"
     :style="style"
   >
-    <span
-      v-if="n !== undefined && n !== ''"
-      class="picto-card__n"
-    >{{ n }}</span>
     <img
       v-if="pictoSrc"
       class="picto-card__picto"
@@ -58,9 +55,13 @@ const style = computed(() => paletteVars(props.color))
     />
     <div class="picto-card__body">
       <p
-        v-if="title"
+        v-if="title || numbered"
         class="picto-card__title"
       >
+        <span
+          v-if="numbered"
+          class="picto-card__n"
+        >{{ n }}</span>
         {{ title }}
       </p>
       <div class="picto-card__text">
@@ -77,7 +78,7 @@ const style = computed(() => paletteVars(props.color))
   flex-direction: column;
   align-items: center;
   gap: 0.5em;
-  padding: 1.1em 0.8em 1em;
+  padding: 0.6667em;
   border-radius: var(--radius, 6px);
   text-align: center;
   transition: background 0.3s ease, box-shadow 0.3s ease;
@@ -101,8 +102,8 @@ const style = computed(() => paletteVars(props.color))
   flex-direction: row;
   align-items: center;
   text-align: left;
-  gap: 0.8em;
-  padding: 0.7em 0.9em;
+  gap: 0.6667em;
+  padding: 0.6667em;
 }
 
 .picto-card--row .picto-card__picto,
@@ -111,28 +112,13 @@ const style = computed(() => paletteVars(props.color))
 }
 
 .picto-card--row .picto-card__body {
-  gap: 0.15em;
-}
-
-.picto-card--row .picto-card__n {
-  position: static;
-  flex: 0 0 auto;
+  gap: 0;
 }
 
 .picto-card__n {
-  position: absolute;
-  top: 0.5em;
-  left: 0.6em;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.6em;
-  height: 1.6em;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-contrast);
-  font-size: 0.75em;
-  font-weight: 700;
+  margin-right: 0.25em;
+  color: var(--tone-text, var(--accent));
+  font-variant-numeric: tabular-nums;
 }
 
 .picto-card__picto {
@@ -162,7 +148,7 @@ const style = computed(() => paletteVars(props.color))
 .picto-card__title {
   margin: 0;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: var(--leading-small);
   color: var(--text-title);
 }
 
@@ -171,8 +157,8 @@ const style = computed(() => paletteVars(props.color))
 }
 
 .picto-card__text {
-  font-size: 0.8em;
-  line-height: 1.35;
+  font-size: var(--schema-text, var(--text-small));
+  line-height: var(--leading-small);
   color: var(--text-mention);
 }
 
@@ -182,5 +168,6 @@ const style = computed(() => paletteVars(props.color))
 
 .picto-card__text :deep(p) {
   margin: 0;
+  line-height: inherit;
 }
 </style>

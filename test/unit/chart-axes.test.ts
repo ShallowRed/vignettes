@@ -60,7 +60,7 @@ describe('panelAxes', () => {
   const numbers = (...domain: number[]) => ({ type: 'linear', domain, range: [0, 800] })
   const names = (domain: unknown[], step: number) => ({ type: 'band', domain, range: [0, 800], step })
   const axes = (scales: Partial<Record<ScaleName, object>>, frame: Partial<PanelFrame> = {}, drawn: Partial<DrawnAxes> = {}) => panelAxes(
-    { scale: name => scales[name] as never, title: () => '', shown: () => true, ...drawn },
+    { scale: name => scales[name] as never, shown: () => true, ...drawn },
     { stretch: { across: 1, down: 1 }, width: 800, panels: 1, margin: 0, fixedHeight: false, text: TEXT, numbers: chartNumbers('fr'), ...frame },
   )
   const written = (axis: { tickFormat: (value: never) => string } | undefined, value: unknown) => axis!.tickFormat(value as never)
@@ -77,6 +77,8 @@ describe('panelAxes', () => {
     // 800 pixels for a million, in numbers of 9 characters: one every 200 000.
     expect(axes({ x: numbers(0, 1_000_000) }).options.x!.tickSpacing).toBe(160)
     expect(axes({ x: numbers(2020, 2023) }).options.x!.tickSpacing).toBeCloseTo(800 / 3)
+    // Twelve months on 800 pixels leave each half its room, which has no name.
+    expect(axes({ x: numbers(1, 12) }).options.x!.tickSpacing).toBeCloseTo(800 / 11)
   })
 
   it('spaces the numbers of an axis for the size at which its marks are drawn', () => {
@@ -97,42 +99,28 @@ describe('panelAxes', () => {
   })
 
   it('keeps the rows at their height until the names of two of them take several lines', () => {
-    const height = (...rows: string[]) => {
-      const { rowsHeight, crowded } = axes({ y: names(rows, 20) }, { width: 300 })
-      return { rowsHeight, crowded }
-    }
-    expect(height('Accueil', 'Finances', 'Logistique')).toEqual({ rowsHeight: 3 * 36, crowded: false })
-    expect(height('Accueil', 'Ressources humaines', 'Finances')).toEqual({ rowsHeight: 3 * 36, crowded: false })
-    expect(height('Accueil', 'Ressources humaines', 'Systèmes d’information')).toEqual({ rowsHeight: 3 * 45, crowded: true })
+    const height = (...rows: string[]) => axes({ y: names(rows, 20) }, { width: 300 }).rowsHeight
+    expect(height('Accueil', 'Finances', 'Logistique')).toBe(3 * 40)
+    expect(height('Accueil', 'Ressources humaines', 'Finances')).toBe(3 * 40)
+    expect(height('Accueil', 'Ressources humaines', 'Systèmes d’information')).toBe(3 * 45)
   })
 
-  it('leaves the rows the height the description gives them, and says when their names need more', () => {
-    const drawn = (step: number, down = 1) => axes({ y: names(['Ressources humaines', 'Systèmes d’information'], step) }, { width: 300, fixedHeight: true, stretch: { across: 1, down } })
-    expect(drawn(45).rowsHeight).toBe(0)
-    expect(drawn(45).crowded).toBe(false)
-    expect(drawn(40).crowded).toBe(true)
-    expect(drawn(45, 0.8).crowded).toBe(true)
+  it('counts no blank after the last row', () => {
+    expect(axes({ y: { ...names(['Oui', 'Non'], 20), paddingInner: 1 / 3 } }).rowsHeight).toBeCloseTo(2 * 40 - 40 / 3)
   })
 
-  it('writes above the rows a title longer than their height', () => {
-    const y = names(['Oui', 'Non'], 36)
-    const anchor = (title: string) => axes({ y }, {}, { title: () => title }).options.y!.labelAnchor
-    expect(anchor('Réponse')).toBeUndefined()
-    expect(anchor('Réponse à la question')).toBe('top')
+  it('leaves the rows the height the description gives them', () => {
+    expect(axes({ y: names(['Ressources humaines', 'Systèmes d’information'], 45) }, { width: 300, fixedHeight: true }).rowsHeight).toBe(0)
   })
 
-  it('says when the names of columns lack room', () => {
-    const long = ['Affaires juridiques et commande publique', 'Accueil']
-    expect(axes({ x: names(long, 400) }).crowded).toBe(false)
-    expect(axes({ x: names(long, 100) }).crowded).toBe(true)
+  it('writes the title of the rows above them, and leaves that of the columns to Plot', () => {
+    expect(axes({ y: names(['Oui', 'Non'], 36) }).options.y!.labelAnchor).toBe('top')
+    expect(axes({ x: names(['Oui', 'Non'], 200) }).options.x!.labelAnchor).toBeUndefined()
   })
 
   it('leaves no room for the names of a hidden axis', () => {
     const long = ['Ressources humaines', 'Systèmes d’information']
-    const hidden = (scales: Parameters<typeof axes>[0], frame: Partial<PanelFrame> = {}) => axes(scales, frame, { shown: () => false })
-    expect(hidden({ x: names(long, 5) }).crowded).toBe(false)
-    expect(hidden({ y: names(long, 20) }, { fixedHeight: true })).toMatchObject({ crowded: false, rowsHeight: 0 })
-    expect(hidden({ y: names(long, 20) }, { width: 300 })).toMatchObject({ crowded: false, rowsHeight: 2 * 36 })
+    expect(axes({ y: names(long, 20) }, { width: 300 }, { shown: () => false }).rowsHeight).toBe(2 * 40)
   })
 
   it('writes no name for an empty cell', () => {

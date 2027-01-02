@@ -18,8 +18,8 @@ type Drawing = ReturnType<typeof Plot.plot>
 
 // The texts have their room after two or three drawings; past this count, they keep the one they have.
 const MAX_DRAWINGS = 6
-// The texts of a chart whose names are crowded, over those of the slide: the size of its subtitle and of its legend.
-const SMALL = 0.8
+// The least width of a drawing over its height; a narrower chart is lower.
+const RATIO = 1.5
 
 export interface ChartFrame {
   panels: PlannedPanel[]
@@ -29,7 +29,9 @@ export interface ChartFrame {
   width: number
   /** The space between two panels. */
   gap: number
-  /** The texts of the slide around the chart. */
+  /** The height a drawing takes at most, unless its description gives one or its rows need more. */
+  maxHeight: number
+  /** The texts of the drawings. */
   text: TextSize
   lang: string
 }
@@ -76,8 +78,17 @@ function neededRoom(drawing: Drawing, room: Room, titleGap: number): Room {
   return Object.fromEntries(SIDES.map(side => [side, Math.ceil(texts[side] + titles[side])])) as Room
 }
 
+/** Sets the names of the rows on the left edge of the chart, under its title; Plot ends them at the marks. */
+function alignRowNames(drawing: Drawing) {
+  // Each group of rows, `fy`, has its names in a group of its own.
+  for (const element of svgOf(drawing).querySelectorAll<SVGGraphicsElement>('[aria-label="y-axis tick label"], [aria-label="y-axis tick label"] :is(g, text)')) {
+    element.setAttribute('text-anchor', 'start')
+    element.setAttribute('transform', `translate(0,${element.transform.baseVal.consolidate()?.matrix.f ?? 0})`)
+  }
+}
+
 /** Draws each panel in its place, and returns their widths. */
-export function drawPanels(plot: typeof Plot, { panels, rows, places, width, gap, text, lang }: ChartFrame): number[] {
+export function drawPanels(plot: typeof Plot, { panels, rows, places, width, gap, maxHeight, text, lang }: ChartFrame): number[] {
   const numbers = chartNumbers(lang)
   const marks = panels.map(panel => panel.marks.map(({ mark, options, numericText }) => {
     const written = numericText && ((row: ChartData['rows'][number]) => {
@@ -94,12 +105,8 @@ export function drawPanels(plot: typeof Plot, { panels, rows, places, width, gap
   const { y, marginLeft, marginRight } = panels[0]!.options as { y?: { axis?: string }, marginLeft?: number, marginRight?: number }
   const margin = (y?.axis === 'right' ? marginRight : marginLeft) ?? 0
 
-  const roomsFor = (size: number) => panels.map(({ options }): Room => ({
-    marginTop: Number(options.marginTop ?? size),
-    marginRight: Number(options.marginRight ?? size),
-    marginBottom: Number(options.marginBottom ?? size * 2),
-    marginLeft: Number(options.marginLeft ?? size),
-  }))
+  // The marks reach the edges of the chart, but for the room their texts need.
+  const firstRooms = panels.map(({ options }) => Object.fromEntries(SIDES.map(side => [side, Number(options[side] ?? 0)])) as Room)
   /** The width of the marks, the same in each panel. Texts too long for the chart go past it, and leave the marks a sixteenth of it. */
   const marksWidth = (rooms: Room[]) => {
     const shared = width - gap * (panels.length - 1)
@@ -108,15 +115,15 @@ export function drawPanels(plot: typeof Plot, { panels, rows, places, width, gap
   }
   const panelWidths = (rooms: Room[]) => rooms.map(room => marksWidth(rooms) + room.marginLeft + room.marginRight)
 
-  /** Draws a panel with texts at a scale of those of the slide, and columns `step` pixels apart when `x` holds categories. */
-  function draw(index: number, options: Record<string, unknown>, rooms: Room[], scale: number, step?: number): Drawing {
-    const fontSize = step && `${numbersScale(widestNumber * scale, step, text.size * scale)}em`
+  /** Draws a panel, with columns `step` pixels apart when `x` holds categories. */
+  function draw(index: number, options: Record<string, unknown>, rooms: Room[], step?: number): Drawing {
+    const fontSize = step && `${numbersScale(widestNumber, step, text.size)}em`
     const drawing = plot.plot({
       ...options,
       ...rooms[index],
       width: panelWidths(rooms)[index],
       marks: marks[index]!.map(({ mark, options, centered }) => (plot[mark] as (data: unknown, options: unknown) => Plot.Markish)(rows, { ...options, ...(centered.length && fontSize && { fontSize }) })),
-      style: { background: 'transparent', color: 'currentColor', fontFamily: 'inherit', fontSize: `${scale}em`, overflow: 'visible' },
+      style: { background: 'transparent', color: 'currentColor', fontFamily: 'inherit', fontSize: 'inherit', overflow: 'visible' },
     } as Plot.PlotOptions)
     // A new style element has the browser compute the styles of the whole page again; ChartFigure.vue sizes the drawing.
     svgOf(drawing).querySelector(':scope > style')?.remove()
@@ -124,65 +131,58 @@ export function drawPanels(plot: typeof Plot, { panels, rows, places, width, gap
   }
 
   // The first drawing gives the scales, and the height of the panels: the one of the description, or the one Plot chooses.
-  const firstRooms = roomsFor(text.size)
-  const first = panels.map(({ options }, index) => draw(index, options, firstRooms, 1))
-  const plotHeight = Math.max(...first.map(heightOf))
+  const first = panels.map(({ options }, index) => draw(index, options, firstRooms))
+  const fixedHeight = panels[0]!.options.height !== undefined
+  const plotHeight = Math.min(Math.max(...first.map(heightOf)), fixedHeight ? Infinity : Math.min(maxHeight, width / RATIO))
   /** The height of the marks, the same in each panel. Texts that take more than half of the chart make it higher, and the marks keep the other half. */
   const marksHeight = ([room]: Room[]) => Math.max(plotHeight / 2, plotHeight - room!.marginTop - room!.marginBottom)
 
-  /** Draws the panels with the texts of the slide at this scale, until each has its room; undefined when their names are crowded and may be smaller. */
-  function drawAt(scale: number): number[] | undefined {
-    const size = text.size * scale
-    const widthOf = (written: string) => text.widthOf(written) * scale
-    let drawings = first
-    let drawnRooms = firstRooms
-    let rooms = roomsFor(size)
-    for (let count = 1; ; count++) {
-      const stretch = { across: marksWidth(rooms) / marksWidth(drawnRooms), down: marksHeight(rooms) / marksHeight(drawnRooms) }
-      const axes = panels.map(({ options }, index) => panelAxes({
-        scale: name => drawings[index]!.scale(name),
-        title: name => svgOf(drawings[index]!).querySelector(`[aria-label="${name}-axis label"]`)?.textContent ?? '',
-        shown: name => svgOf(drawings[index]!).querySelector(`[aria-label="${name}-axis tick label"]`) !== null,
-      }, {
-        stretch,
-        width,
-        panels: panels.length,
-        margin,
-        fixedHeight: options.height !== undefined,
-        text: { size, widthOf },
-        numbers,
-      }))
-      if (scale > SMALL && axes.some(({ crowded }) => crowded))
-        return undefined
+  let drawings = first
+  let drawnRooms = firstRooms
+  let rooms = firstRooms
+  for (let count = 1; ; count++) {
+    const stretch = { across: marksWidth(rooms) / marksWidth(drawnRooms), down: marksHeight(rooms) / marksHeight(drawnRooms) }
+    const axes = panels.map(({ options }, index) => panelAxes({
+      scale: name => drawings[index]!.scale(name),
+      shown: name => svgOf(drawings[index]!).querySelector(`[aria-label="${name}-axis tick label"]`) !== null,
+    }, {
+      stretch,
+      width,
+      panels: panels.length,
+      margin,
+      fixedHeight: options.height !== undefined,
+      text,
+      numbers,
+    }))
 
-      // The marks of the panels line up: they share their height, and the room above and under them.
-      const margins = rooms[0]!.marginTop + rooms[0]!.marginBottom
-      const rowsHeight = Math.max(...axes.map(axis => axis.rowsHeight))
-      const height = margins + (rowsHeight || marksHeight(rooms))
-      drawings = panels.map(({ options }, index) => {
-        const scales = Object.fromEntries(Object.entries(axes[index]!.options).map(([name, axis]) => [name, { ...options[name] as object, ...axis }]))
-        const step = drawings[index]!.scale('x')?.step
-        const drawing = draw(index, { ...options, ...scales, height }, rooms, scale, step && step * stretch.across)
-        drawing.setAttribute('aria-hidden', 'true')
-        places[index]?.replaceChildren(drawing)
-        return drawing
-      })
-      drawnRooms = rooms
+    // The marks of the panels line up: they share their height, and the room above and under them.
+    const margins = rooms[0]!.marginTop + rooms[0]!.marginBottom
+    const rowsHeight = Math.max(...axes.map(axis => axis.rowsHeight))
+    const height = margins + (rowsHeight || marksHeight(rooms))
+    drawings = panels.map(({ options }, index) => {
+      const scales = Object.fromEntries(Object.entries(axes[index]!.options).map(([name, axis]) => [name, { ...options[name] as object, ...axis }]))
+      const step = drawings[index]!.scale('x')?.step
+      const drawing = draw(index, { ...options, ...scales, height }, rooms, step && step * stretch.across)
+      drawing.setAttribute('aria-hidden', 'true')
+      places[index]?.replaceChildren(drawing)
+      return drawing
+    })
+    drawnRooms = rooms
 
-      const needed = drawings.map((drawing, index) => neededRoom(drawing, rooms[index]!, size / 4))
-      const marginTop = Math.max(...needed.map(room => room.marginTop))
-      const marginBottom = Math.max(...needed.map(room => room.marginBottom))
-      const next = rooms.map((room, index): Room => ({
-        marginTop: Math.max(room.marginTop, marginTop),
-        marginRight: Math.max(room.marginRight, needed[index]!.marginRight),
-        marginBottom: Math.max(room.marginBottom, marginBottom),
-        marginLeft: Math.max(room.marginLeft, needed[index]!.marginLeft),
-      }))
-      if (count === MAX_DRAWINGS || next.every((room, index) => SIDES.every(side => room[side] === rooms[index]![side])))
-        return panelWidths(rooms)
-      rooms = next
+    const needed = drawings.map((drawing, index) => neededRoom(drawing, rooms[index]!, text.size / 4))
+    const marginTop = Math.max(...needed.map(room => room.marginTop))
+    const marginBottom = Math.max(...needed.map(room => room.marginBottom))
+    const next = rooms.map((room, index): Room => ({
+      marginTop: Math.max(room.marginTop, marginTop),
+      marginRight: Math.max(room.marginRight, needed[index]!.marginRight),
+      marginBottom: Math.max(room.marginBottom, marginBottom),
+      marginLeft: Math.max(room.marginLeft, needed[index]!.marginLeft),
+    }))
+    if (count === MAX_DRAWINGS || next.every((room, index) => SIDES.every(side => room[side] === rooms[index]![side]))) {
+      if (drawings[0]!.scale('y')?.step !== undefined && y?.axis !== 'right')
+        alignRowNames(drawings[0]!)
+      return panelWidths(rooms)
     }
+    rooms = next
   }
-
-  return drawAt(1) ?? drawAt(SMALL)!
 }

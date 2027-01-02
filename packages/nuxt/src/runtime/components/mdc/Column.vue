@@ -43,7 +43,8 @@ const ratioBasis = computed(() => {
   const denominator = Number.parseFloat(match[2]!)
   if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || numerator <= 0 || denominator <= 0)
     return undefined
-  return `${(numerator / denominator) * 100}%`
+  // Whole columns of the grid: the fraction takes its share of the gutters too.
+  return `calc((100% + var(--gutter)) * ${numerator / denominator} - var(--gutter))`
 })
 
 const columnStyle = computed(() => {
@@ -69,36 +70,3 @@ const columnStyle = computed(() => {
     <slot />
   </div>
 </template>
-
-<style scoped lang="scss">
-.column {
-
-  &.size-md {
-    font-size: 1em;
-  }
-
-  &.size-xs,
-  .size-md.size-xs {
-    font-size: 0.7em;
-  }
-
-  &.size-sm,
-  .size-md.size-sm {
-    font-size: 0.85em;
-  }
-
-  &.size-lg,
-  .size-md.size-lg {
-    font-size: 1.15em;
-  }
-
-  &.size-xl,
-  .size-md.size-xl {
-    font-size: 1.3em;
-    &:deep(p) {
-      max-width: 50ch;
-      line-height: 1.7;
-    }
-  }
-}
-</style>

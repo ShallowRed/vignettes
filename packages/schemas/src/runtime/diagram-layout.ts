@@ -1,3 +1,4 @@
+import type { Point } from './diagram-route.ts'
 import dagre from '@dagrejs/dagre'
 
 export interface RankedCard {
@@ -6,9 +7,31 @@ export interface RankedCard {
   height: number
 }
 
+export interface RankedArrow {
+  from: string
+  to: string
+  /** The size of its label, which keeps the cards apart. */
+  label?: { width: number, height: number }
+}
+
+/** The lines of a label that has `room` between two cards. A word alone may go past it. */
+export function labelLines(label: string, room: number, widthOf: (text: string) => number): string[] {
+  const lines: string[] = []
+  for (const word of label.split(' ')) {
+    const line = lines.length ? `${lines.at(-1)} ${word}` : word
+    if (lines.length && widthOf(line) <= room)
+      lines[lines.length - 1] = line
+    else
+      lines.push(word)
+  }
+  return lines
+}
+
 export interface RankedLayout {
   /** The top left corner of each card, in the order of the cards. */
   corners: { left: number, top: number }[]
+  /** The middle of the place each label keeps, in the order of the arrows. */
+  places: (Point | undefined)[]
   width: number
   height: number
 }
@@ -17,11 +40,11 @@ export interface RankedLayout {
  * Where dagre places the cards of a `layout="auto"` diagram, ranked along
  * `direction` by the arrows. A card without an `id`, or with the `id` of an
  * earlier card, takes a place of its own; an arrow ranks the cards when both
- * its ends name one.
+ * its ends name one, and the rank it crosses leaves its label its width.
  */
-export function rankedLayout(cards: readonly RankedCard[], arrows: readonly { from: string, to: string }[], direction: 'LR' | 'TB'): RankedLayout {
+export function rankedLayout(cards: readonly RankedCard[], arrows: readonly RankedArrow[], direction: 'LR' | 'TB'): RankedLayout {
   const g = new dagre.graphlib.Graph()
-  g.setGraph({ rankdir: direction, nodesep: 36, ranksep: 64, marginx: 4, marginy: 4 })
+  g.setGraph({ rankdir: direction, nodesep: 36, ranksep: 48 })
   g.setDefaultEdgeLabel(() => ({}))
   const named = new Map<string, string>()
   cards.forEach((card, index) => {
@@ -33,7 +56,7 @@ export function rankedLayout(cards: readonly RankedCard[], arrows: readonly { fr
     const from = named.get(arrow.from)
     const to = named.get(arrow.to)
     if (from && to)
-      g.setEdge(from, to)
+      g.setEdge(from, to, arrow.label ? { ...arrow.label, labelpos: 'c' } : {})
   }
   dagre.layout(g)
   const { width = 0, height = 0 } = g.graph()
@@ -41,6 +64,10 @@ export function rankedLayout(cards: readonly RankedCard[], arrows: readonly { fr
     corners: cards.map((_, index) => {
       const place = g.node(String(index))
       return { left: place.x - place.width / 2, top: place.y - place.height / 2 }
+    }),
+    places: arrows.map((arrow) => {
+      const place = arrow.label && g.edge(named.get(arrow.from) ?? '', named.get(arrow.to) ?? '')
+      return place ? [place.x, place.y] : undefined
     }),
     width,
     height,

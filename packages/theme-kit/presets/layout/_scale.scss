@@ -1,7 +1,15 @@
 /**
  * Layout preset: scale.
  *
- * Heading sizes, weights, paragraph rhythm and small text utilities.
+ * Heading sizes, weights, paragraph rhythm and small text utilities. A slide
+ * takes its text from five sizes: `--text-small`, the body, `--text-step-1`,
+ * the title of a content slide and the title of a cover or a section. Their
+ * line heights are multiples of a third of the body line.
+ *
+ * Size tokens, set on `.reveal`:
+ * - `--cover-size` and `--cover-leading`: the title of the title slide and of a section;
+ * - `--title-size` and `--title-leading`: the title of a content slide.
+ *
  * No colors, no font-family decisions — those belong to the skin.
  *
  * This preset can be reused by any skin that wants the DSFR scale
@@ -9,18 +17,20 @@
  */
 
 .reveal {
+  --cover-size: 4rem;
+  --cover-leading: 1.125;
+  --title-size: 2.5rem;
+  --title-leading: 1.2;
+
   h1,
   h2,
   h3,
   h4,
   h5,
   h6 {
-    margin: 0 0 0.5em 0;
+    margin: 0 0 var(--flow-space) 0;
     font-weight: 700;
-    // Display type wants a tight leading — 1.5 left multi-line titles with a
-    // gaping gap (e.g. "Option 1 : Le / bento"). Tightened per level below.
-    line-height: 1.12;
-    letter-spacing: -0.011em; // subtle optical tightening for large weights
+    line-height: var(--leading);
     text-transform: none;
     text-shadow: none;
     word-wrap: break-word;
@@ -28,55 +38,64 @@
     text-align: left;
   }
 
-  h1 {
-    font-size: 4rem;
-    font-weight: 800;
-    line-height: 1.04;
-    letter-spacing: -0.02em;
-    margin-bottom: 0.5em;
+  h1,
+  h2,
+  h3 {
+    margin-bottom: 2.25rem;
   }
 
+  h1,
   h2 {
-    font-size: 4rem;
-    line-height: 1.06;
-    letter-spacing: -0.02em;
-    padding-bottom: 0.2em;
-    margin-bottom: 0.5em;
+    font-size: var(--cover-size);
+    line-height: var(--cover-leading);
+    letter-spacing: -0.02em; // a large size wants its letters closer
+  }
+
+  h1 {
+    font-weight: 800;
   }
 
   // The title of a content slide opened by a `##` takes the size of a `###`.
   h3,
   section.slide-h3 :is(header, hgroup) h2 {
-    padding-bottom: 0;
-    font-size: 2.5rem;
-    line-height: 1.1;
+    font-size: var(--title-size);
+    line-height: var(--title-leading);
     letter-spacing: -0.015em;
-    margin-bottom: 0.8em;
   }
 
   // The headings inside the body are sized from the text around them, so they
-  // follow a column that shrinks its text.
+  // follow a column that shrinks its text. The bold weight alone sets a heading
+  // apart from its paragraph, and the first lines of two columns stay level.
   h4 {
-    font-size: var(--text-step-1);
-    line-height: 1.2;
-  }
-
-  h5 {
     font-size: 1em;
   }
 
+  h5,
+  h6 {
+    font-size: var(--text-small);
+    line-height: var(--leading-small);
+  }
+
+  p,
+  li {
+    line-height: var(--leading);
+  }
+
   p {
-    margin: 0.6em 0;
-    line-height: 1.5; // comfortable reading measure for body copy
+    margin: var(--flow-space) 0;
     text-align: left;
     text-wrap: pretty; // avoid orphans/short last lines
   }
 
-  // The text of a title slide reads from the back of a room, as its title does.
-  // `:where` lets a theme size the paragraphs of its cover.
-  section.slide-h1 :where(article > div > p) {
-    font-size: var(--text-step-2);
-    line-height: 1.4;
+  // The text of a title slide or of a section reads from the back of a room, as
+  // its title does. `:where` lets a theme size it.
+  section:is(.slide-h1, .slide-h2) :where(article > div > p, .slide-subtitle p) {
+    font-size: var(--text-step-1);
+  }
+
+  // Under a subtitle, the date and the author come back to the body size.
+  section.slide-h1:has(.slide-subtitle) :where(article > div > p) {
+    font-size: 1em;
   }
 
   strong,
@@ -89,19 +108,19 @@
   }
 
   small {
-    font-size: 0.75em;
+    font-size: var(--text-small);
   }
 
   // Text size utilities
   .text-sm {
-    font-size: 0.85em;
+    font-size: calc(1em / var(--text-size-ratio));
   }
 
   .text-xs {
-    font-size: 0.75em;
+    font-size: var(--text-small);
   }
 
   .text-lg {
-    font-size: 1.15em;
+    font-size: calc(1em * var(--text-size-ratio));
   }
 }

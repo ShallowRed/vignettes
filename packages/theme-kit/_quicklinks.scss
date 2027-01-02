@@ -11,8 +11,8 @@
 .reveal .slides section > .slide-quicklink-wrapper {
   position: absolute;
   bottom: 0.5em;
-  left: 0;
-  font-size: 0.85em;
+  left: var(--slide-inset-x);
+  font-size: var(--text-small);
   white-space: nowrap;
   opacity: 0.75;
   transition: opacity 0.2s;

@@ -83,17 +83,16 @@ const tone = computed(() => paletteVars(props.color))
 }
 
 .sequence-row > .sequence-row__band {
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
   align-self: stretch;
+  margin-inline: 0.3333em;
   z-index: 0;
-  margin-left: -0.7em;
   background: var(--tone-bg, var(--accent-bg));
-  box-shadow: inset 3px 0 0 var(--tone-main, var(--accent));
 }
 
 .sequence-row__heading {
   grid-column: 1;
-  padding-right: 1.4em;
+  padding-right: 1.3333em;
   white-space: nowrap;
 }
 
@@ -105,9 +104,7 @@ const tone = computed(() => paletteVars(props.color))
 
 .sequence-row__heading--name {
   color: var(--text-mention);
-  font-size: 0.85em;
   font-weight: 700;
-  letter-spacing: 0.03em;
 }
 
 .sequence-row--toned .sequence-row__heading {

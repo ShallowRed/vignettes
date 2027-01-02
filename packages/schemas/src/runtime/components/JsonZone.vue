@@ -33,8 +33,8 @@ interface Props {
    */
   title?: string
   /**
-   * Number in a badge.
-   * @fr Numéro affiché dans une pastille.
+   * Number before the title.
+   * @fr Numéro devant le titre.
    */
   n?: string | number
   /**
@@ -107,7 +107,9 @@ onMounted(() => {
   --text-title: var(--on-surface-title);
   --text-default: var(--on-surface-default);
   --text-mention: var(--on-surface-mention);
+  --accent: var(--on-surface-accent);
   border: 1px solid var(--border);
+  text-shadow: none;
 }
 
 /* An icon stays sharp at the tour's small sizes, where a pictogram's detail is
