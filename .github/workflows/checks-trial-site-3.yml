@@ -1,0 +1,15 @@
+name: Checks trial of the site 3
+
+# Measures the split of `checks.yml` on this branch, before a pull request.
+on:
+  push:
+    branches: [proto/ci-split]
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    uses: ./.github/workflows/checks.yml
+    with:
+      scope: site

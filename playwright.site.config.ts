@@ -13,7 +13,6 @@ export default defineConfig({
   testMatch: 'site/*.e2e.ts',
   // The pages are static files: no test writes what another one reads.
   fullyParallel: true,
-  workers: process.env.CI ? 3 : undefined,
   // The snapshots that the tests of the studio and of the site compare.
   snapshotPathTemplate: '{testDir}/__snapshots__/{arg}{ext}',
   forbidOnly: !!process.env.CI,

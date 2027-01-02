@@ -1,4 +1,4 @@
-name: Checks trial
+name: Checks trial of the site 2
 
 # Measures the split of `checks.yml` on this branch, before a pull request.
 on:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  app:
+  site:
     uses: ./.github/workflows/checks.yml
     with:
-      scope: app
+      scope: site
