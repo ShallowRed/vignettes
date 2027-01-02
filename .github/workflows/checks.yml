@@ -144,17 +144,8 @@ jobs:
           NUXT_TELEMETRY_DISABLED: 1
         run: pnpm --filter vignettes-site generate
 
-      # The jobs `static` and `unit` run the lint and the unit tests of a change that starts them.
-      - name: Lint
-        if: needs.changes.outputs.code != 'true'
-        run: pnpm lint
-
       - name: Types of the site
         run: pnpm --filter vignettes-site exec nuxi typecheck
-
-      - name: Unit tests
-        if: needs.changes.outputs.code != 'true'
-        run: pnpm test
 
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
@@ -201,10 +192,11 @@ jobs:
       - name: Audit
         run: pnpm audit --prod --audit-level=high
 
-  # Staging receives branches checked locally: it runs the job `bundle` alone.
+  # The lint, the types and the unit tests cover the site too. Staging receives
+  # branches checked locally: it runs the job `bundle` alone.
   static:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && inputs.scope != 'build'
+    if: (needs.changes.outputs.code == 'true' || needs.changes.outputs.site == 'true') && inputs.scope != 'build'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -250,7 +242,7 @@ jobs:
 
   unit:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && inputs.scope != 'build'
+    if: (needs.changes.outputs.code == 'true' || needs.changes.outputs.site == 'true') && inputs.scope != 'build'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
